@@ -34,6 +34,7 @@ use crate::util::ctx::Ctx;
 use crate::util::hop_clock;
 
 mod drain;
+mod session;
 
 /// `MM.PdaOrder.SyncAgent.Outbox.BatchUploader`: the log category.
 pub const BATCH_CATEGORY: &str = "MM.PdaOrder.SyncAgent.Outbox.BatchUploader";
@@ -187,6 +188,7 @@ pub struct BatchUploader {
     parents: ParentPendingTracker,
     backlog: BacklogReporter,
     parallel: usize,
+    session: Option<session::SessionLane>,
 }
 
 impl std::fmt::Debug for BatchUploader {
@@ -219,6 +221,7 @@ impl BatchUploader {
             parents: ParentPendingTracker::new(escalate),
             backlog: BacklogReporter::default(),
             parallel: 1,
+            session: None,
         }
     }
 
@@ -227,6 +230,14 @@ impl BatchUploader {
     #[must_use]
     pub fn with_parallel_streams(mut self, streams: usize) -> BatchUploader {
         self.parallel = streams.max(1);
+        self
+    }
+
+    /// The uploader sending batches as frames over the dl-rt/1 session while it is up
+    /// (RT-1318 S5); `None` (the `Agent:Session:Enabled` default) keeps it POST only.
+    #[must_use]
+    pub fn with_session(mut self, client: Option<crate::session::SessionClient>) -> BatchUploader {
+        self.session = client.map(session::SessionLane::new);
         self
     }
 
@@ -244,7 +255,14 @@ impl BatchUploader {
     ) -> Result<UploadCycleResult, UploadError> {
         self.promote_deferred_resnapshot()?;
         let mut skip = self.parents.parked(self.now());
-        let result = self.drain(max_batches, &mut skip, ctx)?;
+        let result = match self.session_cycle(max_batches, &mut skip, ctx)? {
+            session::Lane::Done(r) => r,
+            session::Lane::Post => self.drain(max_batches, &mut skip, ctx)?,
+            session::Lane::PostToo(r) => match self.drain(max_batches, &mut skip, ctx)? {
+                UploadCycleResult::Idle => r,
+                posted => posted,
+            },
+        };
         let now = self.now();
         self.backlog.check(&self.outbox, &skip, now, &self.log)?;
         Ok(result)

@@ -58,6 +58,35 @@ pub struct CaptureFlags {
     pub change_tracking: bool,
 }
 
+/// The dl-rt/1 session to the cloud, section `Agent:Session` (RT-1318, ADR 0011 D3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionOptions {
+    /// `session.enabled` (`Agent:Session:Enabled`; keys are case-insensitive):
+    /// send capture batches as data frames over one long-lived `GET /sync/v1/session`
+    /// socket instead of one `POST /sync/v1/batches` each. Default off; while it is off,
+    /// or the session is down or refused, the uploader posts exactly as before.
+    pub enabled: bool,
+    /// Seconds a sent frame (or a resume, or a send waiting for credit) may wait for the
+    /// cloud before the link is dropped and its batches go by POST (5).
+    pub ack_timeout_seconds: i32,
+    /// Payload bytes the agent grants the cloud per channel when the cloud resumes
+    /// (1 MiB - 24, one largest frame payload).
+    pub initial_credit_bytes: i64,
+    /// Largest frame in bytes, header and extension included (1 MiB, the dl-rt/1 default).
+    pub max_frame_bytes: i32,
+}
+
+impl Default for SessionOptions {
+    fn default() -> SessionOptions {
+        SessionOptions {
+            enabled: false,
+            ack_timeout_seconds: 5,
+            initial_credit_bytes: 1024 * 1024 - 24,
+            max_frame_bytes: 1024 * 1024,
+        }
+    }
+}
+
 /// Static agent settings (`AgentOptions`); cloud-pushed values live in
 /// [`RuntimeConfig`](super::RuntimeConfig).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -98,6 +127,8 @@ pub struct AgentOptions {
     pub print_relay: PrintRelayOptions,
     /// Capture switches.
     pub capture: CaptureFlags,
+    /// The dl-rt/1 session (off by default).
+    pub session: SessionOptions,
 }
 
 impl Default for AgentOptions {
@@ -120,6 +151,7 @@ impl Default for AgentOptions {
             auto_update_check_minutes: 45,
             print_relay: PrintRelayOptions::default(),
             capture: CaptureFlags::default(),
+            session: SessionOptions::default(),
         }
     }
 }
@@ -304,6 +336,20 @@ impl AgentOptions {
         b.bool(
             &format!("{c}:change_tracking"),
             &mut o.capture.change_tracking,
+        )?;
+        let n = format!("{s}:Session");
+        b.bool(&format!("{n}:Enabled"), &mut o.session.enabled)?;
+        b.int(
+            &format!("{n}:AckTimeoutSeconds"),
+            &mut o.session.ack_timeout_seconds,
+        )?;
+        b.long(
+            &format!("{n}:InitialCreditBytes"),
+            &mut o.session.initial_credit_bytes,
+        )?;
+        b.int(
+            &format!("{n}:MaxFrameBytes"),
+            &mut o.session.max_frame_bytes,
         )?;
         Ok(o)
     }
@@ -573,6 +619,28 @@ mod tests {
                 .to_string(),
             "Failed to convert configuration value 'abc' at 'Agent:HeartbeatSeconds' to type 'System.Int32'."
         );
+    }
+
+    #[test]
+    fn session_is_off_unless_configured() {
+        // RT-1318 S5 brief: session.enabled defaults to false; the tunables bind.
+        let o = load(&[]).unwrap();
+        assert_eq!(o.session, SessionOptions::default());
+        assert!(!o.session.enabled);
+        assert_eq!(o.session.ack_timeout_seconds, 5);
+        assert_eq!(o.session.initial_credit_bytes, 1_048_552);
+        assert_eq!(o.session.max_frame_bytes, 1_048_576);
+        let o = load(&[
+            ("agent:session:enabled", Some("true")),
+            ("Agent:Session:AckTimeoutSeconds", Some("9")),
+            ("Agent:Session:InitialCreditBytes", Some("4096")),
+            ("Agent:Session:MaxFrameBytes", Some("65536")),
+        ])
+        .unwrap();
+        assert!(o.session.enabled);
+        assert_eq!(o.session.ack_timeout_seconds, 9);
+        assert_eq!(o.session.initial_credit_bytes, 4096);
+        assert_eq!(o.session.max_frame_bytes, 65536);
     }
 
     #[test]

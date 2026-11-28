@@ -35,6 +35,8 @@ pub mod printrelay;
 pub mod reporting;
 /// Secret store and agent signing key (`Security/`).
 pub mod security;
+/// The dl-rt/1 session to the cloud: capture batches as frames over one socket (RT-1318).
+pub mod session;
 /// Staff sync and PIN hashing (`Staff/`).
 pub mod staff;
 /// Cloud HTTP client, request signing, token and enrollment (`Transport/`).

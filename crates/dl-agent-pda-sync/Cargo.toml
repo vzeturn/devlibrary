@@ -23,6 +23,7 @@ dl-uuid.workspace = true
 dl-ed25519.workspace = true
 dl-flate.workspace = true
 dl-http.workspace = true
+dl-agent-rt.workspace = true
 dl-ws.workspace = true
 dl-signalr.workspace = true
 dl-tds.workspace = true
