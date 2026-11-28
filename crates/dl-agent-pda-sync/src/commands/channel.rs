@@ -740,6 +740,12 @@ pub fn reconnect_delay(retry: &RetryPolicy, failures: i32, up_for: Option<Durati
 /// `new UriBuilder(new Uri(baseUri, WebSocketPath)) { Scheme = https ? "wss" : "ws" }`:
 /// the cloud's scheme and authority with the socket path.
 pub fn web_socket_url(base: &str) -> String {
+    ws_url(base, WEB_SOCKET_PATH)
+}
+
+/// The `ws`/`wss` URL of `path` on the cloud at `base` (scheme and authority of `base`);
+/// the dl-rt/1 session (RT-1318) uses it too.
+pub fn ws_url(base: &str, path: &str) -> String {
     let (scheme, rest) = base.split_once("://").unwrap_or(("http", base));
     let authority = rest.split(['/', '?', '#']).next().unwrap_or(rest);
     let ws = if scheme.eq_ignore_ascii_case("https") {
@@ -747,7 +753,7 @@ pub fn web_socket_url(base: &str) -> String {
     } else {
         "ws"
     };
-    format!("{ws}://{authority}{WEB_SOCKET_PATH}")
+    format!("{ws}://{authority}{path}")
 }
 
 /// `(long)elapsed.TotalMilliseconds`.

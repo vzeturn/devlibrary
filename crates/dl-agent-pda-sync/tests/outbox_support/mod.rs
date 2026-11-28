@@ -21,9 +21,17 @@ use dl_hash::{Digest, Sha256};
 
 use super::support::TestEnv;
 
+/// Takes over an accepted `GET /sync/v1/session` connection (RT-1318 S5): the stream,
+/// the upgrade request's headers and whether its bearer token and nonce were valid.
+pub type SessionHandler = Arc<dyn Fn(TcpStream, Vec<(String, String)>, bool) + Send + Sync>;
+
 /// What the fake cloud saw and how it answers.
 #[derive(Default)]
 pub struct Cloud {
+    /// The dl-rt/1 session endpoint; `None` answers 404 like a cloud without the route.
+    pub session: Option<SessionHandler>,
+    /// `POST /sync/v1/batches` requests seen.
+    pub batch_posts: u32,
     pub token_counter: u32,
     pub token_lifetime_seconds: i64,
     pub nonces: HashSet<String>,
@@ -167,6 +175,7 @@ fn handle(st: &mut Cloud, agent_id: dl_uuid::Uuid, agent_token: &str, req: &Req)
             ))
         }
         ("POST", "/sync/v1/batches") => {
+            st.batch_posts += 1;
             if !authorized(st, req) {
                 return (401, String::new());
             }
@@ -302,6 +311,15 @@ impl FakeCloud {
                 let Some(req) = read_request(&stream) else {
                     continue;
                 };
+                if req.method == "GET" && req.target == "/sync/v1/session" {
+                    let mut cloud = st.lock().unwrap();
+                    if let Some(h) = cloud.session.clone() {
+                        let ok = authorized(&mut cloud, &req);
+                        drop(cloud);
+                        std::thread::spawn(move || h(stream, req.headers, ok));
+                        continue;
+                    }
+                }
                 let (status, body) = handle(&mut st.lock().unwrap(), agent_id, &tok, &req);
                 respond(&mut stream, status, &body);
             }

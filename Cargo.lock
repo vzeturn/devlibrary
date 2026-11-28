@@ -137,6 +137,7 @@ name = "dl-agent-pda-sync"
 version = "0.2.1"
 dependencies = [
  "dl-agent",
+ "dl-agent-rt",
  "dl-cli",
  "dl-decimal",
  "dl-ed25519",
