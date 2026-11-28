@@ -104,6 +104,11 @@ fn schema_gap_tables_are_optional_on_site_with_a_reason() {
         "TmpInvoiceDetail",
         "TRVCItem",
         "ItemTimeDef",
+        // RT-1575: tables the legacy on-prem PDA app created, and the vendor OrderHold satellite.
+        "EmployeeShiftLog",
+        "Member",
+        "PdaReopenLineAudit",
+        "OrderHold",
     ] {
         let t = c.find(name).unwrap();
         assert!(t.optional_on_site, "{name}");
