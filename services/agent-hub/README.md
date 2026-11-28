@@ -244,8 +244,10 @@ hash in `schema_snapshots`, so each SMILE version seen on a site stays on record
   `optional_absent` and left out of the percent (`present` over the objects the site needs); a
   database never snapshotted stays `missing`, and an optional table that is there but short of
   columns is still `drift`.
-- `scripts/schema/coverage-gaps.mjs` turns the answer into `{gaps, explained}`: file each gap once
-  (marker `[schema-gap:<object>]`), file nothing for `explained` (the optional objects, with reason).
+- `scripts/schema/coverage-gaps.mjs` turns the answer into `{gaps, batches, explained}`: file ONE request per
+  batch (project; marker `[schema-gap-batch:<project>]`, the object markers listed inside) so a family of
+  same-cause gaps is decided together, not table by table (RT-1573); file nothing for `explained` (the
+  optional objects, with reason). Accept a gap request only after the matrix was re-run on every snapshotted site.
 
 ```sh
 node scripts/schema/expected-objects.mjs [agent_id ...] > coverage.json
