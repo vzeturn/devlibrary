@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- `scripts/schema/coverage-gaps.mjs` adds `batches`: the gaps grouped per project under one `[schema-gap-batch:<project>]` marker, so a family of same-cause gaps becomes one request instead of one per table (RT-1573; RT-1381..1384 and RT-1390 were five requests reopened 3-5 times each). Re-run on all 7 snapshotted sites: the five optional SMILE_POS tables are `explained` on every site; the remaining 27 gaps are filed as RT-1575 (pda-order) and RT-1576 (smile-pms).
+
 ### Added
 
 - dl-agent-arrival: the Check-In payment step can write to the folio (RT-1496). The catalog carries `folio.post-payment` (`srCI_PostFolioPayment`, byte for byte the Check-In one: posting lock, dedupe on the request key kept as the line's `RefNumber`, refuses a folio not in house, no-post, unknown or C/V/P window, a code that is not a payment, foreign currency, more than the balance or a routed line, then posts through SMILE's `PostOneTransaction`) and `srCI_InformationBill` returns `TransactionGroup` (2 payment, 3 transfer) for folio lines so the bill prints them as paid. `op_sweep` never calls `folio.post-payment` (`NEVER_SWEPT`): it is the bundle's one procedure with its own `ROLLBACK` and nested `EXEC`.

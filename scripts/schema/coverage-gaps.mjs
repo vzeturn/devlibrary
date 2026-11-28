@@ -4,7 +4,9 @@
 //   node scripts/schema/coverage-gaps.mjs < coverage-answer.json
 // Prints {"gaps": [...], "explained": [...]}. File each gap as an RT in smile-pms (pms:*) or pda-order
 // (pda-sync:*) with the marker "[schema-gap:<object>]" in the description; skip entries whose marker
-// already exists. "explained" lists objects a site lacks by design (cell status optional_absent, with the
+// already exists. "batches" groups the gaps per project: file ONE request per batch (marker
+// "[schema-gap-batch:<project>]", the object markers listed inside) instead of one per object, so a family of
+// same-cause gaps is decided together (RT-1573). "explained" lists objects a site lacks by design (cell status optional_absent, with the
 // catalog's reason, ADR 0184): file nothing for them. Re-run when a site's schema_hash changes.
 import { readFileSync } from 'node:fs';
 
@@ -29,10 +31,16 @@ for (const site of sites) {
   }
 }
 const bySites = (a, b) => b.sites - a.sites || a.object.localeCompare(b.object);
-const out = {
-  gaps: [...gaps.values()]
+const gapList = [...gaps.values()]
     .map((g) => ({ marker: g.marker, object: g.object, status: g.status, missing_columns: g.missing_columns, features: [...g.features], sites: g.agents.size, project: [...g.features].every((f) => f.startsWith('pda-sync')) ? 'pda-order' : 'smile-pms', priority: g.agents.size >= 3 ? 'high' : g.agents.size === 2 ? 'normal' : 'low' }))
-    .sort(bySites),
+    .sort(bySites);
+const batches = [...new Set(gapList.map((g) => g.project))].sort().map((project) => {
+  const items = gapList.filter((g) => g.project === project);
+  return { marker: `[schema-gap-batch:${project}]`, project, objects: items.map((g) => g.object), markers: items.map((g) => g.marker), sites: Math.max(...items.map((g) => g.sites)) };
+});
+const out = {
+  gaps: gapList,
+  batches,
   explained: [...explained.values()].map((e) => ({ object: e.object, status: e.status, reason: e.reason, features: [...e.features], sites: e.agents.size })).sort(bySites),
 };
 process.stdout.write(`${JSON.stringify(out, null, 1)}\n`);
