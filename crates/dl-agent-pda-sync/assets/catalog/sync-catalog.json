@@ -1466,6 +1466,8 @@
    "class": "D",
    "rows": 12,
    "used_by_pda": true,
+   "optional_on_site": true,
+   "optional_reason": "clock in/out log created by the legacy on-prem PDA app (sync S0 probe), not a SMILE vendor table; lands only in sync.raw_rows (pg_raw) and no cloud feature reads it: staff shifts are cloud-owned app.employee_shifts (migration 0243). Absent where the legacy PDA never ran: nothing to sync.",
    "pg_target": "app.cash_shifts",
    "note": "cashier shift; confirm vs app.cash_shifts",
    "source_keys": [
@@ -3044,6 +3046,8 @@
    "class": "E",
    "rows": 0,
    "used_by_pda": true,
+   "optional_on_site": true,
+   "optional_reason": "member table created by the legacy on-prem PDA app (its migration 295), not a SMILE vendor table; where present its rows land in app.members, but the POS members come from MemberList (class A, synced on every site) and the cloud adds its own. Absent where the legacy PDA never ran: no feature loss.",
    "pg_target": "app.members",
    "note": "PDA-created dbo table (migration 295), SQL Server resident",
    "source_keys": [
@@ -3412,6 +3416,8 @@
    "class": "B",
    "rows": 5348,
    "used_by_pda": true,
+   "optional_on_site": true,
+   "optional_reason": "open-check hold satellite with no PG home and no cloud reader; the cloud course hold is cloud-owned app.site_held_lines (migration 0329). Absent on SMILE builds without the hold module: nothing to sync.",
    "pg_target": null,
    "note": "open-check satellite; no PG home yet",
    "source_keys": [
@@ -3738,6 +3744,8 @@
    "class": "E",
    "rows": 0,
    "used_by_pda": true,
+   "optional_on_site": true,
+   "optional_reason": "per-line reopen audit created by the legacy on-prem PDA app (its migration 293), not a SMILE vendor table; lands only in sync.raw_rows (pg_raw) and no cloud feature reads it: reopen history is cloud-owned app.reopen_log. Absent where the legacy PDA never ran: nothing to sync.",
    "pg_target": "app.reopen_log",
    "note": "PDA-created dbo table (migration 293); per-line reopen audit, PG has only app.reopen_log.lines json",
    "source_keys": [
