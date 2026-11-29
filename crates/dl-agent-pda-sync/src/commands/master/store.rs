@@ -217,7 +217,7 @@ fn statement_params(
                 ColumnKind::Bool => ParamValue::Bool(None),
                 ColumnKind::Int { .. } => ParamValue::I32(None),
                 ColumnKind::Tcvn3Text | ColumnKind::Unicode => ParamValue::String(None),
-                ColumnKind::Text => ParamValue::VarChar(None),
+                ColumnKind::Text | ColumnKind::Link => ParamValue::VarChar(None),
             };
             params.push(Param::new(name, null));
             continue;

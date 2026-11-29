@@ -64,11 +64,19 @@ pub struct TxnRoomChargePayload {
     pub at: String,
     /// Who sent it.
     pub actor: String,
+    /// RT-1557 S026 (ADR 0201): the folio code (`TrnCode * 100 + TrnSub`) the cloud read from
+    /// its `TrnLinkByRVC` mirror; the agent posts with it, and reads the store's own
+    /// `TrnLinkByRVC` only when it is absent (a cloud from before RT-1557). Omitted when `None`.
+    pub link_code: Option<i32>,
 }
 
 impl TxnRoomChargePayload {
     /// Longest comment (and void reason).
     pub const MAX_COMMENT_LENGTH: usize = 200;
+    /// Lowest FO link code (PostToSmile refuses a lower one; `MasterWriteRules.LinkMin`).
+    pub const MIN_LINK_CODE: i32 = 100;
+    /// Highest FO link code (`MasterWriteRules.LinkMax`).
+    pub const MAX_LINK_CODE: i32 = 999_999_999;
 
     /// Shape problems both sides check before any SQL runs; `None` when well-formed
     /// (`Problem`, same messages and order).
@@ -89,6 +97,16 @@ impl TxnRoomChargePayload {
         }
         if self.trn_code <= 0 || self.trn_sub < 0 {
             return Some("TrnCode and TrnSub must identify the room charge tender.".into());
+        }
+        if self
+            .link_code
+            .is_some_and(|l| !(Self::MIN_LINK_CODE..=Self::MAX_LINK_CODE).contains(&l))
+        {
+            return Some(format!(
+                "LinkCode must be an FO link number from {} to {}.",
+                Self::MIN_LINK_CODE,
+                Self::MAX_LINK_CODE
+            ));
         }
         if !self.amount.is_positive()
             || self.amount > Decimal::from(99_999_999_999_i64)
@@ -135,6 +153,7 @@ impl WireJson for TxnRoomChargePayload {
         w.key("cashier").string(&self.cashier);
         w.key("at").string(&self.at);
         w.key("actor").string(&self.actor);
+        w.opt_int_member("link_code", self.link_code.map(i64::from));
         w.end_object();
     }
 
@@ -153,6 +172,7 @@ impl WireJson for TxnRoomChargePayload {
             cashier: o.string("cashier")?,
             at: o.string("at")?,
             actor: o.string("actor")?,
+            link_code: o.opt_int("link_code")?,
         })
     }
 }

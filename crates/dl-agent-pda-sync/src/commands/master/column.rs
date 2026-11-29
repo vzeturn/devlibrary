@@ -27,6 +27,10 @@ pub enum ColumnKind {
         /// Highest value.
         max: i32,
     },
+    /// An FO link number held in a text column (`CCardDef` / `CurrencyDef.MidAccLink`, RT-1557
+    /// ADR 0199): blank (not linked) or integer text from [`LINK_MIN`] to [`LINK_MAX`]
+    /// (`PostToSmile` refuses a link below 100), bound as text.
+    Link,
     /// Text `dbo.Unicode2TCVN` stores unchanged, bound as `nvarchar` and written as
     /// `Col = dbo.Unicode2TCVN(@Col)` ([`master_tcvn3_set!`](crate::master_tcvn3_set)) into a
     /// TCVN3 `char`/`varchar` column.
@@ -63,6 +67,15 @@ impl MasterColumn {
             name,
             max_length: 18,
             kind: ColumnKind::Numeric { scale, max },
+        }
+    }
+
+    /// An FO link number in a text column of at most `max_length` characters.
+    pub const fn link(name: &'static str, max_length: usize) -> Self {
+        Self {
+            name,
+            max_length,
+            kind: ColumnKind::Link,
         }
     }
 
@@ -113,6 +126,15 @@ impl MasterColumn {
             ColumnKind::Int { min, max } => values::int_value(value, min, max)
                 .is_none()
                 .then(|| format!("{} must be an integer from {min} to {max}", self.name)),
+            ColumnKind::Link => (!value.is_empty()
+                && (value.len() > self.max_length
+                    || values::int_value(value, LINK_MIN, LINK_MAX).is_none()))
+            .then(|| {
+                format!(
+                    "{} must be blank or an FO link number from {LINK_MIN} to {LINK_MAX}",
+                    self.name
+                )
+            }),
             ColumnKind::Tcvn3Text | ColumnKind::Unicode => values::text_problem(
                 self.name,
                 self.max_length,
@@ -182,6 +204,12 @@ impl MasterColumn {
         values::sql_problem(self.name, self.kind == ColumnKind::Tcvn3Text, update_sql)
     }
 }
+
+/// The lowest FO link code `PostToSmile` posts; a lower one fails the close.
+pub const LINK_MIN: i32 = 100;
+
+/// The highest FO link code a master write accepts.
+pub const LINK_MAX: i32 = 999_999_999;
 
 /// A text column holds 1 to [`MAX_TEXT_LENGTH`] characters.
 const fn text_length(max_length: usize) -> usize {

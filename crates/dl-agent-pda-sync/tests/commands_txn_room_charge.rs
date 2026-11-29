@@ -61,6 +61,7 @@ struct Post {
     room: &'static str,
     folio: i64,
     id: Option<Uuid>,
+    link: Option<i32>,
 }
 
 fn post(version: i64) -> Post {
@@ -70,6 +71,7 @@ fn post(version: i64) -> Post {
         room: "0501",
         folio: 0,
         id: None,
+        link: None,
     }
 }
 
@@ -89,6 +91,7 @@ impl Post {
             cashier: "AN".into(),
             at: "2026-11-24T10:15:00".into(),
             actor: "cloud".into(),
+            link_code: self.link,
         };
         command(txn_command_types::ROOM_CHARGE, &p.to_json(), self.id, CHECK)
     }
@@ -390,6 +393,47 @@ fn an_unmapped_tender_and_an_unusable_front_office_database_are_refused() {
         run(&store, &post(1).cmd()).reason.as_deref(),
         Some(txn_reasons::FOLIO_DATABASE_INVALID)
     );
+    assert!(rows(&store).is_empty());
+}
+
+#[test]
+fn the_cloud_link_in_the_payload_wins_over_the_store_mapping() {
+    // RT-1557 S026 (ADR 0201): the cloud checked its TrnLinkByRVC mirror at tender and close.
+    let store = store();
+    let linked = Post {
+        link: Some(4501),
+        ..post(1)
+    };
+
+    assert_eq!(run(&store, &linked.cmd()).status, CommandStatus::Applied);
+    let row = &active(&store)[0];
+    assert_eq!((row.trn_code, row.trn_sub), (45, 1));
+}
+
+#[test]
+fn a_cloud_link_posts_even_when_the_store_has_no_mapping() {
+    let store = store();
+    store.state().txn.fo.links.clear();
+    let linked = Post {
+        link: Some(1203),
+        ..post(1)
+    };
+
+    assert_eq!(run(&store, &linked.cmd()).status, CommandStatus::Applied);
+    let row = &active(&store)[0];
+    assert_eq!((row.trn_code, row.trn_sub), (12, 3));
+}
+
+#[test]
+fn a_cloud_link_below_one_hundred_is_refused_before_any_post() {
+    let store = store();
+    let low = Post {
+        link: Some(99),
+        ..post(1)
+    };
+
+    let result = run(&store, &low.cmd());
+    assert_ne!(result.status, CommandStatus::Applied);
     assert!(rows(&store).is_empty());
 }
 

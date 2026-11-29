@@ -181,10 +181,15 @@ impl SiteCommandExecutor {
             return Ok(self.room_charge_stale(c, p.rvc, &aggregate, p.version, stored, unit, t)?);
         }
         let database = database(unit, p.rvc, t)?;
-        let link = unit
-            .room_charge()
-            .link_code(p.rvc, p.trn_code, p.trn_sub, t)?;
-        let Some(link) = link.filter(|l| *l >= 100) else {
+        // RT-1557 S026 (ADR 0201): the link the cloud checked against its TrnLinkByRVC mirror
+        // wins; a payload without one (an older cloud) maps through the store's own table.
+        let link = match p.link_code {
+            Some(link) => Some(link),
+            None => unit
+                .room_charge()
+                .link_code(p.rvc, p.trn_code, p.trn_sub, t)?,
+        };
+        let Some(link) = link.filter(|l| *l >= TxnRoomChargePayload::MIN_LINK_CODE) else {
             return Err(Fail::Refused(txn_reasons::FOLIO_LINK_UNKNOWN));
         };
 
