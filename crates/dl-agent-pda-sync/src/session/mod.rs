@@ -1,9 +1,12 @@
 //! The dl-rt/1 session to the cloud (RT-1318 S5, ADR 0011 D3, `docs/protocol/dl-rt-1.md`):
 //! one long-lived WebSocket to `GET /sync/v1/session` that carries capture batches as data
 //! frames instead of one `POST /sync/v1/batches` each. Off unless `Agent:Session:Enabled`;
-//! the uploader posts whenever the session is off, down or refused.
+//! the uploader posts whenever the session is off, down or refused. With
+//! `Agent:Session:Commands` it also takes commands on chan 2 and answers on chan 3
+//! (RT-1318 S7, [`commands`]).
 
 pub mod client;
+pub mod commands;
 pub mod link;
 
 use std::sync::Arc;
@@ -12,6 +15,7 @@ use std::time::Duration;
 use dl_agent_rt::{Config, DEFAULT_MAX_FRAME, HEADER_LEN, Limits};
 
 pub use client::{Down, Refusal, SESSION_CATEGORY, Sent, SessionClient, Settings};
+pub use commands::{CAPS_COMMANDS, CAPS_HEADER, CommandSlot, command_slot};
 pub use link::{LinkError, WsLink};
 
 use crate::config::SessionOptions;
@@ -53,17 +57,25 @@ pub fn settings_for(options: &SessionOptions, base: &str) -> Settings {
     }
 }
 
-/// The session client when `options.enabled`, else `None` (the uploader then only posts).
+/// The session client when `options.enabled`, else `None` (the uploader then only posts);
+/// with `options.commands` it takes commands from the channel the command service puts in
+/// `commands`.
 pub fn client_for(
     options: &SessionOptions,
     http: &Arc<SyncHttpClient>,
     tokens: &Arc<TokenProvider>,
     retry: &RetryPolicy,
     log: &Logger,
+    commands: &CommandSlot,
 ) -> Option<SessionClient> {
     options.enabled.then(|| {
         let settings = settings_for(options, &http.base_url().to_string());
-        SessionClient::new(settings, http.clone(), tokens.clone(), retry.clone(), log)
+        let client = SessionClient::new(settings, http.clone(), tokens.clone(), retry.clone(), log);
+        if options.commands {
+            client.with_commands(commands.clone())
+        } else {
+            client
+        }
     })
 }
 
@@ -94,6 +106,7 @@ mod tests {
             ack_timeout_seconds: 0,
             initial_credit_bytes: -1,
             max_frame_bytes: 10,
+            commands: false,
         };
         let s = settings_for(&bad, "https://c/");
         assert_eq!(s.ack_timeout, Duration::from_secs(5));

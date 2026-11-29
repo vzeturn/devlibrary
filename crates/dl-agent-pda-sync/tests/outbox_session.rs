@@ -169,7 +169,17 @@ fn flag_off_posts_and_never_opens_a_session() {
     assert!(!o.enabled);
     let mut fx = Fx::new(None);
     let a = agent(&fx.env, &fx.cloud);
-    assert!(client_for(&o, &a.http, &a.tokens, &fx.env.retry, &fx.env.log).is_none());
+    assert!(
+        client_for(
+            &o,
+            &a.http,
+            &a.tokens,
+            &fx.env.retry,
+            &fx.env.log,
+            &dl_agent_pda_sync::session::command_slot(),
+        )
+        .is_none()
+    );
     fx.enqueue(2);
     fx.cycle_until("the outbox to drain", |fx| fx.depth() == 0);
     assert_eq!(fx.cloud.applied_seqs(), [1, 2]);

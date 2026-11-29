@@ -167,6 +167,15 @@ impl ResultOutbox {
         q.remove(at).is_some()
     }
 
+    /// Makes the waiting result of `id` due now (RT-1318 S7): its session frame will not
+    /// be acknowledged (the session went down), so the HTTP post need not wait.
+    pub fn expedite(&self, id: Uuid) {
+        let now = Instant::now();
+        if let Some(e) = self.lock().iter_mut().find(|e| e.result.command_id == id) {
+            e.next_at = e.next_at.min(now);
+        }
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, VecDeque<Entry>> {
         self.pending.lock().unwrap_or_else(PoisonError::into_inner)
     }

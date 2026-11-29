@@ -4,6 +4,10 @@
 //! capture frames answered with the POST batch semantics (`outbox_support::ingest`): applied
 //! or duplicate frames are committed, a permanent error is refused (`refuse`) and replayed
 //! on the next resume, a transient one closes the session.
+//!
+//! RT-1318 S7: the cloud also sends commands on channel 2 (its sender state kept across
+//! connections, so unacknowledged commands go again after a resume) and stores the results
+//! the agent sends on channel 3.
 
 #![allow(dead_code)]
 
@@ -17,12 +21,15 @@ use dl_agent_pda_sync::config::time::SharedClock;
 use dl_agent_pda_sync::contracts::StrMap;
 use dl_agent_pda_sync::contracts::wire::{BatchHops, SyncBatch, SyncMode, SyncRow, wire_version};
 use dl_agent_pda_sync::outbox::{BatchUploader, EnqueueResult, SqliteOutbox, UploadCycleResult};
-use dl_agent_pda_sync::session::{SESSION_CATEGORY, SessionClient, Settings, session_url};
+use dl_agent_pda_sync::session::{
+    CommandSlot, SESSION_CATEGORY, SessionClient, Settings, session_url,
+};
 use dl_agent_pda_sync::transport::RetryPolicy;
 use dl_agent_pda_sync::transport::retry::is_transient;
 use dl_agent_pda_sync::util::ctx::Ctx;
 use dl_agent_rt::{
-    Channel, ChannelReceiver, ChannelSender, CloseCode, Config, Event, Ext, Frame, Kind, Session,
+    Channel, ChannelReceiver, ChannelSender, CloseCode, Config, Event, Ext, Frame, Kind, Outcome,
+    Session,
 };
 use dl_ws::{Message, Role, WebSocket};
 
@@ -68,6 +75,26 @@ pub struct Hub {
     pub payloads: Vec<String>,
     pub duplicates: u32,
     pub errors: Vec<&'static str>,
+    /// RT-1318 S7: command payloads still to send on channel 2, in order.
+    pub commands_out: VecDeque<Vec<u8>>,
+    /// The cloud's channel-2 sender across connections: highest seq acked, frames unacked.
+    pub commands_acked: u64,
+    pub commands_unacked: Vec<Frame>,
+    /// Drop the TCP connection once this many command frames were sent.
+    pub drop_after_commands: Option<usize>,
+    /// The `through` of every channel-2 ack, in order.
+    pub command_acks: Vec<u64>,
+    /// Result payloads read on channel 3, in order (resends included).
+    pub results: Vec<String>,
+    /// Commit (and so ack) the results of channel 3.
+    pub ack_results: bool,
+    /// Drop the TCP connection (results unacknowledged) once this many results came.
+    pub drop_on_result: Option<usize>,
+    /// The cloud's committed results seq, kept across connections.
+    pub results_hwm: u64,
+    /// Refuse the next result frames with these statuses and bodies instead of storing
+    /// them.
+    pub refuse_results: VecDeque<(u16, String)>,
 }
 
 pub fn now_us() -> u64 {
@@ -101,6 +128,29 @@ fn answer(h: &mut Hub, cloud: &Mutex<Cloud>, f: &Frame) -> Answer {
     } else {
         Answer::Refuse(status, body)
     }
+}
+
+/// Queues the commands due on channel 2 as far as the agent's credit lets them, and keeps
+/// the channel's sender state for the next connection. False when the connection is to
+/// be dropped (`drop_after_commands`).
+fn push_commands(h: &mut Hub, s: &mut Session, sent: &mut usize) -> bool {
+    while let Some(payload) = h.commands_out.front().cloned() {
+        match s.send(Channel::Commands, payload, Ext::NONE, now_us()) {
+            Ok(Outcome::Done(_)) => {
+                h.commands_out.pop_front();
+                *sent += 1;
+            }
+            _ => break,
+        }
+    }
+    let sender = s.sender(Channel::Commands);
+    h.commands_acked = sender.acked();
+    h.commands_unacked = sender.unacked().cloned().collect();
+    if h.drop_after_commands.is_some_and(|n| *sent >= n) {
+        h.drop_after_commands = None;
+        return false;
+    }
+    true
 }
 
 fn send_all(s: &mut Session, ws: &mut WebSocket<TcpStream>, config: &Config) -> bool {
@@ -152,20 +202,35 @@ pub fn serve(
         .unwrap();
     let mut ws = WebSocket::from_raw(stream, Role::Server, dl_ws::Config::default());
     let config = Config::default();
-    let hwm = hub.lock().unwrap().hwm;
-    let receivers = Channel::ALL.map(|c| {
-        if c == Channel::Capture {
-            ChannelReceiver::with_hwm(c, hwm)
+    let (hwm, results_hwm, acked, unacked) = {
+        let h = hub.lock().unwrap();
+        (
+            h.hwm,
+            h.results_hwm,
+            h.commands_acked,
+            h.commands_unacked.clone(),
+        )
+    };
+    let receivers = Channel::ALL.map(|c| match c {
+        Channel::Capture => ChannelReceiver::with_hwm(c, hwm),
+        Channel::Results => ChannelReceiver::with_hwm(c, results_hwm),
+        _ => ChannelReceiver::new(c),
+    });
+    let senders = Channel::ALL.map(|c| {
+        if c == Channel::Commands {
+            ChannelSender::restore(c, acked, unacked.clone()).unwrap()
         } else {
-            ChannelReceiver::new(c)
+            ChannelSender::new(c)
         }
     });
-    let mut s =
-        Session::from_parts(config, Channel::ALL.map(ChannelSender::new), receivers).unwrap();
+    let mut s = Session::from_parts(config, senders, receivers).unwrap();
     s.connect(now_us());
     let mut seen = 0usize;
+    let mut commands_sent = 0usize;
+    let mut results_seen = 0usize;
     loop {
-        if !send_all(&mut s, &mut ws, &config) {
+        let keep = push_commands(&mut hub.lock().unwrap(), &mut s, &mut commands_sent);
+        if !send_all(&mut s, &mut ws, &config) || !keep {
             return;
         }
         let msg = match ws.read() {
@@ -180,6 +245,7 @@ pub fn serve(
             continue;
         };
         let frame = Frame::decode(&bytes, &config.limits).unwrap();
+        let len = frame.payload.len() as u64;
         let mut h = hub.lock().unwrap();
         // Refusals the agent may not have seen go again before the resume_ok.
         if frame.kind == Kind::Resume && frame.chan == Channel::Capture {
@@ -248,6 +314,33 @@ pub fn serve(
                     return;
                 }
             }
+            Ok(Event::Acked {
+                chan: Channel::Commands,
+                through,
+                ..
+            }) => h.command_acks.push(through),
+            Ok(Event::Data(f)) if f.chan == Channel::Results => {
+                results_seen += 1;
+                h.results
+                    .push(String::from_utf8_lossy(&f.payload).into_owned());
+                if h.drop_on_result == Some(results_seen) {
+                    h.drop_on_result = None;
+                    return;
+                }
+                if let Some((status, body)) = h.refuse_results.pop_front() {
+                    s.refuse(Channel::Results, f.seq, status, &body, now_us())
+                        .unwrap();
+                    h.results_hwm = f.seq;
+                } else if h.ack_results {
+                    s.commit(Channel::Results, f.seq, now_us()).unwrap();
+                    h.results_hwm = f.seq;
+                }
+                s.grant(Channel::Results, len, now_us()).unwrap();
+            }
+            Ok(Event::Duplicate {
+                chan: Channel::Results,
+                ..
+            }) => s.grant(Channel::Results, len, now_us()).unwrap(),
             Ok(Event::Duplicate { .. }) => h.duplicates += 1,
             Ok(_) => {}
             Err(e) => h.errors.push(e.name()),
@@ -295,6 +388,22 @@ pub struct Fx {
 impl Fx {
     /// A fixture with the session on (`ack_timeout`) or off (`None`).
     pub fn new(ack_timeout: Option<Duration>) -> Fx {
+        Fx::build(ack_timeout, None, None)
+    }
+
+    /// A session fixture whose client takes commands on the session (RT-1318 S7) from the
+    /// command channel put in `slot`.
+    pub fn with_commands(ack_timeout: Duration, slot: CommandSlot) -> Fx {
+        Fx::build(Some(ack_timeout), Some(slot), None)
+    }
+
+    /// As [`Fx::with_commands`], the agent granting `credit` bytes per channel
+    /// (`Agent:Session:InitialCreditBytes`).
+    pub fn with_commands_credit(ack_timeout: Duration, slot: CommandSlot, credit: u64) -> Fx {
+        Fx::build(Some(ack_timeout), Some(slot), Some(credit))
+    }
+
+    fn build(ack_timeout: Option<Duration>, slot: Option<CommandSlot>, credit: Option<u64>) -> Fx {
         let env = TestEnv::new();
         let cloud = FakeCloud::start();
         let agent = agent(&env, &cloud);
@@ -302,6 +411,7 @@ impl Fx {
             Arc::new(SqliteOutbox::open(env.paths.outbox_db(), i64::MAX, &env.log).unwrap());
         let hub = Arc::new(Mutex::new(Hub {
             ack_through: u64::MAX,
+            ack_results: true,
             ..Hub::default()
         }));
         let (h, c) = (hub.clone(), Arc::downgrade(&cloud.state));
@@ -314,20 +424,30 @@ impl Fx {
             let settings = Settings {
                 url: session_url(&cloud.base),
                 ack_timeout,
-                config: Config::default(),
+                config: match credit {
+                    Some(c) => Config {
+                        initial_credit: [c; 5],
+                        ..Config::default()
+                    },
+                    None => Config::default(),
+                },
             };
             let retry = RetryPolicy {
                 base_delay: Duration::ZERO,
                 max_delay: Duration::ZERO,
                 ..env.retry.clone()
             };
-            SessionClient::new(
+            let client = SessionClient::new(
                 settings,
                 agent.http.clone(),
                 agent.tokens.clone(),
                 retry,
                 &env.log,
-            )
+            );
+            match slot {
+                Some(slot) => client.with_commands(slot),
+                None => client,
+            }
         });
         let uploader = BatchUploader::new(
             outbox.clone(),

@@ -68,6 +68,11 @@ pub struct SessionOptions {
     pub initial_credit_bytes: i64,
     /// Largest frame in bytes, header and extension included (1 MiB, the dl-rt/1 default).
     pub max_frame_bytes: i32,
+    /// `Agent:Session:Commands` (RT-1318 S7): advertise `MM-Session-Caps: commands` on the
+    /// session upgrade and take cloud commands on channel 2, answering on channel 3. Default
+    /// off; while it is off (or the session is down) commands use the command socket and
+    /// long-poll exactly as before.
+    pub commands: bool,
 }
 
 impl Default for SessionOptions {
@@ -77,6 +82,7 @@ impl Default for SessionOptions {
             ack_timeout_seconds: 5,
             initial_credit_bytes: 1024 * 1024 - 24,
             max_frame_bytes: 1024 * 1024,
+            commands: false,
         }
     }
 }
@@ -337,6 +343,7 @@ impl AgentOptions {
             &format!("{n}:MaxFrameBytes"),
             &mut o.session.max_frame_bytes,
         )?;
+        b.bool(&format!("{n}:Commands"), &mut o.session.commands)?;
         Ok(o)
     }
 
@@ -616,14 +623,20 @@ mod tests {
         assert_eq!(o.session.ack_timeout_seconds, 5);
         assert_eq!(o.session.initial_credit_bytes, 1_048_552);
         assert_eq!(o.session.max_frame_bytes, 1_048_576);
+        assert!(
+            !o.session.commands,
+            "RT-1318 S7: commands on the session default off"
+        );
         let o = load(&[
             ("agent:session:enabled", Some("true")),
             ("Agent:Session:AckTimeoutSeconds", Some("9")),
             ("Agent:Session:InitialCreditBytes", Some("4096")),
             ("Agent:Session:MaxFrameBytes", Some("65536")),
+            ("agent:session:commands", Some("true")),
         ])
         .unwrap();
         assert!(o.session.enabled);
+        assert!(o.session.commands);
         assert_eq!(o.session.ack_timeout_seconds, 9);
         assert_eq!(o.session.initial_credit_bytes, 4096);
         assert_eq!(o.session.max_frame_bytes, 65536);

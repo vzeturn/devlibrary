@@ -205,6 +205,9 @@ pub struct RuntimeParts {
     /// The staff sync's wake-up (`StaffSyncNudge`, ADR 0150): the cashier write pulses
     /// it, the staff sync loop waits on it.
     pub staff_nudge: Arc<crate::staff::StaffSyncNudge>,
+    /// The command channel for session commands (RT-1318 S7): the command service puts
+    /// it here, the uploader's session client takes commands from it.
+    pub session_commands: crate::session::CommandSlot,
 }
 
 impl std::fmt::Debug for RuntimeParts {
@@ -263,6 +266,7 @@ pub fn command_services(
             events: Some(rt.site_events.clone()),
             nudge: rt.capture_nudge.clone(),
             staff_nudge: Some(rt.staff_nudge.clone()),
+            session_commands: Some(rt.session_commands.clone()),
         },
     )
 }
@@ -782,6 +786,7 @@ pub fn build_host(
         site_events: site.reporter.clone(),
         capture_nudge: capture.as_ref().and_then(|c| c.nudge.clone()),
         staff_nudge: Arc::new(crate::staff::StaffSyncNudge::new()),
+        session_commands: crate::session::command_slot(),
     };
     let mut loops: Vec<Box<dyn LoopService>> = Vec::new();
     if let Some(service) = site.service {
@@ -804,6 +809,7 @@ pub fn build_host(
             &services.tokens,
             &services.retry,
             &services.log,
+            &parts.session_commands,
         )),
         batches_per_cycle: o.upload_batches_per_cycle,
         retry: services.retry.clone(),
