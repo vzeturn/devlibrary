@@ -3,6 +3,7 @@
 
 use super::error::{Error, Result, tds_failure};
 pub use super::exists_sql::exists_query;
+use super::fo_room_charge_check::usable_fo_database;
 use super::models::{BootstrapStep, SqlInstance, StepKind, TableSet};
 use super::preflight::SqlServerInfo;
 use crate::capture::failure::code_for;
@@ -261,14 +262,10 @@ pub fn post_to_smile_grants_exists_query(fo: &str) -> String {
 /// 195: done once `pda_sync` holds the grants of the script in the Front Office
 /// database; an invalid name has nothing to grant, as in the script.
 fn post_to_smile_grants_exist(c: &mut Client, step: &BootstrapStep, ctx: &Ctx) -> Result<bool> {
-    let r = run(c, FO_DATABASE_SQL, &[], COMMAND_TIMEOUT, ctx)?;
-    let fo = match r.rows().first().and_then(|row| row.value(0)) {
-        Some(dl_tds::Value::String(s)) if !s.trim().is_empty() => s.trim().to_owned(),
-        _ => "SMILE_FO".to_owned(),
-    };
-    if !fo.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_') {
+    let Some(fo) = usable_fo_database(c, ctx)? else {
         return Ok(true);
-    }
+    };
+
     let r = run(
         c,
         &post_to_smile_grants_exists_query(&fo),
@@ -288,14 +285,10 @@ fn post_to_smile_grants_exist(c: &mut Client, step: &BootstrapStep, ctx: &Ctx) -
 /// 190: done once `pda_sync` may read `Folio` in the Front Office database; an invalid
 /// name has nothing to grant, as in the script.
 fn fo_inhouse_grants_exist(c: &mut Client, step: &BootstrapStep, ctx: &Ctx) -> Result<bool> {
-    let r = run(c, FO_DATABASE_SQL, &[], COMMAND_TIMEOUT, ctx)?;
-    let fo = match r.rows().first().and_then(|row| row.value(0)) {
-        Some(dl_tds::Value::String(s)) if !s.is_empty() => s.clone(),
-        _ => "SMILE_FO".to_owned(),
-    };
-    if !fo.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_') {
+    let Some(fo) = usable_fo_database(c, ctx)? else {
         return Ok(true);
-    }
+    };
+
     let r = run(
         c,
         &fo_inhouse_grants_exists_query(&fo),

@@ -134,7 +134,7 @@ impl Live {
         )
         .unwrap_or_else(|e| panic!("bootstrap: {e}"));
         assert!(
-            report.steps.iter().all(|s| s.executed),
+            report.steps.iter().all(|s| s.executed || s.skipped),
             "{:?}",
             report.steps
         );

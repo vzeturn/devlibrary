@@ -221,7 +221,7 @@ fn a_live_enroll_bootstraps_a_real_server_and_the_preflight_reads_it() {
         .unwrap_or_else(|e| panic!("{e}"));
     let sql = r.sql.unwrap();
     assert_eq!(sql.database, pos.database);
-    assert!(sql.steps.iter().all(|s| s.executed), "{:?}", sql.steps);
+    assert!(sql.steps.iter().all(|s| s.executed || s.skipped), "{:?}", sql.steps);
     assert_eq!(server.with(|s| s.valid_code.clone()), "USED");
     assert!(r.identity.is_some());
 

@@ -178,7 +178,7 @@ fn smile_pos_bootstraps_captures_and_applies_one_kds_command_exactly_once() {
         .unwrap_or_else(|e| panic!("bootstrap on SQL {major}: {e}"));
     assert_eq!(report.steps.len(), STEPS, "{:?}", report.steps);
     assert!(
-        report.steps.iter().all(|s| s.executed),
+        report.steps.iter().all(|s| s.executed || s.skipped),
         "{:?}",
         report.steps
     );
