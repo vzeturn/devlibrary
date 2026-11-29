@@ -13,8 +13,8 @@ use dl_agent_pda_sync::bootstrap::workflow::{
     EnrollArgs, EnrollParts, EnrollWorkflow, HttpFactory,
 };
 use dl_agent_pda_sync::bootstrap::{
-    AgentLoginProbe, OrderGrantsProbe, SchemaFingerprint, SqlAgentLoginProbe, SqlBootstrapper,
-    SqlInstance, SqlOrderGrantsProbe, SqlServerInfo, check_server,
+    AgentLoginProbe, OrderGrantsProbe, STEPS, SchemaFingerprint, SqlAgentLoginProbe,
+    SqlBootstrapper, SqlInstance, SqlOrderGrantsProbe, SqlServerInfo, check_server, read_script,
 };
 use dl_agent_pda_sync::config::codes;
 use dl_agent_pda_sync::config::sql::agent_connection;
@@ -48,6 +48,8 @@ CREATE TABLE dbo.tmpTrn (TrnSeq int NULL, CheckNo int NULL, Rsv2 int NULL, DscRe
 CREATE TABLE dbo.tmpTrnInfo (CheckNo int NULL, IsDone bit NULL, DoneTime datetime NULL, PToOrder int NULL, POrderTime datetime NULL, OrderQty int NULL, Void bit NULL, TableNo int NULL);
 CREATE TABLE dbo.VoidTrn (CheckNo int NULL);
 CREATE TABLE dbo.TableReservation (nID int NULL);
+CREATE TABLE dbo.Para (ParaName nvarchar(50) NULL, ParaStr nvarchar(200) NULL, RVC int NULL);
+CREATE TABLE dbo.MemberPoint (RefNo int NULL);
 INSERT dbo.TmpInvoice (CheckNo) VALUES (1);";
 
 const ROUTINES: [&str; 4] = [
@@ -56,6 +58,35 @@ const ROUTINES: [&str; 4] = [
     "CREATE PROCEDURE dbo.UpdateTmpInvoice AS RETURN 0;",
     "CREATE FUNCTION dbo.Unicode2TCVN (@s nvarchar(4000)) RETURNS nvarchar(4000) AS BEGIN RETURN @s; END;",
 ];
+
+/// Every `(table, column)` of a column grant (`ON OBJECT::dbo.Table (A, B)`) in the
+/// bootstrap scripts, read from the scripts so a new grant script needs no change here.
+fn granted_columns() -> Vec<(String, String)> {
+    const MARK: &str = "ON OBJECT::dbo.";
+    let mut out = Vec::new();
+    for step in STEPS {
+        let script = read_script(step.resource_name).expect("every step has its script");
+        let mut rest = script;
+        while let Some(at) = rest.find(MARK) {
+            rest = &rest[at + MARK.len()..];
+            let end = rest
+                .find(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .unwrap_or(rest.len());
+            let table = &rest[..end];
+            let after = rest[end..].trim_start();
+            let Some(list) = after.strip_prefix('(') else {
+                continue;
+            };
+            let Some(close) = list.find(')') else {
+                continue;
+            };
+            for column in list[..close].split(',') {
+                out.push((table.to_string(), column.trim().to_string()));
+            }
+        }
+    }
+    out
+}
 
 impl Pos {
     fn create(url: &str) -> Option<Pos> {
@@ -94,6 +125,15 @@ impl Pos {
             ));
         }
         pos.exec(&ddl);
+        // The stub tables get every column a grant script names: a column grant on a
+        // column the table lacks fails the whole setup (error 4615).
+        let mut columns = String::new();
+        for (table, column) in granted_columns() {
+            columns.push_str(&format!(
+                "IF OBJECT_ID(N'dbo.[{table}]', N'U') IS NOT NULL AND COL_LENGTH(N'dbo.[{table}]', N'{column}') IS NULL ALTER TABLE dbo.[{table}] ADD [{column}] int NULL;\n"
+            ));
+        }
+        pos.exec(&columns);
         Some(pos)
     }
 
@@ -221,7 +261,11 @@ fn a_live_enroll_bootstraps_a_real_server_and_the_preflight_reads_it() {
         .unwrap_or_else(|e| panic!("{e}"));
     let sql = r.sql.unwrap();
     assert_eq!(sql.database, pos.database);
-    assert!(sql.steps.iter().all(|s| s.executed || s.skipped), "{:?}", sql.steps);
+    assert!(
+        sql.steps.iter().all(|s| s.executed || s.skipped),
+        "{:?}",
+        sql.steps
+    );
     assert_eq!(server.with(|s| s.valid_code.clone()), "USED");
     assert!(r.identity.is_some());
 
