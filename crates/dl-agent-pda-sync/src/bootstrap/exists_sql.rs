@@ -95,7 +95,28 @@ const EXISTS_SQL: &str = "SELECT CASE @kind
                                     (N'MealPeriod', N'MealName', N'Status'), (N'MealPeriod', N'FromTime', N'Status'),
                                     (N'MealPeriod', N'ToTime', N'Status'), (N'MealPeriod', N'Status', N'Status'),
                                     (N'PkgDef', N'IQty', N'DisplayOrder'), (N'PkgDef', N'IPrice', N'DisplayOrder'),
-                                    (N'PkgDef', N'UseItemPrice', N'DisplayOrder'), (N'PkgDef', N'DisplayOrder', N'DisplayOrder')) w(t, col, guard)
+                                    (N'PkgDef', N'UseItemPrice', N'DisplayOrder'), (N'PkgDef', N'DisplayOrder', N'DisplayOrder'),
+                                    (N'RVCLinkCode', N'LinkCode', N'SubAccNo'), (N'RVCLinkCode', N'LinkFolio', N'SubAccNo'),
+                                    (N'RVCLinkCode', N'SubAccNo', N'SubAccNo'),
+                                    (N'TrnLinkByRVC', N'LinkCode', N'LinkTaxCode'), (N'TrnLinkByRVC', N'LinkFolio', N'LinkTaxCode'),
+                                    (N'TrnLinkByRVC', N'LinkSrcCode', N'LinkTaxCode'), (N'TrnLinkByRVC', N'LinkSTaxCode', N'LinkTaxCode'),
+                                    (N'TrnLinkByRVC', N'LinkTaxCode', N'LinkTaxCode'),
+                                    (N'DiscountDtl', N'LinkCode', N'TaxAccount'), (N'DiscountDtl', N'LinkFolio', N'TaxAccount'),
+                                    (N'DiscountDtl', N'AccountCode', N'TaxAccount'), (N'DiscountDtl', N'SrcAccount', N'TaxAccount'),
+                                    (N'DiscountDtl', N'STaxAccount', N'TaxAccount'), (N'DiscountDtl', N'TaxAccount', N'TaxAccount'),
+                                    (N'TaxClassDef', N'PreAccLink', N'PostAccLink'), (N'TaxClassDef', N'MidAccLink', N'PostAccLink'),
+                                    (N'TaxClassDef', N'PostAccLink', N'PostAccLink'), (N'STaxDef', N'LinkCode', N'LinkCode'),
+                                    (N'SurChgDef', N'PreAccLink', N'PostAccLink'), (N'SurChgDef', N'MidAccLink', N'PostAccLink'),
+                                    (N'SurChgDef', N'PostAccLink', N'PostAccLink'),
+                                    (N'IClassDef', N'PreAccLink', N'PostAccLink'), (N'IClassDef', N'MidAccLink', N'PostAccLink'),
+                                    (N'IClassDef', N'PostAccLink', N'PostAccLink'), (N'CurrencyDef', N'PreAccLink', N'PostAccLink'),
+                                    (N'CurrencyDef', N'MidAccLink', N'PostAccLink'), (N'CurrencyDef', N'PostAccLink', N'PostAccLink'),
+                                    (N'CCardDef', N'PreAccLink', N'PostAccLink'), (N'CCardDef', N'MidAccLink', N'PostAccLink'),
+                                    (N'CCardDef', N'PostAccLink', N'PostAccLink'),
+                                    (N'PaymentMode', N'Interface', N'ZeroPayment'), (N'PaymentMode', N'IntFolio', N'ZeroPayment'),
+                                    (N'PaymentMode', N'TrnCode', N'ZeroPayment'), (N'PaymentMode', N'TrnSub', N'ZeroPayment'),
+                                    (N'PaymentMode', N'VoidTax', N'ZeroPayment'), (N'PaymentMode', N'VoidSTax', N'ZeroPayment'),
+                                    (N'PaymentMode', N'VoidSrc', N'ZeroPayment'), (N'PaymentMode', N'ZeroPayment', N'ZeroPayment')) w(t, col, guard)
     WHERE COL_LENGTH(N'dbo.' + w.t, w.guard) IS NOT NULL
       AND NOT EXISTS (SELECT 1 FROM sys.database_permissions p
          JOIN sys.database_principals u ON u.principal_id = p.grantee_principal_id AND u.name = @name

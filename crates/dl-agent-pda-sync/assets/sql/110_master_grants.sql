@@ -59,3 +59,42 @@ IF OBJECT_ID(N'dbo.DiscountCode', N'U') IS NOT NULL AND COL_LENGTH(N'dbo.Discoun
 
 IF OBJECT_ID(N'dbo.MealPeriod', N'U') IS NOT NULL AND COL_LENGTH(N'dbo.MealPeriod', N'Status') IS NOT NULL
     EXECUTE sys.sp_executesql N'GRANT INSERT ON OBJECT::dbo.MealPeriod TO [pda_sync]; GRANT UPDATE ON OBJECT::dbo.MealPeriod (MealName, FromTime, ToTime, Status) TO [pda_sync];';
+
+-- RT-1557 (ADR 0186): the FO posting links PostToSmile joins. Update only (no INSERT): account code, folio and sub-account of an
+-- existing RVCLinkCode row; the key (outlet, meal period, link item) and LinkType are never written.
+IF OBJECT_ID(N'dbo.RVCLinkCode', N'U') IS NOT NULL AND COL_LENGTH(N'dbo.RVCLinkCode', N'SubAccNo') IS NOT NULL
+    EXECUTE sys.sp_executesql N'GRANT UPDATE ON OBJECT::dbo.RVCLinkCode (LinkCode, LinkFolio, SubAccNo) TO [pda_sync];';
+
+-- RT-1557 S020 (ADR 0186): trn_link writes the FO link columns of an existing TrnLinkByRVC row; the key (outlet, TrnCode,
+-- TrnSubCode) is never written.
+IF OBJECT_ID(N'dbo.TrnLinkByRVC', N'U') IS NOT NULL AND COL_LENGTH(N'dbo.TrnLinkByRVC', N'LinkTaxCode') IS NOT NULL
+    EXECUTE sys.sp_executesql N'GRANT UPDATE ON OBJECT::dbo.TrnLinkByRVC (LinkCode, LinkFolio, LinkSrcCode, LinkSTaxCode, LinkTaxCode) TO [pda_sync];';
+
+-- RT-1557 S021 (ADR 0186): discount_detail_link writes the FO link and BO accounts of an existing DiscountDtl row; the key
+-- (outlet, meal period, discount code, item class) and the discount % are never written.
+IF OBJECT_ID(N'dbo.DiscountDtl', N'U') IS NOT NULL AND COL_LENGTH(N'dbo.DiscountDtl', N'TaxAccount') IS NOT NULL
+    EXECUTE sys.sp_executesql N'GRANT UPDATE ON OBJECT::dbo.DiscountDtl (LinkCode, LinkFolio, AccountCode, SrcAccount, STaxAccount, TaxAccount) TO [pda_sync];';
+
+-- RT-1557 S022 (ADR 0186): tax_class_link, special_tax_link and surcharge_link write the FO links of an existing tax class,
+-- special tax or service charge class; the code and the rate are never written by these entities.
+IF OBJECT_ID(N'dbo.TaxClassDef', N'U') IS NOT NULL AND COL_LENGTH(N'dbo.TaxClassDef', N'PostAccLink') IS NOT NULL
+    EXECUTE sys.sp_executesql N'GRANT UPDATE ON OBJECT::dbo.TaxClassDef (PreAccLink, MidAccLink, PostAccLink) TO [pda_sync];';
+IF OBJECT_ID(N'dbo.STaxDef', N'U') IS NOT NULL AND COL_LENGTH(N'dbo.STaxDef', N'LinkCode') IS NOT NULL
+    EXECUTE sys.sp_executesql N'GRANT UPDATE ON OBJECT::dbo.STaxDef (LinkCode) TO [pda_sync];';
+IF OBJECT_ID(N'dbo.SurChgDef', N'U') IS NOT NULL AND COL_LENGTH(N'dbo.SurChgDef', N'PostAccLink') IS NOT NULL
+    EXECUTE sys.sp_executesql N'GRANT UPDATE ON OBJECT::dbo.SurChgDef (PreAccLink, MidAccLink, PostAccLink) TO [pda_sync];';
+
+-- RT-1557 S023 (ADR 0186): item_class_link and currency_link write the FO links of an existing item class or currency; the name,
+-- the exchange rate and the key are never written by these entities (IClassDef.LastChangeTime is already granted above).
+IF OBJECT_ID(N'dbo.IClassDef', N'U') IS NOT NULL AND COL_LENGTH(N'dbo.IClassDef', N'PostAccLink') IS NOT NULL
+    EXECUTE sys.sp_executesql N'GRANT UPDATE ON OBJECT::dbo.IClassDef (PreAccLink, MidAccLink, PostAccLink) TO [pda_sync];';
+IF OBJECT_ID(N'dbo.CurrencyDef', N'U') IS NOT NULL AND COL_LENGTH(N'dbo.CurrencyDef', N'PostAccLink') IS NOT NULL
+    EXECUTE sys.sp_executesql N'GRANT UPDATE ON OBJECT::dbo.CurrencyDef (PreAccLink, MidAccLink, PostAccLink) TO [pda_sync];';
+-- card_type_link (CCardDef): the FO links of a card type only; the key and the acquirer details are never written.
+IF OBJECT_ID(N'dbo.CCardDef', N'U') IS NOT NULL AND COL_LENGTH(N'dbo.CCardDef', N'PostAccLink') IS NOT NULL
+    EXECUTE sys.sp_executesql N'GRANT UPDATE ON OBJECT::dbo.CCardDef (PreAccLink, MidAccLink, PostAccLink) TO [pda_sync];';
+
+-- RT-1557 S018 (ADR 0198): payment_mode_link writes the FO interface fields of an existing payment mode; the key, the code (PMode),
+-- the type and the name (payment_mode) are never written by this entity.
+IF OBJECT_ID(N'dbo.PaymentMode', N'U') IS NOT NULL AND COL_LENGTH(N'dbo.PaymentMode', N'ZeroPayment') IS NOT NULL
+    EXECUTE sys.sp_executesql N'GRANT UPDATE ON OBJECT::dbo.PaymentMode (Interface, IntFolio, TrnCode, TrnSub, VoidTax, VoidSTax, VoidSrc, ZeroPayment) TO [pda_sync];';

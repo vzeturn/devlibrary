@@ -5,6 +5,10 @@
 use super::column::MasterColumn;
 use super::combo::COMBO_LINE;
 use super::key::{MasterKey, MasterKeyColumn};
+use super::linkcode::{
+    CARD_TYPE_LINK, CURRENCY_LINK, DISCOUNT_DETAIL_LINK, ITEM_CLASS_LINK, PAYMENT_MODE_LINK,
+    RVC_LINK_CODE, SPECIAL_TAX_LINK, SURCHARGE_LINK, TAX_CLASS_LINK, TRN_LINK,
+};
 use super::menu::{DISCOUNT_CODE, ITEM, ITEM_GROUP, MEAL_PERIOD, MENU_CATEGORY, MENU_ITEM};
 use super::{MasterEntity, outlet_params};
 
@@ -157,4 +161,14 @@ pub const ENTITIES: &[&MasterEntity] = &[
     &DISCOUNT_CODE,
     &MEAL_PERIOD,
     &COMBO_LINE,
+    &RVC_LINK_CODE,
+    &TRN_LINK,
+    &DISCOUNT_DETAIL_LINK,
+    &TAX_CLASS_LINK,
+    &SPECIAL_TAX_LINK,
+    &SURCHARGE_LINK,
+    &ITEM_CLASS_LINK,
+    &CURRENCY_LINK,
+    &CARD_TYPE_LINK,
+    &PAYMENT_MODE_LINK,
 ];

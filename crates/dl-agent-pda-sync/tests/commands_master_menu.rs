@@ -22,7 +22,10 @@ fn the_six_menu_entities_are_allow_listed() {
         assert!(entity.insert_sql.is_some(), "{wire} can be created");
         assert!(ENTITIES.iter().any(|e| e.wire == wire));
     }
-    assert_eq!(ENTITIES.len(), 15);
+    // 15 before RT-1557; 16 with rvc_link_code, 17 with trn_link, 18 with discount_detail_link (S021); 21 with the tax, special
+    // tax and service charge FO links (S022); 23 with item class and currency links, 24 with card types (S023); 25 with the
+    // payment mode FO fields (S018).
+    assert_eq!(ENTITIES.len(), 25);
 }
 
 #[test]

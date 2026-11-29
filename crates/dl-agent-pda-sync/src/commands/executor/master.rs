@@ -62,6 +62,11 @@ impl SiteCommandExecutor {
         if entity.protects(&key) {
             return Ok(self.reject(c, master_reasons::ROW_PROTECTED));
         }
+        if let Some(why) =
+            crate::commands::master::outlet_params::value_problem(entity, &key, &values)
+        {
+            return Ok(self.invalid(c, &why));
+        }
         let Some(table) = mapper.catalog().find(entity.table) else {
             return Err(CommandError::invalid(format!(
                 "Table {} is not in the sync catalog.",

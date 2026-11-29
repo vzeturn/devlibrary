@@ -11,7 +11,7 @@ fn combo_line_is_allow_listed_on_pkgdef_and_can_be_created() {
     assert_eq!(entity.table, "PkgDef");
     assert!(entity.keeps_missing);
     assert!(entity.insert_sql.is_some());
-    assert_eq!(ENTITIES.last().map(|e| e.wire), Some("combo_line"));
+    assert!(ENTITIES.iter().any(|e| e.wire == "combo_line"));
     let names: Vec<&str> = entity.writable.iter().map(|c| c.name).collect();
     assert_eq!(names, ["IQty", "IPrice", "UseItemPrice", "DisplayOrder"]);
 }

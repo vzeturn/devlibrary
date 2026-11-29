@@ -339,7 +339,6 @@ fn protected_outlet_params_are_never_read_or_written() {
         "lasttrn",
         "CurDate",
         "BillNoLength",
-        "InterfaceDB",
         "TrainingMode",
     ] {
         let t = T::new();
@@ -351,6 +350,29 @@ fn protected_outlet_params_are_never_read_or_written() {
             );
         }
         assert!(t.master_calls().is_empty(), "{name}");
+    }
+}
+
+/// RT-1557 S018: the FO interface switch is writable, but only with a value the close can use.
+#[test]
+fn interface_params_refuse_an_unusable_value_before_any_sql() {
+    for (name, value) in [
+        ("InterfaceDB", "x];DROP"),
+        ("InterfaceDB", "SMILE FO"),
+        ("InterfaceType", "10"),
+    ] {
+        let t = T::new();
+        let key = format!("4:{name}");
+        for expected in [Some("any"), None] {
+            let r = t.run(&OUTLET_PARAM, &key, &[("ParaStr", value)], expected);
+            assert_ne!(r.status, CommandStatus::Applied, "{name}={value}");
+            assert_ne!(
+                r.reason.as_deref(),
+                Some(master_reasons::ROW_PROTECTED),
+                "{name}"
+            );
+        }
+        assert!(t.master_calls().is_empty(), "{name}={value}");
     }
 }
 
