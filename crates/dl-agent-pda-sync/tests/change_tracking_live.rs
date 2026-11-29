@@ -453,3 +453,59 @@ DELETE FROM dbo.{KEYED} WHERE Id = 2;"
     let snap = SqlCtPort::new(SqlServerSourceOptions::new(live.agent.clone()));
     assert_eq!(snap.changes(&query(v0, None), &c).unwrap().len(), 3);
 }
+
+/// RT-1318 first enable: rows written before Change Tracking was turned on are in no
+/// version, the current version right after the enable is a valid baseline (not older than
+/// the table's minimum valid version) and nothing reads after it; only a later change does.
+/// This is what lets the reader take the baseline without sending the table again.
+#[test]
+fn the_version_at_the_first_enable_is_a_valid_baseline_with_nothing_to_read() {
+    let Some(live) = start() else { return };
+    live.pos.exec(&format!(
+        "INSERT INTO dbo.{KEYED} (Id, Note) VALUES (1, N'old'), (2, N'old'), (3, N'old');"
+    ));
+    let tables = tables();
+    let enabled = round(&live, &probe(&live, &tables), &admin(&live));
+    assert!(!enabled.pending, "{}", enabled.summary());
+    let port = SqlCtPort::new(SqlServerSourceOptions::new(live.agent.clone()));
+    let c = ctx();
+
+    let baseline = port
+        .current_version(&c)
+        .unwrap()
+        .expect("the database tracks");
+    let min_valid = port
+        .min_valid_version(KEYED, &c)
+        .unwrap()
+        .expect("the table is tracked");
+    assert!(
+        min_valid <= baseline,
+        "the baseline {baseline} is not older than the minimum valid {min_valid}"
+    );
+    let query = |after: i64, upto: i64| CtQuery {
+        table: KEYED.into(),
+        key_columns: vec!["Id".into()],
+        exclude_columns: vec![],
+        bytes_columns: vec!["Note".into()],
+        after,
+        upto,
+        limit: None,
+    };
+    // Even from the oldest valid version the rows of before the enable are not changes.
+    assert!(
+        port.changes(&query(min_valid, baseline), &c)
+            .unwrap()
+            .is_empty(),
+        "rows of before the enable are in no version"
+    );
+
+    live.pos.exec(&format!(
+        "UPDATE dbo.{KEYED} SET Note = N'new' WHERE Id = 2;"
+    ));
+    let upto = port.current_version(&c).unwrap().unwrap();
+    assert!(upto > baseline, "{baseline} -> {upto}");
+    let after = port.changes(&query(baseline, upto), &c).unwrap();
+    assert_eq!(after.len(), 1, "only the change after the baseline");
+    assert_eq!(after[0].op, CtOp::Update);
+    assert!(after[0].row.is_some());
+}

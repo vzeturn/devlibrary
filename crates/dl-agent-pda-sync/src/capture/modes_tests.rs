@@ -280,6 +280,52 @@ fn polling_skips_the_tables_change_tracking_reads_and_the_rescan_still_covers_th
     assert_eq!(sent_checks(&site.h), ["3"], "the ledger rescan");
 }
 
+/// RT-1318: a baseline skips the versions up to it, so what changed between the table's
+/// last poll and the baseline is sent by one more polling pass before polling lets go.
+#[test]
+fn a_baselined_table_is_polled_once_more_before_change_tracking_takes_over() {
+    let site = polled_site();
+    let e = site.modes_engine(&ct_on(&["Invoice", "CGGroup"]));
+    let modes = e.capture_modes().unwrap().clone();
+    e.run_initial_snapshot(&bg()).unwrap();
+    site.h.sink.clear();
+    // Changed after the last poll and before the baseline: no version after it names them.
+    site.h.source.add("Invoice", vec![invoice(3, "75")]);
+    site.h.source.add("CGGroup", vec![group("G2")]);
+    site.ct.at(5);
+    let reader = site.reader(true, &["Invoice", "CGGroup"]);
+    let out = e.run_change_tracking(&reader, &bg()).unwrap();
+    assert_eq!(out.baselined, ["Invoice", "CGGroup"]);
+    assert!(out.fallbacks.is_empty() && out.mode_changes.is_empty());
+    assert!(lock(&site.fallback.asked).is_empty());
+    assert!(site.h.sink.rows("Invoice").is_empty() && site.h.sink.rows("CGGroup").is_empty());
+    assert_eq!(modes.mode("Invoice"), CaptureMode::Poll);
+    assert_eq!(modes.mode("CGGroup"), CaptureMode::Poll);
+
+    // A later cycle reads them and still leaves them polled.
+    site.ct.at(6);
+    e.run_change_tracking(&reader, &bg()).unwrap();
+    assert_eq!(modes.mode("Invoice"), CaptureMode::Poll);
+
+    let tail = e.run_ledger_tail(&bg()).unwrap();
+    assert_eq!(sent_checks(&site.h), ["3"], "the gap before the baseline");
+    assert_eq!(modes.mode("Invoice"), CaptureMode::ChangeTracking);
+    assert_eq!(modes.mode("CGGroup"), CaptureMode::Poll, "its own pass");
+    assert!(
+        tail.notes.iter().any(|n| n.starts_with("Invoice:")),
+        "{:?}",
+        tail.notes
+    );
+    e.run_masters(&bg()).unwrap();
+    assert_eq!(site.h.sink.rows("CGGroup").len(), 1);
+    assert_eq!(modes.mode("CGGroup"), CaptureMode::ChangeTracking);
+
+    // Polling let go: a change no version names is left to the rescans.
+    site.h.source.add("Invoice", vec![invoice(4, "20")]);
+    e.run_ledger_tail(&bg()).unwrap();
+    assert_eq!(sent_checks(&site.h), ["3"]);
+}
+
 #[test]
 fn a_failed_read_puts_that_table_back_on_polling_until_its_retry() {
     let site = Site::new();

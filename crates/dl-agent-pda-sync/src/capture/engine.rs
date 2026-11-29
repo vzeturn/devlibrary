@@ -15,7 +15,7 @@ use super::modes::{CaptureModeSettings, CaptureModes};
 use super::open_check::{self, OpenCheckCapture};
 use super::options::CaptureOptions;
 use super::pipeline::blob_table;
-use super::plan::CapturePlan;
+use super::plan::{CapturePlan, PlanTable};
 use super::report::CaptureReport;
 use super::sinks::{BatchSink, BlobSink, EchoSuppressor, NoEchoSuppressor};
 use super::snapshot::{InitialSnapshotRunner, SnapshotResult, cursors_of};
@@ -145,7 +145,9 @@ impl CaptureEngine {
         };
         let tables = m.polled(&self.plan.ledger);
         let _gate = m.gate_for(&tables);
-        ledger.tail(&m.polled(&tables), &self.deadline(), ctx)
+        let tables = m.polled(&tables);
+        let report = ledger.tail(&tables, &self.deadline(), ctx)?;
+        Ok(hand_over(m, &tables, report))
     }
 
     /// The ledger rescan pass, over every ledger table: the safety net of the tables
@@ -169,7 +171,9 @@ impl CaptureEngine {
         };
         let tables = m.polled(&self.plan.masters);
         let _gate = m.gate_for(&tables);
-        MasterScanCapture::new(&self.cx).run(&m.polled(&tables), ctx)
+        let tables = m.polled(&tables);
+        let report = MasterScanCapture::new(&self.cx).run(&tables, ctx)?;
+        Ok(hand_over(m, &tables, report))
     }
 
     /// The safety net of the masters Change Tracking reads (RT-1318 S10): a full scan of
@@ -346,4 +350,33 @@ impl CaptureEngine {
             .insert(TEXT_REVISION_CURSOR, Some(TEXT_REVISION.to_owned()));
         self.cx.state.commit(&commit, ctx)
     }
+}
+
+/// After a polling pass over `tables` (RT-1318): the tables that took a Change Tracking
+/// baseline before it and were read whole by it leave polling, noted in the report. A pass
+/// cut by its deadline hands nothing over, nor does a table skipped after a schema error.
+fn hand_over(
+    modes: &CaptureModes,
+    tables: &[PlanTable],
+    mut report: CaptureReport,
+) -> CaptureReport {
+    if report.deadline_hit {
+        return report;
+    }
+    let whole: Vec<PlanTable> = tables
+        .iter()
+        .filter(|p| {
+            !report
+                .table_faults
+                .iter()
+                .any(|f| f.table.eq_ignore_ascii_case(p.name()))
+        })
+        .cloned()
+        .collect();
+    for table in modes.poll_passed(&whole) {
+        report.notes.push(format!(
+            "{table}: polled once after its change tracking baseline, change tracking reads it from now on"
+        ));
+    }
+    report
 }

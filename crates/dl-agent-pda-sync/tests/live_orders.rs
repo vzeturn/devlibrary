@@ -574,9 +574,12 @@ fn a_grant_lost_after_bootstrap_rolls_the_verb_back_with_its_journal_row_and_the
         Some("khach huy mon"),
     );
 
-    // A business write denied halfway: the batch's earlier statements roll back.
+    // A business write denied halfway: the batch's earlier statements roll back. The
+    // full read/write step (210) makes pda_sync a db_datawriter, so revoking the object
+    // grant no longer takes the right away: a DENY stands for the lost grant, and the
+    // REVOKE before the replay lifts it.
     let before = writes(&t, check);
-    t.admin("REVOKE INSERT ON OBJECT::dbo.VoidTrn FROM [pda_sync];", &[]);
+    t.admin("DENY INSERT ON OBJECT::dbo.VoidTrn TO [pda_sync];", &[]);
     let refused = t.run(&voided);
     assert_eq!(
         (refused.status, refused.reason.as_deref()),
@@ -594,6 +597,7 @@ fn a_grant_lost_after_bootstrap_rolls_the_verb_back_with_its_journal_row_and_the
         None,
         "a grants refusal is not logged"
     );
+    t.admin("REVOKE INSERT ON OBJECT::dbo.VoidTrn FROM [pda_sync];", &[]);
     for b in batches(read_script("Sql.070_order_grants.sql").unwrap()) {
         t.admin(b, &[]);
     }
@@ -620,7 +624,7 @@ fn a_grant_lost_after_bootstrap_rolls_the_verb_back_with_its_journal_row_and_the
     );
     let before = writes(&t, check);
     t.admin(
-        "REVOKE INSERT ON OBJECT::dbo.Pda_SyncCommandLog FROM [pda_sync];",
+        "DENY INSERT ON OBJECT::dbo.Pda_SyncCommandLog TO [pda_sync];",
         &[],
     );
     let refused = t.run(&tea);
@@ -634,7 +638,7 @@ fn a_grant_lost_after_bootstrap_rolls_the_verb_back_with_its_journal_row_and_the
         "the posted line and its line number roll back with the journal row"
     );
     t.admin(
-        "GRANT INSERT ON OBJECT::dbo.Pda_SyncCommandLog TO [pda_sync];",
+        "REVOKE INSERT ON OBJECT::dbo.Pda_SyncCommandLog FROM [pda_sync]; GRANT INSERT ON OBJECT::dbo.Pda_SyncCommandLog TO [pda_sync];",
         &[],
     );
     let posted = t.applied(&tea);
