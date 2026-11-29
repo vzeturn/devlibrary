@@ -7,6 +7,14 @@
 //!
 //! A stream never mixes paths while it has frames in flight: a batch too large for a frame
 //! is posted only once its stream's earlier frames are acknowledged.
+//!
+//! RT-1318 S6: a frame the cloud refuses for good comes back as a dl-rt/1 `refuse` with the
+//! HTTP status and error body its POST would get; its row is settled by the same
+//! [`BatchUploader::answer`] (quarantined, parked or renumbered), so the session stays up
+//! and the channel moves past the frame. A stream renumbered while frames of it are in
+//! flight leaves those frames with stale seqs: while the link is up the cloud answers them
+//! in order before anything sent later (they come back refused and are dropped here), and
+//! once the link is down they are forgotten so a resume never sends them again.
 
 use std::collections::{BTreeMap, HashSet};
 use std::time::{Duration, Instant};
@@ -14,12 +22,13 @@ use std::time::{Duration, Instant};
 use dl_agent_rt::Ext;
 use dl_json::Value as Json;
 
-use super::{BatchUploader, UploadCycleResult, parse_body, table_of};
+use super::{BatchUploader, Outcome, UploadCycleResult, parse_body, table_of};
 use crate::contracts::wire::{sync_streams, with_t_sent};
 use crate::outbox::batches::OutboxItem;
 use crate::outbox::error::UploadError;
 use crate::reporting::Value;
 use crate::session::{Down, Sent, SessionClient};
+use crate::transport::SyncResponse;
 use crate::util::ctx::Ctx;
 use crate::util::hop_clock;
 
@@ -58,6 +67,35 @@ pub(super) enum Lane {
     PostToo(UploadCycleResult),
 }
 
+/// What settling the acknowledged and refused frames did.
+#[derive(Default)]
+struct Settled {
+    /// A row was deleted or settled.
+    progressed: bool,
+    /// A refusal's answer backs the cycle off (`Outcome::Retry`).
+    retry: bool,
+    /// A refusal renumbered a stream: what the cycle peeked carries stale seqs.
+    repeek: bool,
+}
+
+impl Settled {
+    /// How the cycle ends here, if it does: as [`BatchUploader::drain`] ends on the same
+    /// outcomes.
+    fn stop(&self, progressed: bool) -> Option<UploadCycleResult> {
+        if self.retry {
+            Some(if progressed {
+                UploadCycleResult::Progress
+            } else {
+                UploadCycleResult::Blocked
+            })
+        } else if self.repeek {
+            Some(UploadCycleResult::Progress)
+        } else {
+            None
+        }
+    }
+}
+
 /// A positive whole number field of the batch JSON (epoch µs).
 fn micros(root: &Json, name: &str) -> Option<u64> {
     let Json::Object(m) = root else { return None };
@@ -92,6 +130,7 @@ impl BatchUploader {
         ctx: &Ctx,
     ) -> Result<Lane, UploadError> {
         let Some(mut lane) = self.session.take() else {
+            self.renumbered.clear();
             return Ok(Lane::Post);
         };
         let result = self.lane_cycle(&mut lane, max_batches, skip, ctx);
@@ -106,14 +145,19 @@ impl BatchUploader {
         skip: &mut Vec<String>,
         ctx: &Ctx,
     ) -> Result<Lane, UploadError> {
+        self.drop_stale(lane);
         if !lane.client.connect(ctx) {
             return Ok(Lane::Post);
         }
         let mut progressed = match lane.client.pump(Duration::ZERO) {
             Ok(p) => p,
-            Err(down) => return self.lane_down(lane, &down),
+            Err(down) => return self.lane_down(lane, &down, skip, ctx),
         };
-        progressed |= self.settle(lane)?;
+        let settled = self.settle(lane, skip, ctx)?;
+        progressed |= settled.progressed;
+        if let Some(result) = settled.stop(progressed) {
+            return Ok(Lane::Done(result));
+        }
         let in_flight = i32::try_from(lane.inflight.len()).unwrap_or(i32::MAX);
         let items = self.outbox.peek_live_first(
             max_batches.saturating_add(in_flight),
@@ -127,7 +171,11 @@ impl BatchUploader {
             if held {
                 break;
             }
-            if sending.contains(&item.id) || too_large.contains(&item.stream) {
+            // A stream with stale frames in flight waits until the cloud has answered them.
+            if sending.contains(&item.id)
+                || too_large.contains(&item.stream)
+                || self.renumbered.contains(&item.stream)
+            {
                 continue;
             }
             // RT-1318: the batch is handed to the transport now (`t_sent`), the same body
@@ -157,18 +205,22 @@ impl BatchUploader {
                     );
                     too_large.push(item.stream);
                 }
-                Err(down) => return self.lane_down(lane, &down),
+                Err(down) => return self.lane_down(lane, &down, skip, ctx),
             }
         }
         if !lane.inflight.is_empty() || held {
             match lane.client.pump(ACK_WAIT) {
                 Ok(p) => progressed |= p,
-                Err(down) => return self.lane_down(lane, &down),
+                Err(down) => return self.lane_down(lane, &down, skip, ctx),
             }
-            progressed |= self.settle(lane)?;
+            let settled = self.settle(lane, skip, ctx)?;
+            progressed |= settled.progressed;
             if lane.client.stalled() {
                 let down = lane.client.give_up();
-                return self.lane_down(lane, &down);
+                return self.lane_down(lane, &down, skip, ctx);
+            }
+            if let Some(result) = settled.stop(progressed) {
+                return Ok(Lane::Done(result));
             }
         }
         let busy = progressed || held || !lane.inflight.is_empty();
@@ -189,17 +241,53 @@ impl BatchUploader {
         Ok(Lane::Done(result))
     }
 
-    /// Deletes the rows of every frame the cloud's cumulative ack covers, as a 2xx POST
-    /// does; true when any was settled.
-    fn settle(&mut self, lane: &mut SessionLane) -> Result<bool, UploadError> {
+    /// Settles every frame the cloud's cumulative ack or refusal covers: an acknowledged
+    /// frame's row is deleted as a 2xx POST does; a refused frame's row gets the answer the
+    /// same refusal gets over POST (RT-1318 S6). `skip` grows by the streams a refusal parks;
+    /// a refusal for a stream already in it is left alone, as POST would not have sent it.
+    fn settle(
+        &mut self,
+        lane: &mut SessionLane,
+        skip: &mut Vec<String>,
+        ctx: &Ctx,
+    ) -> Result<Settled, UploadError> {
         let acked = lane.client.acked();
-        let mut settled = false;
+        let mut out = Settled::default();
         while let Some(entry) = lane.inflight.first_entry() {
             if *entry.key() > acked {
                 break;
             }
             let seq = *entry.key();
             let f = entry.remove();
+            if let Some(refusal) = lane.client.take_refusal(seq) {
+                // POST sends no later batch of a parked stream: these rows stay queued and
+                // go again once the stream is unparked.
+                if skip.contains(&f.item.stream) {
+                    self.log.debug(
+                        "Refusal of session frame {Frame} (HTTP {Status}) left for later: stream {Stream} is parked",
+                        &[
+                            Value::from(seq),
+                            Value::from(i32::from(refusal.status)),
+                            Value::from(&f.item.stream),
+                        ],
+                    );
+                    continue;
+                }
+                let resp = SyncResponse {
+                    status: refusal.status,
+                    body: refusal.body.into_bytes(),
+                    reused: true,
+                };
+                match self.refusal(&f, seq, &resp, ctx)? {
+                    Some(Outcome::Done) => out.progressed = true,
+                    Some(Outcome::Parked) => skip.push(f.item.stream.clone()),
+                    Some(Outcome::Retry) => out.retry = true,
+                    Some(Outcome::Repeek) => out.repeek = true,
+                    // A stale frame answered: its stream may send again.
+                    None => out.progressed = true,
+                }
+                continue;
+            }
             if f.item.stream == sync_streams::OPEN {
                 self.log.info(
                     "Batch {Stream}#{Seq} of {Table} acknowledged over the session as frame {Frame}, {AckMs} ms after it was sent",
@@ -214,19 +302,80 @@ impl BatchUploader {
             }
             self.outbox.ack(f.item.id)?;
             self.parent_arrived(&f.item.stream);
-            settled = true;
+            out.progressed = true;
         }
-        Ok(settled)
+        lane.client.forget_refusals_through(acked);
+        Ok(out)
+    }
+
+    /// A refused frame's batch, answered as its POST would be; `None` when the row is no
+    /// longer the one the frame carried (settled, quarantined or renumbered since).
+    fn refusal(
+        &mut self,
+        f: &Inflight,
+        seq: u64,
+        resp: &SyncResponse,
+        ctx: &Ctx,
+    ) -> Result<Option<Outcome>, UploadError> {
+        let item = &f.item;
+        if !self.outbox.is_live(item.id, item.seq)? {
+            self.log.debug(
+                "Refusal of session frame {Frame} (HTTP {Status}) ignored: batch {Stream}#{Seq} was settled or renumbered since",
+                &[
+                    Value::from(seq),
+                    Value::from(i32::from(resp.status)),
+                    Value::from(&item.stream),
+                    Value::from(item.seq),
+                ],
+            );
+            return Ok(None);
+        }
+        self.log.warn(
+            "Batch {Stream}#{Seq} of {Table} refused over the session as frame {Frame} (HTTP {Status}); settled as that POST answer",
+            &[
+                Value::from(&item.stream),
+                Value::from(item.seq),
+                Value::from(table_of(&item.payload).unwrap_or_else(|| "?".to_owned())),
+                Value::from(seq),
+                Value::from(i32::from(resp.status)),
+            ],
+        );
+        self.answer(item, resp, f.sent.elapsed(), ctx).map(Some)
+    }
+
+    /// Forgets the frames in flight once a stream renumbered while they were sent can no
+    /// longer have them answered on the link they went out on (see the module docs); while
+    /// the link is up the stream only waits for their answers.
+    fn drop_stale(&mut self, lane: &mut SessionLane) {
+        let in_flight = |s: &String| lane.inflight.values().any(|f| &f.item.stream == s);
+        self.renumbered.retain(in_flight);
+        if self.renumbered.is_empty() || lane.client.is_up() {
+            return;
+        }
+        let streams = std::mem::take(&mut self.renumbered).join(", ");
+        let dropped = lane.client.forget_unacked();
+        lane.inflight.clear();
+        self.log.warn(
+            "Stream {Streams} was renumbered with session frames in flight: {Frames} unacknowledged capture frames dropped, their batches are sent again from the outbox",
+            &[Value::from(streams), Value::from(dropped)],
+        );
     }
 
     /// The link is down: the cycle posts. Acks read before it went down still settle;
     /// frames still in flight stay so their acks after the next resume settle them, unless
     /// the channel was re-based and they are gone.
-    fn lane_down(&mut self, lane: &mut SessionLane, down: &Down) -> Result<Lane, UploadError> {
+    fn lane_down(
+        &mut self,
+        lane: &mut SessionLane,
+        down: &Down,
+        skip: &mut Vec<String>,
+        ctx: &Ctx,
+    ) -> Result<Lane, UploadError> {
         if down.reset {
             lane.inflight.clear();
         }
-        self.settle(lane)?;
+        self.settle(lane, skip, ctx)?;
+        self.drop_stale(lane);
         Ok(Lane::Post)
     }
 }

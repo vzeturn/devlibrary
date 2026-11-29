@@ -72,6 +72,28 @@ pub enum Event {
         /// Frames released by this ack (their outbox rows may be deleted).
         released: usize,
     },
+    /// The peer refused one of our data frames for good. Frames before it are committed
+    /// (as by an ack); settle `seq` as `status` + `body` say, never resend it.
+    Refused {
+        /// Channel.
+        chan: Channel,
+        /// The refused seq.
+        seq: u64,
+        /// Status of the refusal (the HTTP status the same content gets over HTTP).
+        status: u16,
+        /// Body of the refusal (usually the HTTP error JSON).
+        body: String,
+        /// Frames released by this refusal, the refused one included.
+        released: usize,
+    },
+    /// A refusal of a frame already settled, or (while resuming) of a frame this sender never
+    /// sent: nothing to do.
+    RefusalIgnored {
+        /// Channel.
+        chan: Channel,
+        /// The refused seq.
+        seq: u64,
+    },
     /// The peer granted credit.
     Credit {
         /// Channel.
@@ -257,6 +279,50 @@ impl Session {
         Ok(())
     }
 
+    /// Frame `seq` of `chan` (the next one due for commit) will never be applied and the
+    /// refusal is durably recorded with the high-water mark `seq`: queues the `refuse`.
+    pub fn refuse(
+        &mut self,
+        chan: Channel,
+        seq: u64,
+        status: u16,
+        body: &str,
+        now_us: u64,
+    ) -> Result<(), Error> {
+        let f = self.receivers[chan.index()].refuse(seq, status, body, now_us)?;
+        if self.state == SessionState::Open {
+            self.queues[0].push_back(f);
+        }
+        Ok(())
+    }
+
+    /// Queues again the `refuse` of a frame refused on an earlier connection. When a
+    /// `resume(last_acked)` arrives, call it for every stored refusal of that channel in
+    /// `last_acked + 1 ..= hwm`, in seq order, before [`handle`](Self::handle) queues the
+    /// `resume_ok`; the peer would otherwise take the refused frames as acknowledged.
+    pub fn replay_refusal(
+        &mut self,
+        chan: Channel,
+        seq: u64,
+        status: u16,
+        body: &str,
+        now_us: u64,
+    ) -> Result<(), Error> {
+        if self.state != SessionState::Open {
+            return Err(Error::NotConnected);
+        }
+        let committed = self.receivers[chan.index()].committed();
+        if seq == 0 || seq > committed {
+            return Err(Error::CommitAhead {
+                chan,
+                seq,
+                received: committed,
+            });
+        }
+        self.queues[0].push_back(Frame::refuse(chan, seq, status, body, now_us));
+        Ok(())
+    }
+
     /// Frames received but not committed were lost (see [`ChannelReceiver::rewind`]).
     pub fn rewind(&mut self, chan: Channel) {
         self.receivers[chan.index()].rewind();
@@ -342,6 +408,23 @@ impl Session {
                     released,
                 }
             }
+            Kind::Refuse => match self.senders[i].on_refuse(frame.seq)? {
+                Some(released) => {
+                    self.pull_resends(chan, now_us);
+                    Event::Refused {
+                        chan,
+                        seq: frame.seq,
+                        // validate() proved the status and the UTF-8 body.
+                        status: frame.refuse_status().unwrap_or(0),
+                        body: frame.refuse_body().unwrap_or_default().to_string(),
+                        released,
+                    }
+                }
+                None => Event::RefusalIgnored {
+                    chan,
+                    seq: frame.seq,
+                },
+            },
             Kind::Credit => {
                 // validate() proved the 8-byte payload.
                 let bytes = frame.credit_bytes().unwrap_or(0);

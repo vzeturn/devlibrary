@@ -332,10 +332,9 @@ pub fn capture_with(s: &AgentServices, source: SourceFactory) -> Result<CaptureP
         s.clock.clone(),
         &s.log,
     )?;
-    let store: Arc<dyn BatchStore> = Arc::new(OutboxBatchStore::new(
-        s.outbox.clone(),
-        Some(s.clock.clone()),
-    ));
+    let store: Arc<dyn BatchStore> = Arc::new(
+        OutboxBatchStore::new(s.outbox.clone(), Some(s.clock.clone())).with_wake(wake.clone()),
+    );
     let config: Arc<dyn RuntimeConfigSource> = s.runtime_config.clone();
     Ok(CapturePlugin {
         service: Box::new(CaptureService::new(runner.clone(), store, config)),

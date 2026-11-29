@@ -18,6 +18,7 @@ KIND = {
     "ping": 6,
     "pong": 7,
     "close": 8,
+    "refuse": 9,
 }
 U64MAX = 2**64 - 1
 
@@ -64,6 +65,10 @@ def fields(
 
 def close_payload(code, reason):
     return struct.pack(">H", code) + reason
+
+
+def refuse_payload(status, body):
+    return struct.pack(">H", status) + body
 
 
 vectors = []
@@ -173,6 +178,33 @@ ok(
     close_payload(2, b"r" * 123),
     extra=["close_code=2", "close_reason=" + (b"r" * 123).hex()],
 )
+ok(
+    "refuse_capture_400",
+    "capture",
+    "refuse",
+    5,
+    11,
+    refuse_payload(400, b'{"result":400}'),
+    extra=["refuse_status=400", "refuse_body=" + b'{"result":400}'.hex()],
+)
+ok(
+    "refuse_commands_no_body",
+    "commands",
+    "refuse",
+    1,
+    11,
+    refuse_payload(424, b""),
+    extra=["refuse_status=424", "refuse_body="],
+)
+ok(
+    "refuse_bulk_max_seq_utf8",
+    "bulk",
+    "refuse",
+    U64MAX,
+    11,
+    refuse_payload(409, "hết".encode()),
+    extra=["refuse_status=409", "refuse_body=" + "hết".encode().hex()],
+)
 # Unknown extension tags are skipped, so this one only decodes to these fields.
 ok(
     "data_ext_unknown_tag_skipped",
@@ -193,7 +225,7 @@ err("err_version_2_short", b"\x02", "version")
 err("err_header_23_bytes", good[:23], "truncated")
 err("err_channel_5", header(5, 1, 1, 0, 0), "channel")
 err("err_kind_0", header(1, 0, 1, 0, 0), "kind")
-err("err_kind_9", header(1, 9, 1, 0, 0), "kind")
+err("err_kind_10", header(1, 10, 1, 0, 0), "kind")
 err("err_flags_reserved_bit", header(1, 1, 1, 0, 0, flags=0x02), "flags")
 err(
     "err_flags_high_bit_with_ext",
@@ -257,6 +289,22 @@ err(
 err(
     "err_close_reason_124_bytes",
     frame("control", "close", 0, 0, close_payload(0, b"r" * 124)),
+    "field",
+)
+err(
+    "err_refuse_seq_zero",
+    frame("capture", "refuse", 0, 0, refuse_payload(400, b"")),
+    "field",
+)
+err("err_refuse_payload_1_byte", frame("capture", "refuse", 1, 0, b"\x01"), "field")
+err(
+    "err_refuse_body_not_utf8",
+    frame("capture", "refuse", 1, 0, refuse_payload(400, b"\xff\xfe")),
+    "field",
+)
+err(
+    "err_ext_on_refuse",
+    frame("capture", "refuse", 1, 0, refuse_payload(400, b""), ext=[(1, 1)]),
     "field",
 )
 

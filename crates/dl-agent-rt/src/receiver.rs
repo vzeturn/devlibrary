@@ -146,6 +146,36 @@ impl ChannelReceiver {
         Ok(Some(Frame::ack(self.chan, seq, now_us)))
     }
 
+    /// The caller will never apply frame `seq` (a permanent error) and has durably recorded
+    /// the refusal together with the high-water mark `seq`: returns the `refuse` frame to
+    /// send. Only the next frame due may be refused (`seq == committed + 1`), and it must have
+    /// been received. Like [`commit`](Self::commit) the mark moves to `seq`.
+    pub fn refuse(
+        &mut self,
+        seq: u64,
+        status: u16,
+        body: &str,
+        now_us: u64,
+    ) -> Result<Frame, Error> {
+        if seq > self.received {
+            return Err(Error::CommitAhead {
+                chan: self.chan,
+                seq,
+                received: self.received,
+            });
+        }
+        let next = self.committed + 1;
+        if seq != next {
+            return Err(Error::RefuseOrder {
+                chan: self.chan,
+                seq,
+                next,
+            });
+        }
+        self.committed = seq;
+        Ok(Frame::refuse(self.chan, seq, status, body, now_us))
+    }
+
     /// Forgets frames received but not committed (their store failed or was lost), so their
     /// resends count as fresh again.
     pub fn rewind(&mut self) {

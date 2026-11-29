@@ -58,7 +58,7 @@ fn parse() -> Vec<Vector> {
 }
 
 /// Builds the expected frame from the vector's fields, without the decoder.
-/// Returns the frame and the kind-specific extras (credit, close code, close reason).
+/// Returns the frame and the kind-specific extras (credit, close and refuse fields).
 fn frame_of(fields: &str) -> (Frame, Vec<(String, String)>) {
     let mut f = Frame::data(Channel::Control, 1, 0, Ext::NONE, Vec::new());
     let mut extras = Vec::new();
@@ -73,7 +73,7 @@ fn frame_of(fields: &str) -> (Frame, Vec<(String, String)>) {
                     .expect("channel")
             }
             "kind" => {
-                f.kind = (1..=8)
+                f.kind = (1..=9)
                     .filter_map(Kind::from_u8)
                     .find(|k| k.name() == v)
                     .expect("kind")
@@ -114,6 +114,18 @@ fn golden_vectors_both_ways() {
                         ),
                         "close_reason" => assert_eq!(
                             got.close_reason().map(|s| s.as_bytes().to_vec()),
+                            Some(unhex(&val)),
+                            "{}",
+                            v.name
+                        ),
+                        "refuse_status" => assert_eq!(
+                            got.refuse_status(),
+                            Some(val.parse().unwrap()),
+                            "{}",
+                            v.name
+                        ),
+                        "refuse_body" => assert_eq!(
+                            got.refuse_body().map(|s| s.as_bytes().to_vec()),
                             Some(unhex(&val)),
                             "{}",
                             v.name

@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use super::error::{CaptureError, ErrorKind, Result};
+use super::nudge::UploadWake;
 use super::sinks::{BatchSink, BlobItem, BlobSink};
 use crate::config::time::SharedClock;
 use crate::config::{RuntimeConfig, RuntimeConfigStore, SystemClock, codes};
@@ -90,6 +91,7 @@ impl BlobStore for SqliteBlobOutbox {
 pub struct OutboxBatchStore {
     outbox: Arc<SqliteOutbox>,
     clock: SharedClock,
+    wake: Option<Arc<UploadWake>>,
 }
 
 impl std::fmt::Debug for OutboxBatchStore {
@@ -104,7 +106,16 @@ impl OutboxBatchStore {
         OutboxBatchStore {
             outbox,
             clock: clock.unwrap_or_else(SystemClock::shared),
+            wake: None,
         }
+    }
+
+    /// The store pulsing `wake` for every batch it queues (RT-1318 S6), so an idle
+    /// uploader sends it at once instead of on its next idle tick.
+    #[must_use]
+    pub fn with_wake(mut self, wake: Arc<UploadWake>) -> OutboxBatchStore {
+        self.wake = Some(wake);
+        self
     }
 }
 
@@ -125,9 +136,16 @@ impl BatchStore for OutboxBatchStore {
         stream: &str,
         build: &mut dyn FnMut(i64) -> SyncBatch,
     ) -> Result<EnqueueResult> {
-        self.outbox
+        let queued = self
+            .outbox
             .enqueue(stream, build, false)
-            .map_err(outbox_error)
+            .map_err(outbox_error)?;
+        if queued == EnqueueResult::Queued
+            && let Some(wake) = &self.wake
+        {
+            wake.pulse();
+        }
+        Ok(queued)
     }
 
     fn clear_needs_resnapshot(&self) -> Result<()> {

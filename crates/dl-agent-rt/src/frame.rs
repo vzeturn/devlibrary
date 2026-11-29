@@ -104,6 +104,10 @@ pub enum Kind {
     Pong = 7,
     /// The sender closes the connection: 2-byte reason code + UTF-8 text.
     Close = 8,
+    /// Per-frame refusal by the receiver on the data frame's channel: `seq` is the data
+    /// frame it will never apply, the payload a 2-byte status (the HTTP status the same
+    /// content gets over HTTP) + UTF-8 body. Settles the channel through `seq` like an ack.
+    Refuse = 9,
 }
 
 impl Kind {
@@ -118,6 +122,7 @@ impl Kind {
             6 => Some(Self::Ping),
             7 => Some(Self::Pong),
             8 => Some(Self::Close),
+            9 => Some(Self::Refuse),
             _ => None,
         }
     }
@@ -138,6 +143,7 @@ impl Kind {
             Self::Ping => "ping",
             Self::Pong => "pong",
             Self::Close => "close",
+            Self::Refuse => "refuse",
         }
     }
 }
@@ -292,6 +298,33 @@ impl Frame {
         Ok(f)
     }
 
+    /// A refusal of data frame `seq` of `chan` with a status and a UTF-8 body (usually the
+    /// error JSON the same content gets over HTTP). Keep the body short: the frame must fit
+    /// [`Limits::max_frame`](crate::Limits::max_frame).
+    pub fn refuse(chan: Channel, seq: u64, status: u16, body: &str, sent_us: u64) -> Frame {
+        let mut f = Frame::bare(chan, Kind::Refuse, seq, sent_us);
+        f.payload.reserve(2 + body.len());
+        f.payload.extend_from_slice(&status.to_be_bytes());
+        f.payload.extend_from_slice(body.as_bytes());
+        f
+    }
+
+    /// Status of a valid refuse frame.
+    pub fn refuse_status(&self) -> Option<u16> {
+        match (self.kind, self.payload.as_slice()) {
+            (Kind::Refuse, [a, b, ..]) => Some(u16::from_be_bytes([*a, *b])),
+            _ => None,
+        }
+    }
+
+    /// Body text of a valid refuse frame.
+    pub fn refuse_body(&self) -> Option<&str> {
+        if self.kind != Kind::Refuse {
+            return None;
+        }
+        core::str::from_utf8(self.payload.get(2..)?).ok()
+    }
+
     /// Granted bytes of a valid credit frame.
     pub fn credit_bytes(&self) -> Option<u64> {
         if self.kind != Kind::Credit {
@@ -318,7 +351,7 @@ impl Frame {
     }
 
     /// Checks the rules of the frame's kind (protocol document, section "Frame kinds").
-    /// Checked in this order: ext, chan, seq, payload, reason.
+    /// Checked in this order: ext, chan, seq, payload, reason (close) / body (refuse).
     pub fn validate(&self) -> Result<(), Error> {
         let bad = |field| {
             Err(Error::Field {
@@ -343,6 +376,9 @@ impl Frame {
                 bad("payload")
             }
             Kind::Close if self.close_reason().is_none() => bad("reason"),
+            Kind::Refuse if self.seq == 0 => bad("seq"),
+            Kind::Refuse if self.payload.len() < 2 => bad("payload"),
+            Kind::Refuse if self.refuse_body().is_none() => bad("body"),
             _ => Ok(()),
         }
     }
