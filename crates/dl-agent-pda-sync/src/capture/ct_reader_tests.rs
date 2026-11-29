@@ -1,180 +1,13 @@
 //! RT-1318 S9: the Change Tracking reader over a hand fake of [`CtPort`] and the capture
 //! harness (real catalog, in-memory state, collecting sink).
+//!
+//! [`CtPort`]: super::ct_reader::CtPort
 
-use std::sync::{Arc, Mutex, PoisonError};
-
-use super::ct_reader::{
-    CtChange, CtCycle, CtFallback, CtFallbackReason, CtOp, CtPort, CtQuery, CtReader,
-    version_cursor,
-};
-use super::error::{CaptureError, ErrorKind, Result};
-use super::source::VendorRow;
-use super::state::StateCommit;
+use super::ct_reader::{CtEvent, CtFallbackReason, CtOp};
+use super::ct_test_support::*;
 use super::test_support::*;
 use crate::contracts::mapping::RawValue;
 use crate::util::ctx::Ctx;
-
-fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// Change Tracking of a fake database: a current version, per-table minimum valid
-/// versions and primary keys, and the recorded changes.
-#[derive(Default)]
-struct FakeCt {
-    current: Mutex<Option<i64>>,
-    min_valid: Mutex<Vec<(String, i64)>>,
-    keys: Mutex<Vec<(String, Vec<String>)>>,
-    changes: Mutex<Vec<(String, CtChange)>>,
-    calls: Mutex<Vec<String>>,
-    queries: Mutex<Vec<CtQuery>>,
-}
-
-impl FakeCt {
-    fn track(&self, table: &str, key: &[&str], min_valid: i64) -> &Self {
-        lock(&self.keys).push((
-            table.to_owned(),
-            key.iter().map(|k| (*k).to_owned()).collect(),
-        ));
-        lock(&self.min_valid).push((table.to_owned(), min_valid));
-        self
-    }
-
-    fn at(&self, version: i64) -> &Self {
-        *lock(&self.current) = Some(version);
-        self
-    }
-
-    fn change(&self, table: &str, version: i64, op: CtOp, key: VendorRow, row: Option<VendorRow>) {
-        lock(&self.changes).push((
-            table.to_owned(),
-            CtChange {
-                version,
-                op,
-                key,
-                row,
-            },
-        ));
-    }
-
-    fn calls(&self) -> Vec<String> {
-        lock(&self.calls).clone()
-    }
-
-    fn log(&self, call: String) {
-        lock(&self.calls).push(call);
-    }
-}
-
-impl CtPort for FakeCt {
-    fn current_version(&self, _ctx: &Ctx) -> Result<Option<i64>> {
-        self.log("current".to_owned());
-        Ok(*lock(&self.current))
-    }
-
-    fn min_valid_version(&self, table: &str, _ctx: &Ctx) -> Result<Option<i64>> {
-        self.log(format!("min_valid:{table}"));
-        Ok(lock(&self.min_valid)
-            .iter()
-            .find(|(t, _)| t == table)
-            .map(|(_, v)| *v))
-    }
-
-    fn primary_key(&self, table: &str, _ctx: &Ctx) -> Result<Vec<String>> {
-        self.log(format!("primary_key:{table}"));
-        Ok(lock(&self.keys)
-            .iter()
-            .find(|(t, _)| t == table)
-            .map(|(_, k)| k.clone())
-            .unwrap_or_default())
-    }
-
-    fn changes(&self, q: &CtQuery, _ctx: &Ctx) -> Result<Vec<CtChange>> {
-        self.log(format!("changes:{}", q.table));
-        lock(&self.queries).push(q.clone());
-        Ok(lock(&self.changes)
-            .iter()
-            .filter(|(t, c)| *t == q.table && c.version > q.after && c.version <= q.upto)
-            .map(|(_, c)| c.clone())
-            .collect())
-    }
-}
-
-#[derive(Default)]
-struct FakeFallback {
-    asked: Mutex<Vec<(String, CtFallbackReason)>>,
-    fail: Mutex<bool>,
-}
-
-impl CtFallback for FakeFallback {
-    fn resync(&self, table: &str, reason: CtFallbackReason, _ctx: &Ctx) -> Result<()> {
-        if *lock(&self.fail) {
-            return Err(CaptureError::new(ErrorKind::Io, "resync queue unavailable"));
-        }
-        lock(&self.asked).push((table.to_owned(), reason));
-        Ok(())
-    }
-}
-
-struct Site {
-    h: Harness,
-    ct: Arc<FakeCt>,
-    fallback: Arc<FakeFallback>,
-}
-
-impl Site {
-    fn new() -> Site {
-        let h = Harness::new();
-        h.source.table("Invoice").table("CGGroup");
-        let ct = Arc::new(FakeCt::default());
-        ct.track("Invoice", &["CheckNo"], 0)
-            .track("CGGroup", &["CGGroupCode"], 0);
-        Site {
-            h,
-            ct,
-            fallback: Arc::default(),
-        }
-    }
-
-    fn reader(&self, enabled: bool, tables: &[&str]) -> CtReader {
-        CtReader::new(
-            enabled,
-            self.ct.clone(),
-            self.fallback.clone(),
-            tables.iter().map(|t| (*t).to_owned()).collect(),
-        )
-    }
-
-    fn store(&self, table: &str, version: i64) {
-        let mut c = StateCommit::default();
-        c.cursors
-            .insert(version_cursor(table), Some(version.to_string()));
-        self.h.state.commit(&c, &bg()).unwrap();
-    }
-
-    fn stored(&self, table: &str) -> Option<String> {
-        self.h
-            .state
-            .get_cursor(&version_cursor(table), &bg())
-            .unwrap()
-    }
-
-    fn cycle(&self, reader: &CtReader) -> Result<CtCycle> {
-        self.h.engine().run_change_tracking(reader, &bg())
-    }
-}
-
-fn invoice(check: i32, total: &str) -> VendorRow {
-    row(&[
-        ("CheckNo", RawValue::I32(check)),
-        ("CloseTime", local(0, 10)),
-        ("SubTotal", dec(total)),
-    ])
-}
-
-fn key(column: &str, value: RawValue) -> VendorRow {
-    row(&[(column, value)])
-}
 
 #[test]
 fn with_the_flag_off_no_statement_is_ever_issued() {
@@ -184,7 +17,7 @@ fn with_the_flag_off_no_statement_is_ever_issued() {
     let reader = site.reader(false, &["Invoice", "CGGroup"]);
     let out = site.cycle(&reader).unwrap();
     assert!(!out.moved && out.current_version.is_none());
-    reader.run(&site.h.engine(), &bg(), &mut |e| panic!("{e}"));
+    reader.run(&site.h.engine(), &bg(), &mut |e| panic!("{e:?}"));
     assert!(site.ct.calls().is_empty(), "{:?}", site.ct.calls());
     assert_eq!(site.h.source.query_count(), 0);
     assert!(site.h.sink.batches().is_empty());
@@ -215,7 +48,7 @@ fn a_moved_version_reads_the_changes_into_batches_and_commits_the_version() {
     assert!(out.moved);
     assert_eq!(out.current_version, Some(6));
     assert_eq!(out.read, vec!["Invoice".to_owned()]);
-    let q = lock(&site.ct.queries)[0].clone();
+    let q = site.ct.queries()[0].clone();
     assert_eq!((q.after, q.upto), (4, 6));
     assert_eq!(q.key_columns, vec!["CheckNo".to_owned()]);
     let rows = site.h.sink.rows("Invoice");
@@ -376,7 +209,11 @@ fn a_failed_resync_request_keeps_the_old_version() {
     *lock(&site.fallback.fail) = true;
     site.ct.at(8);
     let reader = site.reader(true, &["Invoice"]);
-    assert!(site.cycle(&reader).is_err());
+    // S10: the failure is the table's, the cycle goes on with the others.
+    let out = site.cycle(&reader).unwrap();
+    assert_eq!(out.failed.len(), 1);
+    assert_eq!(out.failed[0].0, "Invoice");
+    assert!(out.fallbacks.is_empty());
     assert_eq!(site.stored("Invoice"), None);
     *lock(&site.fallback.fail) = false;
     site.cycle(&reader).unwrap();
@@ -397,7 +234,14 @@ fn the_version_is_committed_only_after_the_batch_is_in_the_outbox() {
     );
     *lock(&site.h.sink.fail_after_batches) = Some(0);
     let reader = site.reader(true, &["Invoice"]);
-    assert!(site.cycle(&reader).is_err());
+    let out = site.cycle(&reader).unwrap();
+    assert_eq!(
+        out.failed
+            .iter()
+            .map(|(t, _)| t.as_str())
+            .collect::<Vec<_>>(),
+        ["Invoice"]
+    );
     assert_eq!(
         site.stored("Invoice").as_deref(),
         Some("1"),
@@ -477,10 +321,13 @@ fn the_poll_loop_ends_with_its_context_and_reports_failures() {
     let ctx = Ctx::background().with_timeout(std::time::Duration::from_secs(5));
     let started = std::time::Instant::now();
     let mut errors = 0;
-    reader.run(&engine, &ctx, &mut |_| {
-        errors += 1;
-        if errors == 3 {
-            ctx.cancel();
+    reader.run(&engine, &ctx, &mut |e| {
+        if let CtEvent::TableFailed { table, .. } = e {
+            assert_eq!(table, "Invoice");
+            errors += 1;
+            if errors == 3 {
+                ctx.cancel();
+            }
         }
     });
     assert_eq!(
@@ -490,6 +337,33 @@ fn the_poll_loop_ends_with_its_context_and_reports_failures() {
     assert!(
         started.elapsed() >= 2 * super::ct_reader::CT_POLL_INTERVAL,
         "cycles are paced: {:?}",
+        started.elapsed()
+    );
+}
+
+#[test]
+fn a_failed_cycle_is_reported_and_retried_after_a_growing_wait() {
+    let site = Site::new();
+    *lock(&site.ct.fail_current) = true;
+    let reader = site.reader(true, &["Invoice"]);
+    let engine = site.h.engine();
+    let ctx = Ctx::background().with_timeout(std::time::Duration::from_secs(5));
+    let started = std::time::Instant::now();
+    let mut seen = Vec::new();
+    reader.run(&engine, &ctx, &mut |e| match e {
+        CtEvent::CycleFailed { error, failures } => {
+            assert_eq!(error.message, "database unreachable");
+            seen.push(failures);
+            if failures == 3 {
+                ctx.cancel();
+            }
+        }
+        other => panic!("{other:?}"),
+    });
+    assert_eq!(seen, [1, 2, 3]);
+    assert!(
+        started.elapsed() >= super::ct_reader::back_off(1) + super::ct_reader::back_off(2),
+        "{:?}",
         started.elapsed()
     );
 }

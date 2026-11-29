@@ -17,6 +17,10 @@ use crate::util::ctx::Ctx;
 /// Name of the open-check job ([`CaptureScheduler::nudge_open_checks`]).
 pub const OPEN_JOB: &str = "open";
 
+/// Name of the safety-net scan of the masters Change Tracking reads (RT-1318 S10); the
+/// job exists only when some table may be read by Change Tracking.
+pub const CT_RESCAN_JOB: &str = "ct-rescan";
+
 type JobFn = fn(&CaptureEngine, &Ctx) -> Result<CaptureReport>;
 
 /// Called after every job run with its report, or with the busy error of a busy source.
@@ -94,11 +98,15 @@ impl CaptureScheduler {
         }
     }
 
-    /// Runs until `ctx` is cancelled. Errors other than a busy source or a table schema
-    /// failure end the loop.
-    pub fn run(&self, ctx: &Ctx) -> Result<()> {
+    /// The names of the jobs [`Self::run`] runs, in list order; `ct-rescan` is one only
+    /// when the engine has capture modes (RT-1318 S10).
+    pub fn job_names(&self) -> Vec<&'static str> {
+        self.jobs(Instant::now()).iter().map(|j| j.name).collect()
+    }
+
+    /// The jobs, all due at `now`.
+    fn jobs(&self, now: Instant) -> Vec<Job> {
         let o = &self.options;
-        let now = Instant::now();
         let job = |name, interval, run: JobFn| Job {
             name,
             interval,
@@ -106,7 +114,7 @@ impl CaptureScheduler {
             due: now,
             governor: PollGovernor::new(o.budget),
         };
-        let mut jobs = [
+        let mut jobs = vec![
             job(OPEN_JOB, o.open_interval, CaptureEngine::run_open_checks),
             job(
                 "ledger-tail",
@@ -130,6 +138,22 @@ impl CaptureScheduler {
                 CaptureEngine::run_key_repairs,
             ),
         ];
+        if self.engine.capture_modes().is_some() {
+            // RT-1318 S10: the masters Change Tracking reads are scanned in full as rarely
+            // as the ledger is rescanned.
+            jobs.push(job(
+                CT_RESCAN_JOB,
+                o.ledger_rescan_interval,
+                CaptureEngine::run_ct_rescan,
+            ));
+        }
+        jobs
+    }
+
+    /// Runs until `ctx` is cancelled. Errors other than a busy source or a table schema
+    /// failure end the loop.
+    pub fn run(&self, ctx: &Ctx) -> Result<()> {
+        let mut jobs = self.jobs(Instant::now());
         let wake = self.wake.clone();
         ctx.on_cancel(move || wake.notify());
 

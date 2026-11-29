@@ -10,10 +10,11 @@
 //! state is committed only after the outbox accepted the batch.
 
 use std::borrow::Cow;
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::AtomicI32;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use super::ct_wiring::ChangeTrackingDependencies;
 use super::engine::CaptureEngine;
 use super::error::{CaptureError, ErrorKind, Result};
 use super::failure::{CaptureFailureInfo, classify};
@@ -22,7 +23,7 @@ use super::nudge::UploadWake;
 use super::options::CaptureOptions;
 use super::plan::CapturePlan;
 use super::report::{CaptureReport, RejectedRow};
-use super::scheduler::{self, CaptureScheduler};
+use super::scheduler::CaptureScheduler;
 use super::sinks::NoEchoSuppressor;
 use super::sinks_bridge::{
     BatchStore, BlobStore, OutboxBatchSink, QueueBlobSink, RuntimeConfigSource,
@@ -45,6 +46,10 @@ use crate::util::stj::eq_ignore_case;
 
 #[path = "runner_nudge.rs"]
 mod nudge_impl;
+#[path = "runner_schedule.rs"]
+mod schedule_impl;
+
+pub use schedule_impl::CHANGE_TRACKING_JOB;
 
 /// `ILogger<SqlCaptureRunner>`: the log category.
 pub const RUNNER_CATEGORY: &str = "MM.PdaOrder.SyncAgent.Capture.SqlCaptureRunner";
@@ -113,6 +118,8 @@ pub struct CaptureRunnerDependencies {
     /// Woken after an open-check run a nudge asked for (ADR 0104 §4); `None`: the uploader
     /// keeps its own pace.
     pub upload_wake: Option<Arc<UploadWake>>,
+    /// Change Tracking (RT-1318 S10); `None`: every table is polled, as before.
+    pub change_tracking: Option<ChangeTrackingDependencies>,
 }
 
 #[derive(Default)]
@@ -437,7 +444,8 @@ impl Shared {
                 Some(Arc::new(NoEchoSuppressor)),
                 Some(self.clock.clone()),
             )?
-            .with_key_repairs(queue.key_repairs()),
+            .with_key_repairs(queue.key_repairs())
+            .with_change_tracking(&self.ct_settings()),
         );
         let plan = engine.plan();
         self.status.use_plan(plan);
@@ -509,102 +517,6 @@ impl Shared {
                 return Err(CaptureError::cancelled());
             }
         }
-    }
-
-    fn schedule(
-        self: &Arc<Self>,
-        engine: &Arc<CaptureEngine>,
-        options: &CaptureOptions,
-        queue: &Arc<dyn BatchStore>,
-        config: &Arc<dyn RuntimeConfigSource>,
-        key: &ConfigKey,
-        ctx: &Ctx,
-    ) -> Result<()> {
-        let session = ctx.child();
-        let restart: Arc<Mutex<Option<&'static str>>> = Arc::default();
-        let restart_error: Arc<Mutex<Option<CaptureError>>> = Arc::default();
-        let completed: scheduler::Completed = {
-            let me = self.clone();
-            let queue = queue.clone();
-            let config = config.clone();
-            let key = key.clone();
-            let session = session.clone();
-            let restart = restart.clone();
-            let restart_error = restart_error.clone();
-            Box::new(move |job, report, busy| {
-                me.on_job_completed(job, report, busy);
-                // RT-1309: an open run that queued batches wakes the uploader too (`|`: the
-                // nudge is always taken).
-                if job == scheduler::OPEN_JOB
-                    && (me.take_open_nudge() | report.is_some_and(|r| r.batches > 0))
-                    && let Some(w) = &me.deps.upload_wake
-                {
-                    w.pulse();
-                }
-                let mut r = lock(&restart);
-                if r.is_none() {
-                    match restart_reason(&*queue, &*config, &key) {
-                        Ok(reason) => *r = reason,
-                        Err(e) => {
-                            // C#: the handler's exception ends the scheduler (and the session).
-                            *r = Some("");
-                            *lock(&restart_error) = Some(e);
-                        }
-                    }
-                }
-                if r.is_some() {
-                    session.cancel();
-                }
-            })
-        };
-        let scheduler = Arc::new(CaptureScheduler::new(
-            engine.clone(),
-            options.clone(),
-            Some(completed),
-        ));
-        *lock(&self.scheduler) = Some(scheduler.clone());
-        let result = scheduler.run(&session);
-        {
-            let mut slot = lock(&self.scheduler);
-            if slot.as_ref().is_some_and(|s| Arc::ptr_eq(s, &scheduler)) {
-                *slot = None;
-            }
-        }
-        // Break the cycle scheduler -> callback -> session before returning.
-        drop(scheduler);
-        if let Some(e) = lock(&restart_error).take() {
-            return Err(e);
-        }
-        let restart = *lock(&restart);
-        match result {
-            // The handler cancelled the session to rebuild it; logged below.
-            Err(e) if e.is_cancelled() && restart.is_some() && !ctx.is_done() => {}
-            Err(e) => return Err(e),
-            Ok(()) => {}
-        }
-        if let Some(reason) = restart
-            && !ctx.is_done()
-        {
-            self.log
-                .info("Capture session restarts: {Reason}", &[Value::from(reason)]);
-        }
-        Ok(())
-    }
-
-    fn take_open_nudge(&self) -> bool {
-        let mut left = self.open_nudges.load(Ordering::SeqCst);
-        while left > 0 {
-            match self.open_nudges.compare_exchange(
-                left,
-                left - 1,
-                Ordering::SeqCst,
-                Ordering::SeqCst,
-            ) {
-                Ok(_) => return true,
-                Err(now) => left = now,
-            }
-        }
-        false
     }
 
     fn on_job_completed(

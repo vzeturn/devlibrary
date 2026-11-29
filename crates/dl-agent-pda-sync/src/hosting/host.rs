@@ -17,9 +17,9 @@ use super::{SERVICE_NAME, agent_version};
 use crate::capture::error::time_zone_not_found;
 use crate::capture::{
     BatchStore, CaptureNudge, CaptureRunnerDependencies, CaptureSource, CaptureState,
-    CaptureTimings, OutboxBatchStore, RuntimeConfigSource, SourceFactory, SqlCaptureRunner,
-    SqlServerCaptureSource, SqlServerSourceOptions, SqliteCaptureState, StateFactory, UploadWake,
-    ZoneFactory,
+    CaptureTimings, ChangeTrackingDependencies, OutboxBatchStore, RuntimeConfigSource,
+    SourceFactory, SqlCaptureRunner, SqlOptionsFactory, SqlServerCaptureSource,
+    SqlServerSourceOptions, SqliteCaptureState, StateFactory, UploadWake, ZoneFactory,
 };
 use crate::config::time::{SharedClock, SystemClock, Timestamp, local_offset_minutes};
 use crate::config::{
@@ -298,18 +298,33 @@ pub fn site_time_zone(configured: Option<&str>) -> crate::capture::Result<Arc<Ti
 /// up on the next retry), diff state in `capture.db`, blobs to `blobs.db`, and a shared
 /// upload wake for read-your-writes.
 pub fn sql_capture(s: &AgentServices) -> Result<CapturePlugin, Unhandled> {
-    let identity = s.identity.clone();
-    let secrets = s.secrets.clone();
-    let source: SourceFactory = Arc::new(move || {
+    let (identity, secrets) = (s.identity.clone(), s.secrets.clone());
+    let sql: SqlOptionsFactory = Arc::new(move || {
         let cfg = crate::config::sql::agent_connection_for(&identity, &*secrets)?;
-        let src = SqlServerCaptureSource::new(SqlServerSourceOptions::new(cfg));
-        Ok(Arc::new(src) as Arc<dyn CaptureSource>)
+        Ok(SqlServerSourceOptions::new(cfg))
     });
-    capture_with(s, source)
+    let options = sql.clone();
+    let source: SourceFactory = Arc::new(move || {
+        Ok(Arc::new(SqlServerCaptureSource::new(options()?)) as Arc<dyn CaptureSource>)
+    });
+    // RT-1318 S10: None while capture.change_tracking is off.
+    capture_over(
+        s,
+        source,
+        ChangeTrackingDependencies::over_sql(&s.options.capture, sql),
+    )
 }
 
-/// [`sql_capture`] over another POS reader (tests).
+/// [`sql_capture`] over another POS reader (tests), every table polled.
 pub fn capture_with(s: &AgentServices, source: SourceFactory) -> Result<CapturePlugin, Unhandled> {
+    capture_over(s, source, None)
+}
+
+fn capture_over(
+    s: &AgentServices,
+    source: SourceFactory,
+    change_tracking: Option<ChangeTrackingDependencies>,
+) -> Result<CapturePlugin, Unhandled> {
     let path = s.paths.capture_state_db();
     let state: StateFactory =
         Arc::new(move || Ok(Arc::new(SqliteCaptureState::open(&path)?) as Arc<dyn CaptureState>));
@@ -327,6 +342,7 @@ pub fn capture_with(s: &AgentServices, source: SourceFactory) -> Result<CaptureP
             site_time_zone: zone,
             timings: CaptureTimings::default(),
             upload_wake: Some(wake.clone()),
+            change_tracking,
         },
         s.retry.clone(),
         s.clock.clone(),

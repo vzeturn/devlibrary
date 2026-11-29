@@ -458,6 +458,7 @@ pub fn runner_with(
             site_time_zone: zone.unwrap_or_else(utc_zone),
             timings: fast_timings(),
             upload_wake: None,
+            change_tracking: None,
         },
         fast_retry(),
         SystemClock::shared(),
