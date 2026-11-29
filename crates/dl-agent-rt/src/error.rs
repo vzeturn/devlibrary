@@ -49,7 +49,7 @@ pub enum Error {
     Field {
         /// The frame kind.
         kind: Kind,
-        /// The field: `chan`, `seq`, `payload`, `reason` or `ext`.
+        /// The field: `chan`, `seq`, `payload`, `reason`, `body` or `ext`.
         field: &'static str,
     },
     /// The peer acknowledged a sequence number this side never sent.
@@ -97,6 +97,15 @@ pub enum Error {
         seq: u64,
         /// The highest sequence number received in order.
         received: u64,
+    },
+    /// `refuse` names a sequence number other than the next one due for commit.
+    RefuseOrder {
+        /// Channel.
+        chan: Channel,
+        /// The sequence number passed to `refuse`.
+        seq: u64,
+        /// The next sequence number due for commit (`committed + 1`).
+        next: u64,
     },
     /// A data frame is larger than the credit granted for its channel.
     CreditExceeded {
@@ -152,6 +161,7 @@ impl Error {
             Self::ResumeBehind { .. } => "resume_behind",
             Self::ResumeConflict { .. } => "resume_conflict",
             Self::CommitAhead { .. } => "commit_ahead",
+            Self::RefuseOrder { .. } => "refuse_order",
             Self::CreditExceeded { .. } => "credit_exceeded",
             Self::WrongChannel { .. } => "wrong_channel",
             Self::Unexpected { .. } => "unexpected",
@@ -221,6 +231,9 @@ impl fmt::Display for Error {
                     f,
                     "{chan}: commit {seq} is beyond the received seq {received}"
                 )
+            }
+            Self::RefuseOrder { chan, seq, next } => {
+                write!(f, "{chan}: refuse {seq} is not the next seq due {next}")
             }
             Self::CreditExceeded {
                 chan,

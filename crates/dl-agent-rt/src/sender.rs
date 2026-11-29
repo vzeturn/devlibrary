@@ -259,6 +259,27 @@ impl ChannelSender {
         Ok(self.release_through(through))
     }
 
+    /// Applies a `refuse` of frame `seq`: like an ack through `seq` (the frames before it were
+    /// committed, `seq` itself is settled as refused). Returns the frames released, or `None`
+    /// for a refusal to ignore: `seq` was settled before, or (while resuming) it is beyond
+    /// the last sent seq, so it names a frame of an earlier process that `resume_ok` sorts out.
+    pub fn on_refuse(&mut self, seq: u64) -> Result<Option<usize>, Error> {
+        if seq <= self.acked {
+            return Ok(None);
+        }
+        if seq > self.last_sent() {
+            if self.state == SenderState::Resuming {
+                return Ok(None);
+            }
+            return Err(Error::AckAhead {
+                chan: self.chan,
+                ack: seq,
+                last_sent: self.last_sent(),
+            });
+        }
+        Ok(Some(self.release_through(seq)))
+    }
+
     /// Applies `resume_ok`: frames up to `hwm` are released, the rest will be resent from
     /// `hwm + 1` (see [`poll_resend`](Self::poll_resend)). Returns the number released.
     pub fn on_resume_ok(&mut self, hwm: u64) -> Result<usize, Error> {

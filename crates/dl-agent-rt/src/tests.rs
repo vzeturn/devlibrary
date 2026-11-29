@@ -416,3 +416,175 @@ fn errors_display_their_facts() {
         "bulk: data frame of 5 payload bytes exceeds the 2-byte credit"
     );
 }
+
+#[test]
+fn refuse_frames_carry_status_and_body_and_are_validated() {
+    let body = r#"{"result":400}"#;
+    let f = Frame::refuse(Channel::Capture, 5, 400, body, 9);
+    assert_eq!(
+        (f.refuse_status(), f.refuse_body()),
+        (Some(400), Some(body))
+    );
+    assert_eq!(Frame::decode(&f.encode(&L).unwrap(), &L).unwrap(), f);
+    assert_eq!(Frame::ack(Channel::Capture, 1, 0).refuse_status(), None);
+    let field = |f: &Frame| match f.validate() {
+        Err(Error::Field { kind, field }) => {
+            assert_eq!(kind, Kind::Refuse);
+            field
+        }
+        other => panic!("{other:?}"),
+    };
+    let mut bad = f.clone();
+    bad.ext.t_read_us = Some(1);
+    assert_eq!(field(&bad), "ext");
+    bad = f.clone();
+    bad.seq = 0;
+    assert_eq!(field(&bad), "seq");
+    bad = f.clone();
+    bad.payload = vec![1];
+    assert_eq!(field(&bad), "payload");
+    bad.payload = vec![0, 1, 0xff];
+    assert_eq!(field(&bad), "body");
+}
+
+#[test]
+fn receiver_refuses_only_the_next_received_frame() {
+    let mut r = ChannelReceiver::new(Channel::Capture);
+    r.grant(100, 0);
+    for seq in 1..=3 {
+        let d = Frame::data(Channel::Capture, seq, 0, Ext::NONE, vec![1]);
+        assert_eq!(r.on_data(&d).unwrap(), Delivery::Fresh);
+    }
+    let e = r.refuse(2, 400, "", 0).unwrap_err();
+    assert_eq!(
+        e,
+        Error::RefuseOrder {
+            chan: Channel::Capture,
+            seq: 2,
+            next: 1
+        }
+    );
+    assert_eq!(
+        alloc::format!("{e}"),
+        "capture: refuse 2 is not the next seq due 1"
+    );
+    r.commit(1, 0).unwrap();
+    let f = r.refuse(2, 424, "x", 7).unwrap();
+    assert_eq!(
+        (f.kind, f.chan, f.seq, f.refuse_status(), f.refuse_body()),
+        (Kind::Refuse, Channel::Capture, 2, Some(424), Some("x"))
+    );
+    assert_eq!(r.committed(), 2);
+    assert_eq!(r.refuse(4, 400, "", 0).unwrap_err().name(), "commit_ahead");
+    assert_eq!(r.on_resume(2, 0).unwrap().seq, 2);
+}
+
+#[test]
+fn sender_refusal_releases_like_an_ack_and_ignores_stale_ones() {
+    let mut s = open_sender(Channel::Capture, 100);
+    for _ in 0..3 {
+        sent(s.try_send(vec![1], Ext::NONE, 0, &L).unwrap());
+    }
+    assert_eq!(s.on_refuse(2), Ok(Some(2)));
+    assert_eq!(s.acked(), 2);
+    assert_eq!(s.on_refuse(2), Ok(None));
+    assert_eq!(s.on_refuse(1), Ok(None));
+    assert_eq!(s.on_refuse(4).unwrap_err().name(), "ack_ahead");
+    // While resuming, a refusal beyond the last sent seq names a frame of an earlier process.
+    s.connect(0);
+    assert_eq!(s.on_refuse(9), Ok(None));
+    assert_eq!(s.on_refuse(3), Ok(Some(1)));
+    assert_eq!(s.on_resume_ok(3), Ok(0));
+    assert_eq!(s.unacked().len(), 0);
+    assert!(!s.is_resending());
+}
+
+#[test]
+fn session_refusal_settles_the_frame_and_is_replayed_before_resume_ok() {
+    let (mut a, mut b) = (
+        Session::new(Config::default()),
+        Session::new(Config::default()),
+    );
+    handshake(&mut a, &mut b);
+    for p in [b"a", b"b", b"c"] {
+        a.send(Channel::Capture, p.to_vec(), Ext::NONE, 1).unwrap();
+    }
+    let mut fresh = Vec::new();
+    while let Some(f) = a.poll_outgoing() {
+        if let Event::Data(d) = b.handle(f, 1).unwrap() {
+            fresh.push(d.seq);
+        }
+    }
+    assert_eq!(fresh, [1, 2, 3]);
+    let parent = r#"{"code":"SYNC_PARENT_PENDING"}"#;
+    b.commit(Channel::Capture, 1, 2).unwrap();
+    b.refuse(Channel::Capture, 2, 424, parent, 2).unwrap();
+    let events: Vec<Event> = core::iter::from_fn(|| b.poll_outgoing())
+        .map(|f| a.handle(f, 3).unwrap())
+        .collect();
+    assert_eq!(
+        events,
+        [
+            Event::Acked {
+                chan: Channel::Capture,
+                through: 1,
+                released: 1
+            },
+            Event::Refused {
+                chan: Channel::Capture,
+                seq: 2,
+                status: 424,
+                body: parent.into(),
+                released: 1
+            },
+        ]
+    );
+    // Frame 3 is refused but the link drops before the refuse reaches a: b replays it
+    // before its resume_ok, so a never takes frame 3 as acknowledged.
+    b.refuse(Channel::Capture, 3, 400, "bad", 4).unwrap();
+    a.disconnect();
+    b.disconnect();
+    a.connect(5);
+    b.connect(5);
+    while let Some(f) = a.poll_outgoing() {
+        if (f.kind, f.chan) == (Kind::Resume, Channel::Capture) {
+            assert_eq!(f.seq, 2);
+            b.replay_refusal(Channel::Capture, 3, 400, "bad", 5)
+                .unwrap();
+        }
+        b.handle(f, 5).unwrap();
+    }
+    let mut answers = Vec::new();
+    while let Some(f) = b.poll_outgoing() {
+        let (kind, chan) = (f.kind, f.chan);
+        let ev = a.handle(f, 6).unwrap();
+        if chan == Channel::Capture && kind != Kind::Resume {
+            answers.push((kind, ev));
+        }
+    }
+    assert_eq!(answers[0].0, Kind::Refuse);
+    assert!(matches!(
+        answers[0].1,
+        Event::Refused {
+            seq: 3,
+            status: 400,
+            released: 1,
+            ..
+        }
+    ));
+    assert_eq!(answers[1].0, Kind::ResumeOk);
+    assert_eq!(a.sender(Channel::Capture).acked(), 3);
+    assert_eq!(a.sender(Channel::Capture).unacked().len(), 0);
+    let stale = Frame::refuse(Channel::Capture, 2, 424, "", 7);
+    assert_eq!(
+        a.handle(stale, 7).unwrap(),
+        Event::RefusalIgnored {
+            chan: Channel::Capture,
+            seq: 2
+        }
+    );
+    let e = b
+        .replay_refusal(Channel::Capture, 4, 400, "", 7)
+        .unwrap_err();
+    assert_eq!(e.name(), "commit_ahead");
+}
