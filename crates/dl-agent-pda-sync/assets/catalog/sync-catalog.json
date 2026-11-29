@@ -592,9 +592,12 @@
    "class": "A",
    "rows": 10,
    "used_by_pda": true,
-   "pg_target": null,
-   "note": "master/config; no PG home yet",
+   "pg_target": "app.acc_links",
+   "note": "card types (VISA, MC, ...); lands raw, migration 0403 copies the FO links to app.acc_links kind CARD (RT-1557 S023)",
    "source_keys": [
+    "CCardNo"
+   ],
+   "pg_keys": [
     "CCardNo"
    ],
    "capture": "scan-diff",
@@ -604,23 +607,25 @@
    "hash_columns": "all-columns",
    "transforms": {
     "tcvn3_decode": [
-     "Address1",
-     "Address2",
-     "Address3",
      "Company",
-     "Contact",
      "PostAccLink",
-     "PreAccLink",
-     "Tel"
+     "PreAccLink"
     ],
     "tcvn3_policy": "decode every char/varchar free-text column (names, descriptions, addresses); detected columns listed",
     "money_decimal_string": null,
     "local_time_to_utc": null
    },
+   "unmapped_vendor_columns": [],
+   "pg_raw": true,
+   "pg_raw_reason": "vendor card type config; app.acc_links is filled from the raw row by trigger (kind CARD)",
    "exclude_columns": [
-    "CCardNo"
+    "Address1",
+    "Address2",
+    "Address3",
+    "Contact",
+    "Tel"
    ],
-   "exclude_reason": "PAN/credential/token: never leaves the site"
+   "exclude_reason": "acquirer contact details, not needed in the cloud. CCardNo is the card type number (tmpTrn.ItemCode of a card tender, PaymentRequest.CardType), not a PAN: it was excluded by a name match until RT-1557"
   },
   {
    "table": "CCBatch",

@@ -604,6 +604,39 @@ fn master_grants_script_grants_only_the_master_columns() {
             ),
             ("INSERT", "Para", ""),
             ("UPDATE", "Para", "ParaStr"),
+            // RT-1557 S019/S020/S021: FO posting links, update only.
+            ("UPDATE", "RVCLinkCode", "LinkCode, LinkFolio, SubAccNo"),
+            (
+                "UPDATE",
+                "TrnLinkByRVC",
+                "LinkCode, LinkFolio, LinkSrcCode, LinkSTaxCode, LinkTaxCode",
+            ),
+            (
+                "UPDATE",
+                "DiscountDtl",
+                "LinkCode, LinkFolio, AccountCode, SrcAccount, STaxAccount, TaxAccount",
+            ),
+            // RT-1557 S022/S023: the FO links of rates, item classes, currencies and card types.
+            (
+                "UPDATE",
+                "TaxClassDef",
+                "PreAccLink, MidAccLink, PostAccLink"
+            ),
+            ("UPDATE", "STaxDef", "LinkCode"),
+            ("UPDATE", "SurChgDef", "PreAccLink, MidAccLink, PostAccLink"),
+            ("UPDATE", "IClassDef", "PreAccLink, MidAccLink, PostAccLink"),
+            (
+                "UPDATE",
+                "CurrencyDef",
+                "PreAccLink, MidAccLink, PostAccLink"
+            ),
+            ("UPDATE", "CCardDef", "PreAccLink, MidAccLink, PostAccLink"),
+            // RT-1557 S018: the FO interface fields of a payment mode.
+            (
+                "UPDATE",
+                "PaymentMode",
+                "Interface, IntFolio, TrnCode, TrnSub, VoidTax, VoidSTax, VoidSrc, ZeroPayment"
+            ),
             // ADR 0157: the six menu entities can be created too (INSERT, no column list).
             ("INSERT", "ItemDef", ""),
             ("INSERT", "IGroupDef", ""),
@@ -634,7 +667,7 @@ fn master_grants_script_grants_only_the_master_columns() {
             ),
         ])
     );
-    assert_eq!(sql.matches("GRANT ").count(), 25);
+    assert_eq!(sql.matches("GRANT ").count(), 35);
 }
 
 #[test]
