@@ -502,6 +502,48 @@ impl CaptureSource for SqlServerCaptureSource {
     }
 }
 
+// RT-1318 S9: the Change Tracking port (`ct_sql`) runs its statements through these.
+impl SqlServerCaptureSource {
+    /// The select list of `q` and the columns to read as bytes (schema cached).
+    pub(super) fn ct_columns(
+        &self,
+        q: &SourceQuery,
+        ctx: &Ctx,
+    ) -> Result<(Vec<String>, Vec<String>)> {
+        self.resolve_columns(q, ctx)
+    }
+
+    /// Runs `sql` after the lock timeout, LOW deadlock priority and `isolation` (a fixed
+    /// level name), returning its rows. A timeout, lock timeout or deadlock abandons the
+    /// read (busy); a SQL error names `table` when given.
+    pub(super) fn ct_rows(
+        &self,
+        sql: &str,
+        params: &[Param],
+        isolation: &'static str,
+        table: Option<&str>,
+        ctx: &Ctx,
+    ) -> Result<Vec<VendorRow>> {
+        let sql = format!(
+            "{}SET DEADLOCK_PRIORITY LOW; SET TRANSACTION ISOLATION LEVEL {isolation}; {sql}",
+            self.lock_timeout()
+        );
+        let what = table.map_or_else(
+            || "Change Tracking read".to_owned(),
+            |t| format!("Change Tracking read of {t}"),
+        );
+        let rows = match self.run_phased(&sql, params, ctx) {
+            Ok(set) => Ok(set.map(read_rows).unwrap_or_default()),
+            Err((e, true)) => Err(e),
+            Err((e, false)) => Err(Self::busy_or(e, &what)),
+        };
+        match table {
+            Some(t) => rows.map_err(|e| mark_table(e, t)),
+            None => rows,
+        }
+    }
+}
+
 /// A SQL error of a read names its capture table (AD1); a missing column or object belongs
 /// to this table only, so the strategies skip it and keep the others going.
 fn mark_table(mut e: CaptureError, table: &str) -> CaptureError {

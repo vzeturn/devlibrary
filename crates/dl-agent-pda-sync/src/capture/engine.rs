@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use super::context::CaptureContext;
+use super::ct_reader::{CtCycle, CtReader};
 use super::error::Result;
 use super::governor::CycleDeadline;
 use super::key_repair::{KeyRepairCapture, KeyRepairList};
@@ -150,6 +151,12 @@ impl CaptureEngine {
             None => Ok(CaptureReport::new()),
             Some(q) => KeyRepairCapture::new(&self.cx, &**q).run(&self.plan, &self.deadline(), ctx),
         }
+    }
+
+    /// One Change Tracking cycle of `reader` (RT-1318 S9); with `capture.change_tracking`
+    /// off the reader issues no statement and answers an empty cycle.
+    pub fn run_change_tracking(&self, reader: &CtReader, ctx: &Ctx) -> Result<CtCycle> {
+        reader.cycle(&self.cx, &self.plan, ctx)
     }
 
     /// Finishes the initial load of ledger tables that were skipped after a schema error (AD1).

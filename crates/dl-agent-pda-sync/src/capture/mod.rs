@@ -2,6 +2,8 @@
 
 pub mod codecs;
 pub mod context;
+pub mod ct_reader;
+pub mod ct_sql;
 pub mod engine;
 pub mod error;
 pub mod failure;
@@ -32,6 +34,8 @@ pub mod util;
 pub mod writer;
 
 #[cfg(test)]
+mod ct_reader_tests;
+#[cfg(test)]
 mod hop_stamp_tests;
 #[cfg(test)]
 mod open_check_two_phase_tests;
@@ -44,6 +48,11 @@ mod test_support;
 #[cfg(test)]
 mod text_revision_tests;
 
+pub use ct_reader::{
+    CT_POLL_INTERVAL, CtChange, CtCycle, CtFallback, CtFallbackReason, CtOp, CtPort, CtQuery,
+    CtReader,
+};
+pub use ct_sql::SqlCtPort;
 pub use engine::{CaptureEngine, OPEN_STREAM, TEXT_REVISION, TEXT_REVISION_CURSOR};
 pub use error::{CaptureError, ErrorKind, Result};
 pub use failure::{CaptureFailureInfo, classify as classify_failure, code_for as sql_code_for};
