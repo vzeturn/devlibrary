@@ -14,9 +14,13 @@
 //!   crash re-reads only the page that was not committed, and the cloud's seq/row guards
 //!   ack a re-sent row as a duplicate. A single version that changed more rows than a page
 //!   holds is read whole (a version cannot be split).
-//! - No stored version, or one older than `CHANGE_TRACKING_MIN_VALID_VERSION`: the table
-//!   falls back to the full resync and its version becomes the current version read before
-//!   the resync was asked for.
+//! - No stored version on a table polling already sent (its shadow has rows): the first
+//!   enable. The current version becomes its baseline and nothing is sent again; with
+//!   [`CaptureModes`] the table is polled once more after the baseline, which sends what
+//!   changed between its last poll and the baseline, and only then leaves polling.
+//! - No stored version on a table never sent, or a version older than
+//!   `CHANGE_TRACKING_MIN_VALID_VERSION`: the table falls back to the full resync and its
+//!   version becomes the current version read before the resync was asked for.
 //! - A table is read by Change Tracking only when its catalog key is exactly its primary key
 //!   (a delete carries only the primary key; it must name one wire row).
 //! - A table whose read fails is reported in [`CtCycle::failed`] and, with
@@ -151,6 +155,9 @@ pub struct CtCycle {
     pub pages: usize,
     /// Tables sent to the full resync.
     pub fallbacks: Vec<String>,
+    /// Tables that took the current version as their baseline without a resync (the first
+    /// enable on a table polling already sent).
+    pub baselined: Vec<String>,
     /// Tables the database does not track.
     pub not_tracked: Vec<String>,
     /// Tables whose primary key is not their catalog key (never read by Change Tracking).
@@ -198,6 +205,7 @@ enum Outcome {
     Read,
     Behind,
     Resynced,
+    Baselined,
     NotTracked,
     Ineligible,
 }
@@ -452,6 +460,10 @@ impl CtReader {
             Some(Outcome::Resynced) => {
                 out.fallbacks.push(name.clone());
                 modes.and_then(|m| m.confirm(&name))
+            }
+            Some(Outcome::Baselined) => {
+                out.baselined.push(name.clone());
+                modes.and_then(|m| m.baseline(&name))
             }
             Some(Outcome::NotTracked) => {
                 out.not_tracked.push(name.clone());

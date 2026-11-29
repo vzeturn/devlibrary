@@ -253,6 +253,12 @@ impl Shared {
                         &[Value::from(table), Value::from(mode.as_str())],
                     );
                 }
+                for table in &cycle.baselined {
+                    self.log.info(
+                        "Change Tracking starts {Table} at the current version: its rows were already sent, no resync",
+                        &[Value::from(table)],
+                    );
+                }
                 for table in &cycle.fallbacks {
                     self.log.info(
                         "Change Tracking asked for a full resync of {Table}",

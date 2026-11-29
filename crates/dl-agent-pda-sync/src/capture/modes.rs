@@ -7,7 +7,8 @@
 //! open-check polling, S9 risk 3) and its catalog does not tolerate duplicate rows. A
 //! candidate is in [`CaptureMode::ChangeTracking`] only once the reader confirmed it (the
 //! database and the table track changes, its primary key is its catalog key, a read
-//! succeeded); before that, after a rejection, and for
+//! succeeded); before that, after a rejection, after a first-enable baseline until one
+//! polling pass over it ended (the reader reads it meanwhile too), and for
 //! [`CaptureModeSettings::retry_after`] after a failure it is polled. With the flag off
 //! there is no [`CaptureModes`] at all and capture runs exactly as before.
 //!
@@ -92,6 +93,9 @@ enum Live {
     Unverified,
     /// Read by Change Tracking.
     Tracked,
+    /// Took its baseline version without a resync: read by Change Tracking and still
+    /// polled, until one polling pass that began after the baseline ended.
+    Baselined,
     /// Never read by Change Tracking in this session (primary key is not the catalog key,
     /// or the reader stopped).
     Rejected,
@@ -185,7 +189,7 @@ impl CaptureModes {
         self.index(table).is_some_and(|i| match self.live()[i] {
             Live::Rejected => false,
             Live::Failed { until } => now.unix_nanos() >= until,
-            Live::Unverified | Live::Tracked => true,
+            Live::Unverified | Live::Tracked | Live::Baselined => true,
         })
     }
 
@@ -204,9 +208,36 @@ impl CaptureModes {
         (before != next.mode()).then_some(next.mode())
     }
 
-    /// The reader read `table`: it leaves polling. Returns the new mode when it changed.
+    /// The reader read `table`: it leaves polling, unless it still waits for the polling
+    /// pass after its baseline. Returns the new mode when it changed.
     pub fn confirm(&self, table: &str) -> Option<CaptureMode> {
+        let i = self.index(table)?;
+        if self.live()[i] == Live::Baselined {
+            return None;
+        }
         self.set(table, Live::Tracked)
+    }
+
+    /// `table` took the current version as its baseline without a resync: the reader
+    /// reads it from now on and polling keeps it for one more pass ([`Self::poll_passed`]).
+    pub fn baseline(&self, table: &str) -> Option<CaptureMode> {
+        self.set(table, Live::Baselined)
+    }
+
+    /// A polling pass over `tables` ended whole (it ran under the gate, so it began after
+    /// any baseline taken before it): the baselined ones leave polling. Returns them.
+    pub fn poll_passed(&self, tables: &[PlanTable]) -> Vec<String> {
+        let mut live = self.live();
+        let mut left = Vec::new();
+        for p in tables {
+            if let Some(i) = self.index(p.name())
+                && live[i] == Live::Baselined
+            {
+                live[i] = Live::Tracked;
+                left.push(self.tables[i].clone());
+            }
+        }
+        left
     }
 
     /// `table` can never be read by Change Tracking in this session.

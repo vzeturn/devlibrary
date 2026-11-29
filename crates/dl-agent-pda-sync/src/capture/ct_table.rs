@@ -56,6 +56,11 @@ impl CtReader {
             return Ok(Outcome::NotTracked);
         };
         let mut after = match stored {
+            None if already_sent(cx, p, ctx)? => {
+                // The first enable on a table the cloud already has: only the baseline.
+                commit_version(cx, p, current, ctx)?;
+                return Ok(Outcome::Baselined);
+            }
             None => {
                 self.fall_back(cx, p, current, CtFallbackReason::NoVersion, ctx)?;
                 return Ok(Outcome::Resynced);
@@ -156,11 +161,7 @@ impl CtReader {
         ctx: &Ctx,
     ) -> Result<()> {
         self.fallback.resync(p.name(), reason, ctx)?;
-        let mut commit = StateCommit::default();
-        commit
-            .cursors
-            .insert(version_cursor(p.name()), Some(current.to_string()));
-        cx.state.commit(&commit, ctx)
+        commit_version(cx, p, current, ctx)
     }
 
     /// Upserts for the inserted and updated rows (diffed against the shadow, echoes kept
@@ -222,6 +223,21 @@ impl CtReader {
         }
         Ok(set)
     }
+}
+
+/// Whether polling already sent rows of `p`: its shadow, written only once a batch is in
+/// the outbox, has entries. An empty table reads as never sent; its resync sends nothing.
+fn already_sent(cx: &CaptureContext, p: &PlanTable, ctx: &Ctx) -> Result<bool> {
+    Ok(!cx.state.get_buckets(p.name(), ctx)?.is_empty())
+}
+
+/// Commits `version` as the Change Tracking version of `p`.
+fn commit_version(cx: &CaptureContext, p: &PlanTable, version: i64, ctx: &Ctx) -> Result<()> {
+    let mut commit = StateCommit::default();
+    commit
+        .cursors
+        .insert(version_cursor(p.name()), Some(version.to_string()));
+    cx.state.commit(&commit, ctx)
 }
 
 /// The shadow bucket a row lands in: its check (open checks), its day (ledger), else `-`.

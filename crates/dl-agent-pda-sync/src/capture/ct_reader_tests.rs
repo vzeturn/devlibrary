@@ -203,6 +203,39 @@ fn a_version_older_than_the_minimum_valid_falls_back_to_the_full_resync() {
     assert!(!site.ct.calls().iter().any(|c| c.starts_with("changes:")));
 }
 
+/// RT-1318: the first enable on a site polling already sent must not send the table again.
+#[test]
+fn the_first_enable_on_a_table_already_sent_takes_the_current_version_without_a_resync() {
+    let site = Site::new();
+    site.h.source.table("ReOpenLog");
+    site.h
+        .source
+        .add("Invoice", vec![invoice(1, "100"), invoice(2, "50")]);
+    site.h.engine().run_initial_snapshot(&bg()).unwrap();
+    assert_eq!(sent_checks(&site.h), ["1", "2"], "polling sent the table");
+    site.h.sink.clear();
+    // Versions up to 5 exist before the reader ever ran; check 2 changed at version 4.
+    site.invoice_at(4, 2);
+    site.ct.at(5);
+    let reader = site.reader(true, &["Invoice"]);
+    let out = site.cycle(&reader).unwrap();
+    assert_eq!(out.baselined, ["Invoice"]);
+    assert!(out.fallbacks.is_empty());
+    assert!(lock(&site.fallback.asked).is_empty(), "no resync asked");
+    assert_eq!(site.stored("Invoice").as_deref(), Some("5"));
+    assert!(!site.ct.calls().iter().any(|c| c.starts_with("changes:")));
+    assert!(site.h.sink.rows("Invoice").is_empty(), "nothing sent again");
+
+    // From the baseline on, only what changed after it.
+    site.h.source.add("Invoice", vec![invoice(3, "75")]);
+    site.invoice_at(6, 3);
+    site.ct.at(6);
+    let out = site.cycle(&reader).unwrap();
+    assert_eq!(out.read, ["Invoice"]);
+    assert!(out.baselined.is_empty() && out.fallbacks.is_empty());
+    assert_eq!(sent_checks(&site.h), ["3"]);
+}
+
 #[test]
 fn a_failed_resync_request_keeps_the_old_version() {
     let site = Site::new();
