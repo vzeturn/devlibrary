@@ -94,6 +94,14 @@ const ACC_LINKS: &[MasterColumn] = &[
     MasterColumn::text("PostAccLink", 10),
 ];
 
+/// `CCardDef` / `CurrencyDef`: `PostToSmile` books the tender to `MidAccLink` as the FO link
+/// number (refused below 100), `PostAccLink` is the folio (RT-1557, ADR 0199).
+const TENDER_ACC_LINKS: &[MasterColumn] = &[
+    MasterColumn::text("PreAccLink", 10),
+    MasterColumn::link("MidAccLink", 10),
+    MasterColumn::text("PostAccLink", 10),
+];
+
 /// `tax_class_link` -> `dbo.TaxClassDef`: the FO links of a VAT class (`PostToSmile` books VAT to
 /// `PreAccLink`). The rate stays with `tax_class`. Update only (RT-1557 S022).
 pub const TAX_CLASS_LINK: MasterEntity = MasterEntity {
@@ -136,8 +144,10 @@ pub const SURCHARGE_LINK: MasterEntity = MasterEntity {
     ..ITEM_CLASS
 };
 
-/// `item_class_link` -> `dbo.IClassDef`: the FO links of an item class (`PostToSmile` books its
-/// revenue to them). The name stays with `item_class`. Update only (RT-1557 S023).
+/// `item_class_link` -> `dbo.IClassDef`: the Pre/Mid/PostAccLink of an item class, store master
+/// data only: `PostToSmile` never reads them (the revenue goes to `RVCLinkCode`, the tax, service
+/// and special tax to the class's `TaxClassDef` / `SurChgDef` / `STaxDef` rows; RT-1557 S023c,
+/// ADR 0203). The name stays with `item_class`. Update only (RT-1557 S023).
 pub const ITEM_CLASS_LINK: MasterEntity = MasterEntity {
     wire: "item_class_link",
     table: "IClassDef",
@@ -161,7 +171,7 @@ pub const CURRENCY_LINK: MasterEntity = MasterEntity {
         MasterKeyColumn::outlet_null_as_zero("RVC"),
         MasterKeyColumn::int("CrCode"),
     ],
-    writable: ACC_LINKS,
+    writable: TENDER_ACC_LINKS,
     update_sql: concat!(
         "UPDATE dbo.CurrencyDef SET PreAccLink = COALESCE(@PreAccLink, PreAccLink), MidAccLink = COALESCE(@MidAccLink, MidAccLink), ",
         "PostAccLink = COALESCE(@PostAccLink, PostAccLink) WHERE ISNULL(RVC, 0) = @Rvc AND CrCode = @Key;"
@@ -205,7 +215,7 @@ pub const CARD_TYPE_LINK: MasterEntity = MasterEntity {
     wire: "card_type_link",
     table: "CCardDef",
     key: &[MasterKeyColumn::int("CCardNo")],
-    writable: ACC_LINKS,
+    writable: TENDER_ACC_LINKS,
     update_sql: concat!(
         "UPDATE dbo.CCardDef SET PreAccLink = COALESCE(@PreAccLink, PreAccLink), MidAccLink = COALESCE(@MidAccLink, MidAccLink), ",
         "PostAccLink = COALESCE(@PostAccLink, PostAccLink) WHERE CCardNo = @Key;"

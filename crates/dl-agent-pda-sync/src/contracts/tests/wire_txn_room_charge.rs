@@ -63,6 +63,24 @@ fn payloads_and_result_round_trip_in_the_dotnet_shape() {
     assert!(json.contains(r#""meal_period":0,"comment":"table 7","cashier":"AN""#));
     assert_eq!(TxnRoomChargePayload::from_json(&json).unwrap(), commented);
 
+    // RT-1557 S026: the cloud's link travels last and only when set (an older agent ignores it).
+    let linked = TxnRoomChargePayload {
+        link_code: Some(1203),
+        ..charge()
+    };
+    let json = linked.to_json();
+    assert!(
+        json.ends_with(r#""actor":"cloud","link_code":1203}"#),
+        "{json}"
+    );
+    assert_eq!(TxnRoomChargePayload::from_json(&json).unwrap(), linked);
+    assert_eq!(linked.problem(), None);
+    assert_eq!(
+        charge().link_code,
+        None,
+        "a payload from an older cloud has none"
+    );
+
     let v = void();
     assert_eq!(v.problem(), None);
     assert_eq!(v.to_json(), VOID);
@@ -115,6 +133,14 @@ fn charge_problems_use_the_dotnet_messages_in_the_dotnet_order() {
         (
             Box::new(|p| p.trn_sub = -1),
             "TrnCode and TrnSub must identify the room charge tender.",
+        ),
+        (
+            Box::new(|p| p.link_code = Some(99)),
+            "LinkCode must be an FO link number from 100 to 999999999.",
+        ),
+        (
+            Box::new(|p| p.link_code = Some(1_000_000_000)),
+            "LinkCode must be an FO link number from 100 to 999999999.",
         ),
         (
             Box::new(|p| p.amount = dec("0")),

@@ -173,3 +173,41 @@ fn payment_mode_link_is_update_only_and_never_writes_the_code_or_name() {
     assert!(column("TrnCode").problem("-1").is_some());
     assert!(column("IntFolio").problem("1001").is_none());
 }
+
+#[test]
+fn tender_mid_acc_link_is_blank_or_an_fo_link_number_from_100() {
+    // PostToSmile books a card / currency tender to MidAccLink as the FO link number and
+    // refuses a link below 100 (RT-1557, ADR 0199); the other AccLinks are codes or a folio.
+    for wire in ["card_type_link", "currency_link"] {
+        let entity = find_entity(wire).expect("allow-listed");
+        let column = |name: &str| entity.writable.iter().find(|c| c.name == name).unwrap();
+        let mid = column("MidAccLink");
+        for ok in ["", "100", "90001", "999999999"] {
+            assert!(mid.problem(ok).is_none(), "{wire} {ok:?}");
+        }
+        for bad in [
+            "99",
+            "0",
+            "-100",
+            "1000000000",
+            "9000 1",
+            "ABC",
+            " 100",
+            "1e3",
+            "100.5",
+        ] {
+            assert!(mid.problem(bad).is_some(), "{wire} {bad:?}");
+        }
+        assert!(column("PreAccLink").problem("VND").is_none(), "{wire}");
+        assert!(column("PostAccLink").problem("80001").is_none(), "{wire}");
+    }
+    for wire in ["tax_class_link", "surcharge_link", "item_class_link"] {
+        let entity = find_entity(wire).expect("allow-listed");
+        let mid = entity
+            .writable
+            .iter()
+            .find(|c| c.name == "MidAccLink")
+            .unwrap();
+        assert!(mid.problem("ABC").is_none(), "{wire}: not a link number");
+    }
+}
