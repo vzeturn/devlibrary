@@ -249,6 +249,33 @@ its channel, and the session stays up:
   is ignored: the content is still in its outbox and is sent again under a new seq, where the
   receiver judges it again.
 
+### 5.5 Commands and results payloads
+
+Commands down (chan 2) and results up (chan 3) ride the session only when both ends agree
+(RT-1318 S7); otherwise `/sync/v1/commands/ws` and the long-poll carry them, unchanged.
+
+- **Capability.** The agent sends `MM-Session-Caps: commands` on the upgrade request (a
+  comma list, case-insensitive; agent flag `Agent:Session:Commands`, default off). The cloud
+  uses the session for commands only when its flag `Sync:Session:Commands:Enabled` is on
+  (default off) and the session advertised `commands`.
+- **Commands (cloud to agent).** chan 2, kind `data`, per-channel monotonic seq. The payload
+  is the UTF-8 JSON of exactly one command, the same JSON as the command socket's text
+  message. One command per frame.
+- **Chan 2 acks.** The agent acks chan 2 cumulatively (highest contiguous seq) only once the
+  frame's result is durable in its result outbox, or a redelivery was answered from the
+  stored result. The cloud resends unacked commands after resume; a command id seen before is
+  answered from its stored result and never run twice.
+- **Results (agent to cloud).** chan 3, kind `data`. The payload is exactly
+  `SyncCommandResult::to_json`, hops included (`t_received`, `t_started`, `t_finished`).
+  The cloud stores it idempotently by command id and acks chan 3 cumulatively. The agent drops
+  a result from its outbox only on that ack; while the session is down the HTTP result post
+  delivers it instead (the cloud dedups by command id).
+- **Unreadable payload.** A chan-2 payload that is not a command is answered with the
+  `rejected` `invalid_payload` result when its `command_id` can be read, and the frame is
+  acked either way: the channel never stalls on it.
+- **Credit and versions.** Per-channel credit as for every data frame (the agent grants a
+  frame's bytes back once its result is ready); no new frame kinds, no version change.
+
 ## 6. Limits
 
 | Limit | Value |

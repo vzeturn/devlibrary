@@ -35,6 +35,12 @@ use crate::util::hop_clock;
 /// How long a cycle with frames in flight waits for the cloud's acks before it returns.
 pub(super) const ACK_WAIT: Duration = Duration::from_millis(50);
 
+/// The idle wait reads the session in slices this long (RT-1318 S7) ...
+const LISTEN_SLICE: Duration = Duration::from_millis(20);
+
+/// ... and this long while session commands run, so their results go up at once.
+const BUSY_LISTEN_SLICE: Duration = Duration::from_millis(5);
+
 /// A batch sent as a frame and not acknowledged yet.
 struct Inflight {
     item: OutboxItem,
@@ -45,6 +51,8 @@ struct Inflight {
 pub(super) struct SessionLane {
     client: SessionClient,
     inflight: BTreeMap<u64, Inflight>,
+    /// The link went down during an idle wait: the next cycle settles it.
+    down: Option<Down>,
 }
 
 impl SessionLane {
@@ -52,6 +60,7 @@ impl SessionLane {
         SessionLane {
             client,
             inflight: BTreeMap::new(),
+            down: None,
         }
     }
 }
@@ -121,6 +130,45 @@ pub(super) fn hop_ext(payload: &[u8]) -> Ext {
 }
 
 impl BatchUploader {
+    /// True when the idle wait should read the session (RT-1318 S7): it takes commands and
+    /// is up.
+    pub fn listens(&self) -> bool {
+        self.session
+            .as_ref()
+            .is_some_and(|l| l.down.is_none() && l.client.commands_on() && l.client.is_up())
+    }
+
+    /// The idle wait of up to `idle` while the session takes commands: reads the session in
+    /// short slices (commands run, results go up, chan 2 is acknowledged) and asks `woken`
+    /// for no wait between them. True when `woken` was; the rest of the wait goes to
+    /// `woken` once the session is down.
+    pub fn listen(&mut self, idle: Duration, woken: &dyn Fn(Duration) -> bool, ctx: &Ctx) -> bool {
+        let until = Instant::now() + idle;
+        let Some(lane) = self.session.as_mut() else {
+            return woken(idle);
+        };
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() || ctx.is_done() {
+                return false;
+            }
+            if lane.down.is_some() || !lane.client.is_up() {
+                return woken(left);
+            }
+            let slice = if lane.client.commands_busy() {
+                BUSY_LISTEN_SLICE
+            } else {
+                LISTEN_SLICE
+            };
+            if let Err(down) = lane.client.pump(slice.min(left)) {
+                lane.down = Some(down);
+            }
+            if woken(Duration::ZERO) {
+                return true;
+            }
+        }
+    }
+
     /// The session part of a cycle (see the module docs); `skip` are the parked streams
     /// and grows by the streams in flight when the result is [`Lane::PostToo`].
     pub(super) fn session_cycle(
@@ -145,6 +193,9 @@ impl BatchUploader {
         skip: &mut Vec<String>,
         ctx: &Ctx,
     ) -> Result<Lane, UploadError> {
+        if let Some(down) = lane.down.take() {
+            return self.lane_down(lane, &down, skip, ctx);
+        }
         self.drop_stale(lane);
         if !lane.client.connect(ctx) {
             return Ok(Lane::Post);

@@ -351,20 +351,45 @@ impl CommandChannel {
         keyed_pool::run(
             workers,
             |(command, received): (SyncCommand, i64)| {
-                let started = hop_clock::now_micros();
-                let answer = self.handle_guarded(&command, ctx).map(|mut result| {
-                    result.hops = run_hops(received, started);
-                    result
-                });
-                if let Some(result) = &answer {
-                    self.outbox.enqueue_for_socket(result);
-                }
+                let answer = self.run_job(&command, received, ctx);
                 // Fails only once the socket loop has ended: the result is then in the
                 // outbox, whose forced flush posts it before the link reconnects.
                 let _ = answers.send(answer);
             },
             |queue| self.socket_loop(ws, queue, &finished, intake, ctx),
         )
+    }
+
+    /// One pool job of a socket (RT-1318) or a dl-rt/1 session (RT-1318 S7): the guarded
+    /// answer to `command` got at `received`, stamped with its hops and kept in the
+    /// outbox (due for HTTP only after the socket wait) before the caller writes it.
+    pub(crate) fn run_job(
+        &self,
+        command: &SyncCommand,
+        received: i64,
+        ctx: &Ctx,
+    ) -> Option<SyncCommandResult> {
+        let started = hop_clock::now_micros();
+        let answer = self.handle_guarded(command, ctx).map(|mut result| {
+            result.hops = run_hops(received, started);
+            result
+        });
+        if let Some(result) = &answer {
+            self.outbox.enqueue_for_socket(result);
+        }
+        answer
+    }
+
+    /// The results waiting for the cloud's acknowledgement (RT-1318 S7).
+    pub(crate) fn results(&self) -> &ResultOutbox {
+        &self.outbox
+    }
+
+    /// The pool size of `Agent:CommandWorkers` (at least one).
+    pub(crate) fn workers(&self) -> usize {
+        usize::try_from(self.parts.options.command_workers)
+            .unwrap_or(1)
+            .max(1)
     }
 
     /// Writes one finished answer to the socket; a cancelled run (`None`) ends the loop.

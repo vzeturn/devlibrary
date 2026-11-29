@@ -62,6 +62,9 @@ pub struct CommandExtras {
     /// The staff sync's wake-up; with it `master.upsert` entity `cashier` runs (ADR 0150),
     /// without it the entity is unsupported.
     pub staff_nudge: Option<Arc<crate::staff::StaffSyncNudge>>,
+    /// Where the session client takes its commands from (RT-1318 S7); `None`: the
+    /// channel serves the command socket and long-poll only.
+    pub session_commands: Option<crate::session::CommandSlot>,
 }
 
 /// The executor, channel and grants check of the running agent.
@@ -197,6 +200,14 @@ pub fn build(
         },
         log,
     ));
+    if let Some(slot) = &extras.session_commands
+        && slot.set(channel.clone()).is_err()
+    {
+        log.debug(
+            "Session commands already have a command channel; this one serves the socket only",
+            &[],
+        );
+    }
     Ok(vec![
         Box::new(CommandService::new(channel)),
         Box::new(OrderGrantsService::new(grants).with_change_tracking(change_tracking)),

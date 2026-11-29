@@ -109,10 +109,23 @@ impl LoopService for UploaderService {
                 UploadCycleResult::Idle => {
                     blocked = 0;
                     let idle = Duration::from_secs(1);
-                    match &self.wake {
-                        Some(w) => w.wait(idle, ctx),
-                        None => ctx.sleep(idle),
-                    };
+                    if self.uploader.listens() {
+                        // RT-1318 S7: the session takes commands while the uploader idles.
+                        let wake = &self.wake;
+                        let woken = |d: Duration| match wake {
+                            Some(w) => w.wait(d, ctx),
+                            None => {
+                                ctx.sleep(d);
+                                false
+                            }
+                        };
+                        self.uploader.listen(idle, &woken, ctx);
+                    } else {
+                        match &self.wake {
+                            Some(w) => w.wait(idle, ctx),
+                            None => ctx.sleep(idle),
+                        };
+                    }
                 }
                 _ => backoff(&self.retry, &mut blocked, ctx),
             }

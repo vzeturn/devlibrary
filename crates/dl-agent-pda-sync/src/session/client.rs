@@ -2,8 +2,9 @@
 //! to `GET /sync/v1/session` driving a [`dl_agent_rt::Session`]. The client is pure
 //! I/O around that state machine: it connects (with the repo's [`RetryPolicy`] backoff),
 //! writes queued frames, reads and handles incoming ones (resume, credit, acks, ping/pong,
-//! close) and reports a dead link as [`Down`]. It runs on the uploader thread; nothing
-//! here spawns a thread or blocks longer than the wait the caller passes.
+//! close) and reports a dead link as [`Down`]. It runs on the uploader thread and blocks no
+//! longer than the wait the caller passes; only session commands (RT-1318 S7,
+//! [`super::commands`]) run on a pool thread of their own.
 //!
 //! Frames are kept in memory only. After a restart the cloud's `resume_ok` names a
 //! high-water mark above anything this process sent ([`RtError::ResumeAhead`]): the
@@ -25,6 +26,7 @@ use dl_agent_rt::{
     Frame, Outcome, Session, SessionState,
 };
 
+use super::commands::{CAPS_COMMANDS, CommandSlot, SessionCommands};
 use super::link::{LinkError, WsLink};
 use crate::reporting::{Exception, Level, Logger, Value};
 use crate::transport::{RetryPolicy, SyncHttpClient, TokenProvider};
@@ -120,6 +122,8 @@ pub struct SessionClient {
     held: bool,
     /// Refused capture frames not settled by the uploader yet, by seq.
     refusals: BTreeMap<u64, Refusal>,
+    /// Commands on chan 2 and results on chan 3 (`Agent:Session:Commands`).
+    commands: Option<SessionCommands>,
 }
 
 impl std::fmt::Debug for SessionClient {
@@ -155,7 +159,25 @@ impl SessionClient {
             progress_at: now,
             held: false,
             refusals: BTreeMap::new(),
+            commands: None,
         }
+    }
+
+    /// The client that also takes commands (RT-1318 S7) from the channel in `slot`.
+    #[must_use]
+    pub fn with_commands(mut self, slot: CommandSlot) -> SessionClient {
+        self.commands = Some(SessionCommands::new(slot, &self.log));
+        self
+    }
+
+    /// True when commands go on the session (on, and the command channel is there).
+    pub fn commands_on(&self) -> bool {
+        self.commands.as_ref().is_some_and(SessionCommands::ready)
+    }
+
+    /// Session commands are queued or running, or results wait to be written.
+    pub fn commands_busy(&self) -> bool {
+        self.commands.as_ref().is_some_and(SessionCommands::busy)
     }
 
     /// True while the socket is open.
@@ -216,13 +238,22 @@ impl SessionClient {
         if self.link.is_some() {
             return true;
         }
+        // Answers finished while the link was down go by HTTP; chan 2 still moves on.
+        if let Err(why) = self.drive_commands() {
+            self.log
+                .warn("Session commands: {Error}", &[Value::from(why)]);
+        }
         if self.retry_at.is_some_and(|at| Instant::now() < at) || ctx.is_done() {
             return false;
         }
-        match WsLink::open(&self.http, &self.tokens, &self.settings.url, ctx) {
+        let caps = self.commands_on().then_some(CAPS_COMMANDS);
+        match WsLink::open(&self.http, &self.tokens, &self.settings.url, caps, ctx) {
             Ok(link) => {
                 self.link = Some(link);
                 self.session.connect(now_us());
+                if let Some(c) = self.commands.as_mut().filter(|c| c.ready()) {
+                    c.connected(ctx);
+                }
                 let now = Instant::now();
                 self.last_ping = now;
                 self.progress_at = now;
@@ -299,6 +330,8 @@ impl SessionClient {
                 return Err(self.fail(format!("ping failed: {}", e.name()), false));
             }
         }
+        self.drive_commands()
+            .map_err(|why| self.close_with(CloseCode::INTERNAL, why))?;
         self.flush().map_err(|why| self.fail(why, false))?;
         let mut progressed = false;
         let mut deadline = Instant::now() + wait;
@@ -318,6 +351,8 @@ impl SessionClient {
                 Err(e) => return Err(self.fail(format!("session read failed: {e}"), false)),
             }
         }
+        self.drive_commands()
+            .map_err(|why| self.close_with(CloseCode::INTERNAL, why))?;
         self.flush().map_err(|why| self.fail(why, false))?;
         Ok(progressed)
     }
@@ -357,9 +392,15 @@ impl SessionClient {
                 return Err(self.close_with(close_code_for(&e), why));
             }
         };
+        let len = frame.payload.len() as u64;
         match self.session.handle(frame, now_us()) {
-            Ok(event) => self.on_event(event),
+            Ok(event) => self.on_event(event, len),
             Err(RtError::ResumeAhead { chan, hwm, .. }) => Err(self.adopt(chan, hwm)),
+            Err(RtError::ResumeConflict {
+                chan: Channel::Commands,
+                last_acked,
+                ..
+            }) if self.commands.is_some() => Err(self.adopt_commands(last_acked)),
             Err(e) => {
                 let why = format!("protocol error from the cloud: {}", e.name());
                 Err(self.close_with(close_code_for(&e), why))
@@ -367,7 +408,31 @@ impl SessionClient {
         }
     }
 
-    fn on_event(&mut self, event: Event) -> Result<bool, Down> {
+    fn on_event(&mut self, event: Event, len: u64) -> Result<bool, Down> {
+        if let Some(c) = self.commands.as_mut().filter(|c| c.ready()) {
+            match &event {
+                Event::Data(frame) if frame.chan == Channel::Commands => {
+                    c.on_data(frame);
+                    return Ok(false);
+                }
+                Event::Duplicate {
+                    chan: Channel::Commands,
+                    seq,
+                } => {
+                    c.on_duplicate(*seq, len);
+                    return Ok(false);
+                }
+                Event::Acked {
+                    chan: Channel::Results,
+                    through,
+                    ..
+                } => {
+                    c.on_acked(*through);
+                    return Ok(false);
+                }
+                _ => {}
+            }
+        }
         Ok(match event {
             Event::Acked {
                 chan: Channel::Capture,
@@ -438,8 +503,8 @@ impl SessionClient {
                 false
             }
             Event::Data(frame) => {
-                // Commands and results over the session are slice 7: nothing is committed,
-                // so the cloud keeps the frame and sends it again on a later resume.
+                // Without session commands nothing is committed, so the cloud keeps the
+                // frame and sends it again on a later resume.
                 self.log.warn(
                     "Session data frame on channel {Channel} seq {Seq} not handled yet; left unacknowledged",
                     &[Value::from(frame.chan.name()), Value::from(frame.seq)],
@@ -481,6 +546,11 @@ impl SessionClient {
                 let down = self.fail(format!("re-based {} on seq {hwm}", chan.name()), true);
                 self.session = session;
                 self.refusals.clear();
+                if chan == Channel::Results
+                    && let Some(c) = self.commands.as_mut()
+                {
+                    c.rebased_results();
+                }
                 // Not a failure: reconnect at once.
                 self.retry_at = None;
                 self.failures = self.failures.saturating_sub(1);
@@ -493,19 +563,58 @@ impl SessionClient {
         }
     }
 
+    /// The cloud acknowledged chan 2 through `hwm` to an earlier run of the agent (RT-1318
+    /// S7): the receiver continues after it and the client reconnects at once.
+    fn adopt_commands(&mut self, hwm: u64) -> Down {
+        match self.rebuilt_with(None, Some((Channel::Commands, hwm))) {
+            Ok(session) => {
+                self.log.info(
+                    "Session: the cloud had commands acknowledged through seq {Hwm} by an earlier run; continuing after it",
+                    &[Value::from(hwm)],
+                );
+                let down = self.fail(format!("re-based commands on seq {hwm}"), false);
+                self.session = session;
+                if let Some(c) = self.commands.as_mut() {
+                    c.adopted(hwm);
+                }
+                self.retry_at = None;
+                self.failures = self.failures.saturating_sub(1);
+                down
+            }
+            Err(e) => self.close_with(
+                CloseCode::INTERNAL,
+                format!("cannot re-base commands on seq {hwm}: {}", e.name()),
+            ),
+        }
+    }
+
     /// The session state with `chan` continuing after `from` and none of its frames in
     /// flight; the other channels and every receiver are kept.
     fn rebuilt(&self, chan: Channel, from: u64) -> Result<Session, RtError> {
+        self.rebuilt_with(Some((chan, from)), None)
+    }
+
+    /// The session state with the sender of `sender.0` re-based on `sender.1` (none of its
+    /// frames in flight) and the receiver of `receiver.0` on `receiver.1`; the rest is kept.
+    fn rebuilt_with(
+        &self,
+        sender: Option<(Channel, u64)>,
+        receiver: Option<(Channel, u64)>,
+    ) -> Result<Session, RtError> {
         let senders = Channel::ALL.map(|c| {
             let s = self.session.sender(c);
-            if c == chan {
-                ChannelSender::restore(c, from, Vec::new())
-            } else {
-                ChannelSender::restore(c, s.acked(), s.unacked().cloned().collect())
+            match sender {
+                Some((chan, from)) if chan == c => ChannelSender::restore(c, from, Vec::new()),
+                _ => ChannelSender::restore(c, s.acked(), s.unacked().cloned().collect()),
             }
         });
-        let receivers = Channel::ALL
-            .map(|c| ChannelReceiver::with_hwm(c, self.session.receiver(c).committed()));
+        let receivers = Channel::ALL.map(|c| {
+            let hwm = match receiver {
+                Some((chan, hwm)) if chan == c => hwm,
+                _ => self.session.receiver(c).committed(),
+            };
+            ChannelReceiver::with_hwm(c, hwm)
+        });
         let [a, b, c, d, e] = senders;
         Session::from_parts(self.settings.config, [a?, b?, c?, d?, e?], receivers)
     }
@@ -542,6 +651,9 @@ impl SessionClient {
         }
         self.session.disconnect();
         self.held = false;
+        if let Some(c) = self.commands.as_mut() {
+            c.down();
+        }
         self.back_off();
         self.log.warn(
             "Session down: {Reason}; {InFlight} capture frames wait for the next resume, batches go by POST",
@@ -554,6 +666,16 @@ impl SessionClient {
         self.failures = self.failures.saturating_add(1);
         let delay = self.retry.delay_for(self.failures.min(8), None);
         self.retry_at = Some(Instant::now() + delay);
+    }
+
+    /// Session commands: finished answers out, chan 2 acknowledged, credit back.
+    fn drive_commands(&mut self) -> Result<(), String> {
+        match self.commands.as_mut().filter(|c| c.ready()) {
+            Some(c) => c
+                .drive(&mut self.session, now_us())
+                .map_err(|e| format!("session commands failed: {}", e.name())),
+            None => Ok(()),
+        }
     }
 
     fn flush(&mut self) -> Result<(), String> {

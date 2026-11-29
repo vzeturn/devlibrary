@@ -83,11 +83,13 @@ impl fmt::Debug for WsLink {
 impl WsLink {
     /// Opens the socket at `url` with the bearer token and the signed headers of
     /// `GET /sync/v1/session`. A 401 drops the cached token so the next attempt fetches
-    /// a new one (as the command socket does).
+    /// a new one (as the command socket does). `caps` is the `MM-Session-Caps` list
+    /// to advertise (RT-1318 S7); `None` sends no such header.
     pub fn open(
         http: &SyncHttpClient,
         tokens: &TokenProvider,
         url: &str,
+        caps: Option<&str>,
         ctx: &Ctx,
     ) -> Result<WsLink, LinkError> {
         if ctx.is_done() {
@@ -95,13 +97,17 @@ impl WsLink {
         }
         let bearer = tokens.get_access_token(ctx)?;
         let h = http.sign_only("GET", SESSION_PATH)?;
+        let mut headers = vec![
+            ("Authorization".into(), format!("Bearer {bearer}")),
+            (TIMESTAMP_HEADER.into(), h.timestamp),
+            (NONCE_HEADER.into(), h.nonce),
+            (SIGNATURE_HEADER.into(), h.signature),
+        ];
+        if let Some(caps) = caps {
+            headers.push((super::commands::CAPS_HEADER.into(), caps.to_owned()));
+        }
         let options = dl_ws::ConnectOptions {
-            headers: vec![
-                ("Authorization".into(), format!("Bearer {bearer}")),
-                (TIMESTAMP_HEADER.into(), h.timestamp),
-                (NONCE_HEADER.into(), h.nonce),
-                (SIGNATURE_HEADER.into(), h.signature),
-            ],
+            headers,
             timeout: Some(CONNECT_TIMEOUT),
             ..Default::default()
         };
