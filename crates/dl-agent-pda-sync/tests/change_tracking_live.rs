@@ -16,10 +16,13 @@ mod live_support;
 use dl_agent_pda_sync::bootstrap::admin::SqlAdminCredential;
 use dl_agent_pda_sync::bootstrap::change_tracking::{CtProbe, CtStep, StepState, plan, reasons};
 use dl_agent_pda_sync::bootstrap::change_tracking_sql::{CtExecutor, SqlCtExecutor, read_probe};
+use dl_agent_pda_sync::capture::ct_reader::{CtChange, CtOp, CtPort, CtQuery};
 use dl_agent_pda_sync::capture::plan::captured_tables;
+use dl_agent_pda_sync::capture::{SqlCtPort, SqlServerSourceOptions};
 use dl_agent_pda_sync::commands::change_tracking_round::{CtOutcome, disable, report, run_round};
 use dl_agent_pda_sync::config::codes;
 use dl_agent_pda_sync::contracts::catalog::SyncCatalog;
+use dl_agent_pda_sync::contracts::mapping::RawValue;
 use dl_agent_pda_sync::hosting::enroll_attempts::Attempt;
 use dl_agent_pda_sync::reporting::Logger;
 use dl_agent_pda_sync::util::ctx::Ctx;
@@ -335,4 +338,118 @@ fn a_login_without_rights_is_refused_and_the_next_identity_takes_over() {
             .scalar_i64("SELECT CAST(COUNT(*) AS bigint) FROM sys.change_tracking_tables"),
         0
     );
+}
+
+/// The reader's own statements (RT-1318 S9/S10 `SqlCtPort`) against SQL Server as `pda_sync`:
+/// versions, the primary key, a paged `CHANGES` read in version order with a delete's empty
+/// row, a heap reported untracked, a captured vendor table read with its real column list, and
+/// the same read under SNAPSHOT isolation once the database allows it.
+#[test]
+fn the_reader_port_reads_paged_changes_as_pda_sync() {
+    let Some(live) = start() else { return };
+    let tables = tables();
+    let enabled = round(&live, &probe(&live, &tables), &admin(&live));
+    assert!(!enabled.pending, "{}", enabled.summary());
+    let port = SqlCtPort::new(SqlServerSourceOptions::new(live.agent.clone()));
+    let c = ctx();
+
+    let v0 = port
+        .current_version(&c)
+        .unwrap()
+        .expect("the database tracks");
+    assert!(
+        port.min_valid_version(KEYED, &c).unwrap().is_some(),
+        "{KEYED} is tracked"
+    );
+    assert_eq!(
+        port.min_valid_version(HEAP, &c).unwrap(),
+        None,
+        "a heap is not tracked"
+    );
+    assert_eq!(port.primary_key(KEYED, &c).unwrap(), ["Id"]);
+    assert!(port.primary_key(HEAP, &c).unwrap().is_empty());
+
+    live.pos.exec(&format!(
+        "INSERT INTO dbo.{KEYED} (Id, Note) VALUES (1, N'a');
+INSERT INTO dbo.{KEYED} (Id, Note) VALUES (2, N'b');
+INSERT INTO dbo.{KEYED} (Id, Note) VALUES (3, N'c');
+DELETE FROM dbo.{KEYED} WHERE Id = 2;"
+    ));
+    let upto = port.current_version(&c).unwrap().unwrap();
+    assert!(upto > v0, "{v0} -> {upto}");
+    let query = |after: i64, limit: Option<usize>| CtQuery {
+        table: KEYED.into(),
+        key_columns: vec!["Id".into()],
+        exclude_columns: vec![],
+        bytes_columns: vec!["Note".into()],
+        after,
+        upto,
+        limit,
+    };
+    let id = |ch: &CtChange| match ch.key.get_ignore_case("Id").unwrap().1 {
+        RawValue::I32(n) => *n,
+        other => panic!("key {other:?}"),
+    };
+
+    let first = port.changes(&query(v0, Some(2)), &c).unwrap();
+    assert_eq!(first.len(), 2, "a page holds at most @n changes");
+    assert!(first[0].version <= first[1].version, "version order");
+    let all = port.changes(&query(v0, None), &c).unwrap();
+    let seen: Vec<(i32, CtOp, bool)> = all
+        .iter()
+        .map(|ch| (id(ch), ch.op, ch.row.is_some()))
+        .collect();
+    assert_eq!(seen.len(), 3, "{seen:?}");
+    assert!(seen.contains(&(1, CtOp::Insert, true)), "{seen:?}");
+    assert!(seen.contains(&(3, CtOp::Insert, true)), "{seen:?}");
+    assert!(
+        seen.contains(&(2, CtOp::Delete, false)) || seen.contains(&(2, CtOp::Insert, false)),
+        "an inserted then deleted row has no row: {seen:?}"
+    );
+    let note = all
+        .iter()
+        .find(|ch| id(ch) == 1)
+        .unwrap()
+        .row
+        .as_ref()
+        .unwrap();
+    assert!(
+        note.get_ignore_case("Note").is_some(),
+        "the row columns are read: {note:?}"
+    );
+    assert!(
+        port.changes(&query(upto, None), &c).unwrap().is_empty(),
+        "nothing after upto"
+    );
+
+    // A captured vendor table with its real column list and byte columns.
+    let vendor = probe(&live, &tables)
+        .tables
+        .into_iter()
+        .find(|t| t.tracked && t.name != KEYED)
+        .expect("a captured SMILE_POS table is tracked");
+    let keys = port.primary_key(&vendor.name, &c).unwrap();
+    assert!(!keys.is_empty(), "{} has a primary key", vendor.name);
+    let vq = CtQuery {
+        table: vendor.name.clone(),
+        key_columns: keys,
+        exclude_columns: vec![],
+        bytes_columns: vec![],
+        after: v0,
+        upto,
+        limit: Some(50),
+    };
+    assert!(
+        port.changes(&vq, &c).unwrap().is_empty(),
+        "{} did not change",
+        vendor.name
+    );
+
+    // SNAPSHOT isolation, as on a site that allows it.
+    live.pos.exec(&format!(
+        "ALTER DATABASE [{}] SET ALLOW_SNAPSHOT_ISOLATION ON;",
+        live.pos.database
+    ));
+    let snap = SqlCtPort::new(SqlServerSourceOptions::new(live.agent.clone()));
+    assert_eq!(snap.changes(&query(v0, None), &c).unwrap().len(), 3);
 }

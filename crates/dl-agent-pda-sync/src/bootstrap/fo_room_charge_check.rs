@@ -8,6 +8,38 @@ use super::models::BootstrapStep;
 use crate::util::ctx::Ctx;
 use dl_tds::{Client, Param};
 
+/// Whether `@fo` names a database other than the POS one. Checked in its own statement:
+/// SQL Server binds `[fo].sys.*` when it compiles a batch, so a `DB_ID` guard inside the
+/// grant check cannot stop error 208 on a server without that database.
+pub const FO_USABLE_SQL: &str =
+    "SELECT CASE WHEN DB_ID(@fo) IS NULL OR DB_ID(@fo) = DB_ID() THEN 0 ELSE 1 END";
+
+/// The Front Office database (`Para InterfaceDB`, else `SMILE_FO`) when its grants can be
+/// checked: a plain identifier naming an existing database other than the POS one. `None`:
+/// nothing to grant, as in the scripts.
+pub(super) fn usable_fo_database(c: &mut Client, ctx: &Ctx) -> Result<Option<String>> {
+    let r = run(c, FO_DATABASE_SQL, &[], COMMAND_TIMEOUT, ctx)?;
+    let fo = match r.rows().first().and_then(|row| row.value(0)) {
+        Some(dl_tds::Value::String(s)) if !s.trim().is_empty() => s.trim().to_owned(),
+        _ => "SMILE_FO".to_owned(),
+    };
+    if !fo.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_') {
+        return Ok(None);
+    }
+    let r = run(
+        c,
+        FO_USABLE_SQL,
+        &[Param::new("fo", fo.as_str())],
+        COMMAND_TIMEOUT,
+        ctx,
+    )?;
+    let usable = matches!(
+        r.rows().first().and_then(|row| row.value(0)),
+        Some(dl_tds::Value::I32(1))
+    );
+    Ok(usable.then_some(fo))
+}
+
 /// 160: 1 when there is nothing to grant (no usable Front Office database or no posting
 /// procedure) or `@name` already holds EXECUTE on it. `fo` is validated by the caller.
 pub fn fo_room_charge_grants_exists_query(fo: &str) -> String {
@@ -34,14 +66,10 @@ pub(super) fn fo_room_charge_grants_exist(
     step: &BootstrapStep,
     ctx: &Ctx,
 ) -> Result<bool> {
-    let r = run(c, FO_DATABASE_SQL, &[], COMMAND_TIMEOUT, ctx)?;
-    let fo = match r.rows().first().and_then(|row| row.value(0)) {
-        Some(dl_tds::Value::String(s)) if !s.trim().is_empty() => s.trim().to_owned(),
-        _ => "SMILE_FO".to_owned(),
-    };
-    if !fo.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_') {
+    let Some(fo) = usable_fo_database(c, ctx)? else {
         return Ok(true);
-    }
+    };
+
     let r = run(
         c,
         &fo_room_charge_grants_exists_query(&fo),
