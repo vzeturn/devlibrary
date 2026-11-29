@@ -68,7 +68,7 @@ pub struct CaptureTimings {
     pub ledger_tail_interval: Duration,
     /// Ledger rescan interval (5 min).
     pub ledger_rescan_interval: Duration,
-    /// Floor for the cloud-pushed open-check poll (250 ms, RT-1309: a POS change is seen
+    /// Floor for the cloud-pushed open-check poll (50 ms; was 250 ms in RT-1309, lowered by RT-1318 S11: a POS change is seen
     /// within the sub-second target when the cloud sets `openCheckPollMs` low).
     pub min_open_interval: Duration,
     /// Floor for the cloud-pushed master scan interval (10 s).
@@ -82,7 +82,7 @@ impl Default for CaptureTimings {
             snapshot_pass_interval: Duration::from_secs(1),
             ledger_tail_interval: Duration::from_secs(10),
             ledger_rescan_interval: Duration::from_secs(300),
-            min_open_interval: Duration::from_millis(250),
+            min_open_interval: Duration::from_millis(50),
             min_master_interval: Duration::from_secs(10),
         }
     }
