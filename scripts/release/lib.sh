@@ -11,6 +11,9 @@ R2_ACCOUNT_ID=${R2_ACCOUNT_ID:-$(sed -n 's/.*"account_id": *"\([0-9a-f]*\)".*/\1
 read -r -a TARGETS <<<"${REL_TARGETS:-linux-x86_64 windows-x86_64 windows-x86 windows7-x86_64 windows7-x86}"
 
 die() { echo "$*" >&2; exit 1; }
+# rel.sh sign runs cargo; a bare non-login shell (an AI session, a routine) has no ~/.cargo/bin on PATH
+# (2026-11-29: canary.sh 1.3.79 built, then failed at sign with "cargo: command not found").
+command -v cargo >/dev/null 2>&1 || PATH="$HOME/.cargo/bin:$PATH"
 need() { [ -n "${!1:-}" ] || die "$1 is not set${2:+ ($2)}"; }
 bin_name() { case $1 in linux-*) echo dl-agent ;; *) echo dl-agent.exe ;; esac; }
 dist() { echo "$root/dist/dl-agent/$1"; }
