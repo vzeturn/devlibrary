@@ -92,6 +92,9 @@ pub struct Hub {
     pub drop_on_result: Option<usize>,
     /// The cloud's committed results seq, kept across connections.
     pub results_hwm: u64,
+    /// Refuse the next result frames with these statuses and bodies instead of storing
+    /// them.
+    pub refuse_results: VecDeque<(u16, String)>,
 }
 
 pub fn now_us() -> u64 {
@@ -324,7 +327,11 @@ pub fn serve(
                     h.drop_on_result = None;
                     return;
                 }
-                if h.ack_results {
+                if let Some((status, body)) = h.refuse_results.pop_front() {
+                    s.refuse(Channel::Results, f.seq, status, &body, now_us())
+                        .unwrap();
+                    h.results_hwm = f.seq;
+                } else if h.ack_results {
                     s.commit(Channel::Results, f.seq, now_us()).unwrap();
                     h.results_hwm = f.seq;
                 }
@@ -381,16 +388,22 @@ pub struct Fx {
 impl Fx {
     /// A fixture with the session on (`ack_timeout`) or off (`None`).
     pub fn new(ack_timeout: Option<Duration>) -> Fx {
-        Fx::build(ack_timeout, None)
+        Fx::build(ack_timeout, None, None)
     }
 
     /// A session fixture whose client takes commands on the session (RT-1318 S7) from the
     /// command channel put in `slot`.
     pub fn with_commands(ack_timeout: Duration, slot: CommandSlot) -> Fx {
-        Fx::build(Some(ack_timeout), Some(slot))
+        Fx::build(Some(ack_timeout), Some(slot), None)
     }
 
-    fn build(ack_timeout: Option<Duration>, slot: Option<CommandSlot>) -> Fx {
+    /// As [`Fx::with_commands`], the agent granting `credit` bytes per channel
+    /// (`Agent:Session:InitialCreditBytes`).
+    pub fn with_commands_credit(ack_timeout: Duration, slot: CommandSlot, credit: u64) -> Fx {
+        Fx::build(Some(ack_timeout), Some(slot), Some(credit))
+    }
+
+    fn build(ack_timeout: Option<Duration>, slot: Option<CommandSlot>, credit: Option<u64>) -> Fx {
         let env = TestEnv::new();
         let cloud = FakeCloud::start();
         let agent = agent(&env, &cloud);
@@ -411,7 +424,13 @@ impl Fx {
             let settings = Settings {
                 url: session_url(&cloud.base),
                 ack_timeout,
-                config: Config::default(),
+                config: match credit {
+                    Some(c) => Config {
+                        initial_credit: [c; 5],
+                        ..Config::default()
+                    },
+                    None => Config::default(),
+                },
             };
             let retry = RetryPolicy {
                 base_delay: Duration::ZERO,

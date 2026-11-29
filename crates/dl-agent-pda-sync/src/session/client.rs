@@ -396,11 +396,13 @@ impl SessionClient {
         match self.session.handle(frame, now_us()) {
             Ok(event) => self.on_event(event, len),
             Err(RtError::ResumeAhead { chan, hwm, .. }) => Err(self.adopt(chan, hwm)),
+            // Also with session commands off: an earlier run with them on may have had chan
+            // 2 acknowledged, and nothing runs here without them.
             Err(RtError::ResumeConflict {
                 chan: Channel::Commands,
                 last_acked,
                 ..
-            }) if self.commands.is_some() => Err(self.adopt_commands(last_acked)),
+            }) => Err(self.adopt_commands(last_acked)),
             Err(e) => {
                 let why = format!("protocol error from the cloud: {}", e.name());
                 Err(self.close_with(close_code_for(&e), why))
@@ -428,6 +430,16 @@ impl SessionClient {
                     ..
                 } => {
                     c.on_acked(*through);
+                    return Ok(false);
+                }
+                Event::Refused {
+                    chan: Channel::Results,
+                    seq,
+                    status,
+                    body,
+                    ..
+                } => {
+                    c.on_refused(*seq, *status, body);
                     return Ok(false);
                 }
                 _ => {}
@@ -566,11 +578,15 @@ impl SessionClient {
     /// The cloud acknowledged chan 2 through `hwm` to an earlier run of the agent (RT-1318
     /// S7): the receiver continues after it and the client reconnects at once.
     fn adopt_commands(&mut self, hwm: u64) -> Down {
+        let committed = self.session.receiver(Channel::Commands).committed();
         match self.rebuilt_with(None, Some((Channel::Commands, hwm))) {
             Ok(session) => {
-                self.log.info(
-                    "Session: the cloud had commands acknowledged through seq {Hwm} by an earlier run; continuing after it",
-                    &[Value::from(hwm)],
+                // The chan-2 ack goes before the cloud stores the result, which only the
+                // earlier run's memory held: those results may be lost (the cloud re-hands
+                // such a command after its lease, docs/protocol/dl-rt-1.md 5.5).
+                self.log.warn(
+                    "Session: the cloud had commands acknowledged through seq {Hwm} by an earlier run, {Gap} past this process; their results may be lost; continuing after it",
+                    &[Value::from(hwm), Value::from(hwm.saturating_sub(committed))],
                 );
                 let down = self.fail(format!("re-based commands on seq {hwm}"), false);
                 self.session = session;

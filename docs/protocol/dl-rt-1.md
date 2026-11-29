@@ -262,14 +262,27 @@ Commands down (chan 2) and results up (chan 3) ride the session only when both e
   is the UTF-8 JSON of exactly one command, the same JSON as the command socket's text
   message. One command per frame.
 - **Chan 2 acks.** The agent acks chan 2 cumulatively (highest contiguous seq) only once the
-  frame's result is durable in its result outbox, or a redelivery was answered from the
-  stored result. The cloud resends unacked commands after resume; a command id seen before is
+  frame's result is in its result outbox (in memory, see "Durability" below), or a redelivery
+  was answered from the stored result. The cloud resends unacked commands after resume; a command id seen before is
   answered from its stored result and never run twice.
 - **Results (agent to cloud).** chan 3, kind `data`. The payload is exactly
   `SyncCommandResult::to_json`, hops included (`t_received`, `t_started`, `t_finished`).
   The cloud stores it idempotently by command id and acks chan 3 cumulatively. The agent drops
   a result from its outbox only on that ack; while the session is down the HTTP result post
   delivers it instead (the cloud dedups by command id).
+- **Re-handed while running.** The cloud re-hands a command still running at the agent (a new
+  session, a new seq, the same command id). The agent runs one command id at a time: such a
+  frame waits for the run already going, the result goes up once when that run ends, and both
+  frames are acked then. A frame whose run did not happen (cancelled at shutdown, no pool)
+  runs when the cloud sends it again.
+- **Refused result.** The cloud may refuse a chan-3 frame (`refuse`, as for capture). The
+  refusal is final, as a refused HTTP result post is: the agent logs it and drops the result
+  from its outbox.
+- **Durability.** The agent's result outbox is in memory, and the chan-2 ack goes before the
+  cloud has stored the result from chan 3: an agent crash in between loses that result (a
+  restarted agent adopts the cloud's chan-2 mark and logs the gap as a warning). The cloud
+  therefore re-hands a command when no result came within its 60 s lease (PDAOrder ADR 0211);
+  the site command log keeps a committed run from applying twice.
 - **Unreadable payload.** A chan-2 payload that is not a command is answered with the
   `rejected` `invalid_payload` result when its `command_id` can be read, and the frame is
   acked either way: the channel never stalls on it.

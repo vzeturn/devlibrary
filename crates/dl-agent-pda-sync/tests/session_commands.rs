@@ -13,7 +13,8 @@ use std::time::{Duration, Instant};
 
 use dl_agent_pda_sync::commands::result_outbox::{PostOutcome, ResultPoster};
 use dl_agent_pda_sync::commands::{
-    ChannelError, CommandChannel, CommandChannelParts, CommandExecutor, Result as CommandResult,
+    ChannelError, CommandChannel, CommandChannelParts, CommandError, CommandExecutor,
+    Result as CommandResult,
 };
 use dl_agent_pda_sync::config::{AgentOptions, ManualClock, SharedClock, Timestamp};
 use dl_agent_pda_sync::contracts::WireJson;
@@ -32,10 +33,13 @@ const START: i64 = 1_794_729_600;
 const ACK: Duration = Duration::from_secs(5);
 
 /// Runs each command as applied after `sql`, recording when each run started and ended.
+/// The command log of an expired command reads as cancelled `cancel_recorded` times
+/// (a run that ends with no answer), then as empty.
 #[derive(Default)]
 struct RecordingExecutor {
     sql: Duration,
     runs: Mutex<Vec<(Uuid, Instant, Instant)>>,
+    cancel_recorded: Mutex<usize>,
 }
 
 impl RecordingExecutor {
@@ -64,6 +68,20 @@ impl CommandExecutor for RecordingExecutor {
             exec_ms: None,
             hops: ResultHops::default(),
         })
+    }
+
+    fn find_recorded(&self, _id: Uuid, _ctx: &Ctx) -> CommandResult<Option<SyncCommandResult>> {
+        let cancel = {
+            let mut left = self.cancel_recorded.lock().unwrap();
+            let cancel = *left > 0;
+            *left = left.saturating_sub(1);
+            cancel
+        };
+        if cancel {
+            Err(CommandError::Cancelled)
+        } else {
+            Ok(None)
+        }
     }
 }
 
@@ -101,8 +119,16 @@ fn clock() -> SharedClock {
 
 /// A session fixture with commands on and the command channel over `exec`.
 fn with_commands(sql: Duration) -> T {
+    with_commands_credit(sql, None)
+}
+
+/// As [`with_commands`], the agent granting `credit` bytes on channel 2 when given.
+fn with_commands_credit(sql: Duration, credit: Option<u64>) -> T {
     let slot: CommandSlot = command_slot();
-    let fx = Fx::with_commands(ACK, slot.clone());
+    let fx = match credit {
+        Some(c) => Fx::with_commands_credit(ACK, slot.clone(), c),
+        None => Fx::with_commands(ACK, slot.clone()),
+    };
     let exec = Arc::new(RecordingExecutor {
         sql,
         ..RecordingExecutor::default()
@@ -171,6 +197,13 @@ impl T {
                 .map(|r| SyncCommandResult::from_json(r).expect("a result frame"))
                 .collect()
         })
+    }
+
+    /// Every command id answered, on channel 3 or by HTTP.
+    fn answered(&self) -> Vec<Uuid> {
+        let mut ids: Vec<Uuid> = self.results().iter().map(|r| r.command_id).collect();
+        ids.extend(self.poster.posted());
+        ids
     }
 
     fn acked(&self) -> u64 {
@@ -271,6 +304,9 @@ fn a_redelivered_command_id_is_answered_from_the_stored_result_without_a_second_
     let mut t = with_commands(Duration::ZERO);
     let c = post(1);
     t.send(&c);
+    t.until("the first answer", |t| {
+        t.results().len() == 1 && t.acked() == 1
+    });
     t.send(&c);
     t.until("both answers", |t| t.results().len() == 2 && t.acked() == 2);
     assert_eq!(t.exec.count(), 1, "ran once");
@@ -423,4 +459,134 @@ fn the_idle_wait_reads_the_session_so_a_command_is_answered_without_another_cycl
     assert!(started.elapsed() >= Duration::from_millis(700));
     assert_eq!(t.results().len(), 1, "answered inside the idle wait");
     assert_eq!(t.acked(), 1);
+}
+
+#[test]
+fn with_commands_off_a_channel_2_mark_of_an_earlier_run_is_adopted_and_capture_goes_on() {
+    let mut fx = Fx::new(Some(ACK));
+    // An earlier run, with session commands on, had commands 1..=5 acknowledged.
+    fx.hub(|h| h.commands_acked = 5);
+    fx.enqueue(1);
+    fx.cycle_until("the adoption", |fx| {
+        fx.session_logs()
+            .iter()
+            .any(|l| l.contains("acknowledged through seq 5"))
+    });
+    fx.cycle_until("the outbox to drain", |fx| fx.depth() == 0);
+    // The re-based session takes the next batches.
+    let posted = fx.posts();
+    fx.enqueue(2);
+    fx.cycle_until("the outbox to drain", |fx| fx.depth() == 0);
+    assert_eq!(fx.posts(), posted, "stored over the session, not posted");
+    for _ in 0..10 {
+        fx.cycle();
+    }
+    let upgrades = fx.hub(|h| h.upgrades.len());
+    assert!(upgrades <= 2, "no reconnect loop: {upgrades} upgrades");
+}
+
+#[test]
+fn a_result_the_cloud_refuses_on_channel_3_is_logged_and_dropped_not_posted() {
+    let mut t = with_commands(Duration::ZERO);
+    t.fx.hub(|h| {
+        h.refuse_results
+            .push_back((422, "{\"error\":\"bad_result\"}".into()))
+    });
+    let c = post(1);
+    t.send(&c);
+    t.until("the refusal handled", |t| {
+        t.acked() == 1 && t.results().len() == 1 && t.channel.pending_results().is_empty()
+    });
+    assert!(
+        t.poster.posted().is_empty(),
+        "a refused result is not posted"
+    );
+    assert!(
+        t.fx.session_logs()
+            .iter()
+            .any(|l| l.contains("refused the result") && l.contains("422")),
+        "the refusal is logged"
+    );
+    // The channels go on.
+    let d = post(2);
+    t.send(&d);
+    t.until("the next result stored", |t| {
+        t.results().len() == 2 && t.acked() == 2 && t.channel.pending_results().is_empty()
+    });
+    assert!(t.poster.posted().is_empty());
+}
+
+#[test]
+fn a_cancelled_run_goes_again_when_the_cloud_resends_its_frame_so_channel_2_moves_on() {
+    let mut t = with_commands(Duration::ZERO);
+    *t.exec.cancel_recorded.lock().unwrap() = 1;
+    // The link drops once the later command is answered: both frames come again.
+    t.fx.hub(|h| h.drop_on_result = Some(1));
+    let mut expired = post(1);
+    expired.expires_at_utc = Some(DateTimeOffset::from_unix_seconds(START - 60).unwrap());
+    let next = post(1);
+    t.send(&expired);
+    t.send(&next);
+    t.until("both frames acked", |t| t.acked() == 2);
+    assert!(t.fx.hub(|h| h.upgrades.len()) >= 2, "reconnected");
+    let results = t.results();
+    let r = results
+        .iter()
+        .find(|r| r.command_id == expired.command_id)
+        .expect("answered after the resend");
+    assert_eq!(r.status, CommandStatus::Rejected);
+    assert!(t.answered().contains(&next.command_id));
+    assert_eq!(t.exec.count(), 1, "the later command ran once");
+}
+
+#[test]
+fn a_command_re_handed_at_a_new_seq_while_it_runs_runs_once_and_both_frames_are_acked() {
+    let mut t = with_commands(Duration::from_millis(800));
+    t.fx.hub(|h| h.drop_after_commands = Some(1));
+    let c = post(1);
+    t.send(&c);
+    t.until("the session to open again", |t| {
+        t.fx.hub(|h| h.upgrades.len() >= 2)
+    });
+    assert_eq!(t.exec.count(), 0, "the first run still goes on");
+    // The cloud re-hands the running command on the new connection, at seq 2.
+    t.send(&c);
+    t.until("both frames acked", |t| t.acked() == 2);
+    for _ in 0..20 {
+        t.fx.cycle();
+    }
+    assert_eq!(t.exec.count(), 1, "ran once");
+    assert_eq!(t.answered(), [c.command_id], "one result");
+}
+
+/// Ten commands through a channel-2 credit of about two payloads: each answer grants its
+/// credit back, also across a reconnect (`drop_after` frames into the first connection).
+fn ten_commands_through_a_small_credit(drop_after: Option<usize>) {
+    let len = post(1).to_json().len() as u64;
+    let mut t = with_commands_credit(Duration::ZERO, Some(len * 2 + len / 2));
+    t.fx.hub(|h| h.drop_after_commands = drop_after);
+    let commands: Vec<SyncCommand> = (0..10).map(post).collect();
+    for c in &commands {
+        t.send(c);
+    }
+    t.until("ten answers and acks", |t| {
+        t.acked() == 10
+            && commands
+                .iter()
+                .all(|c| t.answered().contains(&c.command_id))
+    });
+    assert_eq!(t.exec.count(), 10, "each ran once");
+    if drop_after.is_some() {
+        assert!(t.fx.hub(|h| h.upgrades.len()) >= 2, "reconnected");
+    }
+}
+
+#[test]
+fn ten_commands_go_through_a_two_command_credit() {
+    ten_commands_through_a_small_credit(None);
+}
+
+#[test]
+fn ten_commands_go_through_a_two_command_credit_across_a_reconnect() {
+    ten_commands_through_a_small_credit(Some(3));
 }

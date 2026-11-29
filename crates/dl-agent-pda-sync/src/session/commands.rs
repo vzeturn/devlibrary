@@ -16,8 +16,14 @@
 //! Credit: every chan-2 frame uses its payload length of the credit granted on this
 //! connection; it is granted back once the frame's result is ready, so the cloud never has
 //! more commands in flight than the initial credit holds.
+//!
+//! One run per command id in flight: the cloud re-hands a command still running here (on
+//! a new connection, at a new seq, after its lease); that frame waits for the run already
+//! going and is answered (and acknowledged) with it, so the command runs once and its
+//! result goes up once. A frame whose run did not happen (cancelled, or no pool) runs when
+//! the cloud sends it again.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
@@ -56,8 +62,9 @@ const INTAKE_POLL: Duration = Duration::from_millis(100);
 /// A command of chan-2 frame `.0`, got at `.2` (epoch µs).
 type Job = (u64, SyncCommand, i64);
 
-/// The answer to the command of a frame; `None`: the run was cancelled (agent stopping).
-type Finished = (u64, Option<SyncCommandResult>);
+/// The answer to command `.1` of frame `.0`; `None`: the run was cancelled (agent
+/// stopping).
+type Finished = (u64, Uuid, Option<SyncCommandResult>);
 
 struct Pool {
     jobs: mpsc::Sender<Job>,
@@ -76,6 +83,16 @@ struct Pending {
     done: bool,
     /// Its credit was granted back on `epoch`.
     granted: bool,
+    /// Its command and when it came (`None`: unreadable, answered at once).
+    command: Option<(SyncCommand, i64)>,
+    /// Given to the pool (by itself or as the run of another frame of the same id).
+    queued: bool,
+}
+
+impl Pending {
+    fn id(&self) -> Option<Uuid> {
+        self.command.as_ref().map(|(c, _)| c.command_id)
+    }
 }
 
 /// The command side of a [`super::SessionClient`] (see the module docs).
@@ -88,6 +105,8 @@ pub(crate) struct SessionCommands {
     unsent: VecDeque<SyncCommandResult>,
     /// Results written on chan 3 and not acknowledged, by chan-3 seq.
     sent: BTreeMap<u64, Uuid>,
+    /// Command ids in the pool, with the frame that runs them.
+    running: HashMap<Uuid, u64>,
     /// Credit of re-sent frames this side no longer tracks (granted back at once).
     loose_credit: u64,
     epoch: u64,
@@ -103,6 +122,7 @@ impl SessionCommands {
             frames: BTreeMap::new(),
             unsent: VecDeque::new(),
             sent: BTreeMap::new(),
+            running: HashMap::new(),
             loose_credit: 0,
             epoch: 0,
             log: log.clone(),
@@ -149,7 +169,7 @@ impl SessionCommands {
                         workers,
                         |(seq, command, received): Job| {
                             let answer = channel.run_job(&command, received, &ctx);
-                            if answers.send((seq, answer)).is_err() {
+                            if answers.send((seq, command.command_id, answer)).is_err() {
                                 // The client is gone: the result is in the outbox, which
                                 // posts it over HTTP.
                                 log.debug(
@@ -180,16 +200,25 @@ impl SessionCommands {
     /// rejected at once (or, without a readable id, only acknowledged).
     pub(crate) fn on_data(&mut self, frame: &Frame) {
         let len = frame.payload.len() as u64;
-        if let Some(p) = self.frames.get_mut(&frame.seq) {
-            // Sent again after the receiver was re-based: it is queued or answered already.
-            *p = Pending {
-                len,
-                epoch: self.epoch,
-                granted: false,
-                ..*p
-            };
+        if self.frames.contains_key(&frame.seq) {
+            // Sent again after the receiver was re-based: queued or answered already, or
+            // its run did not happen and it goes now.
+            self.on_duplicate(frame.seq, len);
             return;
         }
+        let received = hop_clock::now_micros();
+        let text = String::from_utf8_lossy(&frame.payload);
+        let command = match SyncCommand::from_json(&text) {
+            Ok(command) => Some((command, received)),
+            Err(e) => {
+                self.log.warn(
+                    "Session command frame {Seq} could not be read: {Error}",
+                    &[Value::from(frame.seq), Value::from(e.to_string())],
+                );
+                None
+            }
+        };
+        let readable = command.is_some();
         self.frames.insert(
             frame.seq,
             Pending {
@@ -197,16 +226,15 @@ impl SessionCommands {
                 epoch: self.epoch,
                 done: false,
                 granted: false,
+                command,
+                queued: false,
             },
         );
-        let received = hop_clock::now_micros();
-        let text = String::from_utf8_lossy(&frame.payload);
-        match SyncCommand::from_json(&text) {
-            Ok(command) => self.submit((frame.seq, command, received)),
-            Err(_) => {
-                self.unreadable(frame.seq, &text);
-                self.mark_done(frame.seq);
-            }
+        if readable {
+            self.dispatch(frame.seq);
+        } else {
+            self.unreadable(frame.seq, &text);
+            self.mark_done(frame.seq);
         }
     }
 
@@ -218,6 +246,8 @@ impl SessionCommands {
                 p.len = len;
                 p.epoch = self.epoch;
                 p.granted = false;
+                // Its run did not happen (cancelled, or no pool): it goes now.
+                self.dispatch(seq);
             }
             None => self.loose_credit = self.loose_credit.saturating_add(len),
         }
@@ -230,6 +260,26 @@ impl SessionCommands {
         };
         let rest = self.sent.split_off(&through.saturating_add(1));
         for id in std::mem::replace(&mut self.sent, rest).into_values() {
+            channel.results().confirm(id);
+        }
+    }
+
+    /// The cloud refused the chan-3 frame `seq` (S6 semantics: the HTTP answer the same
+    /// result would get). A refusal is final, as a refused HTTP post is for the outbox: the
+    /// result is dropped (logged), not posted again.
+    pub(crate) fn on_refused(&mut self, seq: u64, status: u16, body: &str) {
+        let Some(id) = self.sent.remove(&seq) else {
+            self.log.warn(
+                "Session: the cloud refused result frame {Seq} ({Status}: {Body}), which this process no longer tracks",
+                &[Value::from(seq), Value::from(status), Value::from(body)],
+            );
+            return;
+        };
+        self.log.warn(
+            "Session: the cloud refused the result of command {Id} ({Status}: {Body}); it is dropped",
+            &[Value::from(id), Value::from(status), Value::from(body)],
+        );
+        if let Some(channel) = self.slot.get() {
             channel.results().confirm(id);
         }
     }
@@ -273,17 +323,8 @@ impl SessionCommands {
                     .collect()
             })
             .unwrap_or_default();
-        for (seq, answer) in finished {
-            match answer {
-                Some(result) => {
-                    self.unsent.push_back(result);
-                    self.mark_done(seq);
-                }
-                None => self.log.debug(
-                    "Session command frame {Seq} cancelled; the cloud sends it again",
-                    &[Value::from(seq)],
-                ),
-            }
+        for (seq, id, answer) in finished {
+            self.finished(seq, id, answer);
         }
         let open = session.state() == SessionState::Open;
         if open {
@@ -363,10 +404,63 @@ impl SessionCommands {
         }
     }
 
-    fn submit(&mut self, job: Job) {
+    /// The run of command `id` (frame `seq`) ended: every frame of that id waiting for it
+    /// is answered with it; after a cancelled run they go again when the cloud resends them.
+    fn finished(&mut self, seq: u64, id: Uuid, answer: Option<SyncCommandResult>) {
+        if self.running.get(&id) == Some(&seq) {
+            self.running.remove(&id);
+        }
+        let done = answer.is_some();
+        for p in self.frames.values_mut() {
+            if !p.done && p.id() == Some(id) {
+                p.queued = false;
+                p.done = done;
+            }
+        }
+        match answer {
+            Some(result) => self.unsent.push_back(result),
+            None => self.log.warn(
+                "Session command {Id} (frame {Seq}) was cancelled; it runs when the cloud sends it again",
+                &[Value::from(id), Value::from(seq)],
+            ),
+        }
+    }
+
+    /// Gives frame `seq` to the pool unless it is answered or queued already, or its
+    /// command id is running for another frame (then it is answered with that run).
+    fn dispatch(&mut self, seq: u64) {
+        let Some(p) = self.frames.get_mut(&seq) else {
+            return;
+        };
+        if p.done || p.queued {
+            return;
+        }
+        let Some((command, received)) = p.command.clone() else {
+            return;
+        };
+        let id = command.command_id;
+        if let Some(&first) = self.running.get(&id) {
+            p.queued = true;
+            self.log.info(
+                "Session command {Id} came again on frame {Seq} while it runs for frame {First}; answered once with that run",
+                &[Value::from(id), Value::from(seq), Value::from(first)],
+            );
+            return;
+        }
+        if self.submit((seq, command, received)) {
+            self.running.insert(id, seq);
+            if let Some(p) = self.frames.get_mut(&seq) {
+                p.queued = true;
+            }
+        }
+    }
+
+    /// Hands `job` to the pool; false when there is none (the frame runs when the cloud
+    /// sends it again).
+    fn submit(&mut self, job: Job) -> bool {
         let job = match &self.pool {
             Some(pool) => match pool.jobs.send(job) {
-                Ok(()) => return,
+                Ok(()) => return true,
                 Err(mpsc::SendError(job)) => job,
             },
             None => job,
@@ -377,14 +471,22 @@ impl SessionCommands {
             &[],
         );
         self.pool = None;
+        // What the old pool held is lost with it: those frames run when the cloud sends
+        // them again.
+        self.running.clear();
+        for p in self.frames.values_mut().filter(|p| !p.done) {
+            p.queued = false;
+        }
         self.start();
         let seq = job.0;
         if self.pool.as_ref().is_none_or(|p| p.jobs.send(job).is_err()) {
             self.log.error(
-                "Session command frame {Seq} not run: no command pool; the cloud sends it again",
+                "Session command frame {Seq} not run: no command pool; it runs when the cloud sends it again",
                 &[Value::from(seq)],
             );
+            return false;
         }
+        true
     }
 
     /// RT-1309 on the session: an unread command with an id still gets a terminal answer.
