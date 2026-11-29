@@ -11,6 +11,7 @@ use super::governor::CycleDeadline;
 use super::key_repair::{KeyRepairCapture, KeyRepairList};
 use super::ledger::{LedgerCapture, reopen_exclude, watermark_cursor};
 use super::master::MasterScanCapture;
+use super::modes::{CaptureModeSettings, CaptureModes};
 use super::open_check::{self, OpenCheckCapture};
 use super::options::CaptureOptions;
 use super::pipeline::blob_table;
@@ -41,6 +42,7 @@ pub struct CaptureEngine {
     plan: CapturePlan,
     reopen_exclude: Vec<String>,
     repairs: Option<Arc<dyn KeyRepairList>>,
+    modes: Option<Arc<CaptureModes>>,
 }
 
 impl std::fmt::Debug for CaptureEngine {
@@ -84,6 +86,7 @@ impl CaptureEngine {
             plan,
             reopen_exclude,
             repairs: None,
+            modes: None,
         })
     }
 
@@ -92,6 +95,19 @@ impl CaptureEngine {
     pub fn with_key_repairs(mut self, repairs: Option<Arc<dyn KeyRepairList>>) -> CaptureEngine {
         self.repairs = repairs;
         self
+    }
+
+    /// The capture mode of every table (RT-1318 S10), resolved from `settings` over the
+    /// plan. With the flag off, or no candidate, there are no modes and every job runs
+    /// exactly as before.
+    pub fn with_change_tracking(mut self, settings: &CaptureModeSettings) -> CaptureEngine {
+        self.modes = CaptureModes::resolve(settings, &self.plan);
+        self
+    }
+
+    /// The capture modes; `None` when every table is polled.
+    pub fn capture_modes(&self) -> Option<&Arc<CaptureModes>> {
+        self.modes.as_ref()
     }
 
     /// The capture plan.
@@ -121,17 +137,24 @@ impl CaptureEngine {
         OpenCheckCapture::new(&self.cx).run(&self.plan.open, ctx)
     }
 
-    /// The ledger tail pass.
+    /// The ledger tail pass; a table Change Tracking reads is skipped (RT-1318 S10).
     pub fn run_ledger_tail(&self, ctx: &Ctx) -> Result<CaptureReport> {
-        LedgerCapture::new(&self.cx, &self.reopen_exclude).tail(
-            &self.plan.ledger,
-            &self.deadline(),
-            ctx,
-        )
+        let ledger = LedgerCapture::new(&self.cx, &self.reopen_exclude);
+        let Some(m) = &self.modes else {
+            return ledger.tail(&self.plan.ledger, &self.deadline(), ctx);
+        };
+        let tables = m.polled(&self.plan.ledger);
+        let _gate = m.gate_for(&tables);
+        ledger.tail(&m.polled(&tables), &self.deadline(), ctx)
     }
 
-    /// The ledger rescan pass.
+    /// The ledger rescan pass, over every ledger table: the safety net of the tables
+    /// Change Tracking reads too (RT-1318 S10), held apart from the reader.
     pub fn run_ledger_rescan(&self, ctx: &Ctx) -> Result<CaptureReport> {
+        let _gate = self
+            .modes
+            .as_ref()
+            .and_then(|m| m.gate_for(&self.plan.ledger));
         LedgerCapture::new(&self.cx, &self.reopen_exclude).rescan(
             &self.plan.ledger,
             &self.deadline(),
@@ -139,9 +162,29 @@ impl CaptureEngine {
         )
     }
 
-    /// The master scan.
+    /// The master scan; a table Change Tracking reads is skipped (RT-1318 S10).
     pub fn run_masters(&self, ctx: &Ctx) -> Result<CaptureReport> {
-        MasterScanCapture::new(&self.cx).run(&self.plan.masters, ctx)
+        let Some(m) = &self.modes else {
+            return MasterScanCapture::new(&self.cx).run(&self.plan.masters, ctx);
+        };
+        let tables = m.polled(&self.plan.masters);
+        let _gate = m.gate_for(&tables);
+        MasterScanCapture::new(&self.cx).run(&m.polled(&tables), ctx)
+    }
+
+    /// The safety net of the masters Change Tracking reads (RT-1318 S10): a full scan of
+    /// them, run at the ledger rescan's interval (the ledger rescan covers the ledger
+    /// tables). Nothing without modes.
+    pub fn run_ct_rescan(&self, ctx: &Ctx) -> Result<CaptureReport> {
+        let Some(m) = &self.modes else {
+            return Ok(CaptureReport::new());
+        };
+        let _gate = m.gate();
+        let tables = m.tracked(&self.plan.masters);
+        if tables.is_empty() {
+            return Ok(CaptureReport::new());
+        }
+        MasterScanCapture::new(&self.cx).run(&tables, ctx)
     }
 
     /// Sends again, or tombstones, the rows `sync.verify` queued by key (ADR 0128); nothing
@@ -149,18 +192,23 @@ impl CaptureEngine {
     pub fn run_key_repairs(&self, ctx: &Ctx) -> Result<CaptureReport> {
         match &self.repairs {
             None => Ok(CaptureReport::new()),
-            Some(q) => KeyRepairCapture::new(&self.cx, &**q).run(&self.plan, &self.deadline(), ctx),
+            Some(q) => {
+                let _gate = self.modes.as_ref().map(|m| m.gate());
+                KeyRepairCapture::new(&self.cx, &**q).run(&self.plan, &self.deadline(), ctx)
+            }
         }
     }
 
-    /// One Change Tracking cycle of `reader` (RT-1318 S9); with `capture.change_tracking`
-    /// off the reader issues no statement and answers an empty cycle.
+    /// One Change Tracking cycle of `reader` (RT-1318 S9) over the engine's capture modes
+    /// (S10); with `capture.change_tracking` off the reader issues no statement and
+    /// answers an empty cycle.
     pub fn run_change_tracking(&self, reader: &CtReader, ctx: &Ctx) -> Result<CtCycle> {
-        reader.cycle(&self.cx, &self.plan, ctx)
+        reader.cycle(&self.cx, &self.plan, self.modes.as_deref(), ctx)
     }
 
     /// Finishes the initial load of ledger tables that were skipped after a schema error (AD1).
     pub fn run_ledger_load_resume(&self, ctx: &Ctx) -> Result<CaptureReport> {
+        let _gate = self.modes.as_ref().map(|m| m.gate());
         InitialSnapshotRunner::new(&self.cx).resume_ledger(&self.plan, &self.deadline(), ctx)
     }
 

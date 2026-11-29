@@ -48,15 +48,9 @@ impl Default for PrintRelayOptions {
     }
 }
 
-/// Capture switches, section `Agent:Capture` (RT-1318).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct CaptureFlags {
-    /// `capture.change_tracking` (`Agent:Capture:ChangeTracking`, also read as
-    /// `Agent:Capture:change_tracking`): turn SQL Server Change Tracking on for the
-    /// captured tables in the grants check (ADR 0011 D2). Default off: while it is off the
-    /// agent issues no Change Tracking statement at all.
-    pub change_tracking: bool,
-}
+#[path = "capture_flags.rs"]
+mod capture_flags;
+pub use capture_flags::{CaptureFlags, DEFAULT_CHANGE_TRACKING_RETRY_SECONDS};
 
 /// The dl-rt/1 session to the cloud, section `Agent:Session` (RT-1318, ADR 0011 D3).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -328,15 +322,7 @@ impl AgentOptions {
         b.string(&format!("{p}:QueueDir"), &mut pr.queue_dir);
         b.bool(&format!("{p}:DiscoverQueues"), &mut pr.discover_queues)?;
         b.int(&format!("{p}:DiscoveryMinutes"), &mut pr.discovery_minutes)?;
-        let c = format!("{s}:Capture");
-        b.bool(
-            &format!("{c}:ChangeTracking"),
-            &mut o.capture.change_tracking,
-        )?;
-        b.bool(
-            &format!("{c}:change_tracking"),
-            &mut o.capture.change_tracking,
-        )?;
+        capture_flags::bind(&b, s, &mut o.capture)?;
         let n = format!("{s}:Session");
         b.bool(&format!("{n}:Enabled"), &mut o.session.enabled)?;
         b.int(
@@ -641,31 +627,6 @@ mod tests {
         assert_eq!(o.session.ack_timeout_seconds, 9);
         assert_eq!(o.session.initial_credit_bytes, 4096);
         assert_eq!(o.session.max_frame_bytes, 65536);
-    }
-
-    #[test]
-    fn change_tracking_is_off_unless_configured() {
-        // RT-1318 brief: the flag capture.change_tracking defaults to false.
-        assert!(!load(&[]).unwrap().capture.change_tracking);
-        for key in [
-            "Agent:Capture:ChangeTracking",
-            "agent:capture:changetracking",
-            "Agent:Capture:change_tracking",
-        ] {
-            assert!(
-                load(&[(key, Some("true"))])
-                    .unwrap()
-                    .capture
-                    .change_tracking,
-                "{key}"
-            );
-        }
-        assert!(
-            !load(&[("Agent:Capture:ChangeTracking", Some("False"))])
-                .unwrap()
-                .capture
-                .change_tracking
-        );
     }
 
     #[test]

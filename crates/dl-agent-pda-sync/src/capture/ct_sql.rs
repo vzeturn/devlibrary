@@ -54,12 +54,13 @@ const SNAPSHOT: &str = "SNAPSHOT";
 
 /// The changes of `table` after `@after` up to `@upto`, left-joined to the table on
 /// `keys` (deletes have no row), with `columns` of the row (`bytes` as stored bytes), in
-/// version order.
+/// version order; `limited`: only the first `@n` (RT-1318 S10 paging).
 pub fn changes_sql(
     table: &str,
     keys: &[String],
     columns: &[String],
     bytes: &[String],
+    limited: bool,
 ) -> Result<String> {
     if keys.is_empty() {
         return Err(CaptureError::argument(format!(
@@ -97,8 +98,9 @@ pub fn changes_sql(
         .map(|k| format!("CT.{k}"))
         .collect::<Vec<_>>()
         .join(", ");
+    let top = if limited { "TOP (@n) " } else { "" };
     Ok(format!(
-        "SELECT {} FROM CHANGETABLE(CHANGES dbo.{tbl}, @after) AS CT \
+        "SELECT {top}{} FROM CHANGETABLE(CHANGES dbo.{tbl}, @after) AS CT \
          LEFT JOIN dbo.{tbl} AS T ON {on} \
          WHERE CT.SYS_CHANGE_VERSION <= @upto \
          ORDER BY CT.SYS_CHANGE_VERSION, {order}",
@@ -237,8 +239,19 @@ impl CtPort for SqlCtPort {
             ..SourceQuery::new(&q.table)
         };
         let (columns, bytes) = self.source.ct_columns(&select, ctx)?;
-        let sql = changes_sql(&q.table, &q.key_columns, &columns, &bytes)?;
-        let params = [Param::new("@after", q.after), Param::new("@upto", q.upto)];
+        let sql = changes_sql(
+            &q.table,
+            &q.key_columns,
+            &columns,
+            &bytes,
+            q.limit.is_some(),
+        )?;
+        let mut params = vec![Param::new("@after", q.after), Param::new("@upto", q.upto)];
+        if let Some(n) = q.limit {
+            let n = i64::try_from(n)
+                .map_err(|_| CaptureError::argument(format!("{}: page of {n} changes", q.table)))?;
+            params.push(Param::new("@n", n));
+        }
         let isolation = self.isolation(ctx)?;
         let rows = self
             .source
@@ -264,6 +277,7 @@ mod tests {
             &s(&["CheckNo", "TrnSeq"]),
             &s(&["CheckNo", "TrnSeq", "IName"]),
             &s(&["IName"]),
+            false,
         )
         .unwrap();
         assert_eq!(
@@ -281,11 +295,24 @@ mod tests {
     }
 
     #[test]
+    fn a_paged_changes_statement_reads_the_first_n_in_version_order() {
+        let sql = changes_sql("Invoice", &s(&["InvNo"]), &s(&["InvNo"]), &[], true).unwrap();
+        assert!(
+            sql.starts_with("SELECT TOP (@n) CT.SYS_CHANGE_VERSION AS [__ct_ver], "),
+            "{sql}"
+        );
+        assert!(
+            sql.ends_with("ORDER BY CT.SYS_CHANGE_VERSION, CT.[InvNo]"),
+            "{sql}"
+        );
+    }
+
+    #[test]
     fn unsafe_names_and_a_missing_key_are_refused() {
-        assert!(changes_sql("T; DROP", &s(&["K"]), &s(&["K"]), &[]).is_err());
-        assert!(changes_sql("T", &s(&["K]"]), &s(&["K"]), &[]).is_err());
-        assert!(changes_sql("T", &s(&["K"]), &s(&["a b"]), &[]).is_err());
-        assert!(changes_sql("T", &[], &s(&["K"]), &[]).is_err());
+        assert!(changes_sql("T; DROP", &s(&["K"]), &s(&["K"]), &[], true).is_err());
+        assert!(changes_sql("T", &s(&["K]"]), &s(&["K"]), &[], false).is_err());
+        assert!(changes_sql("T", &s(&["K"]), &s(&["a b"]), &[], false).is_err());
+        assert!(changes_sql("T", &[], &s(&["K"]), &[], true).is_err());
         assert!(SqlCtPort::named("x'y").is_err());
     }
 

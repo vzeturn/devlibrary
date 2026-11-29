@@ -54,6 +54,15 @@ pub trait BatchStore: Send + Sync {
     fn stream_resnapshot_captured(&self) -> Result<()> {
         Ok(())
     }
+    /// Asks, durably, for a targeted resnapshot of `streams` (ADR 0102); the running
+    /// capture session restarts and its initial load sends them again (RT-1318 S10: the
+    /// Change Tracking fallback). A store that cannot keep the request refuses it.
+    fn request_stream_resnapshot(&self, streams: &[String], _reason: &str) -> Result<()> {
+        Err(CaptureError::new(
+            ErrorKind::NotSupported,
+            format!("this batch store keeps no resnapshot request for {streams:?}"),
+        ))
+    }
     /// Rows `sync.verify` queued for a resend by key (ADR 0128); `None` when the store
     /// keeps none.
     fn key_repairs(&self) -> Option<Arc<dyn super::key_repair::KeyRepairList>> {
@@ -169,6 +178,15 @@ impl BatchStore for OutboxBatchStore {
     fn stream_resnapshot_captured(&self) -> Result<()> {
         self.outbox
             .stream_resnapshot_captured()
+            .map_err(outbox_error)
+    }
+
+    fn request_stream_resnapshot(&self, streams: &[String], reason: &str) -> Result<()> {
+        let now = DateTimeOffset::from_unix_nanos(self.clock.now().unix_nanos(), 0)
+            .unwrap_or(DateTimeOffset::UNIX_EPOCH);
+        self.outbox
+            .request_stream_resnapshot(streams, reason, now)
+            .map(|_| ())
             .map_err(outbox_error)
     }
 
