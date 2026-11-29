@@ -390,6 +390,15 @@ ON CONFLICT(stream) DO UPDATE SET last_seq=excluded.last_seq,
         )? > 0)
     }
 
+    /// Row `id` is still queued, sendable and numbered `seq` (not acked, quarantined or
+    /// renumbered since it was read).
+    pub fn is_live(&self, id: i64, seq: i64) -> Result<bool> {
+        Ok(self.scalar(
+            "SELECT COUNT(*) FROM outbox WHERE id=$i AND seq=$q AND quarantined=0",
+            &[("$i", &id), ("$q", &seq)],
+        )? > 0)
+    }
+
     /// The batch `seq` of the stream is queued but parked by [`SqliteOutbox::quarantine`].
     pub fn is_quarantined(&self, stream: &str, seq: i64) -> Result<bool> {
         Ok(self.scalar(

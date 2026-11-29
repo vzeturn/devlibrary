@@ -11,7 +11,12 @@
 //! an outbox row is only deleted on an ack of a frame this process sent, so every batch
 //! the cloud has not acknowledged is still queued and goes again (the cloud dedups by
 //! stream seq and batch id).
+//!
+//! RT-1318 S6: a frame the cloud refuses for good (the HTTP status and error body its POST
+//! would answer) is kept as a [`Refusal`] until the uploader settles its batch exactly as
+//! that POST answer would.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -55,6 +60,16 @@ pub enum Sent {
     Wait,
     /// Larger than a frame can ever carry: send it another way.
     TooLarge,
+}
+
+/// A capture frame the cloud refused for good (dl-rt/1 `refuse`): the HTTP status and
+/// error body the same batch gets from `POST /sync/v1/batches`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refusal {
+    /// The HTTP status of the refusal (4xx).
+    pub status: u16,
+    /// The POST error body (JSON).
+    pub body: String,
 }
 
 /// The link went down; the caller falls back to POST.
@@ -103,6 +118,8 @@ pub struct SessionClient {
     last_ping: Instant,
     progress_at: Instant,
     held: bool,
+    /// Refused capture frames not settled by the uploader yet, by seq.
+    refusals: BTreeMap<u64, Refusal>,
 }
 
 impl std::fmt::Debug for SessionClient {
@@ -137,6 +154,7 @@ impl SessionClient {
             last_ping: now,
             progress_at: now,
             held: false,
+            refusals: BTreeMap::new(),
         }
     }
 
@@ -153,6 +171,43 @@ impl SessionClient {
     /// Capture frames sent and not acknowledged yet.
     pub fn in_flight(&self) -> usize {
         self.session.sender(Channel::Capture).unacked().len()
+    }
+
+    /// The cloud's refusal of capture frame `seq`, taken (frames up to [`Self::acked`] that
+    /// have none were acknowledged).
+    pub fn take_refusal(&mut self, seq: u64) -> Option<Refusal> {
+        self.refusals.remove(&seq)
+    }
+
+    /// Drops the refusals up to `seq` nobody took (their batches left the uploader's hands).
+    pub fn forget_refusals_through(&mut self, seq: u64) {
+        self.refusals.retain(|s, _| *s > seq);
+    }
+
+    /// Drops every capture frame sent and not acknowledged yet, so none is ever sent again
+    /// (RT-1318 S6: their batches were renumbered and the frames carry stale stream seqs);
+    /// returns how many. The link is dropped when it is up; the next connect resumes after
+    /// the last ack and the cloud's high-water mark is adopted if it got some of them.
+    pub fn forget_unacked(&mut self) -> usize {
+        let dropped = self.in_flight();
+        if self.link.is_some() {
+            self.fail(format!("dropping {dropped} stale capture frames"), true);
+        }
+        let acked = self.acked();
+        self.session = match self.rebuilt(Channel::Capture, acked) {
+            Ok(session) => session,
+            Err(e) => {
+                // A fresh session resumes from 0 and adopts the cloud's mark: never a resend.
+                self.log.warn(
+                    "Session state not rebuilt after seq {Acked} ({Error}); starting the channel afresh",
+                    &[Value::from(acked), Value::from(e.name())],
+                );
+                Session::new(self.settings.config)
+            }
+        };
+        self.refusals.clear();
+        self.held = false;
+        dropped
     }
 
     /// Opens the socket when it is down and the backoff has passed; true when it is up.
@@ -325,6 +380,33 @@ impl SessionClient {
                 }
                 released > 0
             }
+            Event::Refused {
+                chan: Channel::Capture,
+                seq,
+                status,
+                body,
+                released,
+            } => {
+                self.progress_at = Instant::now();
+                self.failures = 0;
+                self.log.info(
+                    "Session: the cloud refused capture frame {Seq} (HTTP {Status}); {Released} frames settled",
+                    &[
+                        Value::from(seq),
+                        Value::from(i32::from(status)),
+                        Value::from(released),
+                    ],
+                );
+                self.refusals.insert(seq, Refusal { status, body });
+                true
+            }
+            Event::RefusalIgnored { chan, seq } => {
+                self.log.debug(
+                    "Session refusal of {Channel} frame {Seq} ignored: already settled or not sent by this process",
+                    &[Value::from(chan.name()), Value::from(seq)],
+                );
+                false
+            }
             Event::Credit {
                 chan: Channel::Capture,
                 ..
@@ -377,6 +459,7 @@ impl SessionClient {
                 return Err(self.fail(why, false));
             }
             Event::Acked { .. }
+            | Event::Refused { .. }
             | Event::Credit { .. }
             | Event::Duplicate { .. }
             | Event::PeerResumed { .. }
@@ -389,20 +472,7 @@ impl SessionClient {
     /// reconnect at once.
     fn adopt(&mut self, chan: Channel, hwm: u64) -> Down {
         let sent = self.session.sender(chan).last_sent();
-        let senders = Channel::ALL.map(|c| {
-            let s = self.session.sender(c);
-            if c == chan {
-                ChannelSender::restore(c, hwm, Vec::new())
-            } else {
-                ChannelSender::restore(c, s.acked(), s.unacked().cloned().collect())
-            }
-        });
-        let receivers = Channel::ALL
-            .map(|c| ChannelReceiver::with_hwm(c, self.session.receiver(c).committed()));
-        let [a, b, c, d, e] = senders;
-        let rebuilt =
-            (|| Session::from_parts(self.settings.config, [a?, b?, c?, d?, e?], receivers))();
-        match rebuilt {
+        match self.rebuilt(chan, hwm) {
             Ok(session) => {
                 self.log.info(
                     "Session: the cloud already holds {Channel} through seq {Hwm} (this process sent {Sent}); continuing after it",
@@ -410,6 +480,7 @@ impl SessionClient {
                 );
                 let down = self.fail(format!("re-based {} on seq {hwm}", chan.name()), true);
                 self.session = session;
+                self.refusals.clear();
                 // Not a failure: reconnect at once.
                 self.retry_at = None;
                 self.failures = self.failures.saturating_sub(1);
@@ -420,6 +491,23 @@ impl SessionClient {
                 format!("cannot re-base {} on seq {hwm}: {}", chan.name(), e.name()),
             ),
         }
+    }
+
+    /// The session state with `chan` continuing after `from` and none of its frames in
+    /// flight; the other channels and every receiver are kept.
+    fn rebuilt(&self, chan: Channel, from: u64) -> Result<Session, RtError> {
+        let senders = Channel::ALL.map(|c| {
+            let s = self.session.sender(c);
+            if c == chan {
+                ChannelSender::restore(c, from, Vec::new())
+            } else {
+                ChannelSender::restore(c, s.acked(), s.unacked().cloned().collect())
+            }
+        });
+        let receivers = Channel::ALL
+            .map(|c| ChannelReceiver::with_hwm(c, self.session.receiver(c).committed()));
+        let [a, b, c, d, e] = senders;
+        Session::from_parts(self.settings.config, [a?, b?, c?, d?, e?], receivers)
     }
 
     /// Queues a close frame, then drops the link.

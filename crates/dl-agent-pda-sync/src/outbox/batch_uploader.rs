@@ -189,6 +189,8 @@ pub struct BatchUploader {
     backlog: BacklogReporter,
     parallel: usize,
     session: Option<session::SessionLane>,
+    /// Streams renumbered by a 409 since the session lane last looked (RT-1318 S6).
+    renumbered: Vec<String>,
 }
 
 impl std::fmt::Debug for BatchUploader {
@@ -222,6 +224,7 @@ impl BatchUploader {
             backlog: BacklogReporter::default(),
             parallel: 1,
             session: None,
+            renumbered: Vec::new(),
         }
     }
 
@@ -559,7 +562,7 @@ impl BatchUploader {
     }
 
     fn handle_seq_conflict(
-        &self,
+        &mut self,
         item: &OutboxItem,
         resp: &SyncResponse,
     ) -> Result<Outcome, UploadError> {
@@ -592,7 +595,7 @@ impl BatchUploader {
     /// No sendable batch carries the seq the cloud expects: renumber the stream's queue
     /// from it (AD1).
     fn heal_gap(
-        &self,
+        &mut self,
         item: &OutboxItem,
         expected: i64,
         quarantined: bool,
@@ -627,6 +630,7 @@ impl BatchUploader {
             }
             Err(e) => return Err(e.into()),
         };
+        self.renumbered.push(item.stream.clone());
         // A quarantined batch's rows come back through the resnapshot its quarantine requested; lost ones need one now.
         if !quarantined {
             self.recovery_resnapshot(&format!(

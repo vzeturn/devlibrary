@@ -152,6 +152,48 @@ fn authorized(st: &mut Cloud, req: &Req) -> bool {
     true
 }
 
+/// The batch semantics of `POST /sync/v1/batches` once the request is authorized: a seen
+/// seq is a duplicate (acked), a gap is 409 `expected_seq`, a stream with a pending parent
+/// is 424 `SYNC_PARENT_PENDING`, the next seq is applied. The session server answers its
+/// capture frames with it too (RT-1318 S6).
+pub fn ingest(st: &mut Cloud, text: &str, query: &str) -> (u16, String) {
+    let Ok(batch) = SyncBatch::from_json(text) else {
+        return (400, "{\"result\":400}".into());
+    };
+    let skip = st.honor_skip_orphans && query == "orphans=skip";
+    if skip {
+        st.orphan_skips.push(batch.clone());
+    }
+    let raced = st.parent_race.remove(&batch.stream);
+    if let Some(parent) = raced.or_else(|| {
+        (!skip)
+            .then(|| st.parent_pending.get(&batch.stream).cloned())
+            .flatten()
+    }) {
+        st.parent_pending_answers += 1;
+        return (
+            424,
+            format!(
+                "{{\"result\":424,\"code\":\"SYNC_PARENT_PENDING\",\"message\":\"{}: waiting for rows of stream {parent}\",\"stream\":\"{}\",\"parent_stream\":\"{parent}\"}}",
+                batch.table, batch.stream
+            ),
+        );
+    }
+    let last = st.last_seq.get(&batch.stream).copied().unwrap_or(0);
+    if batch.seq <= last {
+        return ok("{\"ack\":true,\"duplicate\":true}");
+    }
+    if batch.seq != last + 1 {
+        return (
+            409,
+            format!("{{\"result\":409,\"expected_seq\":{}}}", last + 1),
+        );
+    }
+    st.last_seq.insert(batch.stream.clone(), batch.seq);
+    st.applied.push(batch);
+    ok("{\"ack\":true}")
+}
+
 fn handle(st: &mut Cloud, agent_id: dl_uuid::Uuid, agent_token: &str, req: &Req) -> (u16, String) {
     let text = String::from_utf8_lossy(&req.body).into_owned();
     let (path, query) = req
@@ -183,41 +225,7 @@ fn handle(st: &mut Cloud, agent_id: dl_uuid::Uuid, agent_token: &str, req: &Req)
                 st.fail_next_batches -= 1;
                 return (st.fail_status, st.fail_body.clone().unwrap_or_default());
             }
-            let Ok(batch) = SyncBatch::from_json(&text) else {
-                return (400, "{\"result\":400}".into());
-            };
-            let skip = st.honor_skip_orphans && query == "orphans=skip";
-            if skip {
-                st.orphan_skips.push(batch.clone());
-            }
-            let raced = st.parent_race.remove(&batch.stream);
-            if let Some(parent) = raced.or_else(|| {
-                (!skip)
-                    .then(|| st.parent_pending.get(&batch.stream).cloned())
-                    .flatten()
-            }) {
-                st.parent_pending_answers += 1;
-                return (
-                    424,
-                    format!(
-                        "{{\"result\":424,\"code\":\"SYNC_PARENT_PENDING\",\"message\":\"{}: waiting for rows of stream {parent}\",\"stream\":\"{}\",\"parent_stream\":\"{parent}\"}}",
-                        batch.table, batch.stream
-                    ),
-                );
-            }
-            let last = st.last_seq.get(&batch.stream).copied().unwrap_or(0);
-            if batch.seq <= last {
-                return ok("{\"ack\":true,\"duplicate\":true}");
-            }
-            if batch.seq != last + 1 {
-                return (
-                    409,
-                    format!("{{\"result\":409,\"expected_seq\":{}}}", last + 1),
-                );
-            }
-            st.last_seq.insert(batch.stream.clone(), batch.seq);
-            st.applied.push(batch);
-            ok("{\"ack\":true}")
+            ingest(st, &text, query)
         }
         ("POST", "/sync/v1/blobs/refs") => {
             if !authorized(st, req) {

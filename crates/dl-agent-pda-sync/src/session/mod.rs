@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use dl_agent_rt::{Config, DEFAULT_MAX_FRAME, HEADER_LEN, Limits};
 
-pub use client::{Down, SESSION_CATEGORY, Sent, SessionClient, Settings};
+pub use client::{Down, Refusal, SESSION_CATEGORY, Sent, SessionClient, Settings};
 pub use link::{LinkError, WsLink};
 
 use crate::config::SessionOptions;
