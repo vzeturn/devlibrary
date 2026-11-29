@@ -285,6 +285,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "pos.check.send@1",
             "pos.clerk.permissions@1",
             "pos.dashboard.revenue@1",
+            "pos.meal.periods@1",
             "pos.menu.items@1",
             "pos.menu.tree@1",
             "pos.outbox.claim@1",
@@ -317,7 +318,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
     assert_eq!(journal.get("entries").and_then(Value::as_u64), Some(1));
     assert_eq!(journal.get("full").and_then(Value::as_bool), Some(false));
     let ops = status.get("ops").and_then(Value::as_array).expect("ops");
-    assert_eq!(ops.len(), 88);
+    assert_eq!(ops.len(), 89);
 
     // An op for a database outside SMILE_FO/POS/BO is a bad frame: the agent closes.
     assert!(r.command("pms.reconnect").ok);

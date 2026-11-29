@@ -495,6 +495,17 @@
       ]
     },
     {
+      "name": "MealPeriod",
+      "columns": [
+        "FromTime",
+        "MealName",
+        "MealNo",
+        "RVCNo",
+        "Status",
+        "ToTime"
+      ]
+    },
+    {
       "name": "Payment",
       "columns": [
         "AmountBase",
@@ -6457,6 +6468,45 @@
             "date_bucket": [
               "TrnTime"
             ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "pos.meal.periods",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MealPeriod",
+            "columns": [
+              "RVCNo",
+              "MealNo",
+              "MealName",
+              "FromTime",
+              "ToTime",
+              "Status"
+            ],
+            "where": [
+              {
+                "column": "RVCNo",
+                "op": "=",
+                "param": {
+                  "name": "rvcNo",
+                  "type": "int",
+                  "arg": "rvcNo"
+                }
+              }
+            ],
+            "order_by": [
+              "MealNo"
+            ],
+            "max_rows": 10000
           }
         }
       ]
