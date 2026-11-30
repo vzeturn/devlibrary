@@ -165,6 +165,7 @@ struct ConfigKey {
     master_seconds: i32,
     rescan_days: i32,
     history_months: i32,
+    open_duty_pct: i32,
     allowlist: String,
 }
 
@@ -191,6 +192,7 @@ impl ConfigKey {
             master_seconds: c.master_scan_seconds,
             rescan_days: c.closed_rescan_days,
             history_months: c.history_months,
+            open_duty_pct: c.open_check_duty_pct,
             allowlist: names.join("\n"),
         })
     }
@@ -250,6 +252,7 @@ pub fn options_for(
     o.snapshot_window_months = window;
     o.log_snapshot_window_months = window.min(6);
     o.open_interval = millis(runtime.open_check_poll_ms).max(timings.min_open_interval);
+    o.open_max_duty_cycle = f64::from(runtime.open_check_duty_pct.clamp(1, 90)) / 100.0;
     o.master_interval =
         Duration::from_secs(u64::try_from(runtime.master_scan_seconds).unwrap_or(0))
             .max(timings.min_master_interval);

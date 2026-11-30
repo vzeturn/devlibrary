@@ -27,6 +27,10 @@ pub struct RuntimeConfig {
     pub closed_rescan_days: i32,
     /// Months of history captured (24).
     pub history_months: i32,
+    /// Largest share of wall time, in percent, the open-check job may spend reading (20 =
+    /// the gap after a pass is at least 4x its duration). Raised per site to cut the
+    /// detection gap (RT-1318); clamped to 1..=90.
+    pub open_check_duty_pct: i32,
     /// Tables to capture, `None` for all. A JSON `null` entry is kept as `None`, as the C#
     /// list keeps it.
     pub table_allowlist: Option<Vec<Option<String>>>,
@@ -39,6 +43,7 @@ impl Default for RuntimeConfig {
             master_scan_seconds: 120,
             closed_rescan_days: 3,
             history_months: 24,
+            open_check_duty_pct: 20,
             table_allowlist: None,
         }
     }
@@ -52,6 +57,7 @@ impl PartialEq for RuntimeConfig {
             && self.master_scan_seconds == other.master_scan_seconds
             && self.closed_rescan_days == other.closed_rescan_days
             && self.history_months == other.history_months
+            && self.open_check_duty_pct == other.open_check_duty_pct
             && self.table_allowlist.is_none()
             && other.table_allowlist.is_none()
     }
@@ -76,6 +82,8 @@ impl RuntimeConfig {
         w.key("closedRescanDays")
             .int(i64::from(self.closed_rescan_days));
         w.key("historyMonths").int(i64::from(self.history_months));
+        w.key("openCheckDutyPct")
+            .int(i64::from(self.open_check_duty_pct));
         w.key("tableAllowlist");
         match &self.table_allowlist {
             None => {
@@ -112,6 +120,7 @@ impl RuntimeConfig {
         int("masterScanSeconds", &mut c.master_scan_seconds)?;
         int("closedRescanDays", &mut c.closed_rescan_days)?;
         int("historyMonths", &mut c.history_months)?;
+        int("openCheckDutyPct", &mut c.open_check_duty_pct)?;
         c.table_allowlist = match stj_read::get_ci(m, "tableAllowlist") {
             None | Some(Value::Null) => None,
             Some(Value::Array(items)) => Some(
@@ -245,14 +254,14 @@ mod tests {
         assert_eq!(store.current().open_check_poll_ms, 2000);
         store
             .apply(&parse(
-                r#"{"openCheckPollMs":500,"TableAllowlist":["a","b"],"unknown":1}"#,
+                r#"{"openCheckPollMs":500,"openCheckDutyPct":20,"TableAllowlist":["a","b"],"unknown":1}"#,
             ))
             .unwrap();
         let nl = NEWLINE;
         assert_eq!(
             std::fs::read_to_string(paths.runtime_config_file()).unwrap(),
             format!(
-                "{{{nl}  \"openCheckPollMs\": 500,{nl}  \"masterScanSeconds\": 120,{nl}  \"closedRescanDays\": 3,{nl}  \"historyMonths\": 24,{nl}  \"tableAllowlist\": [{nl}    \"a\",{nl}    \"b\"{nl}  ]{nl}}}"
+                "{{{nl}  \"openCheckPollMs\": 500,{nl}  \"masterScanSeconds\": 120,{nl}  \"closedRescanDays\": 3,{nl}  \"historyMonths\": 24,{nl}  \"openCheckDutyPct\": 20,{nl}  \"tableAllowlist\": [{nl}    \"a\",{nl}    \"b\"{nl}  ]{nl}}}"
             )
         );
         for bad in [

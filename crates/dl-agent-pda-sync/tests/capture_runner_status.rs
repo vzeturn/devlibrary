@@ -287,6 +287,7 @@ fn runtime_config_is_clamped_to_safe_capture_options() {
             master_scan_seconds: 0,
             closed_rescan_days: 900,
             history_months: 3,
+            open_check_duty_pct: 95,
             table_allowlist: None,
         },
         Arc::new(TimeZone::utc()),
@@ -304,6 +305,7 @@ fn runtime_config_is_clamped_to_safe_capture_options() {
     assert_eq!(options.rescan_days, 31);
     assert_eq!(options.snapshot_window_months, 3);
     assert_eq!(options.log_snapshot_window_months, 3);
+    assert!((options.open_max_duty_cycle - 0.9).abs() < 1e-9);
 }
 
 #[test]

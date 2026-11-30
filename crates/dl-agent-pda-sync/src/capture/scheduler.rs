@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use super::engine::CaptureEngine;
 use super::error::{CaptureError, Result};
-use super::governor::PollGovernor;
+use super::governor::{PollBudget, PollGovernor};
 use super::options::CaptureOptions;
 use super::pass_stats::PassTiming;
 use super::report::{CaptureReport, TableFault};
@@ -126,8 +126,13 @@ impl CaptureScheduler {
             governor: PollGovernor::new(o.budget),
             last_end: None,
         };
+        let mut open = job(OPEN_JOB, o.open_interval, CaptureEngine::run_open_checks);
+        open.governor = PollGovernor::new(PollBudget {
+            max_duty_cycle: o.open_max_duty_cycle,
+            ..o.budget
+        });
         let mut jobs = vec![
-            job(OPEN_JOB, o.open_interval, CaptureEngine::run_open_checks),
+            open,
             job(
                 "ledger-tail",
                 o.ledger_tail_interval,
