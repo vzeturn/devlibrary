@@ -6,7 +6,7 @@ mod common;
 
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -16,9 +16,10 @@ use dl_agent_arrival::Error;
 use dl_agent_arrival::agent::clock::{Clock, SkewedClock, SystemClock};
 use dl_agent_arrival::agent::executor::FakeExecutor;
 use dl_agent_arrival::agent::health::{self, Health, RecordingSink};
+use dl_agent_arrival::agent::installer::InstallError;
 use dl_agent_arrival::agent::layout::Layout;
 use dl_agent_arrival::agent::link_status;
-use dl_agent_arrival::agent::runtime::{Parts, Wiring};
+use dl_agent_arrival::agent::runtime::{Installer, Parts, Wiring};
 use dl_agent_arrival::agent::secrets::Identity;
 use dl_agent_arrival::agent::settings::Settings;
 use dl_agent_arrival::contracts::values::to_base64;
@@ -75,6 +76,18 @@ impl Agent {
         clock: Arc<dyn Clock>,
         pms: Arc<FakeExecutor>,
     ) -> Agent {
+        Agent::start_installing(dir, url, id, clock, pms, None)
+    }
+
+    /// [`start_with`](Self::start_with) with a procedure installer.
+    fn start_installing(
+        dir: &Path,
+        url: &str,
+        id: &Identity,
+        clock: Arc<dyn Clock>,
+        pms: Arc<FakeExecutor>,
+        installer: Option<Installer>,
+    ) -> Agent {
         let settings = Settings {
             cloud_base_url: url.to_string(),
             tenant_key: new_tenant_key(),
@@ -88,7 +101,7 @@ impl Agent {
             clock,
             health: Arc::clone(&health),
             utc_offset: Offset::from_seconds(7 * 3600).expect("offset"),
-            installer: None,
+            installer,
             problems: None,
             installations: None,
         };
@@ -429,4 +442,46 @@ fn reception_never_queues_behind_cache_warming() {
         assert_eq!(late.error.as_deref(), Some(errors::EXPIRED_MESSAGE));
         assert!(late.queue_ms > 300, "{late:?}");
     }
+}
+
+/// At boot SQL Server often comes up after the agent: a failed procedure install is retried
+/// until it succeeds, and the module is healthy again without a restart (RT-1318).
+#[test]
+fn a_failed_procedure_install_is_retried_until_it_succeeds() {
+    let dir = TempDir::new("install-retry");
+    let id = identity();
+    let cloud = FakeCloud::start(&id, |_| Reply::Requests(Vec::new()));
+    let calls = Arc::new(AtomicU32::new(0));
+    let c = Arc::clone(&calls);
+    let installer: Installer = Box::new(move || {
+        if c.fetch_add(1, Ordering::SeqCst) == 0 {
+            Err(InstallError("connect failed (PMS unavailable)".to_string()))
+        } else {
+            Ok(true)
+        }
+    });
+    let pms = FakeExecutor::new(vec![Ok(vec![folios(&[(7, "Guest")])])]);
+    let agent = Agent::start_installing(
+        dir.path(),
+        &cloud.url,
+        &id,
+        Arc::new(SystemClock),
+        pms,
+        Some(installer),
+    );
+    assert!(
+        wait_until(LIMIT, || agent.has_code(health::PROC_INSTALL_FAILED)),
+        "{:?}",
+        agent.sink.codes()
+    );
+    assert!(
+        wait_until(LIMIT, || calls.load(Ordering::SeqCst) >= 2
+            && agent.sink.last_state().is_some_and(|s| s.0)),
+        "calls {} state {:?}",
+        calls.load(Ordering::SeqCst),
+        agent.sink.last_state()
+    );
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(calls.load(Ordering::SeqCst), 2, "no install after success");
+    agent.stop();
 }
