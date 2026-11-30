@@ -60,6 +60,9 @@ pub struct CaptureOptions {
     pub day_column_overrides: Vec<(String, String)>,
     /// Open checks poll interval (2 s).
     pub open_interval: Duration,
+    /// Duty-cycle cap of the open-check job alone (0.2, as [`PollBudget`]); the cloud
+    /// raises it per site so the gap after a pass shrinks (RT-1318).
+    pub open_max_duty_cycle: f64,
     /// Ledger tail interval (10 s).
     pub ledger_tail_interval: Duration,
     /// Ledger rescan interval (5 min).
@@ -90,6 +93,7 @@ impl CaptureOptions {
             log_tables: DEFAULT_LOG_TABLES.iter().map(|s| (*s).to_owned()).collect(),
             day_column_overrides: Vec::new(),
             open_interval: Duration::from_secs(2),
+            open_max_duty_cycle: PollBudget::default().max_duty_cycle,
             ledger_tail_interval: Duration::from_secs(10),
             ledger_rescan_interval: Duration::from_secs(300),
             master_interval: Duration::from_secs(120),

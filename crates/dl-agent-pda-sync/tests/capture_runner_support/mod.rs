@@ -416,6 +416,7 @@ pub fn fast_config() -> RuntimeConfig {
         master_scan_seconds: 1,
         closed_rescan_days: 3,
         history_months: 24,
+        open_check_duty_pct: 20,
         table_allowlist: None,
     }
 }
