@@ -101,6 +101,7 @@ fn runner(site: &Arc<FakeVendorSource>, state: StateFactory, ct: &Arc<FakeCt>) -
                 },
                 port: Arc::new(move || Ok(ct.clone() as Arc<dyn CtPort>)),
             }),
+            pass_stats: Arc::default(),
         },
         fast_retry(),
         SystemClock::shared(),

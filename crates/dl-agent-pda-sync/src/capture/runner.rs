@@ -21,6 +21,7 @@ use super::failure::{CaptureFailureInfo, classify};
 use super::governor::{PollBudget, PollGovernor};
 use super::nudge::UploadWake;
 use super::options::CaptureOptions;
+use super::pass_stats::PassStats;
 use super::plan::CapturePlan;
 use super::report::{CaptureReport, RejectedRow};
 use super::scheduler::CaptureScheduler;
@@ -120,6 +121,8 @@ pub struct CaptureRunnerDependencies {
     pub upload_wake: Option<Arc<UploadWake>>,
     /// Change Tracking (RT-1318 S10); `None`: every table is polled, as before.
     pub change_tracking: Option<ChangeTrackingDependencies>,
+    /// Where every scheduler pass's timing goes (RT-1318; the module's heartbeat metrics).
+    pub pass_stats: Arc<PassStats>,
 }
 
 #[derive(Default)]
@@ -328,6 +331,11 @@ impl SqlCaptureRunner {
     /// The status tracker.
     pub fn status(&self) -> &CaptureStatusTracker {
         &self.0.status
+    }
+
+    /// The scheduler pass timings (RT-1318).
+    pub fn pass_stats(&self) -> &Arc<PassStats> {
+        &self.0.deps.pass_stats
     }
 
     /// Safe facts about the current capture error for its site event.
