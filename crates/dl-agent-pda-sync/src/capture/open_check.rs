@@ -11,9 +11,9 @@
 //! (`CaptureContext::open_forced`, RT-1309) is read in phase 2 whatever its signature, so
 //! its rows never wait for the next full read.
 
-use std::collections::HashSet;
-use std::sync::PoisonError;
-use std::time::Instant;
+use std::collections::{HashMap, HashSet};
+use std::sync::{MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use dl_hash::{Digest, Sha256};
 
@@ -76,6 +76,27 @@ fn lap(report: &mut CaptureReport, phase: &str, clock: &mut Instant) {
     *clock = now;
 }
 
+/// Appends one table's signatures to the per-check ones as `{table}={signature};`.
+fn merge_signature(
+    merged: &mut DotNetDict<CheckSignature>,
+    table: &str,
+    per: &DotNetDict<CheckSignature>,
+) {
+    for (key, sig) in per.iter() {
+        let part = format!("{table}={};", sig.signature);
+        match merged.get_mut(key) {
+            Some(m) => m.signature.push_str(&part),
+            None => merged.insert(
+                key,
+                CheckSignature {
+                    value: sig.value.clone(),
+                    signature: part,
+                },
+            ),
+        }
+    }
+}
+
 /// `JsonSerializer.Deserialize<Dictionary<string, int>>`.
 fn load_misses(json: Option<&str>) -> Result<DotNetDict<i32>> {
     let mut d = DotNetDict::new();
@@ -118,12 +139,27 @@ fn save_misses(misses: &DotNetDict<i32>) -> String {
 pub struct SignatureMemory {
     last: Option<DotNetDict<String>>,
     cycles_since_full: i32,
+    last_full: Option<Instant>,
+    /// Table name to the last signature read of a slow table.
+    slow: HashMap<String, SlowSignature>,
+    /// Check key to when it was first seen missing.
+    first_miss: HashMap<String, Instant>,
+}
+
+/// The signature of a table too slow to sign every cycle.
+#[derive(Debug)]
+struct SlowSignature {
+    taken: Instant,
+    cost: Duration,
+    per: DotNetDict<CheckSignature>,
 }
 
 impl SignatureMemory {
     /// `ForgetSignatures`: the next cycle reads everything (state was reset, ADR 0102).
     pub fn forget(&mut self) {
         self.last = None;
+        self.slow.clear();
+        self.first_miss.clear();
     }
 }
 
@@ -162,14 +198,13 @@ impl<'a> OpenCheckCapture<'a> {
                 .unwrap_or_else(PoisonError::into_inner),
         );
         let signatures = self.signatures(&tables, &mut report, ctx)?;
-        let mut memory = self
-            .cx
-            .open_signatures
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let mut memory = self.memory();
         let full = signatures.is_none() || memory.last.is_none() || {
             memory.cycles_since_full += 1;
             memory.cycles_since_full >= self.cx.options.open_full_read_every
+                && memory
+                    .last_full
+                    .is_none_or(|t| t.elapsed() >= self.cx.options.open_full_read_min_interval)
         };
         report.open_full_read = full;
         let mut clock = Instant::now();
@@ -204,6 +239,7 @@ impl<'a> OpenCheckCapture<'a> {
                 }
             }
             memory.cycles_since_full = 0;
+            memory.last_full = Some(Instant::now());
         }
 
         lap(&mut report, "read", &mut clock);
@@ -229,7 +265,7 @@ impl<'a> OpenCheckCapture<'a> {
             .map(str::to_owned)
             .collect();
         let present: Vec<&str> = present.iter().map(String::as_str).collect();
-        let vanished = self.vanished(&missing, &present, ctx)?;
+        let vanished = self.vanished(&missing, &present, &mut memory.first_miss, ctx)?;
         lap(&mut report, "vanished", &mut clock);
         self.emit(&tables, &accepted, &vanished, &mut report, ctx)?;
         lap(&mut report, "emit", &mut clock);
@@ -263,27 +299,42 @@ impl<'a> OpenCheckCapture<'a> {
         let mut merged: DotNetDict<CheckSignature> = DotNetDict::new();
         for p in tables {
             let col = p.check_column.as_deref().unwrap_or("CheckNo");
-            let mut clock = Instant::now();
-            let per = self.cx.source.check_signatures(p.name(), col, ctx)?;
-            lap(report, &format!("sig:{}", p.name()), &mut clock);
-            let Some(per) = per else {
-                return Ok(None);
-            };
-            for (key, sig) in per.iter() {
-                let part = format!("{}={};", p.name(), sig.signature);
-                match merged.get_mut(key) {
-                    Some(m) => m.signature.push_str(&part),
-                    None => merged.insert(
-                        key,
-                        CheckSignature {
-                            value: sig.value.clone(),
-                            signature: part,
-                        },
-                    ),
+            // A slow table is taken out of the cache while its result is merged.
+            let cached = self.memory().slow.remove(p.name());
+            let entry = match cached {
+                Some(c) if c.taken.elapsed() < c.cost * self.cx.options.open_slow_reuse => c,
+                _ => {
+                    let taken = Instant::now();
+                    let per = self.cx.source.check_signatures(p.name(), col, ctx)?;
+                    let cost = taken.elapsed();
+                    *report
+                        .open_phases
+                        .entry(format!("sig:{}", p.name()))
+                        .or_default() += cost;
+                    let Some(per) = per else {
+                        return Ok(None);
+                    };
+                    SlowSignature { taken, cost, per }
                 }
+            };
+            merge_signature(&mut merged, p.name(), &entry.per);
+            if self
+                .cx
+                .options
+                .open_slow_signature
+                .is_some_and(|limit| entry.cost > limit)
+            {
+                self.memory().slow.insert(p.name().to_owned(), entry);
             }
         }
         Ok(Some(merged))
+    }
+
+    fn memory(&self) -> MutexGuard<'a, SignatureMemory> {
+        self.cx
+            .open_signatures
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     fn read(
@@ -374,20 +425,26 @@ impl<'a> OpenCheckCapture<'a> {
         &self,
         missing: &[String],
         present: &[&str],
+        first_miss: &mut HashMap<String, Instant>,
         ctx: &Ctx,
     ) -> Result<Vec<(String, String, Option<String>)>> {
         let mut misses = load_misses(self.cx.state.get_cursor(MISS_CURSOR, ctx)?.as_deref())?;
         for k in present {
             misses.remove(k);
+            first_miss.remove(*k);
         }
         let mut confirmed = Vec::new();
         for key in missing {
             let n = misses.get(key).copied().unwrap_or(0) + 1;
-            if n < self.cx.options.vanish_confirm_polls {
+            let since = *first_miss.entry(key.clone()).or_insert_with(Instant::now);
+            if n < self.cx.options.vanish_confirm_polls
+                || since.elapsed() < self.cx.options.open_vanish_min_window
+            {
                 misses.insert(key, n);
                 continue;
             }
             misses.remove(key);
+            first_miss.remove(key);
             let entries = self.cx.state.get_shadow_entries(OPEN_TABLE, key, ctx)?;
             let ref_ = entries.into_iter().next().and_then(|e| e.ref_);
             let reason = self.reason(ref_.as_deref(), key, ctx)?;

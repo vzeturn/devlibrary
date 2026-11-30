@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- dl-agent-pda-sync: faster open-check passes (RT-1318). On MuineBay 1.3.86 the pass took p50 280 ms, of which the signature statements of `tmpTrnInfo` (142 ms) and `tmpInvoiceInfo` (54 ms) were most, while `TmpTrn` and `TmpInvoice` took 3 ms; a full read (max 2931 ms) ran every 30 passes. A table whose signature takes over 20 ms is now signed again only after 4 times that long (its last signature is reused, so a change to it alone is seen no later than before at the same duty cap), full reads are at least 60 s apart, and a vanished check needs 1 s missing besides the 2 polls, so shorter passes do not shorten that guard. Wire format and stored state are unchanged.
+
 - dl-agent-pda-sync publishes `capture_open_phase_ms` = `{<phase>: {p50, p95, max, count}}` in the module heartbeat metrics (RT-1318): the open-check pass broken down into `sig:<table>` (one signature statement per open table), `shadow`, `read`, `stabilize`, `vanished` and `emit`, to find what dominates MuineBay's 283 ms pass before changing it. No behaviour change.
 
 - dl-agent-pda-sync: the open-check job gets its own duty-cycle cap, the cloud-pushed `openCheckDutyPct` (default 20 = unchanged, clamped 1..90). On MuineBay 1.3.84 the open pass took p50 288 ms and the gap after it p50 1168 ms, exactly the 4x pause of the shared 0.2 cap, so the poll interval of 100 ms never applied (RT-1318). Other jobs keep 0.2. A change of the value restarts the capture session like the other tunables.

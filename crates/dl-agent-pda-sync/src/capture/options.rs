@@ -48,6 +48,18 @@ pub struct CaptureOptions {
     pub open_full_read_every: i32,
     /// Polls an open check must be missing before it is tombstoned (2).
     pub vanish_confirm_polls: i32,
+    /// Least time an open check must be missing too, so faster passes do not shrink the
+    /// guard against a NOLOCK read that misses a check being rewritten (zero: none).
+    pub open_vanish_min_window: Duration,
+    /// A table whose signature statement takes longer than this is not signed again until
+    /// [`Self::open_slow_reuse`] times that long has passed; the last signature is reused
+    /// meanwhile (RT-1318). `None`: every table is signed every cycle.
+    pub open_slow_signature: Option<Duration>,
+    /// See [`Self::open_slow_signature`] (4, a quarter of the time at most).
+    pub open_slow_reuse: u32,
+    /// Least time between two full open-check reads, on top of
+    /// [`Self::open_full_read_every`] (zero: cycles alone decide).
+    pub open_full_read_min_interval: Duration,
     /// Snapshot window in months (24).
     pub snapshot_window_months: i32,
     /// Snapshot window of log tables in months (6).
@@ -87,6 +99,10 @@ impl CaptureOptions {
             stable_read_retries: 3,
             open_full_read_every: 30,
             vanish_confirm_polls: 2,
+            open_vanish_min_window: Duration::ZERO,
+            open_slow_signature: None,
+            open_slow_reuse: 4,
+            open_full_read_min_interval: Duration::ZERO,
             snapshot_window_months: 24,
             log_snapshot_window_months: 6,
             include_backfill: true,

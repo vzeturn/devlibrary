@@ -74,6 +74,12 @@ pub struct CaptureTimings {
     pub min_open_interval: Duration,
     /// Floor for the cloud-pushed master scan interval (10 s).
     pub min_master_interval: Duration,
+    /// [`CaptureOptions::open_slow_signature`] (20 ms).
+    pub open_slow_signature: Option<Duration>,
+    /// [`CaptureOptions::open_full_read_min_interval`] (60 s).
+    pub open_full_read_min_interval: Duration,
+    /// [`CaptureOptions::open_vanish_min_window`] (1 s).
+    pub open_vanish_min_window: Duration,
 }
 
 impl Default for CaptureTimings {
@@ -85,6 +91,9 @@ impl Default for CaptureTimings {
             ledger_rescan_interval: Duration::from_secs(300),
             min_open_interval: Duration::from_millis(50),
             min_master_interval: Duration::from_secs(10),
+            open_slow_signature: Some(Duration::from_millis(20)),
+            open_full_read_min_interval: Duration::from_secs(60),
+            open_vanish_min_window: Duration::from_secs(1),
         }
     }
 }
@@ -258,6 +267,9 @@ pub fn options_for(
             .max(timings.min_master_interval);
     o.ledger_tail_interval = timings.ledger_tail_interval;
     o.ledger_rescan_interval = timings.ledger_rescan_interval;
+    o.open_slow_signature = timings.open_slow_signature;
+    o.open_full_read_min_interval = timings.open_full_read_min_interval;
+    o.open_vanish_min_window = timings.open_vanish_min_window;
     o
 }
 
