@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- dl-agent-arrival: a failed PMS procedure install is retried with the link backoff (up to 60 s) until it succeeds, instead of once at start-up. At boot SQL Server often starts after the agent, which left the module `degraded` ("PMS procedures not installed: connect failed") until the next agent restart; seen on the SR bench machine with 1.3.82 and failing its canary gate (RT-1318).
 - `scripts/schema/coverage-gaps.mjs` adds `batches`: the gaps grouped per project under one `[schema-gap-batch:<project>]` marker, so a family of same-cause gaps becomes one request instead of one per table (RT-1573; RT-1381..1384 and RT-1390 were five requests reopened 3-5 times each). Re-run on all 7 snapshotted sites: the five optional SMILE_POS tables are `explained` on every site; the remaining 27 gaps are filed as RT-1575 (pda-order) and RT-1576 (smile-pms).
 - `dl-agent-pda-sync` ports the RT-1557 FO linkcode master entities of the store agent: `rvc_link_code`, `trn_link`, `discount_detail_link`, `tax_class_link`, `special_tax_link`, `surcharge_link`, `item_class_link`, `currency_link`, `card_type_link` and `payment_mode_link` (update-only, column-scoped grants in `110_master_grants.sql`), and lands `CCardDef` raw in the sync catalog (RT-1557). The outlet parameters `InterfaceType`/`InterfaceDB` are no longer protected and take only a usable value (admin-only on the cloud side, ADR 0198 of PDAOrder).
 

@@ -55,7 +55,8 @@ pub const TICK: Duration = Duration::from_secs(1);
 const MAX_VERSION: usize = 32;
 
 /// Installs the PMS procedure bundle (`Ok(true)` when it ran).
-pub type Installer = Box<dyn FnOnce() -> Result<bool, InstallError> + Send>;
+/// Called again (with a backoff) until it succeeds: at boot SQL Server often starts after the agent.
+pub type Installer = Box<dyn Fn() -> Result<bool, InstallError> + Send>;
 
 /// `dl-agent/<version>`, the agent version the cloud shows for this site.
 pub fn agent_version() -> String {
@@ -364,12 +365,26 @@ impl Link {
 
     /// `PollLoopAsync`.
     fn poll_loop(&self, installer: Option<Installer>) {
-        if let Some(install) = installer {
-            self.install(install);
-        }
+        // (installer, failed attempts, next attempt): retried until the bundle is in place, so a
+        // PMS that comes up after the agent (machine boot) does not leave the module degraded.
+        let mut install = installer.map(|i| (i, 0u32, Instant::now()));
         let mut hello_sent = false;
         let mut failures = 0u32;
         while !self.stop.is_stopped() {
+            let installed = match install.as_mut() {
+                Some((run, attempts, due)) if Instant::now() >= *due => {
+                    let ok = self.install(run);
+                    if !ok {
+                        *attempts = attempts.saturating_add(1);
+                        *due = Instant::now() + backoff(*attempts);
+                    }
+                    ok
+                }
+                _ => false,
+            };
+            if installed {
+                install = None;
+            }
             // A hello comes at start-up and again whenever the journal has something new.
             if hello_sent && self.problems_changed() {
                 hello_sent = false;
@@ -466,9 +481,14 @@ impl Link {
         }
     }
 
-    fn install(&self, install: Installer) {
+    /// One install attempt; true when the bundle is in place.
+    fn install(&self, install: &Installer) -> bool {
         match install() {
-            Ok(_) => self.health.install_ok(),
+            Ok(_) => {
+                *lock(&self.procedures_report) = None;
+                self.health.install_ok();
+                true
+            }
             Err(e) => {
                 // Keep running: the cloud sees failing operations and the hello shows the problem.
                 dl_log::error!("PMS procedure bundle could not be installed."; error = %e);
@@ -478,6 +498,7 @@ impl Link {
                     .collect();
                 *lock(&self.procedures_report) = Some(report);
                 self.health.install_failed(&e.0);
+                false
             }
         }
     }
