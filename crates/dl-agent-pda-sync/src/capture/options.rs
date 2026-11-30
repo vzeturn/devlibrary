@@ -57,6 +57,10 @@ pub struct CaptureOptions {
     pub open_slow_signature: Option<Duration>,
     /// See [`Self::open_slow_signature`] (4, a quarter of the time at most).
     pub open_slow_reuse: u32,
+    /// Least time a slow signature is reused. The duty-cycle cap makes the pause after a
+    /// pass as long as the pass, so a multiple of the cost alone has run out by the next
+    /// pass (zero: the multiple alone decides).
+    pub open_slow_min_reuse: Duration,
     /// Least time between two full open-check reads, on top of
     /// [`Self::open_full_read_every`] (zero: cycles alone decide).
     pub open_full_read_min_interval: Duration,
@@ -102,6 +106,7 @@ impl CaptureOptions {
             open_vanish_min_window: Duration::ZERO,
             open_slow_signature: None,
             open_slow_reuse: 4,
+            open_slow_min_reuse: Duration::ZERO,
             open_full_read_min_interval: Duration::ZERO,
             snapshot_window_months: 24,
             log_snapshot_window_months: 6,

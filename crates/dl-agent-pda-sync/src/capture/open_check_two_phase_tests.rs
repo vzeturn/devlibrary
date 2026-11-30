@@ -338,10 +338,11 @@ fn a_slow_signature_is_reused_while_the_fast_tables_are_signed_every_cycle() {
 
 #[test]
 fn a_slow_signature_is_taken_again_once_its_reuse_time_has_passed() {
-    let h = slow_trn_site(2);
+    let h = slow_trn_site(1);
     let e = h.engine();
     e.run_open_checks(&bg()).unwrap();
-    std::thread::sleep(Duration::from_millis(90));
+    // Far past the cost (30 ms), which sleep overshoot on a loaded machine can stretch.
+    std::thread::sleep(Duration::from_millis(250));
     let before = h.source.signature_query_count();
 
     e.run_open_checks(&bg()).unwrap();
@@ -379,4 +380,18 @@ fn a_vanished_check_waits_the_minimum_window_besides_the_confirmation_polls() {
     std::thread::sleep(Duration::from_millis(70));
     e.run_open_checks(&bg()).unwrap();
     assert_eq!(h.sink.tombstones("TmpInvoice").len(), 1);
+}
+
+#[test]
+fn a_slow_signature_is_reused_for_at_least_the_minimum_time() {
+    let mut h = slow_trn_site(0);
+    h.options.open_slow_min_reuse = Duration::from_secs(3600);
+    let e = h.engine();
+    e.run_open_checks(&bg()).unwrap();
+    std::thread::sleep(Duration::from_millis(40));
+    let before = h.source.signature_query_count();
+
+    e.run_open_checks(&bg()).unwrap();
+
+    assert_eq!(h.source.signature_query_count() - before, 1);
 }

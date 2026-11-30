@@ -76,6 +76,8 @@ pub struct CaptureTimings {
     pub min_master_interval: Duration,
     /// [`CaptureOptions::open_slow_signature`] (20 ms).
     pub open_slow_signature: Option<Duration>,
+    /// [`CaptureOptions::open_slow_min_reuse`] (1 s).
+    pub open_slow_min_reuse: Duration,
     /// [`CaptureOptions::open_full_read_min_interval`] (60 s).
     pub open_full_read_min_interval: Duration,
     /// [`CaptureOptions::open_vanish_min_window`] (1 s).
@@ -92,6 +94,7 @@ impl Default for CaptureTimings {
             min_open_interval: Duration::from_millis(50),
             min_master_interval: Duration::from_secs(10),
             open_slow_signature: Some(Duration::from_millis(20)),
+            open_slow_min_reuse: Duration::from_secs(1),
             open_full_read_min_interval: Duration::from_secs(60),
             open_vanish_min_window: Duration::from_secs(1),
         }
@@ -268,6 +271,7 @@ pub fn options_for(
     o.ledger_tail_interval = timings.ledger_tail_interval;
     o.ledger_rescan_interval = timings.ledger_rescan_interval;
     o.open_slow_signature = timings.open_slow_signature;
+    o.open_slow_min_reuse = timings.open_slow_min_reuse;
     o.open_full_read_min_interval = timings.open_full_read_min_interval;
     o.open_vanish_min_window = timings.open_vanish_min_window;
     o
