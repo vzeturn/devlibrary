@@ -1,5 +1,10 @@
 # Quality scorecard
 
+## Project understanding (RT-1659, 2026-11-30)
+The hub's project map for dev-library was refreshed against HEAD 177a330: 63 modules (added dl-agent-schema, dl-agent-rt,
+dl-agent-smile-shared), 35 agent-hub D1 tables (added schema_snapshots), key names only, two-way links and sensitive areas.
+Hub understanding score: 60/100 before (map stale, 50% question coverage), map v10 with 100% coverage and 0 days old after.
+
 ## Re-score 2026-11-25 (RT-1180)
 
 Rubric: `~/.claude/docs/quality-rubric-100.md` (12 dimensions, 100/50/0 % per criterion).
