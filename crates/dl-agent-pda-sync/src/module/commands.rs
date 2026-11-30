@@ -17,7 +17,7 @@ use dl_agent::supervisor::ModuleContext;
 use dl_json::{Map, Value};
 
 use super::{NAME, NOT_ENROLLED, dry_run};
-use crate::capture::{CaptureSource, SqlServerCaptureSource, SqlServerSourceOptions};
+use crate::capture::{CaptureSource, PassStats, SqlServerCaptureSource, SqlServerSourceOptions};
 use crate::config::time::{SystemClock, Timestamp};
 use crate::config::{
     AgentIdentity, AgentOptions, AgentPaths, AgentStatus, RuntimeConfig, RuntimeConfigStore,
@@ -52,6 +52,7 @@ pub struct Runtime {
     identity: Option<AgentIdentity>,
     secrets: SharedSecretStore,
     queues: Option<Queues>,
+    pass_stats: Option<Arc<PassStats>>,
     dry: Mutex<Option<(JoinHandle<()>, Ctx)>>,
 }
 
@@ -73,6 +74,7 @@ impl Runtime {
             identity: None,
             secrets: crate::security::create(&host.paths),
             queues: None,
+            pass_stats: None,
             dry: Mutex::new(None),
         }
     }
@@ -89,6 +91,7 @@ impl Runtime {
                 blobs: s.blobs.clone(),
                 runtime_config: s.runtime_config.clone(),
             }),
+            pass_stats: Some(s.pass_stats.clone()),
             dry: Mutex::new(None),
         }
     }
@@ -173,6 +176,8 @@ impl Runtime {
 
     /// Queue depths (`outbox_depth`, `outbox_bytes`, `outbox_quarantined`,
     /// `blob_depth`, `blob_bytes`); a read error is a `*_error` metric, never a zero.
+    /// Then the capture pass timings (`capture_pass_ms`, `capture_open_gap_ms`, RT-1318)
+    /// once a pass has run.
     pub fn metrics(&self) -> Vec<(String, Value)> {
         let Some(q) = &self.queues else {
             return Vec::new();
@@ -190,6 +195,9 @@ impl Runtime {
         );
         put("blob_depth", q.blobs.depth().map_err(|e| e.to_string()));
         put("blob_bytes", q.blobs.bytes().map_err(|e| e.to_string()));
+        if let Some(stats) = &self.pass_stats {
+            out.extend(stats.metrics());
+        }
         out
     }
 

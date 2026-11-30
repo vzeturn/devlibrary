@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use capture_runner_support::*;
+use dl_agent_pda_sync::capture::pass_stats::{OPEN_GAP_METRIC, PASS_METRIC};
 use dl_agent_pda_sync::capture::status::{LEDGER_TAIL_JOB, MASTERS_JOB, OPEN_JOB};
 use dl_agent_pda_sync::capture::{
     BatchStore, CaptureError, CaptureSource, CaptureState, OPEN_STREAM, OutboxBatchStore,
@@ -554,4 +555,39 @@ fn an_unknown_site_time_zone_is_reported() {
         "SITE_TIME_ZONE_INVALID reported",
     );
     run.stop();
+}
+
+#[test]
+fn every_scheduler_pass_lands_in_the_pass_metrics_with_the_open_check_gap() {
+    let site = site();
+    let queue = Arc::new(MemoryBatchStore::default());
+    let runner = runner(
+        &site,
+        one_state(),
+        Arc::new(RecordingBlobStore::new(queued())),
+    );
+    let stats = runner.pass_stats().clone();
+    let run = RunningCapture::start(&runner, queue, config(fast_config()));
+    run.until(
+        || {
+            stats.pass(OPEN_JOB).is_some_and(|s| s.count >= 2)
+                && stats.open_gap().is_some()
+                && stats.pass(MASTERS_JOB).is_some()
+        },
+        "open-check passes with a gap and a masters pass",
+    );
+    run.stop();
+
+    let open = stats.pass(OPEN_JOB).unwrap();
+    assert!(open.p50 <= open.p95 && open.p95 <= open.max, "{open:?}");
+    let metrics = stats.metrics();
+    let keys: Vec<&str> = metrics.iter().map(|(k, _)| k.as_str()).collect();
+    assert_eq!(keys, [PASS_METRIC, OPEN_GAP_METRIC]);
+    let passes = dl_json::to_string(&metrics[0].1);
+    for job in [OPEN_JOB, LEDGER_TAIL_JOB, MASTERS_JOB] {
+        assert!(
+            passes.contains(&format!("\"{job}\":{{\"p50\":")),
+            "{job} in {passes}"
+        );
+    }
 }

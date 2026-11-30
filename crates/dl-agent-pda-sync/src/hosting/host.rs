@@ -17,7 +17,7 @@ use super::{SERVICE_NAME, agent_version};
 use crate::capture::error::time_zone_not_found;
 use crate::capture::{
     BatchStore, CaptureNudge, CaptureRunnerDependencies, CaptureSource, CaptureState,
-    CaptureTimings, ChangeTrackingDependencies, OutboxBatchStore, RuntimeConfigSource,
+    CaptureTimings, ChangeTrackingDependencies, OutboxBatchStore, PassStats, RuntimeConfigSource,
     SourceFactory, SqlCaptureRunner, SqlOptionsFactory, SqlServerCaptureSource,
     SqlServerSourceOptions, SqliteCaptureState, StateFactory, UploadWake, ZoneFactory,
 };
@@ -95,6 +95,8 @@ pub struct AgentServices {
     pub runtime_config: Arc<RuntimeConfigStore>,
     /// `status.json` writer.
     pub health: Arc<AgentHealth>,
+    /// Capture pass timings, published as module metrics (RT-1318).
+    pub pass_stats: Arc<PassStats>,
 }
 
 impl std::fmt::Debug for AgentServices {
@@ -171,6 +173,7 @@ impl AgentServices {
             blobs,
             runtime_config,
             health,
+            pass_stats: Arc::default(),
         })
     }
 }
@@ -347,6 +350,7 @@ fn capture_over(
             timings: CaptureTimings::default(),
             upload_wake: Some(wake.clone()),
             change_tracking,
+            pass_stats: s.pass_stats.clone(),
         },
         s.retry.clone(),
         s.clock.clone(),

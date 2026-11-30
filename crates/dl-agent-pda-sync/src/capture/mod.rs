@@ -16,6 +16,7 @@ pub mod modes;
 pub mod nudge;
 pub mod open_check;
 pub mod options;
+pub mod pass_stats;
 pub mod pipeline;
 pub mod plan;
 pub mod report;
@@ -70,6 +71,7 @@ pub use key_repair::{KeyRepairList, KeyRepairTarget};
 pub use modes::{CaptureMode, CaptureModeSettings, CaptureModes};
 pub use nudge::{CaptureNudge, UploadWake};
 pub use options::CaptureOptions;
+pub use pass_stats::{PassStats, PassTiming};
 pub use plan::{CapturePlan, CaptureStrategy, PlanDecision, PlanTable};
 pub use report::{CaptureReport, RejectedRow, TableFault};
 pub use runner::{

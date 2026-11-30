@@ -459,6 +459,7 @@ pub fn runner_with(
             timings: fast_timings(),
             upload_wake: None,
             change_tracking: None,
+            pass_stats: Arc::default(),
         },
         fast_retry(),
         SystemClock::shared(),

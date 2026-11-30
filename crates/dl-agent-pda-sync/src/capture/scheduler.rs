@@ -11,6 +11,7 @@ use super::engine::CaptureEngine;
 use super::error::{CaptureError, Result};
 use super::governor::PollGovernor;
 use super::options::CaptureOptions;
+use super::pass_stats::PassTiming;
 use super::report::{CaptureReport, TableFault};
 use crate::util::ctx::Ctx;
 
@@ -23,8 +24,10 @@ pub const CT_RESCAN_JOB: &str = "ct-rescan";
 
 type JobFn = fn(&CaptureEngine, &Ctx) -> Result<CaptureReport>;
 
-/// Called after every job run with its report, or with the busy error of a busy source.
-pub type Completed = Box<dyn Fn(&str, Option<&CaptureReport>, Option<&CaptureError>) + Send + Sync>;
+/// Called after every job run with its report, or with the busy error of a busy source,
+/// and the pass's timing (RT-1318).
+pub type Completed =
+    Box<dyn Fn(&str, Option<&CaptureReport>, Option<&CaptureError>, &PassTiming) + Send + Sync>;
 
 struct Job {
     name: &'static str,
@@ -32,6 +35,8 @@ struct Job {
     run: JobFn,
     due: Instant,
     governor: PollGovernor,
+    /// When the job's last pass ended (the open-check gap, RT-1318).
+    last_end: Option<Instant>,
 }
 
 #[derive(Default)]
@@ -92,9 +97,15 @@ impl CaptureScheduler {
         self.nudge_open_checks();
     }
 
-    fn emit(&self, name: &str, report: Option<&CaptureReport>, busy: Option<&CaptureError>) {
+    fn emit(
+        &self,
+        name: &str,
+        report: Option<&CaptureReport>,
+        busy: Option<&CaptureError>,
+        timing: &PassTiming,
+    ) {
         if let Some(c) = &self.completed {
-            c(name, report, busy);
+            c(name, report, busy, timing);
         }
     }
 
@@ -113,6 +124,7 @@ impl CaptureScheduler {
             run,
             due: now,
             governor: PollGovernor::new(o.budget),
+            last_end: None,
         };
         let mut jobs = vec![
             job(OPEN_JOB, o.open_interval, CaptureEngine::run_open_checks),
@@ -211,12 +223,24 @@ impl CaptureScheduler {
         let started = Instant::now();
         // RT-1318: the batches of this pass carry its start as `t_detected`.
         let _pass = crate::util::hop_clock::PassStamp::begin();
+        let gap = if job.name == OPEN_JOB {
+            job.last_end
+                .map(|end| started.saturating_duration_since(end))
+        } else {
+            None
+        };
         let mut failed = false;
-        match (job.run)(&self.engine, ctx) {
-            Ok(report) => self.emit(job.name, Some(&report), None),
+        let outcome = (job.run)(&self.engine, ctx);
+        job.last_end = Some(Instant::now());
+        let timing = PassTiming {
+            elapsed: started.elapsed(),
+            gap,
+        };
+        match outcome {
+            Ok(report) => self.emit(job.name, Some(&report), None, &timing),
             Err(e) if e.is_busy() => {
                 failed = true;
-                self.emit(job.name, None, Some(&e));
+                self.emit(job.name, None, Some(&e), &timing);
             }
             Err(e) if !ctx.is_done() && e.is_schema_fault() => {
                 // A schema failure outside a per-table guard: this job is skipped and
@@ -227,7 +251,7 @@ impl CaptureScheduler {
                     table: e.table_of().unwrap_or(job.name).to_owned(),
                     error: e,
                 });
-                self.emit(job.name, Some(&report), None);
+                self.emit(job.name, Some(&report), None, &timing);
             }
             Err(e) => return Err(e),
         }
