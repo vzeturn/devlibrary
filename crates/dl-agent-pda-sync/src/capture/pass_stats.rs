@@ -21,6 +21,10 @@ pub const PASS_METRIC: &str = "capture_pass_ms";
 /// Metric key of the open-check job's gap between passes: `{p50, p95, count}` in ms.
 pub const OPEN_GAP_METRIC: &str = "capture_open_gap_ms";
 
+/// Metric key of the open-check pass broken down by phase:
+/// `{phase: {p50, p95, max, count}}` in ms.
+pub const OPEN_PHASE_METRIC: &str = "capture_open_phase_ms";
+
 /// The timing of one scheduler pass.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PassTiming {
@@ -93,6 +97,7 @@ fn ms(micros: u64) -> f64 {
 struct Inner {
     passes: BTreeMap<String, Window>,
     open_gap: Window,
+    open_phases: BTreeMap<String, Window>,
 }
 
 /// Thread-safe pass timings of every scheduler job.
@@ -121,6 +126,14 @@ impl PassStats {
         }
     }
 
+    /// Records the phase times of one open-check pass.
+    pub fn record_phases(&self, phases: &BTreeMap<String, Duration>) {
+        let mut inner = self.lock();
+        for (name, d) in phases {
+            inner.open_phases.entry(name.clone()).or_default().push(*d);
+        }
+    }
+
     /// The pass summary of `job`; `None` before its first pass.
     pub fn pass(&self, job: &str) -> Option<Summary> {
         self.lock().passes.get(job).and_then(Window::summary)
@@ -132,21 +145,11 @@ impl PassStats {
     }
 
     /// The heartbeat metrics: [`PASS_METRIC`] once a job has run, [`OPEN_GAP_METRIC`]
-    /// once the open-check job has a gap.
+    /// once the open-check job has a gap, [`OPEN_PHASE_METRIC`] once it reported phases.
     pub fn metrics(&self) -> Vec<(String, Value)> {
         let inner = self.lock();
         let mut out = Vec::new();
-        let mut passes = Map::new();
-        for (job, w) in &inner.passes {
-            if let Some(s) = w.summary() {
-                let mut m = Map::new();
-                m.insert("p50", s.p50);
-                m.insert("p95", s.p95);
-                m.insert("max", s.max);
-                m.insert("count", s.count);
-                passes.insert(job.clone(), m);
-            }
-        }
+        let passes = series(&inner.passes);
         if !passes.is_empty() {
             out.push((PASS_METRIC.to_owned(), Value::from(passes)));
         }
@@ -157,8 +160,28 @@ impl PassStats {
             m.insert("count", s.count);
             out.push((OPEN_GAP_METRIC.to_owned(), Value::from(m)));
         }
+        let phases = series(&inner.open_phases);
+        if !phases.is_empty() {
+            out.push((OPEN_PHASE_METRIC.to_owned(), Value::from(phases)));
+        }
         out
     }
+}
+
+/// `{name: {p50, p95, max, count}}` of every series that has a sample.
+fn series(windows: &BTreeMap<String, Window>) -> Map {
+    let mut out = Map::new();
+    for (name, w) in windows {
+        if let Some(s) = w.summary() {
+            let mut m = Map::new();
+            m.insert("p50", s.p50);
+            m.insert("p95", s.p95);
+            m.insert("max", s.max);
+            m.insert("count", s.count);
+            out.insert(name.clone(), m);
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -190,6 +213,20 @@ mod tests {
         w.push(Duration::from_micros(1_250));
         let s = w.summary().unwrap();
         assert_eq!((s.p50, s.p95, s.max, s.count), (1.3, 1.3, 1.3, 1));
+    }
+
+    #[test]
+    fn open_phases_are_summarised_per_name() {
+        let stats = PassStats::default();
+        stats.record_phases(&BTreeMap::from([("read".to_owned(), ms_d(7))]));
+        stats.record_phases(&BTreeMap::new());
+        let m = stats.metrics();
+        assert_eq!(m.len(), 1);
+        assert_eq!(m[0].0, OPEN_PHASE_METRIC);
+        assert_eq!(
+            dl_json::to_string(&m[0].1),
+            r#"{"read":{"p50":7,"p95":7,"max":7,"count":1}}"#
+        );
     }
 
     #[test]

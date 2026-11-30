@@ -13,6 +13,7 @@
 
 use std::collections::HashSet;
 use std::sync::PoisonError;
+use std::time::Instant;
 
 use dl_hash::{Digest, Sha256};
 
@@ -66,6 +67,13 @@ impl CheckState {
         lines.sort_by(|a, b| ordinal_cmp(a, b));
         self.hash = dl_encoding::hex::encode(Sha256::digest(lines.join("\n").as_bytes()));
     }
+}
+
+/// Adds the time since `clock` to the pass's `phase` and restarts the clock.
+fn lap(report: &mut CaptureReport, phase: &str, clock: &mut Instant) {
+    let now = Instant::now();
+    *report.open_phases.entry(phase.to_owned()).or_default() += now - *clock;
+    *clock = now;
 }
 
 /// `JsonSerializer.Deserialize<Dictionary<string, int>>`.
@@ -153,7 +161,7 @@ impl<'a> OpenCheckCapture<'a> {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner),
         );
-        let signatures = self.signatures(&tables, ctx)?;
+        let signatures = self.signatures(&tables, &mut report, ctx)?;
         let mut memory = self
             .cx
             .open_signatures
@@ -164,7 +172,9 @@ impl<'a> OpenCheckCapture<'a> {
             memory.cycles_since_full >= self.cx.options.open_full_read_every
         };
         report.open_full_read = full;
+        let mut clock = Instant::now();
         let shadow = self.cx.state.get_shadow(OPEN_TABLE, None, ctx)?;
+        lap(&mut report, "shadow", &mut clock);
 
         let changed = |c: &CheckState| shadow.get(&c.key) != Some(c.hash.as_str());
         let mut candidates: Vec<CheckState> = Vec::new();
@@ -196,6 +206,8 @@ impl<'a> OpenCheckCapture<'a> {
             memory.cycles_since_full = 0;
         }
 
+        lap(&mut report, "read", &mut clock);
+
         let mut accepted: Vec<CheckState> = Vec::new();
         let mut deferred: HashSet<String> = HashSet::new();
         for check in &candidates {
@@ -208,6 +220,8 @@ impl<'a> OpenCheckCapture<'a> {
             }
         }
 
+        lap(&mut report, "stabilize", &mut clock);
+
         let present_set: HashSet<&str> = present.iter().map(String::as_str).collect();
         let missing: Vec<String> = shadow
             .keys()
@@ -216,7 +230,9 @@ impl<'a> OpenCheckCapture<'a> {
             .collect();
         let present: Vec<&str> = present.iter().map(String::as_str).collect();
         let vanished = self.vanished(&missing, &present, ctx)?;
+        lap(&mut report, "vanished", &mut clock);
         self.emit(&tables, &accepted, &vanished, &mut report, ctx)?;
+        lap(&mut report, "emit", &mut clock);
 
         // Remembered only after the cycle committed; a deferred check keeps no signature so
         // it is read again next cycle.
@@ -238,6 +254,7 @@ impl<'a> OpenCheckCapture<'a> {
     fn signatures(
         &self,
         tables: &[&PlanTable],
+        report: &mut CaptureReport,
         ctx: &Ctx,
     ) -> Result<Option<DotNetDict<CheckSignature>>> {
         if self.cx.options.open_full_read_every <= 1 {
@@ -246,7 +263,10 @@ impl<'a> OpenCheckCapture<'a> {
         let mut merged: DotNetDict<CheckSignature> = DotNetDict::new();
         for p in tables {
             let col = p.check_column.as_deref().unwrap_or("CheckNo");
-            let Some(per) = self.cx.source.check_signatures(p.name(), col, ctx)? else {
+            let mut clock = Instant::now();
+            let per = self.cx.source.check_signatures(p.name(), col, ctx)?;
+            lap(report, &format!("sig:{}", p.name()), &mut clock);
+            let Some(per) = per else {
                 return Ok(None);
             };
             for (key, sig) in per.iter() {

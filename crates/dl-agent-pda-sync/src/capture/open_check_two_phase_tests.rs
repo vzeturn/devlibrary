@@ -280,3 +280,25 @@ fn one_cycle_sends_the_changes_of_every_open_table_of_a_check() {
     assert_eq!(h.sink.rows("TmpTrn").len(), 1);
     assert_eq!(h.sink.rows("TmpInvoice").len(), 1);
 }
+
+#[test]
+fn a_pass_reports_the_time_of_each_phase_and_of_each_table_signature() {
+    let h = site(2, 1, 30);
+    let e = h.engine();
+
+    let report = e.run_open_checks(&bg()).unwrap();
+
+    let phases: Vec<&str> = report.open_phases.keys().map(String::as_str).collect();
+    assert_eq!(
+        phases,
+        [
+            "emit",
+            "read",
+            "shadow",
+            "sig:TmpInvoice",
+            "sig:TmpTrn",
+            "stabilize",
+            "vanished"
+        ]
+    );
+}
