@@ -1,6 +1,8 @@
 //! `OpenCheckTwoPhaseTests` (RT-0759, ADR 0153): unchanged open checks are detected by a
 //! per-check signature instead of re-reading every row.
 
+use std::time::Duration;
+
 use super::test_support::*;
 use crate::contracts::mapping::RawValue;
 use crate::util::ctx::Ctx;
@@ -301,4 +303,80 @@ fn a_pass_reports_the_time_of_each_phase_and_of_each_table_signature() {
             "vanished"
         ]
     );
+}
+
+/// A site whose TmpTrn signature is slow, with the reuse rules on.
+fn slow_trn_site(reuse: u32) -> Harness {
+    let mut h = site(2, 1, 1000);
+    h.options.open_slow_signature = Some(Duration::from_millis(15));
+    h.options.open_slow_reuse = reuse;
+    h.source
+        .slow_signatures
+        .lock()
+        .unwrap()
+        .push(("TmpTrn".to_owned(), Duration::from_millis(30)));
+    h
+}
+
+#[test]
+fn a_slow_signature_is_reused_while_the_fast_tables_are_signed_every_cycle() {
+    let h = slow_trn_site(1000);
+    let e = h.engine();
+    e.run_open_checks(&bg()).unwrap();
+    let before = h.source.signature_query_count();
+
+    let idle = e.run_open_checks(&bg()).unwrap();
+
+    assert_eq!(
+        h.source.signature_query_count() - before,
+        1,
+        "TmpInvoice only"
+    );
+    assert_eq!(idle.open_rows_read, 0);
+    assert!(!idle.open_phases.contains_key("sig:TmpTrn"));
+}
+
+#[test]
+fn a_slow_signature_is_taken_again_once_its_reuse_time_has_passed() {
+    let h = slow_trn_site(2);
+    let e = h.engine();
+    e.run_open_checks(&bg()).unwrap();
+    std::thread::sleep(Duration::from_millis(90));
+    let before = h.source.signature_query_count();
+
+    e.run_open_checks(&bg()).unwrap();
+
+    assert_eq!(h.source.signature_query_count() - before, 2);
+}
+
+#[test]
+fn full_reads_keep_their_minimum_distance_in_time() {
+    let mut h = site(2, 1, 2);
+    h.options.open_full_read_min_interval = Duration::from_secs(3600);
+    let e = h.engine();
+
+    assert!(e.run_open_checks(&bg()).unwrap().open_full_read);
+    for _ in 0..3 {
+        assert!(!e.run_open_checks(&bg()).unwrap().open_full_read);
+    }
+}
+
+#[test]
+fn a_vanished_check_waits_the_minimum_window_besides_the_confirmation_polls() {
+    let mut h = site(2, 1, 1000);
+    h.options.open_vanish_min_window = Duration::from_millis(60);
+    let e = h.engine();
+    e.run_open_checks(&bg()).unwrap();
+    h.sink.clear();
+    h.source.remove("TmpInvoice", check(2));
+    h.source.remove("TmpTrn", check(2));
+
+    for _ in 0..3 {
+        e.run_open_checks(&bg()).unwrap();
+    }
+    assert!(h.sink.tombstones("TmpInvoice").is_empty(), "too soon");
+
+    std::thread::sleep(Duration::from_millis(70));
+    e.run_open_checks(&bg()).unwrap();
+    assert_eq!(h.sink.tombstones("TmpInvoice").len(), 1);
 }

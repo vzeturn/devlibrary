@@ -407,6 +407,9 @@ pub fn fast_timings() -> CaptureTimings {
         ledger_rescan_interval: Duration::from_millis(300),
         min_open_interval: Duration::from_millis(20),
         min_master_interval: Duration::from_millis(50),
+        open_slow_signature: None,
+        open_full_read_min_interval: Duration::ZERO,
+        open_vanish_min_window: Duration::ZERO,
     }
 }
 

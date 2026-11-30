@@ -93,6 +93,8 @@ pub struct FakeCaptureSource {
     pub no_signatures: Mutex<bool>,
     /// Signature reads run.
     pub signature_queries: Mutex<usize>,
+    /// Tables whose signature statement takes this long (a big table).
+    pub slow_signatures: Mutex<Vec<(String, std::time::Duration)>>,
     /// Per-table signatures reported instead of the live ones (a checksum collision).
     pub frozen_signatures: Mutex<Vec<(String, DotNetDict<CheckSignature>)>>,
 }
@@ -284,6 +286,13 @@ impl CaptureSource for FakeCaptureSource {
         *lock(&self.signature_queries) += 1;
         if *lock(&self.no_signatures) {
             return Ok(None);
+        }
+        let delay = lock(&self.slow_signatures)
+            .iter()
+            .find(|(t, _)| eq_ignore_case(t, table))
+            .map(|(_, d)| *d);
+        if let Some(d) = delay {
+            std::thread::sleep(d);
         }
         if let Some((_, frozen)) = lock(&self.frozen_signatures)
             .iter()
