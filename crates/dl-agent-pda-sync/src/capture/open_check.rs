@@ -302,7 +302,13 @@ impl<'a> OpenCheckCapture<'a> {
             // A slow table is taken out of the cache while its result is merged.
             let cached = self.memory().slow.remove(p.name());
             let entry = match cached {
-                Some(c) if c.taken.elapsed() < c.cost * self.cx.options.open_slow_reuse => c,
+                Some(c)
+                    if c.taken.elapsed()
+                        < (c.cost * self.cx.options.open_slow_reuse)
+                            .max(self.cx.options.open_slow_min_reuse) =>
+                {
+                    c
+                }
                 _ => {
                     let taken = Instant::now();
                     let per = self.cx.source.check_signatures(p.name(), col, ctx)?;
