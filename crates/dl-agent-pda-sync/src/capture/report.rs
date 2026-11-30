@@ -1,5 +1,8 @@
 //! Counters of one capture pass (`Strategies/CaptureReport.cs`).
 
+use std::collections::BTreeMap;
+use std::time::Duration;
+
 use super::error::CaptureError;
 use super::util::contains_ignore_case;
 
@@ -50,6 +53,9 @@ pub struct CaptureReport {
     pub open_rows_read: i32,
     /// The open-check pass read everything instead of only the changed checks.
     pub open_full_read: bool,
+    /// Time the open-check pass spent per phase (RT-1318): `sig:<table>`, `shadow`,
+    /// `read`, `stabilize`, `vanished`, `emit`.
+    pub open_phases: BTreeMap<String, Duration>,
     /// Store-wide rows (NULL key defaulted, ADR 0106) not sent because an explicit row of
     /// the same key wins.
     pub null_keys_shadowed: i32,
@@ -109,6 +115,9 @@ impl CaptureReport {
         self.duplicate_keys += other.duplicate_keys;
         self.open_rows_read += other.open_rows_read;
         self.open_full_read |= other.open_full_read;
+        for (name, d) in other.open_phases {
+            *self.open_phases.entry(name).or_default() += d;
+        }
         self.null_keys_shadowed += other.null_keys_shadowed;
         for t in &other.missing_tables {
             self.table_missing(t, contains_ignore_case(&other.optional_missing_tables, t));

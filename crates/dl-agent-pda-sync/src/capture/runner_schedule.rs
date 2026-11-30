@@ -76,6 +76,9 @@ impl Shared {
             let restart_error = restart_error.clone();
             Box::new(move |job, report, busy, timing| {
                 me.deps.pass_stats.record(job, timing);
+                if let Some(r) = report {
+                    me.deps.pass_stats.record_phases(&r.open_phases);
+                }
                 me.on_job_completed(job, report, busy);
                 // RT-1309: an open run that queued batches wakes the uploader too (`|`: the
                 // nudge is always taken).
