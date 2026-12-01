@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- dl-agent-pms: embed the ops manifest with 23 new select-only ops: `fo.dashboard.currentStatus`, `fo.housekeeping.rooms` (RT-1711) and the `bo.gl`/`bo.arap`/`bo.cb`/`bo.fa` reads (RT-1712).
+
 - dl-agent-pda-sync: a slow open-check signature is reused for at least 1 s (RT-1318). On MuineBay 1.3.87 the rule "4 times its cost" alone had almost always run out by the next pass, because the duty cap pauses as long as the pass ran (`tmpTrnInfo` skipped in 72 of 359 passes, `tmpInvoiceInfo` never, pass p50 still 280 ms). A change to those tables alone is now seen after about 1 s; `TmpInvoice` and `TmpTrn` are signed every pass.
 
 - dl-agent-pda-sync: faster open-check passes (RT-1318). On MuineBay 1.3.86 the pass took p50 280 ms, of which the signature statements of `tmpTrnInfo` (142 ms) and `tmpInvoiceInfo` (54 ms) were most, while `TmpTrn` and `TmpInvoice` took 3 ms; a full read (max 2931 ms) ran every 30 passes. A table whose signature takes over 20 ms is now signed again only after 4 times that long (its last signature is reused, so a change to it alone is seen no later than before at the same duty cap), full reads are at least 60 s apart, and a vanished check needs 1 s missing besides the 2 polls, so shorter passes do not shorten that guard. Wire format and stored state are unchanged.
