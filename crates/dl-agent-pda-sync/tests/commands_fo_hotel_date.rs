@@ -144,3 +144,11 @@ fn an_agent_without_the_source_rejects_the_type_and_the_read_is_advertised() {
     assert_eq!(r.reason.as_deref(), Some(reasons::UNKNOWN_TYPE));
     assert!(runnable_order_types().iter().any(|t| t == "fo.hotel_date"));
 }
+
+#[test]
+fn the_ar_and_picture_reads_are_advertised() {
+    let advertised = runnable_order_types();
+    for verb in ["fo.ar_search", "fo.guest_picture"] {
+        assert!(advertised.iter().any(|t| t == verb), "{verb} is not advertised");
+    }
+}
