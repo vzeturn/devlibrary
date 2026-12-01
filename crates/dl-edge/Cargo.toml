@@ -12,6 +12,8 @@ readme = "README.md"
 
 # Sockets and threads: not built for the browser target.
 [target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
+dl-ed25519.workspace = true
+dl-encoding.workspace = true
 dl-hash.workspace = true
 dl-http.workspace = true
 dl-time.workspace = true

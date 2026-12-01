@@ -267,6 +267,8 @@ dependencies = [
 name = "dl-edge"
 version = "0.2.1"
 dependencies = [
+ "dl-ed25519",
+ "dl-encoding",
  "dl-hash",
  "dl-http",
  "dl-time",
