@@ -178,6 +178,7 @@ fn the_embedded_manifest_still_loads() {
             "DepartmentSec",
             "DiscountDtl",
             "Folio",
+            "FolioRoomNight",
             "FolioTransaction",
             "GLCOA",
             "GLRelationship",
