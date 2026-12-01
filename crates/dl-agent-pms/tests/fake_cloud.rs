@@ -314,21 +314,32 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "fo.inhouse.guestsArriving@1",
             "fo.inhouse.guestsInHouse@1",
             "fo.inhouse.list@1",
+            "fo.lookup.balanceCodes@1",
             "fo.lookup.cgCategories@1",
             "fo.lookup.clerkPermissions@1",
             "fo.lookup.clerkPermissionsByClerk@1",
             "fo.lookup.cnfList@1",
+            "fo.lookup.currencies@1",
             "fo.lookup.deniedReasons@1",
             "fo.lookup.extraBedInv@1",
             "fo.lookup.folioLogDef@1",
             "fo.lookup.forexRates@1",
+            "fo.lookup.functions@1",
             "fo.lookup.hkStaff@1",
             "fo.lookup.hotel@1",
             "fo.lookup.hotelDailyNotes@1",
             "fo.lookup.jobDefs@1",
+            "fo.lookup.nightPackJobs@1",
+            "fo.lookup.ownerExpCodes@1",
+            "fo.lookup.packages@1",
             "fo.lookup.printerParams@1",
             "fo.lookup.publicAreas@1",
             "fo.lookup.roomBudget@1",
+            "fo.lookup.roomOwners@1",
+            "fo.lookup.roomSurcharges@1",
+            "fo.lookup.salesAccounts@1",
+            "fo.lookup.serviceDefs@1",
+            "fo.lookup.serviceUnits@1",
             "fo.lookup.taClasses@1",
             "fo.lookup.wsParameters@1",
             "fo.masterdata.balancecode@1",
@@ -462,7 +473,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
     assert_eq!(journal.get("entries").and_then(Value::as_u64), Some(1));
     assert_eq!(journal.get("full").and_then(Value::as_bool), Some(false));
     let ops = status.get("ops").and_then(Value::as_array).expect("ops");
-    assert_eq!(ops.len(), 233);
+    assert_eq!(ops.len(), 244);
 
     // An op for a database outside SMILE_FO/POS/BO is a bad frame: the agent closes.
     assert!(r.command("pms.reconnect").ok);

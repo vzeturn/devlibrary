@@ -1482,11 +1482,49 @@
       ]
     },
     {
+      "name": "OwnerExpList",
+      "columns": [
+        "AccNo",
+        "DeptCode",
+        "ExpCode",
+        "ExpName",
+        "HotelID",
+        "SrcAcc",
+        "SrcRate",
+        "STaxAcc",
+        "STaxRate",
+        "TaxAcc",
+        "TaxRate"
+      ]
+    },
+    {
       "name": "PackageCode",
       "columns": [
+        "BalanceCode",
+        "ByWeekDay",
+        "CurrencyCode",
         "Description",
         "Disabled",
-        "PackageCode"
+        "DisplayOrder",
+        "ExternalPackageKey",
+        "FirstDate",
+        "LastChangeClerkID",
+        "LastChangeTime",
+        "LastDate",
+        "MaxGuests",
+        "MinGuests",
+        "NumPackageNights",
+        "PackageBaseRate",
+        "PackageClassCode",
+        "PackageCode",
+        "PackageDepositPercent",
+        "PackageEndOption",
+        "PackageRatePerGuest",
+        "PackageText",
+        "StayMaxDay",
+        "StayMinDay",
+        "TrnCode",
+        "TrnSubCode"
       ]
     },
     {
@@ -1660,6 +1698,20 @@
         "ICode",
         "PRHoldSts",
         "PRNumber"
+      ]
+    },
+    {
+      "name": "PrintAllReport",
+      "columns": [
+        "Active",
+        "Coppy",
+        "GroupID",
+        "GroupName",
+        "HotelID",
+        "PrevDay",
+        "Preview",
+        "ReportID",
+        "ReportName"
       ]
     },
     {
@@ -1844,6 +1896,40 @@
       ]
     },
     {
+      "name": "RoomOwnerList",
+      "columns": [
+        "Address",
+        "ClientCode",
+        "Company",
+        "EMail",
+        "HotelID",
+        "MemberID",
+        "OwnerID",
+        "OwnerName",
+        "RoomPerYear",
+        "Tel"
+      ]
+    },
+    {
+      "name": "RoomSurCharge",
+      "columns": [
+        "Amount",
+        "BrkDwnFromRmChg",
+        "DayOfWeek",
+        "Description",
+        "FromDate",
+        "HotelID",
+        "MergeToRoomCharge",
+        "RoomType",
+        "SActive",
+        "SCode",
+        "SplitFromRmChg",
+        "ToDate",
+        "TransactionCode",
+        "TransactionSubCode"
+      ]
+    },
+    {
       "name": "RoomType",
       "columns": [
         "ClassCode",
@@ -1883,6 +1969,16 @@
       ]
     },
     {
+      "name": "SalesAccount",
+      "columns": [
+        "HotelID",
+        "SlsActive",
+        "SlsCode",
+        "SlsName",
+        "SlsOrder"
+      ]
+    },
+    {
       "name": "SalesAction",
       "columns": [
         "ActCode",
@@ -1909,6 +2005,30 @@
         "RSifLZ",
         "ServiceChargeCode",
         "ServiceRate"
+      ]
+    },
+    {
+      "name": "ServiceDef",
+      "columns": [
+        "HotelID",
+        "nSeq",
+        "ServiceName",
+        "sID",
+        "TrnCode",
+        "TrnSubCode"
+      ]
+    },
+    {
+      "name": "ServiceDefDetail",
+      "columns": [
+        "Amount",
+        "DisplayOrder",
+        "HotelID",
+        "IsOpen",
+        "ServiceID",
+        "ServiceName",
+        "sID",
+        "Unit"
       ]
     },
     {
@@ -10274,6 +10394,29 @@
       ]
     },
     {
+      "name": "fo.lookup.balanceCodes",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FolioBalanceCode",
+            "columns": [
+              "BalanceCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.lookup.cgCategories",
       "contract_ver": 1,
       "kind": "read",
@@ -10415,6 +10558,32 @@
       ]
     },
     {
+      "name": "fo.lookup.currencies",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "CurrencyDef",
+            "columns": [
+              "CurrencyCode",
+              "CurrencyName",
+              "NoOfDec",
+              "IsBase",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.lookup.deniedReasons",
       "contract_ver": 1,
       "kind": "read",
@@ -10500,6 +10669,28 @@
               "CurrencyName",
               "NoOfDec",
               "ExRateVND"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.functions",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ChucNang",
+            "columns": [
+              "TenChucNang"
             ],
             "where": [],
             "order_by": [],
@@ -10648,6 +10839,114 @@
       ]
     },
     {
+      "name": "fo.lookup.nightPackJobs",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "PrintAllReport",
+            "columns": [
+              "GroupID",
+              "ReportID",
+              "GroupName",
+              "ReportName",
+              "Active",
+              "Coppy",
+              "Preview",
+              "PrevDay",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.ownerExpCodes",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "OwnerExpList",
+            "columns": [
+              "ExpCode",
+              "ExpName",
+              "AccNo",
+              "DeptCode",
+              "TaxRate",
+              "TaxAcc",
+              "STaxRate",
+              "STaxAcc",
+              "SrcRate",
+              "SrcAcc",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.packages",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "PackageCode",
+            "columns": [
+              "PackageCode",
+              "Description",
+              "ExternalPackageKey",
+              "FirstDate",
+              "LastDate",
+              "PackageText",
+              "StayMinDay",
+              "StayMaxDay",
+              "MinGuests",
+              "MaxGuests",
+              "PackageBaseRate",
+              "PackageRatePerGuest",
+              "PackageDepositPercent",
+              "DisplayOrder",
+              "PackageClassCode",
+              "CurrencyCode",
+              "Disabled",
+              "NumPackageNights",
+              "TrnCode",
+              "TrnSubCode",
+              "BalanceCode",
+              "ByWeekDay",
+              "PackageEndOption",
+              "LastChangeClerkID",
+              "LastChangeTime"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.lookup.printerParams",
       "contract_ver": 1,
       "kind": "read",
@@ -10735,6 +11034,154 @@
                 }
               }
             ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.roomOwners",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "RoomOwnerList",
+            "columns": [
+              "OwnerID",
+              "OwnerName",
+              "ClientCode",
+              "RoomPerYear",
+              "Company",
+              "Tel",
+              "EMail",
+              "MemberID",
+              "Address",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.roomSurcharges",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "RoomSurCharge",
+            "columns": [
+              "SCode",
+              "Description",
+              "SActive",
+              "FromDate",
+              "ToDate",
+              "DayOfWeek",
+              "Amount",
+              "TransactionCode",
+              "TransactionSubCode",
+              "MergeToRoomCharge",
+              "RoomType",
+              "SplitFromRmChg",
+              "BrkDwnFromRmChg",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.salesAccounts",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "SalesAccount",
+            "columns": [
+              "SlsCode",
+              "SlsName",
+              "SlsActive",
+              "SlsOrder",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.serviceDefs",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ServiceDef",
+            "columns": [
+              "sID",
+              "nSeq",
+              "ServiceName",
+              "TrnCode",
+              "TrnSubCode",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.serviceUnits",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ServiceDefDetail",
+            "columns": [
+              "ServiceID",
+              "sID",
+              "ServiceName",
+              "Unit",
+              "Amount",
+              "IsOpen",
+              "DisplayOrder",
+              "HotelID"
+            ],
+            "where": [],
             "order_by": [],
             "max_rows": 10000
           }
