@@ -102,4 +102,12 @@ impl Sink for CtxSink {
             self.with(|c| c.set_cloud_link(&url, unix_seconds));
         }
     }
+
+    fn work_started(&self) {
+        self.with(ModuleContext::work_started);
+    }
+
+    fn work_finished(&self) {
+        self.with(ModuleContext::work_finished);
+    }
 }

@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- dl-agent: an update or planned restart no longer leaves the PMS link down for about 60 s (RT-1750). The Windows service now stops cleanly (exit 0) and a detached `dl-agent relaunch` helper starts it again as soon as it is stopped, so the SCM no longer counts a planned restart as a failure; exit 75 stays as the fallback when the helper cannot start. The service recovery actions are now restart after 1 s, 2 s and 30 s with an hourly reset (rewritten at startup only when they differ). A stable-channel update installs only between 01:00 and 05:00 local time unless the hub config sets `update.window` (`null` means any time; urgent releases and `update_now` still bypass it), and on every channel it waits until no PMS request is in flight and none ran for `update.idle_seconds` (default 30), up to `update.max_idle_wait_seconds` (default 1800, then it installs with an `update_busy_timeout` warning).
+
 - dl-agent-pms: embed the ops manifest with the select-only op `fo.revenue.facts` (revenue dashboard on an agent tenant: rooms sold from RoomStatistic, room revenue from Statistic by day and room type, rooms available from Room by room type) (RT-1711).
 
 - dl-agent-pms: embed the ops manifest with 3 new select-only ops for the production and guest stats reports: `fo.report.production`, `fo.report.productionRevenue` (travel agent room nights, check-ins and room revenue) and `fo.report.guestStatsBySegment` (adults and children by market segment) (RT-1711); the copy also carries the 4 `bo.arap` client and vendor master reads already merged in azolo-pms: `bo.arap.arAccounts`, `bo.arap.arAccount`, `bo.arap.apAccounts`, `bo.arap.apAccount` (RT-1712).

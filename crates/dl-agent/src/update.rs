@@ -254,6 +254,10 @@ impl UpdateState {
 
 /// When the site lets updates install: the hub config's `update` section,
 /// `{"auto": true, "window": {"from": "22:00", "to": "05:00", "utc_offset_minutes": 420}}`.
+///
+/// Without a `window` key the site gets [`QUIET_WINDOW`] (01:00–05:00 UTC+7, RT-1750), so a
+/// routine release never restarts the agent while the hotel works; `"window": null` means any
+/// time. `urgent` releases (security, critical fixes) skip the window, as before.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Policy {
     /// `false`: only releases marked `required` install by themselves.
@@ -266,7 +270,7 @@ impl Default for Policy {
     fn default() -> Policy {
         Policy {
             auto: true,
-            window: None,
+            window: Some(QUIET_WINDOW),
         }
     }
 }
@@ -284,6 +288,14 @@ pub struct Window {
 
 /// Default offset when the window does not name one (UTC+7).
 pub const DEFAULT_UTC_OFFSET_MINUTES: i32 = 420;
+
+/// The window a site gets when its config names none: 01:00–05:00 local (UTC+7), the
+/// hotel's quietest hours (RT-1750).
+pub const QUIET_WINDOW: Window = Window {
+    from: 60,
+    to: 5 * 60,
+    utc_offset_minutes: DEFAULT_UTC_OFFSET_MINUTES,
+};
 
 fn minutes_of(hhmm: &str) -> Option<u32> {
     let (h, m) = hhmm.split_once(':')?;
@@ -333,7 +345,7 @@ impl Window {
 }
 
 impl Policy {
-    /// The policy in a config body; a malformed section falls back to the default, with
+    /// The policy in a config body; a malformed window falls back to [`QUIET_WINDOW`], with
     /// the error so it can be reported.
     pub fn from_config(body: &Value) -> (Policy, Option<Error>) {
         let Some(u) = body.get("update").filter(|u| u.is_object()) else {
@@ -341,7 +353,14 @@ impl Policy {
         };
         let auto = u.get("auto").and_then(Value::as_bool).unwrap_or(true);
         match u.get("window") {
-            None | Some(Value::Null) => (Policy { auto, window: None }, None),
+            None => (
+                Policy {
+                    auto,
+                    window: Some(QUIET_WINDOW),
+                },
+                None,
+            ),
+            Some(Value::Null) => (Policy { auto, window: None }, None),
             Some(w) => match Window::parse(w) {
                 Ok(w) => (
                     Policy {
@@ -350,7 +369,13 @@ impl Policy {
                     },
                     None,
                 ),
-                Err(e) => (Policy { auto, window: None }, Some(e)),
+                Err(e) => (
+                    Policy {
+                        auto,
+                        window: Some(QUIET_WINDOW),
+                    },
+                    Some(e),
+                ),
             },
         }
     }

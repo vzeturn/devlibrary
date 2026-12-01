@@ -101,6 +101,10 @@ pub struct ModuleStatus {
     /// Rolling log folders `collect_diagnostics` takes, newest files first
     /// ([`ModuleContext::add_diagnostic_folder`]).
     pub diagnostic_folders: Vec<PathBuf>,
+    /// Units of work running now ([`ModuleContext::work_started`]); an update waits for 0.
+    pub in_flight: u64,
+    /// Unix seconds a unit of work last started or finished (0: none yet).
+    pub last_work_at: u64,
 }
 
 impl ModuleStatus {
@@ -116,6 +120,8 @@ impl ModuleStatus {
             link: None,
             diagnostic_files: Vec::new(),
             diagnostic_folders: Vec::new(),
+            in_flight: 0,
+            last_work_at: 0,
         }
     }
 
@@ -224,6 +230,22 @@ impl ModuleContext {
         }
         s.state = ModuleState::Degraded;
         s.detail = detail.into();
+    }
+
+    /// A unit of work an update must not cut (a PMS request) starts; pair it with
+    /// [`Self::work_finished`]. The agent installs an update only while no module has work
+    /// in flight and none finished work just now ([`crate::update_timing`]).
+    pub fn work_started(&self) {
+        let mut s = lock(&self.status);
+        s.in_flight += 1;
+        s.last_work_at = now();
+    }
+
+    /// The unit of work begun with [`Self::work_started`] is done.
+    pub fn work_finished(&self) {
+        let mut s = lock(&self.status);
+        s.in_flight = s.in_flight.saturating_sub(1);
+        s.last_work_at = now();
     }
 
     /// Publishes a metric for the heartbeat.
@@ -430,6 +452,7 @@ impl Supervisor {
         let stopping = slot.stop.is_stopped();
         let mut st = lock(&slot.status);
         st.state = ModuleState::Stopped;
+        st.in_flight = 0; // the thread is gone, and its work with it
         if stopping {
             st.detail = "stopped".into();
             slot.next_start = Instant::now();
@@ -566,6 +589,18 @@ impl Supervisor {
     /// Current health of every module.
     pub fn statuses(&self) -> Vec<ModuleStatus> {
         self.slots.iter().map(|s| lock(&s.status).clone()).collect()
+    }
+
+    /// Work in flight over every module and when work last started or ended.
+    pub fn activity(&self) -> crate::update_timing::Activity {
+        self.slots
+            .iter()
+            .fold(crate::update_timing::Activity::default(), |mut a, s| {
+                let s = lock(&s.status);
+                a.in_flight += s.in_flight;
+                a.last_work_at = a.last_work_at.max(s.last_work_at);
+                a
+            })
     }
 
     /// Whether every enabled module is running (disabled modules do not count against).
