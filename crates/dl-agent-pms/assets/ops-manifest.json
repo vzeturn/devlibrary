@@ -83,6 +83,7 @@
         "DueDate",
         "FolioBalanceCode",
         "FolioNum",
+        "GLBalance",
         "GLPeriod",
         "InvoiceNumber",
         "InvoicePaymentFlag",
@@ -128,6 +129,7 @@
         "DueDate",
         "FolioBalanceCode",
         "FolioNum",
+        "GLBalance",
         "GLPeriod",
         "InvoiceNumber",
         "InvoicePaymentFlag",
@@ -269,36 +271,59 @@
       "columns": [
         "Address1",
         "Address2",
+        "Address3",
+        "Address4",
         "APAccGroup",
         "APBalance",
         "APBillingCycleCode",
         "APClassCode",
         "APDueDays",
+        "APGLBalance",
         "ARAccGroup",
+        "ARBalance",
+        "ARBillingCycleCode",
         "ARClassCode",
+        "ARDueDays",
         "ARExternalNum",
+        "ARGLBalance",
         "Attention",
         "ClientFolioNum",
         "ClientName",
         "ContactPerson",
         "Country",
+        "CreditHoldFlag",
+        "CreditLimit",
         "CurrencyConversionCode",
         "Deleted",
         "Email",
         "Fax",
+        "FederalTaxID",
         "HotelID",
         "InvoiceName",
         "isAP",
-        "isAR",
+        "IsAR",
         "IsCompany",
-        "isTA",
+        "IsTA",
         "LastChangeTime",
+        "LastStatementDate",
         "Notes",
         "SwiftCode",
         "Tel1",
         "Tel2",
         "VATCode",
         "WebSite"
+      ]
+    },
+    {
+      "name": "ClientContacts",
+      "columns": [
+        "ClientFolioNum",
+        "CntPosition",
+        "ContactName",
+        "EMail",
+        "Mobile",
+        "Notes",
+        "Tel"
       ]
     },
     {
@@ -396,6 +421,7 @@
         "RoomTypeCode",
         "ShareNum",
         "SubGroupCode",
+        "TravelAgent1Code",
         "UnexpectedDepartureFlag",
         "WalkInFlag"
       ]
@@ -404,12 +430,17 @@
       "name": "FolioRoomNight",
       "columns": [
         "Comp",
+        "FolioNum",
         "hDate",
         "HouseUse",
+        "NumChild",
         "NumGuest",
+        "NumRoom",
         "OOI",
         "OOO",
-        "RoomTypeCode"
+        "RoomTypeCode",
+        "TACode",
+        "UserDefineCode1"
       ]
     },
     {
@@ -418,6 +449,7 @@
         "FolioBalanceCode",
         "FolioNum",
         "HotelID",
+        "OriginFolioNumber",
         "OriginRoom",
         "PostingClerkID",
         "ServiceCharge",
@@ -1438,6 +1470,13 @@
       ]
     },
     {
+      "name": "UserDefine1",
+      "columns": [
+        "Description",
+        "UserDefCode"
+      ]
+    },
+    {
       "name": "UserDefineDef",
       "columns": [
         "Content",
@@ -1512,6 +1551,177 @@
     "^xp_\\w+$"
   ],
   "ops": [
+    {
+      "name": "bo.arap.apAccount",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ARExternalNum",
+              "ClientName",
+              "InvoiceName",
+              "Attention",
+              "ContactPerson",
+              "APClassCode",
+              "APAccGroup",
+              "Country",
+              "VATCode",
+              "APBalance",
+              "APGLBalance",
+              "CreditLimit",
+              "CreditHoldFlag",
+              "APDueDays",
+              "LastStatementDate",
+              "APBillingCycleCode",
+              "LastChangeTime",
+              "IsAR",
+              "isAP",
+              "Deleted",
+              "Address1",
+              "Address2",
+              "Address3",
+              "Address4",
+              "Tel1",
+              "Tel2",
+              "Fax",
+              "Email",
+              "FederalTaxID",
+              "Notes"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": "=",
+                "param": {
+                  "name": "clientFolioNum",
+                  "type": "int",
+                  "arg": "clientFolioNum"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 100
+          }
+        },
+        {
+          "select": {
+            "table": "APClassCode",
+            "columns": [
+              "ARClassCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [
+              "ARClassCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "APInvoicePayment",
+            "columns": [
+              "InvoicePaymentFlag",
+              "CreatedDate",
+              "Balance",
+              "GLBalance"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": "=",
+                "param": {
+                  "name": "clientFolioNum",
+                  "type": "int",
+                  "arg": "clientFolioNum"
+                }
+              }
+            ],
+            "order_by": [
+              "InvoicePaymentFlag"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "ClientContacts",
+            "columns": [
+              "ContactName",
+              "CntPosition",
+              "Mobile",
+              "Tel",
+              "EMail",
+              "Notes"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": "=",
+                "param": {
+                  "name": "clientFolioNum",
+                  "type": "int",
+                  "arg": "clientFolioNum"
+                }
+              }
+            ],
+            "order_by": [
+              "ContactName"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.apAccounts",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ARExternalNum",
+              "ClientName",
+              "Attention",
+              "APClassCode",
+              "Country",
+              "VATCode",
+              "LastStatementDate",
+              "APBalance",
+              "APGLBalance",
+              "Deleted",
+              "Tel1",
+              "Fax",
+              "Address1",
+              "IsAR",
+              "isAP",
+              "IsTA",
+              "IsCompany"
+            ],
+            "where": [],
+            "order_by": [
+              "ClientFolioNum"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
     {
       "name": "bo.arap.apAgeing",
       "contract_ver": 1,
@@ -1715,6 +1925,177 @@
             "order_by": [
               "CreatedDate",
               "InvSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.arAccount",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ARExternalNum",
+              "ClientName",
+              "InvoiceName",
+              "Attention",
+              "ContactPerson",
+              "ARClassCode",
+              "ARAccGroup",
+              "Country",
+              "VATCode",
+              "ARBalance",
+              "ARGLBalance",
+              "CreditLimit",
+              "CreditHoldFlag",
+              "ARDueDays",
+              "LastStatementDate",
+              "ARBillingCycleCode",
+              "LastChangeTime",
+              "IsAR",
+              "isAP",
+              "Deleted",
+              "Address1",
+              "Address2",
+              "Address3",
+              "Address4",
+              "Tel1",
+              "Tel2",
+              "Fax",
+              "Email",
+              "FederalTaxID",
+              "Notes"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": "=",
+                "param": {
+                  "name": "clientFolioNum",
+                  "type": "int",
+                  "arg": "clientFolioNum"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 100
+          }
+        },
+        {
+          "select": {
+            "table": "ARClassCode",
+            "columns": [
+              "ARClassCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [
+              "ARClassCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "ARInvoicePayment",
+            "columns": [
+              "InvoicePaymentFlag",
+              "CreatedDate",
+              "Balance",
+              "GLBalance"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": "=",
+                "param": {
+                  "name": "clientFolioNum",
+                  "type": "int",
+                  "arg": "clientFolioNum"
+                }
+              }
+            ],
+            "order_by": [
+              "InvoicePaymentFlag"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "ClientContacts",
+            "columns": [
+              "ContactName",
+              "CntPosition",
+              "Mobile",
+              "Tel",
+              "EMail",
+              "Notes"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": "=",
+                "param": {
+                  "name": "clientFolioNum",
+                  "type": "int",
+                  "arg": "clientFolioNum"
+                }
+              }
+            ],
+            "order_by": [
+              "ContactName"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.arAccounts",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ARExternalNum",
+              "ClientName",
+              "InvoiceName",
+              "ARClassCode",
+              "Country",
+              "VATCode",
+              "LastStatementDate",
+              "ARBalance",
+              "ARGLBalance",
+              "Deleted",
+              "Tel1",
+              "Fax",
+              "Address1",
+              "IsAR",
+              "isAP",
+              "IsTA",
+              "IsCompany"
+            ],
+            "where": [],
+            "order_by": [
+              "ClientFolioNum"
             ],
             "max_rows": 10000
           }
@@ -8056,6 +8437,1723 @@
             "where": [],
             "order_by": [],
             "max_rows": 5000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.guestStatsBySegment",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "UserDefine1",
+            "columns": [
+              "UserDefCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [
+              "UserDefCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "FolioRoomNight",
+            "columns": [
+              "UserDefineCode1",
+              "OOO",
+              "OOI",
+              "HouseUse",
+              "Comp"
+            ],
+            "where": [
+              {
+                "column": "RoomTypeCode",
+                "op": "<>",
+                "param": {
+                  "name": "pseudoRoomType",
+                  "type": "varchar",
+                  "value": "**",
+                  "size": 10
+                }
+              },
+              {
+                "column": "hDate",
+                "op": "=",
+                "param": {
+                  "name": "date",
+                  "type": "date",
+                  "arg": "date"
+                }
+              }
+            ],
+            "order_by": [
+              "UserDefineCode1"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "NumGuest",
+                "as": "adults"
+              },
+              {
+                "fn": "sum",
+                "column": "NumChild",
+                "as": "children"
+              }
+            ],
+            "group_by": [
+              "UserDefineCode1",
+              "OOO",
+              "OOI",
+              "HouseUse",
+              "Comp"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioRoomNight",
+            "columns": [
+              "UserDefineCode1",
+              "OOO",
+              "OOI",
+              "HouseUse",
+              "Comp"
+            ],
+            "where": [
+              {
+                "column": "RoomTypeCode",
+                "op": "<>",
+                "param": {
+                  "name": "pseudoRoomType",
+                  "type": "varchar",
+                  "value": "**",
+                  "size": 10
+                }
+              },
+              {
+                "column": "hDate",
+                "op": ">=",
+                "param": {
+                  "name": "monthStart",
+                  "type": "date",
+                  "arg": "monthStart"
+                }
+              },
+              {
+                "column": "hDate",
+                "op": "<=",
+                "param": {
+                  "name": "date",
+                  "type": "date",
+                  "arg": "date"
+                }
+              }
+            ],
+            "order_by": [
+              "UserDefineCode1"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "NumGuest",
+                "as": "adults"
+              },
+              {
+                "fn": "sum",
+                "column": "NumChild",
+                "as": "children"
+              }
+            ],
+            "group_by": [
+              "UserDefineCode1",
+              "OOO",
+              "OOI",
+              "HouseUse",
+              "Comp"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioRoomNight",
+            "columns": [
+              "UserDefineCode1",
+              "OOO",
+              "OOI",
+              "HouseUse",
+              "Comp"
+            ],
+            "where": [
+              {
+                "column": "RoomTypeCode",
+                "op": "<>",
+                "param": {
+                  "name": "pseudoRoomType",
+                  "type": "varchar",
+                  "value": "**",
+                  "size": 10
+                }
+              },
+              {
+                "column": "hDate",
+                "op": ">=",
+                "param": {
+                  "name": "yearStart",
+                  "type": "date",
+                  "arg": "yearStart"
+                }
+              },
+              {
+                "column": "hDate",
+                "op": "<=",
+                "param": {
+                  "name": "date",
+                  "type": "date",
+                  "arg": "date"
+                }
+              }
+            ],
+            "order_by": [
+              "UserDefineCode1"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "NumGuest",
+                "as": "adults"
+              },
+              {
+                "fn": "sum",
+                "column": "NumChild",
+                "as": "children"
+              }
+            ],
+            "group_by": [
+              "UserDefineCode1",
+              "OOO",
+              "OOI",
+              "HouseUse",
+              "Comp"
+            ],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.production",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ClientName"
+            ],
+            "where": [],
+            "order_by": [
+              "ClientFolioNum"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "TransactionCode",
+            "columns": [
+              "TransactionCode"
+            ],
+            "where": [
+              {
+                "column": "TransactionType",
+                "op": "=",
+                "param": {
+                  "name": "roomRevenueType",
+                  "type": "varchar",
+                  "value": "1",
+                  "size": 2
+                }
+              },
+              {
+                "column": "TransactionGroup",
+                "op": "=",
+                "param": {
+                  "name": "roomRevenueGroup",
+                  "type": "int",
+                  "value": 1
+                }
+              }
+            ],
+            "order_by": [
+              "TransactionCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "TravelAgent1Code"
+            ],
+            "where": [
+              {
+                "column": "ArrivalDate",
+                "op": ">=",
+                "param": {
+                  "name": "monthStart",
+                  "type": "date",
+                  "arg": "monthStart"
+                }
+              },
+              {
+                "column": "ArrivalDate",
+                "op": "<",
+                "param": {
+                  "name": "dayAfter",
+                  "type": "date",
+                  "arg": "dayAfter"
+                }
+              }
+            ],
+            "order_by": [
+              "TravelAgent1Code"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "count",
+                "as": "folios"
+              }
+            ],
+            "group_by": [
+              "TravelAgent1Code"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "TravelAgent1Code"
+            ],
+            "where": [
+              {
+                "column": "ArrivalDate",
+                "op": ">=",
+                "param": {
+                  "name": "monthStart",
+                  "type": "date",
+                  "arg": "monthStart"
+                }
+              },
+              {
+                "column": "ArrivalDate",
+                "op": "<",
+                "param": {
+                  "name": "dayAfter",
+                  "type": "date",
+                  "arg": "dayAfter"
+                }
+              },
+              {
+                "column": "CancelNum",
+                "op": "<>",
+                "param": {
+                  "name": "notCancelled",
+                  "type": "int",
+                  "value": 0
+                }
+              }
+            ],
+            "order_by": [
+              "TravelAgent1Code"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "count",
+                "as": "folios"
+              }
+            ],
+            "group_by": [
+              "TravelAgent1Code"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "TravelAgent1Code"
+            ],
+            "where": [
+              {
+                "column": "ArrivalDate",
+                "op": ">=",
+                "param": {
+                  "name": "yearStart",
+                  "type": "date",
+                  "arg": "yearStart"
+                }
+              },
+              {
+                "column": "ArrivalDate",
+                "op": "<",
+                "param": {
+                  "name": "dayAfter",
+                  "type": "date",
+                  "arg": "dayAfter"
+                }
+              }
+            ],
+            "order_by": [
+              "TravelAgent1Code"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "count",
+                "as": "folios"
+              }
+            ],
+            "group_by": [
+              "TravelAgent1Code"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "TravelAgent1Code"
+            ],
+            "where": [
+              {
+                "column": "ArrivalDate",
+                "op": ">=",
+                "param": {
+                  "name": "yearStart",
+                  "type": "date",
+                  "arg": "yearStart"
+                }
+              },
+              {
+                "column": "ArrivalDate",
+                "op": "<",
+                "param": {
+                  "name": "dayAfter",
+                  "type": "date",
+                  "arg": "dayAfter"
+                }
+              },
+              {
+                "column": "CancelNum",
+                "op": "<>",
+                "param": {
+                  "name": "notCancelled",
+                  "type": "int",
+                  "value": 0
+                }
+              }
+            ],
+            "order_by": [
+              "TravelAgent1Code"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "count",
+                "as": "folios"
+              }
+            ],
+            "group_by": [
+              "TravelAgent1Code"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioRoomNight",
+            "columns": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "where": [
+              {
+                "column": "hDate",
+                "op": ">=",
+                "param": {
+                  "name": "m01Start",
+                  "type": "date",
+                  "arg": "m01Start"
+                }
+              },
+              {
+                "column": "hDate",
+                "op": "<=",
+                "param": {
+                  "name": "m01End",
+                  "type": "date",
+                  "arg": "m01End"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "NumRoom",
+                "as": "rooms"
+              }
+            ],
+            "group_by": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioRoomNight",
+            "columns": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "where": [
+              {
+                "column": "hDate",
+                "op": ">=",
+                "param": {
+                  "name": "m02Start",
+                  "type": "date",
+                  "arg": "m02Start"
+                }
+              },
+              {
+                "column": "hDate",
+                "op": "<=",
+                "param": {
+                  "name": "m02End",
+                  "type": "date",
+                  "arg": "m02End"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "NumRoom",
+                "as": "rooms"
+              }
+            ],
+            "group_by": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioRoomNight",
+            "columns": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "where": [
+              {
+                "column": "hDate",
+                "op": ">=",
+                "param": {
+                  "name": "m03Start",
+                  "type": "date",
+                  "arg": "m03Start"
+                }
+              },
+              {
+                "column": "hDate",
+                "op": "<=",
+                "param": {
+                  "name": "m03End",
+                  "type": "date",
+                  "arg": "m03End"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "NumRoom",
+                "as": "rooms"
+              }
+            ],
+            "group_by": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioRoomNight",
+            "columns": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "where": [
+              {
+                "column": "hDate",
+                "op": ">=",
+                "param": {
+                  "name": "m04Start",
+                  "type": "date",
+                  "arg": "m04Start"
+                }
+              },
+              {
+                "column": "hDate",
+                "op": "<=",
+                "param": {
+                  "name": "m04End",
+                  "type": "date",
+                  "arg": "m04End"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "NumRoom",
+                "as": "rooms"
+              }
+            ],
+            "group_by": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioRoomNight",
+            "columns": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "where": [
+              {
+                "column": "hDate",
+                "op": ">=",
+                "param": {
+                  "name": "m05Start",
+                  "type": "date",
+                  "arg": "m05Start"
+                }
+              },
+              {
+                "column": "hDate",
+                "op": "<=",
+                "param": {
+                  "name": "m05End",
+                  "type": "date",
+                  "arg": "m05End"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "NumRoom",
+                "as": "rooms"
+              }
+            ],
+            "group_by": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioRoomNight",
+            "columns": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "where": [
+              {
+                "column": "hDate",
+                "op": ">=",
+                "param": {
+                  "name": "m06Start",
+                  "type": "date",
+                  "arg": "m06Start"
+                }
+              },
+              {
+                "column": "hDate",
+                "op": "<=",
+                "param": {
+                  "name": "m06End",
+                  "type": "date",
+                  "arg": "m06End"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "NumRoom",
+                "as": "rooms"
+              }
+            ],
+            "group_by": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioRoomNight",
+            "columns": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "where": [
+              {
+                "column": "hDate",
+                "op": ">=",
+                "param": {
+                  "name": "m07Start",
+                  "type": "date",
+                  "arg": "m07Start"
+                }
+              },
+              {
+                "column": "hDate",
+                "op": "<=",
+                "param": {
+                  "name": "m07End",
+                  "type": "date",
+                  "arg": "m07End"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "NumRoom",
+                "as": "rooms"
+              }
+            ],
+            "group_by": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioRoomNight",
+            "columns": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "where": [
+              {
+                "column": "hDate",
+                "op": ">=",
+                "param": {
+                  "name": "m08Start",
+                  "type": "date",
+                  "arg": "m08Start"
+                }
+              },
+              {
+                "column": "hDate",
+                "op": "<=",
+                "param": {
+                  "name": "m08End",
+                  "type": "date",
+                  "arg": "m08End"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "NumRoom",
+                "as": "rooms"
+              }
+            ],
+            "group_by": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioRoomNight",
+            "columns": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "where": [
+              {
+                "column": "hDate",
+                "op": ">=",
+                "param": {
+                  "name": "m09Start",
+                  "type": "date",
+                  "arg": "m09Start"
+                }
+              },
+              {
+                "column": "hDate",
+                "op": "<=",
+                "param": {
+                  "name": "m09End",
+                  "type": "date",
+                  "arg": "m09End"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "NumRoom",
+                "as": "rooms"
+              }
+            ],
+            "group_by": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioRoomNight",
+            "columns": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "where": [
+              {
+                "column": "hDate",
+                "op": ">=",
+                "param": {
+                  "name": "m10Start",
+                  "type": "date",
+                  "arg": "m10Start"
+                }
+              },
+              {
+                "column": "hDate",
+                "op": "<=",
+                "param": {
+                  "name": "m10End",
+                  "type": "date",
+                  "arg": "m10End"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "NumRoom",
+                "as": "rooms"
+              }
+            ],
+            "group_by": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioRoomNight",
+            "columns": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "where": [
+              {
+                "column": "hDate",
+                "op": ">=",
+                "param": {
+                  "name": "m11Start",
+                  "type": "date",
+                  "arg": "m11Start"
+                }
+              },
+              {
+                "column": "hDate",
+                "op": "<=",
+                "param": {
+                  "name": "m11End",
+                  "type": "date",
+                  "arg": "m11End"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "NumRoom",
+                "as": "rooms"
+              }
+            ],
+            "group_by": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioRoomNight",
+            "columns": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "where": [
+              {
+                "column": "hDate",
+                "op": ">=",
+                "param": {
+                  "name": "m12Start",
+                  "type": "date",
+                  "arg": "m12Start"
+                }
+              },
+              {
+                "column": "hDate",
+                "op": "<=",
+                "param": {
+                  "name": "m12End",
+                  "type": "date",
+                  "arg": "m12End"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "NumRoom",
+                "as": "rooms"
+              }
+            ],
+            "group_by": [
+              "FolioNum",
+              "TACode",
+              "OOO",
+              "OOI",
+              "HouseUse"
+            ],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.productionRevenue",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "OriginFolioNumber"
+            ],
+            "where": [
+              {
+                "column": "TransactionCode",
+                "op": "=",
+                "param": {
+                  "name": "code",
+                  "type": "varchar",
+                  "arg": "code",
+                  "size": 5
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "m01Start",
+                  "type": "date",
+                  "arg": "m01Start"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<=",
+                "param": {
+                  "name": "m01End",
+                  "type": "date",
+                  "arg": "m01End"
+                }
+              }
+            ],
+            "order_by": [
+              "OriginFolioNumber"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "SubAmount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "OriginFolioNumber"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "OriginFolioNumber"
+            ],
+            "where": [
+              {
+                "column": "TransactionCode",
+                "op": "=",
+                "param": {
+                  "name": "code",
+                  "type": "varchar",
+                  "arg": "code",
+                  "size": 5
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "m02Start",
+                  "type": "date",
+                  "arg": "m02Start"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<=",
+                "param": {
+                  "name": "m02End",
+                  "type": "date",
+                  "arg": "m02End"
+                }
+              }
+            ],
+            "order_by": [
+              "OriginFolioNumber"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "SubAmount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "OriginFolioNumber"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "OriginFolioNumber"
+            ],
+            "where": [
+              {
+                "column": "TransactionCode",
+                "op": "=",
+                "param": {
+                  "name": "code",
+                  "type": "varchar",
+                  "arg": "code",
+                  "size": 5
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "m03Start",
+                  "type": "date",
+                  "arg": "m03Start"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<=",
+                "param": {
+                  "name": "m03End",
+                  "type": "date",
+                  "arg": "m03End"
+                }
+              }
+            ],
+            "order_by": [
+              "OriginFolioNumber"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "SubAmount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "OriginFolioNumber"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "OriginFolioNumber"
+            ],
+            "where": [
+              {
+                "column": "TransactionCode",
+                "op": "=",
+                "param": {
+                  "name": "code",
+                  "type": "varchar",
+                  "arg": "code",
+                  "size": 5
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "m04Start",
+                  "type": "date",
+                  "arg": "m04Start"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<=",
+                "param": {
+                  "name": "m04End",
+                  "type": "date",
+                  "arg": "m04End"
+                }
+              }
+            ],
+            "order_by": [
+              "OriginFolioNumber"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "SubAmount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "OriginFolioNumber"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "OriginFolioNumber"
+            ],
+            "where": [
+              {
+                "column": "TransactionCode",
+                "op": "=",
+                "param": {
+                  "name": "code",
+                  "type": "varchar",
+                  "arg": "code",
+                  "size": 5
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "m05Start",
+                  "type": "date",
+                  "arg": "m05Start"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<=",
+                "param": {
+                  "name": "m05End",
+                  "type": "date",
+                  "arg": "m05End"
+                }
+              }
+            ],
+            "order_by": [
+              "OriginFolioNumber"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "SubAmount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "OriginFolioNumber"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "OriginFolioNumber"
+            ],
+            "where": [
+              {
+                "column": "TransactionCode",
+                "op": "=",
+                "param": {
+                  "name": "code",
+                  "type": "varchar",
+                  "arg": "code",
+                  "size": 5
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "m06Start",
+                  "type": "date",
+                  "arg": "m06Start"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<=",
+                "param": {
+                  "name": "m06End",
+                  "type": "date",
+                  "arg": "m06End"
+                }
+              }
+            ],
+            "order_by": [
+              "OriginFolioNumber"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "SubAmount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "OriginFolioNumber"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "OriginFolioNumber"
+            ],
+            "where": [
+              {
+                "column": "TransactionCode",
+                "op": "=",
+                "param": {
+                  "name": "code",
+                  "type": "varchar",
+                  "arg": "code",
+                  "size": 5
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "m07Start",
+                  "type": "date",
+                  "arg": "m07Start"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<=",
+                "param": {
+                  "name": "m07End",
+                  "type": "date",
+                  "arg": "m07End"
+                }
+              }
+            ],
+            "order_by": [
+              "OriginFolioNumber"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "SubAmount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "OriginFolioNumber"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "OriginFolioNumber"
+            ],
+            "where": [
+              {
+                "column": "TransactionCode",
+                "op": "=",
+                "param": {
+                  "name": "code",
+                  "type": "varchar",
+                  "arg": "code",
+                  "size": 5
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "m08Start",
+                  "type": "date",
+                  "arg": "m08Start"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<=",
+                "param": {
+                  "name": "m08End",
+                  "type": "date",
+                  "arg": "m08End"
+                }
+              }
+            ],
+            "order_by": [
+              "OriginFolioNumber"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "SubAmount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "OriginFolioNumber"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "OriginFolioNumber"
+            ],
+            "where": [
+              {
+                "column": "TransactionCode",
+                "op": "=",
+                "param": {
+                  "name": "code",
+                  "type": "varchar",
+                  "arg": "code",
+                  "size": 5
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "m09Start",
+                  "type": "date",
+                  "arg": "m09Start"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<=",
+                "param": {
+                  "name": "m09End",
+                  "type": "date",
+                  "arg": "m09End"
+                }
+              }
+            ],
+            "order_by": [
+              "OriginFolioNumber"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "SubAmount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "OriginFolioNumber"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "OriginFolioNumber"
+            ],
+            "where": [
+              {
+                "column": "TransactionCode",
+                "op": "=",
+                "param": {
+                  "name": "code",
+                  "type": "varchar",
+                  "arg": "code",
+                  "size": 5
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "m10Start",
+                  "type": "date",
+                  "arg": "m10Start"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<=",
+                "param": {
+                  "name": "m10End",
+                  "type": "date",
+                  "arg": "m10End"
+                }
+              }
+            ],
+            "order_by": [
+              "OriginFolioNumber"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "SubAmount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "OriginFolioNumber"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "OriginFolioNumber"
+            ],
+            "where": [
+              {
+                "column": "TransactionCode",
+                "op": "=",
+                "param": {
+                  "name": "code",
+                  "type": "varchar",
+                  "arg": "code",
+                  "size": 5
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "m11Start",
+                  "type": "date",
+                  "arg": "m11Start"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<=",
+                "param": {
+                  "name": "m11End",
+                  "type": "date",
+                  "arg": "m11End"
+                }
+              }
+            ],
+            "order_by": [
+              "OriginFolioNumber"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "SubAmount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "OriginFolioNumber"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "OriginFolioNumber"
+            ],
+            "where": [
+              {
+                "column": "TransactionCode",
+                "op": "=",
+                "param": {
+                  "name": "code",
+                  "type": "varchar",
+                  "arg": "code",
+                  "size": 5
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "m12Start",
+                  "type": "date",
+                  "arg": "m12Start"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<=",
+                "param": {
+                  "name": "m12End",
+                  "type": "date",
+                  "arg": "m12End"
+                }
+              }
+            ],
+            "order_by": [
+              "OriginFolioNumber"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "SubAmount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "OriginFolioNumber"
+            ],
+            "date_bucket": []
           }
         }
       ]

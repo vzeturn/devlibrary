@@ -519,8 +519,12 @@ mod tests {
         assert_eq!(
             m.implemented_ops(),
             [
+                "bo.arap.apAccount@1",
+                "bo.arap.apAccounts@1",
                 "bo.arap.apAgeing@1",
                 "bo.arap.apStatement@1",
+                "bo.arap.arAccount@1",
+                "bo.arap.arAccounts@1",
                 "bo.arap.arAgeing@1",
                 "bo.arap.arStatement@1",
                 "bo.auth.clerk@1",
@@ -610,6 +614,9 @@ mod tests {
                 "fo.masterdata.wings@1",
                 "fo.pos.post@1",
                 "fo.ratecodes.list@1",
+                "fo.report.guestStatsBySegment@1",
+                "fo.report.production@1",
+                "fo.report.productionRevenue@1",
                 "fo.report.roomTypeOccupancy@1",
                 "fo.reservation.list@1",
                 "fo.reservation.listFigures@1",
