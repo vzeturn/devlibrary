@@ -3,6 +3,7 @@
 //! the only intended differences are listed in the crate report.
 
 mod build;
+mod cancel;
 mod diff;
 mod history;
 #[cfg(test)]
@@ -198,59 +199,6 @@ impl Reconciler {
                 quote(other)
             ))),
         }
-    }
-
-    fn apply_cancel(&self, job: &Job) -> Result<PmsResult> {
-        let folios = self.find_existing_folios(job)?;
-        let synced_at = self.now_utc_rfc3339();
-        if folios.is_empty() {
-            log::info(
-                "cancel: không có folio để hủy",
-                &[("bookingId", V::S(&job.booking_id))],
-            );
-            return Ok(PmsResult {
-                action: "cancel".into(),
-                completed: true,
-                folios: Vec::new(),
-                synced_at,
-                ..PmsResult::default()
-            });
-        }
-        if self.has_conflicting_folios(&folios, self.op_cancel())? {
-            return Ok(PmsResult {
-                action: "cancel".into(),
-                completed: false,
-                needs_manual: true,
-                reason: format!(
-                    "booking {}: folio đang xung đột (đã nhận phòng/đổi trạng thái), không hủy tự động",
-                    job.booking_id
-                ),
-                folios: folios_to_pms(&folios),
-                synced_at,
-                ..PmsResult::default()
-            });
-        }
-        let mut snapshot = folios.clone();
-        self.cancel_folios_logged(job, &folios, "HL cancel")?;
-        for f in &mut snapshot {
-            if f.cancel_num == 0.0 {
-                f.cancel_num = f.folio_num;
-            }
-        }
-        log::info(
-            "đã hủy folio",
-            &[
-                ("bookingId", V::S(&job.booking_id)),
-                ("count", V::I(snapshot.len() as i64)),
-            ],
-        );
-        Ok(PmsResult {
-            action: "cancel".into(),
-            completed: true,
-            folios: folios_to_pms(&snapshot),
-            synced_at,
-            ..PmsResult::default()
-        })
     }
 
     fn apply_save(&self, job: &Job) -> Result<PmsResult> {

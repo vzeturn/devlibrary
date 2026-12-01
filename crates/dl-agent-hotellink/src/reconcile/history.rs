@@ -81,7 +81,7 @@ impl Reconciler {
     }
 
     /// One `FolioLog` row on a folio in any state (cancelled included).
-    fn log_folio_any(&self, folio_num: f64, field: &str, old: &str, new: &str) {
+    pub(super) fn log_folio_any(&self, folio_num: f64, field: &str, old: &str, new: &str) {
         if let Err(e) = self.repo.append_folio_log_any(folio_num, field, old, new) {
             history_gap(folio_num, field, e.message());
         }
