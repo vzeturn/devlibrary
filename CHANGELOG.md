@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- dl-agent-pms: embed the RT-1711 slice 5 ops manifest (248 ops): 10 `fo.lookup.*` setup-list selects, `fo.lookup.functions`, `fo.folioLogDef.*` and `pos.checkVersion.get`; 7 new readable tables (RT-1711).
 - dl-agent-pda-sync: advertise `fo.ar_search` and `fo.guest_picture` in the heartbeat `commands`, completing the 12 PDAOrder store verbs (RT-1751).
 
 - dl-agent-pms: embed the ops manifest with 17 select-only lookup ops (TA classes, concierge categories, confirmation templates, room budget, hotel information, denied-business reasons, printer parameters, forex rates, extra beds, clerk permissions, folio log definitions, maintenance job definitions and staff, public areas, hotel daily notes, workstation parameters) (RT-1711).
