@@ -568,6 +568,35 @@
       ]
     },
     {
+      "name": "HSKPClerk",
+      "columns": [
+        "ClerkGroup",
+        "ClerkName",
+        "HSKPClerkID",
+        "InActive"
+      ]
+    },
+    {
+      "name": "HSKPRoomDuty",
+      "columns": [
+        "AssignTime",
+        "hDate",
+        "hShift",
+        "HSKPClerkID",
+        "Notes",
+        "RoomCode"
+      ]
+    },
+    {
+      "name": "HSKPRoomDutyShift",
+      "columns": [
+        "CurShift",
+        "Notes",
+        "ShiftCode",
+        "ShiftName"
+      ]
+    },
+    {
       "name": "IClassDef",
       "columns": [
         "AllowMinus",
@@ -1073,6 +1102,22 @@
         "HotelID",
         "IsDisabled",
         "RoomExposureCode"
+      ]
+    },
+    {
+      "name": "RoomOOS",
+      "columns": [
+        "ClearBy",
+        "ClearTime",
+        "ENGNotes",
+        "FromDate",
+        "HSKPNotes",
+        "isCleared",
+        "nSeq",
+        "RoomCode",
+        "SetBy",
+        "SetTime",
+        "ToDate"
       ]
     },
     {
@@ -7525,6 +7570,88 @@
       ]
     },
     {
+      "name": "fo.housekeeping.duty",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "HSKPRoomDuty",
+            "columns": [
+              "RoomCode",
+              "HSKPClerkID",
+              "Notes",
+              "AssignTime"
+            ],
+            "where": [
+              {
+                "column": "hDate",
+                "op": "=",
+                "param": {
+                  "name": "date",
+                  "type": "date",
+                  "arg": "date"
+                }
+              },
+              {
+                "column": "hShift",
+                "op": "=",
+                "param": {
+                  "name": "shift",
+                  "type": "varchar",
+                  "arg": "shift",
+                  "size": 20
+                }
+              }
+            ],
+            "order_by": [
+              "RoomCode",
+              "AssignTime"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.housekeeping.oos",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "RoomOOS",
+            "columns": [
+              "nSeq",
+              "RoomCode",
+              "SetBy",
+              "SetTime",
+              "HSKPNotes",
+              "FromDate",
+              "ToDate",
+              "isCleared",
+              "ClearBy",
+              "ClearTime",
+              "ENGNotes"
+            ],
+            "where": [],
+            "order_by": [
+              "nSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.housekeeping.rooms",
       "contract_ver": 1,
       "kind": "read",
@@ -7562,6 +7689,49 @@
             ],
             "order_by": [
               "RoomCode"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.housekeeping.staff",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "HSKPClerk",
+            "columns": [
+              "HSKPClerkID",
+              "ClerkName",
+              "ClerkGroup",
+              "InActive"
+            ],
+            "where": [],
+            "order_by": [
+              "HSKPClerkID"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "HSKPRoomDutyShift",
+            "columns": [
+              "ShiftCode",
+              "ShiftName",
+              "Notes",
+              "CurShift"
+            ],
+            "where": [],
+            "order_by": [
+              "ShiftCode"
             ],
             "max_rows": 10000
           }
