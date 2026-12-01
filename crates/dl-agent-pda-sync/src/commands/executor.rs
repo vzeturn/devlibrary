@@ -156,6 +156,9 @@ const ADVERTISED_READS: &[&str] = &[
     site_command_types::FO_MEAL_PACKAGE,
     // RT-1738 S121: the group search tells an agent without the group read from a failure.
     site_command_types::FO_MEAL_GROUPS,
+    // RT-1751: the A/R lookup and the guest picture, so the cloud queues them only for an agent that answers.
+    site_command_types::FO_AR_SEARCH,
+    site_command_types::FO_GUEST_PICTURE,
 ];
 
 /// The `txn.*` posting verbs advertised next to the order verbs: the cloud queues them only for
