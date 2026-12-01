@@ -33,10 +33,12 @@
         "ACancelNum",
         "AdtStatus",
         "ArrivalTime",
+        "CompanyName",
         "ConfirmNum",
         "DepartureTime",
         "FirstName",
         "FolioNum",
+        "FolioSubNum",
         "Gender",
         "LastName",
         "SequenceNum"
@@ -599,27 +601,36 @@
         "AllotmentContract",
         "AllotmentTA",
         "ArrivalDate",
+        "Booker",
         "BookStatus",
+        "BuildingCode",
         "CancelNum",
         "CancelTime",
         "CheckInTime",
         "CheckOutTime",
         "CompanyName",
         "CompFlag",
+        "ConfirmNum",
         "DelayCheckOutFlag",
         "DepartureDate",
         "FirstName",
+        "FolioBalance",
+        "FolioCurrencyCode",
         "FolioNum",
         "FolioStatus",
         "FolioSubNum",
         "GroupCode",
         "HouseUseFlag",
         "LastName",
+        "MailM",
         "MarketSegmentCode",
+        "MemberID",
         "NoShowFlag",
         "NumAdult",
         "NumChild",
+        "NumRoom",
         "OriginCode",
+        "PackageCode",
         "ProfileNumber",
         "RateAmount",
         "RateOverideFlag",
@@ -627,11 +638,20 @@
         "ReservGuaranty",
         "RoomCode",
         "RoomRateCode",
+        "RoomTypeBooked",
         "RoomTypeCode",
         "ShareNum",
         "SubGroupCode",
+        "TelNumM",
+        "TitleCodeM",
+        "TraceDate",
         "TravelAgent1Code",
+        "TravelAgent2Code",
         "UnexpectedDepartureFlag",
+        "UserInfo1",
+        "UserInfo2",
+        "UserInfo3",
+        "UserInfo4",
         "WalkInFlag"
       ]
     },
@@ -665,12 +685,14 @@
     {
       "name": "FolioTransaction",
       "columns": [
+        "Comment",
         "FolioBalanceCode",
         "FolioNum",
         "HotelID",
         "OriginFolioNumber",
         "OriginRoom",
         "PostingClerkID",
+        "RefNumber",
         "ServiceCharge",
         "STaxAmount",
         "SubAmount",
@@ -680,7 +702,8 @@
         "TransactionDate",
         "TransactionID",
         "TransactionSubCode",
-        "VoidTransactionFlag"
+        "VoidTransactionFlag",
+        "XRef"
       ]
     },
     {
@@ -1537,6 +1560,7 @@
     {
       "name": "Profile",
       "columns": [
+        "NationalCode",
         "ProfileNumber",
         "VIPLevelCode"
       ]
@@ -7931,6 +7955,42 @@
       ]
     },
     {
+      "name": "fo.client.picks",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ClientName",
+              "IsTA",
+              "IsAR",
+              "IsCompany"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": ">",
+                "param": {
+                  "name": "noneClient",
+                  "type": "int",
+                  "value": 1
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.dashboard.currentStatus",
       "contract_ver": 1,
       "kind": "read",
@@ -9052,6 +9112,330 @@
       ]
     },
     {
+      "name": "fo.deposit.byFolio",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "TransactionID",
+              "TransactionDate",
+              "FolioNum",
+              "TransactionCode",
+              "TransactionAmount",
+              "RefNumber",
+              "XRef",
+              "Comment",
+              "VoidTransactionFlag",
+              "PostingClerkID"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": "=",
+                "param": {
+                  "name": "folioNum",
+                  "type": "varchar",
+                  "size": 10,
+                  "arg": "folioNum"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.deposit.codes",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "TransactionCode",
+            "columns": [
+              "TransactionCode",
+              "TransactionSubCode",
+              "HaveSubCode",
+              "ValidReservation"
+            ],
+            "where": [
+              {
+                "column": "TransactionGroup",
+                "op": "=",
+                "param": {
+                  "name": "payment",
+                  "type": "int",
+                  "value": 2
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.deposit.folios",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "FolioSubNum",
+              "LastName",
+              "FirstName",
+              "RoomCode",
+              "ConfirmNum",
+              "GroupCode"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": "=",
+                "param": {
+                  "name": "folioNum",
+                  "type": "bigint",
+                  "arg": "folioNum"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.deposit.transactions",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "TransactionID",
+              "TransactionDate",
+              "FolioNum",
+              "TransactionCode",
+              "TransactionAmount",
+              "RefNumber",
+              "XRef",
+              "Comment",
+              "VoidTransactionFlag",
+              "PostingClerkID"
+            ],
+            "where": [
+              {
+                "column": "TransactionCode",
+                "op": "=",
+                "param": {
+                  "name": "code",
+                  "type": "varchar",
+                  "size": 10,
+                  "arg": "code"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<",
+                "param": {
+                  "name": "beforeDate",
+                  "type": "date",
+                  "arg": "beforeDate"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.discrepancy.blockFolios",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "FolioStatus",
+              "RoomCode",
+              "CancelNum"
+            ],
+            "where": [
+              {
+                "column": "FolioStatus",
+                "op": ">=",
+                "param": {
+                  "name": "blockFrom",
+                  "type": "int",
+                  "value": 4
+                }
+              },
+              {
+                "column": "FolioStatus",
+                "op": "<=",
+                "param": {
+                  "name": "blockTo",
+                  "type": "int",
+                  "value": 5
+                }
+              },
+              {
+                "column": "ArrivalDate",
+                "op": "<=",
+                "param": {
+                  "name": "arrivalBy",
+                  "type": "date",
+                  "arg": "arrivalBy"
+                }
+              },
+              {
+                "column": "DepartureDate",
+                "op": ">=",
+                "param": {
+                  "name": "departFrom",
+                  "type": "date",
+                  "arg": "departFrom"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.discrepancy.occupiedFolios",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "FolioStatus",
+              "RoomCode",
+              "CancelNum"
+            ],
+            "where": [
+              {
+                "column": "FolioStatus",
+                "op": "=",
+                "param": {
+                  "name": "inHouse",
+                  "type": "int",
+                  "value": 2
+                }
+              },
+              {
+                "column": "ArrivalDate",
+                "op": "<=",
+                "param": {
+                  "name": "arrivalBy",
+                  "type": "date",
+                  "arg": "arrivalBy"
+                }
+              },
+              {
+                "column": "DepartureDate",
+                "op": ">=",
+                "param": {
+                  "name": "departFrom",
+                  "type": "date",
+                  "arg": "departFrom"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.discrepancy.rooms",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Room",
+            "columns": [
+              "RoomCode",
+              "HSKPOccupied"
+            ],
+            "where": [
+              {
+                "column": "RoomTypeCode",
+                "op": "<>",
+                "param": {
+                  "name": "pseudo",
+                  "type": "varchar",
+                  "size": 10,
+                  "value": "**"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.folio.windowLines",
       "contract_ver": 1,
       "kind": "read",
@@ -9471,6 +9855,235 @@
             "order_by": [
               "ShiftCode"
             ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.inhouse.folioRows",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "FolioSubNum",
+              "NumRoom",
+              "RoomCode",
+              "ShareNum",
+              "NumAdult",
+              "NumChild",
+              "BuildingCode",
+              "RoomTypeCode"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": "=",
+                "param": {
+                  "name": "folioNum",
+                  "type": "bigint",
+                  "arg": "folioNum"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.inhouse.foliosArriving",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "FolioSubNum",
+              "NumRoom",
+              "RoomCode",
+              "ShareNum",
+              "NumAdult",
+              "NumChild",
+              "BuildingCode",
+              "RoomTypeCode"
+            ],
+            "where": [
+              {
+                "column": "ArrivalDate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "ArrivalDate",
+                "op": "<",
+                "param": {
+                  "name": "toDate",
+                  "type": "date",
+                  "arg": "toDate"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.inhouse.foliosInHouse",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "FolioSubNum",
+              "NumRoom",
+              "RoomCode",
+              "ShareNum",
+              "NumAdult",
+              "NumChild",
+              "BuildingCode",
+              "RoomTypeCode"
+            ],
+            "where": [
+              {
+                "column": "FolioStatus",
+                "op": "=",
+                "param": {
+                  "name": "inHouse",
+                  "type": "int",
+                  "value": 2
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.inhouse.guestsArriving",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "AdditionalName",
+            "columns": [
+              "FolioNum",
+              "FolioSubNum",
+              "SequenceNum",
+              "AdtStatus",
+              "ACancelNum",
+              "LastName",
+              "FirstName",
+              "CompanyName",
+              "ArrivalTime",
+              "DepartureTime"
+            ],
+            "where": [
+              {
+                "column": "AdtStatus",
+                "op": "=",
+                "param": {
+                  "name": "reserved",
+                  "type": "int",
+                  "value": 1
+                }
+              },
+              {
+                "column": "ArrivalTime",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "ArrivalTime",
+                "op": "<",
+                "param": {
+                  "name": "toDate",
+                  "type": "date",
+                  "arg": "toDate"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.inhouse.guestsInHouse",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "AdditionalName",
+            "columns": [
+              "FolioNum",
+              "FolioSubNum",
+              "SequenceNum",
+              "AdtStatus",
+              "ACancelNum",
+              "LastName",
+              "FirstName",
+              "CompanyName",
+              "ArrivalTime",
+              "DepartureTime"
+            ],
+            "where": [
+              {
+                "column": "AdtStatus",
+                "op": "=",
+                "param": {
+                  "name": "inHouse",
+                  "type": "int",
+                  "value": 2
+                }
+              }
+            ],
+            "order_by": [],
             "max_rows": 10000
           }
         }
@@ -14015,6 +14628,520 @@
       ]
     },
     {
+      "name": "fo.search.folioByConfirm",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "ConfirmNum",
+              "FolioStatus",
+              "FirstName",
+              "LastName",
+              "TitleCodeM",
+              "ArrivalDate",
+              "DepartureDate",
+              "RoomCode",
+              "RoomTypeCode",
+              "NumAdult",
+              "NumChild",
+              "RateAmount",
+              "FolioCurrencyCode",
+              "GroupCode",
+              "CancelNum",
+              "CompanyName",
+              "TelNumM",
+              "MailM",
+              "BookStatus",
+              "NoShowFlag",
+              "MemberID",
+              "ProfileNumber",
+              "TravelAgent1Code",
+              "TravelAgent2Code",
+              "FolioBalance",
+              "Booker",
+              "UserInfo1",
+              "UserInfo2",
+              "UserInfo3",
+              "UserInfo4",
+              "RoomTypeBooked",
+              "MarketSegmentCode",
+              "RoomRateCode",
+              "PackageCode",
+              "OriginCode",
+              "TraceDate"
+            ],
+            "where": [
+              {
+                "column": "ConfirmNum",
+                "op": "=",
+                "param": {
+                  "name": "confirmNum",
+                  "type": "bigint",
+                  "arg": "confirmNum"
+                }
+              },
+              {
+                "column": "FolioSubNum",
+                "op": "=",
+                "param": {
+                  "name": "mainFolio",
+                  "type": "int",
+                  "value": 0
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.search.folioByNum",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "ConfirmNum",
+              "FolioStatus",
+              "FirstName",
+              "LastName",
+              "TitleCodeM",
+              "ArrivalDate",
+              "DepartureDate",
+              "RoomCode",
+              "RoomTypeCode",
+              "NumAdult",
+              "NumChild",
+              "RateAmount",
+              "FolioCurrencyCode",
+              "GroupCode",
+              "CancelNum",
+              "CompanyName",
+              "TelNumM",
+              "MailM",
+              "BookStatus",
+              "NoShowFlag",
+              "MemberID",
+              "ProfileNumber",
+              "TravelAgent1Code",
+              "TravelAgent2Code",
+              "FolioBalance",
+              "Booker",
+              "UserInfo1",
+              "UserInfo2",
+              "UserInfo3",
+              "UserInfo4",
+              "RoomTypeBooked",
+              "MarketSegmentCode",
+              "RoomRateCode",
+              "PackageCode",
+              "OriginCode",
+              "TraceDate"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": "=",
+                "param": {
+                  "name": "folioNum",
+                  "type": "bigint",
+                  "arg": "folioNum"
+                }
+              },
+              {
+                "column": "FolioSubNum",
+                "op": "=",
+                "param": {
+                  "name": "mainFolio",
+                  "type": "int",
+                  "value": 0
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.search.foliosByArrival",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "ConfirmNum",
+              "FolioStatus",
+              "FirstName",
+              "LastName",
+              "TitleCodeM",
+              "ArrivalDate",
+              "DepartureDate",
+              "RoomCode",
+              "RoomTypeCode",
+              "NumAdult",
+              "NumChild",
+              "RateAmount",
+              "FolioCurrencyCode",
+              "GroupCode",
+              "CancelNum",
+              "CompanyName",
+              "TelNumM",
+              "MailM",
+              "BookStatus",
+              "NoShowFlag",
+              "MemberID",
+              "ProfileNumber",
+              "TravelAgent1Code",
+              "TravelAgent2Code",
+              "FolioBalance",
+              "Booker",
+              "UserInfo1",
+              "UserInfo2",
+              "UserInfo3",
+              "UserInfo4",
+              "RoomTypeBooked",
+              "MarketSegmentCode",
+              "RoomRateCode",
+              "PackageCode",
+              "OriginCode",
+              "TraceDate"
+            ],
+            "where": [
+              {
+                "column": "ArrivalDate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "ArrivalDate",
+                "op": "<",
+                "param": {
+                  "name": "toDate",
+                  "type": "date",
+                  "arg": "toDate"
+                }
+              },
+              {
+                "column": "FolioSubNum",
+                "op": "=",
+                "param": {
+                  "name": "mainFolio",
+                  "type": "int",
+                  "value": 0
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.search.foliosByDeparture",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "ConfirmNum",
+              "FolioStatus",
+              "FirstName",
+              "LastName",
+              "TitleCodeM",
+              "ArrivalDate",
+              "DepartureDate",
+              "RoomCode",
+              "RoomTypeCode",
+              "NumAdult",
+              "NumChild",
+              "RateAmount",
+              "FolioCurrencyCode",
+              "GroupCode",
+              "CancelNum",
+              "CompanyName",
+              "TelNumM",
+              "MailM",
+              "BookStatus",
+              "NoShowFlag",
+              "MemberID",
+              "ProfileNumber",
+              "TravelAgent1Code",
+              "TravelAgent2Code",
+              "FolioBalance",
+              "Booker",
+              "UserInfo1",
+              "UserInfo2",
+              "UserInfo3",
+              "UserInfo4",
+              "RoomTypeBooked",
+              "MarketSegmentCode",
+              "RoomRateCode",
+              "PackageCode",
+              "OriginCode",
+              "TraceDate"
+            ],
+            "where": [
+              {
+                "column": "DepartureDate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "DepartureDate",
+                "op": "<",
+                "param": {
+                  "name": "toDate",
+                  "type": "date",
+                  "arg": "toDate"
+                }
+              },
+              {
+                "column": "FolioSubNum",
+                "op": "=",
+                "param": {
+                  "name": "mainFolio",
+                  "type": "int",
+                  "value": 0
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.search.foliosByGroup",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "ConfirmNum",
+              "FolioStatus",
+              "FirstName",
+              "LastName",
+              "TitleCodeM",
+              "ArrivalDate",
+              "DepartureDate",
+              "RoomCode",
+              "RoomTypeCode",
+              "NumAdult",
+              "NumChild",
+              "RateAmount",
+              "FolioCurrencyCode",
+              "GroupCode",
+              "CancelNum",
+              "CompanyName",
+              "TelNumM",
+              "MailM",
+              "BookStatus",
+              "NoShowFlag",
+              "MemberID",
+              "ProfileNumber",
+              "TravelAgent1Code",
+              "TravelAgent2Code",
+              "FolioBalance",
+              "Booker",
+              "UserInfo1",
+              "UserInfo2",
+              "UserInfo3",
+              "UserInfo4",
+              "RoomTypeBooked",
+              "MarketSegmentCode",
+              "RoomRateCode",
+              "PackageCode",
+              "OriginCode",
+              "TraceDate"
+            ],
+            "where": [
+              {
+                "column": "GroupCode",
+                "op": "=",
+                "param": {
+                  "name": "groupCode",
+                  "type": "varchar",
+                  "size": 20,
+                  "arg": "groupCode"
+                }
+              },
+              {
+                "column": "FolioSubNum",
+                "op": "=",
+                "param": {
+                  "name": "mainFolio",
+                  "type": "int",
+                  "value": 0
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.search.foliosByStatus",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "ConfirmNum",
+              "FolioStatus",
+              "FirstName",
+              "LastName",
+              "TitleCodeM",
+              "ArrivalDate",
+              "DepartureDate",
+              "RoomCode",
+              "RoomTypeCode",
+              "NumAdult",
+              "NumChild",
+              "RateAmount",
+              "FolioCurrencyCode",
+              "GroupCode",
+              "CancelNum",
+              "CompanyName",
+              "TelNumM",
+              "MailM",
+              "BookStatus",
+              "NoShowFlag",
+              "MemberID",
+              "ProfileNumber",
+              "TravelAgent1Code",
+              "TravelAgent2Code",
+              "FolioBalance",
+              "Booker",
+              "UserInfo1",
+              "UserInfo2",
+              "UserInfo3",
+              "UserInfo4",
+              "RoomTypeBooked",
+              "MarketSegmentCode",
+              "RoomRateCode",
+              "PackageCode",
+              "OriginCode",
+              "TraceDate"
+            ],
+            "where": [
+              {
+                "column": "FolioStatus",
+                "op": "=",
+                "param": {
+                  "name": "status",
+                  "type": "int",
+                  "arg": "status"
+                }
+              },
+              {
+                "column": "FolioSubNum",
+                "op": "=",
+                "param": {
+                  "name": "mainFolio",
+                  "type": "int",
+                  "value": 0
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.search.profileNation",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Profile",
+            "columns": [
+              "ProfileNumber",
+              "NationalCode"
+            ],
+            "where": [
+              {
+                "column": "ProfileNumber",
+                "op": "=",
+                "param": {
+                  "name": "profileNumber",
+                  "type": "bigint",
+                  "arg": "profileNumber"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.settings.globalParam",
       "contract_ver": 1,
       "kind": "read",
@@ -14042,6 +15169,86 @@
                 }
               }
             ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.walkin.folios",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "RoomCode",
+              "CancelNum",
+              "ArrivalDate",
+              "DepartureDate"
+            ],
+            "where": [
+              {
+                "column": "FolioStatus",
+                "op": "<>",
+                "param": {
+                  "name": "checkedOut",
+                  "type": "int",
+                  "value": 3
+                }
+              },
+              {
+                "column": "ArrivalDate",
+                "op": "<",
+                "param": {
+                  "name": "arrivalBefore",
+                  "type": "date",
+                  "arg": "arrivalBefore"
+                }
+              },
+              {
+                "column": "DepartureDate",
+                "op": ">=",
+                "param": {
+                  "name": "departFrom",
+                  "type": "date",
+                  "arg": "departFrom"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.walkin.rooms",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Room",
+            "columns": [
+              "RoomCode",
+              "Floor",
+              "RoomTypeCode",
+              "HSKPClean",
+              "Inspected"
+            ],
+            "where": [],
             "order_by": [],
             "max_rows": 10000
           }

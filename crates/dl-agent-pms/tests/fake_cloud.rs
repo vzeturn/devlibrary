@@ -281,6 +281,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "fo.availability.summary@1",
             "fo.clerk.login@1",
             "fo.clerk.rights.get@1",
+            "fo.client.picks@1",
             "fo.dashboard.currentStatus@1",
             "fo.dashboard.forecast@1",
             "fo.dashboard.houseMix@1",
@@ -290,6 +291,13 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "fo.dashboard.today@1",
             "fo.departures.expected@1",
             "fo.departures.onDate@1",
+            "fo.deposit.byFolio@1",
+            "fo.deposit.codes@1",
+            "fo.deposit.folios@1",
+            "fo.deposit.transactions@1",
+            "fo.discrepancy.blockFolios@1",
+            "fo.discrepancy.occupiedFolios@1",
+            "fo.discrepancy.rooms@1",
             "fo.folio.windowLines@1",
             "fo.groups.online@1",
             "fo.hkmsg.received@1",
@@ -300,6 +308,11 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "fo.housekeeping.oos@1",
             "fo.housekeeping.rooms@1",
             "fo.housekeeping.staff@1",
+            "fo.inhouse.folioRows@1",
+            "fo.inhouse.foliosArriving@1",
+            "fo.inhouse.foliosInHouse@1",
+            "fo.inhouse.guestsArriving@1",
+            "fo.inhouse.guestsInHouse@1",
             "fo.inhouse.list@1",
             "fo.masterdata.balancecode@1",
             "fo.masterdata.balanceorder@1",
@@ -377,7 +390,16 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "fo.revenue.facts@2",
             "fo.roomplan.bars@1",
             "fo.roomplan.rooms@1",
+            "fo.search.folioByConfirm@1",
+            "fo.search.folioByNum@1",
+            "fo.search.foliosByArrival@1",
+            "fo.search.foliosByDeparture@1",
+            "fo.search.foliosByGroup@1",
+            "fo.search.foliosByStatus@1",
+            "fo.search.profileNation@1",
             "fo.settings.globalParam@1",
+            "fo.walkin.folios@1",
+            "fo.walkin.rooms@1",
             "pos.cashier.byInitial@1",
             "pos.cashier.login@1",
             "pos.check.close@1",
@@ -422,7 +444,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
     assert_eq!(journal.get("entries").and_then(Value::as_u64), Some(1));
     assert_eq!(journal.get("full").and_then(Value::as_bool), Some(false));
     let ops = status.get("ops").and_then(Value::as_array).expect("ops");
-    assert_eq!(ops.len(), 193);
+    assert_eq!(ops.len(), 215);
 
     // An op for a database outside SMILE_FO/POS/BO is a bad frame: the agent closes.
     assert!(r.command("pms.reconnect").ok);
