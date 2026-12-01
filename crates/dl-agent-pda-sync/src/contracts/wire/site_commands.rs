@@ -49,9 +49,27 @@ pub mod site_command_types {
     pub const POS_BILL_LIST: &str = "pos.bill_list";
     /// Read-only search of the in-house guests of an RVC's Front Office database (RT-1296).
     pub const FO_INHOUSE_SEARCH: &str = "fo.inhouse_search";
+    /// Read-only search of the A/R (city ledger) accounts of the store's AR database by
+    /// account number, VAT code, name or invoice name (RT-1558 S030, ADR 0200). Interactive.
+    pub const FO_AR_SEARCH: &str = "fo.ar_search";
+    /// Read-only avatar of one in-house folio's guest (RT-1558 S032, ADR 0207). Interactive.
+    pub const FO_GUEST_PICTURE: &str = "fo.guest_picture";
+    /// Read-only POS business date and Front Office hotel date of one RVC (RT-1610 S102).
+    /// Interactive: a manager waits for it on the close-day screen.
+    pub const FO_HOTEL_DATE: &str = "fo.hotel_date";
+    /// Read-only meal packages of the folios in house in one room (RT-1737 S117). Interactive.
+    pub const FO_MEAL_PACKAGE: &str = "fo.meal_package";
+    /// Read-only Front Office groups in house with a meal package, or one group's entitled
+    /// folios (RT-1738 S121). Interactive.
+    pub const FO_MEAL_GROUPS: &str = "fo.meal_groups";
+    /// One used meal written to (or, reversing, deleted from) `dbo.POSMealCheck` (RT-1737 S117).
+    pub const POS_MEAL_CHECK_POST: &str = "pos.meal_check_post";
     /// Read-only reconcile of the order rows the agent's commands left in SMILE_POS
     /// (RT-1365, ADR 0182). Check numbers only.
     pub const POS_ORDER_RESIDUE: &str = "pos.order_residue";
+    /// Read-only, masked look at `tmpInvoice.PONumber`, the guest `order.po_number` writes
+    /// (RT-1501); the raw text never leaves the store.
+    pub const POS_PO_NUMBER_READ: &str = "pos.po_number_read";
 }
 
 /// Values of [`KdsLineStatePayload::action`].
@@ -80,9 +98,9 @@ pub mod site_command_reasons {
 pub mod site_command_contract {
     use super::*;
     use crate::contracts::wire::{
-        money_command_types as m, order_command_types as o, pos_stock_types,
-        table_command_types as t, txn_command_types as x, txn_stock_count_types,
-        txn_stock_issue_types, txn_stock_receipt_types, txn_stock_types,
+        money_card_types, money_command_types as m, order_command_types as o, pos_stock_types,
+        table_command_types as t, txn_ar_post_types, txn_command_types as x, txn_fo_post_types,
+        txn_stock_count_types, txn_stock_issue_types, txn_stock_receipt_types, txn_stock_types,
     };
 
     /// Contract version.
@@ -126,7 +144,17 @@ pub mod site_command_contract {
         spec(site_command_types::POS_REVENUE_SUMMARY, Durable, 3),
         spec(site_command_types::POS_BILL_LIST, Durable, 3),
         spec(site_command_types::FO_INHOUSE_SEARCH, Interactive, 1),
+        // RT-1558 S030: a clerk waits for the A/R account search too.
+        spec(site_command_types::FO_AR_SEARCH, Interactive, 1),
+        spec(site_command_types::FO_GUEST_PICTURE, Interactive, 1),
+        spec(site_command_types::FO_HOTEL_DATE, Interactive, 1),
+        // RT-1737 S117: the meal check waits for the package read; the write-back waits for the store.
+        spec(site_command_types::FO_MEAL_PACKAGE, Interactive, 1),
+        // RT-1738 S121: the group search and a group's lookup are a cashier's wait too.
+        spec(site_command_types::FO_MEAL_GROUPS, Interactive, 1),
+        spec(site_command_types::POS_MEAL_CHECK_POST, Durable, 8),
         spec(site_command_types::POS_ORDER_RESIDUE, Durable, 3),
+        spec(site_command_types::POS_PO_NUMBER_READ, Durable, 3),
         // RT-1024 (ADR 0165): read-only SMILE_BO stock balance; ported to Rust by RT-1427.
         spec(pos_stock_types::STOCK_BALANCE, Durable, 3),
         spec(o::CHECK_OPEN, Interactive, 3),
@@ -143,6 +171,10 @@ pub mod site_command_contract {
         spec(m::TENDER_ADD, Interactive, 3),
         spec(m::TENDER_REMOVE, Interactive, 3),
         spec(m::CHECK_CLOSE, Interactive, 3),
+        // ADR 0208: the money card verbs; the command log dedupes a write, a read is tried once.
+        spec(money_card_types::ISSUE, Interactive, 3),
+        spec(money_card_types::TOPUP, Interactive, 3),
+        spec(money_card_types::BALANCE, Interactive, 1),
         spec(t::CHECK_CANCEL_EMPTY, Durable, 8),
         // RT-1413: the guest of a check; waits for the store like the empty-bill cleanup.
         spec(t::PO_NUMBER, Durable, 8),
@@ -170,6 +202,12 @@ pub mod site_command_contract {
         // ADR 0168 (RT-1112): the stock issue voucher (200 / 50) into SMILE_BO, same delivery as
         // the other stock verbs.
         spec(txn_stock_issue_types::STOCK_ISSUE, Durable, 10),
+        // ADR 0217 (RT-1558 S027): one Front Office batch of a closed cloud bill (or its
+        // reversal), same delivery as the room charge.
+        spec(txn_fo_post_types::FO_POST_BATCH, Durable, 10),
+        // RT-1558 S031: the A/R invoice of a closed cloud bill (or its deletion on reopen), same
+        // delivery as the FO batch.
+        spec(txn_ar_post_types::AR_POST_INVOICE, Durable, 10),
     ];
 
     /// The spec of a type (ordinal).

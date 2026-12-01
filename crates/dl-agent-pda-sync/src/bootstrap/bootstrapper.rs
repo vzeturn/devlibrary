@@ -43,7 +43,7 @@ const fn step(
 }
 
 /// The steps in order (`SqlBootstrapper.Steps`).
-pub const STEPS: [BootstrapStep; 26] = [
+pub const STEPS: [BootstrapStep; 32] = [
     step(
         "login",
         StepKind::Login,
@@ -226,6 +226,54 @@ pub const STEPS: [BootstrapStep; 26] = [
         "Sql.200_po_number_grants.sql",
         false,
     ),
+    // RT-1558 S033b (ADR 0208): the money card verbs' table and column grants.
+    step(
+        "money_card_grants",
+        StepKind::MoneyCardGrants,
+        LOGIN_NAME,
+        "Sql.220_money_card_grants.sql",
+        false,
+    ),
+    // RT-1558 S032 (ADR 0207): fo.guest_picture reads AdditionalName and ProfilePicture.
+    step(
+        "fo_picture_grants",
+        StepKind::FoPictureGrants,
+        LOGIN_NAME,
+        "Sql.230_fo_picture_grants.sql",
+        false,
+    ),
+    // RT-1558 S027 (ADR 0217): txn.fo_post_batch keeps its post keys in the agent's own table
+    // and reads the Front Office base currency and hotel date.
+    step(
+        "fo_post_log",
+        StepKind::Table,
+        "Pda_FoPostLog",
+        "Sql.240_fo_post_log.sql",
+        false,
+    ),
+    step(
+        "fo_post_grants",
+        StepKind::FoPostGrants,
+        LOGIN_NAME,
+        "Sql.245_fo_post_grants.sql",
+        false,
+    ),
+    // RT-1558 S031: txn.ar_post_invoice keeps its post keys in the agent's own table and writes
+    // the A/R invoice in the AR database.
+    step(
+        "ar_post_log",
+        StepKind::Table,
+        "Pda_ArPostLog",
+        "Sql.250_ar_post_log.sql",
+        false,
+    ),
+    step(
+        "ar_post_grants",
+        StepKind::ArPostGrants,
+        LOGIN_NAME,
+        "Sql.255_ar_post_grants.sql",
+        false,
+    ),
     // RT-1425 owner decision (temporary): full read/write on the SMILE databases. Revert
     // this step (with its existence check and the probe's FULL_RW_SQL) to tighten again.
     step(
@@ -238,7 +286,7 @@ pub const STEPS: [BootstrapStep; 26] = [
 ];
 
 /// The embedded scripts by C# resource name.
-const SCRIPTS: [(&str, &str); 26] = [
+const SCRIPTS: [(&str, &str); 32] = [
     (
         "Sql.010_login.sql",
         include_str!("../../assets/sql/010_login.sql"),
@@ -340,8 +388,32 @@ const SCRIPTS: [(&str, &str); 26] = [
         include_str!("../../assets/sql/200_po_number_grants.sql"),
     ),
     (
+        "Sql.230_fo_picture_grants.sql",
+        include_str!("../../assets/sql/230_fo_picture_grants.sql"),
+    ),
+    (
+        "Sql.240_fo_post_log.sql",
+        include_str!("../../assets/sql/240_fo_post_log.sql"),
+    ),
+    (
+        "Sql.245_fo_post_grants.sql",
+        include_str!("../../assets/sql/245_fo_post_grants.sql"),
+    ),
+    (
+        "Sql.250_ar_post_log.sql",
+        include_str!("../../assets/sql/250_ar_post_log.sql"),
+    ),
+    (
+        "Sql.255_ar_post_grants.sql",
+        include_str!("../../assets/sql/255_ar_post_grants.sql"),
+    ),
+    (
         "Sql.210_full_rw_grants.sql",
         include_str!("../../assets/sql/210_full_rw_grants.sql"),
+    ),
+    (
+        "Sql.220_money_card_grants.sql",
+        include_str!("../../assets/sql/220_money_card_grants.sql"),
     ),
 ];
 
@@ -706,71 +778,5 @@ fn order<'a>(databases: &'a [String], preferred: &str) -> Vec<&'a str> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_step_has_its_embedded_script_in_order() {
-        let ids: Vec<&str> = STEPS.iter().map(|s| s.id).collect();
-        assert_eq!(
-            ids,
-            [
-                "login",
-                "user",
-                "command_log",
-                "sync_state",
-                "grants",
-                "command_grants",
-                "order_grants",
-                "order_grants_ow1c",
-                "order_grants_ow1e",
-                "sequence_grants",
-                "master_grants",
-                "cashier_master_grants",
-                "txn_applied",
-                "txn_grants",
-                "txn_store_key",
-                "txn_shift_grants",
-                "fo_room_charge_grants",
-                "txn_stock",
-                "bo_stock_grants",
-                "bo_count_grants",
-                "bo_receipt_grants",
-                "money_grants",
-                "fo_inhouse_grants",
-                "post_to_smile_grants",
-                "po_number_grants",
-                "full_rw_grants"
-            ]
-        );
-        for s in &STEPS {
-            let sql = read_script(s.resource_name).unwrap();
-            assert!(!sql.is_empty(), "{}", s.id);
-        }
-        assert!(
-            read_script("Sql.010_login.sql")
-                .unwrap()
-                .contains("{{PASSWORD}}")
-        );
-        assert!(read_script("Sql.999.sql").is_none());
-        assert!(STEPS[0].server_level && STEPS[1..].iter().all(|s| !s.server_level));
-    }
-
-    #[test]
-    fn passwords_are_long_and_from_the_alphabet() {
-        let p = generate_password().unwrap();
-        assert_eq!(p.len(), 35);
-        assert!(p.starts_with("Aa1"));
-        assert!(p[3..].chars().all(|c| PASSWORD_ALPHABET.contains(c)));
-        assert_ne!(p, generate_password().unwrap());
-    }
-
-    #[test]
-    fn the_preferred_database_comes_first_and_system_databases_never() {
-        let dbs: Vec<String> = ["master", "A_POS", "smile_pos", "tempdb", "Z"]
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
-        assert_eq!(order(&dbs, "SMILE_POS"), ["smile_pos", "A_POS", "Z"]);
-    }
-}
+#[path = "bootstrapper_tests.rs"]
+mod tests;

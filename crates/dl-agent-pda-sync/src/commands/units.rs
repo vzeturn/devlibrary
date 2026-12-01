@@ -6,8 +6,12 @@
 
 use dl_uuid::Uuid;
 
+use super::ar_post_invoice::ArPostUnit;
 use super::error::Result;
+use super::fo_post_batch::FoPostBatchUnit;
 use super::master::{MasterEntity, MasterKey};
+use super::meal_check::MealCheckUnit;
+use super::money_card::MoneyCardUnit;
 use super::stock_unit::TxnStockUnit;
 use super::txn::TxnCommandUnit;
 use super::txn_counters::TxnCounterUnit;
@@ -135,6 +139,18 @@ pub trait SiteCommandUnit {
     /// The SMILE_BO reads and writes of the stock verbs (ADR 0164, 0167, 0168, 0169) in the
     /// same transaction.
     fn stock(&mut self) -> &mut dyn TxnStockUnit;
+
+    /// The money card writes (ADR 0208) in the same transaction.
+    fn money_cards(&mut self) -> &mut dyn MoneyCardUnit;
+    /// The Front Office post log and posts of `txn.fo_post_batch` (ADR 0217, RT-1558 S027) in
+    /// the same transaction.
+    fn fo_post(&mut self) -> &mut dyn FoPostBatchUnit;
+
+    /// The AR post log and invoice writes of `txn.ar_post_invoice` (RT-1558 S031) in the same
+    /// transaction.
+    fn ar_post(&mut self) -> &mut dyn ArPostUnit;
+    /// The meal check write-back (RT-1737 S117) in the same transaction.
+    fn meal_check(&mut self) -> &mut dyn MealCheckUnit;
 }
 
 /// What one cashier write changes at the store (`CashierApply`, ADR 0150): the
