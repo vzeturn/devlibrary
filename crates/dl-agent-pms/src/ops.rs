@@ -710,6 +710,7 @@ mod tests {
                 "fo.search.foliosByDeparture@1",
                 "fo.search.foliosByGroup@1",
                 "fo.search.foliosByStatus@1",
+                "fo.search.foliosByStatusArrival@1",
                 "fo.search.profileNation@1",
                 "fo.settings.globalParam@1",
                 "fo.walkin.folios@1",
