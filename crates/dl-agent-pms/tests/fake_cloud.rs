@@ -205,14 +205,35 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
     assert_eq!(
         ops,
         [
+            "bo.arap.apAgeing@1",
+            "bo.arap.apStatement@1",
+            "bo.arap.arAgeing@1",
+            "bo.arap.arStatement@1",
             "bo.auth.clerk@1",
             "bo.auth.functions@1",
             "bo.auth.permissions@1",
+            "bo.cb.accounts@1",
+            "bo.cb.banks@1",
+            "bo.cb.ledger@1",
+            "bo.cb.loan@1",
+            "bo.cb.loans@1",
+            "bo.fa.assets@1",
+            "bo.fa.departments@1",
+            "bo.fa.locations@1",
             "bo.faDetail.asset@1",
             "bo.faDetail.items@1",
             "bo.foTrn.codes@1",
             "bo.foTrn.lines@1",
+            "bo.gl.analysis@1",
+            "bo.gl.coa@1",
+            "bo.gl.journal@1",
+            "bo.gl.ledger@1",
+            "bo.gl.ledgerAccounts@1",
             "bo.gl.tbByDept@1",
+            "bo.gl.trnCodes@1",
+            "bo.gl.voucher@1",
+            "bo.gl.voucherAccount@1",
+            "bo.gl.vouchers@1",
             "bo.isInvoice.lineCounts@1",
             "bo.isInvoice.list@1",
             "bo.isInvoice.scope@1",
@@ -250,6 +271,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "fo.availability.summary@1",
             "fo.clerk.login@1",
             "fo.clerk.rights.get@1",
+            "fo.dashboard.currentStatus@1",
             "fo.dashboard.forecast@1",
             "fo.dashboard.houseMix@1",
             "fo.dashboard.revenue@1",
@@ -260,6 +282,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "fo.departures.onDate@1",
             "fo.hotelDate.get@1",
             "fo.housekeeping.blocks@1",
+            "fo.housekeeping.rooms@1",
             "fo.inhouse.list@1",
             "fo.masterdata.buildings@1",
             "fo.masterdata.roomattributes@1",
@@ -318,7 +341,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
     assert_eq!(journal.get("entries").and_then(Value::as_u64), Some(1));
     assert_eq!(journal.get("full").and_then(Value::as_bool), Some(false));
     let ops = status.get("ops").and_then(Value::as_array).expect("ops");
-    assert_eq!(ops.len(), 89);
+    assert_eq!(ops.len(), 112);
 
     // An op for a database outside SMILE_FO/POS/BO is a bad frame: the agent closes.
     assert!(r.command("pms.reconnect").ok);

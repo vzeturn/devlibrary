@@ -144,17 +144,26 @@ fn a_select_op_returns_rows() {
 #[test]
 fn the_embedded_manifest_still_loads() {
     let m = Manifest::load().unwrap();
-    // RT-0614 + RT-0776 + RT-0907 + RT-0810 (pos.menu.tree) + RT-1069 (pos.menu.items: ItemDef, RVCItemMenu) + RT-1069 (pos.check.*, pos.tender.modes, pos.shift.payments) + RT-1620 (pos.meal.periods: MealPeriod) + RT-1079 (fo.dashboard.*: Profile, Room): the tables read by fo.availability.source, fo.reservation.listFigures, fo.departures.onDate and the pos.* ops.
+    // RT-0614 + RT-0776 + RT-0907 + RT-0810 (pos.menu.tree) + RT-1069 (pos.menu.items: ItemDef, RVCItemMenu) + RT-1069 (pos.check.*, pos.tender.modes, pos.shift.payments) + RT-1620 (pos.meal.periods: MealPeriod) + RT-1079 (fo.dashboard.*: Profile, Room) + RT-1711/RT-1712 (fo.dashboard.currentStatus, fo.housekeeping.rooms, bo.gl.*, bo.arap.*, bo.cb.*, bo.fa.*): the tables read by fo.availability.source, fo.reservation.listFigures, fo.departures.onDate and the pos.* ops.
     let mut tables: Vec<&str> = m.tables.iter().map(|t| t.name.as_str()).collect();
     tables.sort_unstable();
     assert_eq!(
         tables,
         [
+            "APClassCode",
+            "APInvoicePayment",
+            "APTransactionDetail",
+            "ARClassCode",
+            "ARInvoicePayment",
+            "ARTransactionDetail",
+            "AccountDeptLink",
             "AdditionalName",
             "AllotmentContract",
             "AllotmentContractWeekday",
+            "AppType",
             "AssetItem",
             "BankInfo",
+            "BankList",
             "Building",
             "CCardDef",
             "CLIENT",
@@ -171,6 +180,11 @@ fn the_embedded_manifest_still_loads() {
             "Folio",
             "FolioTransaction",
             "GLCOA",
+            "GLRelationship",
+            "GLStsCode1",
+            "GLStsCode2",
+            "GLStsCode3",
+            "GLStsCode4",
             "GLTRN",
             "GlobalParameter",
             "GroupBlockDetail",
@@ -186,6 +200,11 @@ fn the_embedded_manifest_still_loads() {
             "ItemDef",
             "ItemMenu",
             "JType",
+            "JVoucher",
+            "LoanContract",
+            "LoanContractDtl",
+            "LoanContractType",
+            "Location",
             "MealPeriod",
             "POFinishOrderLog",
             "PR",
@@ -215,6 +234,7 @@ fn the_embedded_manifest_still_loads() {
             "TransactionCode",
             "Trn",
             "TrnLinkByRVC",
+            "UserDefineDef",
             "VendorContract",
             "VendorPriceList",
             "VoidTrn",

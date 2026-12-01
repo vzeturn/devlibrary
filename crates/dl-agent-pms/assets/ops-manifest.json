@@ -21,6 +21,13 @@
   ],
   "tables": [
     {
+      "name": "AccountDeptLink",
+      "columns": [
+        "Account",
+        "Dept"
+      ]
+    },
+    {
       "name": "AdditionalName",
       "columns": [
         "ACancelNum",
@@ -60,16 +67,115 @@
       ]
     },
     {
+      "name": "APClassCode",
+      "columns": [
+        "ARClassCode",
+        "Description"
+      ]
+    },
+    {
+      "name": "APInvoicePayment",
+      "columns": [
+        "Balance",
+        "ClientFolioNum",
+        "CreatedDate",
+        "Description",
+        "DueDate",
+        "FolioBalanceCode",
+        "FolioNum",
+        "GLPeriod",
+        "InvoiceNumber",
+        "InvoicePaymentFlag",
+        "InvoicePaymentNum",
+        "InvSeq",
+        "OriginalAmount",
+        "VoucherNo"
+      ]
+    },
+    {
+      "name": "AppType",
+      "columns": [
+        "AppType",
+        "Description"
+      ]
+    },
+    {
+      "name": "APTransactionDetail",
+      "columns": [
+        "Amount",
+        "ARTransactionTime",
+        "ClientFolioNum",
+        "FolioBalanceCode",
+        "InvoicePaymentFlag",
+        "InvoicePaymentNum",
+        "isApply"
+      ]
+    },
+    {
+      "name": "ARClassCode",
+      "columns": [
+        "ARClassCode",
+        "Description"
+      ]
+    },
+    {
+      "name": "ARInvoicePayment",
+      "columns": [
+        "Balance",
+        "ClientFolioNum",
+        "CreatedDate",
+        "Description",
+        "DueDate",
+        "FolioBalanceCode",
+        "FolioNum",
+        "GLPeriod",
+        "InvoiceNumber",
+        "InvoicePaymentFlag",
+        "InvoicePaymentNum",
+        "InvSeq",
+        "OriginalAmount",
+        "VoucherNo"
+      ]
+    },
+    {
+      "name": "ARTransactionDetail",
+      "columns": [
+        "Amount",
+        "ARTransactionTime",
+        "ClientFolioNum",
+        "FolioBalanceCode",
+        "InvoicePaymentFlag",
+        "InvoicePaymentNum",
+        "isApply"
+      ]
+    },
+    {
       "name": "AssetItem",
       "columns": [
+        "AssetClassCode",
         "AssetClassName",
         "AssetItemCode",
+        "AssetStatus",
+        "AssetUser",
+        "CurrCode",
+        "DepartmentCode",
+        "Depreciate",
+        "EndPeriod",
+        "Final",
+        "Gross",
         "HotelID",
+        "InUsed",
+        "LocationCode",
         "Manufacturer",
+        "NET",
         "ProductionCountry",
         "ProductionYear",
+        "PurchaseDate",
+        "Quantity",
         "RemarkedName",
-        "SerialNumber"
+        "SerialNumber",
+        "StartPeriod",
+        "Status"
       ]
     },
     {
@@ -78,6 +184,22 @@
         "BankAddress",
         "BankName",
         "BankNumber"
+      ]
+    },
+    {
+      "name": "BankList",
+      "columns": [
+        "BAddress1",
+        "BankID",
+        "BankName",
+        "BFax",
+        "BTel",
+        "ContactPerson",
+        "Country",
+        "Email",
+        "InvoiceName",
+        "nSeq",
+        "VATCode"
       ]
     },
     {
@@ -152,6 +274,8 @@
         "APBillingCycleCode",
         "APClassCode",
         "APDueDays",
+        "ARAccGroup",
+        "ARClassCode",
         "ARExternalNum",
         "Attention",
         "ClientFolioNum",
@@ -169,6 +293,7 @@
         "IsCompany",
         "isTA",
         "LastChangeTime",
+        "Notes",
         "SwiftCode",
         "Tel1",
         "Tel2",
@@ -202,10 +327,18 @@
     {
       "name": "Department",
       "columns": [
+        "AccPostfix",
+        "AccPrefix",
         "DepartmentCode",
         "DepartmentName",
+        "DepartmentShortName",
+        "Description",
+        "Fax",
+        "HeadOfDeptID",
         "HotelID",
-        "Location"
+        "Location",
+        "Tel1",
+        "Tel2"
       ]
     },
     {
@@ -257,6 +390,7 @@
         "RateAmount",
         "RateOverideFlag",
         "ReservationTime",
+        "ReservGuaranty",
         "RoomCode",
         "RoomRateCode",
         "RoomTypeCode",
@@ -287,13 +421,38 @@
     {
       "name": "GLCOA",
       "columns": [
+        "AccActive",
         "AccLevel",
         "AccName",
         "AccNo",
         "AccParent",
         "AccPL",
+        "AccSeq",
         "AccType",
-        "RptName"
+        "Attr1",
+        "Attr2",
+        "Attr3",
+        "Attr4",
+        "COACode",
+        "HaveChild",
+        "HideOnTB",
+        "InUse",
+        "isBothSide",
+        "isCash",
+        "isFCurr",
+        "isITax",
+        "isOTax",
+        "isTax",
+        "RootAcc",
+        "RptName",
+        "rqDeptCode",
+        "rqSts1",
+        "rqSts2",
+        "rqSts3",
+        "rqSts4",
+        "Security",
+        "Status",
+        "TaxCode"
       ]
     },
     {
@@ -304,14 +463,80 @@
       ]
     },
     {
+      "name": "GLRelationship",
+      "columns": [
+        "Amount",
+        "cDesc",
+        "Credit",
+        "cSeq",
+        "dDesc",
+        "Debit",
+        "dSeq",
+        "JType",
+        "PDate",
+        "VNo",
+        "VPeriod"
+      ]
+    },
+    {
+      "name": "GLStsCode1",
+      "columns": [
+        "Description",
+        "StsCode"
+      ]
+    },
+    {
+      "name": "GLStsCode2",
+      "columns": [
+        "Description",
+        "StsCode"
+      ]
+    },
+    {
+      "name": "GLStsCode3",
+      "columns": [
+        "Description",
+        "StsCode"
+      ]
+    },
+    {
+      "name": "GLStsCode4",
+      "columns": [
+        "Description",
+        "StsCode"
+      ]
+    },
+    {
       "name": "GLTRN",
       "columns": [
         "AccNo",
         "DeptCode",
         "GApp",
         "GPeriod",
+        "GUser",
+        "IsRvrs",
+        "JournalNo",
+        "JournalType",
+        "OrgAmount",
+        "OrgCurr",
+        "OrgExRate",
+        "PostDate",
+        "RvrsSeq",
+        "Sts1",
+        "Sts2",
+        "Sts3",
+        "Sts4",
+        "Sts5",
+        "Sts6",
+        "Sts7",
+        "Sts8",
+        "TaxCode",
         "TrnCr",
-        "TrnDb"
+        "TrnDb",
+        "TrnDesc",
+        "TrnRef",
+        "TrnSeq",
+        "TrnXRef"
       ]
     },
     {
@@ -491,7 +716,103 @@
       "columns": [
         "Description",
         "JType",
-        "VoucherType"
+        "LastVoucher",
+        "OpenVoucher",
+        "UserDef",
+        "VoucherInit",
+        "VoucherLen",
+        "VoucherMonthReset",
+        "VoucherTemplate",
+        "VoucherType",
+        "VoucherYearReset"
+      ]
+    },
+    {
+      "name": "JVoucher",
+      "columns": [
+        "Ack",
+        "AckBy",
+        "AckTime",
+        "AutoRev",
+        "BankAddress",
+        "ClerkID",
+        "ClientCode",
+        "ClientName",
+        "GLVType",
+        "jApp",
+        "JType",
+        "JVAccount",
+        "JVCredit",
+        "JVDate",
+        "JVDebit",
+        "JVDesc",
+        "JVNo",
+        "JVPeriod",
+        "JVRef",
+        "JVSeq",
+        "Person",
+        "PostDate",
+        "UpdateBy",
+        "UpdateTime"
+      ]
+    },
+    {
+      "name": "LoanContract",
+      "columns": [
+        "AccNo",
+        "Amount",
+        "BankID",
+        "CNo",
+        "ContractDate",
+        "ContractInfo",
+        "ContractNo",
+        "Contractype",
+        "IRate",
+        "OrgAmount",
+        "OrgCurrency",
+        "RefNo",
+        "ValidFrom",
+        "ValidTo"
+      ]
+    },
+    {
+      "name": "LoanContractDtl",
+      "columns": [
+        "Amount",
+        "CNo",
+        "CrAcc",
+        "DbAcc",
+        "DtlDate",
+        "DtlNo",
+        "DueDate",
+        "IRate",
+        "IsPosted",
+        "LPeriod",
+        "MAmountOrg",
+        "MonthAmount",
+        "nSeq",
+        "OrgAmount",
+        "OrgCurrency",
+        "PayBackDate",
+        "VDesc",
+        "VoucherNo"
+      ]
+    },
+    {
+      "name": "LoanContractType",
+      "columns": [
+        "CType",
+        "Description",
+        "nSeq"
+      ]
+    },
+    {
+      "name": "Location",
+      "columns": [
+        "Description",
+        "HotelID",
+        "LocationCode",
+        "LocationName"
       ]
     },
     {
@@ -724,6 +1045,7 @@
         "Floor",
         "HSKPClean",
         "HSKPOccupied",
+        "Inspected",
         "NumBed",
         "NumConnectedRoom",
         "RoomAttributeCode",
@@ -983,20 +1305,45 @@
     {
       "name": "TransactionCode",
       "columns": [
+        "ARAccountNum",
         "AutoPost",
+        "CrAccount",
+        "CreditCardType",
+        "CurrencyCode",
         "DASAccount",
         "DASAccountS",
         "DASAccountT",
+        "DASJRD",
+        "DASJRDS",
+        "DASJRDT",
         "DeptCode",
         "Description",
         "DrAccount",
+        "HaveSubCode",
+        "RevenueType",
+        "RSifLZ",
+        "ServiceChargeCode",
         "STaxAccount",
+        "TACommissionFlag",
+        "TaxCode",
         "TransactionCode",
         "TransactionGroup",
         "TransactionSubCode",
         "TransactionType",
         "TrnCode",
-        "TrnType"
+        "TrnType",
+        "ValidAR",
+        "ValidCashier",
+        "ValidFrontDesk",
+        "ValidGL",
+        "ValidManager",
+        "ValidMeal1",
+        "ValidMeal2",
+        "ValidMeal3",
+        "ValidMeal4",
+        "ValidNightAudit",
+        "ValidPOS",
+        "ValidReservation"
       ]
     },
     {
@@ -1029,6 +1376,14 @@
         "RVC",
         "TrnCode",
         "TrnSubCode"
+      ]
+    },
+    {
+      "name": "UserDefineDef",
+      "columns": [
+        "Content",
+        "IsUse",
+        "UserDefineNum"
       ]
     },
     {
@@ -1098,6 +1453,442 @@
     "^xp_\\w+$"
   ],
   "ops": [
+    {
+      "name": "bo.arap.apAgeing",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ClientName",
+              "APClassCode",
+              "APAccGroup"
+            ],
+            "where": [],
+            "order_by": [
+              "ClientFolioNum"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "APClassCode",
+            "columns": [
+              "ARClassCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [
+              "ARClassCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "APInvoicePayment",
+            "columns": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "InvoicePaymentFlag",
+              "FolioBalanceCode",
+              "CreatedDate",
+              "Balance"
+            ],
+            "where": [
+              {
+                "column": "GLPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              }
+            ],
+            "order_by": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "InvoicePaymentFlag",
+              "FolioBalanceCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "APTransactionDetail",
+            "columns": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "InvoicePaymentFlag",
+              "FolioBalanceCode"
+            ],
+            "where": [
+              {
+                "column": "ARTransactionTime",
+                "op": ">",
+                "param": {
+                  "name": "asOf",
+                  "type": "date",
+                  "arg": "asOf"
+                }
+              },
+              {
+                "column": "isApply",
+                "op": "=",
+                "param": {
+                  "name": "applied",
+                  "type": "bit",
+                  "value": true
+                }
+              }
+            ],
+            "order_by": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "InvoicePaymentFlag",
+              "FolioBalanceCode"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "Amount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "InvoicePaymentFlag",
+              "FolioBalanceCode"
+            ],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.apStatement",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ClientName",
+              "InvoiceName",
+              "ContactPerson",
+              "VATCode",
+              "Address1",
+              "Tel1",
+              "Fax",
+              "Notes"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": "=",
+                "param": {
+                  "name": "clientFolioNum",
+                  "type": "int",
+                  "arg": "clientFolioNum"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 100
+          }
+        },
+        {
+          "select": {
+            "table": "APInvoicePayment",
+            "columns": [
+              "InvSeq",
+              "InvoicePaymentFlag",
+              "InvoicePaymentNum",
+              "CreatedDate",
+              "DueDate",
+              "GLPeriod",
+              "VoucherNo",
+              "InvoiceNumber",
+              "Description",
+              "FolioNum",
+              "FolioBalanceCode",
+              "OriginalAmount",
+              "Balance"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": "=",
+                "param": {
+                  "name": "clientFolioNum",
+                  "type": "int",
+                  "arg": "clientFolioNum"
+                }
+              },
+              {
+                "column": "Balance",
+                "op": "<>",
+                "param": {
+                  "name": "zero",
+                  "type": "int",
+                  "value": 0
+                }
+              }
+            ],
+            "order_by": [
+              "CreatedDate",
+              "InvSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.arAgeing",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ClientName",
+              "ARClassCode",
+              "ARAccGroup"
+            ],
+            "where": [],
+            "order_by": [
+              "ClientFolioNum"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "ARClassCode",
+            "columns": [
+              "ARClassCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [
+              "ARClassCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "ARInvoicePayment",
+            "columns": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "InvoicePaymentFlag",
+              "FolioBalanceCode",
+              "CreatedDate",
+              "Balance"
+            ],
+            "where": [
+              {
+                "column": "GLPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              }
+            ],
+            "order_by": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "InvoicePaymentFlag",
+              "FolioBalanceCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "ARTransactionDetail",
+            "columns": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "InvoicePaymentFlag",
+              "FolioBalanceCode"
+            ],
+            "where": [
+              {
+                "column": "ARTransactionTime",
+                "op": ">",
+                "param": {
+                  "name": "asOf",
+                  "type": "date",
+                  "arg": "asOf"
+                }
+              },
+              {
+                "column": "isApply",
+                "op": "=",
+                "param": {
+                  "name": "applied",
+                  "type": "bit",
+                  "value": true
+                }
+              }
+            ],
+            "order_by": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "InvoicePaymentFlag",
+              "FolioBalanceCode"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "Amount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "InvoicePaymentFlag",
+              "FolioBalanceCode"
+            ],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.arStatement",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ClientName",
+              "InvoiceName",
+              "ContactPerson",
+              "VATCode",
+              "Address1",
+              "Tel1",
+              "Fax",
+              "Notes"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": "=",
+                "param": {
+                  "name": "clientFolioNum",
+                  "type": "int",
+                  "arg": "clientFolioNum"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 100
+          }
+        },
+        {
+          "select": {
+            "table": "ARInvoicePayment",
+            "columns": [
+              "InvSeq",
+              "InvoicePaymentFlag",
+              "InvoicePaymentNum",
+              "CreatedDate",
+              "DueDate",
+              "GLPeriod",
+              "VoucherNo",
+              "InvoiceNumber",
+              "Description",
+              "FolioNum",
+              "FolioBalanceCode",
+              "OriginalAmount",
+              "Balance"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": "=",
+                "param": {
+                  "name": "clientFolioNum",
+                  "type": "int",
+                  "arg": "clientFolioNum"
+                }
+              },
+              {
+                "column": "InvoicePaymentFlag",
+                "op": "=",
+                "param": {
+                  "name": "invoice",
+                  "type": "tinyint",
+                  "value": 0
+                }
+              },
+              {
+                "column": "CreatedDate",
+                "op": ">=",
+                "param": {
+                  "name": "dateFrom",
+                  "type": "date",
+                  "arg": "dateFrom"
+                }
+              },
+              {
+                "column": "CreatedDate",
+                "op": "<",
+                "param": {
+                  "name": "dateToNext",
+                  "type": "date",
+                  "arg": "dateToNext"
+                }
+              }
+            ],
+            "order_by": [
+              "CreatedDate",
+              "InvSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
     {
       "name": "bo.auth.clerk",
       "contract_ver": 1,
@@ -1188,6 +1979,610 @@
             ],
             "order_by": [],
             "max_rows": 5000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.cb.accounts",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GLCOA",
+            "columns": [
+              "AccNo",
+              "AccName",
+              "isCash"
+            ],
+            "where": [
+              {
+                "column": "AccType",
+                "op": "=",
+                "param": {
+                  "name": "detail",
+                  "type": "varchar",
+                  "value": "D",
+                  "size": 1
+                }
+              },
+              {
+                "column": "AccPL",
+                "op": "<>",
+                "param": {
+                  "name": "memo",
+                  "type": "varchar",
+                  "value": "M",
+                  "size": 1
+                }
+              }
+            ],
+            "order_by": [
+              "AccNo"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.cb.banks",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "BankList",
+            "columns": [
+              "nSeq",
+              "BankID",
+              "BankName",
+              "InvoiceName",
+              "BAddress1",
+              "Country",
+              "VATCode",
+              "ContactPerson",
+              "BTel",
+              "BFax",
+              "Email"
+            ],
+            "where": [],
+            "order_by": [
+              "BankID",
+              "nSeq"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "BankInfo",
+            "columns": [
+              "BankName",
+              "BankAddress",
+              "BankNumber"
+            ],
+            "where": [],
+            "order_by": [
+              "BankName",
+              "BankNumber"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.cb.ledger",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GLTRN",
+            "columns": [
+              "AccNo"
+            ],
+            "where": [
+              {
+                "column": "GPeriod",
+                "op": "<",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              },
+              {
+                "column": "AccNo",
+                "op": ">=",
+                "param": {
+                  "name": "accFrom",
+                  "type": "varchar",
+                  "arg": "accFrom",
+                  "size": 20
+                }
+              },
+              {
+                "column": "AccNo",
+                "op": "<=",
+                "param": {
+                  "name": "accTo",
+                  "type": "varchar",
+                  "arg": "accTo",
+                  "size": 20
+                }
+              }
+            ],
+            "order_by": [
+              "AccNo"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "TrnDb",
+                "as": "db"
+              },
+              {
+                "fn": "sum",
+                "column": "TrnCr",
+                "as": "cr"
+              }
+            ],
+            "group_by": [
+              "AccNo"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "GLTRN",
+            "columns": [
+              "AccNo",
+              "TrnSeq",
+              "JournalNo",
+              "TrnDb",
+              "TrnCr"
+            ],
+            "where": [
+              {
+                "column": "GPeriod",
+                "op": "=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              },
+              {
+                "column": "AccNo",
+                "op": ">=",
+                "param": {
+                  "name": "accFrom",
+                  "type": "varchar",
+                  "arg": "accFrom",
+                  "size": 20
+                }
+              },
+              {
+                "column": "AccNo",
+                "op": "<=",
+                "param": {
+                  "name": "accTo",
+                  "type": "varchar",
+                  "arg": "accTo",
+                  "size": 20
+                }
+              }
+            ],
+            "order_by": [
+              "AccNo",
+              "TrnSeq"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "JVoucher",
+            "columns": [
+              "JVNo",
+              "JVDate",
+              "JVDesc",
+              "JType",
+              "Person",
+              "BankAddress",
+              "AutoRev"
+            ],
+            "where": [
+              {
+                "column": "JVPeriod",
+                "op": "=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              }
+            ],
+            "order_by": [
+              "JVNo"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "GLRelationship",
+            "columns": [
+              "VNo",
+              "Debit",
+              "Credit"
+            ],
+            "where": [
+              {
+                "column": "VPeriod",
+                "op": "=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              },
+              {
+                "column": "Debit",
+                "op": ">=",
+                "param": {
+                  "name": "accFrom",
+                  "type": "varchar",
+                  "arg": "accFrom",
+                  "size": 20
+                }
+              },
+              {
+                "column": "Debit",
+                "op": "<=",
+                "param": {
+                  "name": "accTo",
+                  "type": "varchar",
+                  "arg": "accTo",
+                  "size": 20
+                }
+              }
+            ],
+            "order_by": [
+              "VNo"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "GLRelationship",
+            "columns": [
+              "VNo",
+              "Debit",
+              "Credit"
+            ],
+            "where": [
+              {
+                "column": "VPeriod",
+                "op": "=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              },
+              {
+                "column": "Credit",
+                "op": ">=",
+                "param": {
+                  "name": "accFrom",
+                  "type": "varchar",
+                  "arg": "accFrom",
+                  "size": 20
+                }
+              },
+              {
+                "column": "Credit",
+                "op": "<=",
+                "param": {
+                  "name": "accTo",
+                  "type": "varchar",
+                  "arg": "accTo",
+                  "size": 20
+                }
+              }
+            ],
+            "order_by": [
+              "VNo"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.cb.loan",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "LoanContract",
+            "columns": [
+              "CNo",
+              "ContractNo",
+              "ContractDate",
+              "BankID",
+              "ValidFrom",
+              "ValidTo",
+              "RefNo",
+              "Amount",
+              "IRate",
+              "OrgAmount",
+              "OrgCurrency",
+              "Contractype",
+              "AccNo",
+              "ContractInfo"
+            ],
+            "where": [
+              {
+                "column": "CNo",
+                "op": "=",
+                "param": {
+                  "name": "cNo",
+                  "type": "bigint",
+                  "arg": "cNo"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 100
+          }
+        },
+        {
+          "select": {
+            "table": "LoanContractDtl",
+            "columns": [
+              "nSeq",
+              "DtlNo",
+              "DtlDate",
+              "DueDate",
+              "PayBackDate",
+              "IRate",
+              "Amount",
+              "OrgAmount",
+              "OrgCurrency",
+              "MonthAmount",
+              "MAmountOrg",
+              "DbAcc",
+              "CrAcc",
+              "LPeriod",
+              "VoucherNo",
+              "VDesc",
+              "IsPosted"
+            ],
+            "where": [
+              {
+                "column": "CNo",
+                "op": "=",
+                "param": {
+                  "name": "cNo",
+                  "type": "bigint",
+                  "arg": "cNo"
+                }
+              }
+            ],
+            "order_by": [
+              "DtlDate",
+              "nSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.cb.loans",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "LoanContract",
+            "columns": [
+              "CNo",
+              "ContractNo",
+              "ContractDate",
+              "BankID",
+              "ValidFrom",
+              "ValidTo",
+              "RefNo",
+              "Amount",
+              "IRate",
+              "OrgAmount",
+              "OrgCurrency",
+              "Contractype",
+              "AccNo"
+            ],
+            "where": [],
+            "order_by": [
+              "CNo"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "BankList",
+            "columns": [
+              "BankID",
+              "BankName",
+              "nSeq"
+            ],
+            "where": [],
+            "order_by": [
+              "BankID",
+              "nSeq"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "LoanContractType",
+            "columns": [
+              "CType",
+              "Description",
+              "nSeq"
+            ],
+            "where": [],
+            "order_by": [
+              "CType",
+              "nSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.fa.assets",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "AssetItem",
+            "columns": [
+              "AssetItemCode",
+              "AssetClassCode",
+              "AssetClassName",
+              "RemarkedName",
+              "SerialNumber",
+              "DepartmentCode",
+              "LocationCode",
+              "StartPeriod",
+              "EndPeriod",
+              "PurchaseDate",
+              "Gross",
+              "Depreciate",
+              "NET",
+              "Final",
+              "CurrCode",
+              "Quantity",
+              "Status",
+              "AssetStatus",
+              "InUsed",
+              "AssetUser"
+            ],
+            "where": [
+              {
+                "column": "AssetItemCode",
+                "op": ">=",
+                "param": {
+                  "name": "after",
+                  "type": "varchar",
+                  "arg": "after",
+                  "size": 35
+                }
+              }
+            ],
+            "order_by": [
+              "AssetItemCode"
+            ],
+            "max_rows": 5000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.fa.departments",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Department",
+            "columns": [
+              "DepartmentCode",
+              "DepartmentName",
+              "DepartmentShortName",
+              "Location",
+              "HeadOfDeptID",
+              "Tel1",
+              "Tel2",
+              "Fax",
+              "Description",
+              "AccPrefix",
+              "AccPostfix",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [
+              "DepartmentCode"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.fa.locations",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Location",
+            "columns": [
+              "LocationCode",
+              "LocationName",
+              "Description",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [
+              "LocationCode"
+            ],
+            "max_rows": 10000
           }
         }
       ]
@@ -1383,6 +2778,461 @@
       ]
     },
     {
+      "name": "bo.gl.analysis",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "UserDefineDef",
+            "columns": [
+              "UserDefineNum",
+              "Content",
+              "IsUse"
+            ],
+            "where": [],
+            "order_by": [
+              "UserDefineNum"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "GLStsCode1",
+            "columns": [
+              "StsCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [
+              "StsCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "GLStsCode2",
+            "columns": [
+              "StsCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [
+              "StsCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "GLStsCode3",
+            "columns": [
+              "StsCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [
+              "StsCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "GLStsCode4",
+            "columns": [
+              "StsCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [
+              "StsCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "AccountDeptLink",
+            "columns": [
+              "Account",
+              "Dept"
+            ],
+            "where": [],
+            "order_by": [
+              "Account",
+              "Dept"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "Department",
+            "columns": [
+              "DepartmentCode",
+              "DepartmentName"
+            ],
+            "where": [],
+            "order_by": [
+              "DepartmentCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "GLCOA",
+            "columns": [
+              "AccNo"
+            ],
+            "where": [],
+            "order_by": [
+              "AccNo"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.coa",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GLCOA",
+            "columns": [
+              "AccNo",
+              "AccName",
+              "RptName",
+              "AccType",
+              "AccPL",
+              "AccLevel",
+              "AccParent",
+              "RootAcc",
+              "HaveChild",
+              "AccSeq",
+              "AccActive",
+              "isTax",
+              "TaxCode",
+              "InUse",
+              "Status",
+              "rqDeptCode",
+              "HideOnTB",
+              "isCash",
+              "isFCurr",
+              "isITax",
+              "isOTax",
+              "rqSts1",
+              "rqSts2",
+              "rqSts3",
+              "rqSts4",
+              "isBothSide",
+              "COACode",
+              "Attr1",
+              "Attr2",
+              "Attr3",
+              "Attr4",
+              "Security"
+            ],
+            "where": [],
+            "order_by": [
+              "AccSeq",
+              "AccNo"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "GLTRN",
+            "columns": [
+              "AccNo"
+            ],
+            "where": [],
+            "order_by": [
+              "AccNo"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "count",
+                "as": "n"
+              }
+            ],
+            "group_by": [
+              "AccNo"
+            ],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.journal",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "JType",
+            "columns": [
+              "JType",
+              "Description",
+              "VoucherType",
+              "VoucherTemplate",
+              "OpenVoucher",
+              "VoucherLen",
+              "LastVoucher",
+              "VoucherInit",
+              "VoucherYearReset",
+              "VoucherMonthReset",
+              "UserDef"
+            ],
+            "where": [],
+            "order_by": [
+              "JType"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "AppType",
+            "columns": [
+              "AppType",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [
+              "AppType"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.ledger",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GLTRN",
+            "columns": [
+              "AccNo",
+              "DeptCode"
+            ],
+            "where": [
+              {
+                "column": "GPeriod",
+                "op": "<",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "AccNo",
+                "op": ">=",
+                "param": {
+                  "name": "accFrom",
+                  "type": "varchar",
+                  "arg": "accFrom",
+                  "size": 20
+                }
+              },
+              {
+                "column": "AccNo",
+                "op": "<=",
+                "param": {
+                  "name": "accTo",
+                  "type": "varchar",
+                  "arg": "accTo",
+                  "size": 20
+                }
+              }
+            ],
+            "order_by": [
+              "AccNo",
+              "DeptCode"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "TrnDb",
+                "as": "db"
+              },
+              {
+                "fn": "sum",
+                "column": "TrnCr",
+                "as": "cr"
+              }
+            ],
+            "group_by": [
+              "AccNo",
+              "DeptCode"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "GLTRN",
+            "columns": [
+              "TrnSeq",
+              "AccNo",
+              "GPeriod",
+              "JournalNo",
+              "JournalType",
+              "GApp",
+              "DeptCode",
+              "TrnDesc",
+              "TrnRef",
+              "Sts1",
+              "Sts2",
+              "Sts3",
+              "Sts4",
+              "TrnDb",
+              "TrnCr"
+            ],
+            "where": [
+              {
+                "column": "GPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "GPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              },
+              {
+                "column": "AccNo",
+                "op": ">=",
+                "param": {
+                  "name": "accFrom",
+                  "type": "varchar",
+                  "arg": "accFrom",
+                  "size": 20
+                }
+              },
+              {
+                "column": "AccNo",
+                "op": "<=",
+                "param": {
+                  "name": "accTo",
+                  "type": "varchar",
+                  "arg": "accTo",
+                  "size": 20
+                }
+              }
+            ],
+            "order_by": [
+              "AccNo",
+              "TrnSeq"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "JVoucher",
+            "columns": [
+              "JVNo",
+              "JVPeriod",
+              "JVDate",
+              "JVDesc",
+              "JType"
+            ],
+            "where": [
+              {
+                "column": "JVPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "JVPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "JVPeriod",
+              "JVNo"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.ledgerAccounts",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GLCOA",
+            "columns": [
+              "AccNo",
+              "AccName",
+              "AccType",
+              "rqDeptCode"
+            ],
+            "where": [],
+            "order_by": [
+              "AccNo"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "bo.gl.tbByDept",
       "contract_ver": 1,
       "kind": "read",
@@ -1540,6 +3390,382 @@
               "GApp"
             ],
             "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.trnCodes",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "TransactionCode",
+            "columns": [
+              "TransactionCode",
+              "HaveSubCode",
+              "TransactionSubCode",
+              "Description",
+              "TransactionType",
+              "TransactionGroup",
+              "CurrencyCode",
+              "TaxCode",
+              "RevenueType",
+              "ServiceChargeCode",
+              "CreditCardType",
+              "ValidGL",
+              "ValidPOS",
+              "ValidAR",
+              "DrAccount",
+              "CrAccount",
+              "ValidCashier",
+              "ValidFrontDesk",
+              "ValidManager",
+              "ValidNightAudit",
+              "ValidReservation",
+              "TACommissionFlag",
+              "ValidMeal1",
+              "ValidMeal2",
+              "ValidMeal3",
+              "ValidMeal4",
+              "AutoPost",
+              "ARAccountNum",
+              "RSifLZ",
+              "DASJRD",
+              "DASJRDS",
+              "DASJRDT",
+              "DASAccount",
+              "DASAccountS",
+              "DASAccountT"
+            ],
+            "where": [],
+            "order_by": [
+              "TransactionCode",
+              "TransactionSubCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "GLCOA",
+            "columns": [
+              "AccNo",
+              "AccName"
+            ],
+            "where": [],
+            "order_by": [
+              "AccNo"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.voucher",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "JVoucher",
+            "columns": [
+              "JVSeq",
+              "JVNo",
+              "JVPeriod",
+              "JVDate",
+              "PostDate",
+              "JType",
+              "GLVType",
+              "jApp",
+              "JVDesc",
+              "JVRef",
+              "JVDebit",
+              "JVCredit",
+              "JVAccount",
+              "ClientCode",
+              "ClerkID",
+              "UpdateTime",
+              "ClientName",
+              "UpdateBy",
+              "Ack",
+              "AckTime",
+              "AckBy"
+            ],
+            "where": [
+              {
+                "column": "JVNo",
+                "op": "=",
+                "param": {
+                  "name": "jvNo",
+                  "type": "varchar",
+                  "arg": "jvNo",
+                  "size": 20
+                }
+              },
+              {
+                "column": "JVPeriod",
+                "op": "=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              }
+            ],
+            "order_by": [
+              "JVSeq"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "GLTRN",
+            "columns": [
+              "TrnSeq",
+              "AccNo",
+              "DeptCode",
+              "TrnDesc",
+              "TrnDb",
+              "TrnCr",
+              "OrgCurr",
+              "OrgExRate",
+              "OrgAmount",
+              "TaxCode",
+              "GApp",
+              "JournalType",
+              "TrnRef",
+              "TrnXRef",
+              "Sts1",
+              "Sts2",
+              "Sts3",
+              "Sts4",
+              "Sts5",
+              "Sts6",
+              "Sts7",
+              "Sts8",
+              "GUser",
+              "PostDate",
+              "IsRvrs",
+              "RvrsSeq"
+            ],
+            "where": [
+              {
+                "column": "JournalNo",
+                "op": "=",
+                "param": {
+                  "name": "jvNo",
+                  "type": "varchar",
+                  "arg": "jvNo",
+                  "size": 20
+                }
+              },
+              {
+                "column": "GPeriod",
+                "op": "=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              }
+            ],
+            "order_by": [
+              "TrnSeq"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "GLRelationship",
+            "columns": [
+              "dSeq",
+              "cSeq",
+              "Debit",
+              "Credit",
+              "Amount",
+              "dDesc",
+              "cDesc",
+              "PDate",
+              "JType"
+            ],
+            "where": [
+              {
+                "column": "VNo",
+                "op": "=",
+                "param": {
+                  "name": "jvNo",
+                  "type": "varchar",
+                  "arg": "jvNo",
+                  "size": 20
+                }
+              },
+              {
+                "column": "VPeriod",
+                "op": "=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              }
+            ],
+            "order_by": [
+              "dSeq",
+              "cSeq"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "GLCOA",
+            "columns": [
+              "AccNo",
+              "AccName"
+            ],
+            "where": [],
+            "order_by": [
+              "AccNo"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.voucherAccount",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GLTRN",
+            "columns": [
+              "JournalNo",
+              "GPeriod"
+            ],
+            "where": [
+              {
+                "column": "AccNo",
+                "op": "=",
+                "param": {
+                  "name": "accNo",
+                  "type": "varchar",
+                  "arg": "accNo",
+                  "size": 20
+                }
+              },
+              {
+                "column": "GPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "GPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "JournalNo",
+              "GPeriod"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "count",
+                "as": "n"
+              }
+            ],
+            "group_by": [
+              "JournalNo",
+              "GPeriod"
+            ],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.vouchers",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "JVoucher",
+            "columns": [
+              "JVSeq",
+              "JVNo",
+              "JVPeriod",
+              "JVDate",
+              "PostDate",
+              "JType",
+              "GLVType",
+              "jApp",
+              "JVDesc",
+              "JVRef",
+              "JVDebit",
+              "JVCredit",
+              "JVAccount",
+              "ClientCode",
+              "ClerkID",
+              "UpdateTime"
+            ],
+            "where": [
+              {
+                "column": "JVPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "JVPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "JVPeriod",
+              "JVNo"
+            ],
+            "max_rows": 10000
           }
         }
       ]
@@ -4086,6 +6312,102 @@
       ]
     },
     {
+      "name": "fo.dashboard.currentStatus",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "DelayCheckOutFlag"
+            ],
+            "where": [
+              {
+                "column": "FolioStatus",
+                "op": "=",
+                "param": {
+                  "name": "inHouse",
+                  "type": "int",
+                  "value": 2
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum"
+            ],
+            "where": [
+              {
+                "column": "FolioStatus",
+                "op": "=",
+                "param": {
+                  "name": "inHouse",
+                  "type": "int",
+                  "value": 2
+                }
+              },
+              {
+                "column": "DepartureDate",
+                "op": "=",
+                "param": {
+                  "name": "date",
+                  "type": "date",
+                  "arg": "date"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "CancelNum",
+              "GroupCode",
+              "ReservGuaranty"
+            ],
+            "where": [
+              {
+                "column": "FolioStatus",
+                "op": "=",
+                "param": {
+                  "name": "reserved",
+                  "type": "int",
+                  "value": 1
+                }
+              },
+              {
+                "column": "ArrivalDate",
+                "op": "=",
+                "param": {
+                  "name": "date",
+                  "type": "date",
+                  "arg": "date"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.dashboard.forecast",
       "contract_ver": 1,
       "kind": "read",
@@ -5198,6 +7520,50 @@
             ],
             "order_by": [],
             "max_rows": 5000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.housekeeping.rooms",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Room",
+            "columns": [
+              "RoomCode",
+              "RoomTypeCode",
+              "BuildingCode",
+              "WingCode",
+              "Floor",
+              "RoomAttributeCode",
+              "ExposureCode",
+              "HSKPClean",
+              "Inspected",
+              "HSKPOccupied"
+            ],
+            "where": [
+              {
+                "column": "RoomTypeCode",
+                "op": "<>",
+                "param": {
+                  "name": "pseudo",
+                  "type": "varchar",
+                  "value": "**",
+                  "size": 10
+                }
+              }
+            ],
+            "order_by": [
+              "RoomCode"
+            ],
+            "max_rows": 10000
           }
         }
       ]
