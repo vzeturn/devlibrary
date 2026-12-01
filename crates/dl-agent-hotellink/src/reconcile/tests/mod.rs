@@ -2,6 +2,7 @@
 //! repository and the reconciler cases.
 
 mod cancel;
+mod cancel_split;
 mod history;
 mod lookup;
 mod modify;
@@ -47,6 +48,8 @@ pub(crate) struct State {
     pub folios: Vec<Folio>,
     pub folios_by_ext: Option<HashMap<String, Vec<Folio>>>,
     pub folios_by_booker: Option<HashMap<String, Vec<Folio>>>,
+    /// When set, `GetFoliosByBooker` fails with it (RT-1754).
+    pub get_folios_by_booker_err: Option<String>,
     pub global_params: HashMap<String, i64>,
     /// By `ClientName`, in insertion order.
     pub clients: Vec<SmileClient>,
@@ -133,6 +136,9 @@ impl PmsRepo for FakeRepo {
     }
     fn get_folios_by_booker(&self, booker: &str) -> Result<Vec<Folio>> {
         let s = self.st();
+        if let Some(e) = &s.get_folios_by_booker_err {
+            return Err(Error::other(e.clone()));
+        }
         Ok(s.folios_by_booker
             .as_ref()
             .and_then(|m| m.get(booker).cloned())
