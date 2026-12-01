@@ -8,7 +8,6 @@
 //! to finish it, as the pms modules do.
 
 use std::panic::AssertUnwindSafe;
-use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -576,8 +575,7 @@ impl Link {
 
     fn answer(&self, item: &Queued) {
         let request = &item.request;
-        let in_flight = &self.health.metrics.in_flight;
-        in_flight.fetch_add(1, Ordering::Relaxed);
+        self.health.work_started();
         let response =
             std::panic::catch_unwind(AssertUnwindSafe(|| self.processor.handle_queued(item)))
                 .unwrap_or_else(|_| {
@@ -590,7 +588,7 @@ impl Link {
                     )
                 });
         self.results.push(response);
-        in_flight.fetch_sub(1, Ordering::Relaxed);
+        self.health.work_finished();
     }
 
     /// `UplinkLoopAsync`.

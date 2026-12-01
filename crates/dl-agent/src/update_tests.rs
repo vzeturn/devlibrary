@@ -177,7 +177,51 @@ fn policy_holds_unless_urgent_required_or_forced() {
     );
     let (fallback, err) =
         Policy::from_config(&dl_json::json!({"update": {"auto": false, "window": {"from": "x"}}}));
-    assert!(err.is_some() && !fallback.auto && fallback.window.is_none());
+    assert!(err.is_some() && !fallback.auto);
+    assert_eq!(
+        fallback.window,
+        Some(QUIET_WINDOW),
+        "a bad window keeps the quiet one"
+    );
+}
+
+#[test]
+fn a_site_without_a_window_updates_only_in_the_quiet_hours() {
+    let midnight_utc: u64 = 1_795_046_400; // 07:00 local (UTC+7)
+    let at = |local_hour: u64| midnight_utc + (24 + local_hour - 7) % 24 * 3600;
+    let m = manifest(Channel::Stable, "1.3.0", 10, b"x");
+    for body in [
+        dl_json::json!({}),
+        dl_json::json!({"update": {"auto": true}}),
+    ] {
+        let (p, err) = Policy::from_config(&body);
+        assert!(err.is_none());
+        assert_eq!(p.window, Some(QUIET_WINDOW), "{body:?}");
+    }
+    let p = Policy::from_config(&dl_json::json!({})).0;
+    assert!(p.hold(&m, at(0), false).unwrap().contains("01:00–05:00"));
+    assert_eq!(p.hold(&m, at(1), false), None);
+    assert_eq!(p.hold(&m, at(4), false), None);
+    assert!(p.hold(&m, at(5), false).is_some());
+    assert!(p.hold(&m, at(10), false).is_some(), "business hours wait");
+    assert_eq!(
+        p.hold(&m, at(10), true),
+        None,
+        "update_now still installs at once"
+    );
+    let mut urgent = manifest(Channel::Stable, "1.3.0", 10, b"x");
+    urgent.urgent = true;
+    assert_eq!(
+        p.hold(&urgent, at(10), false),
+        None,
+        "security and critical fixes skip it"
+    );
+    let any = Policy::from_config(&dl_json::json!({"update": {"window": null}})).0;
+    assert_eq!(
+        any.hold(&m, at(10), false),
+        None,
+        "window null means any time"
+    );
 }
 
 #[test]

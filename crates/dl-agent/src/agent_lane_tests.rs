@@ -58,6 +58,8 @@ fn stable_keeps_the_update_check_throttle_and_the_full_probation() {
     *hub.default.lock().unwrap() = Some((200, r#"{"accepted": 0}"#.into()));
     let new = b"new binary";
     let mut a = agent(&d, &hub, Vec::new());
+    // No quiet window (RT-1750 defaults stable to 01:00-05:00 local; 1300 s is 07:21 UTC+7).
+    a.config.current.body = json!({"modules": {}, "update": {"window": null}});
     hub.push(200, &hb("stable", true))
         .push(404, r#"{"error":"no_release"}"#);
     assert_eq!(a.step(1000), None);

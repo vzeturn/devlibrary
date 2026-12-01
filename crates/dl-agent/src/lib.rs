@@ -32,6 +32,8 @@ pub mod manifest;
 pub mod optout;
 pub mod proxy;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+pub mod relaunch;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod remote_attach;
 pub mod report;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
@@ -46,6 +48,7 @@ pub mod sys_module;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod tool;
 pub mod update;
+pub mod update_timing;
 pub mod version;
 pub mod watchdog;
 

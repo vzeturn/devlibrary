@@ -8,6 +8,7 @@ use crate::current_target;
 use crate::manifest::Manifest;
 use crate::report::{ProblemReport, Severity};
 use crate::update::{Decision, Pending, Policy};
+use crate::update_timing::{Gate, Timing};
 
 /// How an update check ended when it did not fail.
 #[derive(Debug, PartialEq, Eq)]
@@ -85,6 +86,9 @@ impl Agent {
         if let Some(reason) = policy.hold(&m, now, forced || self.fast_lane()) {
             return Ok(self.defer(format!("{version} waits: {reason}")));
         }
+        if let Some(reason) = self.wait_for_idle(now) {
+            return Ok(self.defer(format!("{version} waits: {reason}")));
+        }
         let bytes = self.hub.download(&artifact.url)?;
         // Record the probation before the swap: a crash in between then rolls back
         // or (if the swap never happened) is forgotten at the next boot.
@@ -125,6 +129,36 @@ impl Agent {
         self.supervisor.stop_all(self.opts.drain_wait);
         let ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         dl_log::info!("modules drained before the update"; ms = ms);
+    }
+
+    /// `Some(reason)` while a module has PMS work in flight or just finished some, so the
+    /// restart does not cut a request (RT-1750); on every channel and for `update_now` too.
+    /// After the configured cap the update goes ahead, with a warning.
+    fn wait_for_idle(&mut self, now: u64) -> Option<String> {
+        let (timing, bad) = Timing::from_config(&self.config.current.body);
+        if let Some(e) = bad {
+            self.report(Severity::Warning, "update_policy_invalid", &e.to_string());
+        }
+        match timing.gate(self.supervisor.activity(), now, self.busy_since) {
+            Gate::Go => {
+                self.busy_since = None;
+                None
+            }
+            Gate::Wait(why) => {
+                self.busy_since.get_or_insert(now);
+                Some(why)
+            }
+            Gate::GiveUp(why) => {
+                self.busy_since = None;
+                self.report_cmd(
+                    Severity::Warning,
+                    "update.install",
+                    "update_busy_timeout",
+                    &why,
+                );
+                None
+            }
+        }
     }
 
     fn defer(&mut self, reason: String) -> Checked {

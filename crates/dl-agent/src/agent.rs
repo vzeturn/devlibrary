@@ -104,26 +104,7 @@ impl Options {
     }
 }
 
-/// Why the run loop ended.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Exit {
-    /// Asked to stop (service stop, Ctrl-C).
-    Stopped,
-    /// Restart me: an update was installed or rolled back, or a `restart` command came.
-    Restart,
-    /// The hub revoked this agent; the identity is wiped.
-    Revoked,
-}
-
-impl Exit {
-    /// Process / service exit code: 75 makes the service manager restart the agent.
-    pub fn code(self) -> u32 {
-        match self {
-            Exit::Restart => crate::update::RESTART_EXIT_CODE as u32,
-            Exit::Stopped | Exit::Revoked => 0,
-        }
-    }
-}
+pub use crate::relaunch::Exit;
 
 /// One running agent.
 pub struct Agent {
@@ -151,6 +132,8 @@ pub struct Agent {
     hub_ok_at: u64,
     beat_at: u64,
     ignored_hub_urls: Vec<String>,
+    /// When the pending update first waited for the modules to go idle (RT-1750).
+    busy_since: Option<u64>,
 }
 
 impl Agent {
@@ -215,6 +198,7 @@ impl Agent {
             hub_ok_at: 0,
             beat_at: 0,
             ignored_hub_urls: Vec::new(),
+            busy_since: None,
             opts,
         })
         .inspect(|agent| {
@@ -306,7 +290,7 @@ impl Agent {
             Err(e) => {
                 // Without update state the agent still runs its modules; the problem is reported.
                 self.report(Severity::Critical, "boot_failed", &e.to_string());
-                Exit::Restart
+                Exit::Retry
             }
         };
         dl_log::info!("agent stopping"; reason = ?exit);

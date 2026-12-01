@@ -42,6 +42,10 @@ pub trait Sink: Send + Sync {
     /// The cloud answered an authenticated exchange at `unix_seconds` (the supervisor's
     /// watchdog restarts a link that stays silent while the cloud answers).
     fn cloud_link_ok(&self, _unix_seconds: u64) {}
+    /// A PMS request starts: an agent update waits until none is in flight (RT-1750).
+    fn work_started(&self) {}
+    /// The PMS request begun with [`Sink::work_started`] is answered.
+    fn work_finished(&self) {}
 }
 
 /// Counters published as metrics.
@@ -245,6 +249,19 @@ impl Health {
         let mut ctx = Map::new();
         ctx.insert("operation", Value::from(truncate(operation, 64)));
         self.report(Severity::Warning, OP_REFUSED, &truncate(reason, 200), ctx);
+    }
+
+    /// A request is being worked on: counted in `in_flight` and told to the supervisor, so
+    /// an agent update waits for it (RT-1750).
+    pub fn work_started(&self) {
+        self.metrics.in_flight.fetch_add(1, Ordering::Relaxed);
+        self.sink.work_started();
+    }
+
+    /// The request begun with [`Health::work_started`] is answered.
+    pub fn work_finished(&self) {
+        self.metrics.in_flight.fetch_sub(1, Ordering::Relaxed);
+        self.sink.work_finished();
     }
 
     /// Counts an answer by its status.
