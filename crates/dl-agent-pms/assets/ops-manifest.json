@@ -313,6 +313,14 @@
       ]
     },
     {
+      "name": "BreakfastCode",
+      "columns": [
+        "BFDescription",
+        "BreakfastCode",
+        "InActive"
+      ]
+    },
+    {
       "name": "Building",
       "columns": [
         "BuildingCode",
@@ -502,6 +510,13 @@
       ]
     },
     {
+      "name": "Cruises",
+      "columns": [
+        "CCode",
+        "CName"
+      ]
+    },
+    {
       "name": "CurrencyDef",
       "columns": [
         "CityLdgExRate",
@@ -624,6 +639,8 @@
       "name": "FolioBalanceCode",
       "columns": [
         "BalanceCode",
+        "BCHidden",
+        "BCOrder",
         "Description"
       ]
     },
@@ -844,9 +861,18 @@
     {
       "name": "GroupFolio",
       "columns": [
+        "AckBy",
+        "ConfirmNum",
+        "CreateTime",
+        "ExternGroupCode",
+        "FirstArrivalDate",
         "GroupCode",
+        "GroupName",
         "GroupStatusCode",
         "IsCanceled",
+        "isOB",
+        "LastDepartureDate",
+        "PrivateRemark",
         "ReleaseDate"
       ]
     },
@@ -879,6 +905,19 @@
         "ClerkName",
         "HSKPClerkID",
         "InActive"
+      ]
+    },
+    {
+      "name": "HSKPFDMessage",
+      "columns": [
+        "Dest",
+        "HotelID",
+        "LastChangeClerkID",
+        "MessageDate",
+        "MessageNumber",
+        "MessageText",
+        "Source",
+        "Status"
       ]
     },
     {
@@ -1304,6 +1343,14 @@
         "Sts2",
         "Sts3",
         "Sts4"
+      ]
+    },
+    {
+      "name": "PackageCode",
+      "columns": [
+        "Description",
+        "Disabled",
+        "PackageCode"
       ]
     },
     {
@@ -1975,6 +2022,7 @@
         "AutoPost",
         "CrAccount",
         "CreditCardType",
+        "Currency",
         "CurrencyCode",
         "DASAccount",
         "DASAccountS",
@@ -9004,6 +9052,50 @@
       ]
     },
     {
+      "name": "fo.folio.windowLines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "FolioBalanceCode",
+              "TransactionAmount"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": "=",
+                "param": {
+                  "name": "folioNum",
+                  "type": "varchar",
+                  "size": 10,
+                  "arg": "folioNum"
+                }
+              },
+              {
+                "column": "FolioBalanceCode",
+                "op": "<>",
+                "param": {
+                  "name": "voidWindow",
+                  "type": "varchar",
+                  "size": 2,
+                  "value": "V"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.folioLogDef.list",
       "contract_ver": 1,
       "kind": "read",
@@ -9032,6 +9124,126 @@
       "timeout_ms": 30000,
       "idempotent": true,
       "calls": []
+    },
+    {
+      "name": "fo.groups.online",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GroupFolio",
+            "columns": [
+              "GroupCode",
+              "ExternGroupCode",
+              "GroupName",
+              "FirstArrivalDate",
+              "LastDepartureDate",
+              "CreateTime",
+              "ConfirmNum",
+              "PrivateRemark",
+              "AckBy"
+            ],
+            "where": [
+              {
+                "column": "isOB",
+                "op": "=",
+                "param": {
+                  "name": "isOB",
+                  "type": "bit",
+                  "value": true
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.hkmsg.received",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "HSKPFDMessage",
+            "columns": [
+              "MessageNumber",
+              "MessageText",
+              "MessageDate",
+              "Status",
+              "LastChangeClerkID",
+              "Source",
+              "Dest",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "Dest",
+                "op": "=",
+                "param": {
+                  "name": "side",
+                  "type": "nvarchar",
+                  "size": 20,
+                  "arg": "side"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.hkmsg.sent",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "HSKPFDMessage",
+            "columns": [
+              "MessageNumber",
+              "MessageText",
+              "MessageDate",
+              "Status",
+              "LastChangeClerkID",
+              "Source",
+              "Dest",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "Source",
+                "op": "=",
+                "param": {
+                  "name": "side",
+                  "type": "nvarchar",
+                  "size": 20,
+                  "arg": "side"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
     },
     {
       "name": "fo.hotelDate.get",
@@ -9310,6 +9522,31 @@
       ]
     },
     {
+      "name": "fo.masterdata.balanceorder",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FolioBalanceCode",
+            "columns": [
+              "BalanceCode",
+              "Description",
+              "BCOrder",
+              "BCHidden"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.masterdata.benefit",
       "contract_ver": 1,
       "kind": "read",
@@ -9373,6 +9610,30 @@
               "BookStatusCode",
               "Description",
               "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.masterdata.breakfastcode",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "BreakfastCode",
+            "columns": [
+              "BreakfastCode",
+              "BFDescription",
+              "InActive"
             ],
             "where": [],
             "order_by": [],
@@ -9597,6 +9858,29 @@
       ]
     },
     {
+      "name": "fo.masterdata.cruises",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Cruises",
+            "columns": [
+              "CCode",
+              "CName"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.masterdata.currency",
       "contract_ver": 1,
       "kind": "read",
@@ -9619,6 +9903,35 @@
               "CityLdgExRate",
               "Transactioncode",
               "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.masterdata.depositcode",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "TransactionCode",
+            "columns": [
+              "TransactionCode",
+              "TransactionSubCode",
+              "Description",
+              "TransactionGroup",
+              "HaveSubCode",
+              "ValidReservation",
+              "Currency",
+              "CurrencyCode"
             ],
             "where": [],
             "order_by": [],
@@ -10167,6 +10480,30 @@
               "Sts3",
               "Sts4",
               "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.masterdata.packagecode",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "PackageCode",
+            "columns": [
+              "PackageCode",
+              "Description",
+              "Disabled"
             ],
             "where": [],
             "order_by": [],
@@ -10798,6 +11135,30 @@
               "TransferTypeCode",
               "Description",
               "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.masterdata.trnautopost",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "TransactionCode",
+            "columns": [
+              "TransactionCode",
+              "TransactionSubCode",
+              "AutoPost"
             ],
             "where": [],
             "order_by": [],
@@ -13649,6 +14010,40 @@
             ],
             "order_by": [],
             "max_rows": 5000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.settings.globalParam",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GlobalParameter",
+            "columns": [
+              "ParaName",
+              "ParaString"
+            ],
+            "where": [
+              {
+                "column": "ParaName",
+                "op": "=",
+                "param": {
+                  "name": "paraName",
+                  "type": "varchar",
+                  "size": 30,
+                  "arg": "paraName"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
           }
         }
       ]

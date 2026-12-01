@@ -290,6 +290,10 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "fo.dashboard.today@1",
             "fo.departures.expected@1",
             "fo.departures.onDate@1",
+            "fo.folio.windowLines@1",
+            "fo.groups.online@1",
+            "fo.hkmsg.received@1",
+            "fo.hkmsg.sent@1",
             "fo.hotelDate.get@1",
             "fo.housekeeping.blocks@1",
             "fo.housekeeping.duty@1",
@@ -298,9 +302,11 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "fo.housekeeping.staff@1",
             "fo.inhouse.list@1",
             "fo.masterdata.balancecode@1",
+            "fo.masterdata.balanceorder@1",
             "fo.masterdata.benefit@1",
             "fo.masterdata.bookby@1",
             "fo.masterdata.bookstatus@1",
+            "fo.masterdata.breakfastcode@1",
             "fo.masterdata.buildings@1",
             "fo.masterdata.cancelreason@1",
             "fo.masterdata.clerk@1",
@@ -309,7 +315,9 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "fo.masterdata.company@1",
             "fo.masterdata.country@1",
             "fo.masterdata.creditcardtype@1",
+            "fo.masterdata.cruises@1",
             "fo.masterdata.currency@1",
+            "fo.masterdata.depositcode@1",
             "fo.masterdata.floor@1",
             "fo.masterdata.functionroom@1",
             "fo.masterdata.functionroomtype@1",
@@ -331,6 +339,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "fo.masterdata.membercategory@1",
             "fo.masterdata.membertype@1",
             "fo.masterdata.origin@1",
+            "fo.masterdata.packagecode@1",
             "fo.masterdata.party@1",
             "fo.masterdata.payment@1",
             "fo.masterdata.paymentmode@1",
@@ -354,6 +363,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "fo.masterdata.transactioncodes@1",
             "fo.masterdata.transactiontype@1",
             "fo.masterdata.transfertype@1",
+            "fo.masterdata.trnautopost@1",
             "fo.masterdata.vip@1",
             "fo.masterdata.wings@1",
             "fo.pos.post@1",
@@ -367,6 +377,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "fo.revenue.facts@2",
             "fo.roomplan.bars@1",
             "fo.roomplan.rooms@1",
+            "fo.settings.globalParam@1",
             "pos.cashier.byInitial@1",
             "pos.cashier.login@1",
             "pos.check.close@1",
@@ -411,7 +422,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
     assert_eq!(journal.get("entries").and_then(Value::as_u64), Some(1));
     assert_eq!(journal.get("full").and_then(Value::as_bool), Some(false));
     let ops = status.get("ops").and_then(Value::as_array).expect("ops");
-    assert_eq!(ops.len(), 182);
+    assert_eq!(ops.len(), 193);
 
     // An op for a database outside SMILE_FO/POS/BO is a bad frame: the agent closes.
     assert!(r.command("pms.reconnect").ok);

@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- dl-agent-pms: embed the ops manifest with 11 new select-only front-desk ops (folio window lines, online groups, front desk and housekeeping messages, six code lists, one global setting), so those screens work on an agent tenant (RT-1711).
+
 - dl-agent-hotellink: a Hotel Link cancel also cancels the front-desk room splits of the booking (RT-1754): live folios that carry the booking's Booker (OTA ref) in the ConfirmNum of a keyed folio being cancelled, without an ExternalConfirmNumber of their own, are cancelled in the same transaction with an `HL:Cancel` FolioLog row naming the keyed folio. Before, the cancel stopped at the keyed folio and the copy stayed live (hub PMS audit "PMS còn booking đã hủy"). A split the cancel policy protects (checked in, room lock) is left alone and still alerts; a failed split lookup fails the job so it retries. Same fix as the Go agent (sr-hotel-link-api).
 
 - dl-agent-pms: embed the ops manifest with the select-only master-data list ops (52 setup and guest-code tables), so those screens work on an agent tenant (RT-1711).
