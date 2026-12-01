@@ -31,6 +31,7 @@ dl-bench = { path = "crates/dl-bench" }
 dl-ffi = { path = "crates/dl-ffi" }
 dl-tls = { path = "crates/dl-tls" }
 dl-http = { path = "crates/dl-http" }
+dl-edge = { path = "crates/dl-edge" }
 dl-winsvc = { path = "crates/dl-winsvc" }
 dl-tds = { path = "crates/dl-tds" }
 dl-ws = { path = "crates/dl-ws" }
