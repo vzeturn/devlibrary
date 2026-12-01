@@ -5,7 +5,10 @@
 
 mod commands_support;
 
-use dl_agent_pda_sync::commands::{SiteCommandExecutor, reasons};
+use dl_agent_pda_sync::commands::{
+    FoHotelDateRead, FoHotelDateSource, FoMealGroupsRead, FoMealRead, FoMealSource, PoNumberRead,
+    PoNumberReadSource, SiteCommandExecutor, reasons,
+};
 use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
     CommandStatus, OrderPoNumberPayload, SyncCommand, SyncCommandResult,
@@ -43,6 +46,40 @@ fn exec(store: &Arc<FakeStore>, c: &SyncCommand) -> SyncCommandResult {
         .expect("the command runs")
 }
 
+/// RT-1610: `fo.hotel_date` is advertised too; the `{}` payload never reaches the source.
+struct NoHotelDate;
+
+impl FoHotelDateSource for NoHotelDate {
+    fn read(&self, _rvc: i32, _ctx: &Ctx) -> dl_agent_pda_sync::commands::Result<FoHotelDateRead> {
+        Ok(FoHotelDateRead::default())
+    }
+}
+
+/// RT-1737, RT-1738: `fo.meal_package` and `fo.meal_groups` are advertised too.
+struct NoMeal;
+
+impl FoMealSource for NoMeal {
+    fn meal_packages(
+        &self,
+        _rvc: i32,
+        _room: &str,
+        _meal_date: &str,
+        _ctx: &Ctx,
+    ) -> dl_agent_pda_sync::commands::Result<FoMealRead> {
+        Ok(FoMealRead::default())
+    }
+
+    fn meal_groups(
+        &self,
+        _rvc: i32,
+        _meal_date: &str,
+        _group_code: Option<&str>,
+        _ctx: &Ctx,
+    ) -> dl_agent_pda_sync::commands::Result<FoMealGroupsRead> {
+        Ok(FoMealGroupsRead::default())
+    }
+}
+
 fn command(payload: Json) -> SyncCommand {
     SyncCommand {
         command_id: Uuid::new_v4(),
@@ -56,6 +93,20 @@ fn command(payload: Json) -> SyncCommand {
         aggregate_seq: None,
         idempotency_key: None,
         tenant_id: None,
+    }
+}
+
+/// An empty `pos.po_number_read` source (RT-1501): the advertised read verb needs one to run.
+struct NoPoNumbers;
+
+impl PoNumberReadSource for NoPoNumbers {
+    fn read(
+        &self,
+        _check_no: Option<i64>,
+        _take: i32,
+        _ctx: &Ctx,
+    ) -> dl_agent_pda_sync::commands::Result<PoNumberRead> {
+        Ok(PoNumberRead::default())
     }
 }
 
@@ -84,9 +135,36 @@ fn the_agent_advertises_po_number_and_runs_every_verb_it_advertises() {
             type_: verb.clone(),
             ..command(stj::parse("{}").unwrap())
         };
-        let r = exec(&store, &c);
+        let r = SiteCommandExecutor::new(store.clone(), clock(1_794_729_600), &Logger::none())
+            .with_po_number_reads(Arc::new(NoPoNumbers))
+            .with_fo_hotel_date(Arc::new(NoHotelDate))
+            .with_fo_meal(Arc::new(NoMeal))
+            .execute(&c, &Ctx::background())
+            .expect("the command runs");
         assert_ne!(r.reason.as_deref(), Some(reasons::UNKNOWN_TYPE), "{verb}");
     }
+}
+
+/// The verbs the PDAOrder references advertise in their heartbeat `commands` (RT-1751): the
+/// union of the read, meal check and `txn.*` posting verbs, next to the order verbs.
+#[test]
+fn the_agent_lists_every_read_meal_check_and_posting_verb_the_references_advertise() {
+    let advertised = dl_agent_pda_sync::commands::runnable_order_types();
+    for verb in [
+        "fo.hotel_date",
+        "fo.meal_package",
+        "fo.meal_groups",
+        "pos.meal_check_post",
+        "pos.po_number_read",
+        "txn.fo_post_batch",
+        "txn.ar_post_invoice",
+    ] {
+        assert!(advertised.iter().any(|v| v == verb), "{verb}");
+    }
+    let mut sorted = advertised.clone();
+    sorted.sort();
+    sorted.dedup();
+    assert_eq!(sorted.len(), advertised.len(), "no verb is listed twice");
 }
 
 fn refused(r: &SyncCommandResult, reason: &str) {

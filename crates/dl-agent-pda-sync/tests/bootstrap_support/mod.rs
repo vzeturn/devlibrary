@@ -108,6 +108,9 @@ fn matches(step: &BootstrapStep, script: &str) -> bool {
                 && !script.contains("INVUpdateGLAvg")
                 && !script.contains("dbo.InvSession")
                 && !script.contains("dbo.RCVUpdateGL")
+                && !script.contains("dbo.HotelParameter")
+                && !script.contains("dbo.ARReCalculateBalance")
+                && !script.contains("dbo.AdditionalName")
         }
         StepKind::Grants => grant && script.contains("Pda_SyncState"),
         StepKind::CommandGrants => grant && script.contains("dbo.TableReservation"),
@@ -146,7 +149,13 @@ fn matches(step: &BootstrapStep, script: &str) -> bool {
                 && script.contains("PostInterfaceTransactionToFolio")
         }
         StepKind::PoNumberGrants => grant && script.contains("dbo.tmpInvoice (PONumber)"),
+        StepKind::FoPostGrants => grant && script.contains("dbo.HotelParameter"),
+        StepKind::ArPostGrants => grant && script.contains("dbo.ARReCalculateBalance"),
+        StepKind::FoPictureGrants => {
+            grant && script.contains("dbo.AdditionalName") && script.contains("dbo.ProfilePicture")
+        }
         StepKind::FullRwGrants => grant && script.contains("db_datawriter"),
+        StepKind::MoneyCardGrants => grant && script.contains("N'MoneyCardTrn'"),
         StepKind::Table => script.contains(&format!("CREATE TABLE dbo.{}", step.object_name)),
     }
 }
@@ -332,4 +341,34 @@ pub fn new_bootstrapper(sql: &FakeSqlAdmin, secrets: &SharedSecretStore) -> SqlB
         secrets.clone(),
         &Logger::none(),
     )
+}
+
+pub fn sorted(mut v: Vec<(String, String, String)>) -> Vec<(String, String, String)> {
+    v.sort();
+    v
+}
+
+pub fn expect(rows: &[(&str, &str, &str)]) -> Vec<(String, String, String)> {
+    sorted(
+        rows.iter()
+            .map(|(a, b, c)| ((*a).to_owned(), (*b).to_owned(), (*c).to_owned()))
+            .collect(),
+    )
+}
+
+/// An agent-owned table: `Pda_Sync*` or `Pda_TxnApplied` (ADR 0159).
+pub fn agent_owned(t: &str) -> bool {
+    t.starts_with("Pda_Sync")
+        || t == "Pda_TxnApplied"
+        || t.starts_with("Pda_TxnStock")
+        || t == "Pda_FoPostLog"
+        || t == "Pda_ArPostLog"
+}
+
+/// The code of a script without its `--` comments.
+pub fn code(sql: &str) -> String {
+    sql.split('\n')
+        .map(|l| l.find("--").map_or(l, |at| &l[..at]))
+        .collect::<Vec<_>>()
+        .join("\n")
 }

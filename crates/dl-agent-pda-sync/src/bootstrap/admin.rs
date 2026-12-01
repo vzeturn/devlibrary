@@ -461,14 +461,26 @@ impl SqlAdmin for SqlServerAdmin {
         if step.kind == StepKind::MoneyGrants {
             return money_grants_exist(&mut c, step, ctx);
         }
+        if step.kind == StepKind::MoneyCardGrants {
+            return super::money_card_check::money_card_grants_exist(&mut c, step.object_name, ctx);
+        }
         if step.kind == StepKind::FoInhouseGrants {
             return fo_inhouse_grants_exist(&mut c, step, ctx);
+        }
+        if step.kind == StepKind::FoPictureGrants {
+            return super::fo_picture_check::fo_picture_grants_exist(&mut c, step, ctx);
         }
         if step.kind == StepKind::PostToSmileGrants {
             return post_to_smile_grants_exist(&mut c, step, ctx);
         }
         if step.kind == StepKind::FoRoomChargeGrants {
             return super::fo_room_charge_check::fo_room_charge_grants_exist(&mut c, step, ctx);
+        }
+        if step.kind == StepKind::FoPostGrants {
+            return super::post_grant_checks::fo_post_grants_exist(&mut c, step.object_name, ctx);
+        }
+        if step.kind == StepKind::ArPostGrants {
+            return super::post_grant_checks::ar_post_grants_exist(&mut c, step.object_name, ctx);
         }
         if matches!(
             step.kind,

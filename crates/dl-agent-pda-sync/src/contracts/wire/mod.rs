@@ -4,13 +4,20 @@
 mod blobs;
 mod envelope;
 mod fingerprint;
+mod fo_ar;
+mod fo_guest_picture;
+mod fo_hotel_date;
 mod fo_inhouse;
 mod hops;
 mod legacy_import;
+mod meal_check;
+mod meal_groups;
 mod money;
+mod money_card;
 mod order;
 mod pos_bills;
 mod pos_order_residue;
+mod pos_po_number_read;
 mod pos_revenue;
 mod pos_stock;
 mod print;
@@ -20,8 +27,10 @@ mod staff_sync;
 mod streams;
 mod sync_verify;
 mod table_commands;
+mod txn_ar_post;
 mod txn_commands;
 mod txn_counters;
+mod txn_fo_post;
 mod txn_room_charge;
 mod txn_shift;
 mod txn_stock;
@@ -35,15 +44,28 @@ pub use envelope::{
     SyncHeartbeat, SyncMode, SyncRow, SyncTombstone, wire_version,
 };
 pub use fingerprint::{CheckStateFingerprint, CheckStateHeader, CheckStateLine, check_aggregate};
+pub use fo_ar::{FoArAccount, FoArSearchPayload, FoArSearchResult};
+pub use fo_guest_picture::{FoGuestPicturePayload, FoGuestPictureResult, fo_guest_picture_reasons};
+pub use fo_hotel_date::{FoHotelDatePayload, FoHotelDateResult, fo_hotel_date_reasons};
 pub use fo_inhouse::{FoInHouseGuest, FoInHouseSearchPayload, FoInHouseSearchResult};
 pub use hops::{BatchHops, ResultHops, with_t_sent};
 pub use legacy_import::{
     LegacyImportAck, LegacyImportBranchAck, LegacyImportHostPrinterAck, LegacyImportTableAck,
     legacy_import_wire,
 };
+pub use meal_check::{
+    FoMealPackage, FoMealPackagePayload, FoMealPackageResult, PosMealCheckPostPayload,
+    PosMealCheckPostResult, meal_check_outcomes, meal_check_reasons,
+};
+pub use meal_groups::{FoMealGroup, FoMealGroupsPayload, FoMealGroupsResult};
 pub use money::{
     OrderCheckClosePayload, OrderCheckCloseResult, OrderRoomChargePayload, OrderTenderAddPayload,
     OrderTenderRemovePayload, money_command_reasons, money_command_types,
+};
+pub use money_card::{
+    MoneyCardBalancePayload, MoneyCardBalanceResult, MoneyCardIssuePayload, MoneyCardStoreAccount,
+    MoneyCardStoreEntry, MoneyCardTopUpPayload, MoneyCardTopUpResult, money_card_reasons,
+    money_card_types,
 };
 pub use order::{
     OrderCheckLine, OrderCheckOpenPayload, OrderCheckResult, OrderComboPostPayload,
@@ -56,6 +78,7 @@ pub use pos_bills::{
 pub use pos_order_residue::{
     PosOrderResiduePayload, PosOrderResidueResult, PosResidueCheck, PosResidueInfo,
 };
+pub use pos_po_number_read::{PosPoNumberReadPayload, PosPoNumberReadResult, PosPoNumberRow};
 pub use pos_revenue::{PosRevenueDay, PosRevenueSummaryPayload, PosRevenueSummaryResult};
 pub use pos_stock::{
     PosStockBalance, PosStockBalancePayload, PosStockBalanceResult, pos_stock_types,
@@ -88,12 +111,21 @@ pub use table_commands::{
     OrderTableTransferPayload, is_local_timestamp, multi_check_aggregate, table_command_reasons,
     table_command_types,
 };
+pub use txn_ar_post::{
+    MAX_ACCOUNT as AR_POST_MAX_ACCOUNT, TxnArPostInvoicePayload, TxnArPostInvoiceResult,
+    txn_ar_post_outcomes, txn_ar_post_reasons, txn_ar_post_scope, txn_ar_post_types,
+};
 pub use txn_commands::{
     TxnSnapshotPayload, TxnSnapshotResult, TxnTableRows, json_int64 as txn_json_int64,
     txn_command_types, txn_outcomes, txn_reasons, txn_scopes,
 };
 pub use txn_counters::{
     TxnCounterFloor, TxnCounterState, TxnCountersPayload, TxnCountersResult, txn_counter_names,
+};
+pub use txn_fo_post::{
+    MAX_FOLIO as FO_POST_MAX_FOLIO, MAX_LINES as FO_POST_MAX_LINES, STS_CODES as FO_POST_STS_CODES,
+    TxnFoPostBatchPayload, TxnFoPostBatchResult, TxnFoPostLine, txn_fo_post_outcomes,
+    txn_fo_post_reasons, txn_fo_post_scope, txn_fo_post_types,
 };
 pub use txn_room_charge::{
     TxnRoomChargePayload, TxnRoomChargeResult, TxnRoomChargeVoidPayload, room_charge_hash_line,

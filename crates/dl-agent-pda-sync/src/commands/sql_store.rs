@@ -433,4 +433,20 @@ impl SiteCommandUnit for SqlSiteCommandUnit<'_> {
     fn stock(&mut self) -> &mut dyn super::stock_unit::TxnStockUnit {
         self
     }
+
+    fn money_cards(&mut self) -> &mut dyn super::money_card::MoneyCardUnit {
+        self
+    }
+
+    fn fo_post(&mut self) -> &mut dyn super::fo_post_batch::FoPostBatchUnit {
+        self
+    }
+
+    fn ar_post(&mut self) -> &mut dyn super::ar_post_invoice::ArPostUnit {
+        self
+    }
+
+    fn meal_check(&mut self) -> &mut dyn super::meal_check::MealCheckUnit {
+        self
+    }
 }
