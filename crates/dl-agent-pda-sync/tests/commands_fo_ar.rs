@@ -242,7 +242,9 @@ fn an_agent_without_the_source_rejects_the_type_and_the_read_is_not_an_order_ver
     );
     assert_eq!(r.status, CommandStatus::Rejected);
     assert_eq!(r.reason.as_deref(), Some(reasons::UNKNOWN_TYPE));
-    assert!(!runnable_order_types().iter().any(|t| t == "fo.ar_search"));
+    // RT-1751: advertised so the cloud queues it, but still not an order verb.
+    assert!(runnable_order_types().iter().any(|t| t == "fo.ar_search"));
+    assert!(!dl_agent_pda_sync::commands::is_order_verb("fo.ar_search"));
 }
 
 // Names come out of the AR database as TCVN3 bytes; staff type Unicode with or without accents.

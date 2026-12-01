@@ -6,8 +6,9 @@
 mod commands_support;
 
 use dl_agent_pda_sync::commands::{
-    FoHotelDateRead, FoHotelDateSource, FoMealGroupsRead, FoMealRead, FoMealSource, PoNumberRead,
-    PoNumberReadSource, SiteCommandExecutor, reasons,
+    FoArRead, FoArSource, MoneyCardRead, MoneyCardSource, FoHotelDateRead, FoHotelDateSource, FoMealGroupsRead, FoMealRead,
+    FoMealSource, FoPictureRead, FoPictureSource, PoNumberRead, PoNumberReadSource,
+    SiteCommandExecutor, reasons,
 };
 use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
@@ -52,6 +53,47 @@ struct NoHotelDate;
 impl FoHotelDateSource for NoHotelDate {
     fn read(&self, _rvc: i32, _ctx: &Ctx) -> dl_agent_pda_sync::commands::Result<FoHotelDateRead> {
         Ok(FoHotelDateRead::default())
+    }
+}
+
+/// RT-1751: `fo.ar_search` and `fo.guest_picture` are advertised too.
+struct NoAr;
+
+impl FoArSource for NoAr {
+    fn search(
+        &self,
+        _rvc: i32,
+        _query: &str,
+        _limit: i32,
+        _ctx: &Ctx,
+    ) -> dl_agent_pda_sync::commands::Result<FoArRead> {
+        Ok(FoArRead::default())
+    }
+}
+
+struct NoCard;
+
+impl MoneyCardSource for NoCard {
+    fn balance(
+        &self,
+        _p: &dl_agent_pda_sync::contracts::wire::MoneyCardBalancePayload,
+        _ctx: &Ctx,
+    ) -> dl_agent_pda_sync::commands::Result<MoneyCardRead> {
+        Ok(MoneyCardRead::default())
+    }
+}
+
+struct NoPicture;
+
+impl FoPictureSource for NoPicture {
+    fn picture(
+        &self,
+        _rvc: i32,
+        _room_no: &str,
+        _folio_num: i64,
+        _ctx: &Ctx,
+    ) -> dl_agent_pda_sync::commands::Result<FoPictureRead> {
+        Ok(FoPictureRead::Found(Vec::new()))
     }
 }
 
@@ -139,6 +181,9 @@ fn the_agent_advertises_po_number_and_runs_every_verb_it_advertises() {
             .with_po_number_reads(Arc::new(NoPoNumbers))
             .with_fo_hotel_date(Arc::new(NoHotelDate))
             .with_fo_meal(Arc::new(NoMeal))
+            .with_money_card_reads(Arc::new(NoCard))
+            .with_fo_ar(Arc::new(NoAr))
+            .with_fo_picture(Arc::new(NoPicture))
             .execute(&c, &Ctx::background())
             .expect("the command runs");
         assert_ne!(r.reason.as_deref(), Some(reasons::UNKNOWN_TYPE), "{verb}");
@@ -152,6 +197,11 @@ fn the_agent_lists_every_read_meal_check_and_posting_verb_the_references_adverti
     let advertised = dl_agent_pda_sync::commands::runnable_order_types();
     for verb in [
         "fo.hotel_date",
+        "fo.ar_search",
+        "fo.guest_picture",
+        "moneycard.balance",
+        "moneycard.issue",
+        "moneycard.topup",
         "fo.meal_package",
         "fo.meal_groups",
         "pos.meal_check_post",
