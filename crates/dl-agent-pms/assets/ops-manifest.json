@@ -401,14 +401,28 @@
       ]
     },
     {
+      "name": "FolioRoomNight",
+      "columns": [
+        "Comp",
+        "hDate",
+        "HouseUse",
+        "NumGuest",
+        "OOI",
+        "OOO",
+        "RoomTypeCode"
+      ]
+    },
+    {
       "name": "FolioTransaction",
       "columns": [
         "FolioBalanceCode",
         "FolioNum",
         "HotelID",
+        "OriginRoom",
         "PostingClerkID",
         "ServiceCharge",
         "STaxAmount",
+        "SubAmount",
         "TaxAmount",
         "TransactionAmount",
         "TransactionCode",
@@ -8042,6 +8056,572 @@
             "where": [],
             "order_by": [],
             "max_rows": 5000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.roomTypeOccupancy",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "RoomType",
+            "columns": [
+              "RoomTypeCode",
+              "Description",
+              "NumRoom"
+            ],
+            "where": [],
+            "order_by": [
+              "RoomTypeCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "RoomTypeCode",
+              "CancelNum"
+            ],
+            "where": [
+              {
+                "column": "FolioStatus",
+                "op": "=",
+                "param": {
+                  "name": "blockStatus",
+                  "type": "int",
+                  "value": 4
+                }
+              }
+            ],
+            "order_by": [
+              "RoomTypeCode",
+              "CancelNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "count",
+                "as": "folios"
+              }
+            ],
+            "group_by": [
+              "RoomTypeCode",
+              "CancelNum"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioRoomNight",
+            "columns": [
+              "RoomTypeCode",
+              "OOO",
+              "OOI",
+              "HouseUse",
+              "Comp"
+            ],
+            "where": [
+              {
+                "column": "hDate",
+                "op": "=",
+                "param": {
+                  "name": "to",
+                  "type": "date",
+                  "arg": "to"
+                }
+              }
+            ],
+            "order_by": [
+              "RoomTypeCode"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "NumGuest",
+                "as": "guests"
+              },
+              {
+                "fn": "count",
+                "as": "nights"
+              }
+            ],
+            "group_by": [
+              "RoomTypeCode",
+              "OOO",
+              "OOI",
+              "HouseUse",
+              "Comp"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioRoomNight",
+            "columns": [
+              "RoomTypeCode",
+              "OOO",
+              "OOI",
+              "HouseUse",
+              "Comp"
+            ],
+            "where": [
+              {
+                "column": "hDate",
+                "op": ">=",
+                "param": {
+                  "name": "monthStart",
+                  "type": "date",
+                  "arg": "monthStart"
+                }
+              },
+              {
+                "column": "hDate",
+                "op": "<=",
+                "param": {
+                  "name": "to",
+                  "type": "date",
+                  "arg": "to"
+                }
+              }
+            ],
+            "order_by": [
+              "RoomTypeCode"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "NumGuest",
+                "as": "guests"
+              },
+              {
+                "fn": "count",
+                "as": "nights"
+              }
+            ],
+            "group_by": [
+              "RoomTypeCode",
+              "OOO",
+              "OOI",
+              "HouseUse",
+              "Comp"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioRoomNight",
+            "columns": [
+              "RoomTypeCode",
+              "OOO",
+              "OOI",
+              "HouseUse",
+              "Comp"
+            ],
+            "where": [
+              {
+                "column": "hDate",
+                "op": ">=",
+                "param": {
+                  "name": "yearStart",
+                  "type": "date",
+                  "arg": "yearStart"
+                }
+              },
+              {
+                "column": "hDate",
+                "op": "<=",
+                "param": {
+                  "name": "to",
+                  "type": "date",
+                  "arg": "to"
+                }
+              }
+            ],
+            "order_by": [
+              "RoomTypeCode"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "NumGuest",
+                "as": "guests"
+              },
+              {
+                "fn": "count",
+                "as": "nights"
+              }
+            ],
+            "group_by": [
+              "RoomTypeCode",
+              "OOO",
+              "OOI",
+              "HouseUse",
+              "Comp"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioRoomNight",
+            "columns": [
+              "RoomTypeCode",
+              "OOO",
+              "OOI",
+              "HouseUse",
+              "Comp"
+            ],
+            "where": [
+              {
+                "column": "hDate",
+                "op": ">=",
+                "param": {
+                  "name": "from",
+                  "type": "date",
+                  "arg": "from"
+                }
+              },
+              {
+                "column": "hDate",
+                "op": "<=",
+                "param": {
+                  "name": "to",
+                  "type": "date",
+                  "arg": "to"
+                }
+              }
+            ],
+            "order_by": [
+              "RoomTypeCode"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "NumGuest",
+                "as": "guests"
+              },
+              {
+                "fn": "count",
+                "as": "nights"
+              }
+            ],
+            "group_by": [
+              "RoomTypeCode",
+              "OOO",
+              "OOI",
+              "HouseUse",
+              "Comp"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "OriginRoom"
+            ],
+            "where": [
+              {
+                "column": "TransactionCode",
+                "op": "=",
+                "param": {
+                  "name": "roomCharge",
+                  "type": "varchar",
+                  "value": "110",
+                  "size": 5
+                }
+              },
+              {
+                "column": "TransactionSubCode",
+                "op": "=",
+                "param": {
+                  "name": "roomChargeSub",
+                  "type": "int",
+                  "value": 1
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "=",
+                "param": {
+                  "name": "to",
+                  "type": "date",
+                  "arg": "to"
+                }
+              }
+            ],
+            "order_by": [
+              "OriginRoom"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "SubAmount",
+                "as": "sub"
+              },
+              {
+                "fn": "sum",
+                "column": "TaxAmount",
+                "as": "tax"
+              },
+              {
+                "fn": "sum",
+                "column": "ServiceCharge",
+                "as": "service"
+              }
+            ],
+            "group_by": [
+              "OriginRoom"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "OriginRoom"
+            ],
+            "where": [
+              {
+                "column": "TransactionCode",
+                "op": "=",
+                "param": {
+                  "name": "roomCharge",
+                  "type": "varchar",
+                  "value": "110",
+                  "size": 5
+                }
+              },
+              {
+                "column": "TransactionSubCode",
+                "op": "=",
+                "param": {
+                  "name": "roomChargeSub",
+                  "type": "int",
+                  "value": 1
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "monthStart",
+                  "type": "date",
+                  "arg": "monthStart"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<=",
+                "param": {
+                  "name": "to",
+                  "type": "date",
+                  "arg": "to"
+                }
+              }
+            ],
+            "order_by": [
+              "OriginRoom"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "SubAmount",
+                "as": "sub"
+              },
+              {
+                "fn": "sum",
+                "column": "TaxAmount",
+                "as": "tax"
+              },
+              {
+                "fn": "sum",
+                "column": "ServiceCharge",
+                "as": "service"
+              }
+            ],
+            "group_by": [
+              "OriginRoom"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "OriginRoom"
+            ],
+            "where": [
+              {
+                "column": "TransactionCode",
+                "op": "=",
+                "param": {
+                  "name": "roomCharge",
+                  "type": "varchar",
+                  "value": "110",
+                  "size": 5
+                }
+              },
+              {
+                "column": "TransactionSubCode",
+                "op": "=",
+                "param": {
+                  "name": "roomChargeSub",
+                  "type": "int",
+                  "value": 1
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "yearStart",
+                  "type": "date",
+                  "arg": "yearStart"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<=",
+                "param": {
+                  "name": "to",
+                  "type": "date",
+                  "arg": "to"
+                }
+              }
+            ],
+            "order_by": [
+              "OriginRoom"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "SubAmount",
+                "as": "sub"
+              },
+              {
+                "fn": "sum",
+                "column": "TaxAmount",
+                "as": "tax"
+              },
+              {
+                "fn": "sum",
+                "column": "ServiceCharge",
+                "as": "service"
+              }
+            ],
+            "group_by": [
+              "OriginRoom"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "OriginRoom"
+            ],
+            "where": [
+              {
+                "column": "TransactionCode",
+                "op": "=",
+                "param": {
+                  "name": "roomCharge",
+                  "type": "varchar",
+                  "value": "110",
+                  "size": 5
+                }
+              },
+              {
+                "column": "TransactionSubCode",
+                "op": "=",
+                "param": {
+                  "name": "roomChargeSub",
+                  "type": "int",
+                  "value": 1
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "from",
+                  "type": "date",
+                  "arg": "from"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<=",
+                "param": {
+                  "name": "to",
+                  "type": "date",
+                  "arg": "to"
+                }
+              }
+            ],
+            "order_by": [
+              "OriginRoom"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "SubAmount",
+                "as": "sub"
+              },
+              {
+                "fn": "sum",
+                "column": "TaxAmount",
+                "as": "tax"
+              },
+              {
+                "fn": "sum",
+                "column": "ServiceCharge",
+                "as": "service"
+              }
+            ],
+            "group_by": [
+              "OriginRoom"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "Room",
+            "columns": [
+              "RoomCode",
+              "RoomTypeCode"
+            ],
+            "where": [],
+            "order_by": [
+              "RoomCode"
+            ],
+            "max_rows": 10000
           }
         }
       ]

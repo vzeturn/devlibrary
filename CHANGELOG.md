@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- dl-agent-pms: embed the ops manifest with the select-only op `fo.report.roomTypeOccupancy` (occupancy by room type: room types, blocked folios, room nights, room revenue by posting room) (RT-1711).
+
 - dl-agent-pms: embed the ops manifest with 3 new select-only ops for housekeeping job assignment and out-of-service rooms: `fo.housekeeping.duty`, `fo.housekeeping.staff`, `fo.housekeeping.oos` (RT-1711).
 
 - dl-agent-pms: embed the ops manifest with 23 new select-only ops: `fo.dashboard.currentStatus`, `fo.housekeeping.rooms` (RT-1711) and the `bo.gl`/`bo.arap`/`bo.cb`/`bo.fa` reads (RT-1712).

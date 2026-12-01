@@ -610,6 +610,7 @@ mod tests {
                 "fo.masterdata.wings@1",
                 "fo.pos.post@1",
                 "fo.ratecodes.list@1",
+                "fo.report.roomTypeOccupancy@1",
                 "fo.reservation.list@1",
                 "fo.reservation.listFigures@1",
                 "fo.roomplan.bars@1",
