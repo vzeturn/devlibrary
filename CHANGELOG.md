@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- dl-agent-pms: embed the ops manifest with the select-only op `fo.revenue.facts` (revenue dashboard on an agent tenant: rooms sold from RoomStatistic, room revenue from Statistic by day and room type, rooms available from Room by room type) (RT-1711).
+
 - dl-agent-pms: embed the ops manifest with 3 new select-only ops for the production and guest stats reports: `fo.report.production`, `fo.report.productionRevenue` (travel agent room nights, check-ins and room revenue) and `fo.report.guestStatsBySegment` (adults and children by market segment) (RT-1711); the copy also carries the 4 `bo.arap` client and vendor master reads already merged in azolo-pms: `bo.arap.arAccounts`, `bo.arap.arAccount`, `bo.arap.apAccounts`, `bo.arap.apAccount` (RT-1712).
 
 - dl-agent-pms: embed the ops manifest with the select-only op `fo.report.roomTypeOccupancy` (occupancy by room type: room types, blocked folios, room nights, room revenue by posting room) (RT-1711).
