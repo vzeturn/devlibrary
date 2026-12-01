@@ -48,6 +48,13 @@ fn the_ar_log_and_its_grants_run_after_the_fo_post_grants_and_before_the_full_gr
                 false
             ),
             (
+                "meal_grants",
+                StepKind::MealGrants,
+                "pda_sync",
+                "Sql.260_meal_grants.sql",
+                false
+            ),
+            (
                 "full_rw_grants",
                 StepKind::FullRwGrants,
                 "pda_sync",

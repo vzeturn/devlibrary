@@ -140,6 +140,7 @@ fn matches(step: &BootstrapStep, script: &str) -> bool {
         StepKind::FoInhouseGrants => {
             grant
                 && script.contains("dbo.Folio")
+                && !script.contains("dbo.POSMealCheck")
                 && !script.contains("ADR 0179")
                 && !script.contains("PostInterfaceTransactionToFolio")
         }
@@ -151,6 +152,7 @@ fn matches(step: &BootstrapStep, script: &str) -> bool {
         StepKind::PoNumberGrants => grant && script.contains("dbo.tmpInvoice (PONumber)"),
         StepKind::FoPostGrants => grant && script.contains("dbo.HotelParameter"),
         StepKind::ArPostGrants => grant && script.contains("dbo.ARReCalculateBalance"),
+        StepKind::MealGrants => grant && script.contains("dbo.POSMealCheck"),
         StepKind::FoPictureGrants => {
             grant && script.contains("dbo.AdditionalName") && script.contains("dbo.ProfilePicture")
         }

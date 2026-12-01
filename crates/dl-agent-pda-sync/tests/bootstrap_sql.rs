@@ -59,6 +59,7 @@ fn first_run_creates_login_user_tables_and_grants_in_order() {
             "fo_post_grants",
             "ar_post_log",
             "ar_post_grants",
+            "meal_grants",
             "full_rw_grants"
         ]
     );
@@ -385,6 +386,7 @@ fn embedded_scripts_only_create_agent_owned_objects_and_never_touch_vendor_table
                 | StepKind::MoneyCardGrants
                 | StepKind::FoPostGrants
                 | StepKind::ArPostGrants
+                | StepKind::MealGrants
                 | StepKind::FoPictureGrants
                 | StepKind::FullRwGrants
         )

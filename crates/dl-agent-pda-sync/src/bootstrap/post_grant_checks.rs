@@ -1,11 +1,14 @@
-//! The existence checks of scripts 245 and 255 (RT-1558 S027 / S031; port of the reference
-//! agent's `SqlServerAdmin` checks for `txn.fo_post_batch` and `txn.ar_post_invoice`).
+//! The existence checks of scripts 245, 255 and 260 (RT-1558 S027 / S031; port of the reference
+//! agent's `SqlServerAdmin` checks for `txn.fo_post_batch` and `txn.ar_post_invoice`; RT-1751
+//! for the meal verbs).
 //!
 //! Script 245 is done once `pda_sync` can read the Front Office `CurrencyDef` and
 //! `HotelParameter` (in the database `Para InterfaceDB` names, else `SMILE_FO`); script 255 is
 //! done once `pda_sync` holds every grant it gives in the AR database `GlobPara ARDatabase`
 //! names (no default). A database that is missing, is the POS database itself or is not a plain
-//! name, and an object a database lacks, have nothing to grant, as in the scripts.
+//! name, and an object a database lacks, have nothing to grant, as in the scripts. Script 260 is
+//! done once `pda_sync` can SELECT the Front Office `Folio`/`BreakfastCode`/`GroupFolio` and
+//! SELECT/INSERT/DELETE `dbo.POSMealCheck` in the POS database.
 
 use super::admin::{COMMAND_TIMEOUT, run};
 use super::error::{Error, Result};
@@ -37,6 +40,12 @@ pub const AR_POST_GRANTS: [(&str, &str, &str); 8] = [
     ("ARReCalculateBalance", "P", "EXECUTE"),
 ];
 
+/// The tables script 260 grants SELECT on in the Front Office database (the meal reads' joins).
+pub const MEAL_FO_TABLES: [&str; 3] = ["Folio", "BreakfastCode", "GroupFolio"];
+
+/// What script 260 grants on `dbo.POSMealCheck` in the POS database.
+pub const MEAL_CHECK_PERMISSIONS: [&str; 3] = ["SELECT", "INSERT", "DELETE"];
+
 /// The script 245 check of one table in an existing database `db` (`@name`): 0 while
 /// `db.dbo.table` exists without a SELECT grant to `@name`, else 1.
 pub fn select_grant_query(db: &str, table: &str) -> String {
@@ -66,6 +75,26 @@ pub fn ar_post_grants_query(db: &str) -> String {
     format!(
         "SELECT CASE WHEN {} THEN 1 ELSE 0 END",
         checks.join(" AND ")
+    )
+}
+
+/// The script 260 check of `dbo.POSMealCheck` in the POS database (`@name`): 1 while the table
+/// is absent or every permission of [`MEAL_CHECK_PERMISSIONS`] is granted to `@name`.
+pub fn meal_check_grants_query() -> String {
+    let id = "OBJECT_ID(N'dbo.POSMealCheck', N'U')";
+    let held: Vec<String> = MEAL_CHECK_PERMISSIONS
+        .iter()
+        .map(|permission| {
+            format!(
+                "EXISTS (SELECT 1 FROM sys.database_permissions p \
+                 JOIN sys.database_principals u ON u.principal_id = p.grantee_principal_id AND u.name = @name \
+                 WHERE p.class = 1 AND p.state = 'G' AND p.permission_name = '{permission}' AND p.minor_id = 0 AND p.major_id = {id})"
+            )
+        })
+        .collect();
+    format!(
+        "SELECT CASE WHEN {id} IS NULL OR ({}) THEN 1 ELSE 0 END",
+        held.join(" AND ")
     )
 }
 
@@ -114,6 +143,34 @@ pub(super) fn ar_post_grants_exist(c: &mut Client, name: &str, ctx: &Ctx) -> Res
     let r = run(
         c,
         &ar_post_grants_query(&ar),
+        &[Param::new("name", name)],
+        COMMAND_TIMEOUT,
+        ctx,
+    )?;
+    Ok(scalar_int(&r)? == 1)
+}
+
+/// Script 260: done when the Front Office meal tables (in a usable Front Office database; an
+/// unusable name or an absent database is skipped) carry their SELECT grant and the POS
+/// database's `POSMealCheck` its SELECT/INSERT/DELETE grants.
+pub(super) fn meal_grants_exist(c: &mut Client, name: &str, ctx: &Ctx) -> Result<bool> {
+    if let Some(fo) = usable_fo_database(c, ctx)? {
+        for table in MEAL_FO_TABLES {
+            let r = run(
+                c,
+                &select_grant_query(&fo, table),
+                &[Param::new("name", name)],
+                COMMAND_TIMEOUT,
+                ctx,
+            )?;
+            if scalar_int(&r)? == 0 {
+                return Ok(false);
+            }
+        }
+    }
+    let r = run(
+        c,
+        &meal_check_grants_query(),
         &[Param::new("name", name)],
         COMMAND_TIMEOUT,
         ctx,
@@ -172,6 +229,25 @@ mod tests {
         for (object, _, _) in AR_POST_GRANTS {
             assert!(script.contains(&format!("dbo.{object}")), "{object}");
         }
+    }
+
+    #[test]
+    fn the_meal_check_names_every_table_and_permission_of_script_260() {
+        let q = meal_check_grants_query();
+        assert!(
+            q.starts_with("SELECT CASE WHEN OBJECT_ID(N'dbo.POSMealCheck', N'U') IS NULL OR (")
+        );
+        assert!(q.ends_with(") THEN 1 ELSE 0 END"));
+        for permission in MEAL_CHECK_PERMISSIONS {
+            assert!(q.contains(&format!("p.permission_name = '{permission}'")));
+        }
+        assert!(!q.contains("UPDATE") && q.contains("u.name = @name"));
+        let script = crate::bootstrap::read_script("Sql.260_meal_grants.sql").unwrap();
+        for table in MEAL_FO_TABLES {
+            assert!(script.contains(&format!("GRANT SELECT ON OBJECT::dbo.{table} TO")));
+            assert!(select_grant_query("SMILE_FO", table).contains(&format!("dbo.{table}'")));
+        }
+        assert!(script.contains("GRANT SELECT, INSERT, DELETE ON OBJECT::dbo.POSMealCheck"));
     }
 
     #[test]
