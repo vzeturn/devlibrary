@@ -53,6 +53,7 @@ helpers (amount in words, tax codes, VietQR).
 | [`dl-tls`](crates/dl-tls) | TLS 1.2/1.3 client and server over the OS stack: SChannel on Windows, system OpenSSL (loaded at run time) on Linux | rustls, native-tls, Go `crypto/tls` | – | [README](crates/dl-tls/README.md) |
 | [`dl-http`](crates/dl-http) | HTTP/1.1 client: URLs, keep-alive pool, deadlines, chunked bodies, `HTTP(S)_PROXY` and CONNECT; sans-I/O message layer | Go `net/http` client, `HttpClient`, axios, ureq | – | [README](crates/dl-http/README.md) |
 | [`dl-ws`](crates/dl-ws) | WebSocket (RFC 6455): `ws://`/`wss://` client over dl-http (TLS, proxies, deadlines), frame codec, server-side framing | nhooyr.io/websocket, coder/websocket, `ClientWebSocket`, ws, tungstenite | – | [README](crates/dl-ws/README.md) |
+| [`dl-edge`](crates/dl-edge) | LAN edge server core: HTTP/1.1 + WebSocket upgrade over dl-tls server mode, LAN-only bind, Host/SNI check, CORS with Private Network Access, rate limits, connection cap | ASP.NET Core/Kestrel (as a LAN edge), Go `net/http` server, hyper | – | [README](crates/dl-edge/README.md) |
 | [`dl-tds`](crates/dl-tds) | SQL Server client (TDS 7.4/8): SQL login and Windows integrated authentication (SSPI), `sp_executesql` parameters, stored procedure calls with OUTPUT parameters and return status, every common type, collation code pages, login-only/required/strict TLS; conversions match go-mssqldb | go-mssqldb, Microsoft.Data.SqlClient, tedious, tiberius | – | [README](crates/dl-tds/README.md) |
 | [`dl-winsvc`](crates/dl-winsvc) | Windows services (dispatcher, exit codes, SCM install/start/stop/delete, recovery actions, delayed start), DPAPI with entropy, owner-only file ACLs; stubs elsewhere | `x/sys/windows/svc` + `mgr`, `ProtectedData`, windows-service | – | [README](crates/dl-winsvc/README.md) |
 | [`dl-agent`](crates/dl-agent) | Shared on-prem agent runtime: Windows service / systemd install, hub enrolment with Ed25519-signed requests, signed self-update on a canary → stable channel with probation and rollback, supervised modules with restart backoff, spooled problem reports, remote config with last-known-good, remote commands. Control plane: [`services/agent-hub`](services/agent-hub) (Cloudflare Worker) | PDAOrder site agent, SMILE-PMS on-prem agent, MMEI agent, wifi-hub router agent ([inventory](crates/dl-agent/INVENTORY.md)) | – | [README](crates/dl-agent/README.md) |
@@ -74,6 +75,7 @@ dl-uuid ─► dl-hash, dl-rand
 dl-log ──► dl-time, dl-json
 dl-http ─► dl-tls, dl-encoding
 dl-ws ───► dl-http, dl-hash, dl-encoding, dl-rand
+dl-edge ─► dl-tls, dl-http, dl-ws, dl-hash, dl-time
 dl-tds ──► dl-tls, dl-decimal, dl-time, dl-uuid
 dl-ed25519, dl-flate ─► dl-hash
 dl-zip ──► dl-flate, dl-hash

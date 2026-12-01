@@ -264,6 +264,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "dl-edge"
+version = "0.2.1"
+dependencies = [
+ "dl-hash",
+ "dl-http",
+ "dl-time",
+ "dl-tls",
+ "dl-ws",
+]
+
+[[package]]
 name = "dl-encoding"
 version = "0.2.1"
 dependencies = [
