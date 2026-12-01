@@ -15109,6 +15109,101 @@
       ]
     },
     {
+      "name": "fo.search.foliosByStatusArrival",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "ConfirmNum",
+              "FolioStatus",
+              "FirstName",
+              "LastName",
+              "TitleCodeM",
+              "ArrivalDate",
+              "DepartureDate",
+              "RoomCode",
+              "RoomTypeCode",
+              "NumAdult",
+              "NumChild",
+              "RateAmount",
+              "FolioCurrencyCode",
+              "GroupCode",
+              "CancelNum",
+              "CompanyName",
+              "TelNumM",
+              "MailM",
+              "BookStatus",
+              "NoShowFlag",
+              "MemberID",
+              "ProfileNumber",
+              "TravelAgent1Code",
+              "TravelAgent2Code",
+              "FolioBalance",
+              "Booker",
+              "UserInfo1",
+              "UserInfo2",
+              "UserInfo3",
+              "UserInfo4",
+              "RoomTypeBooked",
+              "MarketSegmentCode",
+              "RoomRateCode",
+              "PackageCode",
+              "OriginCode",
+              "TraceDate"
+            ],
+            "where": [
+              {
+                "column": "FolioStatus",
+                "op": "=",
+                "param": {
+                  "name": "status",
+                  "type": "int",
+                  "arg": "status"
+                }
+              },
+              {
+                "column": "ArrivalDate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "ArrivalDate",
+                "op": "<",
+                "param": {
+                  "name": "toDate",
+                  "type": "date",
+                  "arg": "toDate"
+                }
+              },
+              {
+                "column": "FolioSubNum",
+                "op": "=",
+                "param": {
+                  "name": "mainFolio",
+                  "type": "int",
+                  "value": 0
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.search.profileNation",
       "contract_ver": 1,
       "kind": "read",

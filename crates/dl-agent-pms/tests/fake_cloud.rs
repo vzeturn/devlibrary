@@ -396,6 +396,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "fo.search.foliosByDeparture@1",
             "fo.search.foliosByGroup@1",
             "fo.search.foliosByStatus@1",
+            "fo.search.foliosByStatusArrival@1",
             "fo.search.profileNation@1",
             "fo.settings.globalParam@1",
             "fo.walkin.folios@1",
@@ -444,7 +445,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
     assert_eq!(journal.get("entries").and_then(Value::as_u64), Some(1));
     assert_eq!(journal.get("full").and_then(Value::as_bool), Some(false));
     let ops = status.get("ops").and_then(Value::as_array).expect("ops");
-    assert_eq!(ops.len(), 215);
+    assert_eq!(ops.len(), 216);
 
     // An op for a database outside SMILE_FO/POS/BO is a bad frame: the agent closes.
     assert!(r.command("pms.reconnect").ok);

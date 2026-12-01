@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- dl-agent-pms: embed the ops manifest with `fo.search.foliosByStatusArrival` (reserved reservations of a large hotel are read in arrival ranges) (RT-1711).
+
 - dl-agent-pms: embed the ops manifest with 22 new select-only ops for reservation search, in-house arrivals, room discrepancy, walk-in rooms and deposits on an agent tenant (RT-1711).
 
 - dl-agent-pms: embed the ops manifest with 11 new select-only front-desk ops (folio window lines, online groups, front desk and housekeeping messages, six code lists, one global setting), so those screens work on an agent tenant (RT-1711).
