@@ -43,7 +43,7 @@ const fn step(
 }
 
 /// The steps in order (`SqlBootstrapper.Steps`).
-pub const STEPS: [BootstrapStep; 32] = [
+pub const STEPS: [BootstrapStep; 33] = [
     step(
         "login",
         StepKind::Login,
@@ -274,6 +274,15 @@ pub const STEPS: [BootstrapStep; 32] = [
         "Sql.255_ar_post_grants.sql",
         false,
     ),
+    // RT-1751 (ADR 0233 / 0235): the meal verbs read the Front Office package and group tables
+    // and write dbo.POSMealCheck.
+    step(
+        "meal_grants",
+        StepKind::MealGrants,
+        LOGIN_NAME,
+        "Sql.260_meal_grants.sql",
+        false,
+    ),
     // RT-1425 owner decision (temporary): full read/write on the SMILE databases. Revert
     // this step (with its existence check and the probe's FULL_RW_SQL) to tighten again.
     step(
@@ -286,7 +295,7 @@ pub const STEPS: [BootstrapStep; 32] = [
 ];
 
 /// The embedded scripts by C# resource name.
-const SCRIPTS: [(&str, &str); 32] = [
+const SCRIPTS: [(&str, &str); 33] = [
     (
         "Sql.010_login.sql",
         include_str!("../../assets/sql/010_login.sql"),
@@ -406,6 +415,10 @@ const SCRIPTS: [(&str, &str); 32] = [
     (
         "Sql.255_ar_post_grants.sql",
         include_str!("../../assets/sql/255_ar_post_grants.sql"),
+    ),
+    (
+        "Sql.260_meal_grants.sql",
+        include_str!("../../assets/sql/260_meal_grants.sql"),
     ),
     (
         "Sql.210_full_rw_grants.sql",

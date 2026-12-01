@@ -5,7 +5,7 @@
 //! `Folio`/`BreakfastCode` column names are the live vendor ones; the `POSMealCheck` column
 //! nullability and whether `Seq` is an identity are unverified on a real store, so the insert
 //! takes `SCOPE_IDENTITY()` when `Seq` is an identity and `MAX(Seq) + 1` under an update lock
-//! otherwise. Grants: script 210 (`db_datareader`/`db_datawriter` on the POS and FO databases).
+//! otherwise. Grants: script 260 (210 while the temporary full grant stands) (`db_datareader`/`db_datawriter` on the POS and FO databases).
 
 use dl_tds::{Param, ParamValue, Row};
 

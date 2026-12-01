@@ -482,6 +482,9 @@ impl SqlAdmin for SqlServerAdmin {
         if step.kind == StepKind::ArPostGrants {
             return super::post_grant_checks::ar_post_grants_exist(&mut c, step.object_name, ctx);
         }
+        if step.kind == StepKind::MealGrants {
+            return super::post_grant_checks::meal_grants_exist(&mut c, step.object_name, ctx);
+        }
         if matches!(
             step.kind,
             StepKind::BoStockGrants | StepKind::BoCountGrants | StepKind::BoReceiptGrants

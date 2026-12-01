@@ -39,6 +39,7 @@ fn every_step_has_its_embedded_script_in_order() {
             "fo_post_grants",
             "ar_post_log",
             "ar_post_grants",
+            "meal_grants",
             "full_rw_grants"
         ]
     );

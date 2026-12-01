@@ -2,7 +2,7 @@
 //! (`resolve_database`, bracketed, the only interpolated text; every value a parameter). A group
 //! is `Folio.GroupCode` over the folios that pass the `sp_LoadMealCheck` filter, its name the
 //! `GroupFolio.GroupName` (TCVN3 bytes, decoded here; `MM_Pos_GetMealGroups` of the PMS port reads
-//! the same join). SELECT only; grants: script 210 (`db_datareader` on the FO database).
+//! the same join). SELECT only; grants: script 260 (210 while the temporary full grant stands) (`db_datareader` on the FO database).
 
 use dl_tds::{Client, Param, ParamValue, Row};
 

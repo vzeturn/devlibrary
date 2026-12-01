@@ -97,6 +97,10 @@ pub enum StepKind {
     ArPostGrants,
     /// `fo.guest_picture` (RT-1558 S032, ADR 0207, script 230; unverified on a real store).
     FoPictureGrants,
+    /// SELECT on the Front Office `Folio`/`BreakfastCode`/`GroupFolio` and SELECT/INSERT/DELETE on
+    /// `dbo.POSMealCheck` of `fo.meal_package`, `fo.meal_groups` and `pos.meal_check_post`
+    /// (RT-1751, ADR 0233 / 0235, script 260; unverified on a real store).
+    MealGrants,
     /// Full read/write of `pda_sync` on the POS database, `SMILE_FO` and `SMILE_BO`
     /// (owner decision RT-1425, temporary; script 210).
     FullRwGrants,
@@ -135,6 +139,7 @@ impl StepKind {
             StepKind::FoPostGrants => "FoPostGrants",
             StepKind::ArPostGrants => "ArPostGrants",
             StepKind::FoPictureGrants => "FoPictureGrants",
+            StepKind::MealGrants => "MealGrants",
             StepKind::FullRwGrants => "FullRwGrants",
             StepKind::MoneyCardGrants => "MoneyCardGrants",
         }
