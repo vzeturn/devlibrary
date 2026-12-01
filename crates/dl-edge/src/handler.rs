@@ -49,14 +49,32 @@ impl Handler for NotFound {
 pub struct Principal {
     /// A stable identifier of the caller (user or device); never a secret.
     pub subject: String,
+    /// The tenant, when the credential names one (an offline edge token always does).
+    pub tenant: Option<String>,
+    /// The site, when the credential names one.
+    pub site: Option<String>,
+    /// Scopes and roles granted by the credential; empty when it carries none.
+    pub scopes: Vec<String>,
+    /// When the credential expires (Unix seconds), if it does. A long WebSocket session can
+    /// end itself at this instant.
+    pub expires_at: Option<u64>,
 }
 
 impl Principal {
-    /// A principal with `subject`.
+    /// A principal with `subject` and nothing else.
     pub fn new(subject: impl Into<String>) -> Principal {
         Principal {
             subject: subject.into(),
+            tenant: None,
+            site: None,
+            scopes: Vec::new(),
+            expires_at: None,
         }
+    }
+
+    /// Whether `scope` was granted (exact match).
+    pub fn has_scope(&self, scope: &str) -> bool {
+        self.scopes.iter().any(|s| s == scope)
     }
 }
 
@@ -69,8 +87,9 @@ pub enum Denial {
     Forbidden,
 }
 
-/// Decides whether a request may open a WebSocket. Slice 15 of ADR 0011 plugs offline token
-/// verification in here; the default ([`DenyAll`]) refuses everything with 401. A panic in an
+/// Decides whether a request may open a WebSocket. [`OfflineTokenAuth`](crate::OfflineTokenAuth)
+/// (slice 15 of ADR 0011) verifies signed edge tokens offline; the default ([`DenyAll`])
+/// refuses everything with 401. A panic in an
 /// authenticator is caught and answered 500.
 ///
 /// Like a [`Handler`], it must rely on a token the page sets itself, never on cookies: the

@@ -1,0 +1,184 @@
+//! The existence checks of scripts 245 and 255 (RT-1558 S027 / S031; port of the reference
+//! agent's `SqlServerAdmin` checks for `txn.fo_post_batch` and `txn.ar_post_invoice`).
+//!
+//! Script 245 is done once `pda_sync` can read the Front Office `CurrencyDef` and
+//! `HotelParameter` (in the database `Para InterfaceDB` names, else `SMILE_FO`); script 255 is
+//! done once `pda_sync` holds every grant it gives in the AR database `GlobPara ARDatabase`
+//! names (no default). A database that is missing, is the POS database itself or is not a plain
+//! name, and an object a database lacks, have nothing to grant, as in the scripts.
+
+use super::admin::{COMMAND_TIMEOUT, run};
+use super::error::{Error, Result};
+use super::fo_room_charge_check::usable_fo_database;
+use crate::util::ctx::Ctx;
+use dl_tds::{Client, Param, Results};
+
+/// Whether `@db` names a database other than the POS one (its own statement: SQL Server binds
+/// `[db].sys.*` when it compiles a batch, so a guard inside the grant check cannot stop error
+/// 208 on a server without that database).
+pub const DATABASE_USABLE_SQL: &str =
+    "SELECT CASE WHEN DB_ID(@db) IS NULL OR DB_ID(@db) = DB_ID() THEN 0 ELSE 1 END";
+
+/// The tables script 245 grants SELECT on in the Front Office database.
+pub const FO_POST_TABLES: [&str; 2] = ["CurrencyDef", "HotelParameter"];
+
+/// The AR database script 255 grants in: `GlobPara ARDatabase`, row 0 first, then the lowest RVC.
+pub const AR_DATABASE_SQL: &str = "SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = N'ARDatabase' AND ParaStr IS NOT NULL AND LTRIM(RTRIM(ParaStr)) <> N'' ORDER BY CASE WHEN ISNULL(RVC, 0) = 0 THEN 0 ELSE 1 END, RVC";
+
+/// What script 255 grants in the AR database: (object, kind, permission).
+pub const AR_POST_GRANTS: [(&str, &str, &str); 8] = [
+    ("CLIENT", "U", "SELECT"),
+    ("ARInvoicePayment", "U", "SELECT"),
+    ("ARInvoicePayment", "U", "INSERT"),
+    ("ARInvoicePayment", "U", "DELETE"),
+    ("ARTransactionDetail", "U", "SELECT"),
+    ("ARTransactionDetail", "U", "INSERT"),
+    ("ARTransactionDetail", "U", "DELETE"),
+    ("ARReCalculateBalance", "P", "EXECUTE"),
+];
+
+/// The script 245 check of one table in an existing database `db` (`@name`): 0 while
+/// `db.dbo.table` exists without a SELECT grant to `@name`, else 1.
+pub fn select_grant_query(db: &str, table: &str) -> String {
+    let object = format!("N'[{db}].dbo.{table}', N'U'");
+    format!(
+        "SELECT CASE WHEN OBJECT_ID({object}) IS NOT NULL AND NOT EXISTS (SELECT 1 FROM [{db}].sys.database_permissions p \
+         JOIN [{db}].sys.database_principals u ON u.principal_id = p.grantee_principal_id AND u.name = @name \
+         WHERE p.class = 1 AND p.state = 'G' AND p.permission_name = 'SELECT' AND p.major_id = OBJECT_ID({object})) \
+         THEN 0 ELSE 1 END"
+    )
+}
+
+/// The script 255 check in an existing AR database `db` (`@name`): 0 while an object it grants
+/// on exists without its grant to `@name`, else 1.
+pub fn ar_post_grants_query(db: &str) -> String {
+    let checks: Vec<String> = AR_POST_GRANTS
+        .iter()
+        .map(|(object, kind, permission)| {
+            let id = format!("OBJECT_ID(N'[{db}].dbo.{object}', N'{kind}')");
+            format!(
+                "({id} IS NULL OR EXISTS (SELECT 1 FROM [{db}].sys.database_permissions p \
+                 JOIN [{db}].sys.database_principals u ON u.principal_id = p.grantee_principal_id AND u.name = @name \
+                 WHERE p.class = 1 AND p.state = 'G' AND p.permission_name = '{permission}' AND p.major_id = {id}))"
+            )
+        })
+        .collect();
+    format!(
+        "SELECT CASE WHEN {} THEN 1 ELSE 0 END",
+        checks.join(" AND ")
+    )
+}
+
+/// Script 245: done when the Front Office `CurrencyDef` and `HotelParameter` carry their SELECT
+/// grant; an unusable Front Office name or an absent database is skipped (nothing to grant).
+pub(super) fn fo_post_grants_exist(c: &mut Client, name: &str, ctx: &Ctx) -> Result<bool> {
+    let Some(fo) = usable_fo_database(c, ctx)? else {
+        return Ok(true);
+    };
+    for table in FO_POST_TABLES {
+        let r = run(
+            c,
+            &select_grant_query(&fo, table),
+            &[Param::new("name", name)],
+            COMMAND_TIMEOUT,
+            ctx,
+        )?;
+        if scalar_int(&r)? == 0 {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Script 255: done when every object it grants on in the AR database carries its grant; an
+/// unset or unusable AR name or an absent database is skipped (nothing to grant).
+pub(super) fn ar_post_grants_exist(c: &mut Client, name: &str, ctx: &Ctx) -> Result<bool> {
+    let r = run(c, AR_DATABASE_SQL, &[], COMMAND_TIMEOUT, ctx)?;
+    let para = match r.rows().first() {
+        Some(row) => row.get::<Option<String>>(0).map_err(cast)?,
+        None => None,
+    };
+    let Some(ar) = para.filter(|d| is_plain_identifier(d)) else {
+        return Ok(true);
+    };
+    let r = run(
+        c,
+        DATABASE_USABLE_SQL,
+        &[Param::new("db", ar.as_str())],
+        COMMAND_TIMEOUT,
+        ctx,
+    )?;
+    if scalar_int(&r)? != 1 {
+        return Ok(true);
+    }
+    let r = run(
+        c,
+        &ar_post_grants_query(&ar),
+        &[Param::new("name", name)],
+        COMMAND_TIMEOUT,
+        ctx,
+    )?;
+    Ok(scalar_int(&r)? == 1)
+}
+
+/// `^[A-Za-z0-9_]+$`: the only database names that are interpolated (bracketed).
+fn is_plain_identifier(name: &str) -> bool {
+    !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
+fn cast(e: impl std::fmt::Display) -> Error {
+    Error::unexpected("System.InvalidCastException", e.to_string())
+}
+
+/// `Convert.ToInt32(ExecuteScalar())`: no row is 0.
+fn scalar_int(r: &Results) -> Result<i64> {
+    let n = match r.rows().first() {
+        Some(row) => row.get::<Option<i64>>(0).map_err(cast)?,
+        None => None,
+    };
+    Ok(n.unwrap_or(0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_select_check_passes_for_a_missing_table_and_fails_for_an_ungranted_one() {
+        let q = select_grant_query("SMILE_FO", "CurrencyDef");
+        assert!(
+            q.contains("OBJECT_ID(N'[SMILE_FO].dbo.CurrencyDef', N'U') IS NOT NULL AND NOT EXISTS")
+        );
+        assert!(q.contains("p.permission_name = 'SELECT'"));
+        assert!(q.ends_with("THEN 0 ELSE 1 END"));
+        assert_eq!(FO_POST_TABLES, ["CurrencyDef", "HotelParameter"]);
+    }
+
+    #[test]
+    fn the_ar_check_names_every_grant_of_script_255_and_binds_only_the_login() {
+        let q = ar_post_grants_query("AR_DB");
+        assert_eq!(
+            q.matches("OBJECT_ID(N'[AR_DB]").count() / 2,
+            AR_POST_GRANTS.len()
+        );
+        assert!(q.contains("[AR_DB].dbo.ARReCalculateBalance', N'P'"));
+        assert!(q.contains("p.permission_name = 'EXECUTE'"));
+        assert!(q.contains("p.permission_name = 'DELETE'"));
+        assert!(q.ends_with("THEN 1 ELSE 0 END"));
+        assert!(q.contains("u.name = @name") && !q.contains("@db"));
+        // The script grants SELECT on CLIENT, then SELECT/INSERT/DELETE on the two AR tables
+        // and EXECUTE on the procedure: eight (object, permission) pairs.
+        let script = crate::bootstrap::read_script("Sql.255_ar_post_grants.sql").unwrap();
+        for (object, _, _) in AR_POST_GRANTS {
+            assert!(script.contains(&format!("dbo.{object}")), "{object}");
+        }
+    }
+
+    #[test]
+    fn a_database_name_is_interpolated_only_when_it_is_a_plain_identifier() {
+        assert!(is_plain_identifier("SMILE_AR2"));
+        assert!(!is_plain_identifier(""));
+        assert!(!is_plain_identifier("AR]; DROP"));
+        assert!(!is_plain_identifier("AR\n"));
+    }
+}

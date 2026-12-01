@@ -6,7 +6,8 @@
 //! - [`admin`]: `ISqlAdmin.cs`, `SqlServerAdmin.cs` (setup identity, connection failures);
 //!   [`fo_room_charge_check`]: the existence check of script 160 and [`bo_grant_checks`]
 //!   those of the SMILE_BO scripts 175, 176 and 177 (RT-1427); [`exists_sql`]: the
-//!   existence query of every other step.
+//!   existence query of every other step; [`post_grant_checks`]: the checks of scripts 245
+//!   and 255 (`txn.fo_post_batch`, `txn.ar_post_invoice`, RT-1558).
 //! - [`probes`]: `AgentLoginProbe.cs`, `OrderGrantsProbe.cs` (reads as `pda_sync`).
 //! - [`bootstrapper`]: `SqlBootstrapper.cs` and the embedded `Sql/*.sql` scripts.
 //! - [`change_tracking`]: the SQL Server Change Tracking plan and SQL text;
@@ -25,8 +26,11 @@ pub mod discovery;
 pub mod error;
 pub mod exists_sql;
 pub mod fingerprint;
+pub mod fo_picture_check;
 pub mod fo_room_charge_check;
 pub mod models;
+pub mod money_card_check;
+pub mod post_grant_checks;
 pub mod preflight;
 pub mod probes;
 pub mod workflow;

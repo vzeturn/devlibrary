@@ -13,6 +13,8 @@ use dl_json::Value as Json;
 use dl_uuid::Uuid;
 
 use super::error::{CommandError, Result};
+use super::money_card::MoneyCardSource;
+use super::po_number_read::PoNumberReadSource;
 use super::resnapshot::ResnapshotCommandHandler;
 use super::schema_guard::TableSchemaGuard;
 use super::units::{CommandWork, SiteCommandStore, SiteCommandUnit};
@@ -28,17 +30,22 @@ use crate::contracts::wire::{
     OrderItemPostPayload, OrderItemVoidPayload, OrderItemsMovePayload, OrderMultiCheckResult,
     OrderSendPayload, OrderTableChangePayload, OrderTableTransferPayload, ReservationCancelPayload,
     ReservationSavePayload, ReservationSavedResult, SyncCommand, SyncCommandResult,
-    check_aggregate, kds_line_actions, money_command_types, order_command_reasons as order,
-    order_command_types, pos_stock_types, site_command_reasons, site_command_types,
-    table_command_reasons as table, table_command_types, txn_command_types, txn_stock_count_types,
-    txn_stock_issue_types, txn_stock_receipt_types, txn_stock_types,
+    check_aggregate, kds_line_actions, money_card_types, money_command_types,
+    order_command_reasons as order, order_command_types, pos_stock_types, site_command_reasons,
+    site_command_types, table_command_reasons as table, table_command_types, txn_ar_post_types,
+    txn_command_types, txn_fo_post_types, txn_stock_count_types, txn_stock_issue_types,
+    txn_stock_receipt_types, txn_stock_types,
 };
 use crate::legacy_export::{LEGACY_EXPORT, LegacyExportCommandHandler};
 use crate::reporting::{Logger, Value};
 use crate::util::ctx::Ctx;
 
+mod ar_post_invoice;
 mod cashier;
+mod fo_post_batch;
+mod fo_reads;
 mod master;
+mod meal_check_post;
 mod money;
 mod pos_reads;
 mod stock_bill;
@@ -138,6 +145,29 @@ pub fn is_order_verb(type_: &str) -> bool {
         || money_command_types::ALL.contains(&type_)
 }
 
+/// The read verbs advertised next to the order verbs (RT-1501), so the cloud can tell an agent
+/// that answers them; they are not order verbs ([`is_order_verb`]). The money card verbs
+/// (ADR 0208) are not advertised: they touch no check.
+const ADVERTISED_READS: &[&str] = &[
+    site_command_types::POS_PO_NUMBER_READ,
+    // RT-1610 S102: the close-day screen tells an agent without the date read from a failure.
+    site_command_types::FO_HOTEL_DATE,
+    // RT-1737 S117: the meal check tells an agent without the package read from a failure.
+    site_command_types::FO_MEAL_PACKAGE,
+    // RT-1738 S121: the group search tells an agent without the group read from a failure.
+    site_command_types::FO_MEAL_GROUPS,
+];
+
+/// The `txn.*` posting verbs advertised next to the order verbs: the cloud queues them only for
+/// an agent that lists them (RT-1558 S027 Front Office batch, S031 A/R invoice, else the rows
+/// stay pending). They are not order verbs ([`is_order_verb`]).
+const ADVERTISED_TXN: &[&str] = &[
+    txn_fo_post_types::FO_POST_BATCH,
+    txn_ar_post_types::AR_POST_INVOICE,
+    // RT-1737 S117: the meal check write-back into dbo.POSMealCheck.
+    site_command_types::POS_MEAL_CHECK_POST,
+];
+
 /// The order, table and money command types this agent runs: its heartbeat `commands`
 /// (`SiteCommandExecutor.RunnableOrderTypes`, RT-1327), from which the PDA offers a verb
 /// only some agents build, such as `order.room_charge`.
@@ -146,6 +176,8 @@ pub fn runnable_order_types() -> Vec<String> {
         .iter()
         .chain(table_command_types::ALL)
         .chain(money_command_types::ALL)
+        .chain(ADVERTISED_READS)
+        .chain(ADVERTISED_TXN)
         .map(|t| (*t).to_owned())
         .collect()
 }
@@ -159,7 +191,10 @@ pub struct SiteCommandExecutor {
     verify: Option<Arc<super::verify::VerifyCommandHandler>>,
     legacy_export: Option<Arc<LegacyExportCommandHandler>>,
     fo_inhouse: Option<Arc<super::fo_inhouse::FoInHouseSearchCommandHandler>>,
+    fo_reads: fo_reads::FoReads,
     pub(super) residue: Option<Arc<dyn super::order_residue::OrderResidueSource>>,
+    pub(super) po_number_reads: Option<Arc<dyn PoNumberReadSource>>,
+    pub(super) money_card_reads: Option<Arc<dyn MoneyCardSource>>,
     nudge: Option<Arc<dyn CaptureNudge>>,
     grants: Option<Arc<dyn GrantsCheck>>,
     schema: Arc<TableSchemaGuard>,
@@ -191,7 +226,10 @@ impl SiteCommandExecutor {
             verify: None,
             legacy_export: None,
             fo_inhouse: None,
+            fo_reads: fo_reads::FoReads::default(),
             residue: None,
+            po_number_reads: None,
+            money_card_reads: None,
             nudge: None,
             grants: None,
             schema,
@@ -220,6 +258,18 @@ impl SiteCommandExecutor {
         source: Arc<dyn super::order_residue::OrderResidueSource>,
     ) -> Self {
         self.residue = Some(source);
+        self
+    }
+
+    /// Runs `pos.po_number_read` reading from `source` (without one the type is unknown).
+    pub fn with_po_number_reads(mut self, source: Arc<dyn PoNumberReadSource>) -> Self {
+        self.po_number_reads = Some(source);
+        self
+    }
+
+    /// Runs `moneycard.balance` reading from `source` (without one the type is unknown).
+    pub fn with_money_card_reads(mut self, source: Arc<dyn MoneyCardSource>) -> Self {
+        self.money_card_reads = Some(source);
         self
     }
 
@@ -272,7 +322,9 @@ impl SiteCommandExecutor {
             Ok(r) => r,
             Err(e)
                 if (is_order_verb(&command.type_)
-                    || txn_command_types::is_txn(Some(&command.type_)))
+                    || txn_command_types::is_txn(Some(&command.type_))
+                    || money_card_types::WRITES.contains(&command.type_.as_str())
+                    || command.type_ == site_command_types::POS_MEAL_CHECK_POST)
                     && e.is_permission_denied() =>
             {
                 // Terminal, not retried to dead (GR1): the transaction rolled back and
@@ -343,7 +395,17 @@ impl SiteCommandExecutor {
                 Some(h) => h.execute(c, ctx),
                 None => Ok(self.reject(c, reasons::UNKNOWN_TYPE)),
             },
+            s::FO_AR_SEARCH => self.fo_ar_search(c, ctx),
+            s::FO_GUEST_PICTURE => self.fo_guest_picture(c, ctx),
+            s::FO_HOTEL_DATE => self.fo_hotel_date(c, ctx),
+            s::FO_MEAL_PACKAGE => self.fo_meal_package(c, ctx),
+            s::FO_MEAL_GROUPS => self.fo_meal_groups(c, ctx),
+            s::POS_MEAL_CHECK_POST => self.pos_meal_check_post(c, ctx),
             s::POS_ORDER_RESIDUE => self.pos_order_residue(c, ctx),
+            s::POS_PO_NUMBER_READ => self.pos_po_number_read(c, ctx),
+            money_card_types::ISSUE => self.money_card_issue(c, ctx),
+            money_card_types::TOPUP => self.money_card_top_up(c, ctx),
+            money_card_types::BALANCE => self.money_card_balance(c, ctx),
             s::POS_REVENUE_SUMMARY => self.pos_revenue(c, ctx),
             s::POS_BILL_LIST => self.pos_bills(c, ctx),
             pos_stock_types::STOCK_BALANCE => self.pos_stock_balance(c, ctx),
@@ -380,6 +442,8 @@ impl SiteCommandExecutor {
             txn_command_types::COUNTERS => self.txn_counters(c, ctx),
             txn_command_types::ROOM_CHARGE => self.txn_room_charge(c, ctx),
             txn_command_types::ROOM_CHARGE_VOID => self.txn_room_charge_void(c, ctx),
+            txn_fo_post_types::FO_POST_BATCH => self.txn_fo_post_batch(c, ctx),
+            txn_ar_post_types::AR_POST_INVOICE => self.txn_ar_post_invoice(c, ctx),
             _ => Ok(self.reject(c, reasons::UNKNOWN_TYPE)),
         }
     }

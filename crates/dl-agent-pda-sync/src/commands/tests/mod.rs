@@ -1,8 +1,15 @@
 //! Unit tests of the command module (ports of the C# `TableCommandSqlTests`,
 //! `SiteCommandOrderTests`, `SiteCommandComboTests` SQL-text cases).
 
+mod ar_post_invoice;
+mod fo_ar;
+mod fo_guest_picture;
+mod fo_hotel_date;
 mod fo_inhouse;
+mod fo_post_batch;
+mod money_card;
 mod order_residue;
 mod po_number;
+mod po_number_read;
 mod sql;
 mod sql_money;

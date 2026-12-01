@@ -3,11 +3,13 @@
 The LAN edge server core for the DevLibrary agent (ADR 0011 D1, slice 12b of RT-1318): a small
 HTTP/1.1 server with a WebSocket upgrade, on blocking `std` sockets and `dl-tls` server mode.
 Zero third-party dependencies; it reuses `dl-http` (headers, methods, status codes), `dl-ws`
-(RFC 6455 handshake and framing), `dl-hash` and `dl-time`.
+(RFC 6455 handshake and framing), `dl-hash`, `dl-time`, and `dl-ed25519` with `dl-encoding`
+for offline tokens.
 
-This crate is the **server core only**. It is not wired into the agent service, it does not
-verify tokens (slice 15), it has no read/write API (16-17), no push (18) and no DNS or ACME
-(13-14). The agent supplies a [`Handler`] and, later, an [`Authenticator`].
+This crate is the **server core** plus offline token verification (slice 15,
+[`OfflineTokenAuth`]). It is not wired into the agent service, it has no read/write API
+(16-17), no push (18) and no DNS or ACME (13-14). The agent supplies a [`Handler`] and an
+[`Authenticator`] (for example [`OfflineTokenAuth`]).
 
 ## What it enforces
 
@@ -98,6 +100,57 @@ EdgeServer::bind(config)?
 # }
 ```
 
+## Offline tokens (slice 15)
+
+When the WAN is down the edge cannot ask the cloud who a caller is, so LAN clients carry a
+short-lived token the hub minted while it was reachable, and the edge verifies it with
+nothing but the site's **public** keys. The edge never holds a key that can mint.
+
+```text
+dle1.<kid>.<base64url claims>.<base64url Ed25519 signature over "dle1.<kid>.<claims>">
+```
+
+The claims are a fixed binary layout (issued at, expires at, tenant, site, subject, up to 32
+scopes; documented in `src/token/mod.rs` and pinned by a golden token). [`OfflineTokenAuth`]
+accepts a token when, in this order:
+
+| Check | Refusal ([`TokenError::code`]) | HTTP |
+|-------|-------------------------------|------|
+| present (`Authorization: Bearer`, or `access_token` in the query of a WebSocket upgrade only; both at once is refused) | `missing`, `malformed` | 401 |
+| at most 4 KiB, four parts, canonical unpadded base64url, 64-byte signature | `malformed` | 401 |
+| prefix `dle1` | `unsupported_version` | 401 |
+| key id in the [`SiteKeys`] (one key, or two during a rotation) | `unknown_key` | 401 |
+| Ed25519 signature (RFC 8032, checked before the claims are decoded) | `bad_signature` | 401 |
+| claims decode exactly (no trailing bytes, `[A-Za-z0-9._:@/-]` text, expiry after issue) | `malformed` | 401 |
+| tenant and site equal this edge's | `wrong_tenant`, `wrong_site` | 401 |
+| issued at <= now + skew, now < expires at + skew (skew default 60 s) | `not_yet_valid`, `expired` | 401 |
+| expires at - issued at <= max lifetime (default 12 h) | `lifetime_too_long` | 401 |
+| the required scope, when one is set | `missing_scope` | 403 |
+
+A valid token becomes a [`Principal`] with `subject`, `tenant`, `site`, `scopes` and
+`expires_at`. Refusal codes never contain any part of the token.
+
+```rust
+use dl_edge::token::SigningKey;
+use dl_edge::{OfflineTokenAuth, SiteKeys, TokenClaims, TokenError, mint};
+
+// Hub side: the seed is a secret of the hub; only the public key goes to the edge.
+let hub_key = SigningKey::from_seed(&[42u8; 32]);
+let claims = TokenClaims::new("tenant-a", "site-1", "waiter-3", 1_800_000_000, 1_800_003_600)
+    .scope("edge.connect")
+    .scope("role:waiter");
+let token = mint(&hub_key, "2026a", &claims)?;
+
+// Edge side: verify offline. A second key can be added with `.with(kid, key)` to rotate.
+let keys = SiteKeys::new("2026a", hub_key.verifying_key())?;
+let auth = OfflineTokenAuth::new("tenant-a", "site-1", keys)?.require_scope("edge.connect");
+assert_eq!(auth.verify_at(&token, 1_800_000_100)?.subject, "waiter-3");
+assert_eq!(auth.verify_at(&token, 1_800_009_999), Err(TokenError::Expired));
+// Plug it in: `EdgeServer::bind(config)?.authenticator(auth)`; a handler can call
+// `auth.check(&request)` for plain requests and log `TokenError::code()` on refusal.
+# Ok::<(), TokenError>(())
+```
+
 `EdgeServer::observer` takes a callback for `Event`s (refused connections, failed handshakes,
 rejected requests, handler panics, I/O errors); events never contain tokens or bodies.
 
@@ -109,6 +162,10 @@ token bucket with synthetic clocks, Host/CORS rules) and loopback integration te
 - `tests/http.rs`: health, Host, 431/414/413, CORS and Private Network Access, rate limits,
   connection cap, garbage inputs, keep-alive, pipelining, timeouts, handler panic.
 - `tests/ws.rs`: the RFC 6455 section 1.3 accept key, the section 5.7 frames, auth outcomes.
+- `tests/token.rs`: minted tokens open or are refused a WebSocket on a running server (query
+  and bearer, rotation key, every 401 and the 403), and a handler authenticating plain requests.
+- `src/token/tests.rs`: every refusal path, the documented byte layout, a golden token (its
+  signature also produced and verified by `openssl pkeyutl`), and a mutation run.
 - `tests/tls.rs`: dl-tls client against the edge (SNI and Host), plus `curl` and
   `openssl s_client` as independent peers when installed (skipped with a note otherwise;
   skipped entirely where dl-tls has no server backend, i.e. macOS).
@@ -127,3 +184,7 @@ The test certificates are the test-only ones in `crates/dl-tls/testdata`.
 - Not for the browser target: it needs sockets, threads and a clock, so on
   `wasm32-unknown-unknown` the crate builds but is empty.
 - macOS has no dl-tls server backend yet, so only the plain test mode runs there.
+- Offline tokens cannot be revoked before they expire (no revocation list, no `jti`): keep
+  lifetimes short and rotate the site key to cut every token of a key off. A token sent in
+  the query string is not counted by the per-token rate limit (only `Authorization` is), and
+  one Ed25519 verification costs about 0.2 ms (release build), bounded by the per-IP limit.

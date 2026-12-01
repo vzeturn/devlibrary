@@ -101,6 +101,9 @@ pub struct AgentOptions {
     pub outbox_cap_bytes: i64,
     /// Time zone of SMILE_POS's naive datetimes (Windows or IANA id); `None` = the machine's.
     pub site_time_zone: Option<String>,
+    /// The SMILE picture database `fo.guest_picture` reads (RT-1558 S032); `None` or blank =
+    /// `SMILE_Picture` (no `GlobPara`/`Para` key names it).
+    pub picture_database: Option<String>,
     /// Batches uploaded per cycle (8).
     pub upload_batches_per_cycle: i32,
     /// Minutes a stream may wait for parent rows before escalating (15).
@@ -139,6 +142,7 @@ impl Default for AgentOptions {
             heartbeat_seconds: 15,
             outbox_cap_bytes: 2 * 1024 * 1024 * 1024,
             site_time_zone: None,
+            picture_database: None,
             upload_batches_per_cycle: 8,
             parent_pending_escalate_minutes: 15,
             blob_queue_cap_bytes: 512 * 1024 * 1024,
@@ -286,6 +290,7 @@ impl AgentOptions {
         b.int(&format!("{s}:HeartbeatSeconds"), &mut o.heartbeat_seconds)?;
         b.long(&format!("{s}:OutboxCapBytes"), &mut o.outbox_cap_bytes)?;
         b.string(&format!("{s}:SiteTimeZone"), &mut o.site_time_zone);
+        b.string(&format!("{s}:PictureDatabase"), &mut o.picture_database);
         b.int(
             &format!("{s}:UploadBatchesPerCycle"),
             &mut o.upload_batches_per_cycle,
