@@ -147,7 +147,9 @@ pub fn is_order_verb(type_: &str) -> bool {
 
 /// The read verbs advertised next to the order verbs (RT-1501), so the cloud can tell an agent
 /// that answers them; they are not order verbs ([`is_order_verb`]). The money card verbs
-/// (ADR 0208) are not advertised: they touch no check.
+/// (ADR 0208) are advertised too since RT-1751 ([`money_card_types::ALL`], chained in
+/// [`runnable_order_types`]): the PDAOrder cloud queues them only for an agent that lists
+/// them. They touch no check, so they stay out of [`is_order_verb`].
 const ADVERTISED_READS: &[&str] = &[
     site_command_types::POS_PO_NUMBER_READ,
     // RT-1610 S102: the close-day screen tells an agent without the date read from a failure.
@@ -180,6 +182,7 @@ pub fn runnable_order_types() -> Vec<String> {
         .chain(table_command_types::ALL)
         .chain(money_command_types::ALL)
         .chain(ADVERTISED_READS)
+        .chain(money_card_types::ALL)
         .chain(ADVERTISED_TXN)
         .map(|t| (*t).to_owned())
         .collect()

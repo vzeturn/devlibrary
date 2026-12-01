@@ -314,11 +314,11 @@ fn the_balance_read_answers_the_card_or_the_refusal_and_writes_no_log_row() {
 }
 
 #[test]
-fn the_money_card_verbs_are_not_order_verbs_and_are_not_advertised() {
+fn the_money_card_verbs_are_not_order_verbs_but_are_advertised() {
     let advertised = runnable_order_types();
     for v in t::ALL {
         assert!(!is_order_verb(v), "{v}");
-        assert!(!advertised.iter().any(|a| a == v), "{v}");
+        assert!(advertised.iter().any(|a| a == v), "{v}");
     }
 }
 
