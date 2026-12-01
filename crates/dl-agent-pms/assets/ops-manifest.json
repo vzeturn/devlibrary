@@ -369,6 +369,41 @@
       ]
     },
     {
+      "name": "cgCategory",
+      "columns": [
+        "CatActive",
+        "CatCode",
+        "CatName",
+        "Col1Name",
+        "Col1Type",
+        "Col1Width",
+        "Col2Name",
+        "Col2Type",
+        "Col2Width",
+        "Col3Name",
+        "Col3Type",
+        "Col3Width",
+        "Col4Name",
+        "Col4Type",
+        "Col4Width",
+        "Col5Name",
+        "Col5Type",
+        "Col5Width",
+        "Col6Name",
+        "Col6Type",
+        "Col6Width",
+        "Col7Name",
+        "Col7Type",
+        "Col7Width",
+        "Col8Name",
+        "Col8Type",
+        "Col8Width",
+        "Col9Name",
+        "Col9Type",
+        "Col9Width"
+      ]
+    },
+    {
       "name": "ChucNang",
       "columns": [
         "MaCha",
@@ -408,8 +443,10 @@
     {
       "name": "ClerkPermission",
       "columns": [
+        "Allowed",
         "ClerkID",
-        "FunctionID"
+        "FunctionID",
+        "HotelID"
       ]
     },
     {
@@ -473,6 +510,19 @@
       ]
     },
     {
+      "name": "CnfList",
+      "columns": [
+        "bkSts",
+        "CnfType",
+        "FormName",
+        "isCXL",
+        "isFIT",
+        "isText",
+        "LangCode",
+        "Notes"
+      ]
+    },
+    {
       "name": "CommentCode",
       "columns": [
         "CommentCode",
@@ -528,6 +578,7 @@
         "DecDiv",
         "DivBase",
         "ExRate",
+        "ExRateVND",
         "HotelID",
         "IsBase",
         "IsRpt",
@@ -584,6 +635,13 @@
         "LinkCode",
         "MealPeriod",
         "RVC"
+      ]
+    },
+    {
+      "name": "ExtraBedInv",
+      "columns": [
+        "CruiseCode",
+        "NumBed"
       ]
     },
     {
@@ -662,6 +720,14 @@
         "BCHidden",
         "BCOrder",
         "Description"
+      ]
+    },
+    {
+      "name": "FolioLogDef",
+      "columns": [
+        "FieldDescription",
+        "FieldName",
+        "LogIfChanged"
       ]
     },
     {
@@ -916,6 +982,40 @@
       ]
     },
     {
+      "name": "Hotel",
+      "columns": [
+        "Address1",
+        "Address2",
+        "Address3",
+        "Address4",
+        "CompanyName",
+        "Country",
+        "EmailAddress",
+        "Fax",
+        "FederalTaxID",
+        "GMName",
+        "HotelCode",
+        "HotelID",
+        "HotelName",
+        "NumYearAvailable",
+        "PostalCode",
+        "ShortName",
+        "StateTaxID",
+        "Tel",
+        "WebAddress"
+      ]
+    },
+    {
+      "name": "HotelDailyNotes",
+      "columns": [
+        "hDate",
+        "HotelID",
+        "LastTime",
+        "LastUser",
+        "Notes"
+      ]
+    },
+    {
       "name": "HotelParameter",
       "columns": [
         "HotelDate"
@@ -925,7 +1025,10 @@
       "name": "HSKPClerk",
       "columns": [
         "ClerkGroup",
+        "ClerkID",
         "ClerkName",
+        "HotelID",
+        "HRID",
         "HSKPClerkID",
         "InActive"
       ]
@@ -1276,6 +1379,16 @@
       ]
     },
     {
+      "name": "MaitainJobDef",
+      "columns": [
+        "HotelID",
+        "IsDeleted",
+        "JobDesc",
+        "JobID",
+        "nSeq"
+      ]
+    },
+    {
       "name": "MarketBusiness",
       "columns": [
         "Description",
@@ -1574,6 +1687,15 @@
       ]
     },
     {
+      "name": "PublicArea",
+      "columns": [
+        "HotelID",
+        "HSKPTime",
+        "PDesc",
+        "PName"
+      ]
+    },
+    {
       "name": "Purpose",
       "columns": [
         "HotelID",
@@ -1651,6 +1773,12 @@
       ]
     },
     {
+      "name": "ReservationDenied",
+      "columns": [
+        "Reason"
+      ]
+    },
+    {
       "name": "Room",
       "columns": [
         "AreaMap",
@@ -1679,6 +1807,15 @@
         "Description",
         "HotelID",
         "RoomAttributeCode"
+      ]
+    },
+    {
+      "name": "RoomBudget",
+      "columns": [
+        "BudgetAmount",
+        "BudgetDate",
+        "HotelID",
+        "TotalRoomRevenue"
       ]
     },
     {
@@ -1857,6 +1994,13 @@
       "columns": [
         "PreAccLink",
         "SurChgCode"
+      ]
+    },
+    {
+      "name": "TAClassCode",
+      "columns": [
+        "Description",
+        "TAClassCode"
       ]
     },
     {
@@ -2211,6 +2355,24 @@
         "HotelID",
         "IsDisabled",
         "WingCode"
+      ]
+    },
+    {
+      "name": "WSParameter",
+      "columns": [
+        "HotelID",
+        "ParaName",
+        "ParaString",
+        "WSID"
+      ]
+    },
+    {
+      "name": "WSPrinterPara",
+      "columns": [
+        "HotelID",
+        "ParaName",
+        "ParaString",
+        "WSID"
       ]
     }
   ],
@@ -10108,6 +10270,522 @@
               "size": 20
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.cgCategories",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "cgCategory",
+            "columns": [
+              "CatCode",
+              "CatName",
+              "CatActive",
+              "Col1Name",
+              "Col1Type",
+              "Col1Width",
+              "Col2Name",
+              "Col2Type",
+              "Col2Width",
+              "Col3Name",
+              "Col3Type",
+              "Col3Width",
+              "Col4Name",
+              "Col4Type",
+              "Col4Width",
+              "Col5Name",
+              "Col5Type",
+              "Col5Width",
+              "Col6Name",
+              "Col6Type",
+              "Col6Width",
+              "Col7Name",
+              "Col7Type",
+              "Col7Width",
+              "Col8Name",
+              "Col8Type",
+              "Col8Width",
+              "Col9Name",
+              "Col9Type",
+              "Col9Width"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.clerkPermissions",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ClerkPermission",
+            "columns": [
+              "ClerkID",
+              "FunctionID",
+              "Allowed",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.clerkPermissionsByClerk",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ClerkPermission",
+            "columns": [
+              "ClerkID",
+              "FunctionID",
+              "Allowed",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "ClerkID",
+                "op": "=",
+                "param": {
+                  "name": "clerkId",
+                  "type": "varchar",
+                  "size": 6,
+                  "arg": "clerkId"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.cnfList",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "CnfList",
+            "columns": [
+              "CnfType",
+              "isFIT",
+              "isText",
+              "isCXL",
+              "bkSts",
+              "FormName",
+              "LangCode",
+              "Notes"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.deniedReasons",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ReservationDenied",
+            "columns": [
+              "Reason"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.extraBedInv",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ExtraBedInv",
+            "columns": [
+              "CruiseCode",
+              "NumBed"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.folioLogDef",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FolioLogDef",
+            "columns": [
+              "FieldName",
+              "LogIfChanged",
+              "FieldDescription"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.forexRates",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "CurrencyDef",
+            "columns": [
+              "CurrencyCode",
+              "CurrencyName",
+              "NoOfDec",
+              "ExRateVND"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.hkStaff",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "HSKPClerk",
+            "columns": [
+              "HSKPClerkID",
+              "ClerkName",
+              "ClerkID",
+              "HRID",
+              "ClerkGroup",
+              "InActive",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.hotel",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Hotel",
+            "columns": [
+              "HotelCode",
+              "HotelName",
+              "CompanyName",
+              "ShortName",
+              "GMName",
+              "PostalCode",
+              "Country",
+              "Tel",
+              "Fax",
+              "Address1",
+              "Address2",
+              "Address3",
+              "Address4",
+              "WebAddress",
+              "EmailAddress",
+              "FederalTaxID",
+              "StateTaxID",
+              "NumYearAvailable",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.hotelDailyNotes",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "HotelDailyNotes",
+            "columns": [
+              "hDate",
+              "Notes",
+              "LastUser",
+              "LastTime",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "hDate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "hDate",
+                "op": "<",
+                "param": {
+                  "name": "beforeDate",
+                  "type": "date",
+                  "arg": "beforeDate"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.jobDefs",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MaitainJobDef",
+            "columns": [
+              "nSeq",
+              "JobID",
+              "JobDesc",
+              "IsDeleted",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.printerParams",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "WSPrinterPara",
+            "columns": [
+              "WSID",
+              "ParaName",
+              "ParaString",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.publicAreas",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "PublicArea",
+            "columns": [
+              "PName",
+              "HSKPTime",
+              "PDesc",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.roomBudget",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "RoomBudget",
+            "columns": [
+              "BudgetDate",
+              "BudgetAmount",
+              "TotalRoomRevenue",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "BudgetDate",
+                "op": ">=",
+                "param": {
+                  "name": "yearStart",
+                  "type": "date",
+                  "arg": "yearStart"
+                }
+              },
+              {
+                "column": "BudgetDate",
+                "op": "<",
+                "param": {
+                  "name": "yearEnd",
+                  "type": "date",
+                  "arg": "yearEnd"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.taClasses",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "TAClassCode",
+            "columns": [
+              "TAClassCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.wsParameters",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "WSParameter",
+            "columns": [
+              "WSID",
+              "ParaName",
+              "ParaString",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
         }
       ]
     },
