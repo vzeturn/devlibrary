@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- dl-agent-pms: embed the ops manifest with 3 new select-only ops for housekeeping job assignment and out-of-service rooms: `fo.housekeeping.duty`, `fo.housekeeping.staff`, `fo.housekeeping.oos` (RT-1711).
+
 - dl-agent-pms: embed the ops manifest with 23 new select-only ops: `fo.dashboard.currentStatus`, `fo.housekeeping.rooms` (RT-1711) and the `bo.gl`/`bo.arap`/`bo.cb`/`bo.fa` reads (RT-1712).
 
 - dl-agent-pda-sync: a slow open-check signature is reused for at least 1 s (RT-1318). On MuineBay 1.3.87 the rule "4 times its cost" alone had almost always run out by the next pass, because the duty cap pauses as long as the pass ran (`tmpTrnInfo` skipped in 72 of 359 passes, `tmpInvoiceInfo` never, pass p50 still 280 ms). A change to those tables alone is now seen after about 1 s; `TmpInvoice` and `TmpTrn` are signed every pass.
