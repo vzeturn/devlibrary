@@ -228,7 +228,6 @@ fn the_embedded_manifest_still_loads() {
             "RoomAttribute",
             "RoomExposure",
             "RoomOOS",
-            "RoomStatistic",
             "RoomType",
             "STaxDef",
             "Statistic",

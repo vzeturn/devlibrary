@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- dl-agent-pms: embed the ops manifest with `fo.revenue.facts` contract 2 (rooms sold from FolioRoomNight as the night audit counts them, not the RoomStatistic inventory) (RT-1711); the copy also carries the 6 `bo.arap` document reads already merged in azolo-pms: `arDocuments`, `arDocument`, `arDocumentLines` and the `ap` ones (RT-1712).
+
 - dl-edge (new crate): the LAN edge server core of ADR 0011 D1 (RT-1318 slice 12b), so the agent can later serve the app on the hotel LAN with the cloud down. A std-only, thread-per-connection HTTP/1.1 server (keep-alive, pipelining, size caps 414/431/413, no panics on malformed input) over `dl-tls` server mode, with `GET /edge/v1/health`, an exact `Host` check and SNI check (421, DNS rebinding), CORS for one app origin with Private Network Access on preflights, token-bucket rate limits per source IP and per bearer token (429 + `Retry-After`), a connection cap (total and per source IP, `max_connections_per_ip`), an overall deadline for the TLS handshake, and `GET /edge/v1/ws` handing an RFC 6455 upgraded stream to a `WsHandler` behind an `Authenticator` (default denies, 401). It binds only a LAN address unless told otherwise, has no admin endpoints and is not wired into the agent yet; token verification (slice 15) and the read/write API (16-17) plug into `Authenticator` and `Handler`.
 
 - dl-agent-pms: embed the ops manifest with the select-only op `fo.revenue.facts` (revenue dashboard on an agent tenant: rooms sold from RoomStatistic, room revenue from Statistic by day and room type, rooms available from Room by room type) (RT-1711).

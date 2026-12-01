@@ -76,20 +76,47 @@
     {
       "name": "APInvoicePayment",
       "columns": [
+        "AddedTaxAmount",
         "Balance",
+        "BankName",
+        "BankNumber",
         "ClientFolioNum",
+        "ClientVATCode",
         "CreatedDate",
         "Description",
+        "DisputedAmount",
+        "DisputedFlag",
         "DueDate",
         "FolioBalanceCode",
         "FolioNum",
+        "GLAmount",
         "GLBalance",
         "GLPeriod",
+        "GroupCode",
+        "HotelID",
+        "InvoiceDate",
+        "InvoiceDesc",
+        "InvoiceForm",
         "InvoiceNumber",
         "InvoicePaymentFlag",
         "InvoicePaymentNum",
+        "InvoiceSeri",
+        "InvoiceType",
         "InvSeq",
+        "InWords1",
+        "InWords2",
+        "isPrepaid",
+        "isTax",
+        "JType",
         "OriginalAmount",
+        "pAddress",
+        "Person",
+        "PostToGL",
+        "RefNo",
+        "TaxClientAddress",
+        "TaxClientName",
+        "TaxCode",
+        "TaxSubAmount",
         "VoucherNo"
       ]
     },
@@ -106,10 +133,25 @@
         "Amount",
         "ARTransactionTime",
         "ClientFolioNum",
+        "Comment",
+        "Description",
         "FolioBalanceCode",
+        "GLAccNo",
+        "GLAmount",
+        "GLPeriod",
         "InvoicePaymentFlag",
         "InvoicePaymentNum",
-        "isApply"
+        "isApply",
+        "PostingClerkID",
+        "PostToAcc",
+        "RefBalCode",
+        "RefNumber",
+        "SubAmount",
+        "TaxAmount",
+        "TransactionCode",
+        "TransactionSubCode",
+        "TrnSeq",
+        "VoucherNumber"
       ]
     },
     {
@@ -122,20 +164,47 @@
     {
       "name": "ARInvoicePayment",
       "columns": [
+        "AddedTaxAmount",
         "Balance",
+        "BankName",
+        "BankNumber",
         "ClientFolioNum",
+        "ClientVATCode",
         "CreatedDate",
         "Description",
+        "DisputedAmount",
+        "DisputedFlag",
         "DueDate",
         "FolioBalanceCode",
         "FolioNum",
+        "GLAmount",
         "GLBalance",
         "GLPeriod",
+        "GroupCode",
+        "HotelID",
+        "InvoiceDate",
+        "InvoiceDesc",
+        "InvoiceForm",
         "InvoiceNumber",
         "InvoicePaymentFlag",
         "InvoicePaymentNum",
+        "InvoiceSeri",
+        "InvoiceType",
         "InvSeq",
+        "InWords1",
+        "InWords2",
+        "isPrepaid",
+        "isTax",
+        "JType",
         "OriginalAmount",
+        "pAddress",
+        "Person",
+        "PostToGL",
+        "RefNo",
+        "TaxClientAddress",
+        "TaxClientName",
+        "TaxCode",
+        "TaxSubAmount",
         "VoucherNo"
       ]
     },
@@ -145,10 +214,25 @@
         "Amount",
         "ARTransactionTime",
         "ClientFolioNum",
+        "Comment",
+        "Description",
         "FolioBalanceCode",
+        "GLAccNo",
+        "GLAmount",
+        "GLPeriod",
         "InvoicePaymentFlag",
         "InvoicePaymentNum",
-        "isApply"
+        "isApply",
+        "PostingClerkID",
+        "PostToAcc",
+        "RefBalCode",
+        "RefNumber",
+        "SubAmount",
+        "TaxAmount",
+        "TransactionCode",
+        "TransactionSubCode",
+        "TrnSeq",
+        "VoucherNumber"
       ]
     },
     {
@@ -430,6 +514,7 @@
       "name": "FolioRoomNight",
       "columns": [
         "Comp",
+        "DayUse",
         "FolioNum",
         "hDate",
         "HouseUse",
@@ -1167,13 +1252,6 @@
       ]
     },
     {
-      "name": "RoomStatistic",
-      "columns": [
-        "hDate",
-        "RoomTypeCode"
-      ]
-    },
-    {
       "name": "RoomType",
       "columns": [
         "ClassCode",
@@ -1862,6 +1940,272 @@
       ]
     },
     {
+      "name": "bo.arap.apDocument",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "APInvoicePayment",
+            "columns": [
+              "InvSeq",
+              "ClientFolioNum",
+              "InvoicePaymentFlag",
+              "InvoicePaymentNum",
+              "GLPeriod",
+              "CreatedDate",
+              "DueDate",
+              "VoucherNo",
+              "Description",
+              "FolioNum",
+              "FolioBalanceCode",
+              "OriginalAmount",
+              "Balance",
+              "GLAmount",
+              "GLBalance",
+              "InvoiceSeri",
+              "InvoiceNumber",
+              "InWords1",
+              "InWords2",
+              "DisputedFlag",
+              "isTax",
+              "GroupCode",
+              "RefNo",
+              "PostToGL",
+              "AddedTaxAmount",
+              "DisputedAmount",
+              "InvoiceDate",
+              "InvoiceType",
+              "InvoiceForm",
+              "InvoiceDesc",
+              "TaxClientName",
+              "ClientVATCode",
+              "TaxCode",
+              "TaxSubAmount",
+              "JType",
+              "Person",
+              "BankName",
+              "isPrepaid",
+              "HotelID",
+              "TaxClientAddress",
+              "pAddress",
+              "BankNumber"
+            ],
+            "where": [
+              {
+                "column": "InvSeq",
+                "op": "=",
+                "param": {
+                  "name": "invSeq",
+                  "type": "bigint",
+                  "arg": "invSeq"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 100
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.apDocumentLines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "APTransactionDetail",
+            "columns": [
+              "TrnSeq",
+              "FolioBalanceCode",
+              "ARTransactionTime",
+              "TransactionCode",
+              "TransactionSubCode",
+              "Description",
+              "Comment",
+              "Amount",
+              "SubAmount",
+              "TaxAmount",
+              "isApply",
+              "RefNumber",
+              "RefBalCode",
+              "VoucherNumber",
+              "GLAccNo",
+              "GLPeriod",
+              "GLAmount",
+              "PostToAcc",
+              "PostingClerkID"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": "=",
+                "param": {
+                  "name": "clientFolioNum",
+                  "type": "int",
+                  "arg": "clientFolioNum"
+                }
+              },
+              {
+                "column": "InvoicePaymentNum",
+                "op": "=",
+                "param": {
+                  "name": "invoicePaymentNum",
+                  "type": "bigint",
+                  "arg": "invoicePaymentNum"
+                }
+              },
+              {
+                "column": "InvoicePaymentFlag",
+                "op": "=",
+                "param": {
+                  "name": "invoicePaymentFlag",
+                  "type": "tinyint",
+                  "arg": "invoicePaymentFlag"
+                }
+              }
+            ],
+            "order_by": [
+              "ARTransactionTime",
+              "TrnSeq"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ClientName"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": "=",
+                "param": {
+                  "name": "clientFolioNum",
+                  "type": "int",
+                  "arg": "clientFolioNum"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 100
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.apDocuments",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "APInvoicePayment",
+            "columns": [
+              "InvSeq",
+              "ClientFolioNum",
+              "InvoicePaymentFlag",
+              "InvoicePaymentNum",
+              "GLPeriod",
+              "CreatedDate",
+              "DueDate",
+              "VoucherNo",
+              "Description",
+              "FolioNum",
+              "FolioBalanceCode",
+              "OriginalAmount",
+              "Balance",
+              "GLAmount",
+              "GLBalance",
+              "InvoiceSeri",
+              "InvoiceNumber",
+              "InWords1",
+              "InWords2",
+              "DisputedFlag",
+              "isTax",
+              "GroupCode",
+              "RefNo",
+              "PostToGL"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "clientFrom",
+                  "type": "int",
+                  "arg": "clientFrom"
+                }
+              },
+              {
+                "column": "ClientFolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "clientTo",
+                  "type": "int",
+                  "arg": "clientTo"
+                }
+              }
+            ],
+            "order_by": [
+              "CreatedDate",
+              "InvSeq"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ClientName"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "clientFrom",
+                  "type": "int",
+                  "arg": "clientFrom"
+                }
+              },
+              {
+                "column": "ClientFolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "clientTo",
+                  "type": "int",
+                  "arg": "clientTo"
+                }
+              }
+            ],
+            "order_by": [
+              "ClientFolioNum"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "bo.arap.apStatement",
       "contract_ver": 1,
       "kind": "read",
@@ -2237,6 +2581,272 @@
               "FolioBalanceCode"
             ],
             "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.arDocument",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ARInvoicePayment",
+            "columns": [
+              "InvSeq",
+              "ClientFolioNum",
+              "InvoicePaymentFlag",
+              "InvoicePaymentNum",
+              "GLPeriod",
+              "CreatedDate",
+              "DueDate",
+              "VoucherNo",
+              "Description",
+              "FolioNum",
+              "FolioBalanceCode",
+              "OriginalAmount",
+              "Balance",
+              "GLAmount",
+              "GLBalance",
+              "InvoiceSeri",
+              "InvoiceNumber",
+              "InWords1",
+              "InWords2",
+              "DisputedFlag",
+              "isTax",
+              "GroupCode",
+              "RefNo",
+              "PostToGL",
+              "AddedTaxAmount",
+              "DisputedAmount",
+              "InvoiceDate",
+              "InvoiceType",
+              "InvoiceForm",
+              "InvoiceDesc",
+              "TaxClientName",
+              "ClientVATCode",
+              "TaxCode",
+              "TaxSubAmount",
+              "JType",
+              "Person",
+              "BankName",
+              "isPrepaid",
+              "HotelID",
+              "TaxClientAddress",
+              "pAddress",
+              "BankNumber"
+            ],
+            "where": [
+              {
+                "column": "InvSeq",
+                "op": "=",
+                "param": {
+                  "name": "invSeq",
+                  "type": "bigint",
+                  "arg": "invSeq"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 100
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.arDocumentLines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ARTransactionDetail",
+            "columns": [
+              "TrnSeq",
+              "FolioBalanceCode",
+              "ARTransactionTime",
+              "TransactionCode",
+              "TransactionSubCode",
+              "Description",
+              "Comment",
+              "Amount",
+              "SubAmount",
+              "TaxAmount",
+              "isApply",
+              "RefNumber",
+              "RefBalCode",
+              "VoucherNumber",
+              "GLAccNo",
+              "GLPeriod",
+              "GLAmount",
+              "PostToAcc",
+              "PostingClerkID"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": "=",
+                "param": {
+                  "name": "clientFolioNum",
+                  "type": "int",
+                  "arg": "clientFolioNum"
+                }
+              },
+              {
+                "column": "InvoicePaymentNum",
+                "op": "=",
+                "param": {
+                  "name": "invoicePaymentNum",
+                  "type": "bigint",
+                  "arg": "invoicePaymentNum"
+                }
+              },
+              {
+                "column": "InvoicePaymentFlag",
+                "op": "=",
+                "param": {
+                  "name": "invoicePaymentFlag",
+                  "type": "tinyint",
+                  "arg": "invoicePaymentFlag"
+                }
+              }
+            ],
+            "order_by": [
+              "ARTransactionTime",
+              "TrnSeq"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ClientName"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": "=",
+                "param": {
+                  "name": "clientFolioNum",
+                  "type": "int",
+                  "arg": "clientFolioNum"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 100
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.arDocuments",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ARInvoicePayment",
+            "columns": [
+              "InvSeq",
+              "ClientFolioNum",
+              "InvoicePaymentFlag",
+              "InvoicePaymentNum",
+              "GLPeriod",
+              "CreatedDate",
+              "DueDate",
+              "VoucherNo",
+              "Description",
+              "FolioNum",
+              "FolioBalanceCode",
+              "OriginalAmount",
+              "Balance",
+              "GLAmount",
+              "GLBalance",
+              "InvoiceSeri",
+              "InvoiceNumber",
+              "InWords1",
+              "InWords2",
+              "DisputedFlag",
+              "isTax",
+              "GroupCode",
+              "RefNo",
+              "PostToGL"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "clientFrom",
+                  "type": "int",
+                  "arg": "clientFrom"
+                }
+              },
+              {
+                "column": "ClientFolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "clientTo",
+                  "type": "int",
+                  "arg": "clientTo"
+                }
+              }
+            ],
+            "order_by": [
+              "CreatedDate",
+              "InvSeq"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ClientName"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "clientFrom",
+                  "type": "int",
+                  "arg": "clientFrom"
+                }
+              },
+              {
+                "column": "ClientFolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "clientTo",
+                  "type": "int",
+                  "arg": "clientTo"
+                }
+              }
+            ],
+            "order_by": [
+              "ClientFolioNum"
+            ],
+            "max_rows": 10000
           }
         }
       ]
@@ -10898,7 +11508,7 @@
     },
     {
       "name": "fo.revenue.facts",
-      "contract_ver": 1,
+      "contract_ver": 2,
       "kind": "read",
       "target": "FO",
       "target_db": "SMILE_FO",
@@ -10907,10 +11517,15 @@
       "calls": [
         {
           "select": {
-            "table": "RoomStatistic",
+            "table": "FolioRoomNight",
             "columns": [
               "hDate",
-              "RoomTypeCode"
+              "RoomTypeCode",
+              "OOO",
+              "OOI",
+              "HouseUse",
+              "Comp",
+              "DayUse"
             ],
             "where": [
               {
@@ -10939,13 +11554,19 @@
             "max_rows": 10000,
             "aggregates": [
               {
-                "fn": "count",
+                "fn": "sum",
+                "column": "NumRoom",
                 "as": "roomsSold"
               }
             ],
             "group_by": [
               "hDate",
-              "RoomTypeCode"
+              "RoomTypeCode",
+              "OOO",
+              "OOI",
+              "HouseUse",
+              "Comp",
+              "DayUse"
             ],
             "date_bucket": [
               "hDate"

@@ -208,10 +208,16 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "bo.arap.apAccount@1",
             "bo.arap.apAccounts@1",
             "bo.arap.apAgeing@1",
+            "bo.arap.apDocument@1",
+            "bo.arap.apDocumentLines@1",
+            "bo.arap.apDocuments@1",
             "bo.arap.apStatement@1",
             "bo.arap.arAccount@1",
             "bo.arap.arAccounts@1",
             "bo.arap.arAgeing@1",
+            "bo.arap.arDocument@1",
+            "bo.arap.arDocumentLines@1",
+            "bo.arap.arDocuments@1",
             "bo.arap.arStatement@1",
             "bo.auth.clerk@1",
             "bo.auth.functions@1",
@@ -306,7 +312,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "fo.report.roomTypeOccupancy@1",
             "fo.reservation.list@1",
             "fo.reservation.listFigures@1",
-            "fo.revenue.facts@1",
+            "fo.revenue.facts@2",
             "fo.roomplan.bars@1",
             "fo.roomplan.rooms@1",
             "pos.cashier.byInitial@1",
@@ -353,7 +359,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
     assert_eq!(journal.get("entries").and_then(Value::as_u64), Some(1));
     assert_eq!(journal.get("full").and_then(Value::as_bool), Some(false));
     let ops = status.get("ops").and_then(Value::as_array).expect("ops");
-    assert_eq!(ops.len(), 124);
+    assert_eq!(ops.len(), 130);
 
     // An op for a database outside SMILE_FO/POS/BO is a bad frame: the agent closes.
     assert!(r.command("pms.reconnect").ok);

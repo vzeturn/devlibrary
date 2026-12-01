@@ -515,17 +515,23 @@ mod tests {
         assert_eq!(m.lookup("pos.checkVersion.get").unwrap().target_db, None);
         assert!(m.allowed("gethoteldate1"));
         assert!(!m.allowed("MM_Op_CreateLog"));
-        assert_eq!(m.contract_max(), 1);
+        assert_eq!(m.contract_max(), 2);
         assert_eq!(
             m.implemented_ops(),
             [
                 "bo.arap.apAccount@1",
                 "bo.arap.apAccounts@1",
                 "bo.arap.apAgeing@1",
+                "bo.arap.apDocument@1",
+                "bo.arap.apDocumentLines@1",
+                "bo.arap.apDocuments@1",
                 "bo.arap.apStatement@1",
                 "bo.arap.arAccount@1",
                 "bo.arap.arAccounts@1",
                 "bo.arap.arAgeing@1",
+                "bo.arap.arDocument@1",
+                "bo.arap.arDocumentLines@1",
+                "bo.arap.arDocuments@1",
                 "bo.arap.arStatement@1",
                 "bo.auth.clerk@1",
                 "bo.auth.functions@1",
@@ -620,7 +626,7 @@ mod tests {
                 "fo.report.roomTypeOccupancy@1",
                 "fo.reservation.list@1",
                 "fo.reservation.listFigures@1",
-                "fo.revenue.facts@1",
+                "fo.revenue.facts@2",
                 "fo.roomplan.bars@1",
                 "fo.roomplan.rooms@1",
                 "pos.cashier.byInitial@1",
