@@ -620,6 +620,7 @@ mod tests {
                 "fo.report.roomTypeOccupancy@1",
                 "fo.reservation.list@1",
                 "fo.reservation.listFigures@1",
+                "fo.revenue.facts@1",
                 "fo.roomplan.bars@1",
                 "fo.roomplan.rooms@1",
                 "pos.cashier.byInitial@1",

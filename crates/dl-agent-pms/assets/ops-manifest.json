@@ -1167,6 +1167,13 @@
       ]
     },
     {
+      "name": "RoomStatistic",
+      "columns": [
+        "hDate",
+        "RoomTypeCode"
+      ]
+    },
+    {
       "name": "RoomType",
       "columns": [
         "ClassCode",
@@ -1203,6 +1210,14 @@
         "LinkType",
         "MealPeriod",
         "RVC"
+      ]
+    },
+    {
+      "name": "Statistic",
+      "columns": [
+        "RateAmount",
+        "RoomTypeCode",
+        "StatisticDate"
       ]
     },
     {
@@ -10877,6 +10892,135 @@
             ],
             "order_by": [],
             "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.revenue.facts",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "RoomStatistic",
+            "columns": [
+              "hDate",
+              "RoomTypeCode"
+            ],
+            "where": [
+              {
+                "column": "hDate",
+                "op": ">=",
+                "param": {
+                  "name": "from",
+                  "type": "date",
+                  "arg": "from"
+                }
+              },
+              {
+                "column": "hDate",
+                "op": "<",
+                "param": {
+                  "name": "dayAfter",
+                  "type": "date",
+                  "arg": "dayAfter"
+                }
+              }
+            ],
+            "order_by": [
+              "hDate",
+              "RoomTypeCode"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "count",
+                "as": "roomsSold"
+              }
+            ],
+            "group_by": [
+              "hDate",
+              "RoomTypeCode"
+            ],
+            "date_bucket": [
+              "hDate"
+            ]
+          }
+        },
+        {
+          "select": {
+            "table": "Statistic",
+            "columns": [
+              "StatisticDate",
+              "RoomTypeCode"
+            ],
+            "where": [
+              {
+                "column": "StatisticDate",
+                "op": ">=",
+                "param": {
+                  "name": "from",
+                  "type": "date",
+                  "arg": "from"
+                }
+              },
+              {
+                "column": "StatisticDate",
+                "op": "<",
+                "param": {
+                  "name": "dayAfter",
+                  "type": "date",
+                  "arg": "dayAfter"
+                }
+              }
+            ],
+            "order_by": [
+              "StatisticDate",
+              "RoomTypeCode"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "RateAmount",
+                "as": "roomRevenue"
+              }
+            ],
+            "group_by": [
+              "StatisticDate",
+              "RoomTypeCode"
+            ],
+            "date_bucket": [
+              "StatisticDate"
+            ]
+          }
+        },
+        {
+          "select": {
+            "table": "Room",
+            "columns": [
+              "RoomTypeCode"
+            ],
+            "where": [],
+            "order_by": [
+              "RoomTypeCode"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "count",
+                "as": "roomsAvailable"
+              }
+            ],
+            "group_by": [
+              "RoomTypeCode"
+            ],
+            "date_bucket": []
           }
         }
       ]
