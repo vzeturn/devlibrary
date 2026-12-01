@@ -690,6 +690,7 @@
         "OriginCode",
         "PackageCode",
         "ProfileNumber",
+        "PrvOwnerID",
         "RateAmount",
         "RateOverideFlag",
         "ReservationTime",
@@ -1018,7 +1019,10 @@
     {
       "name": "HotelParameter",
       "columns": [
-        "HotelDate"
+        "AuditorDate",
+        "HotelDate",
+        "HotelID",
+        "ReportDate"
       ]
     },
     {
@@ -1467,6 +1471,17 @@
       ]
     },
     {
+      "name": "NightAuditStatus",
+      "columns": [
+        "CloseDay",
+        "ClosingDay",
+        "CutOff",
+        "CuttingOff",
+        "HotelDate",
+        "HotelID"
+      ]
+    },
+    {
       "name": "Origin",
       "columns": [
         "Description",
@@ -1495,6 +1510,13 @@
         "STaxRate",
         "TaxAcc",
         "TaxRate"
+      ]
+    },
+    {
+      "name": "OwnerRoomList",
+      "columns": [
+        "OwnerID",
+        "RoomPerYear"
       ]
     },
     {
@@ -10394,6 +10416,70 @@
       ]
     },
     {
+      "name": "fo.lookup.arBalances",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ARInvoicePayment",
+            "columns": [
+              "ClientFolioNum"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "Balance",
+                "as": "SumBalance"
+              }
+            ],
+            "group_by": [
+              "ClientFolioNum"
+            ],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.arClients",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ClientName",
+              "ContactPerson",
+              "Address1",
+              "Address2",
+              "Tel1",
+              "Tel2",
+              "Fax",
+              "ARClassCode",
+              "ARBillingCycleCode"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.lookup.balanceCodes",
       "contract_ver": 1,
       "kind": "read",
@@ -10813,6 +10899,31 @@
       ]
     },
     {
+      "name": "fo.lookup.hotelParameterDates",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "HotelParameter",
+            "columns": [
+              "HotelDate",
+              "AuditorDate",
+              "ReportDate",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.lookup.jobDefs",
       "contract_ver": 1,
       "kind": "read",
@@ -10832,6 +10943,52 @@
               "HotelID"
             ],
             "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.nightAuditStatus",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "NightAuditStatus",
+            "columns": [
+              "HotelDate",
+              "CuttingOff",
+              "CutOff",
+              "ClosingDay",
+              "CloseDay",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "HotelDate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "HotelDate",
+                "op": "<",
+                "param": {
+                  "name": "beforeDate",
+                  "type": "date",
+                  "arg": "beforeDate"
+                }
+              }
+            ],
             "order_by": [],
             "max_rows": 10000
           }
@@ -10892,6 +11049,145 @@
               "SrcRate",
               "SrcAcc",
               "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.ownerFocArrivals",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "FolioSubNum",
+              "PrvOwnerID",
+              "ArrivalDate",
+              "DepartureDate",
+              "CancelNum",
+              "HouseUseFlag",
+              "CompFlag"
+            ],
+            "where": [
+              {
+                "column": "ArrivalDate",
+                "op": ">=",
+                "param": {
+                  "name": "yearStart",
+                  "type": "date",
+                  "arg": "yearStart"
+                }
+              },
+              {
+                "column": "ArrivalDate",
+                "op": "<",
+                "param": {
+                  "name": "yearEnd",
+                  "type": "date",
+                  "arg": "yearEnd"
+                }
+              },
+              {
+                "column": "PrvOwnerID",
+                "op": "<>",
+                "param": {
+                  "name": "noOwner",
+                  "type": "varchar",
+                  "size": 30,
+                  "value": ""
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.ownerFocDepartures",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "FolioSubNum",
+              "PrvOwnerID",
+              "ArrivalDate",
+              "DepartureDate",
+              "CancelNum",
+              "HouseUseFlag",
+              "CompFlag"
+            ],
+            "where": [
+              {
+                "column": "DepartureDate",
+                "op": ">=",
+                "param": {
+                  "name": "yearStart",
+                  "type": "date",
+                  "arg": "yearStart"
+                }
+              },
+              {
+                "column": "DepartureDate",
+                "op": "<",
+                "param": {
+                  "name": "yearEnd",
+                  "type": "date",
+                  "arg": "yearEnd"
+                }
+              },
+              {
+                "column": "PrvOwnerID",
+                "op": "<>",
+                "param": {
+                  "name": "noOwner",
+                  "type": "varchar",
+                  "size": 30,
+                  "value": ""
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.ownerRooms",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "OwnerRoomList",
+            "columns": [
+              "OwnerID",
+              "RoomPerYear"
             ],
             "where": [],
             "order_by": [],
