@@ -5,7 +5,7 @@
 mod bootstrap_support;
 mod support;
 
-use bootstrap_support::{FakeSqlAdmin, new_bootstrapper};
+use bootstrap_support::{FakeSqlAdmin, agent_owned, code, expect, new_bootstrapper, sorted};
 use dl_agent_pda_sync::bootstrap::{STEPS, StepKind, TableSet, read_script};
 use dl_agent_pda_sync::config::codes;
 use dl_agent_pda_sync::security::names;
@@ -53,6 +53,12 @@ fn first_run_creates_login_user_tables_and_grants_in_order() {
             "fo_inhouse_grants",
             "post_to_smile_grants",
             "po_number_grants",
+            "money_card_grants",
+            "fo_picture_grants",
+            "fo_post_log",
+            "fo_post_grants",
+            "ar_post_log",
+            "ar_post_grants",
             "full_rw_grants"
         ]
     );
@@ -353,24 +359,6 @@ fn script(kind: StepKind) -> &'static str {
     read_script(step.resource_name).unwrap()
 }
 
-fn sorted(mut v: Vec<(String, String, String)>) -> Vec<(String, String, String)> {
-    v.sort();
-    v
-}
-
-fn expect(rows: &[(&str, &str, &str)]) -> Vec<(String, String, String)> {
-    sorted(
-        rows.iter()
-            .map(|(a, b, c)| ((*a).to_owned(), (*b).to_owned(), (*c).to_owned()))
-            .collect(),
-    )
-}
-
-/// An agent-owned table: `Pda_Sync*` or `Pda_TxnApplied` (ADR 0159).
-fn agent_owned(t: &str) -> bool {
-    t.starts_with("Pda_Sync") || t == "Pda_TxnApplied" || t.starts_with("Pda_TxnStock")
-}
-
 #[test]
 fn embedded_scripts_only_create_agent_owned_objects_and_never_touch_vendor_tables() {
     for step in STEPS.iter().filter(|s| {
@@ -394,6 +382,10 @@ fn embedded_scripts_only_create_agent_owned_objects_and_never_touch_vendor_table
                 | StepKind::FoInhouseGrants
                 | StepKind::PostToSmileGrants
                 | StepKind::PoNumberGrants
+                | StepKind::MoneyCardGrants
+                | StepKind::FoPostGrants
+                | StepKind::ArPostGrants
+                | StepKind::FoPictureGrants
                 | StepKind::FullRwGrants
         )
     }) {
@@ -511,14 +503,6 @@ fn order_grants_ow1c_script_only_grants_the_documented_vendor_writes() {
             "NGuest, NChild, LastChgCashier, LastChgTime"
         )])
     );
-}
-
-/// The code of a script without its `--` comments.
-fn code(sql: &str) -> String {
-    sql.split('\n')
-        .map(|l| l.find("--").map_or(l, |at| &l[..at]))
-        .collect::<Vec<_>>()
-        .join("\n")
 }
 
 #[test]

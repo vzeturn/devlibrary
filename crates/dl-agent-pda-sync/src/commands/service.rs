@@ -99,6 +99,14 @@ pub fn build(
     let stock_balance = super::pos_stock::stock_source_of(&store);
 
     let residue = super::order_residue::source_of(&store);
+    let po_number_reads = super::po_number_read::source_of(&store);
+    let money_card_reads = super::money_card::source_of(&store);
+    // The read-only Front Office verbs (RT-1558, RT-1610, RT-1737, RT-1738) share the pool too.
+    let fo_ar = super::fo_ar::source_of(&store);
+    let fo_hotel_date = super::fo_hotel_date::source_of(&store);
+    let fo_meal = super::meal_check::source_of(&store);
+    let fo_picture =
+        super::fo_guest_picture::source_of(&store, s.options.picture_database.as_deref());
     let catalog = SyncCatalog::load().map_err(|e| e.to_string())?;
     // txn.snapshot (ADR 0159) hashes the re-read rows with the catalog mapper capture uses.
     let zone = crate::hosting::host::site_time_zone(s.options.site_time_zone.as_deref())
@@ -172,7 +180,13 @@ pub fn build(
         .with_verify(verify)
         .with_legacy_export(legacy_export)
         .with_residue(residue)
+        .with_po_number_reads(po_number_reads)
+        .with_money_card_reads(money_card_reads)
         .with_fo_inhouse(fo_inhouse)
+        .with_fo_ar(fo_ar)
+        .with_fo_hotel_date(fo_hotel_date)
+        .with_fo_meal(fo_meal)
+        .with_fo_picture(fo_picture)
         .with_revenue(revenue)
         .with_bills(bills)
         .with_stock_balance(stock_balance)

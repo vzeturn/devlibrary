@@ -88,9 +88,21 @@ pub enum StepKind {
     /// The column grant of `order.po_number` on `dbo.tmpInvoice (PONumber)` (RT-1413,
     /// script 200; RT-1425 for this agent).
     PoNumberGrants,
+    /// SELECT on the Front Office `CurrencyDef` and `HotelParameter` of `txn.fo_post_batch`
+    /// (RT-1558 S027, ADR 0217, script 245; unverified on a real store).
+    FoPostGrants,
+    /// SELECT on `CLIENT`, SELECT/INSERT/DELETE on `ARInvoicePayment`/`ARTransactionDetail` and
+    /// EXECUTE on `ARReCalculateBalance` in the AR database of `txn.ar_post_invoice`
+    /// (RT-1558 S031, script 255; unverified on a real store).
+    ArPostGrants,
+    /// `fo.guest_picture` (RT-1558 S032, ADR 0207, script 230; unverified on a real store).
+    FoPictureGrants,
     /// Full read/write of `pda_sync` on the POS database, `SMILE_FO` and `SMILE_BO`
     /// (owner decision RT-1425, temporary; script 210).
     FullRwGrants,
+    /// The money card table and column grants of `moneycard.issue` / `moneycard.topup` /
+    /// `moneycard.balance` (ADR 0208, script 220).
+    MoneyCardGrants,
 }
 
 impl StepKind {
@@ -120,7 +132,11 @@ impl StepKind {
             StepKind::FoInhouseGrants => "FoInhouseGrants",
             StepKind::PostToSmileGrants => "PostToSmileGrants",
             StepKind::PoNumberGrants => "PoNumberGrants",
+            StepKind::FoPostGrants => "FoPostGrants",
+            StepKind::ArPostGrants => "ArPostGrants",
+            StepKind::FoPictureGrants => "FoPictureGrants",
             StepKind::FullRwGrants => "FullRwGrants",
+            StepKind::MoneyCardGrants => "MoneyCardGrants",
         }
     }
 }

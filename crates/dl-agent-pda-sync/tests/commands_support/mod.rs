@@ -6,9 +6,13 @@
 
 #![allow(dead_code)]
 
+mod ar_post;
 mod cashier;
+mod fo_post;
 mod master;
+mod meal;
 mod money;
+mod money_card;
 mod nudge;
 mod orders;
 mod stock;
@@ -18,9 +22,17 @@ mod txn;
 mod txn_fo;
 
 #[allow(unused_imports)]
+pub use ar_post::{ArPostBook, FakeArInvoice};
+#[allow(unused_imports)]
 pub use cashier::{FakeCashier, cashier_key};
 #[allow(unused_imports)]
+pub use fo_post::{FakeFoPost, FakeFoPostLog, FoPostBook};
+#[allow(unused_imports)]
 pub use master::item_class_row;
+#[allow(unused_imports)]
+pub use meal::{FakeMealRow, MealBook};
+#[allow(unused_imports)]
+pub use money_card::{FakeCardAccount, FakeCardTrn, MoneyCardBook};
 #[allow(unused_imports)]
 pub use nudge::CountingNudge;
 pub use orders::{Check, Line, OrderBook};
@@ -35,7 +47,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use dl_agent_pda_sync::commands::master::{MasterEntity, MasterKey};
 use dl_agent_pda_sync::commands::{
-    CashierCommandUnit, CheckMoneyFacts, CommandError, CommandWork, EmptyBillFacts,
+    CashierCommandUnit, CheckMoneyFacts, CommandError, CommandWork, EmptyBillFacts, MealCheckUnit,
     OrderCloseOutcome, OrderCommandUnit, OrderLineFacts, OrderPostOutcome, Result,
     SiteCommandStore, SiteCommandUnit, StoreColumn, TableCommandUnit, TxnCommandUnit,
     TxnCounterUnit, TxnRoomChargeUnit, TxnStockUnit,
@@ -72,6 +84,14 @@ pub struct State {
     pub txn: TxnState,
     /// SMILE_BO stock (ADR 0164, 0167, 0168, 0169).
     pub stock: StockState,
+    /// `MoneyCardAccount` / `MoneyCardTrn` (ADR 0208).
+    pub money_cards: MoneyCardBook,
+    /// `txn.fo_post_batch` (ADR 0217): `dbo.Pda_FoPostLog` + the Front Office it posts to.
+    pub fo_post: FoPostBook,
+    /// `txn.ar_post_invoice` (RT-1558 S031): `dbo.Pda_ArPostLog` + the AR database.
+    pub ar_post: ArPostBook,
+    /// `pos.meal_check_post` (RT-1737 S117): `dbo.POSMealCheck` + the entitled folios.
+    pub meal: MealBook,
     /// `dbo.IClassDef`: `ClsCode` to `ClsName`.
     pub item_classes: BTreeMap<i32, String>,
     /// `dbo.CashierDef` + RVC + permissions by upper-cased `Initial` ([`cashier_key`]).
@@ -92,6 +112,10 @@ impl Default for State {
             orders: OrderBook::default(),
             txn: TxnState::default(),
             stock: StockState::default(),
+            money_cards: MoneyCardBook::default(),
+            fo_post: FoPostBook::default(),
+            ar_post: ArPostBook::default(),
+            meal: MealBook::default(),
             item_classes: BTreeMap::new(),
             cashiers: BTreeMap::new(),
             masters: BTreeMap::new(),
@@ -394,7 +418,23 @@ impl SiteCommandUnit for Unit<'_> {
         self
     }
 
+    fn fo_post(&mut self) -> &mut dyn dl_agent_pda_sync::commands::FoPostBatchUnit {
+        self
+    }
+
+    fn ar_post(&mut self) -> &mut dyn dl_agent_pda_sync::commands::ArPostUnit {
+        self
+    }
+
     fn stock(&mut self) -> &mut dyn TxnStockUnit {
+        self
+    }
+
+    fn money_cards(&mut self) -> &mut dyn dl_agent_pda_sync::commands::MoneyCardUnit {
+        self
+    }
+
+    fn meal_check(&mut self) -> &mut dyn MealCheckUnit {
         self
     }
 
