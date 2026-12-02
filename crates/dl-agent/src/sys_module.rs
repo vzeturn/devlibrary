@@ -25,6 +25,9 @@ pub const SELFTEST: &str = "selftest";
 /// PROTOCOL.md §4.2); module `sys`, or none.
 pub const ATTACH: &str = "attach";
 
+/// The remote command that lists the machine's IIS sites (RT-1932); module `sys`, or none.
+pub const IIS_SURVEY: &str = "iis.survey";
+
 /// Runs the self-test for the `selftest` command: takes the command's arguments and returns
 /// `(ok, output)`. The CLI builds it (it knows the app's modules and their self-tests).
 #[derive(Clone)]
@@ -50,6 +53,7 @@ pub struct SysModule {
     attach_busy: Arc<AtomicBool>,
     service: Option<ServiceHook>,
     service_busy: Arc<AtomicBool>,
+    migrate_busy: Arc<AtomicBool>,
 }
 
 /// What the `service` command needs: the keys its signature is checked against and the
@@ -102,7 +106,15 @@ pub fn factory_with_service(
 }
 
 /// `cmd` addressed to `sys` when it is a `selftest` or an `attach` without a module.
-pub fn route(mut cmd: Command) -> Command {
+pub fn route(cmd: Command) -> Command {
+    // A `pda-sync` migration is the module's own `legacy.export` (RT-1932).
+    if let Some(export) = crate::migrate_cmd::rewrite(&cmd) {
+        return export;
+    }
+    let mut cmd = crate::migrate_cmd::route(cmd);
+    if cmd.module.is_none() && cmd.kind == IIS_SURVEY {
+        cmd.module = Some("sys".into());
+    }
     if cmd.module.is_none()
         && (cmd.kind == SELFTEST || cmd.kind == ATTACH || cmd.kind == service_cmd::KIND)
     {
@@ -146,6 +158,15 @@ impl SysModule {
                 SELFTEST => self.start_selftest(ctx, cmd),
                 ATTACH => self.start_attach(ctx, cmd),
                 service_cmd::KIND => self.start_service(ctx, cmd),
+                IIS_SURVEY => {
+                    let v = crate::iis_survey::answer(&crate::iis_survey::SystemIis);
+                    ctx.complete(&cmd.id, true, &v.to_string());
+                }
+                crate::migrate_cmd::STATUS => {
+                    let v = crate::migrate_cmd::status(ctx.data_dir());
+                    ctx.complete(&cmd.id, true, &v.to_string());
+                }
+                crate::migrate_cmd::RUN => self.start_migrate(ctx, cmd),
                 other => ctx.complete(&cmd.id, false, &format!("sys: unknown command {other}")),
             }
         }
@@ -193,6 +214,31 @@ impl SysModule {
                 false,
                 &format!("sys: cannot start a service command: {e}"),
             );
+        }
+    }
+
+    /// Runs `migrate.run` on its own thread (the tool can take minutes), one at a time.
+    fn start_migrate(&self, ctx: &ModuleContext, cmd: Command) {
+        if self.migrate_busy.swap(true, Ordering::SeqCst) {
+            ctx.complete(&cmd.id, false, "sys: a migration is already running");
+            return;
+        }
+        let id = cmd.id.clone();
+        let (worker, busy) = (ctx.clone(), Busy(self.migrate_busy.clone()));
+        let spawned = std::thread::Builder::new()
+            .name("migrate".into())
+            .spawn(move || {
+                let _busy = busy;
+                let (ok, out) = crate::migrate_cmd::handle_run(
+                    worker.data_dir(),
+                    &cmd,
+                    &crate::migrate_cmd::PowerShell,
+                );
+                worker.complete(&cmd.id, ok, &out);
+            });
+        if let Err(e) = spawned {
+            self.migrate_busy.store(false, Ordering::SeqCst);
+            ctx.complete(&id, false, &format!("sys: cannot start a migration: {e}"));
         }
     }
 
@@ -301,6 +347,24 @@ mod tests {
             route(command(service_cmd::KIND, None)).module.as_deref(),
             Some("sys")
         );
+    }
+
+    #[test]
+    fn iis_and_migrate_commands_go_to_sys_and_pda_sync_to_legacy_export() {
+        for kind in [
+            IIS_SURVEY,
+            crate::migrate_cmd::RUN,
+            crate::migrate_cmd::STATUS,
+        ] {
+            assert_eq!(route(command(kind, None)).module.as_deref(), Some("sys"));
+        }
+        let mut c = command(crate::migrate_cmd::RUN, None);
+        c.args =
+            dl_json::json!({"module": "pda-sync", "site_ref": "C:\\inetpub\\pda", "dry_run": true});
+        let r = route(c);
+        assert_eq!(r.kind, "legacy.export");
+        assert_eq!(r.module.as_deref(), Some("pda-sync"));
+        assert_eq!(r.args["commit"], false);
     }
 
     #[test]

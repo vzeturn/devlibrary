@@ -27,8 +27,10 @@ pub mod host;
 pub mod hub;
 pub mod hub_urls;
 pub mod identity;
+pub mod iis_survey;
 pub mod legacy_sql;
 pub mod manifest;
+pub mod migrate_cmd;
 pub mod optout;
 pub mod proxy;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
