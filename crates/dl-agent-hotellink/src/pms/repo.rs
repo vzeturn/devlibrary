@@ -147,7 +147,8 @@ impl SqlRepo {
         let sql = format!(
             "SELECT Id, FolioNum, ConfirmNum, BookStatus, RoomCode, FolioStatus, Booker,
        UserInfo1, RoomTypeCode, ArrivalDate, DepartureDate,
-       NumAdult, NumChild, RateAmount, IncludeBF, BreakfastCode, NumGuestBF, NumChildBF,
+       ISNULL(NumAdult, 0), ISNULL(NumChild, 0), ISNULL(RateAmount, 0), ISNULL(IncludeBF, 0),
+       BreakfastCode, ISNULL(NumGuestBF, 0), ISNULL(NumChildBF, 0),
        LastName, TelNumM, MailM
 FROM Folio
 WHERE {key_col} = @p1
@@ -495,7 +496,7 @@ ORDER BY FolioNum",
         self.with_conn(|c| {
             rows(
                 c,
-                "SELECT FolioNum, hDate, RateAmount, ToDate, RateOverride FROM FolioRate WHERE FolioNum = @p1 ORDER BY hDate",
+                "SELECT FolioNum, hDate, ISNULL(RateAmount, 0), ToDate, ISNULL(RateOverride, 0) FROM FolioRate WHERE FolioNum = @p1 ORDER BY hDate",
                 &[Param::new("p1", folio_num)],
             )?
             .iter()
