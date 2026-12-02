@@ -5,7 +5,7 @@ All notable changes are listed here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0, minor versions may change APIs.
 
 ## [Unreleased]
-
+- dl-agent-hotellink: read the nullable Folio numeric columns (NumAdult, NumChild, RateAmount, IncludeBF, NumGuestBF, NumChildBF) and FolioRate RateAmount/RateOverride with `ISNULL(col, 0)`, so a NULL no longer fails the job with "column 13 is NULL" (RT-1965, from RT-1921).
 - dl-agent-pms: embed the RT-1711 slice 6 ops manifest (7 new select ops for night-audit status, AR master list, owner FOC usage; tables 174) (RT-1711).
 - dl-agent-pms: embed the RT-1711 slice 5 ops manifest (248 ops): 10 `fo.lookup.*` setup-list selects, `fo.lookup.functions`, `fo.folioLogDef.*` and `pos.checkVersion.get`; 7 new readable tables (RT-1711).
 - dl-agent-pda-sync: advertise `fo.ar_search` and `fo.guest_picture` in the heartbeat `commands`, completing the 12 PDAOrder store verbs (RT-1751).
