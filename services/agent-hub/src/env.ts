@@ -33,6 +33,10 @@ export interface Env {
   MCP_ACCESS_AUD?: string;
   /** "true" makes /mcp refuse any call without a valid Access token for MCP_ACCESS_AUD (fails closed when the config is missing). */
   MCP_ACCESS_REQUIRED?: string;
+  /** Bearer token of the RT hub deploy API at /rt/v1 (secret, RT-1931); /rt/v1 is locked without it. */
+  RT_API_TOKEN?: string;
+  /** Audience tag of the Access application in front of /rt/v1; /rt/v1 refuses every call (403) without it. */
+  RT_ACCESS_AUD?: string;
 }
 
 export interface AgentRow {
@@ -58,6 +62,8 @@ export interface AppVars {
   rawBody: string;
   /** The signed body as sent (binary uploads such as diagnostics bundles). */
   rawBytes: Uint8Array;
+  /** `/rt/v1`: who the verified Access token names (`service-token:<client id>` or an e-mail). */
+  rtAccess: string;
 }
 
 export type AppEnv = { Bindings: Env; Variables: AppVars };

@@ -287,6 +287,28 @@ no tenant config, no other agent). The page runs one nonce'd inline script under
 be framed and is served on the primary host only. "Gặp lỗi khi cài?" lists the usual fixes (rights,
 proxy, antivirus, re-run is safe, adding a product to an existing agent).
 
+## RT deploy API (`/rt/v1`, RT-1931)
+
+The Request Tracking hub deploys dl-agent to a customer through `/rt/v1/*` (primary host only).
+A call needs both a valid Cloudflare Access token (`Cf-Access-Jwt-Assertion`, the RT hub's service
+token) for the Access application whose audience is `RT_ACCESS_AUD` (team `ACCESS_TEAM_DOMAIN`), else
+**403** `access_required` (also when either setting is missing: fails closed), and
+`Authorization: Bearer RT_API_TOKEN` (`wrangler secret put RT_API_TOKEN`), else **401** `unauthorized`
+(also when the secret is unset or equals `ADMIN_TOKEN`/`MCP_TOKEN`). The admin token never opens
+`/rt/v1` and the RT token opens nothing else. RT reads and drives only tenants `rt-<customer>`.
+
+| Route | Does |
+|---|---|
+| `POST /rt/v1/bundles {customer, site, modules[], ttl_seconds?}` | one one-time enrol code for tenant `rt-<customer>` (created when missing), site `site`, first config enabling `modules` (demo-bench module names); TTL 24 h default, 7 days max. 201 `{bundle_id, install_command, deploy_url, expires_at, …}`: the code is in this answer only, never again. A new mint for the same tenant + site revokes the earlier unused code |
+| `GET /rt/v1/bundles/:id` | `{used, expires_at, revoked, agent_id, version, last_seen, modules: [{module, health}]}` of the agent that used the code (`health` = heartbeat state, `not_reported`, or `not_enrolled` before use) |
+| `POST /rt/v1/agents/:id/attach {module, external_id?, secret?, options?}` | remote attach (ADR 0003); product codes only in `secret`, which rides in the command secret |
+| `POST /rt/v1/agents/:id/commands {kind, module?, args}` | queues `iis.survey`, `migrate.run`, `migrate.status` or `update_now`; any other kind is 400 `command_not_allowed` |
+| `GET /rt/v1/agents/:id/survey/iis` | the newest successful `iis.survey` result, secret-named fields, connection strings and `Password=` values redacted; `{survey: null}` when none |
+
+Every authenticated call (reads and refusals too) writes an `admin_audit` row with actor
+`rt:<X-RT-User>` (`^[A-Za-z0-9._@-]{1,64}$`, else `rt:unknown`) and the scrubbed request body; answers
+are never stored. When the row cannot be written the call is refused with 503 `audit_unavailable`.
+
 ## Ops console (MCP, read-only, RT-0300)
 
 `POST /mcp` speaks MCP over HTTP (JSON-RPC answered as JSON) for the Request Tracking hub's ops

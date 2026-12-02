@@ -11,6 +11,7 @@ import { agentRoutes } from './routes/agent';
 import { benchRoutes } from './routes/bench';
 import { installRoutes, installScriptResponse, uninstallScriptResponse } from './routes/install';
 import { productRoutes } from './routes/products';
+import { rtRoutes } from './routes/rt';
 
 export const app = new Hono<AppEnv>();
 
@@ -31,6 +32,8 @@ app.route('/v1', agentRoutes);
 app.route('/admin', adminRoutes);
 app.route('/bench', benchRoutes);
 app.route('/deploy', deployRoutes);
+// RT-1931: the RT hub's deploy API (Access service token + its own Bearer); primary host only, like /admin.
+app.route('/rt/v1', rtRoutes);
 // The ops console reads the admin API in-process with the admin token, GET only.
 app.route(
   '/mcp',
