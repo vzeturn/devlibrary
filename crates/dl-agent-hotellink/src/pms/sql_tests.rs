@@ -784,3 +784,39 @@ fn append_folio_log_writes_one_clipped_row() {
         )]
     );
 }
+
+/// RT-1928: a folio or rate row whose `RateAmount` is NULL reads as 0 instead of failing
+/// the whole job with "column 13 is NULL; read it as Option<T>" (the Go agent's ISNULL).
+#[test]
+fn null_rate_amount_reads_as_zero() {
+    let Some(db) = db() else { return };
+    let mut s = sample_folio(200101.0);
+    s.0.external_confirm_number = Some("EXT-NULL".into());
+    insert(&db.repo, &s);
+    for t in ["Folio", "FolioRate"] {
+        run(
+            &db.repo,
+            &format!("ALTER TABLE {t} ALTER COLUMN RateAmount DECIMAL(18,4) NULL"),
+        );
+        run(
+            &db.repo,
+            &format!("UPDATE {t} SET RateAmount = NULL WHERE FolioNum = 200101"),
+        );
+    }
+    let got = db.repo.get_folios("EXT-NULL").expect("get folios");
+    assert_eq!(got.len(), 1);
+    assert_eq!(got[0].rate_amount, 0.0);
+    let rates = db.repo.get_folio_rates(200101.0).expect("get rates");
+    assert!(!rates.is_empty());
+    assert!(rates.iter().all(|r| r.rate_amount == 0.0));
+    for t in ["Folio", "FolioRate"] {
+        run(
+            &db.repo,
+            &format!("UPDATE {t} SET RateAmount = 0 WHERE RateAmount IS NULL"),
+        );
+        run(
+            &db.repo,
+            &format!("ALTER TABLE {t} ALTER COLUMN RateAmount DECIMAL(18,4) NOT NULL"),
+        );
+    }
+}
