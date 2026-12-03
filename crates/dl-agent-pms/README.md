@@ -104,9 +104,11 @@ columns the manifest declares in its top-level `tables` list:
   without `ReturnValue`. `allowlist_hash` still covers `procs` only. The site's SQL login needs
   `SELECT` on the declared tables.
 
-`assets/ops-manifest.json` is a byte copy of SMILE-PMS `packages/shared/src/ops/ops-manifest.json`
-(manifest v2). `tests/ops_manifest_drift.rs` fails when it differs from the file named by
-`PMS_OPS_MANIFEST`.
+`assets/ops-manifest.json` is the union of the SMILE-PMS manifest
+(`packages/shared/src/ops/ops-manifest.json`, manifest v2), the BO inventory reads and the Azolo PUR
+manifest (`bo.pur*`). `tests/ops_manifest_drift.rs` fails when a source file named in
+`OPS_MANIFEST_SOURCES` (`:` separated) is not a subset of it or when it holds an op or proc that no
+source declares.
 
 ## Turning it on
 
@@ -233,4 +235,4 @@ cargo test -p dl-agent-pms
 - `sql_integration`: set `PMS_AGENT_TEST_SQL=sqlserver://sa:<pw>@127.0.0.1:14333?encrypt=disable`
   (SQL Server 2017 and 2022 containers); skipped without it. It creates `pms_agent_it_fo` and
   `pms_agent_it_pos` with the vendor's `HotelParameter` and `GetHotelDate1`.
-- `ops_manifest_drift`: set `PMS_OPS_MANIFEST` to SMILE-PMS's manifest; skipped without it.
+- `ops_manifest_drift`: set `OPS_MANIFEST_SOURCES` to the source manifests (`:` separated); skipped without it.
