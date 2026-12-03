@@ -102,7 +102,7 @@ release.
 ## Tests
 
 `testdata/golden.json` holds outputs of the .NET code (envelopes, identity token, catalog, link
-status, bundle hashes); the golden tests compare byte for byte. `tests/fake_cloud.rs` runs the
+status, bundle hashes); the golden tests compare byte for byte. `golden.json["catalog"]` is the .NET catalog export: after changing `PmsOperationCatalog` in MM-Arrival, refresh it and `assets/catalog.json` together or `catalog_equals_the_dotnet_catalog` fails. `tests/fake_cloud.rs` runs the
 whole link against a fake cloud on a loopback socket. `tests/sql_integration.rs` runs against a
 real SQL Server when `ARRIVAL_AGENT_TEST_SQL` names one (a server connection string without a
 database; it drops and creates `SMILE_FO` and `SMILE_PICTURE` from `testdata/pms-fake.sql`).

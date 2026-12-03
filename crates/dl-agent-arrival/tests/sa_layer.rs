@@ -14,7 +14,10 @@ fn bundle_installs_the_sa_layer_before_the_procedures() {
     let bill = b
         .batches
         .iter()
-        .position(|x| x.sql.contains("CREATE PROCEDURE dbo.srCI_InformationBill"))
+        .position(|x| {
+            x.sql
+                .contains("CREATE PROCEDURE dbo.srCI_InformationBill\n")
+        })
         .expect("bill procedure batch");
     assert!(first_create < bill);
 }
@@ -25,7 +28,10 @@ fn bill_procedure_has_no_private_transaction_code_join() {
     let bill = b
         .batches
         .iter()
-        .find(|x| x.sql.contains("CREATE PROCEDURE dbo.srCI_InformationBill"))
+        .find(|x| {
+            x.sql
+                .contains("CREATE PROCEDURE dbo.srCI_InformationBill\n")
+        })
         .expect("bill procedure batch");
     assert!(bill.sql.contains("dbo.SA_TrnCode_Resolve("));
     assert!(!bill.sql.contains("dbo.TransactionCode"));
@@ -43,7 +49,10 @@ fn bill_procedure_reads_the_shared_folio_bill_function() {
     let bill_idx = b
         .batches
         .iter()
-        .position(|x| x.sql.contains("CREATE PROCEDURE dbo.srCI_InformationBill"))
+        .position(|x| {
+            x.sql
+                .contains("CREATE PROCEDURE dbo.srCI_InformationBill\n")
+        })
         .expect("bill procedure batch");
     assert!(func < bill_idx);
     let bill = &b.batches[bill_idx];
