@@ -66,7 +66,7 @@ fn projection_of(v: &Value) -> Option<Projection> {
 #[test]
 fn catalog_loads_with_every_procedure_in_the_bundle() {
     let cat = catalog().expect("catalog");
-    assert_eq!(cat.operations().len(), 89);
+    assert_eq!(cat.operations().len(), 91);
     let bundle = include_str!("../assets/pms-procedures.sql").to_lowercase();
     for op in cat.operations() {
         let needle = op.procedure.to_lowercase();
@@ -76,6 +76,42 @@ fn catalog_loads_with_every_procedure_in_the_bundle() {
             op.procedure
         );
         assert!(op.max_rows > 0, "{}", op.name);
+    }
+}
+
+/// Divergence guard (RT-2018): `assets/catalog.json` must be exactly the .NET `PmsOperationCatalog`.
+/// `golden.json["catalog"]` is the .NET export (name, kind, procedure, parameters, projected columns,
+/// key columns, TTL, max rows, invalidates, deferrable, version). Any op added, dropped or changed on
+/// one side only fails here. Refresh the golden from the .NET catalog after changing it there.
+#[test]
+fn catalog_equals_the_dotnet_catalog() {
+    let g = golden();
+    let net = field(&g, "catalog");
+    let ours = stj::parse(include_str!("../assets/catalog.json")).expect("catalog.json parses");
+    assert_eq!(
+        field(net, "version"),
+        field(&ours, "version"),
+        "catalog version"
+    );
+    let by_name = |v: &Value| -> Vec<(String, Value)> {
+        let mut ops: Vec<(String, Value)> = field(v, "operations")
+            .as_array()
+            .expect("operations")
+            .iter()
+            .map(|o| (s(o, "name").to_string(), o.clone()))
+            .collect();
+        ops.sort_by(|a, b| a.0.cmp(&b.0));
+        ops
+    };
+    let (theirs, mine) = (by_name(net), by_name(&ours));
+    let names = |v: &[(String, Value)]| v.iter().map(|o| o.0.clone()).collect::<Vec<_>>();
+    assert_eq!(
+        names(&mine),
+        names(&theirs),
+        "operation names differ from the .NET catalog"
+    );
+    for ((name, a), (_, b)) in mine.iter().zip(&theirs) {
+        assert_eq!(a, b, "operation {name} differs from the .NET catalog");
     }
 }
 

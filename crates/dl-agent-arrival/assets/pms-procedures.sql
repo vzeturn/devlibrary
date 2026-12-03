@@ -1,5 +1,5 @@
 -- MM-Arrival PMS procedure bundle (generated from DatabaseMigrator; do not edit by hand).
--- catalog-version: 4
+-- catalog-version: 6
 -- @@mmarrival:batch picture
 IF DB_ID('SMILE_PICTURE') IS NULL
             CREATE DATABASE SMILE_PICTURE
@@ -1486,33 +1486,159 @@ CREATE PROCEDURE dbo.srCI_InformationBill
 AS
 BEGIN
     SET NOCOUNT ON;
-    -- RT-1484: the lines come from the shared SA_ layer (dbo.SA_FolioBill): a room charge from a restaurant check or
-    -- the minibar is listed as the items of that check / posting (name, unit price, quantity, check no or reference),
-    -- every other folio line stays one line. The C / V / P balance-code rule (RT-1348) lives in that function too.
+    -- RT-2012: the folio's lines first, then the code table once per DISTINCT (code, sub code) of the bill, not once per
+    -- line. The old per-line OUTER APPLY scanned and string-normalised the whole TransactionCode table for each of up to
+    -- 500 lines and ran past the cloud's 15 s read limit on a large folio (the iPad bill preview answered 503).
     SELECT TOP 500
-        B.FolioNum,
-        B.BalanceCode,
-        B.Amount,
-        -- SMILE leaves Qty, UnitPrice and Description empty on most folio lines: such a line is one unit of its amount,
-        -- named after its transaction code (the way the e-invoice collector reads it).
-        ISNULL(NULLIF(B.Qty, 0), 1) AS Qty,
-        ISNULL(NULLIF(B.UnitPrice, 0), B.Amount / ISNULL(NULLIF(B.Qty, 0), 1)) AS UnitPrice,
-        B.TransDate,
-        dbo.fTCVNToUnicode(CASE WHEN B.Source = 'FO'
-            THEN COALESCE(NULLIF(RTRIM(TC.Description), ''), NULLIF(RTRIM(B.ItemName), ''), '')
-            ELSE COALESCE(NULLIF(RTRIM(B.ItemName), ''), NULLIF(RTRIM(B.ItemCode), ''), '') END) AS Description,
-        CAST(B.RefNo AS VARCHAR(30)) AS RefNo,
-        -- RT-1496: the group of the folio line's code (2 payment, 3 transfer): printed as paid, not as a discount.
-        CASE WHEN B.Source = 'FO' THEN TG.TransactionGroup END AS TransactionGroup
-    FROM dbo.SA_FolioBill(@sFolioNum, @sBalanceCode) B
-    -- RT-1432: the code + sub code join lives in the shared SA_ layer (dbo.SA_TrnCode_Resolve, installed ahead of
-    -- this bundle); no exact sub falls back to sub 0, never to another sub code of the same code.
-    OUTER APPLY dbo.SA_TrnCode_Resolve(B.TransactionCode, B.TransactionSubCode, 1, 0) TC
-    OUTER APPLY (SELECT TOP 1 T.TransactionGroup FROM dbo.TransactionCode T WITH (NOLOCK)
-                 WHERE T.TransactionCode = TC.TransactionCode
-                   AND (T.TransactionSubCode = TC.TransactionSubCode
-                        OR (T.TransactionSubCode IS NULL AND TC.TransactionSubCode IS NULL))) TG
-    ORDER BY B.TransDate, B.TransactionID, B.LineSeq;
+        FT.FolioNum, FT.FolioBalanceCode, FT.TransactionAmount, FT.Qty, FT.UnitPrice, FT.TransactionDate, FT.Description,
+        FT.RefNumber, FT.TransactionID, FT.TransactionCode, FT.TransactionSubCode, FT.SubAmount, FT.ServiceCharge,
+        FT.TaxAmount, FT.STaxAmount,
+        LTRIM(RTRIM(CAST(FT.TransactionCode AS varchar(20)))) AS CodeKey,
+        CASE WHEN LTRIM(RTRIM(CAST(FT.TransactionSubCode AS varchar(20)))) = '' THEN '0' ELSE ISNULL(NULLIF(REPLACE(LTRIM(REPLACE(LTRIM(RTRIM(CAST(FT.TransactionSubCode AS varchar(20)))), '0', ' ')), ' ', '0'), ''), '0') END AS SubKey
+    INTO #bl
+    FROM dbo.FolioTransaction FT WITH (NOLOCK)
+    WHERE FT.FolioNum = @sFolioNum
+      AND (ISNULL(@sBalanceCode,'') = '' OR UPPER(LTRIM(RTRIM(FT.FolioBalanceCode))) = UPPER(LTRIM(RTRIM(@sBalanceCode))))
+      AND UPPER(LTRIM(RTRIM(FT.FolioBalanceCode))) NOT IN ('C','V','P') -- RT-1348: never on a signed bill
+    ORDER BY FT.TransactionDate;
+
+    -- RT-1431: join on the code AND the sub code, both trimmed and without padding (NULL, blank, 0 and 00 are sub 0).
+    -- Another sub code of the same code is never taken: no match falls back to sub 0, then to the line's own text.
+    SELECT K.CodeKey, K.SubKey, TC.Description, TC.TransactionGroup
+    INTO #bk
+    FROM (SELECT DISTINCT FT.CodeKey, FT.SubKey FROM #bl FT) K
+    OUTER APPLY (SELECT TOP 1 T.Description, T.TransactionGroup FROM dbo.TransactionCode T WITH (NOLOCK)
+                 WHERE LTRIM(RTRIM(CAST(T.TransactionCode AS varchar(20)))) = K.CodeKey
+                   AND (CASE WHEN LTRIM(RTRIM(CAST(T.TransactionSubCode AS varchar(20)))) = '' THEN '0' ELSE ISNULL(NULLIF(REPLACE(LTRIM(REPLACE(LTRIM(RTRIM(CAST(T.TransactionSubCode AS varchar(20)))), '0', ' ')), ' ', '0'), ''), '0') END = K.SubKey
+                        OR CASE WHEN LTRIM(RTRIM(CAST(T.TransactionSubCode AS varchar(20)))) = '' THEN '0' ELSE ISNULL(NULLIF(REPLACE(LTRIM(REPLACE(LTRIM(RTRIM(CAST(T.TransactionSubCode AS varchar(20)))), '0', ' ')), ' ', '0'), ''), '0') END = '0')
+                 ORDER BY CASE WHEN CASE WHEN LTRIM(RTRIM(CAST(T.TransactionSubCode AS varchar(20)))) = '' THEN '0' ELSE ISNULL(NULLIF(REPLACE(LTRIM(REPLACE(LTRIM(RTRIM(CAST(T.TransactionSubCode AS varchar(20)))), '0', ' ')), ' ', '0'), ''), '0') END = K.SubKey THEN 0 ELSE 1 END) TC;
+
+    SELECT
+        FT.FolioNum,
+        FT.FolioBalanceCode AS BalanceCode,
+        FT.TransactionAmount AS Amount,
+        -- SMILE leaves Qty, UnitPrice and Description empty on most lines: a line is one unit of its amount, named
+        -- after its transaction code (the way the e-invoice collector reads it).
+        ISNULL(NULLIF(FT.Qty, 0), 1) AS Qty,
+        ISNULL(NULLIF(FT.UnitPrice, 0), FT.TransactionAmount / ISNULL(NULLIF(FT.Qty, 0), 1)) AS UnitPrice,
+        FT.TransactionDate AS TransDate,
+        dbo.fTCVNToUnicode(COALESCE(NULLIF(RTRIM(TC.Description), ''), NULLIF(RTRIM(FT.Description), ''), '')) AS Description,
+        CAST(FT.RefNumber AS VARCHAR(30)) AS RefNo,
+        -- RT-1484: the line's key and code for its detail (srCI_InformationBillItems), and its breakdown. The service
+        -- shows the breakdown only when it adds up to the amount (TransactionAmount = SubAmount + ServiceCharge + taxes).
+        CAST(FT.TransactionID AS DECIMAL(18,0)) AS LineKey,
+        FT.CodeKey AS TransactionCode,
+        FT.SubAmount AS SubAmount,
+        FT.ServiceCharge AS ServiceCharge,
+        ISNULL(FT.TaxAmount, 0) + ISNULL(FT.STaxAmount, 0) AS Tax,
+        TC.TransactionGroup AS TransactionGroup -- RT-1496: 2 payment, 3 transfer: printed as paid, not as a discount
+    FROM #bl FT
+    LEFT JOIN #bk TC ON TC.CodeKey = FT.CodeKey AND TC.SubKey = FT.SubKey
+    ORDER BY FT.TransactionDate;
+END
+-- @@mmarrival:batch pms
+IF OBJECT_ID('dbo.srCI_InformationBillItems', 'P') IS NOT NULL DROP PROCEDURE dbo.srCI_InformationBillItems
+-- @@mmarrival:batch pms
+CREATE PROCEDURE dbo.srCI_InformationBillItems
+    @sFolioNum    DECIMAL(18,0) = 0,
+    @sBalanceCode VARCHAR(20)   = NULL
+AS
+BEGIN
+    -- RT-1484: the detail under one bill's lines, read the way the e-invoice collector reads SMILE (sp_FetchFO, sp_FetchPOS).
+    -- Minibar items (ItemPosted) come with ParentKey = their FolioTransaction.TransactionID. A restaurant check charged
+    -- to the room (transaction code 200/201/210/211, RefNumber = the POS check number) comes with CheckNo and no ParentKey.
+    -- Nothing is added up here: the service shows the detail only where it reconciles with the line amounts.
+    SET NOCOUNT ON;
+    CREATE TABLE #ft (TransactionID DECIMAL(18,0) NOT NULL, RefNo VARCHAR(30) NULL, IsPos BIT NOT NULL);
+    CREATE TABLE #chk (CheckNo DECIMAL(18,0) NOT NULL);
+    CREATE TABLE #out (
+        ParentKey DECIMAL(18,0) NULL, CheckNo VARCHAR(30) NULL, Seq DECIMAL(18,0) NULL, Description NVARCHAR(400) NULL,
+        Qty DECIMAL(19,4) NULL, UnitPrice DECIMAL(19,4) NULL, Amount DECIMAL(19,4) NULL,
+        ServiceCharge DECIMAL(19,4) NULL, Tax DECIMAL(19,4) NULL, PriceNet BIT NULL, RefNo VARCHAR(30) NULL);
+
+    -- The same lines srCI_InformationBill returns for this bill.
+    INSERT INTO #ft (TransactionID, RefNo, IsPos)
+    SELECT FT.TransactionID,
+        NULLIF(LTRIM(RTRIM(CAST(FT.RefNumber AS VARCHAR(30)))), ''),
+        CASE WHEN LTRIM(RTRIM(CAST(FT.TransactionCode AS VARCHAR(20)))) IN ('200','201','210','211') THEN 1 ELSE 0 END
+    FROM dbo.FolioTransaction FT WITH (NOLOCK)
+    WHERE FT.FolioNum = @sFolioNum
+      AND FT.TransactionID IS NOT NULL
+      AND (ISNULL(@sBalanceCode,'') = '' OR UPPER(LTRIM(RTRIM(FT.FolioBalanceCode))) = UPPER(LTRIM(RTRIM(@sBalanceCode))))
+      AND UPPER(LTRIM(RTRIM(FT.FolioBalanceCode))) NOT IN ('C','V','P');
+
+    -- Check numbers: digits only (a reference that is not a number is no check), cast inside the guard.
+    INSERT INTO #chk (CheckNo)
+    SELECT DISTINCT C.CheckNo FROM (
+        SELECT CASE WHEN RefNo NOT LIKE '%[^0-9]%' AND LEN(RefNo) BETWEEN 1 AND 18 THEN CAST(RefNo AS DECIMAL(18,0)) END AS CheckNo
+        FROM #ft WHERE IsPos = 1) C
+    WHERE C.CheckNo IS NOT NULL;
+
+    DECLARE @sql NVARCHAR(MAX), @seq NVARCHAR(100), @svc NVARCHAR(200), @tax NVARCHAR(300), @ref NVARCHAR(200),
+            @net NVARCHAR(100), @group NVARCHAR(600);
+
+    -- Minibar: ItemPosted.TrnID = FolioTransaction.TransactionID. The tax and service columns and the item group's
+    -- net/gross setting differ by SMILE version, so each is read only when it exists.
+    IF OBJECT_ID('dbo.ItemPosted') IS NOT NULL AND EXISTS (SELECT 1 FROM #ft WHERE IsPos = 0)
+    BEGIN
+        SET @seq = CASE WHEN COL_LENGTH('dbo.ItemPosted','nSeq') IS NOT NULL THEN N'IP.nSeq' ELSE N'NULL' END;
+        SET @svc = CASE WHEN COL_LENGTH('dbo.ItemPosted','ServiceChargeAmount') IS NOT NULL THEN N'ISNULL(IP.ServiceChargeAmount,0)' ELSE N'NULL' END;
+        SET @tax = CASE WHEN COL_LENGTH('dbo.ItemPosted','TaxAmount') IS NULL THEN N'NULL'
+                        WHEN COL_LENGTH('dbo.ItemPosted','STaxAmount') IS NOT NULL THEN N'ISNULL(IP.TaxAmount,0) + ISNULL(IP.STaxAmount,0)'
+                        ELSE N'ISNULL(IP.TaxAmount,0)' END;
+        SET @ref = CASE WHEN COL_LENGTH('dbo.ItemPosted','RefNumber') IS NOT NULL
+                        THEN N'NULLIF(LTRIM(RTRIM(CAST(IP.RefNumber AS VARCHAR(30)))), '''')' ELSE N'NULL' END;
+        IF COL_LENGTH('dbo.ItemGroup','IsPriceNet') IS NOT NULL AND COL_LENGTH('dbo.ItemList','IGroup') IS NOT NULL
+        BEGIN
+            -- TOP 1: a duplicated item code must never repeat an item; the setting is only a hint the service checks.
+            SET @net = N'G.PriceNet';
+            SET @group = N'
+    OUTER APPLY (SELECT TOP 1 CAST(ISNULL(IG.IsPriceNet, 1) AS BIT) AS PriceNet
+                 FROM dbo.ItemList IL WITH (NOLOCK)
+                 JOIN dbo.ItemGroup IG WITH (NOLOCK) ON RTRIM(IG.GroupCode) = RTRIM(IL.IGroup)
+                 WHERE RTRIM(IL.ICode) = RTRIM(IP.ICode)) G';
+        END
+        ELSE
+        BEGIN
+            SET @net = N'NULL';
+            SET @group = N'';
+        END
+        SET @sql = N'
+INSERT INTO #out (ParentKey, CheckNo, Seq, Description, Qty, UnitPrice, Amount, ServiceCharge, Tax, PriceNet, RefNo)
+SELECT F.TransactionID, NULL, ' + @seq + N',
+       LEFT(dbo.fTCVNToUnicode(COALESCE(NULLIF(RTRIM(IP.IName), ''''), RTRIM(IP.ICode), '''')), 400),
+       IP.Qty, NULLIF(IP.Price, 0), ISNULL(IP.Amount, 0), ' + @svc + N', ' + @tax + N', ' + @net + N', ' + @ref + N'
+FROM #ft F
+    JOIN dbo.ItemPosted IP WITH (NOLOCK) ON IP.TrnID = F.TransactionID' + @group + N'
+WHERE F.IsPos = 0;';
+        EXEC sp_executesql @sql;
+    END
+
+    -- Restaurant: SMILE_POS Trn rows of the checks (100 item, 110 discount with negative money), BaseSub net of
+    -- BaseSrc (service charge) and BaseTax/BaseSTax. Read only when this login can read that database and its tables:
+    -- HAS_DBACCESS is NULL for a missing database, and DB_ID would hide it from a login without VIEW ANY DATABASE.
+    IF EXISTS (SELECT 1 FROM #chk)
+       AND HAS_DBACCESS('SMILE_POS') = 1
+       AND OBJECT_ID('SMILE_POS.dbo.Trn') IS NOT NULL AND OBJECT_ID('SMILE_POS.dbo.Invoice') IS NOT NULL
+    BEGIN
+        SET @svc = CASE WHEN COL_LENGTH('SMILE_POS.dbo.Trn','BaseSrc') IS NOT NULL THEN N'ISNULL(T.BaseSrc,0)' ELSE N'NULL' END;
+        SET @tax = CASE WHEN COL_LENGTH('SMILE_POS.dbo.Trn','BaseSTax') IS NOT NULL THEN N'ISNULL(T.BaseTax,0) + ISNULL(T.BaseSTax,0)'
+                        ELSE N'ISNULL(T.BaseTax,0)' END;
+        SET @sql = N'
+INSERT INTO #out (ParentKey, CheckNo, Seq, Description, Qty, UnitPrice, Amount, ServiceCharge, Tax, PriceNet, RefNo)
+SELECT NULL, CAST(CAST(T.CheckNo AS DECIMAL(18,0)) AS VARCHAR(30)), T.TrnSeq,
+       LEFT(dbo.fTCVNToUnicode(ISNULL(RTRIM(T.TrnDesc), '''')), 400),
+       T.TrnQty, NULLIF(T.ItemPrice, 0), ISNULL(T.BaseSub, 0), ' + @svc + N', ' + @tax + N', 1, NULL
+FROM SMILE_POS.dbo.Trn T WITH (NOLOCK)
+    JOIN #chk C ON C.CheckNo = T.CheckNo
+WHERE T.TrnCode IN (100, 110)
+  AND EXISTS (SELECT 1 FROM SMILE_POS.dbo.Invoice I WITH (NOLOCK) WHERE I.CheckNo = T.CheckNo AND ISNULL(I.FolioNum, 0) > 0);';
+        EXEC sp_executesql @sql;
+    END
+
+    SELECT TOP 5000 ParentKey, CheckNo, Seq, Description, Qty, UnitPrice, Amount, ServiceCharge, Tax, PriceNet, RefNo
+    FROM #out
+    ORDER BY CASE WHEN ParentKey IS NULL THEN 1 ELSE 0 END, ParentKey, CheckNo, Seq;
 END
 -- @@mmarrival:batch pms
 IF OBJECT_ID('dbo.srCI_FolioInformation', 'P') IS NOT NULL DROP PROCEDURE dbo.srCI_FolioInformation

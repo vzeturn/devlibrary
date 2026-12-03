@@ -1,5 +1,5 @@
-//! RT-1432: the bundle carries the shared SA_ layer ahead of the procedures and the Check-In bill
-//! procedure calls it instead of keeping its own TransactionCode + SubCode join.
+//! RT-1432: the bundle carries the shared SA_ layer ahead of the procedures. RT-2018: the Check-In bill procedure
+//! is the .NET agent's again (per-line keys for srCI_InformationBillItems), so it no longer reads that layer.
 
 use dl_agent_arrival::agent::installer;
 
@@ -14,44 +14,72 @@ fn bundle_installs_the_sa_layer_before_the_procedures() {
     let bill = b
         .batches
         .iter()
-        .position(|x| x.sql.contains("CREATE PROCEDURE dbo.srCI_InformationBill"))
+        .position(|x| {
+            x.sql
+                .contains("CREATE PROCEDURE dbo.srCI_InformationBill\n")
+        })
         .expect("bill procedure batch");
     assert!(first_create < bill);
 }
 
-#[test]
-fn bill_procedure_has_no_private_transaction_code_join() {
-    let b = installer::bundle();
-    let bill = b
+fn bill_batch() -> String {
+    installer::bundle()
         .batches
         .iter()
-        .find(|x| x.sql.contains("CREATE PROCEDURE dbo.srCI_InformationBill"))
-        .expect("bill procedure batch");
-    assert!(bill.sql.contains("dbo.SA_TrnCode_Resolve("));
-    assert!(!bill.sql.contains("dbo.TransactionCode"));
+        .find(|x| {
+            x.sql
+                .contains("CREATE PROCEDURE dbo.srCI_InformationBill\n")
+        })
+        .expect("bill procedure batch")
+        .sql
+        .clone()
 }
 
-/// RT-1484: the Check-In bill reads the shared SA_FolioBill, installed ahead of the procedure.
+/// RT-2018: srCI_InformationBill is the .NET agent's procedure (src/MM.Arrival.Agent/Pms/pms-procedures.sql):
+/// one row per folio line with the line's key, code and breakdown, so the cloud can ask srCI_InformationBillItems
+/// for a line's detail (restaurant check, minibar) the same way on both agents. Replaces the RT-1432/RT-1484 checks
+/// (bill read through SA_FolioBill + SA_TrnCode_Resolve), which listed a POS charge as its items inside the bill and
+/// returned no LineKey, so the cloud could not attach the detail on dl.
 #[test]
-fn bill_procedure_reads_the_shared_folio_bill_function() {
-    let b = installer::bundle();
-    let func = b
-        .batches
-        .iter()
-        .position(|x| x.sql.contains("dbo.SA_FolioBill(@FolioNum decimal(18,0)"))
-        .expect("SA_FolioBill batch");
-    let bill_idx = b
-        .batches
-        .iter()
-        .position(|x| x.sql.contains("CREATE PROCEDURE dbo.srCI_InformationBill"))
-        .expect("bill procedure batch");
-    assert!(func < bill_idx);
-    let bill = &b.batches[bill_idx];
-    assert!(
-        bill.sql
-            .contains("dbo.SA_FolioBill(@sFolioNum, @sBalanceCode)")
+fn bill_procedure_returns_the_dotnet_column_set() {
+    let sql = bill_batch();
+    let select = &sql[sql.rfind("    SELECT\n").expect("final select")..];
+    let cols: Vec<&str> = [
+        "FT.FolioNum,",
+        "AS BalanceCode",
+        "AS Amount",
+        "AS Qty",
+        "AS UnitPrice",
+        "AS TransDate",
+        "AS Description",
+        "AS RefNo",
+        "AS LineKey",
+        "AS TransactionCode",
+        "AS SubAmount",
+        "AS ServiceCharge",
+        "AS Tax",
+        "AS TransactionGroup",
+    ]
+    .into_iter()
+    .filter(|c| !select.contains(c))
+    .collect();
+    assert!(cols.is_empty(), "missing bill columns: {cols:?}");
+    assert!(!sql.contains("dbo.SA_FolioBill("));
+}
+
+/// RT-2012 (.NET side): the code table is read once per distinct (code, sub code) of the bill, never per line.
+#[test]
+fn bill_procedure_reads_the_code_table_once_per_distinct_code() {
+    let sql = bill_batch();
+    assert!(sql.contains("SELECT DISTINCT FT.CodeKey, FT.SubKey FROM #bl FT"));
+    assert_eq!(
+        sql.matches("dbo.TransactionCode T WITH (NOLOCK)").count(),
+        1
     );
-    assert!(!bill.sql.contains("dbo.FolioTransaction"));
+    assert_eq!(
+        sql.matches("dbo.FolioTransaction FT WITH (NOLOCK)").count(),
+        1
+    );
 }
 
 /// RT-2012: FolioTransaction.FolioNum is a varchar. The bill function must compare it with text (a decimal

@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 6,
   "operations": [
     {
       "name": "auth.login-user",
@@ -550,6 +550,35 @@
       "deferrable": false
     },
     {
+      "name": "folio.bill-items",
+      "kind": "read",
+      "procedure": "srCI_InformationBillItems",
+      "parameters": [
+        {
+          "name": "sFolioNum",
+          "type": "Decimal",
+          "required": false,
+          "maxLength": 0
+        },
+        {
+          "name": "sBalanceCode",
+          "type": "String",
+          "required": false,
+          "maxLength": 20
+        }
+      ],
+      "resultSets": [
+        {
+          "columns": null,
+          "keyColumns": []
+        }
+      ],
+      "cacheTtlSeconds": 0,
+      "maxRows": 5000,
+      "invalidates": null,
+      "deferrable": false
+    },
+    {
       "name": "folio.breakfast",
       "kind": "read",
       "procedure": "srCI_GetFolioBreakfast",
@@ -771,6 +800,7 @@
       "maxRows": 1,
       "invalidates": [
         "folio.bill",
+        "folio.bill-items",
         "folio.balance-codes"
       ],
       "deferrable": false
@@ -816,6 +846,29 @@
       "invalidates": [
         "folio.breakfast"
       ],
+      "deferrable": false
+    },
+    {
+      "name": "folio.rates",
+      "kind": "read",
+      "procedure": "srCI_GetFolioRates",
+      "parameters": [
+        {
+          "name": "FolioNum",
+          "type": "Decimal",
+          "required": true,
+          "maxLength": 0
+        }
+      ],
+      "resultSets": [
+        {
+          "columns": null,
+          "keyColumns": []
+        }
+      ],
+      "cacheTtlSeconds": 30,
+      "maxRows": 400,
+      "invalidates": null,
       "deferrable": false
     },
     {
