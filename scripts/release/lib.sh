@@ -29,6 +29,34 @@ r2() {
     "https://api.cloudflare.com/client/v4/accounts/$R2_ACCOUNT_ID/r2/buckets/$R2_BUCKET/objects/$k" "$@"
 }
 
+# machine_state <app-api-url> <id>: destroyed | unknown | the Fly state of the machine.
+machine_state() {
+  local st
+  st=$(bearer "$FLY_API_TOKEN" -o - -w '\n%{http_code}' "$1/$2") || { echo unknown; return 0; }
+  case ${st##*$'\n'} in
+    404) echo destroyed ;;
+    200) python3 -c "import json,sys;print(json.loads(sys.argv[1]).get('state',''))" "${st%$'\n'*}" 2>/dev/null || echo unknown ;;
+    *) echo unknown ;;
+  esac
+}
+
+# wait_build <machine-id> <stage> <timeout-s>: polls until the machine is destroyed/stopped/failed
+# OR the build staged its status object (it is deleted before the build starts, so its presence
+# means this build finished: the warm machine path never reliably reaches a terminal state in
+# the poll). Prints the final state ("done" when the status object ended the wait, "timeout" on
+# the deadline). Poll interval FLY_BUILD_POLL seconds (default 20).
+wait_build() {
+  local id=$1 stage=$2 deadline state
+  deadline=$(( $(date +%s) + $3 ))
+  while :; do
+    state=$(machine_state "$api" "$id")
+    case $state in destroyed|stopped|failed) echo "$state"; return 0 ;; esac
+    if r2 GET "$stage/status" -o /dev/null 2>/dev/null; then echo done; return 0; fi
+    if [ "$(date +%s)" -ge "$deadline" ]; then echo "timeout after $3s (state $state)" >&2; echo timeout; return 0; fi
+    sleep "${FLY_BUILD_POLL:-20}"
+  done
+}
+
 # admin <method> <path> [curl args...]: the hub admin API behind Cloudflare Access.
 admin() {
   if [ -z "${AGENT_HUB_ADMIN_TOKEN:-}" ] && [ -f "$CFG/admin.env" ]; then set -a; . "$CFG/admin.env"; set +a; fi

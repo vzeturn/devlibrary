@@ -11,6 +11,9 @@
 # destroys it on timeout, error or Ctrl-C, so no machine is left running. The release seed
 # never leaves this machine: rel.sh fetch + sign run here.
 #
+# The wait ends on the machine state or on the staged status object, whichever comes first,
+# so a warm machine that lingers in another state cannot hold it until the timeout.
+#
 # Warm mode (RT-1340, default when the machine dl-xbuild-warm exists, made by warm-setup.sh):
 # instead of creating and destroying a machine, the same warm machine is updated with this
 # release's environment, started, waited on and stopped again. Its image already holds the
@@ -141,19 +144,9 @@ id=$(python3 -c "import json,sys;print(json.loads(sys.argv[1])['id'])" "${resp%$
 echo "machine $id ($FLY_BUILD_SIZE, $FLY_BUILD_REGION) building $v at ${ref:0:12}: ${TARGETS[*]}"
 fi
 
-deadline=$(( $(date +%s) + ${FLY_BUILD_TIMEOUT:-5400} ))
-state=
-while :; do
-  st=$(bearer "$FLY_API_TOKEN" -o - -w '\n%{http_code}' "$api/$id")
-  case ${st##*$'\n'} in
-    404) state=destroyed ;;
-    200) state=$(python3 -c "import json,sys;print(json.loads(sys.argv[1]).get('state',''))" "${st%$'\n'*}") ;;
-    *) state=unknown ;;
-  esac
-  case $state in destroyed|stopped|failed) break ;; esac
-  [ "$(date +%s)" -lt "$deadline" ] || { echo "timeout after ${FLY_BUILD_TIMEOUT:-5400}s (state $state)" >&2; break; }
-  sleep 20
-done
+# Wait for the machine to finish: its state (stopped/destroyed/failed) or the status object the
+# build stages just before it exits, whichever shows first (lib.sh wait_build, bounded by the timeout).
+state=$(wait_build "$id" "$stage" "${FLY_BUILD_TIMEOUT:-5400}")
 [ "$state" = destroyed ] && [ -z "$warm" ] && id=  # Fly already removed it; nothing to clean up
 rc=$(r2 GET "$stage/status" 2>/dev/null || echo missing)
 echo "--- build log (tail) ---"
