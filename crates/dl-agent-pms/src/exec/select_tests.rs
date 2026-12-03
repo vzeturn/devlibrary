@@ -165,6 +165,8 @@ fn the_embedded_manifest_still_loads() {
             "BankInfo",
             "BankList",
             "Benefit",
+            "BillConfig",
+            "BillConfigInfo",
             "BookStatus",
             "Bookby",
             "BreakfastCode",

@@ -245,12 +245,32 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "bo.gl.voucherAccount@1",
             "bo.gl.vouchers@1",
             "bo.inv.balance@1",
+            "bo.inv.consDelete@1",
+            "bo.inv.consItemCost@1",
+            "bo.inv.consSave@1",
+            "bo.inv.consVoucher@1",
+            "bo.inv.consVouchers@1",
             "bo.inv.document@1",
             "bo.inv.documents@1",
+            "bo.inv.issue@1",
+            "bo.inv.issueDelete@1",
+            "bo.inv.issueItems@1",
+            "bo.inv.issueSave@1",
+            "bo.inv.issues@1",
             "bo.inv.item@1",
             "bo.inv.items@1",
+            "bo.inv.postCheck@1",
+            "bo.inv.postLogs@1",
+            "bo.inv.postPending@1",
+            "bo.inv.postReopen@1",
+            "bo.inv.postVoucher@1",
             "bo.inv.stockCard@1",
             "bo.inv.stockInterface@1",
+            "bo.inv.transfer@1",
+            "bo.inv.transferDelete@1",
+            "bo.inv.transferItems@1",
+            "bo.inv.transferSave@1",
+            "bo.inv.transfers@1",
             "bo.inv.warehouses@1",
             "bo.isInvoice.lineCounts@1",
             "bo.isInvoice.list@1",
@@ -468,6 +488,8 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "fo.lookup.arBalances@1",
             "fo.lookup.arClients@1",
             "fo.lookup.balanceCodes@1",
+            "fo.lookup.billConfig@1",
+            "fo.lookup.billConfigInfo@1",
             "fo.lookup.cgCategories@1",
             "fo.lookup.clerkPermissions@1",
             "fo.lookup.clerkPermissionsByClerk@1",
@@ -506,6 +528,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "fo.lookup.residenceFolios@1",
             "fo.lookup.residenceGuests@1",
             "fo.lookup.roomBudget@1",
+            "fo.lookup.roomList@1",
             "fo.lookup.roomOos@1",
             "fo.lookup.roomOwners@1",
             "fo.lookup.roomSurcharges@1",
@@ -655,7 +678,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
     assert_eq!(journal.get("entries").and_then(Value::as_u64), Some(1));
     assert_eq!(journal.get("full").and_then(Value::as_bool), Some(false));
     let ops = status.get("ops").and_then(Value::as_array).expect("ops");
-    assert_eq!(ops.len(), 426);
+    assert_eq!(ops.len(), 449);
 
     // An op for a database outside SMILE_FO/POS/BO is a bad frame: the agent closes.
     assert!(r.command("pms.reconnect").ok);
