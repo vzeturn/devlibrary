@@ -31,8 +31,10 @@
       "name": "AdditionalName",
       "columns": [
         "ACancelNum",
+        "Address1",
         "AdtStatus",
         "ArrivalTime",
+        "BirthDate",
         "CompanyName",
         "ConfirmNum",
         "DepartureTime",
@@ -40,8 +42,13 @@
         "FolioNum",
         "FolioSubNum",
         "Gender",
+        "HotelID",
+        "IdAddition",
         "LastName",
-        "SequenceNum"
+        "NationalityCode",
+        "PassportNum",
+        "SequenceNum",
+        "VisaNum"
       ]
     },
     {
@@ -490,7 +497,9 @@
         "LastChangeTime",
         "LastStatementDate",
         "Notes",
+        "SalesPerson",
         "SwiftCode",
+        "TAClassCode",
         "Tel1",
         "Tel2",
         "VATCode",
@@ -559,6 +568,32 @@
         "HotelID",
         "IFActive",
         "ReceiveProcessing"
+      ]
+    },
+    {
+      "name": "CrReports",
+      "columns": [
+        "DRType",
+        "HotelID",
+        "ReportName",
+        "ReportType",
+        "RptDesc",
+        "RptGroup",
+        "RptSeq",
+        "RptSQL",
+        "ShowFilter",
+        "Status",
+        "SysReport"
+      ]
+    },
+    {
+      "name": "CrRptGroup",
+      "columns": [
+        "gDesc",
+        "GroupName",
+        "ParentGroup",
+        "Status",
+        "SystemGroup"
       ]
     },
     {
@@ -678,6 +713,7 @@
         "FolioStatus",
         "FolioSubNum",
         "GroupCode",
+        "HotelID",
         "HouseUseFlag",
         "LastName",
         "MailM",
@@ -854,6 +890,7 @@
     {
       "name": "GlobalParameter",
       "columns": [
+        "HotelID",
         "ParaName",
         "ParaString"
       ]
@@ -1026,6 +1063,17 @@
       ]
     },
     {
+      "name": "HSKPCheckLog",
+      "columns": [
+        "FolioNum",
+        "HotelID",
+        "ICheck",
+        "INote",
+        "OCheck",
+        "ONote"
+      ]
+    },
+    {
       "name": "HSKPClerk",
       "columns": [
         "ClerkGroup",
@@ -1115,6 +1163,37 @@
       ]
     },
     {
+      "name": "Inventory",
+      "columns": [
+        "nCons",
+        "nEnd",
+        "nIn",
+        "nOpen",
+        "nOut",
+        "nPhisic",
+        "RVC",
+        "VCons",
+        "VEnd",
+        "VICode",
+        "VIn",
+        "VOpen",
+        "VOut",
+        "VPeriod",
+        "VPhisic",
+        "VStatus"
+      ]
+    },
+    {
+      "name": "InvMinMax",
+      "columns": [
+        "ICode",
+        "IMax",
+        "IMin",
+        "INorm",
+        "Loc"
+      ]
+    },
+    {
       "name": "Invoice",
       "columns": [
         "CheckNo",
@@ -1132,6 +1211,46 @@
         "StsCode5",
         "StsCode6",
         "StsCode7"
+      ]
+    },
+    {
+      "name": "INVTrn",
+      "columns": [
+        "Amount",
+        "CrAcc",
+        "DbAcc",
+        "DeptCode",
+        "ICode",
+        "ICost",
+        "IPeriod",
+        "ITrnCode",
+        "ITrnDate",
+        "ITrnSeq",
+        "ITrnSub",
+        "IUnit",
+        "RVC",
+        "TrnQty",
+        "VoucherNo",
+        "VSeq",
+        "WithRVC"
+      ]
+    },
+    {
+      "name": "INVVoucher",
+      "columns": [
+        "ClientCode",
+        "PDate",
+        "PUser",
+        "ReceiveBy",
+        "StoreKeeper",
+        "VDate",
+        "VDesc",
+        "VNo",
+        "VPeriod",
+        "VRef",
+        "VSeq",
+        "VStatus",
+        "VType"
       ]
     },
     {
@@ -1197,6 +1316,7 @@
         "Price",
         "PrintName",
         "PRLevel",
+        "Stock",
         "WPrice"
       ]
     },
@@ -1231,6 +1351,30 @@
       ]
     },
     {
+      "name": "ItemLostAndFound",
+      "columns": [
+        "ArrivalDate",
+        "Comment",
+        "DepartureDate",
+        "EnterClerkID",
+        "EnterTime",
+        "FolioNumber",
+        "FolioSubNumber",
+        "FoundBy",
+        "FoundItem",
+        "FoundTime",
+        "HotelID",
+        "ItemStatus",
+        "LastChangeClerkID",
+        "LastChangeTime",
+        "ProfileNumber",
+        "ReturnBy",
+        "ReturnTime",
+        "RoomCode",
+        "SequenNum"
+      ]
+    },
+    {
       "name": "ItemMenu",
       "columns": [
         "HasSubMenu",
@@ -1240,6 +1384,27 @@
         "MenuOrder",
         "ParentMenu",
         "RVC"
+      ]
+    },
+    {
+      "name": "ItemPosted",
+      "columns": [
+        "Amount",
+        "Comment",
+        "FOC",
+        "FOCRef",
+        "FolioNum",
+        "HotelID",
+        "ICode",
+        "IName",
+        "nSeq",
+        "PostedClerkID",
+        "PostedTime",
+        "Price",
+        "Qty",
+        "RefNumber",
+        "TrnDate",
+        "TrnID"
       ]
     },
     {
@@ -1847,6 +2012,16 @@
       ]
     },
     {
+      "name": "ReportSecurity",
+      "columns": [
+        "ClerkID",
+        "HotelID",
+        "PermitFlag",
+        "ReportGroup",
+        "ReportName"
+      ]
+    },
+    {
       "name": "ReservationDenied",
       "columns": [
         "Reason"
@@ -2125,10 +2300,21 @@
     {
       "name": "StockInterface",
       "columns": [
+        "DepartmentCode",
+        "DscAccount",
         "Enable",
+        "Fee1Account",
+        "Fee2Account",
+        "Fee3Account",
         "IClass",
+        "PhisAccount",
+        "PhisDeptCode",
         "RVCNo",
-        "StockAccount"
+        "StockAccount",
+        "SubAccount",
+        "Tax1Account",
+        "Tax2Account",
+        "Tax3Account"
       ]
     },
     {
@@ -5711,6 +5897,872 @@
             "order_by": [
               "JVPeriod",
               "JVNo"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.balance",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Inventory",
+            "columns": [
+              "VPeriod",
+              "VICode",
+              "RVC",
+              "VOpen",
+              "VIn",
+              "VOut",
+              "VEnd",
+              "VPhisic",
+              "nOpen",
+              "nIn",
+              "nOut",
+              "nEnd",
+              "nPhisic",
+              "VCons",
+              "nCons",
+              "VStatus"
+            ],
+            "where": [
+              {
+                "column": "VPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "VPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              },
+              {
+                "column": "RVC",
+                "op": ">=",
+                "param": {
+                  "name": "fromRvc",
+                  "type": "int",
+                  "arg": "fromRvc"
+                }
+              },
+              {
+                "column": "RVC",
+                "op": "<=",
+                "param": {
+                  "name": "toRvc",
+                  "type": "int",
+                  "arg": "toRvc"
+                }
+              }
+            ],
+            "order_by": [
+              "VICode",
+              "VPeriod",
+              "RVC"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "ItemDef",
+            "columns": [
+              "ICode",
+              "IName",
+              "IClass",
+              "IUnit"
+            ],
+            "where": [],
+            "order_by": [
+              "ICode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "IClassDef",
+            "columns": [
+              "ClsCode",
+              "ClsName"
+            ],
+            "where": [],
+            "order_by": [
+              "ClsCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "IUnitDef",
+            "columns": [
+              "UnitCode",
+              "UnitName"
+            ],
+            "where": [],
+            "order_by": [
+              "UnitCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "DefRVCList",
+            "columns": [
+              "RVCNo",
+              "RVCName",
+              "RVCType"
+            ],
+            "where": [],
+            "order_by": [
+              "RVCNo"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.document",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "INVVoucher",
+            "columns": [
+              "VSeq",
+              "VNo",
+              "VType",
+              "VPeriod",
+              "VDate",
+              "VDesc",
+              "VRef",
+              "VStatus",
+              "PDate",
+              "PUser",
+              "ClientCode",
+              "StoreKeeper",
+              "ReceiveBy"
+            ],
+            "where": [
+              {
+                "column": "VSeq",
+                "op": "=",
+                "param": {
+                  "name": "vSeq",
+                  "type": "bigint",
+                  "arg": "vSeq"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 100
+          }
+        },
+        {
+          "select": {
+            "table": "INVTrn",
+            "columns": [
+              "ITrnSeq",
+              "ITrnDate",
+              "ITrnCode",
+              "ITrnSub",
+              "ICode",
+              "IUnit",
+              "TrnQty",
+              "ICost",
+              "Amount",
+              "RVC",
+              "WithRVC",
+              "DbAcc",
+              "CrAcc",
+              "DeptCode"
+            ],
+            "where": [
+              {
+                "column": "VSeq",
+                "op": "=",
+                "param": {
+                  "name": "vSeq",
+                  "type": "bigint",
+                  "arg": "vSeq"
+                }
+              }
+            ],
+            "order_by": [
+              "ITrnSeq"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "ItemDef",
+            "columns": [
+              "ICode",
+              "IName"
+            ],
+            "where": [],
+            "order_by": [
+              "ICode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "IUnitDef",
+            "columns": [
+              "UnitCode",
+              "UnitName"
+            ],
+            "where": [],
+            "order_by": [
+              "UnitCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "DefRVCList",
+            "columns": [
+              "RVCNo",
+              "RVCName",
+              "RVCType"
+            ],
+            "where": [],
+            "order_by": [
+              "RVCNo"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.documents",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "INVVoucher",
+            "columns": [
+              "VSeq",
+              "VNo",
+              "VType",
+              "VPeriod",
+              "VDate",
+              "VDesc",
+              "VRef",
+              "VStatus",
+              "PDate",
+              "PUser",
+              "ClientCode",
+              "StoreKeeper",
+              "ReceiveBy"
+            ],
+            "where": [
+              {
+                "column": "VPeriod",
+                "op": "=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              }
+            ],
+            "order_by": [
+              "VSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.item",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ItemDef",
+            "columns": [
+              "ICode",
+              "IBarCode",
+              "IName",
+              "IName1",
+              "PrintName",
+              "IClass",
+              "IGroup",
+              "ISGroup",
+              "IUnit",
+              "Price",
+              "WPrice",
+              "ICost",
+              "Stock",
+              "IActive",
+              "isPOSItem",
+              "LastChangeTime",
+              "PRLevel"
+            ],
+            "where": [
+              {
+                "column": "ICode",
+                "op": "=",
+                "param": {
+                  "name": "code",
+                  "type": "varchar",
+                  "arg": "code",
+                  "size": 20
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 100
+          }
+        },
+        {
+          "select": {
+            "table": "IClassDef",
+            "columns": [
+              "ClsCode",
+              "ClsName"
+            ],
+            "where": [],
+            "order_by": [
+              "ClsCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "IGroupDef",
+            "columns": [
+              "GCode",
+              "GName"
+            ],
+            "where": [],
+            "order_by": [
+              "GCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "ISGroupDef",
+            "columns": [
+              "SGCode",
+              "SGName"
+            ],
+            "where": [],
+            "order_by": [
+              "SGCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "IUnitDef",
+            "columns": [
+              "UnitCode",
+              "UnitName"
+            ],
+            "where": [],
+            "order_by": [
+              "UnitCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "DefRVCList",
+            "columns": [
+              "RVCNo",
+              "RVCName"
+            ],
+            "where": [],
+            "order_by": [
+              "RVCNo"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "InvMinMax",
+            "columns": [
+              "Loc",
+              "IMin",
+              "IMax",
+              "INorm"
+            ],
+            "where": [
+              {
+                "column": "ICode",
+                "op": "=",
+                "param": {
+                  "name": "code",
+                  "type": "varchar",
+                  "arg": "code",
+                  "size": 20
+                }
+              }
+            ],
+            "order_by": [
+              "Loc"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "Inventory",
+            "columns": [
+              "RVC",
+              "VOpen",
+              "VIn",
+              "VOut",
+              "VEnd",
+              "VPhisic",
+              "nOpen",
+              "nIn",
+              "nOut",
+              "nEnd",
+              "nPhisic",
+              "VStatus"
+            ],
+            "where": [
+              {
+                "column": "VICode",
+                "op": "=",
+                "param": {
+                  "name": "code",
+                  "type": "varchar",
+                  "arg": "code",
+                  "size": 20
+                }
+              },
+              {
+                "column": "VPeriod",
+                "op": "=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              }
+            ],
+            "order_by": [
+              "RVC"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.items",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ItemDef",
+            "columns": [
+              "ICode",
+              "IBarCode",
+              "IName",
+              "IName1",
+              "PrintName",
+              "IClass",
+              "IGroup",
+              "ISGroup",
+              "IUnit",
+              "Price",
+              "WPrice",
+              "ICost",
+              "Stock",
+              "IActive"
+            ],
+            "where": [],
+            "order_by": [
+              "ICode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "IClassDef",
+            "columns": [
+              "ClsCode",
+              "ClsName"
+            ],
+            "where": [],
+            "order_by": [
+              "ClsCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "IGroupDef",
+            "columns": [
+              "GCode",
+              "GName"
+            ],
+            "where": [],
+            "order_by": [
+              "GCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "ISGroupDef",
+            "columns": [
+              "SGCode",
+              "SGName"
+            ],
+            "where": [],
+            "order_by": [
+              "SGCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "IUnitDef",
+            "columns": [
+              "UnitCode",
+              "UnitName"
+            ],
+            "where": [],
+            "order_by": [
+              "UnitCode"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.stockCard",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ItemDef",
+            "columns": [
+              "ICode",
+              "IName",
+              "IUnit"
+            ],
+            "where": [
+              {
+                "column": "ICode",
+                "op": "=",
+                "param": {
+                  "name": "code",
+                  "type": "varchar",
+                  "arg": "code",
+                  "size": 20
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 100
+          }
+        },
+        {
+          "select": {
+            "table": "IUnitDef",
+            "columns": [
+              "UnitCode",
+              "UnitName"
+            ],
+            "where": [],
+            "order_by": [
+              "UnitCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "DefRVCList",
+            "columns": [
+              "RVCNo",
+              "RVCName",
+              "RVCType"
+            ],
+            "where": [
+              {
+                "column": "RVCNo",
+                "op": "=",
+                "param": {
+                  "name": "rvc",
+                  "type": "int",
+                  "arg": "rvc"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 100
+          }
+        },
+        {
+          "select": {
+            "table": "Inventory",
+            "columns": [
+              "RVC",
+              "VOpen",
+              "nOpen",
+              "VEnd",
+              "nEnd"
+            ],
+            "where": [
+              {
+                "column": "VICode",
+                "op": "=",
+                "param": {
+                  "name": "code",
+                  "type": "varchar",
+                  "arg": "code",
+                  "size": 20
+                }
+              },
+              {
+                "column": "VPeriod",
+                "op": "=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              },
+              {
+                "column": "RVC",
+                "op": "=",
+                "param": {
+                  "name": "rvc",
+                  "type": "int",
+                  "arg": "rvc"
+                }
+              }
+            ],
+            "order_by": [
+              "RVC"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "INVTrn",
+            "columns": [
+              "ITrnSeq",
+              "ITrnDate",
+              "VoucherNo",
+              "RVC",
+              "WithRVC",
+              "IUnit",
+              "TrnQty",
+              "Amount",
+              "ITrnCode"
+            ],
+            "where": [
+              {
+                "column": "ICode",
+                "op": "=",
+                "param": {
+                  "name": "code",
+                  "type": "varchar",
+                  "arg": "code",
+                  "size": 20
+                }
+              },
+              {
+                "column": "IPeriod",
+                "op": "=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              },
+              {
+                "column": "RVC",
+                "op": "=",
+                "param": {
+                  "name": "rvc",
+                  "type": "int",
+                  "arg": "rvc"
+                }
+              }
+            ],
+            "order_by": [
+              "ITrnSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.stockInterface",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "StockInterface",
+            "columns": [
+              "RVCNo",
+              "IClass",
+              "Enable",
+              "StockAccount",
+              "DepartmentCode",
+              "SubAccount",
+              "DscAccount",
+              "PhisAccount",
+              "PhisDeptCode",
+              "Tax1Account",
+              "Tax2Account",
+              "Tax3Account",
+              "Fee1Account",
+              "Fee2Account",
+              "Fee3Account"
+            ],
+            "where": [],
+            "order_by": [
+              "RVCNo",
+              "IClass"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "DefRVCList",
+            "columns": [
+              "RVCNo",
+              "RVCName"
+            ],
+            "where": [],
+            "order_by": [
+              "RVCNo"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "IClassDef",
+            "columns": [
+              "ClsCode",
+              "ClsName"
+            ],
+            "where": [],
+            "order_by": [
+              "ClsCode"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.warehouses",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "DefRVCList",
+            "columns": [
+              "RVCNo",
+              "RVCName",
+              "EName",
+              "RVCType",
+              "DeptCode"
+            ],
+            "where": [],
+            "order_by": [
+              "RVCNo"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "Department",
+            "columns": [
+              "DepartmentCode",
+              "DepartmentName"
+            ],
+            "where": [],
+            "order_by": [
+              "DepartmentCode"
             ],
             "max_rows": 10000
           }
@@ -9854,6 +10906,148 @@
       ]
     },
     {
+      "name": "fo.hkInOut.arrivals",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "FolioSubNum",
+              "FolioStatus",
+              "RoomCode",
+              "ArrivalDate",
+              "DepartureDate",
+              "LastName",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "ArrivalDate",
+                "op": "=",
+                "param": {
+                  "name": "day",
+                  "type": "date",
+                  "arg": "day"
+                }
+              },
+              {
+                "column": "FolioStatus",
+                "op": "=",
+                "param": {
+                  "name": "status",
+                  "type": "int",
+                  "arg": "status"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.hkInOut.checkLog",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "HSKPCheckLog",
+            "columns": [
+              "FolioNum",
+              "ICheck",
+              "OCheck",
+              "INote",
+              "ONote",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "fromFolio",
+                  "type": "bigint",
+                  "arg": "fromFolio"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "toFolio",
+                  "type": "bigint",
+                  "arg": "toFolio"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.hkInOut.departures",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "FolioSubNum",
+              "FolioStatus",
+              "RoomCode",
+              "ArrivalDate",
+              "DepartureDate",
+              "LastName",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "DepartureDate",
+                "op": "=",
+                "param": {
+                  "name": "day",
+                  "type": "date",
+                  "arg": "day"
+                }
+              },
+              {
+                "column": "FolioStatus",
+                "op": "=",
+                "param": {
+                  "name": "status",
+                  "type": "int",
+                  "arg": "status"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.hkmsg.received",
       "contract_ver": 1,
       "kind": "read",
@@ -10416,6 +11610,157 @@
       ]
     },
     {
+      "name": "fo.itemPosted.byDay",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ItemPosted",
+            "columns": [
+              "nSeq",
+              "FolioNum",
+              "ICode",
+              "IName",
+              "Price",
+              "Qty",
+              "Amount",
+              "PostedTime",
+              "PostedClerkID",
+              "Comment",
+              "RefNumber",
+              "TrnID",
+              "FOC",
+              "FOCRef",
+              "TrnDate",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "TrnDate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "TrnDate",
+                "op": "<",
+                "param": {
+                  "name": "toDate",
+                  "type": "date",
+                  "arg": "toDate"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.itemPosted.byFolio",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ItemPosted",
+            "columns": [
+              "nSeq",
+              "FolioNum",
+              "ICode",
+              "IName",
+              "Price",
+              "Qty",
+              "Amount",
+              "PostedTime",
+              "PostedClerkID",
+              "Comment",
+              "RefNumber",
+              "TrnID",
+              "FOC",
+              "FOCRef",
+              "TrnDate",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": "=",
+                "param": {
+                  "name": "folioNum",
+                  "type": "bigint",
+                  "arg": "folioNum"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.itemPosted.byRef",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ItemPosted",
+            "columns": [
+              "nSeq",
+              "FolioNum",
+              "ICode",
+              "IName",
+              "Price",
+              "Qty",
+              "Amount",
+              "PostedTime",
+              "PostedClerkID",
+              "Comment",
+              "RefNumber",
+              "TrnID",
+              "FOC",
+              "FOCRef",
+              "TrnDate",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "RefNumber",
+                "op": "=",
+                "param": {
+                  "name": "refNumber",
+                  "type": "varchar",
+                  "size": 30,
+                  "arg": "refNumber"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.lookup.arBalances",
       "contract_ver": 1,
       "kind": "read",
@@ -10615,6 +11960,41 @@
       ]
     },
     {
+      "name": "fo.lookup.clients",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ClientName",
+              "Address1",
+              "Address2",
+              "Address3",
+              "Address4",
+              "Tel1",
+              "Tel2",
+              "Fax",
+              "Email",
+              "SalesPerson",
+              "TAClassCode",
+              "IsTA",
+              "IsCompany"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.lookup.cnfList",
       "contract_ver": 1,
       "kind": "read",
@@ -10635,6 +12015,64 @@
               "FormName",
               "LangCode",
               "Notes"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.crReports",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "CrReports",
+            "columns": [
+              "RptGroup",
+              "ReportName",
+              "RptDesc",
+              "RptSQL",
+              "ShowFilter",
+              "SysReport",
+              "Status",
+              "DRType",
+              "RptSeq",
+              "ReportType",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.crRptGroups",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "CrRptGroup",
+            "columns": [
+              "GroupName",
+              "ParentGroup",
+              "SystemGroup",
+              "Status",
+              "gDesc"
             ],
             "where": [],
             "order_by": [],
@@ -10779,6 +12217,41 @@
               "TenChucNang"
             ],
             "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.globalParamRows",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GlobalParameter",
+            "columns": [
+              "ParaName",
+              "ParaString",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "ParaName",
+                "op": "=",
+                "param": {
+                  "name": "paraName",
+                  "type": "varchar",
+                  "size": 30,
+                  "arg": "paraName"
+                }
+              }
+            ],
             "order_by": [],
             "max_rows": 10000
           }
@@ -10940,6 +12413,46 @@
               "JobID",
               "JobDesc",
               "IsDeleted",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.lostFound",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ItemLostAndFound",
+            "columns": [
+              "SequenNum",
+              "FoundItem",
+              "RoomCode",
+              "Comment",
+              "FoundBy",
+              "FoundTime",
+              "ItemStatus",
+              "ReturnBy",
+              "ReturnTime",
+              "ProfileNumber",
+              "FolioNumber",
+              "FolioSubNumber",
+              "ArrivalDate",
+              "DepartureDate",
+              "EnterClerkID",
+              "EnterTime",
+              "LastChangeClerkID",
+              "LastChangeTime",
               "HotelID"
             ],
             "where": [],
@@ -11286,6 +12799,128 @@
               "HotelID"
             ],
             "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.reportSecurity",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ReportSecurity",
+            "columns": [
+              "ClerkID",
+              "ReportGroup",
+              "ReportName",
+              "PermitFlag",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "ClerkID",
+                "op": "=",
+                "param": {
+                  "name": "clerkId",
+                  "type": "varchar",
+                  "size": 10,
+                  "arg": "clerkId"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.residenceFolios",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "FolioSubNum",
+              "CheckInTime",
+              "CheckOutTime",
+              "RoomCode",
+              "ArrivalDate",
+              "DepartureDate",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "FolioStatus",
+                "op": "=",
+                "param": {
+                  "name": "inHouse",
+                  "type": "int",
+                  "value": 2
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.residenceGuests",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "AdditionalName",
+            "columns": [
+              "FolioNum",
+              "FolioSubNum",
+              "IdAddition",
+              "LastName",
+              "FirstName",
+              "Gender",
+              "BirthDate",
+              "NationalityCode",
+              "PassportNum",
+              "VisaNum",
+              "Address1",
+              "ArrivalTime",
+              "DepartureTime",
+              "ACancelNum",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "AdtStatus",
+                "op": "=",
+                "param": {
+                  "name": "inHouse",
+                  "type": "int",
+                  "value": 2
+                }
+              }
+            ],
             "order_by": [],
             "max_rows": 10000
           }
