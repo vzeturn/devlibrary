@@ -1486,33 +1486,55 @@ CREATE PROCEDURE dbo.srCI_InformationBill
 AS
 BEGIN
     SET NOCOUNT ON;
-    -- RT-1484: the lines come from the shared SA_ layer (dbo.SA_FolioBill): a room charge from a restaurant check or
-    -- the minibar is listed as the items of that check / posting (name, unit price, quantity, check no or reference),
-    -- every other folio line stays one line. The C / V / P balance-code rule (RT-1348) lives in that function too.
+    -- RT-2012: the folio's lines first, then the code table once per DISTINCT (code, sub code) of the bill, not once per
+    -- line. The old per-line OUTER APPLY scanned and string-normalised the whole TransactionCode table for each of up to
+    -- 500 lines and ran past the cloud's 15 s read limit on a large folio (the iPad bill preview answered 503).
     SELECT TOP 500
-        B.FolioNum,
-        B.BalanceCode,
-        B.Amount,
-        -- SMILE leaves Qty, UnitPrice and Description empty on most folio lines: such a line is one unit of its amount,
-        -- named after its transaction code (the way the e-invoice collector reads it).
-        ISNULL(NULLIF(B.Qty, 0), 1) AS Qty,
-        ISNULL(NULLIF(B.UnitPrice, 0), B.Amount / ISNULL(NULLIF(B.Qty, 0), 1)) AS UnitPrice,
-        B.TransDate,
-        dbo.fTCVNToUnicode(CASE WHEN B.Source = 'FO'
-            THEN COALESCE(NULLIF(RTRIM(TC.Description), ''), NULLIF(RTRIM(B.ItemName), ''), '')
-            ELSE COALESCE(NULLIF(RTRIM(B.ItemName), ''), NULLIF(RTRIM(B.ItemCode), ''), '') END) AS Description,
-        CAST(B.RefNo AS VARCHAR(30)) AS RefNo,
-        -- RT-1496: the group of the folio line's code (2 payment, 3 transfer): printed as paid, not as a discount.
-        CASE WHEN B.Source = 'FO' THEN TG.TransactionGroup END AS TransactionGroup
-    FROM dbo.SA_FolioBill(@sFolioNum, @sBalanceCode) B
-    -- RT-1432: the code + sub code join lives in the shared SA_ layer (dbo.SA_TrnCode_Resolve, installed ahead of
-    -- this bundle); no exact sub falls back to sub 0, never to another sub code of the same code.
-    OUTER APPLY dbo.SA_TrnCode_Resolve(B.TransactionCode, B.TransactionSubCode, 1, 0) TC
-    OUTER APPLY (SELECT TOP 1 T.TransactionGroup FROM dbo.TransactionCode T WITH (NOLOCK)
-                 WHERE T.TransactionCode = TC.TransactionCode
-                   AND (T.TransactionSubCode = TC.TransactionSubCode
-                        OR (T.TransactionSubCode IS NULL AND TC.TransactionSubCode IS NULL))) TG
-    ORDER BY B.TransDate, B.TransactionID, B.LineSeq;
+        FT.FolioNum, FT.FolioBalanceCode, FT.TransactionAmount, FT.Qty, FT.UnitPrice, FT.TransactionDate, FT.Description,
+        FT.RefNumber, FT.TransactionID, FT.TransactionCode, FT.TransactionSubCode, FT.SubAmount, FT.ServiceCharge,
+        FT.TaxAmount, FT.STaxAmount,
+        LTRIM(RTRIM(CAST(FT.TransactionCode AS varchar(20)))) AS CodeKey,
+        CASE WHEN LTRIM(RTRIM(CAST(FT.TransactionSubCode AS varchar(20)))) = '' THEN '0' ELSE ISNULL(NULLIF(REPLACE(LTRIM(REPLACE(LTRIM(RTRIM(CAST(FT.TransactionSubCode AS varchar(20)))), '0', ' ')), ' ', '0'), ''), '0') END AS SubKey
+    INTO #bl
+    FROM dbo.FolioTransaction FT WITH (NOLOCK)
+    WHERE FT.FolioNum = @sFolioNum
+      AND (ISNULL(@sBalanceCode,'') = '' OR UPPER(LTRIM(RTRIM(FT.FolioBalanceCode))) = UPPER(LTRIM(RTRIM(@sBalanceCode))))
+      AND UPPER(LTRIM(RTRIM(FT.FolioBalanceCode))) NOT IN ('C','V','P') -- RT-1348: never on a signed bill
+    ORDER BY FT.TransactionDate;
+
+    -- RT-1431: join on the code AND the sub code, both trimmed and without padding (NULL, blank, 0 and 00 are sub 0).
+    -- Another sub code of the same code is never taken: no match falls back to sub 0, then to the line's own text.
+    SELECT K.CodeKey, K.SubKey, TC.Description, TC.TransactionGroup
+    INTO #bk
+    FROM (SELECT DISTINCT FT.CodeKey, FT.SubKey FROM #bl FT) K
+    OUTER APPLY (SELECT TOP 1 T.Description, T.TransactionGroup FROM dbo.TransactionCode T WITH (NOLOCK)
+                 WHERE LTRIM(RTRIM(CAST(T.TransactionCode AS varchar(20)))) = K.CodeKey
+                   AND (CASE WHEN LTRIM(RTRIM(CAST(T.TransactionSubCode AS varchar(20)))) = '' THEN '0' ELSE ISNULL(NULLIF(REPLACE(LTRIM(REPLACE(LTRIM(RTRIM(CAST(T.TransactionSubCode AS varchar(20)))), '0', ' ')), ' ', '0'), ''), '0') END = K.SubKey
+                        OR CASE WHEN LTRIM(RTRIM(CAST(T.TransactionSubCode AS varchar(20)))) = '' THEN '0' ELSE ISNULL(NULLIF(REPLACE(LTRIM(REPLACE(LTRIM(RTRIM(CAST(T.TransactionSubCode AS varchar(20)))), '0', ' ')), ' ', '0'), ''), '0') END = '0')
+                 ORDER BY CASE WHEN CASE WHEN LTRIM(RTRIM(CAST(T.TransactionSubCode AS varchar(20)))) = '' THEN '0' ELSE ISNULL(NULLIF(REPLACE(LTRIM(REPLACE(LTRIM(RTRIM(CAST(T.TransactionSubCode AS varchar(20)))), '0', ' ')), ' ', '0'), ''), '0') END = K.SubKey THEN 0 ELSE 1 END) TC;
+
+    SELECT
+        FT.FolioNum,
+        FT.FolioBalanceCode AS BalanceCode,
+        FT.TransactionAmount AS Amount,
+        -- SMILE leaves Qty, UnitPrice and Description empty on most lines: a line is one unit of its amount, named
+        -- after its transaction code (the way the e-invoice collector reads it).
+        ISNULL(NULLIF(FT.Qty, 0), 1) AS Qty,
+        ISNULL(NULLIF(FT.UnitPrice, 0), FT.TransactionAmount / ISNULL(NULLIF(FT.Qty, 0), 1)) AS UnitPrice,
+        FT.TransactionDate AS TransDate,
+        dbo.fTCVNToUnicode(COALESCE(NULLIF(RTRIM(TC.Description), ''), NULLIF(RTRIM(FT.Description), ''), '')) AS Description,
+        CAST(FT.RefNumber AS VARCHAR(30)) AS RefNo,
+        -- RT-1484: the line's key and code for its detail (srCI_InformationBillItems), and its breakdown. The service
+        -- shows the breakdown only when it adds up to the amount (TransactionAmount = SubAmount + ServiceCharge + taxes).
+        CAST(FT.TransactionID AS DECIMAL(18,0)) AS LineKey,
+        FT.CodeKey AS TransactionCode,
+        FT.SubAmount AS SubAmount,
+        FT.ServiceCharge AS ServiceCharge,
+        ISNULL(FT.TaxAmount, 0) + ISNULL(FT.STaxAmount, 0) AS Tax,
+        TC.TransactionGroup AS TransactionGroup -- RT-1496: 2 payment, 3 transfer: printed as paid, not as a discount
+    FROM #bl FT
+    LEFT JOIN #bk TC ON TC.CodeKey = FT.CodeKey AND TC.SubKey = FT.SubKey
+    ORDER BY FT.TransactionDate;
 END
 -- @@mmarrival:batch pms
 IF OBJECT_ID('dbo.srCI_InformationBillItems', 'P') IS NOT NULL DROP PROCEDURE dbo.srCI_InformationBillItems

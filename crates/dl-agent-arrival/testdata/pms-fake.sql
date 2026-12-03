@@ -386,6 +386,9 @@ ALTER TABLE dbo.Folio ADD CompanyName NVARCHAR(200) NULL, TravelAgent1Code INT N
 -- RT-1496: what srCI_PostFolioPayment and the bill's TransactionGroup read.
 ALTER TABLE dbo.Folio ADD NoPostFlag BIT NULL, HotelID NVARCHAR(50) NULL;
 ALTER TABLE dbo.TransactionCode ADD TransactionGroup INT NULL, CurrencyCode NVARCHAR(10) NULL, HotelID NVARCHAR(50) NULL;
+-- RT-2018: the line key and breakdown srCI_InformationBill returns (LineKey, SubAmount, ServiceCharge, Tax).
+ALTER TABLE dbo.FolioTransaction ADD TransactionID DECIMAL(18,0) NULL, SubAmount DECIMAL(18,4) NULL,
+    ServiceCharge DECIMAL(18,4) NULL, TaxAmount DECIMAL(18,4) NULL, STaxAmount DECIMAL(18,4) NULL;
 GO
 -- Rooms and the numbering counters, for op_sweep's rollback proof (tests/sql_live.rs): the columns the room and
 -- walk-in procedures (srCI_HousekeepingRooms, srCI_HousekeepingUpdateRoomStatus, srCI_AssignRoomToFolio,
