@@ -277,7 +277,7 @@ WHERE TABLE_NAME = @p1 AND CHARACTER_MAXIMUM_LENGTH IS NOT NULL",
                 .map(|row| {
                     Ok(SmileClient {
                         client_folio_num: row.get(0)?,
-                        client_name: row.get(1)?,
+                        client_name: opt_str(row, 1)?,
                     })
                 })
                 .transpose()
@@ -679,7 +679,7 @@ FROM Folio WHERE FolioNum = @p5 ORDER BY Id DESC",
                 .map(|row| {
                     Ok(ClientContact {
                         client_folio_num: row.get(0)?,
-                        contact_name: row.get(1)?,
+                        contact_name: opt_str(row, 1)?,
                     })
                 })
                 .transpose()
@@ -699,12 +699,12 @@ FROM ClientSts WHERE ClientCode = @p1",
                 .map(|row| {
                     let mut u_def: [String; 8] = Default::default();
                     for (i, u) in u_def.iter_mut().enumerate() {
-                        *u = row.get(3 + i)?;
+                        *u = opt_str(row, 3 + i)?;
                     }
                     Ok(ClientSts {
                         client_code: row.get(0)?,
-                        origin: row.get(1)?,
-                        m_segment: row.get(2)?,
+                        origin: opt_str(row, 1)?,
+                        m_segment: opt_str(row, 2)?,
                         u_def,
                     })
                 })
@@ -793,7 +793,7 @@ impl FullRepo for SqlRepo {
             .map(|r| {
                 Ok(MappingRow {
                     room_id: opt_str(r, 0)?,
-                    room_type_code: r.get(1)?,
+                    room_type_code: opt_str(r, 1)?,
                     split_part: r.get(2)?,
                     total_part: r.get(3)?,
                     is_booking: r.get(4)?,
