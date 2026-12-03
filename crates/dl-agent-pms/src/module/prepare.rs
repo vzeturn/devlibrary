@@ -35,6 +35,9 @@ impl Prepared {
 
 /// [`prepare_with`] over the process environment.
 pub fn prepare(s: &Settings) -> Prepared {
+    if s.isolated {
+        return prepare_with(s, &|_| String::new());
+    }
     prepare_with(s, &|k| std::env::var(k).unwrap_or_default())
 }
 
@@ -60,6 +63,19 @@ pub fn prepare_with(s: &Settings, getenv: &dyn Fn(&str) -> String) -> Prepared {
     };
     if let Some(d) = &s.state_dir {
         cfg.state_dir.clone_from(d);
+    }
+    let unknown = crate::exec::restrict::unknown_ops(
+        &crate::ops::Manifest::load().map_or_else(|_| Vec::new(), |m| m.implemented_ops()),
+        &cfg.allowed_ops,
+    );
+    if !unknown.is_empty() {
+        return Prepared::Waiting {
+            detail: format!(
+                "config invalid: allowed_ops names ops this agent does not run: {}",
+                unknown.join(", ")
+            ),
+            invalid: true,
+        };
     }
     if !cfg.state_dir.join(IDENTITY_FILE).exists() && cfg.enrollment_code.is_empty() {
         return Prepared::Waiting {

@@ -208,6 +208,7 @@ fn classify(id: &str, ctx: &Ctx, err: &ExecErr) -> OpResult {
 
 mod bind;
 mod encode;
+pub mod restrict;
 
 use bind::*;
 pub use encode::*;

@@ -24,6 +24,9 @@ pub struct Settings {
     pub config_path: Option<PathBuf>,
     /// Overrides the config's state directory.
     pub state_dir: Option<PathBuf>,
+    /// A named binding (RT-2016): the `PMS_AGENT_*` environment belongs to the default
+    /// binding only, so it is not read here.
+    pub isolated: bool,
 }
 
 fn path(v: &Value, key: &str) -> Option<PathBuf> {
@@ -40,6 +43,7 @@ impl Settings {
         Settings {
             config_path: path(v, "config_path"),
             state_dir: path(v, "state_dir"),
+            isolated: false,
         }
     }
 }

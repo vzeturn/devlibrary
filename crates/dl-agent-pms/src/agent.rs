@@ -353,9 +353,12 @@ pub fn run(ctx: &Ctx, cfg: &Config, d: Deps) -> Result<(), AgentError> {
     let guard = d.guard.unwrap_or_else(acl::platform);
     secure_state(guard.as_ref(), cfg, &log)?;
     // The hello lists what this build executes: the embedded manifest's ops with calls.
-    let ops = Manifest::load()
-        .map_err(AgentError::Other)?
-        .implemented_ops();
+    let ops = crate::exec::restrict::filter_ops(
+        Manifest::load()
+            .map_err(AgentError::Other)?
+            .implemented_ops(),
+        &cfg.allowed_ops,
+    );
     // After secure_state: databases.json and the journal live in the restricted state
     // directory.
     let setup = match d.exec {
@@ -368,12 +371,18 @@ pub fn run(ctx: &Ctx, cfg: &Config, d: Deps) -> Result<(), AgentError> {
     let journal = d
         .journal
         .or_else(|| open_journal(cfg, &log, d.telemetry.as_deref()));
-    let exec: Arc<dyn Executor> = Arc::new(Journaled::new(
+    let mut exec: Arc<dyn Executor> = Arc::new(Journaled::new(
         setup.exec.clone(),
         journal,
         log.clone(),
         d.telemetry.clone(),
     ));
+    if !cfg.allowed_ops.is_empty() {
+        exec = Arc::new(crate::exec::restrict::Restricted::new(
+            exec,
+            &cfg.allowed_ops,
+        ));
+    }
     let res = run_with(
         ctx,
         cfg,
