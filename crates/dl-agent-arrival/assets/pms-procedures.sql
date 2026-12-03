@@ -1486,6 +1486,8 @@ CREATE PROCEDURE dbo.srCI_InformationBill
 AS
 BEGIN
     SET NOCOUNT ON;
+    -- RT-2012: FolioTransaction.FolioNum is varchar; comparing it with the DECIMAL param converted every row (full scan). Compare as text.
+    DECLARE @fn varchar(20) = CONVERT(varchar(20), @sFolioNum);
     -- RT-2012: the folio's lines first, then the code table once per DISTINCT (code, sub code) of the bill, not once per
     -- line. The old per-line OUTER APPLY scanned and string-normalised the whole TransactionCode table for each of up to
     -- 500 lines and ran past the cloud's 15 s read limit on a large folio (the iPad bill preview answered 503).
@@ -1497,7 +1499,7 @@ BEGIN
         CASE WHEN LTRIM(RTRIM(CAST(FT.TransactionSubCode AS varchar(20)))) = '' THEN '0' ELSE ISNULL(NULLIF(REPLACE(LTRIM(REPLACE(LTRIM(RTRIM(CAST(FT.TransactionSubCode AS varchar(20)))), '0', ' ')), ' ', '0'), ''), '0') END AS SubKey
     INTO #bl
     FROM dbo.FolioTransaction FT WITH (NOLOCK)
-    WHERE FT.FolioNum = @sFolioNum
+    WHERE FT.FolioNum = @fn
       AND (ISNULL(@sBalanceCode,'') = '' OR UPPER(LTRIM(RTRIM(FT.FolioBalanceCode))) = UPPER(LTRIM(RTRIM(@sBalanceCode))))
       AND UPPER(LTRIM(RTRIM(FT.FolioBalanceCode))) NOT IN ('C','V','P') -- RT-1348: never on a signed bill
     ORDER BY FT.TransactionDate;
@@ -1549,6 +1551,7 @@ BEGIN
     -- to the room (transaction code 200/201/210/211, RefNumber = the POS check number) comes with CheckNo and no ParentKey.
     -- Nothing is added up here: the service shows the detail only where it reconciles with the line amounts.
     SET NOCOUNT ON;
+    DECLARE @fn varchar(20) = CONVERT(varchar(20), @sFolioNum);
     CREATE TABLE #ft (TransactionID DECIMAL(18,0) NOT NULL, RefNo VARCHAR(30) NULL, IsPos BIT NOT NULL);
     CREATE TABLE #chk (CheckNo DECIMAL(18,0) NOT NULL);
     CREATE TABLE #out (
@@ -1562,7 +1565,7 @@ BEGIN
         NULLIF(LTRIM(RTRIM(CAST(FT.RefNumber AS VARCHAR(30)))), ''),
         CASE WHEN LTRIM(RTRIM(CAST(FT.TransactionCode AS VARCHAR(20)))) IN ('200','201','210','211') THEN 1 ELSE 0 END
     FROM dbo.FolioTransaction FT WITH (NOLOCK)
-    WHERE FT.FolioNum = @sFolioNum
+    WHERE FT.FolioNum = @fn
       AND FT.TransactionID IS NOT NULL
       AND (ISNULL(@sBalanceCode,'') = '' OR UPPER(LTRIM(RTRIM(FT.FolioBalanceCode))) = UPPER(LTRIM(RTRIM(@sBalanceCode))))
       AND UPPER(LTRIM(RTRIM(FT.FolioBalanceCode))) NOT IN ('C','V','P');
