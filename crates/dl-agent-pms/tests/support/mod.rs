@@ -475,6 +475,7 @@ pub fn module(exec: Arc<FakeExec>) -> Factory {
         exec: Some(exec),
         http: Some(http()),
         backoff: Some(fast),
+        rescan: Some(Duration::from_millis(200)),
     })
 }
 

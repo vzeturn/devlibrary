@@ -65,6 +65,9 @@ pub struct Config {
     pub log_level: String,
     /// Old migrator settings, parsed and ignored.
     pub migration: Migration,
+    /// The ops this cloud may call (names from the union manifest, e.g. `fo.hotelDate.get`);
+    /// empty: every op this build executes (RT-2016).
+    pub allowed_ops: Vec<String>,
     /// The file this config was read from (`None` when there was none).
     pub path: Option<PathBuf>,
     /// The enrollment code came from the file, not the environment.
@@ -148,6 +151,7 @@ fn decode(raw: &[u8]) -> Result<Config, String> {
             "enrollment_code",
             "log_level",
             "migration",
+            "allowed_ops",
         ],
     )?;
     let mut cfg = Config {
@@ -157,6 +161,23 @@ fn decode(raw: &[u8]) -> Result<Config, String> {
         log_level: get_str(&obj, "log_level", "Config")?,
         ..Config::default()
     };
+    match json::field_ci(&obj, "allowed_ops") {
+        None | Some(Value::Null) => {}
+        Some(Value::Array(items)) => {
+            for it in items {
+                match it.as_str() {
+                    Some(s) if !s.trim().is_empty() => cfg.allowed_ops.push(s.trim().to_owned()),
+                    _ => return Err("allowed_ops: every entry must be an op name".into()),
+                }
+            }
+        }
+        Some(v) => {
+            return Err(format!(
+                "json: cannot unmarshal {} into Go struct field Config.allowed_ops of type []string",
+                v.type_name()
+            ));
+        }
+    }
     if let Some(m) = get_obj(&obj, "migration", "Config")? {
         unknown_keys(
             m,

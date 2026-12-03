@@ -39,7 +39,7 @@ const bundleBody = z
   })
   .strict();
 
-const attachBody = remoteAttachBody.pick({ module: true, external_id: true, secret: true, options: true }).strict();
+const attachBody = remoteAttachBody.pick({ module: true, external_id: true, secret: true, options: true, binding: true, ops: true }).strict();
 
 const commandBody = z
   .object({

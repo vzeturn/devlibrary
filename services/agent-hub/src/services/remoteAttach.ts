@@ -25,6 +25,19 @@ import { DEFAULT_CONFIG } from './config';
  */
 export const ATTACH_KIND = 'attach';
 
+/**
+ * Modules that serve several clouds at once (RT-2016, docs/decisions/0012-multi-cloud-bindings.md): an attach
+ * with a `binding` name enrols one more cloud next to the ones the agent already serves, instead of moving
+ * the module from one cloud to another. Only `pms-site` does (SMILE PMS, Purchasing, Back Office, ...).
+ */
+export const BINDABLE_MODULES: readonly string[] = ['pms-site'];
+const bindingName = z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/, 'a-z, 0-9 and -, at most 32');
+const opName = z.string().regex(/^[A-Za-z0-9._-]{1,64}$/);
+/** The `product_links` product of a binding: the default binding keeps the module name. */
+export function linkProduct(module: string, binding: string | undefined): string {
+  return binding ? `${module}:${binding}` : module;
+}
+
 const value = z.string().min(1).max(4096);
 const option = z.string().min(1).max(2048).regex(/^[^\r\n]+$/, 'one line');
 export const remoteAttachBody = z.object({
@@ -37,11 +50,22 @@ export const remoteAttachBody = z.object({
   flags: z.array(z.string().min(1).max(64)).max(8).default([]),
   /** Enrol again over an existing enrolment (moves the module to this product tenant). */
   reenroll: z.boolean().default(false),
+  /** One more cloud next to the others (a name of a-z, 0-9, -); absent: the module's default binding. */
+  binding: bindingName.optional(),
+  /** With a binding: the ops (union manifest names) this cloud may call; absent: all. */
+  ops: z.array(opName).min(1).max(200).optional(),
   /** The product's tenant id, recorded in `product_links` so the product finds its agent. */
   external_id: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/).optional(),
   ttl_seconds: z.number().int().min(60).max(86400).default(3600),
 });
 export type RemoteAttachBody = z.infer<typeof remoteAttachBody>;
+
+export const remoteDetachBody = z.object({
+  module: z.string().min(1).max(64),
+  binding: bindingName,
+  ttl_seconds: z.number().int().min(60).max(86400).default(3600),
+});
+export type RemoteDetachBody = z.infer<typeof remoteDetachBody>;
 
 export interface RemoteAttachAnswer {
   agent_id: string;
@@ -115,6 +139,10 @@ async function liveAgent(env: Env, agentId: string): Promise<AgentRow> {
 
 export async function remoteAttach(env: Env, agentId: string, body: RemoteAttachBody, now: number): Promise<RemoteAttachAnswer> {
   const m = recipe(body.module);
+  if ((body.binding || body.ops) && !BINDABLE_MODULES.includes(m.module)) {
+    throw new HttpError(400, 'module_has_no_bindings', { modules: BINDABLE_MODULES });
+  }
+  if (body.ops && !body.binding) throw new HttpError(400, 'ops_need_a_binding');
   if (!m.setup && (Object.keys(body.secret).length > 0 || Object.keys(body.options).length > 0 || body.flags.length > 0 || body.reenroll)) {
     throw new HttpError(400, 'module_has_no_enrol_step');
   }
@@ -125,7 +153,11 @@ export async function remoteAttach(env: Env, agentId: string, body: RemoteAttach
 
   const current = await getConfig(env.DB, agent.id);
   const base = current ? (JSON.parse(current.body) as unknown) : DEFAULT_CONFIG.body;
-  const argv = [...args, ...dirArgv(m, base)];
+  // A binding keeps its config and state under the default config's directory, so the module's own
+  // paths (--config, --state-dir) are not passed: the tool derives them from --binding.
+  const argv = body.binding
+    ? [...args, '--binding', body.binding, ...(body.ops ? ['--ops', body.ops.join(',')] : [])]
+    : [...args, ...dirArgv(m, base)];
   const merged = mergeModules(base, { [m.module]: { enabled: true } });
   const changed = JSON.stringify(merged) !== JSON.stringify(base);
   const version = changed || !current ? await putConfig(env.DB, agent.id, JSON.stringify(merged), now) : current.version;
@@ -133,7 +165,7 @@ export async function remoteAttach(env: Env, agentId: string, body: RemoteAttach
   if (body.external_id) {
     await upsertProductLink(
       env.DB,
-      { product: m.module, external_id: body.external_id, tenant_id: agent.tenant_id, agent_id: agent.id, site_id: agent.site_id },
+      { product: linkProduct(m.module, body.binding), external_id: body.external_id, tenant_id: agent.tenant_id, agent_id: agent.id, site_id: agent.site_id },
       now,
       body.reenroll,
     );
@@ -155,12 +187,42 @@ export async function remoteAttach(env: Env, agentId: string, body: RemoteAttach
   return { agent_id: agent.id, module: m.module, config_version: version, command: { id, tool: m.setup, expires_at } };
 }
 
+/**
+ * Removes one cloud from an agent (RT-2016): drops that binding's product links and queues the module's
+ * enrol tool with `--binding NAME --remove`, which deletes the binding's config, key, identity and
+ * journal on the machine. The module notices within 30 s and closes that stream; the module's other
+ * bindings are not touched (no restart).
+ */
+export async function remoteDetach(env: Env, agentId: string, body: RemoteDetachBody, now: number): Promise<{ agent_id: string; module: string; binding: string; command: { id: string; tool: string; expires_at: number } }> {
+  const m = recipe(body.module);
+  if (!BINDABLE_MODULES.includes(m.module) || !m.setup) throw new HttpError(400, 'module_has_no_bindings', { modules: BINDABLE_MODULES });
+  const agent = await liveAgent(env, agentId);
+  await clearExpiredSecrets(env.DB, now);
+  await env.DB.prepare('DELETE FROM product_links WHERE agent_id = ?1 AND product = ?2').bind(agent.id, linkProduct(m.module, body.binding)).run();
+  const id = uuidv7(now * 1000);
+  const expires_at = now + body.ttl_seconds;
+  await insertCommand(env.DB, {
+    id,
+    agent_id: agent.id,
+    kind: ATTACH_KIND,
+    module: null,
+    args: JSON.stringify({ module: m.module, tool: m.setup, argv: ['--binding', body.binding, '--remove'] }),
+    created_at: now,
+    expires_at,
+    secret: JSON.stringify({}),
+  });
+  return { agent_id: agent.id, module: m.module, binding: body.binding, command: { id, tool: m.setup, expires_at } };
+}
+
 /** After a successful `attach` command: restart the module so it runs on its new credentials. */
 export async function afterAttach(env: Env, agent: AgentRow, commandId: string, now: number): Promise<void> {
   const cmd = await agentCommand(env.DB, agent.id, commandId);
   if (!cmd || cmd.kind !== ATTACH_KIND) return;
-  const args = JSON.parse(cmd.args) as { module?: unknown };
+  const args = JSON.parse(cmd.args) as { module?: unknown; argv?: unknown };
   if (typeof args.module !== 'string') return;
+  // A binding is picked up (or dropped) by the running module within 30 s: restarting it would cut the
+  // streams of the clouds that did not change.
+  if (Array.isArray(args.argv) && args.argv.includes('--binding')) return;
   await insertCommand(env.DB, {
     id: uuidv7(now * 1000),
     agent_id: agent.id,
