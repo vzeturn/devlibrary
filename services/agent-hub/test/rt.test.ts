@@ -461,6 +461,24 @@ describe('/rt/v1 audit', () => {
     expect(keyed).toEqual({ kind: 'migrate.run', args: { [`${REDACTED}#0`]: REDACTED, plain: 1 } });
   });
 
+  it('GET /agents lists agents read-only with products and module states, no hostname or metrics, and needs the bearer', async () => {
+    const agent = await enrollAgent(env, 'acme-hotel');
+    await signed(env, agent, 'POST', '/v1/heartbeat', heartbeatBody(agent, '1.2.3', { modules: [{ name: 'pda-sync', state: 'degraded', detail: 'Password=hunter2 failed', restarts: 0, metrics: { rows_out: 1 } }] }));
+    const res = await rt('GET', '/agents');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { agents: Record<string, unknown>[] };
+    const a = body.agents.find((x) => x.id === agent.id);
+    expect(a).toMatchObject({ tenant_id: 'acme-hotel', version: '1.2.3', online: true, products: [], heartbeat: { modules: [{ name: 'pda-sync', state: 'degraded' }] } });
+    expect(Object.keys(a ?? {}).sort()).toEqual(['channel', 'heartbeat', 'id', 'last_seen_at', 'online', 'products', 'site_id', 'tenant_id', 'version']);
+    const text = JSON.stringify(body);
+    expect(text).not.toContain('hunter2');
+    expect(text).not.toContain('FO-SERVER');
+    expect(text).not.toContain('rows_out');
+    expect(((await (await rt('GET', '/agents?tenant_id=other')).json()) as { agents: unknown[] }).agents).toEqual([]);
+    expect((await rt('GET', '/agents', undefined, { bearer: null })).status).toBe(401);
+    expect((await rt('POST', '/agents', {})).status).toBeGreaterThanOrEqual(400);
+  });
+
   it('stores a route template, or /rt/v1/* for any other path, and still audits the call', async () => {
     const { agent } = await bundleAgent();
     await rt('GET', `/agents/${agent.id}/survey/iis`);
