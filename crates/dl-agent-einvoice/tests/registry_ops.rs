@@ -153,7 +153,7 @@ fn every_registered_text_is_a_pinned_text() {
         }
     }
     assert_eq!(statements, 32, "30 ops, two of them with two variants");
-    assert_eq!(scripts, 20, "10 scripts x 2 databases");
+    assert_eq!(scripts, 22, "11 scripts x 2 databases");
 }
 
 /// The texts the module sent before the fold, written out: the registry renders to the
