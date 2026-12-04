@@ -32,7 +32,7 @@ WHERE c.object_id IN (OBJECT_ID(N'dbo.SpecialService'), OBJECT_ID(N'dbo.Transact
                       OBJECT_ID(N'dbo.TaxDef'), OBJECT_ID(N'dbo.ServiceCharge'))";
 
 /// `SpecialsSql`: the description column is one of two constants.
-fn specials_sql(has_description: bool) -> String {
+pub(crate) fn specials_sql(has_description: bool) -> String {
     let name = if has_description {
         "NULLIF(LTRIM(RTRIM(Description)), '')"
     } else {
@@ -53,7 +53,7 @@ ORDER BY LTRIM(RTRIM(SpecialServiceCode))"
 }
 
 /// `CodeTaxSql` (before Dapper expands `IN @Codes`).
-fn code_tax_sql(has_s_tax: bool, codes: &str) -> String {
+pub(crate) fn code_tax_sql(has_s_tax: bool, codes: &str) -> String {
     let s_tax = if has_s_tax {
         "LTRIM(RTRIM(CONVERT(nvarchar(20), STaxCode)))"
     } else {

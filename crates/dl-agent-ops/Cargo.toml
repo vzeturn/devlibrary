@@ -1,0 +1,28 @@
+[package]
+name = "dl-agent-ops"
+description = "The SMILE ops engine of dl-agent: op wire frames, the manifest and registry, the executor against SQL Server, the replay journal and the shared logger and telemetry. Extracted from dl-agent-pms (RT-2055 R1)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+dl-agent.workspace = true
+dl-json.workspace = true
+dl-log.workspace = true
+dl-encoding.workspace = true
+dl-hash.workspace = true
+dl-rand.workspace = true
+dl-time.workspace = true
+dl-flate.workspace = true
+dl-tds.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+# The scripted TDS server (`dl_tds::fake`) behind the executor tests of select calls.
+dl-tds = { workspace = true, features = ["fake-server"] }

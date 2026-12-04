@@ -70,9 +70,10 @@ pub(super) fn typed_null(typ: &str) -> ParamValue {
         "tinyint" | "smallint" | "int" | "bigint" => ParamValue::I64(None),
         "varchar" => ParamValue::VarChar(None),
         "date" => ParamValue::Date(None),
-        "datetime2" => ParamValue::DateTime(None),
+        "datetime2" | "datetime" => ParamValue::DateTime(None),
         "datetimeoffset" => ParamValue::DateTimeOffset(None),
         "varbinary" => ParamValue::Bytes(None),
+        // xml travels as text (E5).
         _ => ParamValue::String(None),
     }
 }
@@ -122,12 +123,13 @@ pub(super) fn bind_value(p: &ops::Param, raw: Option<&J>) -> Result<ParamValue, 
             ParamValue::String(Some(s))
         }
         "varchar" => ParamValue::VarChar(Some(text_of(raw)?)),
-        "nvarchar" => ParamValue::String(Some(text_of(raw)?)),
+        "nvarchar" | "xml" => ParamValue::String(Some(text_of(raw)?)),
         "date" => {
             let s = json_str(raw).ok_or("date expects ISO 8601 text")?;
             ParamValue::Date(Some(parse_date(s).ok_or("date expects YYYY-MM-DD")?))
         }
-        "datetime2" | "datetimeoffset" => {
+        // E5: `datetime` is bound as datetime2 until dl-tds can send the legacy type.
+        "datetime2" | "datetime" | "datetimeoffset" => {
             let s = json_str(raw).ok_or_else(|| format!("{} expects ISO 8601 text", p.typ))?;
             let t = OffsetDateTime::parse_rfc3339(s)
                 .map_err(|_| format!("{} expects ISO 8601 with an offset", p.typ))?;

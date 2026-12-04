@@ -80,7 +80,7 @@ pub enum Stay {
 }
 
 impl Stay {
-    fn revenue_scope(&self) -> &'static str {
+    pub(crate) fn revenue_scope(&self) -> &'static str {
         match self {
             Stay::Booking(_) => "f.ExternalConfirmNumber = @Ext",
             Stay::WalkIn(_) => "f.ConfirmNum = @Conf AND f.ExternalConfirmNumber IS NULL",
@@ -158,7 +158,7 @@ FROM Folio
 WHERE ISNULL(CancelNum, 0) = 0
   AND ExternalConfirmNumber = @Code";
 
-fn rm_chg_trn_sql(predicate: &str) -> String {
+pub(crate) fn rm_chg_trn_sql(predicate: &str) -> String {
     format!(
         "SELECT DISTINCT f.RmChgTrn
 FROM dbo.Folio f

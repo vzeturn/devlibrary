@@ -36,6 +36,9 @@ pub mod terms;
 pub mod wire;
 pub mod writer;
 
+#[cfg(test)]
+mod sql_variants;
+
 pub use checkout::tool::membership_backfill_tool;
 pub use enroll::tool::membership_enroll_tool;
 pub use module::selftest::membership_selftest;

@@ -132,7 +132,7 @@ pub fn padded_exclusion(exclude: &[Decimal]) -> (String, Vec<Param>) {
     )
 }
 
-fn checked_out_sql(list: &str) -> String {
+pub(crate) fn checked_out_sql(list: &str) -> String {
     format!(
         "SELECT MAX(FolioNum)          AS FolioNum,
        ExternalConfirmNumber  AS ConfirmationCode,
@@ -146,7 +146,7 @@ HAVING COUNT(*) = SUM(CASE WHEN FolioStatus = 3 THEN 1 ELSE 0 END)"
     )
 }
 
-fn cancelled_sql(list: &str) -> String {
+pub(crate) fn cancelled_sql(list: &str) -> String {
     format!(
         "SELECT ExternalConfirmNumber
 FROM Folio
@@ -216,7 +216,7 @@ fn walk_in(r: &Rec) -> Result<(WalkIn, DateTime), SmileError> {
     ))
 }
 
-fn walk_in_sql(column: &str, exclude: &str) -> String {
+pub(crate) fn walk_in_sql(column: &str, exclude: &str) -> String {
     format!(
         "DECLARE @Since datetime = CAST(@SinceP AS datetime);
 WITH g AS (
@@ -276,7 +276,7 @@ pub fn scan_walk_ins(
         .collect()
 }
 
-fn walk_in_page_sql(column: &str, cursor: bool) -> String {
+pub(crate) fn walk_in_page_sql(column: &str, cursor: bool) -> String {
     let (declare, clause) = if cursor {
         (
             "DECLARE @CursorAt datetime = CAST(@CursorAtP AS datetime);\n",

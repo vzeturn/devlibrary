@@ -34,7 +34,9 @@ fn hello_ops_are_capped_at_max_hello_ops() {
     };
     assert!(decode_json(hello(MAX_HELLO_OPS).as_bytes()).is_ok());
     assert!(decode_json(hello(MAX_HELLO_OPS + 1).as_bytes()).is_err());
-    assert!(MAX_HELLO_OPS > 521, "the union manifest advertises 521 ops");
+    const {
+        assert!(MAX_HELLO_OPS > 521, "the union manifest advertises 521 ops");
+    }
 }
 
 #[test]

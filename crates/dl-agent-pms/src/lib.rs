@@ -17,29 +17,17 @@ pub mod acl;
 pub mod agent;
 pub mod config;
 pub mod conn;
-pub mod ctx;
-pub mod db;
 pub mod enroll;
-pub mod exec;
-pub mod journal;
-pub mod json;
 pub mod keystore;
 pub mod legacy_sql;
-pub mod log;
-pub mod minire;
 pub mod module;
-pub mod ops;
-pub mod pat;
-pub mod telemetry;
 pub mod tools;
-pub mod wire;
+
+// The ops engine lives in dl-agent-ops (RT-2055 R1); every old path keeps resolving here.
+pub use dl_agent_ops::{
+    attrs, ctx, db, exec, journal, json, log, minire, ops, pat, sha256_hex, telemetry, wire,
+};
 
 pub use module::selftest::pms_site_selftest;
 pub use module::{PmsSiteModule, pms_site_module};
 pub use tools::{pms_enroll_tool, pms_migrate_tool};
-
-/// Lower-case hex SHA-256.
-pub fn sha256_hex(data: &[u8]) -> String {
-    use dl_hash::{Digest, Sha256};
-    dl_encoding::hex::encode(Sha256::digest(data))
-}

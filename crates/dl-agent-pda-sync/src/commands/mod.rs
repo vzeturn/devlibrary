@@ -219,3 +219,6 @@ pub mod params {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod sql_variants;

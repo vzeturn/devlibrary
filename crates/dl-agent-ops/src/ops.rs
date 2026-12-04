@@ -19,7 +19,7 @@ mod select_tests;
 pub use select::{Aggregate, Filter, SELECT_AGGREGATES, SELECT_OPS, Select, Table};
 
 /// The manifest this build carries.
-pub const EMBEDDED: &str = include_str!("../assets/ops-manifest.json");
+pub const EMBEDDED: &str = include_str!("../../dl-agent-pms/assets/ops-manifest.json");
 
 /// The manifest format this build reads.
 pub const MANIFEST_VERSION: i64 = 2;
