@@ -3118,15 +3118,11 @@
     {
       "name": "MemberList",
       "columns": [
-        "ARAccount",
         "BusinessType",
-        "CancelDate",
         "CardType",
         "CompanyName",
-        "CreditLimit",
+        "HotelID",
         "IsCancel",
-        "JoinDate",
-        "JoiningFee",
         "MasterRelation",
         "MemberCat",
         "MemberID",
@@ -3136,10 +3132,7 @@
         "Nationality",
         "PaymentMethod",
         "Status",
-        "StsFrom",
-        "StsTo",
-        "Title",
-        "ValidTo"
+        "Title"
       ]
     },
     {
@@ -4497,13 +4490,6 @@
               "MemberType",
               "MemberCat",
               "Status",
-              "StsFrom",
-              "StsTo",
-              "JoinDate",
-              "ValidTo",
-              "ARAccount",
-              "CreditLimit",
-              "JoiningFee",
               "MasterRelation",
               "Nationality",
               "CompanyName",
@@ -4511,7 +4497,7 @@
               "PaymentMethod",
               "CardType",
               "IsCancel",
-              "CancelDate"
+              "HotelID"
             ],
             "where": [],
             "order_by": [
