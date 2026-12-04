@@ -29,23 +29,40 @@ SELECT K = CASE
     ELSE CAST(UPPER(t.s) AS varchar(40)) END
 FROM (SELECT s = LTRIM(RTRIM(ISNULL(@v, N'')))) t;
 GO
+-- RT-2058 (Wyndham): dbo.TransactionCode is not the same on every database that gets this layer (SMILE_POS has
+-- no TransactionSubCode, an older SMILE_FO may lack Description, a test database has no table at all). The function
+-- is therefore built by dynamic SQL from the columns that really exist: a missing sub code reads as '0', a missing
+-- description as blank, a missing table as no rows. Nothing here needs more than compatibility level 100.
+DECLARE @hasTc bit = CASE WHEN OBJECT_ID(N'dbo.TransactionCode') IS NULL THEN 0 ELSE 1 END;
+DECLARE @hasCode bit = CASE WHEN COL_LENGTH(N'dbo.TransactionCode', N'TransactionCode') IS NULL THEN 0 ELSE 1 END;
+DECLARE @hasSub bit = CASE WHEN COL_LENGTH(N'dbo.TransactionCode', N'TransactionSubCode') IS NULL THEN 0 ELSE 1 END;
+DECLARE @hasDesc bit = CASE WHEN COL_LENGTH(N'dbo.TransactionCode', N'Description') IS NULL THEN 0 ELSE 1 END;
+DECLARE @src nvarchar(max) = CASE WHEN @hasTc = 1 AND @hasCode = 1
+    THEN N'(SELECT tc.TransactionCode, '
+       + CASE WHEN @hasSub = 1 THEN N'tc.TransactionSubCode' ELSE N'CAST(~0~ AS varchar(10))' END + N' AS TransactionSubCode, '
+       + CASE WHEN @hasDesc = 1 THEN N'tc.Description' ELSE N'CAST(~~ AS nvarchar(200))' END + N' AS Description FROM dbo.TransactionCode tc)'
+    ELSE N'(SELECT CAST(NULL AS varchar(40)) AS TransactionCode, CAST(NULL AS varchar(40)) AS TransactionSubCode, CAST(NULL AS nvarchar(200)) AS Description WHERE 1 = 0)'
+    END;
+DECLARE @fn nvarchar(max) = N'
 CREATE FUNCTION dbo.SA_TrnCode_Resolve(@Code nvarchar(40), @Sub nvarchar(40), @FallbackSub0 bit, @FallbackCode bit)
 RETURNS TABLE AS RETURN
 SELECT TOP 1 r.TransactionCode, r.TransactionSubCode, r.Description, r.MatchRank
 FROM (
     SELECT tc.TransactionCode, tc.TransactionSubCode, tc.Description,
-           MatchRank = CASE WHEN ks.K = kq.K THEN 0 WHEN ks.K = '0' THEN 1 ELSE 2 END
-    FROM dbo.TransactionCode tc
+           MatchRank = CASE WHEN ks.K = kq.K THEN 0 WHEN ks.K = ~0~ THEN 1 ELSE 2 END
+    FROM ' + @src + N' tc
     CROSS APPLY dbo.SA_TrnKey(tc.TransactionCode) kc
     CROSS APPLY dbo.SA_TrnKey(tc.TransactionSubCode) ks
     CROSS APPLY dbo.SA_TrnKey(@Sub) kq
     CROSS APPLY dbo.SA_TrnKey(@Code) kw
     WHERE kc.K = kw.K
       AND (ks.K = kq.K
-           OR (@FallbackSub0 = 1 AND ks.K = '0')
+           OR (@FallbackSub0 = 1 AND ks.K = ~0~)
            OR @FallbackCode = 1)
 ) r
 ORDER BY r.MatchRank,
-         CASE WHEN LTRIM(RTRIM(ISNULL(r.Description, N''))) = N'' THEN 1 ELSE 0 END,
-         r.TransactionSubCode;
+         CASE WHEN LTRIM(RTRIM(ISNULL(r.Description, N~~))) = N~~ THEN 1 ELSE 0 END,
+         r.TransactionSubCode;';
+SET @fn = REPLACE(@fn, N'~', N'''');
+EXEC (@fn);
 GO
