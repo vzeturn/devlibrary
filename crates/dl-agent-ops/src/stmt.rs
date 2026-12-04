@@ -36,6 +36,8 @@ pub enum StmtParamType {
     Int,
     /// `bigint`.
     BigInt,
+    /// `float` (RT-2055 R4): the 8-byte float a module binds for an amount or a number it keeps as one.
+    Float,
     /// `decimal`, bound as exact text.
     Decimal,
     /// `varchar`.
@@ -66,6 +68,7 @@ impl StmtParamType {
             StmtParamType::SmallInt => "smallint",
             StmtParamType::Int => "int",
             StmtParamType::BigInt => "bigint",
+            StmtParamType::Float => "float",
             StmtParamType::Decimal => "decimal",
             StmtParamType::VarChar => "varchar",
             StmtParamType::NVarChar => "nvarchar",
@@ -86,6 +89,7 @@ impl StmtParamType {
             StmtParamType::SmallInt,
             StmtParamType::Int,
             StmtParamType::BigInt,
+            StmtParamType::Float,
             StmtParamType::Decimal,
             StmtParamType::VarChar,
             StmtParamType::NVarChar,
@@ -583,6 +587,7 @@ fn value_fits(typ: StmtParamType, v: &ParamValue) -> bool {
             | (T::SmallInt, ParamValue::I16(_))
             | (T::Int, ParamValue::I32(_))
             | (T::BigInt, ParamValue::I64(_))
+            | (T::Float, ParamValue::F64(_))
             | (T::Decimal, ParamValue::Decimal(_))
             | (T::VarChar, ParamValue::VarChar(_))
             | (T::NVarChar | T::Xml, ParamValue::String(_))

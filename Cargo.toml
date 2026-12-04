@@ -51,6 +51,7 @@ dl-agent-pms = { path = "crates/dl-agent-pms" }
 dl-agent-pms-device = { path = "crates/dl-agent-pms-device" }
 dl-agent-backup = { path = "crates/dl-agent-backup" }
 dl-agent-schema = { path = "crates/dl-agent-schema" }
+dl-agent-hotellink = { path = "crates/dl-agent-hotellink" }
 dl-agent-arrival = { path = "crates/dl-agent-arrival" }
 dl-agent-pda-sync = { path = "crates/dl-agent-pda-sync" }
 dl-agent-rt = { path = "crates/dl-agent-rt" }

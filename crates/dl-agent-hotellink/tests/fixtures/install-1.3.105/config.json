@@ -1,0 +1,17 @@
+{
+  "hubUrl": "https://hub.example-hl.test/",
+  "hubUrlFallbacks": ["https://hub2.example-hl.test"],
+  "hotelId": "h1",
+  "token": "tok-1.3.105-fixture",
+  "instanceId": "inst-0001",
+  "sql": {
+    "server": ".",
+    "database": "SMILE_FO",
+    "trustedConnection": false,
+    "user": "hlagent",
+    "password": "pw-1.3.105-fixture"
+  },
+  "ui": {"listen": "127.0.0.1:8088"},
+  "update": {"channel": "stable"},
+  "configToken": "cfg-fixture"
+}
