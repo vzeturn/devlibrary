@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "34b60c69fdc7ccfb24507ba610dc5c1b6f47c72ec5b6fe56d700f8808530e581",
+    "allowlist_hash": "da11ae283adaab8c89ea035fd10fcb00df4b6cba5fb8044bd5e2eac2edb24387",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -433,7 +433,23 @@
       "SMILE_Pur_MstLastPrice",
       "SMILE_Pur_MstMinMax",
       "SMILE_Pur_MstOnHand",
-      "SMILE_Pur_VndMlSyncCount"
+      "SMILE_Pur_VndMlSyncCount",
+      "SMILE_Bo_GlGetAdjustLog",
+      "SMILE_Bo_GlCreateAllocDraft",
+      "SMILE_Bo_GlGetAllocPreview",
+      "SMILE_Bo_GlGetAllocRules",
+      "SMILE_Bo_GlUpsertAllocRule",
+      "SMILE_Bo_GlGetMonthEndSteps",
+      "SMILE_Bo_GlUpsertMonthEndStep",
+      "SMILE_Bo_GlTt99GetBalances",
+      "SMILE_Bo_GlTt99GetConfig",
+      "SMILE_Bo_GlTt99SaveConfig",
+      "SMILE_Bo_GlTt99GetRuns",
+      "SMILE_Bo_GlTt99Post",
+      "SMILE_Bo_GlTt99Reverse",
+      "SMILE_Bo_GlTt99PeriodCheck",
+      "SMILE_Bo_GlTt99PeriodSet",
+      "SMILE_Bo_GlTt99BudgetActual"
     ],
     "tables": [
       {
@@ -4258,7 +4274,23 @@
         "pos.check.get.outboxSource",
         "pos.outlet.list",
         "pos.shift.list.payments",
-        "pos.payment.list.modes"
+        "pos.payment.list.modes",
+        "bo.gl.list.adjustLog",
+        "bo.gl.create.alloc",
+        "bo.gl.get.allocPreview",
+        "bo.gl.list.allocRules",
+        "bo.gl.save.allocRule",
+        "bo.gl.list.monthEnd",
+        "bo.gl.save.monthEnd",
+        "bo.gl.get.adjustBalances",
+        "bo.gl.get.adjustConfig",
+        "bo.gl.save.adjustConfig",
+        "bo.gl.list.adjustRuns",
+        "bo.gl.create.adjust",
+        "bo.gl.create.adjustReversal",
+        "bo.gl.get.periodCheck",
+        "bo.gl.save.period",
+        "bo.gl.get.budgetActual"
       ]
     },
     "azolo-einvoice": {
@@ -7293,6 +7325,86 @@
     {
       "from": "fo.lookup.userDefine8",
       "to": "fo.profile.list.userDefine8",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.adjustLog",
+      "to": "bo.gl.list.adjustLog",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.allocCreate",
+      "to": "bo.gl.create.alloc",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.allocPreview",
+      "to": "bo.gl.get.allocPreview",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.allocRules",
+      "to": "bo.gl.list.allocRules",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.allocRuleSave",
+      "to": "bo.gl.save.allocRule",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.monthEnd",
+      "to": "bo.gl.list.monthEnd",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.monthEndSave",
+      "to": "bo.gl.save.monthEnd",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.adjustBalances",
+      "to": "bo.gl.get.adjustBalances",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.adjustConfig",
+      "to": "bo.gl.get.adjustConfig",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.adjustConfigSave",
+      "to": "bo.gl.save.adjustConfig",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.adjustRuns",
+      "to": "bo.gl.list.adjustRuns",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.adjustPost",
+      "to": "bo.gl.create.adjust",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.adjustReverse",
+      "to": "bo.gl.create.adjustReversal",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.periodCheck",
+      "to": "bo.gl.get.periodCheck",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.periodSet",
+      "to": "bo.gl.save.period",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.budgetActual",
+      "to": "bo.gl.get.budgetActual",
       "until": "2027-02-28"
     }
   ],
@@ -41924,6 +42036,812 @@
             "order_by": [],
             "max_rows": 10000
           }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.list.adjustLog",
+      "manifest_name": "bo.gl.adjustLog",
+      "manifest_index": 613,
+      "family": "bo",
+      "area": "gl",
+      "verb": "list",
+      "sub": "adjustLog",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlGetAdjustLog",
+          "params": [
+            {
+              "name": "Kind",
+              "type": "varchar",
+              "arg": "kind",
+              "size": 12,
+              "nullable": true
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period",
+              "nullable": true
+            },
+            {
+              "name": "RuleID",
+              "type": "int",
+              "arg": "ruleId",
+              "nullable": true
+            },
+            {
+              "name": "LogID",
+              "type": "bigint",
+              "arg": "logId",
+              "nullable": true
+            },
+            {
+              "name": "Top",
+              "type": "int",
+              "arg": "top"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.create.alloc",
+      "manifest_name": "bo.gl.allocCreate",
+      "manifest_index": 614,
+      "family": "bo",
+      "area": "gl",
+      "verb": "create",
+      "sub": "alloc",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlCreateAllocDraft",
+          "params": [
+            {
+              "name": "RuleID",
+              "type": "int",
+              "arg": "ruleId"
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            },
+            {
+              "name": "ExpectedRuleRowVer",
+              "type": "varchar",
+              "arg": "expectedRuleRowVer",
+              "size": 16
+            },
+            {
+              "name": "ExpectedBalance",
+              "type": "varchar",
+              "arg": "expectedBalance",
+              "size": 40
+            },
+            {
+              "name": "VoucherDate",
+              "type": "date",
+              "arg": "voucherDate"
+            },
+            {
+              "name": "Description",
+              "type": "nvarchar",
+              "arg": "description",
+              "size": 400
+            },
+            {
+              "name": "LinesJson",
+              "type": "nvarchar",
+              "arg": "linesJson",
+              "size": "max"
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.get.allocPreview",
+      "manifest_name": "bo.gl.allocPreview",
+      "manifest_index": 615,
+      "family": "bo",
+      "area": "gl",
+      "verb": "get",
+      "sub": "allocPreview",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlGetAllocPreview",
+          "params": [
+            {
+              "name": "RuleID",
+              "type": "int",
+              "arg": "ruleId"
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.list.allocRules",
+      "manifest_name": "bo.gl.allocRules",
+      "manifest_index": 616,
+      "family": "bo",
+      "area": "gl",
+      "verb": "list",
+      "sub": "allocRules",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlGetAllocRules",
+          "params": [
+            {
+              "name": "RuleID",
+              "type": "int",
+              "arg": "ruleId",
+              "nullable": true
+            },
+            {
+              "name": "IncludeInactive",
+              "type": "bit",
+              "arg": "includeInactive"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.save.allocRule",
+      "manifest_name": "bo.gl.allocRuleSave",
+      "manifest_index": 617,
+      "family": "bo",
+      "area": "gl",
+      "verb": "save",
+      "sub": "allocRule",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlUpsertAllocRule",
+          "params": [
+            {
+              "name": "RuleID",
+              "type": "int",
+              "arg": "ruleId",
+              "nullable": true
+            },
+            {
+              "name": "ExpectedRowVer",
+              "type": "varchar",
+              "arg": "expectedRowVer",
+              "size": 16,
+              "nullable": true
+            },
+            {
+              "name": "Name",
+              "type": "nvarchar",
+              "arg": "name",
+              "size": 100
+            },
+            {
+              "name": "SourceAccNo",
+              "type": "varchar",
+              "arg": "sourceAccNo",
+              "size": 20
+            },
+            {
+              "name": "SourceDept",
+              "type": "varchar",
+              "arg": "sourceDept",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "JType",
+              "type": "varchar",
+              "arg": "jType",
+              "size": 10
+            },
+            {
+              "name": "Description",
+              "type": "nvarchar",
+              "arg": "description",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "IsActive",
+              "type": "bit",
+              "arg": "isActive"
+            },
+            {
+              "name": "TargetsJson",
+              "type": "nvarchar",
+              "arg": "targetsJson",
+              "size": "max"
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.list.monthEnd",
+      "manifest_name": "bo.gl.monthEnd",
+      "manifest_index": 618,
+      "family": "bo",
+      "area": "gl",
+      "verb": "list",
+      "sub": "monthEnd",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlGetMonthEndSteps",
+          "params": [
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.save.monthEnd",
+      "manifest_name": "bo.gl.monthEndSave",
+      "manifest_index": 619,
+      "family": "bo",
+      "area": "gl",
+      "verb": "save",
+      "sub": "monthEnd",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlUpsertMonthEndStep",
+          "params": [
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            },
+            {
+              "name": "StepNo",
+              "type": "int",
+              "arg": "stepNo"
+            },
+            {
+              "name": "Status",
+              "type": "varchar",
+              "arg": "status",
+              "size": 10
+            },
+            {
+              "name": "Note",
+              "type": "nvarchar",
+              "arg": "note",
+              "size": 400,
+              "nullable": true
+            },
+            {
+              "name": "ExpectedRowVer",
+              "type": "varchar",
+              "arg": "expectedRowVer",
+              "size": 16,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.get.adjustBalances",
+      "manifest_name": "bo.gl.adjustBalances",
+      "manifest_index": 620,
+      "family": "bo",
+      "area": "gl",
+      "verb": "get",
+      "sub": "adjustBalances",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlTt99GetBalances",
+          "params": [
+            {
+              "name": "Kind",
+              "type": "varchar",
+              "arg": "kind",
+              "size": 10
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            },
+            {
+              "name": "Batch",
+              "type": "varchar",
+              "arg": "batch",
+              "size": 20,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.get.adjustConfig",
+      "manifest_name": "bo.gl.adjustConfig",
+      "manifest_index": 621,
+      "family": "bo",
+      "area": "gl",
+      "verb": "get",
+      "sub": "adjustConfig",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlTt99GetConfig",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.save.adjustConfig",
+      "manifest_name": "bo.gl.adjustConfigSave",
+      "manifest_index": 622,
+      "family": "bo",
+      "area": "gl",
+      "verb": "save",
+      "sub": "adjustConfig",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlTt99SaveConfig",
+          "params": [
+            {
+              "name": "Section",
+              "type": "varchar",
+              "arg": "section",
+              "size": 10
+            },
+            {
+              "name": "Code",
+              "type": "varchar",
+              "arg": "code",
+              "size": 60
+            },
+            {
+              "name": "Value1",
+              "type": "nvarchar",
+              "arg": "value1",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "Value2",
+              "type": "nvarchar",
+              "arg": "value2",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.list.adjustRuns",
+      "manifest_name": "bo.gl.adjustRuns",
+      "manifest_index": 623,
+      "family": "bo",
+      "area": "gl",
+      "verb": "list",
+      "sub": "adjustRuns",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlTt99GetRuns",
+          "params": [
+            {
+              "name": "Kind",
+              "type": "varchar",
+              "arg": "kind",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period",
+              "nullable": true
+            },
+            {
+              "name": "RunID",
+              "type": "bigint",
+              "arg": "runId",
+              "nullable": true
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "Top",
+              "type": "int",
+              "arg": "top"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.create.adjust",
+      "manifest_name": "bo.gl.adjustPost",
+      "manifest_index": 624,
+      "family": "bo",
+      "area": "gl",
+      "verb": "create",
+      "sub": "adjust",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlTt99Post",
+          "params": [
+            {
+              "name": "Kind",
+              "type": "varchar",
+              "arg": "kind",
+              "size": 10
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            },
+            {
+              "name": "Batch",
+              "type": "varchar",
+              "arg": "batch",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64
+            },
+            {
+              "name": "JType",
+              "type": "varchar",
+              "arg": "jType",
+              "size": 10
+            },
+            {
+              "name": "VoucherDate",
+              "type": "date",
+              "arg": "voucherDate"
+            },
+            {
+              "name": "Description",
+              "type": "nvarchar",
+              "arg": "description",
+              "size": 250
+            },
+            {
+              "name": "LinesJson",
+              "type": "nvarchar",
+              "arg": "linesJson",
+              "size": "max"
+            },
+            {
+              "name": "ExpectedAmount",
+              "type": "varchar",
+              "arg": "expectedAmount",
+              "size": 40
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.create.adjustReversal",
+      "manifest_name": "bo.gl.adjustReverse",
+      "manifest_index": 625,
+      "family": "bo",
+      "area": "gl",
+      "verb": "create",
+      "sub": "adjustReversal",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlTt99Reverse",
+          "params": [
+            {
+              "name": "RunID",
+              "type": "bigint",
+              "arg": "runId"
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64
+            },
+            {
+              "name": "VoucherDate",
+              "type": "date",
+              "arg": "voucherDate"
+            },
+            {
+              "name": "Description",
+              "type": "nvarchar",
+              "arg": "description",
+              "size": 250
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.get.periodCheck",
+      "manifest_name": "bo.gl.periodCheck",
+      "manifest_index": 626,
+      "family": "bo",
+      "area": "gl",
+      "verb": "get",
+      "sub": "periodCheck",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlTt99PeriodCheck",
+          "params": [
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.save.period",
+      "manifest_name": "bo.gl.periodSet",
+      "manifest_index": 627,
+      "family": "bo",
+      "area": "gl",
+      "verb": "save",
+      "sub": "period",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlTt99PeriodSet",
+          "params": [
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            },
+            {
+              "name": "Closed",
+              "type": "bit",
+              "arg": "closed"
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.get.budgetActual",
+      "manifest_name": "bo.gl.budgetActual",
+      "manifest_index": 628,
+      "family": "bo",
+      "area": "gl",
+      "verb": "get",
+      "sub": "budgetActual",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlTt99BudgetActual",
+          "params": [
+            {
+              "name": "Year",
+              "type": "int",
+              "arg": "year"
+            },
+            {
+              "name": "FromMonth",
+              "type": "int",
+              "arg": "fromMonth"
+            },
+            {
+              "name": "ToMonth",
+              "type": "int",
+              "arg": "toMonth"
+            },
+            {
+              "name": "AccNo",
+              "type": "varchar",
+              "arg": "accNo",
+              "size": 20,
+              "nullable": true
+            }
+          ]
         }
       ]
     }
