@@ -3299,11 +3299,19 @@ CREATE PROCEDURE dbo.srCI_SetFolioVipLevel
 AS
 BEGIN
     SET NOCOUNT ON;
-    UPDATE dbo.AdditionalName
-    SET VIPLevel = CASE WHEN @vipLevel = 0 THEN NULL ELSE @vipLevel END,
-        LastChangeClerkID = @clerkId,
-        LastChangeTime = GETDATE()
-    WHERE FolioNum = @folioNum;
+    -- Older SMILE_FO schemas have no AdditionalName.LastChangeClerkID / LastChangeTime: a
+    -- static reference fails with 207 when the batch is created, so the audit columns go in
+    -- through dynamic SQL, and only when both exist.
+    DECLARE @audit NVARCHAR(200) = N'';
+    IF COL_LENGTH('dbo.AdditionalName', 'LastChangeClerkID') IS NOT NULL
+       AND COL_LENGTH('dbo.AdditionalName', 'LastChangeTime') IS NOT NULL
+        SET @audit = N', LastChangeClerkID = @clerkId, LastChangeTime = GETDATE()';
+    DECLARE @sql NVARCHAR(MAX) = N'UPDATE dbo.AdditionalName
+        SET VIPLevel = CASE WHEN @vipLevel = 0 THEN NULL ELSE @vipLevel END' + @audit + N'
+        WHERE FolioNum = @folioNum;';
+    EXEC sp_executesql @sql,
+         N'@folioNum BIGINT, @vipLevel INT, @clerkId NVARCHAR(50)',
+         @folioNum = @folioNum, @vipLevel = @vipLevel, @clerkId = @clerkId;
 END
 -- @@mmarrival:batch pms
 IF OBJECT_ID('dbo.srCI_GetGuestNamesByFolios', 'P') IS NOT NULL DROP PROCEDURE dbo.srCI_GetGuestNamesByFolios
