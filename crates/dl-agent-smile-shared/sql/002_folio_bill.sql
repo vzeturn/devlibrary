@@ -140,6 +140,10 @@ BEGIN
     RETURN;
 END';
 
+-- RT-2058: with no POS database {POSFILL} is empty and an empty BEGIN ... END is error 102 ("near END"), which
+-- left Wyndham (no readable SMILE_POS) without the bill function. A no-op statement keeps the block valid.
+DECLARE @noop nvarchar(max) = N'
+        SET @fn = @fn;';
 DECLARE @mbSql nvarchar(max) = CASE WHEN @hasMb = 1 THEN N'
     INSERT INTO @mb
     SELECT CAST(i.TrnID AS numeric(18,0)), i.nSeq, i.ICode, i.IName, i.Qty, i.Price, ISNULL(i.Amount, 0), i.RefNumber, i.PostedTime
@@ -155,10 +159,10 @@ DECLARE @posSql nvarchar(max) = CASE WHEN @pos IS NOT NULL THEN N'
                ISNULL(t.BaseTTL, 0)
         FROM ' + QUOTENAME(@pos) + N'.dbo.Trn t WITH (NOLOCK)
         WHERE t.CheckNo IN (SELECT Chk FROM @ftc) AND t.TrnCode < 200 AND LTRIM(RTRIM(ISNULL(t.ItemCode, ~~))) <> ~~;'
-  ELSE N'' END;
+  ELSE @noop END;
 
 DECLARE @full nvarchar(max) = REPLACE(REPLACE(REPLACE(@tpl, N'{MBFILL}', @mbSql), N'{POSFILL}', @posSql), N'~', N'''');
-DECLARE @noPos nvarchar(max) = REPLACE(REPLACE(REPLACE(@tpl, N'{MBFILL}', @mbSql), N'{POSFILL}', N''), N'~', N'''');
+DECLARE @noPos nvarchar(max) = REPLACE(REPLACE(REPLACE(@tpl, N'{MBFILL}', @mbSql), N'{POSFILL}', @noop), N'~', N'''');
 BEGIN TRY
     EXEC (@full);
 END TRY

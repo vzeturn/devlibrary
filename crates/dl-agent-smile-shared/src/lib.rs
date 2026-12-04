@@ -7,7 +7,7 @@
 use dl_tds::Client;
 
 /// Bump when any script changes so agents can tell an installed layer is stale.
-pub const LAYER_VERSION: u32 = 2;
+pub const LAYER_VERSION: u32 = 3;
 
 /// Embedded scripts in deploy order.
 pub const SCRIPTS: &[(&str, &str)] = &[
@@ -73,6 +73,14 @@ mod tests {
     fn split_drops_go_and_blank_batches() {
         let b = split_batches("A\nGO\n  \ngo\nB\n");
         assert_eq!(b, vec!["A\n".to_owned(), "B\n".to_owned()]);
+    }
+
+    #[test]
+    fn folio_bill_script_keeps_the_no_pos_block_non_empty() {
+        // RT-2058: an empty BEGIN ... END (no POS database) is SQL error 102 near END.
+        let body = SCRIPTS[1].1;
+        assert!(body.contains("@noop"));
+        assert!(!body.contains("N'{POSFILL}', N''"));
     }
 
     #[test]
