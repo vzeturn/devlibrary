@@ -20,7 +20,7 @@ fn the_meal_grants_run_after_the_ar_grants_and_before_the_full_grant() {
     let ids: Vec<&str> = STEPS.iter().map(|s| s.id).collect();
     let at = ids.iter().position(|i| *i == "meal_grants").unwrap();
     assert_eq!(ids[at - 1], "ar_post_grants");
-    assert_eq!(ids[at + 1], "full_rw_grants");
+    assert_eq!(ids[at + 1], "narrow_full_rw");
     let step = STEPS[at];
     assert_eq!(
         (step.kind, step.object_name, step.resource_name),

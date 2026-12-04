@@ -51,7 +51,7 @@ fn the_post_log_and_its_grants_run_after_the_po_number_grants_and_before_the_ful
         .position(|s| s.id == "po_number_grants")
         .expect("the po_number_grants step");
     assert!(before < at);
-    assert_eq!(STEPS[STEPS.len() - 1].id, "full_rw_grants");
+    assert_eq!(STEPS[STEPS.len() - 1].id, "narrow_full_rw");
     assert_eq!(StepKind::FoPostGrants.name(), "FoPostGrants");
 }
 

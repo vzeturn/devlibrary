@@ -40,7 +40,7 @@ fn every_step_has_its_embedded_script_in_order() {
             "ar_post_log",
             "ar_post_grants",
             "meal_grants",
-            "full_rw_grants"
+            "narrow_full_rw"
         ]
     );
     for s in &STEPS {

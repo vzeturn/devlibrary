@@ -95,7 +95,7 @@ fn money_card_script_runs_after_the_po_number_grants_and_before_full_read_write(
     assert_eq!(STEPS[at - 1].id, "po_number_grants");
     // The picture, Front Office post and A/R post grants (230..255) follow it.
     assert_eq!(STEPS[at + 1].id, "fo_picture_grants");
-    assert_eq!(STEPS[STEPS.len() - 1].id, "full_rw_grants");
+    assert_eq!(STEPS[STEPS.len() - 1].id, "narrow_full_rw");
 }
 
 #[test]

@@ -101,9 +101,10 @@ pub enum StepKind {
     /// `dbo.POSMealCheck` of `fo.meal_package`, `fo.meal_groups` and `pos.meal_check_post`
     /// (RT-1751, ADR 0233 / 0235, script 260; unverified on a real store).
     MealGrants,
-    /// Full read/write of `pda_sync` on the POS database, `SMILE_FO` and `SMILE_BO`
-    /// (owner decision RT-1425, temporary; script 210).
-    FullRwGrants,
+    /// Back to the narrow grants (RT-1429, script 270): `pda_sync` leaves `db_datawriter` and loses
+    /// the database-wide EXECUTE on the POS database, `SMILE_FO` and `SMILE_BO`, and leaves
+    /// `db_datareader` on the last two (the wide grant of RT-1425, script 210, is gone).
+    NarrowFullRw,
     /// The money card table and column grants of `moneycard.issue` / `moneycard.topup` /
     /// `moneycard.balance` (ADR 0208, script 220).
     MoneyCardGrants,
@@ -140,7 +141,7 @@ impl StepKind {
             StepKind::ArPostGrants => "ArPostGrants",
             StepKind::FoPictureGrants => "FoPictureGrants",
             StepKind::MealGrants => "MealGrants",
-            StepKind::FullRwGrants => "FullRwGrants",
+            StepKind::NarrowFullRw => "NarrowFullRw",
             StepKind::MoneyCardGrants => "MoneyCardGrants",
         }
     }

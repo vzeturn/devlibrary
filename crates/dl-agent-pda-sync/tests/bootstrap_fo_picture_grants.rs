@@ -35,7 +35,7 @@ fn the_picture_script_runs_before_the_temporary_full_grant() {
     assert!(!step.server_level);
     let ids: Vec<&str> = STEPS.iter().map(|s| s.id).collect();
     assert!(ids.iter().position(|i| *i == "po_number_grants").unwrap() < at);
-    assert_eq!(ids[ids.len() - 1], "full_rw_grants");
+    assert_eq!(ids[ids.len() - 1], "narrow_full_rw");
     assert!(at < ids.len() - 1);
     assert_eq!(StepKind::FoPictureGrants.name(), "FoPictureGrants");
 }
