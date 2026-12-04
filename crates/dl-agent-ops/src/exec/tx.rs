@@ -194,7 +194,12 @@ impl Tx<'_, '_> {
     ///
     /// # Errors
     /// As [`Tx::stmt`].
-    pub fn stmt_variant(&mut self, id: &str, variant: &str, args: &Map) -> Result<StmtOut, TxError> {
+    pub fn stmt_variant(
+        &mut self,
+        id: &str,
+        variant: &str,
+        args: &Map,
+    ) -> Result<StmtOut, TxError> {
         self.run(id, Some(variant), args)
     }
 
@@ -211,17 +216,27 @@ impl Tx<'_, '_> {
 
     fn run(&mut self, id: &str, variant: Option<&str>, args: &Map) -> Result<StmtOut, TxError> {
         if !self.spec.allowed.contains(&id) {
-            return Err(TxError::NotAllowed(format!("{id} is not part of {}", self.spec.name)));
+            return Err(TxError::NotAllowed(format!(
+                "{id} is not part of {}",
+                self.spec.name
+            )));
         }
         let st = match variant {
             Some(v) => self.reg.variant(id, v),
             None => self.reg.get(id),
         }
-        .ok_or_else(|| TxError::UnknownStmt(variant.map_or(id.to_owned(), |v| format!("{id}#{v}"))))?;
+        .ok_or_else(|| {
+            TxError::UnknownStmt(variant.map_or(id.to_owned(), |v| format!("{id}#{v}")))
+        })?;
         if st.family != self.spec.family {
-            return Err(TxError::NotAllowed(format!("{id} belongs to {}", st.family)));
+            return Err(TxError::NotAllowed(format!(
+                "{id} belongs to {}",
+                st.family
+            )));
         }
-        let text = st.render(&self.names).map_err(|e| TxError::BadArgs(e.message))?;
+        let text = st
+            .render(&self.names)
+            .map_err(|e| TxError::BadArgs(e.message))?;
         let params = bind_stmt(st, args)?;
         let r = self.conn.query(self.ctx, &text, &params)?;
         self.trace.push(st.key());
@@ -274,7 +289,10 @@ impl Tx<'_, '_> {
         let out = self.raw(&log.lookup_sql(), &p[..1])?;
         let row = out.sets.first().and_then(|s| s.first());
         let hash = row.and_then(|r| r.get("RequestHash")).and_then(json_str);
-        let result = row.and_then(|r| r.get("Result")).and_then(json_str).map(str::to_owned);
+        let result = row
+            .and_then(|r| r.get("Result"))
+            .and_then(json_str)
+            .map(str::to_owned);
         Ok(TxnLog::decide(claimed, hash, result, key.request_hash))
     }
 }
@@ -299,7 +317,10 @@ pub(crate) fn bind_stmt(st: &Stmt, args: &Map) -> Result<Vec<Param>, TxError> {
         .collect();
     extra.sort();
     if let Some(k) = extra.first() {
-        return Err(TxError::BadArgs(format!("{k}: not an argument of {}", st.id)));
+        return Err(TxError::BadArgs(format!(
+            "{k}: not an argument of {}",
+            st.id
+        )));
     }
     Ok(out)
 }
@@ -311,7 +332,9 @@ fn as_op_param(p: &StmtParam) -> ops::Param {
         arg: p.name.clone(),
         value: None,
         nullable: p.nullable,
-        size: p.size.map(|n| J::Number(dl_json::Number::from(i64::from(n)))),
+        size: p
+            .size
+            .map(|n| J::Number(dl_json::Number::from(i64::from(n)))),
         output: false,
     }
 }
@@ -347,7 +370,10 @@ impl SqlExecutor {
             .ok_or_else(|| TxError::NoConnection(spec.family.to_owned()))?;
         let ctx = ctx.with_timeout(spec.timeout);
         let mut conn = pool.get(&ctx)?;
-        let mut begin = format!("BEGIN TRANSACTION; SET LOCK_TIMEOUT {}", spec.lock_timeout_ms);
+        let mut begin = format!(
+            "BEGIN TRANSACTION; SET LOCK_TIMEOUT {}",
+            spec.lock_timeout_ms
+        );
         if let Some(p) = spec.deadlock_priority {
             begin.push_str(&format!("; SET DEADLOCK_PRIORITY {p}"));
         }
@@ -418,9 +444,16 @@ fn run_scope<T>(
     Ok((TxOutcome::Done(v), store))
 }
 
-fn check_spec(reg: &StmtRegistry, spec: &TxSpec<'_>, key: Option<&TxnKey<'_>>) -> Result<(), TxError> {
+fn check_spec(
+    reg: &StmtRegistry,
+    spec: &TxSpec<'_>,
+    key: Option<&TxnKey<'_>>,
+) -> Result<(), TxError> {
     if !ops::TARGET_DBS.contains(&spec.family) {
-        return Err(TxError::Spec(format!("family {} is not a SMILE database", spec.family)));
+        return Err(TxError::Spec(format!(
+            "family {} is not a SMILE database",
+            spec.family
+        )));
     }
     if spec.allowed.is_empty() {
         return Err(TxError::Spec(format!("{} allows no statement", spec.name)));
@@ -428,7 +461,10 @@ fn check_spec(reg: &StmtRegistry, spec: &TxSpec<'_>, key: Option<&TxnKey<'_>>) -
     if spec.lock_timeout_ms == 0 || spec.lock_timeout_ms > 600_000 {
         return Err(TxError::Spec("lock_timeout_ms must be 1..=600000".into()));
     }
-    if spec.deadlock_priority.is_some_and(|p| !(-10..=10).contains(&p)) {
+    if spec
+        .deadlock_priority
+        .is_some_and(|p| !(-10..=10).contains(&p))
+    {
         return Err(TxError::Spec("deadlock_priority must be -10..=10".into()));
     }
     match (spec.txn_log, key) {
@@ -444,7 +480,10 @@ fn check_spec(reg: &StmtRegistry, spec: &TxSpec<'_>, key: Option<&TxnKey<'_>>) -
         for s in reg.iter().filter(|s| s.id == *id) {
             found = true;
             if s.family != spec.family {
-                return Err(TxError::Spec(format!("{id} belongs to {}, not {}", s.family, spec.family)));
+                return Err(TxError::Spec(format!(
+                    "{id} belongs to {}, not {}",
+                    s.family, spec.family
+                )));
             }
         }
         if !found {

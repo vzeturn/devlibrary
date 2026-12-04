@@ -53,7 +53,10 @@ fn validation_refuses_bad_ops() {
     assert!(ProvisionOp::new("x", "SMILE_FO", "bad name", s()).is_err());
     assert!(ProvisionOp::new("x", "SMILE_FO", "", s()).is_err());
     assert!(ProvisionOp::new("x", "SMILE_FO", "m", vec![ProvisionScript::new("a", " ")]).is_err());
-    let dup = vec![ProvisionScript::new("a", "SELECT 1"), ProvisionScript::new("a", "SELECT 2")];
+    let dup = vec![
+        ProvisionScript::new("a", "SELECT 1"),
+        ProvisionScript::new("a", "SELECT 2"),
+    ];
     assert!(ProvisionOp::new("x", "SMILE_FO", "m", dup).is_err());
 }
 
@@ -116,7 +119,9 @@ fn a_stale_marker_runs_every_script_then_writes_the_marker_in_one_transaction() 
 
 #[test]
 fn no_privileged_pool_is_a_clear_error() {
-    let ex = ProvisionExecutor { pools: Pools::new() };
+    let ex = ProvisionExecutor {
+        pools: Pools::new(),
+    };
     let e = ex.apply(&Ctx::background(), &op()).unwrap_err();
     assert!(matches!(e, ApplyError::NoConnection(_)), "{e}");
 }

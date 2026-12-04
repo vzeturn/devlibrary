@@ -178,7 +178,11 @@ impl ProvisionExecutor {
     ///
     /// # Errors
     /// No connection, or the database refused the read.
-    pub fn installed_marker(&self, ctx: &Ctx, op: &ProvisionOp) -> Result<Option<String>, ApplyError> {
+    pub fn installed_marker(
+        &self,
+        ctx: &Ctx,
+        op: &ProvisionOp,
+    ) -> Result<Option<String>, ApplyError> {
         let pool = self.pool(op)?;
         let mut conn = pool.get(ctx)?;
         let p = [dl_tds::Param::new("name", op.marker_property.as_str())];

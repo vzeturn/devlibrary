@@ -143,7 +143,7 @@ impl TxnLog {
             .result_col
             .as_deref()
             .and_then(|c| quoted_col(c).ok())
-            .map_or("CAST(NULL AS nvarchar(max))".to_owned(), |c| c);
+            .unwrap_or_else(|| "CAST(NULL AS nvarchar(max))".to_owned());
         format!("SELECT {h} AS RequestHash, {r} AS Result FROM {t} WHERE {k} = @key;")
     }
 
@@ -159,7 +159,12 @@ impl TxnLog {
     }
 
     /// Decides what the claim and lookup answers mean.
-    pub fn decide(claimed: i64, stored_hash: Option<&str>, stored_result: Option<String>, request_hash: &str) -> Claim {
+    pub fn decide(
+        claimed: i64,
+        stored_hash: Option<&str>,
+        stored_result: Option<String>,
+        request_hash: &str,
+    ) -> Claim {
         if claimed > 0 {
             return Claim::Fresh;
         }
@@ -182,7 +187,12 @@ mod tests {
             assert!(TxnLog::new(bad, "k", "h").is_err(), "{bad}");
             assert!(TxnLog::new("t", bad, "h").is_err(), "{bad}");
         }
-        assert!(TxnLog::new("t", "k", "h").unwrap().with_result("a b").is_err());
+        assert!(
+            TxnLog::new("t", "k", "h")
+                .unwrap()
+                .with_result("a b")
+                .is_err()
+        );
     }
 
     #[test]
@@ -205,7 +215,11 @@ mod tests {
         );
         let plain = TxnLog::new("T", "K", "H").unwrap();
         assert!(plain.store_sql().is_none());
-        assert!(plain.lookup_sql().contains("CAST(NULL AS nvarchar(max)) AS Result"));
+        assert!(
+            plain
+                .lookup_sql()
+                .contains("CAST(NULL AS nvarchar(max)) AS Result")
+        );
     }
 
     #[test]

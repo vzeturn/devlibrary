@@ -24,7 +24,9 @@ pub mod module;
 pub mod tools;
 
 // The ops engine lives in dl-agent-ops (RT-2055 R1); every old path keeps resolving here.
-pub use dl_agent_ops::{attrs, ctx, db, exec, journal, json, log, minire, ops, pat, sha256_hex, telemetry, wire};
+pub use dl_agent_ops::{
+    attrs, ctx, db, exec, journal, json, log, minire, ops, pat, sha256_hex, telemetry, wire,
+};
 
 pub use module::selftest::pms_site_selftest;
 pub use module::{PmsSiteModule, pms_site_module};

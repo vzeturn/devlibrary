@@ -103,7 +103,7 @@ ORDER BY LTRIM(RTRIM(CONVERT(varchar(20), TransactionSubCode))), TaxCode, Servic
 }
 
 /// `RoomTaxSql`.
-fn room_tax_sql(has_s_tax: bool) -> String {
+pub(crate) fn room_tax_sql(has_s_tax: bool) -> String {
     format!(
         "SELECT DISTINCT TOP (2) {TAX_COLUMNS}
        {}

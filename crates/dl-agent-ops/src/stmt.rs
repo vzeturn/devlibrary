@@ -274,9 +274,9 @@ impl Stmt {
     pub fn render(&self, names: &BTreeMap<String, String>) -> Result<String, StmtError> {
         let mut text = self.text.clone();
         for ph in &self.dynamic_dbs {
-            let name = names
-                .get(ph)
-                .ok_or_else(|| StmtError::new(&self.id, format!("no database name for {{{ph}}}")))?;
+            let name = names.get(ph).ok_or_else(|| {
+                StmtError::new(&self.id, format!("no database name for {{{ph}}}"))
+            })?;
             if !valid_db_name(name) {
                 return Err(StmtError::new(
                     &self.id,
@@ -301,7 +301,10 @@ impl Stmt {
             return bad("variant must match [A-Za-z0-9._-]{1,100}".into());
         }
         if !TARGET_DBS.contains(&self.family.as_str()) {
-            return bad(format!("family {} is not one of {TARGET_DBS:?}", self.family));
+            return bad(format!(
+                "family {} is not one of {TARGET_DBS:?}",
+                self.family
+            ));
         }
         if let Some(f) = self
             .cross_db

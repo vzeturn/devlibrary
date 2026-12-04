@@ -1,8 +1,12 @@
 use super::*;
 
 fn ok() -> Stmt {
-    Stmt::new("mbr.room.list", "SMILE_FO", "SELECT RoomNo FROM Room WHERE RoomType = @rt")
-        .param(StmtParam::new("rt", StmtParamType::VarChar).size(10))
+    Stmt::new(
+        "mbr.room.list",
+        "SMILE_FO",
+        "SELECT RoomNo FROM Room WHERE RoomType = @rt",
+    )
+    .param(StmtParam::new("rt", StmtParamType::VarChar).size(10))
 }
 
 #[test]
@@ -57,25 +61,47 @@ fn rules_refuse_what_must_never_run() {
     }
     assert!(r.is_empty());
     // xp_ inside another word is not an extended procedure.
-    r.add(Stmt::new("y", "SMILE_FO", "SELECT Maxp_x FROM T")).unwrap();
+    r.add(Stmt::new("y", "SMILE_FO", "SELECT Maxp_x FROM T"))
+        .unwrap();
 }
 
 #[test]
 fn sp_executesql_is_allowed_only_in_a_flagged_text() {
     let text = "IF COL_LENGTH('T','C') IS NOT NULL EXEC sp_executesql N'SELECT C FROM T'";
     assert!(Stmt::new("e", "SMILE_FO", text).validate().is_err());
-    Stmt::new("e", "SMILE_FO", text).executesql().validate().unwrap();
+    Stmt::new("e", "SMILE_FO", text)
+        .executesql()
+        .validate()
+        .unwrap();
 }
 
 #[test]
 fn id_family_params_and_cross_db_are_checked() {
-    assert!(Stmt::new("bad id", "SMILE_FO", "SELECT 1").validate().is_err());
+    assert!(
+        Stmt::new("bad id", "SMILE_FO", "SELECT 1")
+            .validate()
+            .is_err()
+    );
     assert!(Stmt::new("a#b", "SMILE_FO", "SELECT 1").validate().is_err());
     assert!(Stmt::new("a", "MM_PMS", "SELECT 1").validate().is_err());
-    assert!(Stmt::new("a", "SMILE_FO", "SELECT 1").cross_db("SMILE_FO").validate().is_err());
-    assert!(Stmt::new("a", "SMILE_FO", "SELECT 1").cross_db("OTHER").validate().is_err());
-    Stmt::new("a", "SMILE_FO", "SELECT 1").cross_db("SMILE_POS").validate().unwrap();
-    let unused = Stmt::new("a", "SMILE_FO", "SELECT 1").param(StmtParam::new("p", StmtParamType::Int));
+    assert!(
+        Stmt::new("a", "SMILE_FO", "SELECT 1")
+            .cross_db("SMILE_FO")
+            .validate()
+            .is_err()
+    );
+    assert!(
+        Stmt::new("a", "SMILE_FO", "SELECT 1")
+            .cross_db("OTHER")
+            .validate()
+            .is_err()
+    );
+    Stmt::new("a", "SMILE_FO", "SELECT 1")
+        .cross_db("SMILE_POS")
+        .validate()
+        .unwrap();
+    let unused =
+        Stmt::new("a", "SMILE_FO", "SELECT 1").param(StmtParam::new("p", StmtParamType::Int));
     assert!(unused.validate().unwrap_err().message.contains("not used"));
     let dup = Stmt::new("a", "SMILE_FO", "SELECT @p")
         .param(StmtParam::new("p", StmtParamType::Int))
@@ -88,18 +114,32 @@ fn a_key_is_registered_once_and_variants_are_separate_entries() {
     let mut r = StmtRegistry::new();
     r.add(ok()).unwrap();
     assert!(r.add(ok()).unwrap_err().message.contains("twice"));
-    r.add(Stmt::new("mbr.folio", "SMILE_FO", "SELECT A FROM Folio").variant("plain")).unwrap();
-    r.add(Stmt::new("mbr.folio", "SMILE_FO", "SELECT A, B FROM Folio").variant("withB")).unwrap();
-    assert!(r.variant("mbr.folio", "withB").unwrap().text.contains(", B"));
-    assert!(r.get("mbr.folio").is_none(), "a variant has no default text");
+    r.add(Stmt::new("mbr.folio", "SMILE_FO", "SELECT A FROM Folio").variant("plain"))
+        .unwrap();
+    r.add(Stmt::new("mbr.folio", "SMILE_FO", "SELECT A, B FROM Folio").variant("withB"))
+        .unwrap();
+    assert!(
+        r.variant("mbr.folio", "withB")
+            .unwrap()
+            .text
+            .contains(", B")
+    );
+    assert!(
+        r.get("mbr.folio").is_none(),
+        "a variant has no default text"
+    );
     assert_eq!(r.len(), 3);
 }
 
 #[test]
 fn dynamic_database_names_are_validated_and_bracketed() {
-    let s = Stmt::new("einv.pic", "SMILE_FO", "SELECT Pic FROM {PictureDb}.dbo.Picture WHERE Id = @id")
-        .param(StmtParam::new("id", StmtParamType::Int))
-        .dynamic_db("PictureDb");
+    let s = Stmt::new(
+        "einv.pic",
+        "SMILE_FO",
+        "SELECT Pic FROM {PictureDb}.dbo.Picture WHERE Id = @id",
+    )
+    .param(StmtParam::new("id", StmtParamType::Int))
+    .dynamic_db("PictureDb");
     s.validate().unwrap();
     let names = |n: &str| BTreeMap::from([("PictureDb".to_owned(), n.to_owned())]);
     assert_eq!(

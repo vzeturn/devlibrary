@@ -58,7 +58,7 @@ FROM sys.columns c
 WHERE c.object_id IN (OBJECT_ID(N'dbo.Folio'), OBJECT_ID(N'dbo.Folio_Special'))
   AND c.name IN ('NumEnf', 'ExtraBed', 'FolioNum', 'SpecialCode', 'Qty', 'CancelNum')";
 
-fn folio_sql(columns: OccupancyColumns) -> String {
+pub(crate) fn folio_sql(columns: OccupancyColumns) -> String {
     let num_enf = if columns.num_enf {
         "f.NumEnf"
     } else {
@@ -88,7 +88,7 @@ ORDER BY f.LastChangeTime, f.FolioNum, f.FolioSubNum"
     )
 }
 
-fn guests_sql(column: &str, list: &str) -> String {
+pub(crate) fn guests_sql(column: &str, list: &str) -> String {
     format!(
         "\
 SELECT FolioNum, Phone, Name

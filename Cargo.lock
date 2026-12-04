@@ -27,6 +27,7 @@ name = "dl-agent-arrival"
 version = "0.2.3"
 dependencies = [
  "dl-agent",
+ "dl-agent-ops",
  "dl-agent-smile-shared",
  "dl-cli",
  "dl-decimal",
@@ -81,6 +82,7 @@ name = "dl-agent-einvoice"
 version = "0.2.3"
 dependencies = [
  "dl-agent",
+ "dl-agent-ops",
  "dl-agent-smile-shared",
  "dl-cli",
  "dl-encoding",
@@ -117,6 +119,7 @@ name = "dl-agent-membership"
 version = "0.2.3"
 dependencies = [
  "dl-agent",
+ "dl-agent-ops",
  "dl-agent-smile-shared",
  "dl-cli",
  "dl-decimal",
@@ -152,6 +155,7 @@ name = "dl-agent-pda-sync"
 version = "0.2.3"
 dependencies = [
  "dl-agent",
+ "dl-agent-ops",
  "dl-agent-rt",
  "dl-cli",
  "dl-decimal",
