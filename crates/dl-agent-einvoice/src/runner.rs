@@ -168,12 +168,35 @@ pub struct Runner {
     /// When the FO catalog + schema probe last ran (None = never): startup, then
     /// every `CATALOG_EVERY` (RT-0758; the probe scans FolioTransaction).
     catalog_at: Option<Instant>,
+    /// When the collection procedures were last reinstalled after a "not found" drift check.
+    reinstall_at: Option<Instant>,
 }
 
 const CONFIG_STALE_ESCALATE_AFTER: u32 = 5;
 
 /// Gap between two FO catalog (trn-types) / schema-probe runs after the first.
 const CATALOG_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+
+/// Gap between two attempts to reinstall the collection procedures after the drift check
+/// found them missing (RT-2058: an install that failed at enrolment was never retried).
+const REINSTALL_EVERY: Duration = Duration::from_secs(10 * 60);
+
+/// True when a reinstall may be attempted at `now`; records the attempt in `last`.
+fn reinstall_due(last: &mut Option<Instant>, now: Instant) -> bool {
+    if let Some(at) = *last
+        && now.saturating_duration_since(at) < REINSTALL_EVERY
+    {
+        return false;
+    }
+    *last = Some(now);
+    true
+}
+
+/// True when the drift check failed because an installed object is absent (the bundle never
+/// installed or was dropped), as opposed to a read failure or a real predicate drift.
+fn collect_missing(err: &str) -> bool {
+    err.starts_with("agent: drift check: installed ") && err.ends_with("not found in sys.sql_modules")
+}
 
 /// True when the FO catalog and schema probe should run at `now`; records the
 /// attempt in `last` so a failing probe is not retried every cycle either.
@@ -202,6 +225,7 @@ impl Runner {
             writeback_worker: false,
             writeback_pending: CycleResult::default(),
             catalog_at: None,
+            reinstall_at: None,
         }
     }
 
@@ -314,11 +338,37 @@ impl Runner {
             self.writeback_ensured = self.ensure_writeback(&sources, timeout, res);
         }
         let mut fo_ok = sources.contains(&"FO");
-        if fo_ok
-            && let Err(e) = self
-                .sql
+        let mut drift = if fo_ok {
+            self.sql
                 .verify_fo_charge_code_sync(&self.cfg.charge_codes(), timeout)
+        } else {
+            Ok(())
+        };
+        if let Err(e) = &drift
+            && collect_missing(e)
+            && reinstall_due(&mut self.reinstall_at, Instant::now())
         {
+            log::warn(
+                "read: collection procedures missing, reinstalling them",
+                &[("error", V::S(e))],
+            );
+            match self.sql.reinstall_collect(&sources, timeout) {
+                Ok(()) => {
+                    log::info("read: collection procedures reinstalled", &[]);
+                    drift = self
+                        .sql
+                        .verify_fo_charge_code_sync(&self.cfg.charge_codes(), timeout);
+                }
+                Err(ie) => {
+                    log::error(
+                        "read: reinstalling the collection procedures failed",
+                        &[("error", V::S(&ie))],
+                    );
+                    res.sql_errors.push(ie);
+                }
+            }
+        }
+        if let Err(e) = drift {
             fo_ok = false;
             log::error(
                 "read: FO charge-code drift check failed, skipping FO collection",
@@ -685,6 +735,32 @@ mod tests {
             &mut last,
             t0 + CATALOG_EVERY + Duration::from_secs(30)
         ));
+    }
+
+    #[test]
+    fn missing_collect_objects_are_recognised_from_the_drift_error() {
+        // RT-2058: Wyndham enrolled while the bundle failed; the module stayed degraded forever.
+        assert!(collect_missing(
+            "agent: drift check: installed sp_FetchFO not found in sys.sql_modules"
+        ));
+        assert!(collect_missing(
+            "agent: drift check: installed dbo.MMEI_SourceHash not found in sys.sql_modules"
+        ));
+        // A real drift (charge codes differ) is not repaired by reinstalling over it.
+        assert!(!collect_missing(
+            "agent: sp_FetchFO charge-code predicate drifted from the config"
+        ));
+        assert!(!collect_missing("agent: drift check: read sp_FetchFO definition: timeout"));
+    }
+
+    #[test]
+    fn collect_reinstall_is_tried_at_startup_then_every_ten_minutes() {
+        let t0 = Instant::now();
+        let mut last = None;
+        assert!(reinstall_due(&mut last, t0));
+        assert!(!reinstall_due(&mut last, t0 + Duration::from_secs(30)));
+        assert!(!reinstall_due(&mut last, t0 + REINSTALL_EVERY - Duration::from_secs(1)));
+        assert!(reinstall_due(&mut last, t0 + REINSTALL_EVERY));
     }
 
     #[test]
