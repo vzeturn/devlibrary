@@ -419,9 +419,17 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
             "bo.purVndContract.update@1",
             "bo.purVndPortal.accountChange@1",
             "bo.purVndPortal.accounts@1",
+            "bo.purVndPortal.ack@1",
             "bo.purVndPortal.acks@1",
             "bo.purVndPortal.decide@1",
             "bo.purVndPortal.invite@1",
+            "bo.purVndPortal.po@1",
+            "bo.purVndPortal.pos@1",
+            "bo.purVndPortal.priceList@1",
+            "bo.purVndPortal.session@1",
+            "bo.purVndPortal.signInRequest@1",
+            "bo.purVndPortal.signInVerify@1",
+            "bo.purVndPortal.signOut@1",
             "bo.purVndQuote.attachment@1",
             "bo.purVndQuote.attachmentAdd@1",
             "bo.purVndQuote.attachmentDelete@1",
@@ -678,7 +686,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
     assert_eq!(journal.get("entries").and_then(Value::as_u64), Some(1));
     assert_eq!(journal.get("full").and_then(Value::as_bool), Some(false));
     let ops = status.get("ops").and_then(Value::as_array).expect("ops");
-    assert_eq!(ops.len(), 449);
+    assert_eq!(ops.len(), 457);
 
     // An op for a database outside SMILE_FO/POS/BO is a bad frame: the agent closes.
     assert!(r.command("pms.reconnect").ok);

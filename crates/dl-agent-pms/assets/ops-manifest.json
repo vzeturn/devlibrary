@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "7341f82c9809fb10cfb0e2740ab881d4ab08d3e9e5a1217ed28111038f52ed9c",
+  "allowlist_hash": "f3185c82f9f15eae47f19971d5a639c3827c219794571e898f7dc50e0b972b86",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -176,7 +176,15 @@
     "SMILE_Bo_InvPostVoucher",
     "SMILE_Bo_InvReopenVoucher",
     "SMILE_Bo_InvTransferDelete",
-    "SMILE_Bo_InvTransferSave"
+    "SMILE_Bo_InvTransferSave",
+    "SMILE_Pur_VndPortalAck",
+    "SMILE_Pur_VndPortalPo",
+    "SMILE_Pur_VndPortalPos",
+    "SMILE_Pur_VndPortalPriceList",
+    "SMILE_Pur_VndPortalSession",
+    "SMILE_Pur_VndPortalSignInRequest",
+    "SMILE_Pur_VndPortalSignInVerify",
+    "SMILE_Pur_VndPortalSignOut"
   ],
   "tables": [
     {
@@ -14753,6 +14761,81 @@
       ]
     },
     {
+      "name": "bo.purVndPortal.ack",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_VndPortalAck",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "HotelKey",
+              "type": "varchar",
+              "arg": "hotelKey",
+              "size": 30
+            },
+            {
+              "name": "AccountId",
+              "type": "bigint",
+              "arg": "accountId"
+            },
+            {
+              "name": "VendorCode",
+              "type": "int",
+              "arg": "vendorCode"
+            },
+            {
+              "name": "POID",
+              "type": "int",
+              "arg": "poId"
+            },
+            {
+              "name": "Kind",
+              "type": "varchar",
+              "arg": "kind",
+              "size": 12
+            },
+            {
+              "name": "ProposedDate",
+              "type": "varchar",
+              "arg": "proposedDate",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "Note",
+              "type": "nvarchar",
+              "arg": "note",
+              "size": 500,
+              "nullable": true
+            },
+            {
+              "name": "IpKey",
+              "type": "varchar",
+              "arg": "ipKey",
+              "size": 45
+            },
+            {
+              "name": "OpKey",
+              "type": "varchar",
+              "arg": "opKey",
+              "size": 64
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "bo.purVndPortal.acks",
       "contract_ver": 1,
       "kind": "read",
@@ -14883,6 +14966,408 @@
               "name": "TtlSeconds",
               "type": "int",
               "arg": "ttlSeconds"
+            },
+            {
+              "name": "OpKey",
+              "type": "varchar",
+              "arg": "opKey",
+              "size": 64
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purVndPortal.po",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_VndPortalPo",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "HotelKey",
+              "type": "varchar",
+              "arg": "hotelKey",
+              "size": 30
+            },
+            {
+              "name": "VendorCode",
+              "type": "int",
+              "arg": "vendorCode"
+            },
+            {
+              "name": "POID",
+              "type": "int",
+              "arg": "poId"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purVndPortal.pos",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_VndPortalPos",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "HotelKey",
+              "type": "varchar",
+              "arg": "hotelKey",
+              "size": 30
+            },
+            {
+              "name": "VendorCode",
+              "type": "int",
+              "arg": "vendorCode"
+            },
+            {
+              "name": "OpenOnly",
+              "type": "bit",
+              "arg": "openOnly"
+            },
+            {
+              "name": "MaxRows",
+              "type": "int",
+              "arg": "maxRows"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purVndPortal.priceList",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_VndPortalPriceList",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "HotelKey",
+              "type": "varchar",
+              "arg": "hotelKey",
+              "size": 30
+            },
+            {
+              "name": "VendorCode",
+              "type": "int",
+              "arg": "vendorCode"
+            },
+            {
+              "name": "MaxRows",
+              "type": "int",
+              "arg": "maxRows"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purVndPortal.session",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_VndPortalSession",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "HotelKey",
+              "type": "varchar",
+              "arg": "hotelKey",
+              "size": 30
+            },
+            {
+              "name": "AccountId",
+              "type": "bigint",
+              "arg": "accountId"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purVndPortal.signInRequest",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_VndPortalSignInRequest",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "HotelKey",
+              "type": "varchar",
+              "arg": "hotelKey",
+              "size": 30
+            },
+            {
+              "name": "Email",
+              "type": "nvarchar",
+              "arg": "email",
+              "size": 254
+            },
+            {
+              "name": "IpKey",
+              "type": "varchar",
+              "arg": "ipKey",
+              "size": 45
+            },
+            {
+              "name": "ChallengeId",
+              "type": "varchar",
+              "arg": "challengeId",
+              "size": 36
+            },
+            {
+              "name": "LinkHash",
+              "type": "varchar",
+              "arg": "linkHash",
+              "size": 64
+            },
+            {
+              "name": "OtpHash",
+              "type": "varchar",
+              "arg": "otpHash",
+              "size": 64
+            },
+            {
+              "name": "TtlSeconds",
+              "type": "int",
+              "arg": "ttlSeconds"
+            },
+            {
+              "name": "WindowSeconds",
+              "type": "int",
+              "arg": "windowSeconds"
+            },
+            {
+              "name": "MaxRequestsPerAccount",
+              "type": "int",
+              "arg": "maxRequestsPerAccount"
+            },
+            {
+              "name": "MaxRequestsPerIp",
+              "type": "int",
+              "arg": "maxRequestsPerIp"
+            },
+            {
+              "name": "MaxFailuresPerChallenge",
+              "type": "int",
+              "arg": "maxFailuresPerChallenge"
+            },
+            {
+              "name": "MaxFailuresPerAccount",
+              "type": "int",
+              "arg": "maxFailuresPerAccount"
+            },
+            {
+              "name": "MaxFailuresPerIp",
+              "type": "int",
+              "arg": "maxFailuresPerIp"
+            },
+            {
+              "name": "LockSeconds",
+              "type": "int",
+              "arg": "lockSeconds"
+            },
+            {
+              "name": "OpKey",
+              "type": "varchar",
+              "arg": "opKey",
+              "size": 64
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purVndPortal.signInVerify",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_VndPortalSignInVerify",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "HotelKey",
+              "type": "varchar",
+              "arg": "hotelKey",
+              "size": 30
+            },
+            {
+              "name": "IpKey",
+              "type": "varchar",
+              "arg": "ipKey",
+              "size": 45
+            },
+            {
+              "name": "Method",
+              "type": "varchar",
+              "arg": "method",
+              "size": 4
+            },
+            {
+              "name": "Email",
+              "type": "nvarchar",
+              "arg": "email",
+              "size": 254,
+              "nullable": true
+            },
+            {
+              "name": "ChallengeId",
+              "type": "varchar",
+              "arg": "challengeId",
+              "size": 36,
+              "nullable": true
+            },
+            {
+              "name": "SentHash",
+              "type": "varchar",
+              "arg": "sentHash",
+              "size": 64
+            },
+            {
+              "name": "WindowSeconds",
+              "type": "int",
+              "arg": "windowSeconds"
+            },
+            {
+              "name": "MaxRequestsPerAccount",
+              "type": "int",
+              "arg": "maxRequestsPerAccount"
+            },
+            {
+              "name": "MaxRequestsPerIp",
+              "type": "int",
+              "arg": "maxRequestsPerIp"
+            },
+            {
+              "name": "MaxFailuresPerChallenge",
+              "type": "int",
+              "arg": "maxFailuresPerChallenge"
+            },
+            {
+              "name": "MaxFailuresPerAccount",
+              "type": "int",
+              "arg": "maxFailuresPerAccount"
+            },
+            {
+              "name": "MaxFailuresPerIp",
+              "type": "int",
+              "arg": "maxFailuresPerIp"
+            },
+            {
+              "name": "LockSeconds",
+              "type": "int",
+              "arg": "lockSeconds"
+            },
+            {
+              "name": "OpKey",
+              "type": "varchar",
+              "arg": "opKey",
+              "size": 64
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purVndPortal.signOut",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_VndPortalSignOut",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "HotelKey",
+              "type": "varchar",
+              "arg": "hotelKey",
+              "size": 30
+            },
+            {
+              "name": "AccountId",
+              "type": "bigint",
+              "arg": "accountId"
+            },
+            {
+              "name": "IpKey",
+              "type": "varchar",
+              "arg": "ipKey",
+              "size": 45
             },
             {
               "name": "OpKey",
