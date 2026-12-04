@@ -26,8 +26,8 @@ use crate::security::{SharedSecretStore, names};
 use crate::util::ctx::Ctx;
 
 pub use super::grants_repair::{
-    APPLIED, ApplyAs, BootstrapGrantsRepair, GrantsRepair, REPAIR_CATEGORY, RepairAttempt,
-    RepairOutcome,
+    ADMIN_MISSING_HINT, APPLIED, ApplyAs, BootstrapGrantsRepair, GrantsRepair, REPAIR_CATEGORY,
+    RepairAttempt, RepairOutcome, SQL_ADMIN_MISSING, SavedAdmin,
 };
 
 /// Category of the monitor's log lines.
@@ -262,10 +262,19 @@ impl OrderGrantsMonitor {
             "identities",
             repair.map_or(dl_json::Value::Array(Vec::new()), |(o, _)| o.to_json()),
         );
+        let admin_missing = repair.is_some_and(|(o, _)| o.admin_missing.is_some());
+        if admin_missing {
+            detail.insert("runbook", SQL_ADMIN_MISSING);
+        }
         let tried = repair.map_or(String::new(), |(_, note)| {
             format!(
-                " The agent could not apply them itself ({note}) and tries again every {} minutes.",
-                RECHECK_INTERVAL.as_secs() / 60
+                " The agent could not apply them itself ({note}) and tries again every {} minutes.{}",
+                RECHECK_INTERVAL.as_secs() / 60,
+                if admin_missing {
+                    format!(" {ADMIN_MISSING_HINT}.")
+                } else {
+                    String::new()
+                }
             )
         });
         self.events.report(

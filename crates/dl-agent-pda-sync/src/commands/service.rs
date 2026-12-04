@@ -149,6 +149,7 @@ pub fn build(
     let repair: Option<Arc<dyn GrantsRepair>> = Some(Arc::new(BootstrapGrantsRepair::new(
         s.secrets.clone(),
         s.identity.clone(),
+        s.paths.data_dir().to_path_buf(),
         log,
     )));
     let grants = Arc::new(OrderGrantsMonitor::new(
