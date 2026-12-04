@@ -1414,6 +1414,9 @@
     "DscCode": "dsc_code",
     "ClsCode": "cls_code",
     "Discount": "discount_pct"
+   },
+   "null_key_defaults": {
+    "rvc_no": "0"
    }
   },
   {
