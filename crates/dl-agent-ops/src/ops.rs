@@ -1128,6 +1128,22 @@ mod tests {
                 "fo.lookup.userDefine6@1",
                 "fo.lookup.userDefine7@1",
                 "fo.lookup.userDefine8@1",
+                "bo.gl.adjustLog@1",
+                "bo.gl.allocCreate@1",
+                "bo.gl.allocPreview@1",
+                "bo.gl.allocRules@1",
+                "bo.gl.allocRuleSave@1",
+                "bo.gl.monthEnd@1",
+                "bo.gl.monthEndSave@1",
+                "bo.gl.adjustBalances@1",
+                "bo.gl.adjustConfig@1",
+                "bo.gl.adjustConfigSave@1",
+                "bo.gl.adjustRuns@1",
+                "bo.gl.adjustPost@1",
+                "bo.gl.adjustReverse@1",
+                "bo.gl.periodCheck@1",
+                "bo.gl.periodSet@1",
+                "bo.gl.budgetActual@1",
             ]
         );
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its
