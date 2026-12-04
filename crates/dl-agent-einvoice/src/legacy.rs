@@ -21,7 +21,8 @@ pub const MIN_MODERN_SQL_MAJOR: i32 = 11;
 /// SQL Server 2012's compatibility level.
 pub const MODERN_COMPAT_LEVEL: i32 = 110;
 
-const VERSION_SQL: &str = "SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(128)),
+pub(crate) const VERSION_SQL: &str =
+    "SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(128)),
 		CAST((SELECT compatibility_level FROM sys.databases WHERE database_id = DB_ID()) AS int)";
 
 /// `needsLegacySQL`: an engine older than 2012, or a database at a pre-2012 compatibility
@@ -32,7 +33,12 @@ pub fn needs_legacy_sql(c: &mut Client) -> Result<bool, String> {
     let row = rs.rows().first().ok_or_else(|| ctx(&"no row"))?;
     let version: String = row.get(0).map_err(|e| ctx(&e))?;
     let compat: i32 = row.get(1).map_err(|e| ctx(&e))?;
-    let major = sql_major_version(&version)?;
+    needs_legacy_from(&version, compat)
+}
+
+/// The decision of [`needs_legacy_sql`] from the server's version and compatibility level.
+pub(crate) fn needs_legacy_from(version: &str, compat: i32) -> Result<bool, String> {
+    let major = sql_major_version(version)?;
     Ok(major < MIN_MODERN_SQL_MAJOR || compat < MODERN_COMPAT_LEVEL)
 }
 

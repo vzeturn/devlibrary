@@ -159,6 +159,12 @@ pub struct Stmt {
     pub text: String,
     /// Dynamic database name placeholders the text carries as `{Name}`.
     pub dynamic_dbs: Vec<String>,
+    /// Procedure name slots (RT-2055 R2): a site may name its own procedure (`sp_FetchFO`
+    /// or `dbo.Site_Fetch`), so a text such as `EXEC {sp} @ID = @ID` carries the token
+    /// `{sp}`, or `{}` for the slot named `""`. The name is validated as
+    /// `^(\w+\.)?\w+$` and put in unbracketed, like the module did; it is the only other
+    /// text ever interpolated.
+    pub proc_slots: Vec<String>,
     /// The typed parameters in declaration order.
     pub params: Vec<StmtParam>,
     /// The result shape.
@@ -177,6 +183,7 @@ impl Stmt {
             cross_db: Vec::new(),
             text: text.to_owned(),
             dynamic_dbs: Vec::new(),
+            proc_slots: Vec::new(),
             params: Vec::new(),
             shape: ResultShape::Rows,
             allow_executesql: false,
@@ -208,6 +215,13 @@ impl Stmt {
     #[must_use]
     pub fn dynamic_db(mut self, name: &str) -> Stmt {
         self.dynamic_dbs.push(name.to_owned());
+        self
+    }
+
+    /// Declares a procedure name slot (`{slot}` in the text; `""` is the token `{}`).
+    #[must_use]
+    pub fn dynamic_proc(mut self, slot: &str) -> Stmt {
+        self.proc_slots.push(slot.to_owned());
         self
     }
 
@@ -285,6 +299,18 @@ impl Stmt {
             }
             text = text.replace(&format!("{{{ph}}}"), &format!("[{name}]"));
         }
+        for slot in &self.proc_slots {
+            let name = names.get(slot).ok_or_else(|| {
+                StmtError::new(&self.id, format!("no procedure name for {{{slot}}}"))
+            })?;
+            if !valid_proc_name(name) {
+                return Err(StmtError::new(
+                    &self.id,
+                    format!("procedure name for {{{slot}}} is not name or schema.name"),
+                ));
+            }
+            text = text.replace(&format!("{{{slot}}}"), name);
+        }
         Ok(text)
     }
 
@@ -338,7 +364,16 @@ impl Stmt {
                 return bad(format!("parameter {} is not used by the text", p.name));
             }
         }
+        for slot in &self.proc_slots {
+            if !slot.is_empty() && !valid_ident(slot) {
+                return bad("a procedure slot is not an identifier".into());
+            }
+            if !self.text.contains(&format!("{{{slot}}}")) {
+                return bad(format!("procedure slot {{{slot}}} is not in the text"));
+            }
+        }
         let mut found = placeholders(&self.text);
+        found.retain(|f| !self.proc_slots.contains(f));
         let mut declared = self.dynamic_dbs.clone();
         found.sort();
         declared.sort();
@@ -356,7 +391,7 @@ impl Stmt {
     }
 }
 
-fn key_of(id: &str, variant: Option<&str>) -> String {
+pub(crate) fn key_of(id: &str, variant: Option<&str>) -> String {
     match variant {
         Some(v) => format!("{id}#{v}"),
         None => id.to_owned(),
@@ -380,6 +415,16 @@ fn valid_ident(s: &str) -> bool {
 /// A database name the agent may put into a statement: `^[A-Za-z0-9_]+$`.
 pub fn valid_db_name(s: &str) -> bool {
     !s.is_empty() && s.len() <= 128 && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
+}
+
+/// A procedure name the agent may put into a statement: `name` or `schema.name`, ASCII word
+/// characters only (`^(\w+\.)?\w+$`).
+pub fn valid_proc_name(s: &str) -> bool {
+    let word = |p: &str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
+    match s.split_once('.') {
+        Some((schema, rest)) => word(schema) && word(rest),
+        None => word(s),
+    }
 }
 
 fn has_word_prefix(lower: &str, prefix: &str) -> bool {

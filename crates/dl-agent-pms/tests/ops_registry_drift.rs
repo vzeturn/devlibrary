@@ -274,12 +274,23 @@ fn aliases_and_profiles_point_at_real_ops() {
             s(a, "from")
         );
     }
+    // Ops a module runs through the executor (RT-2055 R2): registered apart from the wire ops.
+    let module_names: BTreeSet<&str> = reg["module_ops"]
+        .as_array()
+        .map(|a| a.iter().map(|o| s(o, "name")).collect())
+        .unwrap_or_default();
     for (pname, p) in reg["profiles"].as_object().unwrap().iter() {
+        let module = p["module"].as_str().is_some();
         for n in p["ops"].as_array().unwrap() {
-            assert!(
-                names.contains(n.as_str().unwrap()),
-                "profile {pname} names unknown op {n:?}"
-            );
+            let n = n.as_str().unwrap();
+            if module {
+                assert!(
+                    module_names.contains(n) && !names.contains(n),
+                    "module profile {pname} names {n}, which is not a module-only op"
+                );
+            } else {
+                assert!(names.contains(n), "profile {pname} names unknown op {n:?}");
+            }
         }
     }
     for r in arr(&reg, "retired") {

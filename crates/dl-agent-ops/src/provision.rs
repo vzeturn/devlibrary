@@ -204,8 +204,22 @@ impl ProvisionExecutor {
     /// # Errors
     /// No connection, or a script failed (nothing is installed then).
     pub fn apply(&self, ctx: &Ctx, op: &ProvisionOp) -> Result<Applied, ApplyError> {
+        self.apply_with(ctx, op, false)
+    }
+
+    /// As [`ProvisionExecutor::apply`] but runs the scripts even when the marker is current:
+    /// the self-heal of an object that was dropped behind the marker's back (the einvoice
+    /// write-back procedure after error 2812).
+    ///
+    /// # Errors
+    /// As [`ProvisionExecutor::apply`].
+    pub fn apply_forced(&self, ctx: &Ctx, op: &ProvisionOp) -> Result<Applied, ApplyError> {
+        self.apply_with(ctx, op, true)
+    }
+
+    fn apply_with(&self, ctx: &Ctx, op: &ProvisionOp, force: bool) -> Result<Applied, ApplyError> {
         let want = op.marker_hash();
-        if self.installed_marker(ctx, op)?.as_deref() == Some(want.as_str()) {
+        if !force && self.installed_marker(ctx, op)?.as_deref() == Some(want.as_str()) {
             return Ok(Applied::Current);
         }
         let pool = self.pool(op)?;

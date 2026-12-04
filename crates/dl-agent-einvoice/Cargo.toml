@@ -24,10 +24,11 @@ dl-winsvc.workspace = true
 dl-log.workspace = true
 dl-cli.workspace = true
 dl-winos.workspace = true
+dl-agent-ops.workspace = true
 
 [lints]
 workspace = true
 
 [dev-dependencies]
-# The SQL pin helpers (RT-2055 R1): builder variants are pinned by tests in this crate.
-dl-agent-ops.workspace = true
+# The scripted TDS server behind the recorded-wire diff test (RT-2055 R2).
+dl-tds = { workspace = true, features = ["fake-server"] }

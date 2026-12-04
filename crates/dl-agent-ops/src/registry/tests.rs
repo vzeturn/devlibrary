@@ -197,3 +197,89 @@ fn registry_hash_is_the_documented_sha256_of_the_sorted_names() {
     names.sort_unstable();
     assert_eq!(reg().hash, crate::sha256_hex(names.join("\n").as_bytes()));
 }
+
+/// RT-2055 R2: the ops a module runs through the executor are registered and profiled
+/// (`module_ops`, profile `azolo-einvoice`) but are not wire ops: no hello, alias or
+/// `registry_hash` of any pms profile moves.
+#[test]
+fn module_ops_never_reach_a_hello_or_the_registry_hash() {
+    let r = reg();
+    // The hash and the op count of the registry before module ops existed.
+    assert_eq!(
+        r.hash,
+        "138f0f4c472f01eb75f1a08d118bdef38d42691b68d32ba642b191f6d6df3d8c"
+    );
+    assert_eq!(r.ops().len(), 571);
+    assert_eq!(r.module_ops().len(), 32);
+    assert_eq!(r.profile_names(), ["azolo-bo", "azolo-pur", "smile-pms"]);
+    let names = r.module_profile("azolo-einvoice").unwrap();
+    assert_eq!(names.len(), 32);
+    assert!(names.iter().all(|n| r.module_op(n).is_some()));
+    assert!(r.module_op("fo.folio.list.pendingInvoices").is_some());
+    // No module op resolves as a wire op or an alias: a frame cannot name one.
+    for n in names {
+        assert!(r.resolve(n).is_none(), "{n}");
+        assert!(r.op(n).is_none(), "{n}");
+    }
+    // The same registry without module_ops and its profile hands out the same hellos.
+    let mut raw = dl_json::parse(EMBEDDED).unwrap();
+    let obj = raw.as_object_mut().unwrap();
+    assert!(obj.remove("module_ops").is_some());
+    assert!(
+        obj.get_mut("profiles")
+            .unwrap()
+            .as_object_mut()
+            .unwrap()
+            .remove("azolo-einvoice")
+            .is_some()
+    );
+    let before = Registry::parse(&dl_json::to_string(&raw), "2026-12-04").unwrap();
+    assert!(before.module_ops().is_empty());
+    assert_eq!(before.hash, r.hash);
+    let mut profiles: Vec<Option<&str>> = r.profile_names().into_iter().map(Some).collect();
+    profiles.push(None);
+    for p in profiles {
+        let (a, b) = (
+            r.effective(p, &[]).unwrap(),
+            before.effective(p, &[]).unwrap(),
+        );
+        assert_eq!(a, b, "{p:?}");
+        assert_eq!(r.hello_ops(&a), before.hello_ops(&b), "{p:?}");
+    }
+}
+
+#[test]
+fn a_module_op_that_clashes_or_names_the_wrong_database_is_refused() {
+    let first = "\"fo.folio.list.pendingInvoices\"";
+    // The module op list starts after the retired ops; the profile names the op earlier.
+    let at = EMBEDDED.find("\"module_ops\"").unwrap();
+    let (head, tail) = EMBEDDED.split_at(at);
+    // An existing wire name.
+    let clash = format!("{head}{}", tail.replacen(first, "\"fo.hotel.get.date\"", 1));
+    assert!(
+        Registry::parse(&clash, "2026-12-04")
+            .unwrap_err()
+            .contains("clashes")
+    );
+    // The family is not the database.
+    let wrong = format!(
+        "{head}{}",
+        tail.replacen(
+            "\"target_db\": \"SMILE_FO\"",
+            "\"target_db\": \"SMILE_BO\"",
+            1
+        )
+    );
+    assert!(
+        Registry::parse(&wrong, "2026-12-04")
+            .unwrap_err()
+            .contains("family")
+    );
+    // A profile naming an op that no module registered.
+    let ghost = EMBEDDED.replacen(first, "\"fo.folio.get.nothing\"", 1);
+    assert!(
+        Registry::parse(&ghost, "2026-12-04")
+            .unwrap_err()
+            .contains("names no einvoice op")
+    );
+}

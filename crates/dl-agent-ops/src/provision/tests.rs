@@ -150,3 +150,21 @@ fn a_wire_frame_cannot_reach_a_provision_op() {
     assert_eq!(r.status, crate::wire::STATUS_REJECTED);
     assert_eq!(r.error.unwrap().message, "unknown_op");
 }
+
+#[test]
+fn a_forced_apply_reinstalls_behind_a_current_marker() {
+    let o = op();
+    let srv = FakeServer::start(Script {
+        never_encrypt: true,
+        responses: vec![hash_row(&o.marker_hash())],
+        ..Script::default()
+    })
+    .unwrap();
+    let ex = exec_on(&srv);
+    assert_eq!(
+        ex.apply_forced(&Ctx::background(), &o).unwrap(),
+        Applied::Installed { scripts: 2 }
+    );
+    // No marker read: begin, 2 scripts, marker write, commit.
+    assert_eq!(srv.attempts()[0].requests, 5);
+}

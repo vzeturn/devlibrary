@@ -48,7 +48,7 @@ pub const SCRIPTS: &[(&str, &str)] = &[
 
 pub(crate) const INSTALL_TIMEOUT: Duration = Duration::from_secs(60);
 
-const FO_STATIC_PRED: &str = "/*{{FO_STATIC_PRED}}*/1 = 1";
+pub(crate) const FO_STATIC_PRED: &str = "/*{{FO_STATIC_PRED}}*/1 = 1";
 const FO_GRP_EXPR: &str = "/*{{FO_GRP_EXPR}}*/''";
 const FO_HK_EXPR: &str = "/*{{FO_HK_EXPR}}*/'0'";
 const FO_RATE_EXPR: &str = "/*{{FO_RATE_EXPR}}*/''";
@@ -67,7 +67,7 @@ pub struct FoProbe {
     pub has_tax_rate: bool,
 }
 
-const PROBE_SQL: &str = "SELECT
+pub(crate) const PROBE_SQL: &str = "SELECT
 		CAST(CASE WHEN COL_LENGTH('dbo.TransactionCode', 'TransactionGroup') IS NOT NULL THEN 1 ELSE 0 END AS bit),
 		CAST(CASE WHEN COL_LENGTH('dbo.FolioTransaction', 'FolioBalanceCode') IS NOT NULL THEN 1 ELSE 0 END AS bit),
 		CAST(CASE WHEN COL_LENGTH('dbo.FolioTransaction', 'isHKPost') IS NOT NULL THEN 1 ELSE 0 END AS bit),

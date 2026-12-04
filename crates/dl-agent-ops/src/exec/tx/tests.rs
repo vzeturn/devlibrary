@@ -440,3 +440,79 @@ fn xml_and_datetime_bind_through_the_shared_binder() {
     assert_eq!(p.len(), 2, "a missing nullable arg binds a typed null");
     assert!(bind_stmt(&st, &args(r#"{"x":"<r/>","d":"yesterday"}"#)).is_err());
 }
+
+#[test]
+fn prepare_shows_what_the_statement_binds_and_stmt_raw_hands_back_the_driver_results() {
+    let mut reg = registry();
+    reg.add(
+        Stmt::new(
+            "fo.x.get.sized",
+            "SMILE_FO",
+            "EXEC {sp} @Mode = @Mode, @Small = @Small, @Big = @Big, @Id = @Id",
+        )
+        .dynamic_proc("sp")
+        .param(StmtParam::new("Mode", StmtParamType::TinyInt))
+        .param(StmtParam::new("Small", StmtParamType::SmallInt))
+        .param(StmtParam::new("Big", StmtParamType::BigInt))
+        .param(StmtParam::new("Id", StmtParamType::Int).null()),
+    )
+    .unwrap();
+    let srv = server(vec![Vec::new(), int_set("n", &[5]), Vec::new()]);
+    let ex = executor(Some(&srv));
+    let allowed = ["fo.x.get.sized"];
+    let spec = TxSpec::new("fo.x.get.sized", "SMILE_FO", TxKind::Read, &allowed);
+    let a = args(r#"{"Mode":1,"Small":-3,"Big":9000000000}"#);
+    let out = ex
+        .tx(&Ctx::background(), &reg, &spec, None, |tx| {
+            tx.set_proc_name("sp", "dbo.Site_Proc");
+            let (text, params) = tx.prepare("fo.x.get.sized", None, &a)?;
+            assert_eq!(
+                text,
+                "EXEC dbo.Site_Proc @Mode = @Mode, @Small = @Small, @Big = @Big, @Id = @Id"
+            );
+            // Each integer keeps its own width, as the modules bound it.
+            let decl: Vec<String> = params.iter().map(|p| p.declaration()).collect();
+            assert_eq!(decl, ["tinyint", "smallint", "bigint", "int"]);
+            assert!(tx.trace().is_empty(), "prepare sends nothing");
+            let r = tx.stmt_raw("fo.x.get.sized", None, &a)?;
+            Ok((r.rows().len(), tx.trace().to_vec()))
+        })
+        .unwrap();
+    assert_eq!(out, TxOutcome::Done((1, vec!["fo.x.get.sized".to_owned()])));
+}
+
+#[test]
+fn a_pool_with_a_connector_opens_its_sessions_through_it() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let srv = server(vec![Vec::new(), int_set("FolioNum", &[7]), Vec::new()]);
+    let port = srv.addr().port();
+    let cfg: dl_tds::Config =
+        format!("Server=127.0.0.1,{port};Encrypt=false;Connect Timeout=5;User ID=u;Password=p")
+            .parse()
+            .unwrap();
+    let opened = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&opened);
+    let connector: crate::db::Connector = Arc::new(move |c: &dl_tds::Config| {
+        count.fetch_add(1, Ordering::SeqCst);
+        dl_tds::Client::connect(c)
+    });
+    let mut dbs = Pools::new();
+    dbs.insert(
+        "SMILE_FO".into(),
+        Arc::new(Pool::with_connector("SMILE_FO", cfg, 1, connector)),
+    );
+    let ex = SqlExecutor {
+        manifest: Arc::new(Manifest::load().unwrap()),
+        dbs,
+        limits: Limits::default(),
+        log: Logger::discard(),
+    };
+    let reg = registry();
+    let allowed = ["mbr.folio.get"];
+    let spec = TxSpec::new("fo.x", "SMILE_FO", TxKind::Read, &allowed);
+    ex.tx(&Ctx::background(), &reg, &spec, None, |tx| {
+        tx.stmt("mbr.folio.get", &args(r#"{"n":"1"}"#)).map(|_| ())
+    })
+    .unwrap();
+    assert_eq!(opened.load(Ordering::SeqCst), 1);
+}

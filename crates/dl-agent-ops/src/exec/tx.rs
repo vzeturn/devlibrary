@@ -13,14 +13,14 @@ use std::fmt;
 use std::time::Duration;
 
 use dl_json::{Map, Value as J};
-use dl_tds::Param;
+use dl_tds::{Param, ParamValue};
 
 use super::bind::{bind_value, json_str};
 use super::{ExecErr, Limits, SetBuilder, SqlExecutor};
 use crate::ctx::Ctx;
 use crate::db::{self, DbError};
 use crate::ops;
-use crate::stmt::{Stmt, StmtParam, StmtRegistry};
+use crate::stmt::{Stmt, StmtParam, StmtParamType, StmtRegistry, key_of};
 use crate::txlog::{Claim, TxnKey, TxnLog};
 use crate::wire::Row;
 
@@ -176,10 +176,73 @@ pub struct Tx<'a, 'c> {
     log_result: Option<String>,
 }
 
-impl Tx<'_, '_> {
+impl<'a> Tx<'a, '_> {
     /// Names the site database a dynamic placeholder stands for (validated when used).
     pub fn set_db_name(&mut self, placeholder: &str, name: &str) {
         self.names.insert(placeholder.to_owned(), name.to_owned());
+    }
+
+    /// Names the procedure a `{slot}` of a statement stands for (validated when used).
+    pub fn set_proc_name(&mut self, slot: &str, name: &str) {
+        self.names.insert(slot.to_owned(), name.to_owned());
+    }
+
+    /// The text and typed parameters a statement would send for `args`: what
+    /// [`Tx::stmt`] binds, without running it (a recorded-wire diff compares these).
+    ///
+    /// # Errors
+    /// As [`Tx::stmt`], except for the database.
+    pub fn prepare(
+        &self,
+        id: &str,
+        variant: Option<&str>,
+        args: &Map,
+    ) -> Result<(String, Vec<Param>), TxError> {
+        let st = self.lookup(id, variant)?;
+        let text = st
+            .render(&self.names)
+            .map_err(|e| TxError::BadArgs(e.message))?;
+        Ok((text, bind_stmt(st, args)?))
+    }
+
+    /// As [`Tx::stmt`] (or [`Tx::stmt_variant`]) but hands back the driver's results
+    /// untouched, for a module that keeps its own row decoding. No row or byte cap is applied.
+    ///
+    /// # Errors
+    /// As [`Tx::stmt`].
+    pub fn stmt_raw(
+        &mut self,
+        id: &str,
+        variant: Option<&str>,
+        args: &Map,
+    ) -> Result<dl_tds::Results, TxError> {
+        let (text, params) = self.prepare(id, variant, args)?;
+        let r = self.conn.query(self.ctx, &text, &params)?;
+        self.trace.push(key_of(id, variant));
+        Ok(r)
+    }
+
+    fn lookup(&self, id: &str, variant: Option<&str>) -> Result<&'a Stmt, TxError> {
+        if !self.spec.allowed.contains(&id) {
+            return Err(TxError::NotAllowed(format!(
+                "{id} is not part of {}",
+                self.spec.name
+            )));
+        }
+        let st = match variant {
+            Some(v) => self.reg.variant(id, v),
+            None => self.reg.get(id),
+        }
+        .ok_or_else(|| {
+            TxError::UnknownStmt(variant.map_or(id.to_owned(), |v| format!("{id}#{v}")))
+        })?;
+        if st.family != self.spec.family {
+            return Err(TxError::NotAllowed(format!(
+                "{id} belongs to {}",
+                st.family
+            )));
+        }
+        Ok(st)
     }
 
     /// Runs the statement `id` (its only text).
@@ -215,25 +278,7 @@ impl Tx<'_, '_> {
     }
 
     fn run(&mut self, id: &str, variant: Option<&str>, args: &Map) -> Result<StmtOut, TxError> {
-        if !self.spec.allowed.contains(&id) {
-            return Err(TxError::NotAllowed(format!(
-                "{id} is not part of {}",
-                self.spec.name
-            )));
-        }
-        let st = match variant {
-            Some(v) => self.reg.variant(id, v),
-            None => self.reg.get(id),
-        }
-        .ok_or_else(|| {
-            TxError::UnknownStmt(variant.map_or(id.to_owned(), |v| format!("{id}#{v}")))
-        })?;
-        if st.family != self.spec.family {
-            return Err(TxError::NotAllowed(format!(
-                "{id} belongs to {}",
-                st.family
-            )));
-        }
+        let st = self.lookup(id, variant)?;
         let text = st
             .render(&self.names)
             .map_err(|e| TxError::BadArgs(e.message))?;
@@ -309,7 +354,7 @@ pub(crate) fn bind_stmt(st: &Stmt, args: &Map) -> Result<Vec<Param>, TxError> {
         }
         let v = bind_value(&as_op_param(p), raw)
             .map_err(|e| TxError::BadArgs(format!("{}: {e}", p.name)))?;
-        out.push(Param::new(&p.name, v));
+        out.push(Param::new(&p.name, exact_width(p.typ, v)));
     }
     let mut extra: Vec<&String> = args
         .keys()
@@ -323,6 +368,24 @@ pub(crate) fn bind_stmt(st: &Stmt, args: &Map) -> Result<Vec<Param>, TxError> {
         )));
     }
     Ok(out)
+}
+
+/// Module SQL bound each integer at its own width (.NET `byte`/`short`/`int`, Rust `u8`/`i32`),
+/// not as the `bigint` the manifest ops send (E5): the plan cache and the parameter
+/// declaration of a statement stay what the module sent before the fold.
+fn exact_width(typ: StmtParamType, v: ParamValue) -> ParamValue {
+    match (typ, v) {
+        (StmtParamType::TinyInt, ParamValue::I64(n)) => {
+            ParamValue::U8(n.and_then(|x| u8::try_from(x).ok()))
+        }
+        (StmtParamType::SmallInt, ParamValue::I64(n)) => {
+            ParamValue::I16(n.and_then(|x| i16::try_from(x).ok()))
+        }
+        (StmtParamType::Int, ParamValue::I64(n)) => {
+            ParamValue::I32(n.and_then(|x| i32::try_from(x).ok()))
+        }
+        (_, v) => v,
+    }
 }
 
 fn as_op_param(p: &StmtParam) -> ops::Param {
