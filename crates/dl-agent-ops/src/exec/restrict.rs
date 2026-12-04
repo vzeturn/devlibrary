@@ -6,6 +6,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use crate::ctx::Ctx;
+use crate::registry::Registry;
 use crate::wire::{self, Op, OpResult};
 
 use super::{Executor, rejected};
@@ -17,6 +18,7 @@ pub const NOT_ALLOWED_MESSAGE: &str = "op_not_allowed_for_this_cloud";
 pub struct Restricted {
     inner: Arc<dyn Executor>,
     allowed: HashSet<String>,
+    names: Option<Arc<Registry>>,
 }
 
 impl Restricted {
@@ -25,13 +27,25 @@ impl Restricted {
         Restricted {
             inner,
             allowed: allowed.iter().cloned().collect(),
+            names: None,
         }
+    }
+
+    /// Checks an old name as the op it leads to (`allowed` holds new names).
+    #[must_use]
+    pub fn with_names(mut self, names: Arc<Registry>) -> Restricted {
+        self.names = Some(names);
+        self
     }
 }
 
 impl Executor for Restricted {
     fn execute(&self, ctx: &Ctx, op: &Op) -> OpResult {
-        if !self.allowed.contains(&op.op) {
+        let name = self
+            .names
+            .as_ref()
+            .map_or(op.op.as_str(), |r| r.canonical(&op.op));
+        if !self.allowed.contains(name) {
             return rejected(&op.id, wire::ERR_OP_REJECTED, NOT_ALLOWED_MESSAGE);
         }
         self.inner.execute(ctx, op)

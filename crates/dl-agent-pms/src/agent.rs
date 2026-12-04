@@ -380,15 +380,20 @@ pub fn run(ctx: &Ctx, cfg: &Config, d: Deps) -> Result<(), AgentError> {
     let journal = d
         .journal
         .or_else(|| open_journal(cfg, &log, d.telemetry.as_deref()));
-    // Outermost first: old name -> new name, the profile, the journal, new name -> manifest entry, SQL.
+    // Outermost first: the profile (old names count as the new op), the journal (keyed by the wire name the
+    // request arrived with, so a rollback to the previous release still reads it), old name -> new name,
+    // new name -> manifest entry, SQL.
     let renamed: Arc<dyn Executor> = Arc::new(Renamed::new(setup.exec.clone(), reg.clone()));
+    let aliased: Arc<dyn Executor> =
+        Arc::new(Aliased::new(renamed, reg.clone(), d.telemetry.clone()));
     let mut exec: Arc<dyn Executor> = Arc::new(
-        Journaled::new(renamed, journal, log.clone(), d.telemetry.clone()).with_names(reg.clone()),
+        Journaled::new(aliased, journal, log.clone(), d.telemetry.clone()).with_names(reg.clone()),
     );
     if profile.is_some() || !cfg.allowed_ops.is_empty() {
-        exec = Arc::new(crate::exec::restrict::Restricted::new(exec, &allowed));
+        exec = Arc::new(
+            crate::exec::restrict::Restricted::new(exec, &allowed).with_names(reg.clone()),
+        );
     }
-    exec = Arc::new(Aliased::new(exec, reg, d.telemetry.clone()));
     let res = run_with(
         ctx,
         cfg,

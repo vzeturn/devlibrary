@@ -43504,5 +43504,8 @@
       "idempotent": true,
       "calls": []
     }
-  ]
+  ],
+  "meta": {
+    "registry_hash": "sha256 (lower-case hex) of the active op names (ops[].name) sorted ascending by byte order and joined by \"\\n\", no trailing newline; the hello field registry_hash and the clouds' vendored copy use this value"
+  }
 }

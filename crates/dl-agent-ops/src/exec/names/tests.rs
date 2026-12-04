@@ -89,12 +89,11 @@ fn renamed_write(r: &Registry) -> (String, String) {
 }
 
 /// The chain the agent builds, over `probe` (which stands for the SQL executor).
-fn chain(probe: &Arc<Probe>, dir: &Dir, r: &Arc<Registry>, tel: &Arc<Telemetry>) -> Aliased {
+fn chain(probe: &Arc<Probe>, dir: &Dir, r: &Arc<Registry>, tel: &Arc<Telemetry>) -> Journaled {
     let journal = Arc::new(Journal::open_dir(&dir.0, Limits::default()).unwrap());
     let renamed = Arc::new(Renamed::new(probe.clone(), r.clone()));
-    let journaled =
-        Journaled::new(renamed, Some(journal), Logger::discard(), None).with_names(r.clone());
-    Aliased::new(Arc::new(journaled), r.clone(), Some(tel.clone()))
+    let aliased = Arc::new(Aliased::new(renamed, r.clone(), Some(tel.clone())));
+    Journaled::new(aliased, Some(journal), Logger::discard(), None).with_names(r.clone())
 }
 
 #[test]
@@ -183,18 +182,43 @@ fn replay_under_alias_is_never_applied_twice() {
     assert_eq!(clash.error.unwrap().message, "request_key_conflict");
 }
 
+/// The journal keeps the wire name the request arrived with, so the previous release (which compares names
+/// exactly) can read what this one wrote and the other way round.
+#[test]
+fn the_journal_entry_carries_the_wire_name_in_both_directions() {
+    let (r, tel) = (reg(), Arc::new(Telemetry::new(None)));
+    let (old, new) = renamed_write(&r);
+    let ctx = Ctx::background();
+    for (sent, tag) in [(&old, "wire-old"), (&new, "wire-new")] {
+        let (probe, dir) = (Arc::new(Probe::default()), Dir::new(tag));
+        let ex = chain(&probe, &dir, &r, &tel);
+        assert_eq!(
+            ex.execute(&ctx, &op(sent, Some("rk-w"), false)).replayed,
+            None
+        );
+        let stored = Journal::open_dir(&dir.0, Limits::default())
+            .unwrap()
+            .get("rk-w")
+            .unwrap()
+            .unwrap();
+        assert_eq!(&stored.op, sent, "stored under the name that arrived");
+        // The other name still replays from it.
+        let other = if sent == &old { &new } else { &old };
+        assert_eq!(
+            ex.execute(&ctx, &op(other, Some("rk-w"), true)).replayed,
+            Some(true)
+        );
+        assert_eq!(probe.runs.load(Ordering::SeqCst), 1);
+    }
+}
+
 #[test]
 fn the_profile_refuses_an_op_outside_it_under_either_name() {
     let (r, tel, dir) = (reg(), Arc::new(Telemetry::new(None)), Dir::new("profile"));
     let probe = Arc::new(Probe::default());
-    let journal = Arc::new(Journal::open_dir(&dir.0, Limits::default()).unwrap());
-    let renamed = Arc::new(Renamed::new(probe.clone(), r.clone()));
-    let journaled = Arc::new(
-        Journaled::new(renamed, Some(journal), Logger::discard(), None).with_names(r.clone()),
-    );
     let allowed = r.effective(Some("azolo-pur"), &[]).unwrap();
-    let restricted = Arc::new(Restricted::new(journaled, &allowed));
-    let ex = Aliased::new(restricted, r.clone(), Some(tel));
+    let ex =
+        Restricted::new(Arc::new(chain(&probe, &dir, &r, &tel)), &allowed).with_names(r.clone());
     let pms_only = r
         .effective(Some("smile-pms"), &[])
         .unwrap()

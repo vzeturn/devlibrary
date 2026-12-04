@@ -80,6 +80,7 @@ live agents, never before both clouds that call the name have shipped the new na
 - Hello keeps `ops: ["name@ver"]` as the carrier. New optional fields (`profile`, `registry_hash`, `registry_ver`) are sent
   only after the cloud has said it understands them (the cloud's `cfg` or token response carries `hello_ext: 1`); an old cloud
   never sees them. Until then the profile name travels in the binding config, not on the wire.
+- `registry_hash` is the lower-case hex sha256 of the active op names (`ops[].name` of the registry) sorted ascending by byte order and joined by `\n` (no trailing newline); the registry states it in its `meta.registry_hash`, and the clouds compute it from their vendored name list. The agent journals a keyed write under the wire name the request arrived with and matches a stored entry by wire name or alias/new name, so a rolled-back agent still reads the journal.
 - `contract_ver` per op is unchanged; a new op name starts at 1 or inherits the aliased op's version.
 
 ### 6. Migration order (no cloud ever refuses a hello)

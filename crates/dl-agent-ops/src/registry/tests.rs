@@ -177,3 +177,23 @@ fn a_registry_with_a_clashing_alias_is_refused() {
             .contains("also an op name")
     );
 }
+
+/// The definition written in the registry's `meta` block is the one the agent computes.
+#[test]
+fn registry_hash_is_the_documented_sha256_of_the_sorted_names() {
+    let raw = dl_json::parse(EMBEDDED).unwrap();
+    assert!(
+        raw["meta"]["registry_hash"]
+            .as_str()
+            .unwrap()
+            .contains("sorted ascending")
+    );
+    let mut names: Vec<&str> = raw["ops"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| o["name"].as_str().unwrap())
+        .collect();
+    names.sort_unstable();
+    assert_eq!(reg().hash, crate::sha256_hex(names.join("\n").as_bytes()));
+}
