@@ -24,6 +24,20 @@ fn refuses_contract_drift() {
 }
 
 #[test]
+fn hello_ops_are_capped_at_max_hello_ops() {
+    let hello = |n: usize| {
+        let ops: Vec<String> = (0..n).map(|i| format!("\"fo.x.op{i}@1\"")).collect();
+        format!(
+            r#"{{"type":"hello","protocol":1,"agent_version":"dl-agent-1","schema_version":0,"contract_max":1,"ops":[{}]}}"#,
+            ops.join(",")
+        )
+    };
+    assert!(decode_json(hello(MAX_HELLO_OPS).as_bytes()).is_ok());
+    assert!(decode_json(hello(MAX_HELLO_OPS + 1).as_bytes()).is_err());
+    assert!(MAX_HELLO_OPS > 521, "the union manifest advertises 521 ops");
+}
+
+#[test]
 fn errors_never_echo_values() {
     let err = decode_json(br#"{"type":"op","id":"6f1c2b7e-8d4a-4c3b-9e2f-1a2b3c4d5e6f","op":"x","contract_ver":"SECRET-VALUE","target_db":"SMILE_FO","args":{},"request_key":null,"deadline_ms":1}"#).unwrap_err();
     assert_eq!(err.to_string(), "bad op frame at contract_ver");
