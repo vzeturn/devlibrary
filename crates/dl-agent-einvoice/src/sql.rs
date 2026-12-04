@@ -794,6 +794,30 @@ impl Sql {
         installed
     }
 
+    /// Reinstalls the whole collection set (RT-2058: the install at enrolment can fail, e.g. a
+    /// bundle error fixed by a later agent, and nothing retried it). Installs into the FO
+    /// database and, when it has its own, the POS one, with the sealed login; idempotent.
+    pub fn reinstall_collect(&self, sources: &[&str], timeout: Duration) -> Result<(), String> {
+        let want_pos = self.pos.is_some() && sources.contains(&"POS");
+        for source in std::iter::once("FO").chain(want_pos.then_some("POS")) {
+            if self.registry.is_some() {
+                let mut all: Vec<(&str, &str)> = crate::install::SCRIPTS.to_vec();
+                all.push(WRITEBACK_SCRIPT);
+                self.provision(source, &all, true, timeout.max(INSTALL_TIMEOUT))?;
+                continue;
+            }
+            let mut installed = Ok(());
+            self.conn(source)
+                .with(timeout.max(INSTALL_TIMEOUT), |c| {
+                    installed = crate::install::install_into(c);
+                    Ok(())
+                })
+                .map_err(|e| err(&format!("agent: reinstall collect SQL ({source})"), e))?;
+            installed.map_err(|e| format!("{source}: {e}"))?;
+        }
+        Ok(())
+    }
+
     /// Installs the agent's own write-back procedure into the database of `source` when it
     /// is missing, so a site enrolled before it was embedded heals before its first
     /// write-back (and its self-test passes). A DBA-owned name is never created. Returns
