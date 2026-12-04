@@ -410,6 +410,13 @@ mod tests {
         assert!(!body.to_ascii_uppercase().contains("ALTER COLUMN"));
         assert!(!body.to_ascii_uppercase().contains("TRY_CONVERT"));
         assert!(crate::legacy::post2008_feature(body).is_none());
+        // Demo bench, SQL error 102 near QUOTENAME: EXEC('...' + fn(...)) is not valid T-SQL, an
+        // EXEC argument may only join literals and variables; so no EXEC( may contain a '+'.
+        for (i, _) in body.match_indices("EXEC(") {
+            let call = &body[i..];
+            let end = call.find(");").unwrap_or(call.len());
+            assert!(!call[..end].contains("' +"), "EXEC with an expression: {}", &call[..end]);
+        }
         // Every batch is dynamic or guarded, so it compiles on a table without the new column.
         assert!(body.contains("EXEC('UPDATE dbo.MMEI_Collected"));
         // The select proc still stores into a varbinary(32) variable: the table must match it.

@@ -18,11 +18,16 @@ BEGIN
     EXEC('UPDATE dbo.MMEI_Collected
           SET SourceHash_vb = CASE WHEN DATALENGTH(CONVERT(varbinary(max), SourceHash)) = 32
                                    THEN CONVERT(varbinary(32), SourceHash) END');
-    DECLARE @dc sysname;
+    DECLARE @dc sysname, @drop nvarchar(400);
     SELECT @dc = d.name FROM sys.default_constraints d
         JOIN sys.columns c ON c.object_id = d.parent_object_id AND c.column_id = d.parent_column_id
         WHERE d.parent_object_id = OBJECT_ID('dbo.MMEI_Collected') AND c.name = 'SourceHash';
-    IF @dc IS NOT NULL EXEC('ALTER TABLE dbo.MMEI_Collected DROP CONSTRAINT ' + QUOTENAME(@dc));
+    -- A function call inside the EXEC argument is a syntax error (102): build the text first.
+    IF @dc IS NOT NULL
+    BEGIN
+        SET @drop = N'ALTER TABLE dbo.MMEI_Collected DROP CONSTRAINT ' + QUOTENAME(@dc);
+        EXEC(@drop);
+    END
     EXEC('ALTER TABLE dbo.MMEI_Collected DROP COLUMN SourceHash');
     EXEC sp_rename 'dbo.MMEI_Collected.SourceHash_vb', 'SourceHash', 'COLUMN';
 END
