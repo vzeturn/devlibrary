@@ -89,6 +89,9 @@ describe('bindings: several clouds on one agent', () => {
   it('keeps the old single attach exactly as before (no binding, re-enrol replaces the default link)', async () => {
     const agent = await enrollAgent(env, 'dl-bench');
     await admin(env, 'POST', `/admin/agents/${agent.id}/attach`, PMS);
+    // A later second, so the heartbeat hands the two commands out in the order they were queued
+    // (same second: the order falls to the random part of the id).
+    setNow(T0 + 1);
     await admin(env, 'POST', `/admin/agents/${agent.id}/attach`, { ...PMS, external_id: 'other-hotel', reenroll: true });
     expect(await products(agent.id)).toEqual(['pms-site/other-hotel']);
     const hb = await heartbeat(agent);
