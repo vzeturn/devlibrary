@@ -9,12 +9,26 @@
 //! for `pda_sync` (its login, user, tables and grants). It never alters the SMILE login
 //! or its password, and an outcome names the identity and an error code, never a password.
 
+use std::path::PathBuf;
+
 use crate::bootstrap::{Error, SqlAdminCredential};
 use crate::config::AgentIdentity;
-use crate::hosting::enroll_attempts::{Attempt, DefaultLogin, default_attempts, is_access_refusal};
+use crate::hosting::enroll_attempts::{
+    Attempt, DefaultLogin, WINDOWS_LABEL, default_attempts, is_access_refusal,
+};
+use crate::module::admin_login::{DEFAULT_DATABASE, saved_login};
 use crate::reporting::{Logger, Value};
 use crate::security::SharedSecretStore;
 use crate::util::ctx::Ctx;
+
+/// The code of a repair round that had no stored SQL administrator login to use.
+pub const SQL_ADMIN_MISSING: &str = "SQL_ADMIN_MISSING";
+/// The label of the stored administrator attempt before its login is known.
+const SAVED_LABEL: &str = "sql:saved";
+
+/// What the operator does when the repair has no administrator login: the hub's attach
+/// command runs the grants verb with the login and its password (never printed).
+pub const ADMIN_MISSING_HINT: &str = "No SQL administrator login is stored on this agent (SQL_ADMIN_MISSING). Re-enter it from the hub: attach command `dl-agent pda-grants --sql-admin-user <login>` with the password in DL_AGENT_PDA_SQL_ADMIN_PASSWORD (runbook code SQL_ADMIN_MISSING), or add a SQL login to sql.json";
 
 /// Category of the self-repair's log lines.
 pub const REPAIR_CATEGORY: &str = "MM.PdaOrder.SyncAgent.Commands.BootstrapGrantsRepair";
@@ -39,6 +53,9 @@ pub struct RepairOutcome {
     /// The ids of the bootstrap steps the identity that applied it ran (RT-1425: each one
     /// becomes a `SQL_GRANT_APPLIED` site event); empty when none ran.
     pub applied_steps: Vec<String>,
+    /// Why no stored SQL administrator login could be used (the round then fell back to the
+    /// other identities); `None` when one was found.
+    pub admin_missing: Option<String>,
 }
 
 impl RepairOutcome {
@@ -84,18 +101,27 @@ pub trait GrantsRepair: Send + Sync {
 /// Runs the bootstrap as one identity; the ids of the SQL steps it executed.
 pub type ApplyAs = dyn Fn(&SqlAdminCredential, &Ctx) -> Result<Vec<String>, Error> + Send + Sync;
 
+/// The stored SQL administrator login: its label and credential, or why there is none.
+pub type SavedAdmin = dyn Fn() -> Result<(String, SqlAdminCredential), String> + Send + Sync;
+
 /// The bootstrap of `enroll` and `grants` for the enrolled target, as each identity of
 /// `pda-enroll` in turn (`BootstrapGrantsRepair`).
 pub struct BootstrapGrantsRepair {
     attempts: Vec<Attempt>,
     apply: Box<ApplyAs>,
+    saved: Option<Box<SavedAdmin>>,
     log: Logger,
 }
 
 impl BootstrapGrantsRepair {
     /// The real repair: `pda-enroll`'s identities ([`DefaultLogin::from_process`]) and
     /// the real bootstrapper for `identity`'s SQL target; `log` is the root logger.
-    pub fn new(secrets: SharedSecretStore, identity: AgentIdentity, log: &Logger) -> Self {
+    pub fn new(
+        secrets: SharedSecretStore,
+        identity: AgentIdentity,
+        data_dir: PathBuf,
+        log: &Logger,
+    ) -> Self {
         let root = log.clone();
         let apply =
             move |credential: &SqlAdminCredential, ctx: &Ctx| -> Result<Vec<String>, Error> {
@@ -117,11 +143,31 @@ impl BootstrapGrantsRepair {
                     .map(|s| s.id.clone())
                     .collect())
             };
-        Self::with_parts(
-            default_attempts(&DefaultLogin::from_process()),
-            Box::new(apply),
-            log,
-        )
+        let mut attempts = default_attempts(&DefaultLogin::from_process());
+        if !cfg!(windows)
+            && let Some(first) = attempts.first_mut()
+        {
+            *first = Attempt::Skipped {
+                label: WINDOWS_LABEL.to_owned(),
+                reason: "Windows authentication needs a Windows host".to_owned(),
+            };
+        }
+        Self::with_parts(attempts, Box::new(apply), log).with_saved_admin(Box::new(move || {
+            let l = saved_login(&data_dir, DEFAULT_DATABASE).map_err(|e| e.to_string())?;
+            crate::reporting::scrubber::register(Some(&l.password));
+            Ok((
+                format!("sql:{}", l.user),
+                SqlAdminCredential::sql(&l.user, &l.password),
+            ))
+        }))
+    }
+
+    /// Tries the SQL administrator login the agent stored (`sql.json`) before every other
+    /// identity (RT-1429): the one identity that works on a host without Windows
+    /// authentication.
+    pub fn with_saved_admin(mut self, saved: Box<SavedAdmin>) -> Self {
+        self.saved = Some(saved);
+        self
     }
 
     /// A repair over given identities and runner (tests).
@@ -129,6 +175,7 @@ impl BootstrapGrantsRepair {
         BootstrapGrantsRepair {
             attempts,
             apply,
+            saved: None,
             log: log.for_category(REPAIR_CATEGORY),
         }
     }
@@ -152,7 +199,17 @@ fn failure(e: &Error) -> (String, bool) {
 impl GrantsRepair for BootstrapGrantsRepair {
     fn try_repair(&self, ctx: &Ctx) -> RepairOutcome {
         let mut out = RepairOutcome::default();
-        for attempt in &self.attempts {
+        let stored = self.saved.as_ref().map(|saved| match saved() {
+            Ok((label, credential)) => Attempt::Try { label, credential },
+            Err(why) => {
+                out.admin_missing = Some(why.clone());
+                Attempt::Skipped {
+                    label: SAVED_LABEL.to_owned(),
+                    reason: format!("{SQL_ADMIN_MISSING}: {why}"),
+                }
+            }
+        });
+        for attempt in stored.iter().chain(&self.attempts) {
             if ctx.is_done() {
                 break;
             }
@@ -323,6 +380,72 @@ mod tests {
         assert_eq!(*ran.lock().unwrap(), ["windows"]);
         assert_eq!(out.attempts.len(), 1);
         assert_eq!(out.applied_by(), None);
+    }
+
+    fn saved(login: Result<&'static str, &'static str>) -> Box<SavedAdmin> {
+        Box::new(move || {
+            login
+                .map(|u| (format!("sql:{u}"), SqlAdminCredential::sql(u, PASSWORD)))
+                .map_err(str::to_owned)
+        })
+    }
+
+    #[test]
+    fn the_stored_sql_admin_runs_first_and_windows_is_not_needed() {
+        let (apply, ran) = runner(vec![Ok(vec!["narrow_full_rw".into()])]);
+        let repair =
+            BootstrapGrantsRepair::with_parts(attempts(Some(PASSWORD)), apply, &Logger::none())
+                .with_saved_admin(saved(Ok("dlagent")));
+
+        let out = repair.try_repair(&Ctx::background());
+
+        assert_eq!(*ran.lock().unwrap(), ["dlagent"]);
+        assert_eq!(out.applied_by(), Some("sql:dlagent"));
+        assert_eq!(out.applied_steps, ["narrow_full_rw"]);
+        assert_eq!(out.admin_missing, None);
+        let json = dl_json::to_string(&out.to_json());
+        assert!(!json.contains(PASSWORD) && !out.summary().contains(PASSWORD));
+    }
+
+    #[test]
+    fn a_refused_stored_admin_falls_back_to_windows() {
+        let (apply, ran) = runner(vec![
+            refused(codes::SQL_LOGIN_FAILED),
+            Ok(vec!["narrow_full_rw".into()]),
+        ]);
+        let repair =
+            BootstrapGrantsRepair::with_parts(attempts(Some(PASSWORD)), apply, &Logger::none())
+                .with_saved_admin(saved(Ok("dlagent")));
+
+        let out = repair.try_repair(&Ctx::background());
+
+        assert_eq!(*ran.lock().unwrap(), ["dlagent", "windows"]);
+        assert_eq!(out.applied_by(), Some("windows"));
+    }
+
+    #[test]
+    fn no_stored_admin_is_reported_with_the_code_and_the_other_identities_still_run() {
+        let (apply, ran) = runner(vec![Err(Error::unexpected(
+            "System.InvalidOperationException",
+            "integrated authentication needs Windows (SSPI)",
+        ))]);
+        let repair =
+            BootstrapGrantsRepair::with_parts(attempts(Some(PASSWORD)), apply, &Logger::none())
+                .with_saved_admin(saved(Err("sql.json holds no SQL Server login")));
+
+        let out = repair.try_repair(&Ctx::background());
+
+        assert_eq!(*ran.lock().unwrap(), ["windows"]);
+        assert_eq!(out.applied_by(), None);
+        assert!(out.admin_missing.is_some());
+        assert!(
+            out.summary()
+                .starts_with("sql:saved: skipped: SQL_ADMIN_MISSING"),
+            "{}",
+            out.summary()
+        );
+        assert!(ADMIN_MISSING_HINT.contains("pda-grants --sql-admin-user"));
+        assert!(!ADMIN_MISSING_HINT.contains(PASSWORD));
     }
 
     #[test]

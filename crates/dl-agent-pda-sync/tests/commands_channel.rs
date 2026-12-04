@@ -412,6 +412,7 @@ impl FakeRepair {
                     })
                     .collect(),
                 applied_steps: Vec::new(),
+                admin_missing: None,
             },
             probe: probe.clone(),
             calls: AtomicUsize::new(0),
