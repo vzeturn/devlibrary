@@ -22,6 +22,7 @@ pub mod ops;
 pub mod pat;
 pub mod pins;
 pub mod provision;
+pub mod registry;
 pub mod stmt;
 pub mod telemetry;
 pub mod txlog;

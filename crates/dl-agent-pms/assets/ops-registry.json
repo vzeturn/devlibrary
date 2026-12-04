@@ -2229,8 +2229,11 @@
       {
         "name": "OwnerRoomList",
         "columns": [
+          "HotelID",
           "OwnerID",
-          "RoomPerYear"
+          "RoomCode",
+          "RoomPerYear",
+          "ShareRate"
         ]
       },
       {
@@ -2495,6 +2498,7 @@
         "columns": [
           "DailyRate",
           "Description",
+          "DRate",
           "IsDisabled",
           "isPackage",
           "LastChangeClerkID",
@@ -2584,6 +2588,7 @@
           "DisplayOrder",
           "ExposureCode",
           "Floor",
+          "HotelID",
           "HSKPClean",
           "HSKPOccupied",
           "Inspected",
@@ -3339,6 +3344,135 @@
           "HotelID",
           "StsCode"
         ]
+      },
+      {
+        "name": "FloorObjects",
+        "columns": [
+          "FloorNum",
+          "HotelID",
+          "ObjectAttr2",
+          "ObjectID",
+          "ObjectText",
+          "ObjectType",
+          "ObjectX",
+          "ObjectX2",
+          "ObjectY",
+          "ObjectY2"
+        ]
+      },
+      {
+        "name": "OwnerExp",
+        "columns": [
+          "Amount",
+          "ExpCode",
+          "Notes",
+          "RoomCode"
+        ]
+      },
+      {
+        "name": "OwnerMonthExp",
+        "columns": [
+          "nSeq",
+          "OwnerID",
+          "Period",
+          "RoomCode"
+        ]
+      },
+      {
+        "name": "OwnerMonthIncome",
+        "columns": [
+          "nSeq",
+          "OwnerID",
+          "Period",
+          "RoomCode"
+        ]
+      },
+      {
+        "name": "RoomMapInfor",
+        "columns": [
+          "Floor",
+          "HotelID",
+          "RoomCode",
+          "RoomHeight",
+          "RoomLeft",
+          "RoomTop",
+          "RoomWidth"
+        ]
+      },
+      {
+        "name": "SalesActive",
+        "columns": [
+          "ActionBy",
+          "ActionCode",
+          "ActionDate",
+          "ActionNote",
+          "ActionResult",
+          "CancelBy",
+          "CancelTime",
+          "ClientFolioNum",
+          "HotelID",
+          "isCancel",
+          "LastChangeBy",
+          "LastChangeTime",
+          "RaiseBy",
+          "RaiseDate",
+          "ResultCode",
+          "ResultTime",
+          "SalesPerson",
+          "seq",
+          "TraceDate",
+          "TraceNote",
+          "TraceResult"
+        ]
+      },
+      {
+        "name": "UserDefine2",
+        "columns": [
+          "Description",
+          "UserDefCode"
+        ]
+      },
+      {
+        "name": "UserDefine3",
+        "columns": [
+          "Description",
+          "UserDefCode"
+        ]
+      },
+      {
+        "name": "UserDefine4",
+        "columns": [
+          "Description",
+          "UserDefCode"
+        ]
+      },
+      {
+        "name": "UserDefine5",
+        "columns": [
+          "Description",
+          "UserDefCode"
+        ]
+      },
+      {
+        "name": "UserDefine6",
+        "columns": [
+          "Description",
+          "UserDefCode"
+        ]
+      },
+      {
+        "name": "UserDefine7",
+        "columns": [
+          "Description",
+          "UserDefCode"
+        ]
+      },
+      {
+        "name": "UserDefine8",
+        "columns": [
+          "Description",
+          "UserDefCode"
+        ]
       }
     ],
     "excluded_proc_patterns": [
@@ -3656,7 +3790,25 @@
         "pos.check.get.outboxSource",
         "pos.outlet.list",
         "pos.shift.list.payments",
-        "pos.payment.list.modes"
+        "pos.payment.list.modes",
+        "fo.room.list.floorObjects",
+        "fo.room.list.mapRooms",
+        "fo.owner.list.expLines",
+        "fo.owner.list.monthExp",
+        "fo.owner.list.monthIncome",
+        "fo.owner.list.roomRevenue",
+        "fo.owner.list.roomShares",
+        "fo.rate.list.codeFlags",
+        "fo.room.list.mapInfo",
+        "fo.sales.list.activities",
+        "fo.profile.list.userDefine1",
+        "fo.profile.list.userDefine2",
+        "fo.profile.list.userDefine3",
+        "fo.profile.list.userDefine4",
+        "fo.profile.list.userDefine5",
+        "fo.profile.list.userDefine6",
+        "fo.profile.list.userDefine7",
+        "fo.profile.list.userDefine8"
       ]
     },
     "azolo-pur": {
@@ -4217,6 +4369,11 @@
       "until": "2027-02-28"
     },
     {
+      "from": "bo.arap.rebalance",
+      "to": "bo.gl.rebalance.arap",
+      "until": "2027-02-28"
+    },
+    {
       "from": "bo.auth.clerk",
       "to": "bo.security.get.clerk",
       "until": "2027-02-28"
@@ -4302,8 +4459,18 @@
       "until": "2027-02-28"
     },
     {
+      "from": "bo.fa.adjust",
+      "to": "bo.fixedAsset.adjust",
+      "until": "2027-02-28"
+    },
+    {
       "from": "bo.fa.assets",
       "to": "bo.fixedAsset.list.assets",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.fa.batch",
+      "to": "bo.fixedAsset.batch",
       "until": "2027-02-28"
     },
     {
@@ -4312,8 +4479,23 @@
       "until": "2027-02-28"
     },
     {
+      "from": "bo.fa.dispose",
+      "to": "bo.fixedAsset.dispose",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.fa.import",
+      "to": "bo.fixedAsset.import",
+      "until": "2027-02-28"
+    },
+    {
       "from": "bo.fa.locations",
       "to": "bo.fixedAsset.list.locations",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.fa.post",
+      "to": "bo.fixedAsset.post",
       "until": "2027-02-28"
     },
     {
@@ -4807,6 +4989,11 @@
       "until": "2027-02-28"
     },
     {
+      "from": "bo.isInvoice.list",
+      "to": "bo.ar.list.invoices",
+      "until": "2027-02-28"
+    },
+    {
       "from": "bo.isInvoice.scope",
       "to": "bo.ar.get.invoiceScope",
       "until": "2027-02-28"
@@ -5152,6 +5339,16 @@
       "until": "2027-02-28"
     },
     {
+      "from": "bo.purMl.approve",
+      "to": "bo.marketList.approve",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purMl.create",
+      "to": "bo.marketList.create",
+      "until": "2027-02-28"
+    },
+    {
       "from": "bo.purMl.facts",
       "to": "bo.marketList.list.facts",
       "until": "2027-02-28"
@@ -5192,8 +5389,18 @@
       "until": "2027-02-28"
     },
     {
+      "from": "bo.purMl.search",
+      "to": "bo.marketList.search",
+      "until": "2027-02-28"
+    },
+    {
       "from": "bo.purMl.toPr",
       "to": "bo.marketList.create.pr",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purMl.update",
+      "to": "bo.marketList.update",
       "until": "2027-02-28"
     },
     {
@@ -5217,6 +5424,11 @@
       "until": "2027-02-28"
     },
     {
+      "from": "bo.purPo.cancel",
+      "to": "bo.po.cancel",
+      "until": "2027-02-28"
+    },
+    {
       "from": "bo.purPo.candidates",
       "to": "bo.po.list.candidates",
       "until": "2027-02-28"
@@ -5227,6 +5439,11 @@
       "until": "2027-02-28"
     },
     {
+      "from": "bo.purPo.create",
+      "to": "bo.po.create",
+      "until": "2027-02-28"
+    },
+    {
       "from": "bo.purPo.createManual",
       "to": "bo.po.create.manual",
       "until": "2027-02-28"
@@ -5234,6 +5451,11 @@
     {
       "from": "bo.purPo.facts",
       "to": "bo.po.list.facts",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purPo.finish",
+      "to": "bo.po.finish",
       "until": "2027-02-28"
     },
     {
@@ -5252,8 +5474,38 @@
       "until": "2027-02-28"
     },
     {
+      "from": "bo.purPo.reassign",
+      "to": "bo.po.reassign",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purPo.recreate",
+      "to": "bo.po.recreate",
+      "until": "2027-02-28"
+    },
+    {
       "from": "bo.purPo.settings",
       "to": "bo.po.list.settings",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purPrPic.add",
+      "to": "bo.pr.add.picture",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purPrPic.get",
+      "to": "bo.pr.get.picture",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purPrPic.list",
+      "to": "bo.pr.list.picture",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purPrPic.remove",
+      "to": "bo.pr.remove.picture",
       "until": "2027-02-28"
     },
     {
@@ -5362,6 +5614,11 @@
       "until": "2027-02-28"
     },
     {
+      "from": "bo.purRcv.audit",
+      "to": "bo.receiving.audit",
+      "until": "2027-02-28"
+    },
+    {
       "from": "bo.purRcv.draftSource",
       "to": "bo.receiving.get.draftSource",
       "until": "2027-02-28"
@@ -5402,6 +5659,11 @@
       "until": "2027-02-28"
     },
     {
+      "from": "bo.purRcv.handoff",
+      "to": "bo.receiving.handoff",
+      "until": "2027-02-28"
+    },
+    {
       "from": "bo.purRcv.handoffs",
       "to": "bo.receiving.list.handoffs",
       "until": "2027-02-28"
@@ -5409,6 +5671,11 @@
     {
       "from": "bo.purRcv.po",
       "to": "bo.receiving.get.po",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purRcv.post",
+      "to": "bo.receiving.post",
       "until": "2027-02-28"
     },
     {
@@ -5542,8 +5809,23 @@
       "until": "2027-02-28"
     },
     {
+      "from": "bo.purStr.approve",
+      "to": "bo.storeRequisition.approve",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purStr.create",
+      "to": "bo.storeRequisition.create",
+      "until": "2027-02-28"
+    },
+    {
       "from": "bo.purStr.facts",
       "to": "bo.storeRequisition.list.facts",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purStr.get",
+      "to": "bo.storeRequisition.get",
       "until": "2027-02-28"
     },
     {
@@ -5574,6 +5856,31 @@
     {
       "from": "bo.purStr.postedSearch",
       "to": "bo.storeRequisition.search.posted",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purStr.reject",
+      "to": "bo.storeRequisition.reject",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purStr.search",
+      "to": "bo.storeRequisition.search",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purStr.submit",
+      "to": "bo.storeRequisition.submit",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purStr.update",
+      "to": "bo.storeRequisition.update",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purVnd.assign",
+      "to": "bo.vendor.assign",
       "until": "2027-02-28"
     },
     {
@@ -5617,6 +5924,21 @@
       "until": "2027-02-28"
     },
     {
+      "from": "bo.purVndContract.create",
+      "to": "bo.vendorContract.create",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purVndContract.delete",
+      "to": "bo.vendorContract.delete",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purVndContract.list",
+      "to": "bo.vendorContract.list",
+      "until": "2027-02-28"
+    },
+    {
       "from": "bo.purVndContract.paymentCreate",
       "to": "bo.vendorContract.create.payment",
       "until": "2027-02-28"
@@ -5637,6 +5959,11 @@
       "until": "2027-02-28"
     },
     {
+      "from": "bo.purVndContract.update",
+      "to": "bo.vendorContract.update",
+      "until": "2027-02-28"
+    },
+    {
       "from": "bo.purVndPortal.accountChange",
       "to": "bo.vendorPortal.change.account",
       "until": "2027-02-28"
@@ -5647,8 +5974,23 @@
       "until": "2027-02-28"
     },
     {
+      "from": "bo.purVndPortal.ack",
+      "to": "bo.vendorPortal.ack",
+      "until": "2027-02-28"
+    },
+    {
       "from": "bo.purVndPortal.acks",
       "to": "bo.vendorPortal.list.acks",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purVndPortal.decide",
+      "to": "bo.vendorPortal.decide",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purVndPortal.invite",
+      "to": "bo.vendorPortal.invite",
       "until": "2027-02-28"
     },
     {
@@ -5682,6 +6024,11 @@
       "until": "2027-02-28"
     },
     {
+      "from": "bo.purVndPortal.signOut",
+      "to": "bo.vendorPortal.signOut",
+      "until": "2027-02-28"
+    },
+    {
       "from": "bo.purVndQuote.attachment",
       "to": "bo.vendorQuote.get.attachment",
       "until": "2027-02-28"
@@ -5694,6 +6041,26 @@
     {
       "from": "bo.purVndQuote.attachmentDelete",
       "to": "bo.vendorQuote.delete.attachment",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purVndQuote.create",
+      "to": "bo.vendorQuote.create",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purVndQuote.delete",
+      "to": "bo.vendorQuote.delete",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purVndQuote.search",
+      "to": "bo.vendorQuote.search",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purVndQuote.update",
+      "to": "bo.vendorQuote.update",
       "until": "2027-02-28"
     },
     {
@@ -5857,6 +6224,11 @@
       "until": "2027-02-28"
     },
     {
+      "from": "fo.hotelDate.get",
+      "to": "fo.hotel.get.date",
+      "until": "2027-02-28"
+    },
+    {
       "from": "fo.houseFrame.discrepancy",
       "to": "fo.housekeeping.get.frameDiscrepancy",
       "until": "2027-02-28"
@@ -5929,6 +6301,11 @@
     {
       "from": "fo.inhouse.guestsInHouse",
       "to": "fo.stay.get.guestsInHouse",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.inhouse.list",
+      "to": "fo.stay.list.inHouse",
       "until": "2027-02-28"
     },
     {
@@ -6567,6 +6944,11 @@
       "until": "2027-02-28"
     },
     {
+      "from": "fo.pos.post",
+      "to": "fo.folio.post.pos",
+      "until": "2027-02-28"
+    },
+    {
       "from": "fo.procReport.birthdays",
       "to": "fo.report.list.birthdays",
       "until": "2027-02-28"
@@ -6599,6 +6981,11 @@
     {
       "from": "fo.purInt.stockLinks",
       "to": "fo.service.list.minibarStockLinks",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.ratecodes.list",
+      "to": "fo.rate.list.codes",
       "until": "2027-02-28"
     },
     {
@@ -6742,8 +7129,23 @@
       "until": "2027-02-28"
     },
     {
+      "from": "pos.outbox.claim",
+      "to": "pos.check.claim.outbox",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "pos.outbox.complete",
+      "to": "pos.check.complete.outbox",
+      "until": "2027-02-28"
+    },
+    {
       "from": "pos.outbox.source",
       "to": "pos.check.get.outboxSource",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "pos.outlets.list",
+      "to": "pos.outlet.list",
       "until": "2027-02-28"
     },
     {
@@ -6764,6 +7166,96 @@
     {
       "from": "pos.tender.modes",
       "to": "pos.payment.list.modes",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.floorObjects",
+      "to": "fo.room.list.floorObjects",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.hotelMapRooms",
+      "to": "fo.room.list.mapRooms",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.ownerExpLines",
+      "to": "fo.owner.list.expLines",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.ownerMonthExp",
+      "to": "fo.owner.list.monthExp",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.ownerMonthIncome",
+      "to": "fo.owner.list.monthIncome",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.ownerRoomRevenue",
+      "to": "fo.owner.list.roomRevenue",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.ownerRoomShares",
+      "to": "fo.owner.list.roomShares",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.rateCodeFlags",
+      "to": "fo.rate.list.codeFlags",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.roomMapInfor",
+      "to": "fo.room.list.mapInfo",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.salesActivities",
+      "to": "fo.sales.list.activities",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.userDefine1",
+      "to": "fo.profile.list.userDefine1",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.userDefine2",
+      "to": "fo.profile.list.userDefine2",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.userDefine3",
+      "to": "fo.profile.list.userDefine3",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.userDefine4",
+      "to": "fo.profile.list.userDefine4",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.userDefine5",
+      "to": "fo.profile.list.userDefine5",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.userDefine6",
+      "to": "fo.profile.list.userDefine6",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.userDefine7",
+      "to": "fo.profile.list.userDefine7",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.userDefine8",
+      "to": "fo.profile.list.userDefine8",
       "until": "2027-02-28"
     }
   ],
@@ -40774,6 +41266,629 @@
           }
         }
       ]
+    },
+    {
+      "name": "fo.room.list.floorObjects",
+      "manifest_name": "fo.lookup.floorObjects",
+      "manifest_index": 595,
+      "family": "fo",
+      "area": "room",
+      "verb": "list",
+      "sub": "floorObjects",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FloorObjects",
+            "columns": [
+              "FloorNum",
+              "ObjectID",
+              "ObjectText",
+              "ObjectType",
+              "ObjectX",
+              "ObjectY",
+              "ObjectX2",
+              "ObjectY2",
+              "ObjectAttr2",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.room.list.mapRooms",
+      "manifest_name": "fo.lookup.hotelMapRooms",
+      "manifest_index": 596,
+      "family": "fo",
+      "area": "room",
+      "verb": "list",
+      "sub": "mapRooms",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Room",
+            "columns": [
+              "RoomCode",
+              "RoomTypeCode",
+              "Floor",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.owner.list.expLines",
+      "manifest_name": "fo.lookup.ownerExpLines",
+      "manifest_index": 597,
+      "family": "fo",
+      "area": "owner",
+      "verb": "list",
+      "sub": "expLines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "OwnerExp",
+            "columns": [
+              "RoomCode",
+              "ExpCode",
+              "Notes",
+              "Amount"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.owner.list.monthExp",
+      "manifest_name": "fo.lookup.ownerMonthExp",
+      "manifest_index": 598,
+      "family": "fo",
+      "area": "owner",
+      "verb": "list",
+      "sub": "monthExp",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "OwnerMonthExp",
+            "columns": [
+              "nSeq",
+              "OwnerID",
+              "RoomCode"
+            ],
+            "where": [
+              {
+                "column": "Period",
+                "op": "=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.owner.list.monthIncome",
+      "manifest_name": "fo.lookup.ownerMonthIncome",
+      "manifest_index": 599,
+      "family": "fo",
+      "area": "owner",
+      "verb": "list",
+      "sub": "monthIncome",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "OwnerMonthIncome",
+            "columns": [
+              "nSeq",
+              "OwnerID",
+              "RoomCode"
+            ],
+            "where": [
+              {
+                "column": "Period",
+                "op": "=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.owner.list.roomRevenue",
+      "manifest_name": "fo.lookup.ownerRoomRevenue",
+      "manifest_index": 600,
+      "family": "fo",
+      "area": "owner",
+      "verb": "list",
+      "sub": "roomRevenue",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "OriginRoom"
+            ],
+            "where": [
+              {
+                "column": "TransactionCode",
+                "op": "=",
+                "param": {
+                  "name": "trnCode",
+                  "type": "varchar",
+                  "size": 10,
+                  "value": "400"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "dateFrom",
+                  "type": "date",
+                  "arg": "dateFrom"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<",
+                "param": {
+                  "name": "dateTo",
+                  "type": "date",
+                  "arg": "dateTo"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "SubAmount",
+                "as": "SumSubAmount"
+              }
+            ],
+            "group_by": [
+              "OriginRoom"
+            ],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.owner.list.roomShares",
+      "manifest_name": "fo.lookup.ownerRoomShares",
+      "manifest_index": 601,
+      "family": "fo",
+      "area": "owner",
+      "verb": "list",
+      "sub": "roomShares",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "OwnerRoomList",
+            "columns": [
+              "OwnerID",
+              "RoomCode",
+              "ShareRate",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.rate.list.codeFlags",
+      "manifest_name": "fo.lookup.rateCodeFlags",
+      "manifest_index": 602,
+      "family": "fo",
+      "area": "rate",
+      "verb": "list",
+      "sub": "codeFlags",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "RateCode",
+            "columns": [
+              "RateCode",
+              "Description",
+              "DRate",
+              "DailyRate"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.room.list.mapInfo",
+      "manifest_name": "fo.lookup.roomMapInfor",
+      "manifest_index": 603,
+      "family": "fo",
+      "area": "room",
+      "verb": "list",
+      "sub": "mapInfo",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "RoomMapInfor",
+            "columns": [
+              "RoomCode",
+              "Floor",
+              "RoomTop",
+              "RoomLeft",
+              "RoomWidth",
+              "RoomHeight",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.sales.list.activities",
+      "manifest_name": "fo.lookup.salesActivities",
+      "manifest_index": 604,
+      "family": "fo",
+      "area": "sales",
+      "verb": "list",
+      "sub": "activities",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "SalesActive",
+            "columns": [
+              "seq",
+              "ClientFolioNum",
+              "SalesPerson",
+              "RaiseDate",
+              "RaiseBy",
+              "TraceDate",
+              "TraceNote",
+              "TraceResult",
+              "ActionBy",
+              "ActionDate",
+              "ActionNote",
+              "ActionResult",
+              "ActionCode",
+              "ResultCode",
+              "ResultTime",
+              "isCancel",
+              "CancelBy",
+              "CancelTime",
+              "LastChangeBy",
+              "LastChangeTime",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.list.userDefine1",
+      "manifest_name": "fo.lookup.userDefine1",
+      "manifest_index": 605,
+      "family": "fo",
+      "area": "profile",
+      "verb": "list",
+      "sub": "userDefine1",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "UserDefine1",
+            "columns": [
+              "UserDefCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.list.userDefine2",
+      "manifest_name": "fo.lookup.userDefine2",
+      "manifest_index": 606,
+      "family": "fo",
+      "area": "profile",
+      "verb": "list",
+      "sub": "userDefine2",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "UserDefine2",
+            "columns": [
+              "UserDefCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.list.userDefine3",
+      "manifest_name": "fo.lookup.userDefine3",
+      "manifest_index": 607,
+      "family": "fo",
+      "area": "profile",
+      "verb": "list",
+      "sub": "userDefine3",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "UserDefine3",
+            "columns": [
+              "UserDefCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.list.userDefine4",
+      "manifest_name": "fo.lookup.userDefine4",
+      "manifest_index": 608,
+      "family": "fo",
+      "area": "profile",
+      "verb": "list",
+      "sub": "userDefine4",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "UserDefine4",
+            "columns": [
+              "UserDefCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.list.userDefine5",
+      "manifest_name": "fo.lookup.userDefine5",
+      "manifest_index": 609,
+      "family": "fo",
+      "area": "profile",
+      "verb": "list",
+      "sub": "userDefine5",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "UserDefine5",
+            "columns": [
+              "UserDefCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.list.userDefine6",
+      "manifest_name": "fo.lookup.userDefine6",
+      "manifest_index": 610,
+      "family": "fo",
+      "area": "profile",
+      "verb": "list",
+      "sub": "userDefine6",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "UserDefine6",
+            "columns": [
+              "UserDefCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.list.userDefine7",
+      "manifest_name": "fo.lookup.userDefine7",
+      "manifest_index": 611,
+      "family": "fo",
+      "area": "profile",
+      "verb": "list",
+      "sub": "userDefine7",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "UserDefine7",
+            "columns": [
+              "UserDefCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.list.userDefine8",
+      "manifest_name": "fo.lookup.userDefine8",
+      "manifest_index": 612,
+      "family": "fo",
+      "area": "profile",
+      "verb": "list",
+      "sub": "userDefine8",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "UserDefine8",
+            "columns": [
+              "UserDefCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
     }
   ],
   "retired": [
@@ -42362,6 +43477,30 @@
       "target": "PMS",
       "target_db": null,
       "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": []
+    },
+    {
+      "manifest_name": "fo.coCheckList.get",
+      "manifest_index": 593,
+      "status": "in_process",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": []
+    },
+    {
+      "manifest_name": "fo.coCheckList.save",
+      "manifest_index": 594,
+      "status": "in_process",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
       "idempotent": true,
       "calls": []
     }

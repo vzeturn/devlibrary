@@ -121,7 +121,7 @@ Areas (RT-2055 phase 1b: SMILE business domains of the database, 43 in total; op
 - bo (18): inventory 61, pr 39, receiving 33, security 25, gl 22, po 21, ar 17, config 17, marketList 16, cashBank 14, storeRequisition 14, vendorPortal 13, fixedAsset 10, vendorContract 10, vendor 8, ap 7, vendorQuote 7, recipe 2
 Old names stay as aliases until 2027-02-28 (the manifest names; the phase 1 names were never released). Profiles stay per project and only list ops; a profile name never appears in an op name.
 
-Measured counts: 553 active ops, 40 retired (16 merged, 20 duplicate receiving ops, 4 in-process), 531 aliases until 2027-02-28.
-Profiles (ops + aliases pointing at them): smile-pms 305+305, azolo-pur 219+204, azolo-bo 223+227; limit 2000, 75 percent = 1500.
+Measured counts: 553 active ops, 40 retired (16 merged, 20 duplicate receiving ops, 4 in-process), 531 aliases until 2027-02-28. RT-2055 phase 4 (agent release): +50 alias rows for renamed ops that had none, +18 `fo.lookup.*` reads azolo-pms calls (now `fo.room|owner|rate|sales|profile.list.*`) and +2 in-process `fo.coCheckList.*` ops: 571 active ops, 42 retired (6 in-process), 599 aliases.
+Profiles (ops + aliases pointing at them): smile-pms 305+305, azolo-pur 219+204, azolo-bo 223+227; limit 2000, 75 percent = 1500. After phase 4: smile-pms 323 + 331, azolo-pur 219 + 240, azolo-bo 223 + 242, no profile 571 + 599.
 `bo.purSec.options` was missing from the inventory CSV (592 rows for 593 manifest ops); it is a PUR read, profile azolo-pur.
 The full old (manifest) -> new map is `crates/dl-agent-pms/assets/ops-rename-map.csv`.

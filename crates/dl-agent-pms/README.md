@@ -29,8 +29,13 @@ customer database (no `MM_OpLog`, no migrations, no retention job).
   other value is a bad frame, close 4400). The executor refuses an op whose manifest
   `target_db` differs (`rejected`, `target_db_mismatch`) and one whose database is not
   configured (`failed`, `DB_UNAVAILABLE`).
-- **`hello`**: `schema_version: 0`, `contract_max` and `ops: ["fo.hotelDate.get@1", …]`,
-  the ops of the embedded manifest that have agent calls (what this build runs). The cloud
+- **`hello`**: `schema_version: 0`, `contract_max` and `ops: ["fo.hotel.get.date@1", "fo.hotelDate.get@1", …]`:
+  the new names of the binding's profile (`profile` in the binding config: `smile-pms`, `azolo-pur` or
+  `azolo-bo`; `allowed_ops` may only narrow it; no profile: every op this build runs) and, until the alias
+  date in `ops-registry.json`, the old names that lead to the same ops. An old name in an op frame runs the
+  new op and counts `alias_hit{from}` in `pms.status`; an op outside the profile is `rejected`
+  `op_not_allowed_for_this_cloud`. `profile`, `registry_hash` and `registry_ver` join the hello only after the
+  cloud sent `hello_ext: 1` (token answer or `cfg`); an older cloud never sees them (ADR 0013). The cloud
   gates on that list; the agent still answers a `contract_ver` it does not run `rejected`
   `CONTRACT_UNSUPPORTED`, and an op it does not know or that runs in the cloud only
   `rejected` `OP_REJECTED` (`unknown_op` / `in_process_only`), as SMILE-PMS's shared

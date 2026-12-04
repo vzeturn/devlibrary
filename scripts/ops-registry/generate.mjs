@@ -5,7 +5,7 @@
 // Source:  crates/dl-agent-pms/assets/ops-registry.json (the only definition of ops and limits)
 // Output:  crates/dl-agent-pms/assets/ops-manifest.json  (embedded manifest, ops under their manifest names
 //                                                          until the agent resolves aliases, phase 4)
-//          crates/dl-agent-pms/src/wire/limits_gen.rs    (MAX_HELLO_OPS, MAX_FRAME_BYTES)
+//          crates/dl-agent-ops/src/wire/limits_gen.rs    (MAX_HELLO_OPS, MAX_FRAME_BYTES)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,7 +37,7 @@ pub const MAX_FRAME_BYTES: usize = ${reg.limits.frame_max_bytes};
 export function outputs(reg) {
   return {
     'crates/dl-agent-pms/assets/ops-manifest.json': JSON.stringify(manifestOf(reg), null, 2) + '\n',
-    'crates/dl-agent-pms/src/wire/limits_gen.rs': limitsRs(reg),
+    'crates/dl-agent-ops/src/wire/limits_gen.rs': limitsRs(reg),
   };
 }
 

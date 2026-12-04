@@ -213,9 +213,9 @@ fn a_binding_allow_list_narrows_the_hello_and_the_executor() {
     assert_eq!(st.state, ModuleState::Running, "{st:?}");
     let b = pur.wait(8000, |s| s.results.len() == 1);
     assert_eq!(b.results, [(op_id(9), "rejected".to_owned())], "{b:?}");
+    // The one allowed op, under its new name and its old one (the alias window).
     let ops = hello_ops(&b.hello_frames[0]);
-    assert_eq!(ops.len(), 1, "{ops:?}");
-    assert!(ops[0].starts_with("fo.hotelDate.get@"), "{ops:?}");
+    assert_eq!(ops, ["fo.hotel.get.date@1", "fo.hotelDate.get@1"]);
     let a = pms.wait(5000, |s| s.results.len() == 1);
     assert!(
         hello_ops(&a.hello_frames[0]).len() > 3,
@@ -227,6 +227,94 @@ fn a_binding_allow_list_narrows_the_hello_and_the_executor() {
         "only the default binding's op reached the executor"
     );
     assert!(r.stop() < Duration::from_secs(6));
+}
+
+/// Writes `bindings/<name>/config.json` with a profile (and `ops` when given).
+fn add_profile_binding(
+    dir: &TestDir,
+    name: &str,
+    cloud: &str,
+    code: &str,
+    profile: &str,
+    ops: Option<&[&str]>,
+) {
+    add_binding(dir, name, cloud, code, ops);
+    let p = bind_dir(dir, name).join("config.json");
+    let mut v = dl_json::parse(&std::fs::read_to_string(&p).unwrap()).unwrap();
+    v.as_object_mut().unwrap().insert("profile", profile);
+    std::fs::write(p, dl_json::to_string(&v)).unwrap();
+}
+
+#[test]
+fn a_binding_profile_limits_the_hello_and_refuses_ops_outside_it() {
+    let dir = TestDir::new("b-profile");
+    // fo.hotelDate.get is an smile-pms op: under the azolo-pur profile it is refused, by either name.
+    let old = custom_op(&op_id(5), &[("op", Value::from("fo.hotelDate.get"))]);
+    let new = custom_op(&op_id(6), &[("op", Value::from("fo.hotel.get.date"))]);
+    let pur = FakeCloud::start("PUR-CODE", vec![Session::frames(vec![old, new], End::Hold)]);
+    let none = FakeCloud::start("NONE", vec![]);
+    let cfg = dir.path("config.json"); // no default config: the profile binding alone
+    add_profile_binding(&dir, "pur", &pur.base, "PUR-CODE", "azolo-pur", None);
+    let _ = none;
+    let exec = FakeExec::new(Duration::ZERO);
+    let mut r = rig(module(exec.clone()), section(&cfg));
+    let st = r.tick_until(8000, |s| s.state == ModuleState::Running);
+    assert_eq!(st.state, ModuleState::Running, "{st:?}");
+    let b = pur.wait(8000, |s| s.results.len() == 2);
+    assert_eq!(b.results.len(), 2, "{b:?}");
+    for frame in &b.result_frames {
+        assert_eq!(
+            frame.get("status").and_then(Value::as_str),
+            Some("rejected")
+        );
+        let e = frame.get("error").unwrap();
+        assert_eq!(e.get("code").and_then(Value::as_str), Some("OP_REJECTED"));
+        assert_eq!(
+            e.get("message").and_then(Value::as_str),
+            Some("op_not_allowed_for_this_cloud")
+        );
+    }
+    assert_eq!(
+        exec.started(),
+        0,
+        "nothing outside the profile reached the executor"
+    );
+    let reg = dl_agent_pms::registry::Registry::load().unwrap();
+    let want = reg.hello_ops(&reg.effective(Some("azolo-pur"), &[]).unwrap());
+    assert_eq!(hello_ops(&b.hello_frames[0]), want);
+    assert!(!want.iter().any(|o| o.starts_with("fo.hotel.get.date@")));
+    assert!(r.stop() < Duration::from_secs(6));
+}
+
+#[test]
+fn allowed_ops_outside_the_profile_is_an_invalid_binding() {
+    let dir = TestDir::new("b-profile-wide");
+    let pur = FakeCloud::start("PUR-CODE", vec![]);
+    add_profile_binding(
+        &dir,
+        "pur",
+        &pur.base,
+        "PUR-CODE",
+        "azolo-pur",
+        Some(&["fo.hotelDate.get"]),
+    );
+    let cfg = dir.path("config.json");
+    let mut r = rig(module(FakeExec::new(Duration::ZERO)), section(&cfg));
+    let st = r.tick_until(5000, |s| s.state == ModuleState::Degraded);
+    assert!(st.detail.contains("outside profile azolo-pur"), "{st:?}");
+    assert_eq!(r.codes(), ["pms_config_invalid"]);
+    assert_eq!(pur.seen().enrolls, 0);
+    // An unknown profile is refused the same way.
+    let dir2 = TestDir::new("b-profile-unknown");
+    add_profile_binding(&dir2, "pur", &pur.base, "PUR-CODE", "nope", None);
+    let mut r2 = rig(
+        module(FakeExec::new(Duration::ZERO)),
+        section(&dir2.path("config.json")),
+    );
+    let st = r2.tick_until(5000, |s| s.state == ModuleState::Degraded);
+    assert!(st.detail.contains("not in the registry"), "{st:?}");
+    r.stop();
+    r2.stop();
 }
 
 #[test]

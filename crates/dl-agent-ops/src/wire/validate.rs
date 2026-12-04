@@ -74,6 +74,15 @@ pub(super) fn validate(frame: &Frame) -> Result<(), String> {
                     return Err("ops: every entry must be name@contract_ver".into());
                 }
             }
+            if let Some(x) = &f.ext {
+                if let Some(p) = &x.profile {
+                    str_len("profile", p, 1, 64)?;
+                }
+                if !pat::is_hex64(&x.registry_hash) {
+                    return Err("registry_hash: must be 64 lowercase hex characters".into());
+                }
+                positive("registry_ver", x.registry_ver)?;
+            }
             Ok(())
         }
         Frame::Op(f) => {
@@ -141,6 +150,7 @@ pub(super) fn validate(frame: &Frame) -> Result<(), String> {
             {
                 return Err("allowlist_hash: must be 64 lowercase hex characters".into());
             }
+            non_negative("hello_ext", f.hello_ext)?;
             Ok(())
         }
         Frame::Update(f) => {

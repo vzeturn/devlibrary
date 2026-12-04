@@ -27,7 +27,6 @@ use dl_json::{Map, Value};
 
 use crate::acl::{self, Guard};
 use crate::config;
-use crate::exec::restrict::unknown_ops;
 use crate::json;
 use crate::keystore::{IDENTITY_FILE, KEY_FILE};
 use crate::module::binding;
@@ -76,7 +75,12 @@ fn grammar(cmd: Command) -> Command {
              one binding older installs have)",
         ))
         .arg(Arg::option("ops").value_name("LIST").help(
-            "Comma separated op names this cloud may call (default: every op this agent runs)",
+            "Comma separated op names this cloud may call (default: every op of the profile); \
+             may only narrow --profile",
+        ))
+        .arg(Arg::option("profile").value_name("NAME").help(
+            "The op profile of this cloud: smile-pms, azolo-pur or azolo-bo (default: every op \
+             this agent runs)",
         ))
         .arg(
             Arg::flag("remove").help(
@@ -99,6 +103,7 @@ pub(crate) struct Args {
     pub force: bool,
     pub binding: Option<String>,
     pub ops: Vec<String>,
+    pub profile: String,
     pub remove: bool,
 }
 
@@ -121,6 +126,7 @@ impl Args {
                         .collect()
                 })
                 .unwrap_or_default(),
+            profile: text("profile"),
             remove: m.flag("remove"),
         }
     }
@@ -156,15 +162,11 @@ pub(crate) fn run_args(
     if args.remove {
         return remove_binding(args, named.as_deref(), out);
     }
-    if !args.ops.is_empty() {
-        let all = crate::ops::Manifest::load()?.implemented_ops();
-        let bad = unknown_ops(&all, &args.ops);
-        if !bad.is_empty() {
-            return Err(format!(
-                "{NAME}: --ops names ops this agent does not run: {}",
-                bad.join(", ")
-            ));
-        }
+    if !args.ops.is_empty() || !args.profile.is_empty() {
+        let reg = crate::registry::Registry::load()?;
+        let profile = Some(args.profile.as_str()).filter(|p| !p.is_empty());
+        reg.effective(profile, &args.ops)
+            .map_err(|e| format!("{NAME}: {e}"))?;
     }
     config::validate_cloud_url(&args.cloud_url)?;
     if args.code.is_empty() {
@@ -203,6 +205,9 @@ pub(crate) fn run_args(
     let mut obj = read_object(&path)?;
     obj.insert("cloud_url", args.cloud_url.as_str());
     obj.insert("enrollment_code", args.code.as_str());
+    if !args.profile.is_empty() {
+        obj.insert("profile", args.profile.as_str());
+    }
     if !args.ops.is_empty() {
         obj.insert(
             "allowed_ops",

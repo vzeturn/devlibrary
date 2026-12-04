@@ -28,7 +28,7 @@ pub(super) fn spec(typ: &str) -> Option<KeySpec> {
                 "contract_max",
             ],
             &[],
-            &["ops"],
+            &["ops", "profile", "registry_hash", "registry_ver"],
         ),
         "op" => s(
             &[
@@ -66,7 +66,7 @@ pub(super) fn spec(typ: &str) -> Option<KeySpec> {
         "cfg" => s(
             &["type", "protocol", "poll", "limits", "allowlist_hash"],
             &["allowlist_hash"],
-            &[],
+            &["hello_ext"],
         ),
         "update" => s(&["type", "version", "url", "sha256", "sig"], &[], &[]),
         _ => None,
@@ -160,6 +160,14 @@ pub(super) fn decode_hello(o: &Map) -> D<Hello> {
                     .collect::<D<Vec<String>>>()?,
             ),
             Some(_) => return Err(DecodeFail::Type("ops".into())),
+        },
+        ext: match json::opt_string(o, "registry_hash", "registry_hash")? {
+            None => None,
+            Some(registry_hash) => Some(HelloExt {
+                profile: json::opt_string(o, "profile", "profile")?,
+                registry_hash,
+                registry_ver: json::int(o, "registry_ver", "registry_ver")?,
+            }),
         },
     })
 }
@@ -262,6 +270,7 @@ pub(super) fn decode_cfg(o: &Map) -> D<Cfg> {
         inflight_cap: json::int(limits, "inflight_cap", "limits.inflight_cap")?,
         heartbeat_ms: json::int(limits, "heartbeat_ms", "limits.heartbeat_ms")?,
         allowlist_hash: json::opt_string(o, "allowlist_hash", "allowlist_hash")?,
+        hello_ext: json::int(o, "hello_ext", "hello_ext")?,
     })
 }
 

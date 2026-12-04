@@ -110,7 +110,24 @@ pub struct Hello {
     pub contract_max: i64,
     /// `name@contract_ver` of every op the agent executes (`None` omits the key).
     pub ops: Option<Vec<String>>,
+    /// The hello extension (`profile`, `registry_hash`, `registry_ver`): sent only to a cloud that advertised
+    /// `hello_ext: 1` (ADR 0013 section 5); `None` omits all three keys.
+    pub ext: Option<HelloExt>,
 }
+
+/// The optional hello keys of ADR 0013 section 5.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HelloExt {
+    /// The binding's profile (`None`: the agent runs every op).
+    pub profile: Option<String>,
+    /// sha256 of the sorted active op names of the agent's registry.
+    pub registry_hash: String,
+    /// `registry_version`.
+    pub registry_ver: i64,
+}
+
+/// The `hello_ext` value a cloud sends in `cfg` when it understands [`HelloExt`].
+pub const HELLO_EXT: i64 = 1;
 
 /// `op`, cloud -> agent: run one operation. Args are opaque here and never logged.
 #[derive(Debug, Clone, PartialEq)]
@@ -212,6 +229,8 @@ pub struct Cfg {
     pub heartbeat_ms: i64,
     /// Hash of the op allow-list the cloud expects.
     pub allowlist_hash: Option<String>,
+    /// `hello_ext`: 1 when the cloud understands the hello extension keys (0: absent).
+    pub hello_ext: i64,
 }
 
 /// `update`, cloud -> agent: a signed agent build.

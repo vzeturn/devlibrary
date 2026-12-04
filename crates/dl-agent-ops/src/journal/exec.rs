@@ -20,6 +20,7 @@ use crate::attrs;
 use crate::ctx::Ctx;
 use crate::exec::{Executor, failed, rejected};
 use crate::log::Logger;
+use crate::registry::Registry;
 use crate::telemetry::{self, Level, Telemetry};
 use crate::wire::{self, Op, OpResult};
 
@@ -35,6 +36,7 @@ pub struct Journaled {
     inflight: Mutex<HashSet<String>>,
     log: Logger,
     telemetry: Option<Arc<Telemetry>>,
+    names: Option<Arc<Registry>>,
 }
 
 impl Journaled {
@@ -51,6 +53,22 @@ impl Journaled {
             inflight: Mutex::new(HashSet::new()),
             log,
             telemetry,
+            names: None,
+        }
+    }
+
+    /// Compares the op of a stored entry with the op of a request by canonical name, so a key written under an
+    /// old name is answered when it comes back under the new name (and the other way round).
+    #[must_use]
+    pub fn with_names(mut self, names: Arc<Registry>) -> Journaled {
+        self.names = Some(names);
+        self
+    }
+
+    fn same_op(&self, stored: &str, asked: &str) -> bool {
+        match &self.names {
+            Some(r) => r.canonical(stored) == r.canonical(asked),
+            None => stored == asked,
         }
     }
 
@@ -78,7 +96,7 @@ impl Journaled {
     fn lookup(&self, j: &Journal, op: &Op, key: &str) -> Option<OpResult> {
         match j.get(key) {
             Ok(None) => None,
-            Ok(Some(e)) if e.op != op.op => Some(rejected(
+            Ok(Some(e)) if !self.same_op(&e.op, &op.op) => Some(rejected(
                 &op.id,
                 wire::ERR_OP_REJECTED,
                 "request_key_conflict",

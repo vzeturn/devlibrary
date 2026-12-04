@@ -85,6 +85,9 @@ pub struct Options {
     pub exec: Arc<dyn Executor>,
     /// `name@contract_ver` of every op the executor runs: the hello's `ops`.
     pub ops: Vec<String>,
+    /// The hello extension keys, sent only once the cloud has said it understands them (`hello_ext: 1` in the
+    /// token answer or in a `cfg`); an older cloud never sees them. `None`: never sent.
+    pub hello_ext: Option<wire::HelloExt>,
     /// Logger.
     pub log: Logger,
     /// Build version.
@@ -117,6 +120,7 @@ impl Options {
             tokens,
             exec,
             ops: Vec::new(),
+            hello_ext: None,
             log: Logger::discard(),
             agent_version: String::new(),
             inflight_cap: wire::INFLIGHT_CAP,
@@ -154,6 +158,8 @@ const BUSY_READ_SLICE: Duration = Duration::from_millis(2);
 pub struct Client {
     o: Options,
     started: Instant,
+    /// A `cfg` said `hello_ext: 1`: every later hello of this process carries the extension.
+    ext_learned: AtomicBool,
 }
 
 type Ws = WebSocket<Upgraded>;
@@ -250,6 +256,7 @@ impl Client {
         Client {
             o,
             started: Instant::now(),
+            ext_learned: AtomicBool::new(false),
         }
     }
 
@@ -359,13 +366,17 @@ impl Client {
         };
         let _ = ws.set_read_timeout(Some(READ_SLICE));
         let _ = ws.set_write_timeout(Some(self.o.write_timeout));
-        let hello = Frame::Hello(wire::Hello {
-            protocol: wire::PROTOCOL_VERSION,
-            agent_version: self.o.agent_version.clone(),
-            schema_version: wire::SCHEMA_VERSION_UNKNOWN,
-            contract_max: self.o.exec.contract_max(),
-            ops: Some(self.o.ops.clone()),
-        });
+        let hello =
+            Frame::Hello(wire::Hello {
+                protocol: wire::PROTOCOL_VERSION,
+                agent_version: self.o.agent_version.clone(),
+                schema_version: wire::SCHEMA_VERSION_UNKNOWN,
+                contract_max: self.o.exec.contract_max(),
+                ops: Some(self.o.ops.clone()),
+                ext: self.o.hello_ext.clone().filter(|_| {
+                    self.o.tokens.hello_ext() || self.ext_learned.load(Ordering::SeqCst)
+                }),
+            });
         if let Err(e) = send_ws(&mut ws, &hello) {
             return (false, Err(other(e)));
         }
@@ -473,10 +484,15 @@ impl Client {
                         return Some(other(e));
                     }
                 }
-                Frame::Cfg(c) => self.o.log.info(
-                    "agent.stream.cfg",
-                    attrs!["inflight_cap" => c.inflight_cap, "heartbeat_ms" => c.heartbeat_ms],
-                ),
+                Frame::Cfg(c) => {
+                    if c.hello_ext >= wire::HELLO_EXT {
+                        self.ext_learned.store(true, Ordering::SeqCst);
+                    }
+                    self.o.log.info(
+                        "agent.stream.cfg",
+                        attrs!["inflight_cap" => c.inflight_cap, "heartbeat_ms" => c.heartbeat_ms, "hello_ext" => c.hello_ext],
+                    );
+                }
                 Frame::Op(op) => self.dispatch(ws, shared, op),
                 Frame::Update(u) => self.o.log.info(
                     "agent.update.ignored",

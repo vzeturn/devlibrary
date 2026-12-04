@@ -2108,8 +2108,11 @@
     {
       "name": "OwnerRoomList",
       "columns": [
+        "HotelID",
         "OwnerID",
-        "RoomPerYear"
+        "RoomCode",
+        "RoomPerYear",
+        "ShareRate"
       ]
     },
     {
@@ -2374,6 +2377,7 @@
       "columns": [
         "DailyRate",
         "Description",
+        "DRate",
         "IsDisabled",
         "isPackage",
         "LastChangeClerkID",
@@ -2463,6 +2467,7 @@
         "DisplayOrder",
         "ExposureCode",
         "Floor",
+        "HotelID",
         "HSKPClean",
         "HSKPOccupied",
         "Inspected",
@@ -3217,6 +3222,135 @@
         "Description",
         "HotelID",
         "StsCode"
+      ]
+    },
+    {
+      "name": "FloorObjects",
+      "columns": [
+        "FloorNum",
+        "HotelID",
+        "ObjectAttr2",
+        "ObjectID",
+        "ObjectText",
+        "ObjectType",
+        "ObjectX",
+        "ObjectX2",
+        "ObjectY",
+        "ObjectY2"
+      ]
+    },
+    {
+      "name": "OwnerExp",
+      "columns": [
+        "Amount",
+        "ExpCode",
+        "Notes",
+        "RoomCode"
+      ]
+    },
+    {
+      "name": "OwnerMonthExp",
+      "columns": [
+        "nSeq",
+        "OwnerID",
+        "Period",
+        "RoomCode"
+      ]
+    },
+    {
+      "name": "OwnerMonthIncome",
+      "columns": [
+        "nSeq",
+        "OwnerID",
+        "Period",
+        "RoomCode"
+      ]
+    },
+    {
+      "name": "RoomMapInfor",
+      "columns": [
+        "Floor",
+        "HotelID",
+        "RoomCode",
+        "RoomHeight",
+        "RoomLeft",
+        "RoomTop",
+        "RoomWidth"
+      ]
+    },
+    {
+      "name": "SalesActive",
+      "columns": [
+        "ActionBy",
+        "ActionCode",
+        "ActionDate",
+        "ActionNote",
+        "ActionResult",
+        "CancelBy",
+        "CancelTime",
+        "ClientFolioNum",
+        "HotelID",
+        "isCancel",
+        "LastChangeBy",
+        "LastChangeTime",
+        "RaiseBy",
+        "RaiseDate",
+        "ResultCode",
+        "ResultTime",
+        "SalesPerson",
+        "seq",
+        "TraceDate",
+        "TraceNote",
+        "TraceResult"
+      ]
+    },
+    {
+      "name": "UserDefine2",
+      "columns": [
+        "Description",
+        "UserDefCode"
+      ]
+    },
+    {
+      "name": "UserDefine3",
+      "columns": [
+        "Description",
+        "UserDefCode"
+      ]
+    },
+    {
+      "name": "UserDefine4",
+      "columns": [
+        "Description",
+        "UserDefCode"
+      ]
+    },
+    {
+      "name": "UserDefine5",
+      "columns": [
+        "Description",
+        "UserDefCode"
+      ]
+    },
+    {
+      "name": "UserDefine6",
+      "columns": [
+        "Description",
+        "UserDefCode"
+      ]
+    },
+    {
+      "name": "UserDefine7",
+      "columns": [
+        "Description",
+        "UserDefCode"
+      ]
+    },
+    {
+      "name": "UserDefine8",
+      "columns": [
+        "Description",
+        "UserDefCode"
       ]
     }
   ],
@@ -35450,6 +35584,541 @@
               "POrder",
               "PNo"
             ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.coCheckList.get",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": []
+    },
+    {
+      "name": "fo.coCheckList.save",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": []
+    },
+    {
+      "name": "fo.lookup.floorObjects",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FloorObjects",
+            "columns": [
+              "FloorNum",
+              "ObjectID",
+              "ObjectText",
+              "ObjectType",
+              "ObjectX",
+              "ObjectY",
+              "ObjectX2",
+              "ObjectY2",
+              "ObjectAttr2",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.hotelMapRooms",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Room",
+            "columns": [
+              "RoomCode",
+              "RoomTypeCode",
+              "Floor",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.ownerExpLines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "OwnerExp",
+            "columns": [
+              "RoomCode",
+              "ExpCode",
+              "Notes",
+              "Amount"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.ownerMonthExp",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "OwnerMonthExp",
+            "columns": [
+              "nSeq",
+              "OwnerID",
+              "RoomCode"
+            ],
+            "where": [
+              {
+                "column": "Period",
+                "op": "=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.ownerMonthIncome",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "OwnerMonthIncome",
+            "columns": [
+              "nSeq",
+              "OwnerID",
+              "RoomCode"
+            ],
+            "where": [
+              {
+                "column": "Period",
+                "op": "=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.ownerRoomRevenue",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "OriginRoom"
+            ],
+            "where": [
+              {
+                "column": "TransactionCode",
+                "op": "=",
+                "param": {
+                  "name": "trnCode",
+                  "type": "varchar",
+                  "size": 10,
+                  "value": "400"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "dateFrom",
+                  "type": "date",
+                  "arg": "dateFrom"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<",
+                "param": {
+                  "name": "dateTo",
+                  "type": "date",
+                  "arg": "dateTo"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "SubAmount",
+                "as": "SumSubAmount"
+              }
+            ],
+            "group_by": [
+              "OriginRoom"
+            ],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.ownerRoomShares",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "OwnerRoomList",
+            "columns": [
+              "OwnerID",
+              "RoomCode",
+              "ShareRate",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.rateCodeFlags",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "RateCode",
+            "columns": [
+              "RateCode",
+              "Description",
+              "DRate",
+              "DailyRate"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.roomMapInfor",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "RoomMapInfor",
+            "columns": [
+              "RoomCode",
+              "Floor",
+              "RoomTop",
+              "RoomLeft",
+              "RoomWidth",
+              "RoomHeight",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.salesActivities",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "SalesActive",
+            "columns": [
+              "seq",
+              "ClientFolioNum",
+              "SalesPerson",
+              "RaiseDate",
+              "RaiseBy",
+              "TraceDate",
+              "TraceNote",
+              "TraceResult",
+              "ActionBy",
+              "ActionDate",
+              "ActionNote",
+              "ActionResult",
+              "ActionCode",
+              "ResultCode",
+              "ResultTime",
+              "isCancel",
+              "CancelBy",
+              "CancelTime",
+              "LastChangeBy",
+              "LastChangeTime",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.userDefine1",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "UserDefine1",
+            "columns": [
+              "UserDefCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.userDefine2",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "UserDefine2",
+            "columns": [
+              "UserDefCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.userDefine3",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "UserDefine3",
+            "columns": [
+              "UserDefCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.userDefine4",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "UserDefine4",
+            "columns": [
+              "UserDefCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.userDefine5",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "UserDefine5",
+            "columns": [
+              "UserDefCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.userDefine6",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "UserDefine6",
+            "columns": [
+              "UserDefCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.userDefine7",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "UserDefine7",
+            "columns": [
+              "UserDefCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.userDefine8",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "UserDefine8",
+            "columns": [
+              "UserDefCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [],
             "max_rows": 10000
           }
         }

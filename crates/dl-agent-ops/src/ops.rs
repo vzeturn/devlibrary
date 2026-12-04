@@ -488,6 +488,8 @@ mod tests {
         assert_eq!(
             empty,
             [
+                "fo.coCheckList.get",
+                "fo.coCheckList.save",
                 "fo.folioLogDef.list",
                 "fo.folioLogDef.sync",
                 "fo.folioLogDef.update",
@@ -1108,6 +1110,24 @@ mod tests {
                 "pos.purRcp.recipes@1",
                 "pos.shift.payments@1",
                 "pos.tender.modes@1",
+                "fo.lookup.floorObjects@1",
+                "fo.lookup.hotelMapRooms@1",
+                "fo.lookup.ownerExpLines@1",
+                "fo.lookup.ownerMonthExp@1",
+                "fo.lookup.ownerMonthIncome@1",
+                "fo.lookup.ownerRoomRevenue@1",
+                "fo.lookup.ownerRoomShares@1",
+                "fo.lookup.rateCodeFlags@1",
+                "fo.lookup.roomMapInfor@1",
+                "fo.lookup.salesActivities@1",
+                "fo.lookup.userDefine1@1",
+                "fo.lookup.userDefine2@1",
+                "fo.lookup.userDefine3@1",
+                "fo.lookup.userDefine4@1",
+                "fo.lookup.userDefine5@1",
+                "fo.lookup.userDefine6@1",
+                "fo.lookup.userDefine7@1",
+                "fo.lookup.userDefine8@1",
             ]
         );
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its
