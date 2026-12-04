@@ -20,7 +20,6 @@ dl-agent-einvoice.workspace = true
 dl-agent-membership.workspace = true
 dl-agent-pms.workspace = true
 dl-agent-pms-device.workspace = true
-dl-agent-hotellink.workspace = true
 dl-agent-arrival.workspace = true
 dl-agent-pda-sync.workspace = true
 dl-agent-speaker.workspace = true

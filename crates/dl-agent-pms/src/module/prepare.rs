@@ -64,16 +64,15 @@ pub fn prepare_with(s: &Settings, getenv: &dyn Fn(&str) -> String) -> Prepared {
     if let Some(d) = &s.state_dir {
         cfg.state_dir.clone_from(d);
     }
-    let unknown = crate::exec::restrict::unknown_ops(
-        &crate::ops::Manifest::load().map_or_else(|_| Vec::new(), |m| m.implemented_ops()),
-        &cfg.allowed_ops,
-    );
-    if !unknown.is_empty() {
+    // The profile and allowed_ops must name ops this agent runs; allowed_ops may only narrow the profile.
+    let profile = Some(cfg.profile.as_str()).filter(|p| !p.is_empty());
+    let checked = match crate::registry::Registry::load() {
+        Ok(reg) => reg.effective(profile, &cfg.allowed_ops).map(|_| ()),
+        Err(e) => Err(e),
+    };
+    if let Err(why) = checked {
         return Prepared::Waiting {
-            detail: format!(
-                "config invalid: allowed_ops names ops this agent does not run: {}",
-                unknown.join(", ")
-            ),
+            detail: format!("config invalid: {why}"),
             invalid: true,
         };
     }

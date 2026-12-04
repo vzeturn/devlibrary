@@ -80,6 +80,7 @@ live agents, never before both clouds that call the name have shipped the new na
 - Hello keeps `ops: ["name@ver"]` as the carrier. New optional fields (`profile`, `registry_hash`, `registry_ver`) are sent
   only after the cloud has said it understands them (the cloud's `cfg` or token response carries `hello_ext: 1`); an old cloud
   never sees them. Until then the profile name travels in the binding config, not on the wire.
+- `registry_hash` is the lower-case hex sha256 of the active op names (`ops[].name` of the registry) sorted ascending by byte order and joined by `\n` (no trailing newline); the registry states it in its `meta.registry_hash`, and the clouds compute it from their vendored name list. The agent journals a keyed write under the wire name the request arrived with and matches a stored entry by wire name or alias/new name, so a rolled-back agent still reads the journal.
 - `contract_ver` per op is unchanged; a new op name starts at 1 or inherits the aliased op's version.
 
 ### 6. Migration order (no cloud ever refuses a hello)
@@ -121,7 +122,7 @@ Areas (RT-2055 phase 1b: SMILE business domains of the database, 43 in total; op
 - bo (18): inventory 61, pr 39, receiving 33, security 25, gl 22, po 21, ar 17, config 17, marketList 16, cashBank 14, storeRequisition 14, vendorPortal 13, fixedAsset 10, vendorContract 10, vendor 8, ap 7, vendorQuote 7, recipe 2
 Old names stay as aliases until 2027-02-28 (the manifest names; the phase 1 names were never released). Profiles stay per project and only list ops; a profile name never appears in an op name.
 
-Measured counts: 553 active ops, 40 retired (16 merged, 20 duplicate receiving ops, 4 in-process), 531 aliases until 2027-02-28.
-Profiles (ops + aliases pointing at them): smile-pms 305+305, azolo-pur 219+204, azolo-bo 223+227; limit 2000, 75 percent = 1500.
+Measured counts: 553 active ops, 40 retired (16 merged, 20 duplicate receiving ops, 4 in-process), 531 aliases until 2027-02-28. RT-2055 phase 4 (agent release): +50 alias rows for renamed ops that had none, +18 `fo.lookup.*` reads azolo-pms calls (now `fo.room|owner|rate|sales|profile.list.*`) and +2 in-process `fo.coCheckList.*` ops: 571 active ops, 42 retired (6 in-process), 599 aliases.
+Profiles (ops + aliases pointing at them): smile-pms 305+305, azolo-pur 219+204, azolo-bo 223+227; limit 2000, 75 percent = 1500. After phase 4: smile-pms 323 + 331, azolo-pur 219 + 240, azolo-bo 223 + 242, no profile 571 + 599.
 `bo.purSec.options` was missing from the inventory CSV (592 rows for 593 manifest ops); it is a PUR read, profile azolo-pur.
 The full old (manifest) -> new map is `crates/dl-agent-pms/assets/ops-rename-map.csv`.

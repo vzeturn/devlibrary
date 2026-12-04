@@ -169,6 +169,60 @@ fn names_are_strict_and_unique_across_names_and_aliases() {
     }
 }
 
+/// RT-2055 phase 4: every name the field can send is a name or an alias: each op's manifest name is its own name
+/// or an alias row that leads to it, each retired op with a keeper is an alias row too, and no alias is dated
+/// differently.
+#[test]
+fn every_manifest_name_is_the_name_or_an_alias() {
+    let reg = registry();
+    let aliases: BTreeMap<&str, &str> = arr(&reg, "aliases")
+        .iter()
+        .map(|a| (s(a, "from"), s(a, "to")))
+        .collect();
+    assert_eq!(
+        aliases.len(),
+        arr(&reg, "aliases").len(),
+        "an alias is listed twice"
+    );
+    for o in arr(&reg, "ops") {
+        let (name, manifest) = (s(o, "name"), s(o, "manifest_name"));
+        if manifest != name {
+            assert_eq!(
+                aliases.get(manifest).copied(),
+                Some(name),
+                "{manifest} was renamed to {name} but has no alias row"
+            );
+        }
+    }
+    for r in arr(&reg, "retired") {
+        let manifest = s(r, "manifest_name");
+        match r["into"].as_str() {
+            Some(into) => assert_eq!(
+                aliases.get(manifest).copied(),
+                Some(into),
+                "{manifest} merges into {into}"
+            ),
+            None => assert!(
+                !aliases.contains_key(manifest),
+                "{manifest} is in-process and has no keeper"
+            ),
+        }
+    }
+    let expected = arr(&reg, "ops")
+        .iter()
+        .filter(|o| s(o, "name") != s(o, "manifest_name"))
+        .count()
+        + arr(&reg, "retired")
+            .iter()
+            .filter(|r| r["into"].as_str().is_some())
+            .count();
+    assert_eq!(
+        aliases.len(),
+        expected,
+        "an alias row without an op behind it"
+    );
+}
+
 #[test]
 fn names_follow_family_area_verb_sub_with_closed_lists() {
     let reg = registry();
@@ -302,13 +356,13 @@ fn registry_counts_are_the_adr_numbers() {
     );
     assert_eq!(
         count("in_process"),
-        4,
-        "ADR 0013: 4 in-process ops dropped from hello"
+        6,
+        "ADR 0013: 4 in-process ops dropped from hello, plus the 2 fo.coCheckList.* ops (RT-2055 phase 4)"
     );
     assert_eq!(
         arr(&reg, "ops").len(),
-        553,
-        "593 manifest ops + bo.purSec.options - 40 retired"
+        571,
+        "593 manifest ops + bo.purSec.options - 40 retired + 18 fo.lookup.* reads azolo-pms calls (RT-2055 phase 4)"
     );
 }
 
@@ -353,18 +407,41 @@ fn areas_are_smile_domains_never_project_names_or_buckets() {
 #[test]
 fn objects_never_restate_the_area() {
     let reg = registry();
-    let names: BTreeSet<String> = arr(&reg, "ops").iter().map(|o| s(o, "name").to_string()).collect();
+    let names: BTreeSet<String> = arr(&reg, "ops")
+        .iter()
+        .map(|o| s(o, "name").to_string())
+        .collect();
     for o in arr(&reg, "ops") {
-        let Some(sub) = o["sub"].as_str() else { continue };
+        let Some(sub) = o["sub"].as_str() else {
+            continue;
+        };
         let area = s(o, "area");
         let low = sub.to_ascii_lowercase();
         let rest = low.strip_prefix(area);
-        let restates = rest == Some("") || rest == Some("s") || (rest.is_some() && sub[area.len()..].starts_with(|c: char| c.is_ascii_uppercase()));
+        let restates = rest == Some("")
+            || rest == Some("s")
+            || (rest.is_some() && sub[area.len()..].starts_with(|c: char| c.is_ascii_uppercase()));
         if !restates {
             continue;
         }
-        let tail = if rest == Some("") || rest == Some("s") { String::new() } else { format!("{}{}", sub[area.len()..area.len() + 1].to_ascii_lowercase(), &sub[area.len() + 1..]) };
-        let shorter = if tail.is_empty() { format!("{}.{}.{}", s(o, "family"), area, s(o, "verb")) } else { format!("{}.{}.{}.{tail}", s(o, "family"), area, s(o, "verb")) };
-        assert!(names.contains(&shorter), "{}: object restates the area {area}; rename to {shorter}", s(o, "name"));
+        let tail = if rest == Some("") || rest == Some("s") {
+            String::new()
+        } else {
+            format!(
+                "{}{}",
+                sub[area.len()..area.len() + 1].to_ascii_lowercase(),
+                &sub[area.len() + 1..]
+            )
+        };
+        let shorter = if tail.is_empty() {
+            format!("{}.{}.{}", s(o, "family"), area, s(o, "verb"))
+        } else {
+            format!("{}.{}.{}.{tail}", s(o, "family"), area, s(o, "verb"))
+        };
+        assert!(
+            names.contains(&shorter),
+            "{}: object restates the area {area}; rename to {shorter}",
+            s(o, "name")
+        );
     }
 }

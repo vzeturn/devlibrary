@@ -88,6 +88,14 @@ pub fn to_json(frame: &Frame) -> String {
                 let items: Vec<String> = ops.iter().map(|x| json::quote(x)).collect();
                 o = o.raw("ops", &format!("[{}]", items.join(",")));
             }
+            if let Some(x) = &f.ext {
+                if let Some(p) = &x.profile {
+                    o = o.str("profile", p);
+                }
+                o = o
+                    .str("registry_hash", &x.registry_hash)
+                    .int("registry_ver", x.registry_ver);
+            }
             o.finish()
         }
         Frame::Op(f) => {
@@ -138,23 +146,28 @@ pub fn to_json(frame: &Frame) -> String {
             }
             o.finish()
         }
-        Frame::Cfg(f) => o
-            .int("protocol", f.protocol)
-            .raw(
-                "poll",
-                &Obj::new().int("interval_ms", f.poll_interval_ms).finish(),
-            )
-            .raw(
-                "limits",
-                &Obj::new()
-                    .int("max_frame_bytes", f.max_frame_bytes)
-                    .int("gzip_threshold_bytes", f.gzip_threshold_bytes)
-                    .int("inflight_cap", f.inflight_cap)
-                    .int("heartbeat_ms", f.heartbeat_ms)
-                    .finish(),
-            )
-            .opt_str("allowlist_hash", f.allowlist_hash.as_deref())
-            .finish(),
+        Frame::Cfg(f) => {
+            let mut o = o
+                .int("protocol", f.protocol)
+                .raw(
+                    "poll",
+                    &Obj::new().int("interval_ms", f.poll_interval_ms).finish(),
+                )
+                .raw(
+                    "limits",
+                    &Obj::new()
+                        .int("max_frame_bytes", f.max_frame_bytes)
+                        .int("gzip_threshold_bytes", f.gzip_threshold_bytes)
+                        .int("inflight_cap", f.inflight_cap)
+                        .int("heartbeat_ms", f.heartbeat_ms)
+                        .finish(),
+                )
+                .opt_str("allowlist_hash", f.allowlist_hash.as_deref());
+            if f.hello_ext != 0 {
+                o = o.int("hello_ext", f.hello_ext);
+            }
+            o.finish()
+        }
         Frame::Update(f) => o
             .str("version", &f.version)
             .str("url", &f.url)

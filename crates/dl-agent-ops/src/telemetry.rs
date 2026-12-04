@@ -6,7 +6,7 @@
 //! Each code is reported at most once per [`REPORT_EVERY`]; the next report says how many
 //! were held back.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -77,6 +77,7 @@ pub struct Telemetry {
     connected: AtomicBool,
     ever_connected: AtomicBool,
     down: Mutex<Down>,
+    alias_hits: Mutex<BTreeMap<String, u64>>,
     limiter: Mutex<HashMap<String, (Instant, u64)>>,
     reporter: Option<Arc<dyn Reporter>>,
     clock: Clock,
@@ -108,6 +109,8 @@ pub struct Snapshot {
     pub reconnects: u64,
     /// The stream is up.
     pub connected: bool,
+    /// `alias_hit{from}`: ops that arrived under an old name still inside its alias window, per old name.
+    pub alias_hit: BTreeMap<String, u64>,
 }
 
 impl Snapshot {
@@ -121,6 +124,13 @@ impl Snapshot {
         m.insert("ops_failed", self.failed);
         m.insert("last_op_unix", self.last_op_unix);
         m.insert("reconnects", self.reconnects);
+        if !self.alias_hit.is_empty() {
+            let mut hits = Map::new();
+            for (from, n) in &self.alias_hit {
+                hits.insert(from.as_str(), *n);
+            }
+            m.insert("alias_hit", Value::Object(hits));
+        }
         m
     }
 }
@@ -174,6 +184,7 @@ impl Telemetry {
             connected: AtomicBool::new(false),
             ever_connected: AtomicBool::new(false),
             down: Mutex::new(Down::default()),
+            alias_hits: Mutex::new(BTreeMap::new()),
             limiter: Mutex::new(HashMap::new()),
             reporter,
             clock,
@@ -190,7 +201,14 @@ impl Telemetry {
             last_op_unix: self.last_op_unix.load(Ordering::SeqCst),
             reconnects: self.reconnects.load(Ordering::SeqCst),
             connected: self.connected.load(Ordering::SeqCst),
+            alias_hit: lock(&self.alias_hits).clone(),
         }
+    }
+
+    /// Counts an op that arrived under the old name `from` (`alias_hit{from}`): when every count has stayed zero
+    /// the alias can be removed (ADR 0013 section 4).
+    pub fn alias_hit(&self, from: &str) {
+        *lock(&self.alias_hits).entry(from.to_owned()).or_insert(0) += 1;
     }
 
     /// Reports `code` unless it was reported less than [`REPORT_EVERY`] ago.

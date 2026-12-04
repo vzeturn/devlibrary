@@ -5,7 +5,7 @@ import { z } from 'zod';
  * enrols every product module with that product's own demo tenant and runs the self test.
  *
  * The hub mints only the dl-agent enrolment code. Every module code comes from another cloud
- * (E-Invoice, SMILE PMS, Check-In, Membership, Hotel Link, SRBackup, PDA), so the operator
+ * (E-Invoice, SMILE PMS, Check-In, Membership, SRBackup, PDA), so the operator
  * supplies it on the machine through the variables below (env, or `-DemoEnv @{…}`); the script
  * hands it to the module's enrol tool through the variable the tool already reads, never argv,
  * and removes it afterwards. This table is the single source: the hub answers it from
@@ -117,25 +117,6 @@ export const DEMO_MODULES: readonly DemoModule[] = [
     flags: [FORCE],
     reenroll: '--force',
     dirs: [{ key: 'program_data_dir', flag: '--config-dir' }],
-    note: '',
-  },
-  {
-    module: 'hotellink',
-    product: 'SMILE Hotel Link',
-    setup: 'hl-enroll',
-    secrets: [
-      s('DL_AGENT_DEMO_HL_TOKEN', 'DL_AGENT_HL_TOKEN', 'hotel token (HL hub dashboard, demo hotel)'),
-      s('DL_AGENT_DEMO_HL_SQL_PASSWORD', 'DL_AGENT_HL_SQL_PASSWORD', 'SQL password, with DL_AGENT_DEMO_HL_SQL_USER', false),
-    ],
-    options: [
-      o('DL_AGENT_DEMO_HL_URL', '--hub-url', 'HL hub origin'),
-      o('DL_AGENT_DEMO_HL_HOTEL_ID', '--hotel-id', 'hotel id on the HL hub'),
-      o('DL_AGENT_DEMO_HL_INSTANCE_ID', '--instance-id', 'instance id of this install'),
-      o('DL_AGENT_DEMO_HL_SQL_USER', '--sql-user', 'SQL login (default: Windows authentication)', false),
-    ],
-    flags: [FORCE],
-    reenroll: '--force',
-    dirs: [],
     note: '',
   },
   {

@@ -106,6 +106,8 @@ pub struct Token {
     pub value: String,
     /// When it lapses.
     pub expires_at: OffsetDateTime,
+    /// The token answer carried `hello_ext: 1`: the cloud understands the hello extension keys.
+    pub hello_ext: bool,
 }
 
 /// Caps an enroll or token answer (small JSON documents).
@@ -305,6 +307,7 @@ impl Client {
             Ok(expires_at) if !token.is_empty() => Ok(Token {
                 value: token,
                 expires_at,
+                hello_ext: v["hello_ext"].as_i64() == Some(wire::HELLO_EXT),
             }),
             _ => Err(EnrollError::BadResponse(
                 "token: response is missing token or expiresAt".into(),
@@ -319,6 +322,10 @@ pub trait TokenProvider: Send + Sync {
     fn token(&self, ctx: &Ctx) -> Result<String, EnrollError>;
     /// Drops the cached token (the stream refused it).
     fn invalidate(&self);
+    /// The last token answer said the cloud understands the hello extension (`hello_ext: 1`).
+    fn hello_ext(&self) -> bool {
+        false
+    }
 }
 
 /// The [`TokenProvider`] over [`Client::token`].
@@ -357,6 +364,14 @@ impl TokenProvider for TokenSource {
 
     fn invalidate(&self) {
         *self.tok.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
+    fn hello_ext(&self) -> bool {
+        self.tok
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .is_some_and(|t| t.hello_ext)
     }
 }
 

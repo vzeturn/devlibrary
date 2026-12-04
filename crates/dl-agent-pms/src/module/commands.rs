@@ -32,6 +32,7 @@ use crate::exec::{Executor, Limits, SqlExecutor};
 use crate::journal;
 use crate::log::Logger;
 use crate::ops::{self, Manifest};
+use crate::registry::Registry;
 use crate::telemetry::{Level, Reporter, Telemetry};
 use crate::wire::{self, Frame, Op};
 
@@ -122,8 +123,13 @@ pub fn status_json(lane: &Lane, tel: &Telemetry, detail: &str) -> String {
         m.insert("bindings", Value::Array(rows));
     }
     if let Ok(man) = Manifest::load() {
-        m.insert("ops", Value::from(man.implemented_ops()));
         m.insert("contract_max", man.contract_max());
+    }
+    let reg = Registry::load();
+    if let Ok(reg) = &reg
+        && let Ok(all) = reg.effective(None, &[])
+    {
+        m.insert("ops", Value::from(reg.hello_ops(&all)));
     }
     match site_config(&lane.settings) {
         Err(why) => {
@@ -131,6 +137,17 @@ pub fn status_json(lane: &Lane, tel: &Telemetry, detail: &str) -> String {
         }
         Ok(cfg) => {
             m.insert("databases", databases_json(ctx, &cfg));
+            if !cfg.profile.is_empty() {
+                m.insert("profile", cfg.profile.as_str());
+            }
+            if let Ok(reg) = &reg
+                && let Ok(set) = reg.effective(
+                    Some(cfg.profile.as_str()).filter(|p| !p.is_empty()),
+                    &cfg.allowed_ops,
+                )
+            {
+                m.insert("ops", Value::from(reg.hello_ops(&set)));
+            }
             let j = match journal::inspect(&cfg.state_dir) {
                 Ok(h) => h.to_json(),
                 Err(e) => json!({ "error": e.to_string() }),
@@ -177,7 +194,12 @@ fn dry_run(lane: &Lane, args: &Value) -> (bool, String) {
         Ok(m) => Arc::new(m),
         Err(e) => return fail(e),
     };
-    let Some(spec) = manifest.lookup(name) else {
+    // The new name or an old one: the manifest holds the call plan under its own name.
+    let manifest_name = Registry::load().ok().and_then(|reg| {
+        let canonical = reg.canonical(name).to_owned();
+        reg.manifest_name(&canonical).map(str::to_owned)
+    });
+    let Some(spec) = manifest.lookup(manifest_name.as_deref().unwrap_or(name)) else {
         return fail(format!("unknown op {name:?}"));
     };
     if spec.kind != ops::KIND_READ || spec.calls.is_empty() {
