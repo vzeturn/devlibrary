@@ -1,0 +1,313 @@
+//! RT-2055 drift tests for the op registry (`assets/ops-registry.json`, ADR 0013): the one place that defines
+//! ops, names, profiles, aliases and limits. The embedded manifest and the agent constants are generated from it
+//! (`node scripts/ops-registry/generate.mjs`); these tests fail the build when any of them drift apart.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use dl_agent_pms::ops::EMBEDDED;
+use dl_agent_pms::wire::{MAX_FRAME_BYTES, MAX_HELLO_OPS};
+use dl_json::Value;
+
+const REGISTRY: &str = include_str!("../assets/ops-registry.json");
+/// Fields the registry adds to a manifest op; everything else is the manifest definition.
+const REGISTRY_ONLY: [&str; 9] = [
+    "name",
+    "manifest_name",
+    "manifest_index",
+    "family",
+    "area",
+    "verb",
+    "sub",
+    "status",
+    "into",
+];
+
+fn registry() -> Value {
+    dl_json::parse(REGISTRY).expect("ops-registry.json parses")
+}
+
+fn arr<'a>(v: &'a Value, key: &str) -> &'a Vec<Value> {
+    v[key]
+        .as_array()
+        .unwrap_or_else(|| panic!("{key} is not an array"))
+}
+
+fn s<'a>(v: &'a Value, key: &str) -> &'a str {
+    match v[key].as_str() {
+        Some(x) => x,
+        None => panic!("{key} is not a string in {v:?}"),
+    }
+}
+
+fn limit(reg: &Value, key: &str) -> usize {
+    usize::try_from(
+        reg["limits"][key]
+            .as_u64()
+            .unwrap_or_else(|| panic!("limits.{key} missing")),
+    )
+    .unwrap()
+}
+
+/// `^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9]+)+$`, at most 100 characters (the clouds' frame rule without the `@ver`).
+fn valid_name(n: &str) -> bool {
+    let mut parts = n.split('.');
+    let first = parts.next().unwrap_or("");
+    let alnum = |p: &str| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric());
+    let rest: Vec<&str> = parts.collect();
+    n.len() <= 100
+        && first.chars().next().is_some_and(|c| c.is_ascii_lowercase())
+        && alnum(first)
+        && !rest.is_empty()
+        && rest.iter().all(|p| alnum(p))
+}
+
+#[test]
+fn registry_limits_match_the_agent_constants() {
+    let reg = registry();
+    assert_eq!(
+        limit(&reg, "hello_max_ops"),
+        MAX_HELLO_OPS,
+        "registry hello_max_ops != agent MAX_HELLO_OPS"
+    );
+    assert_eq!(
+        limit(&reg, "frame_max_bytes"),
+        MAX_FRAME_BYTES,
+        "registry frame_max_bytes != agent MAX_FRAME_BYTES"
+    );
+    assert_eq!(
+        limit(&reg, "op_caps_check"),
+        limit(&reg, "hello_max_ops"),
+        "ctl.agents.op_caps CHECK must equal the hello cap (RT-2039)"
+    );
+}
+
+#[test]
+fn every_profile_hello_stays_within_75_percent_of_the_limits() {
+    let reg = registry();
+    let max_ops = limit(&reg, "hello_max_ops");
+    let max_bytes = limit(&reg, "frame_max_bytes");
+    let aliases = arr(&reg, "aliases");
+    let profiles = reg["profiles"].as_object().expect("profiles");
+    assert!(
+        profiles.iter().count() >= 3,
+        "smile-pms, azolo-pur and azolo-bo"
+    );
+    for (name, p) in profiles.iter() {
+        let ops: BTreeSet<&str> = p["ops"]
+            .as_array()
+            .expect("profile ops")
+            .iter()
+            .map(|o| o.as_str().unwrap())
+            .collect();
+        let alias_names: Vec<&str> = aliases
+            .iter()
+            .filter(|a| ops.contains(s(a, "to")))
+            .map(|a| s(a, "from"))
+            .collect();
+        let entries = ops.len() + alias_names.len();
+        assert!(
+            entries * 4 <= max_ops * 3,
+            "profile {name}: hello {entries} entries + aliases is over 75% of {max_ops}"
+        );
+        let bytes: usize = ops
+            .iter()
+            .copied()
+            .chain(alias_names.iter().copied())
+            .map(|n| n.len() + 6)
+            .sum();
+        assert!(
+            bytes * 4 <= max_bytes * 3,
+            "profile {name}: hello is {bytes} bytes, over 75% of {max_bytes}"
+        );
+    }
+}
+
+#[test]
+fn family_is_the_target_database() {
+    let reg = registry();
+    let fam = &reg["naming"]["family_is_target_db"];
+    for o in arr(&reg, "ops") {
+        let (name, family) = (s(o, "name"), s(o, "family"));
+        assert!(
+            name.starts_with(&format!("{family}.")),
+            "{name}: name does not start with its family {family}"
+        );
+        if let Some(db) = o["target_db"].as_str() {
+            assert_eq!(
+                fam[family].as_str(),
+                Some(db),
+                "{name}: family {family} but target_db {db}"
+            );
+        }
+    }
+}
+
+#[test]
+fn names_are_strict_and_unique_across_names_and_aliases() {
+    let reg = registry();
+    let mut seen: BTreeMap<String, &str> = BTreeMap::new();
+    let mut add = |n: &str, what: &'static str| {
+        assert!(
+            valid_name(n),
+            "{what} {n:?} breaks ^[a-z][a-zA-Z0-9]*(\\.[a-zA-Z0-9]+)+$ or 100 chars"
+        );
+        if let Some(prev) = seen.insert(n.to_string(), what) {
+            panic!("{n:?} is both {prev} and {what}");
+        }
+    };
+    for o in arr(&reg, "ops") {
+        add(s(o, "name"), "op name");
+    }
+    for a in arr(&reg, "aliases") {
+        add(s(a, "from"), "alias");
+    }
+    for r in arr(&reg, "retired") {
+        // a retired op with an alias is already counted as the alias; an in-process op has no alias
+        if s(r, "status") == "in_process" {
+            add(s(r, "manifest_name"), "in-process op");
+        }
+    }
+}
+
+#[test]
+fn names_follow_family_area_verb_sub_with_closed_lists() {
+    let reg = registry();
+    let verbs: BTreeSet<&str> = arr(&reg, "verbs")
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    for o in arr(&reg, "ops") {
+        let name = s(o, "name");
+        let mut expect = format!("{}.{}.{}", s(o, "family"), s(o, "area"), s(o, "verb"));
+        if let Some(sub) = o["sub"].as_str() {
+            expect = format!("{expect}.{sub}");
+        }
+        assert_eq!(name, expect, "name must be family.area.verb[.sub]");
+        let areas: BTreeSet<&str> = reg["areas"][s(o, "family")]
+            .as_array()
+            .expect("areas of family")
+            .iter()
+            .map(|a| a.as_str().unwrap())
+            .collect();
+        assert!(
+            areas.contains(s(o, "area")),
+            "{name}: area {} is not in the closed list",
+            s(o, "area")
+        );
+        assert!(
+            verbs.contains(s(o, "verb")),
+            "{name}: verb {} is not in the closed list",
+            s(o, "verb")
+        );
+    }
+}
+
+#[test]
+fn aliases_and_profiles_point_at_real_ops() {
+    let reg = registry();
+    let names: BTreeSet<&str> = arr(&reg, "ops").iter().map(|o| s(o, "name")).collect();
+    for a in arr(&reg, "aliases") {
+        assert!(
+            names.contains(s(a, "to")),
+            "alias {} -> {} has no target op",
+            s(a, "from"),
+            s(a, "to")
+        );
+        assert_eq!(
+            s(a, "until"),
+            reg["alias_until"].as_str().unwrap(),
+            "alias {} has another end date",
+            s(a, "from")
+        );
+    }
+    for (pname, p) in reg["profiles"].as_object().unwrap().iter() {
+        for n in p["ops"].as_array().unwrap() {
+            assert!(
+                names.contains(n.as_str().unwrap()),
+                "profile {pname} names unknown op {n:?}"
+            );
+        }
+    }
+    for r in arr(&reg, "retired") {
+        if let Some(into) = r["into"].as_str() {
+            assert!(
+                names.contains(into),
+                "retired {} merges into unknown {into}",
+                s(r, "manifest_name")
+            );
+        }
+    }
+}
+
+#[test]
+fn embedded_manifest_is_generated_from_the_registry() {
+    let reg = registry();
+    let embedded = dl_json::parse(EMBEDDED).expect("embedded manifest parses");
+    for key in [
+        "manifest_version",
+        "allowlist_hash",
+        "procs",
+        "tables",
+        "excluded_proc_patterns",
+    ] {
+        assert_eq!(
+            embedded[key], reg["manifest"][key],
+            "manifest header {key} drifted: run scripts/ops-registry/generate.mjs"
+        );
+    }
+    let mut from_registry: BTreeMap<usize, Value> = BTreeMap::new();
+    for o in arr(&reg, "ops").iter().chain(arr(&reg, "retired")) {
+        let idx = usize::try_from(o["manifest_index"].as_u64().expect("manifest_index")).unwrap();
+        let mut def = dl_json::Map::new();
+        def.insert(
+            "name".to_string(),
+            Value::String(s(o, "manifest_name").to_string()),
+        );
+        for (k, v) in o.as_object().unwrap().iter() {
+            if !REGISTRY_ONLY.contains(&k.as_str()) {
+                def.insert(k.clone(), v.clone());
+            }
+        }
+        assert!(
+            from_registry.insert(idx, Value::Object(def)).is_none(),
+            "manifest_index {idx} used twice"
+        );
+    }
+    let embedded_ops = arr(&embedded, "ops");
+    assert_eq!(
+        from_registry.len(),
+        embedded_ops.len(),
+        "registry holds a different number of ops than the embedded manifest"
+    );
+    for (i, e) in embedded_ops.iter().enumerate() {
+        assert_eq!(
+            from_registry.get(&i),
+            Some(e),
+            "op {} drifted from the registry: run scripts/ops-registry/generate.mjs",
+            s(e, "name")
+        );
+    }
+}
+
+#[test]
+fn registry_counts_are_the_adr_numbers() {
+    let reg = registry();
+    let retired = arr(&reg, "retired");
+    let count = |st: &str| retired.iter().filter(|r| s(r, "status") == st).count();
+    assert_eq!(count("merged"), 16, "ADR 0013: 16 merges");
+    assert_eq!(
+        count("duplicate"),
+        20,
+        "ADR 0013: 20 bo.inv.rcv* duplicates of bo.purRcv.*"
+    );
+    assert_eq!(
+        count("in_process"),
+        4,
+        "ADR 0013: 4 in-process ops dropped from hello"
+    );
+    assert_eq!(
+        arr(&reg, "ops").len(),
+        553,
+        "593 manifest ops + bo.purSec.options - 40 retired"
+    );
+}

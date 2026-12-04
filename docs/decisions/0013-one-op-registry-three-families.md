@@ -1,0 +1,126 @@
+# 0013. One op registry, three families: fo.*, pos.*, bo.*
+
+- Status: accepted 2026-12-04 (owner decisions: fold module SQL now; keep the PUR receiving set; rename all ops to the strict area/verb scheme with a 60-day alias window)
+- Date: 2026-12-04
+- Scope: `crates/dl-agent-pms` (ops manifest, module `pms-site`, hello), `services/agent-hub` (product links), the clouds that
+  consume ops (azolo-pms, azolo-pur, azolo-bo; later the module-based products)
+- Request: RT-2055 (owner: dl-agent serves only SMILE_FO, SMILE_POS and SMILE_BO; each project inherits the subset it uses
+  and defines no ops of its own; fewer ops, no duplicates, one place for limits)
+
+## Context
+
+Measured on the 1.3.113 line (devlibrary master 937d9dd, PR #293):
+
+- The embedded manifest `crates/dl-agent-pms/assets/ops-manifest.json` holds 593 ops (589 advertised, 4 have no site call):
+  fo 210, pos 23, bo 360. Databases: SMILE_BO 358, SMILE_FO 210, SMILE_POS 24, none 1. 426 reads, 167 writes, 311 procs, 192 tables.
+- The manifest is the union of three hand-maintained copies, one per cloud (`packages/shared/src/ops/ops-manifest.json` in
+  azolo-pms 345 ops, azolo-pur 220, azolo-bo 229; 123 names are in pms+bo, 29 in all three). `tools/demo/union-agent-manifest.mjs`
+  merges them by hand, then pinned op lists in `dl-agent-pms` (`src/ops.rs`, `tests/fake_cloud.rs`) are edited. 20 `fo.*`
+  names exist in the pms copy and not in the agent (calls end in CONTRACT_UNSUPPORTED).
+- The family prefix already matches the database except four ops: `bo.foTrn.codes` and `bo.foTrn.lines` run on FO,
+  `fo.lookup.posRvcs` and `fo.lookup.posTables` run on POS.
+- The hello cap is stored eight times: `MAX_HELLO_OPS` (agent), `AGENT_MAX_HELLO_OPS` (3 clouds), `ctl.agents.op_caps` CHECK
+  (3 clouds; RT-2039 found the CHECK still at 500 after the code moved to 2000 and every hello was refused).
+- `HelloFrameSchema` is `.strict()` in every cloud: a new hello field is refused by a cloud that does not know it.
+- Only module `pms-site` speaks ops. `arrival`, `einvoice`, `pda-sync`, `membership`, `hotellink`, `pms-device` carry their
+  own SQL against the same three databases (pda-sync alone names SMILE_BO 89 times, SMILE_POS 111, SMILE_FO 50). The
+  checkin, einvoice and pda-order clouds use no ops.
+- Real duplicates: 2 groups of identical selects, 14 selects that are a column subset of another op on the same table and
+  filter, 20 `bo.inv.rcv*` ops that mirror `bo.purRcv.*` with different procs (azolo-bo and azolo-pur each built receiving).
+- ADR 0012 already gives a binding an `allowed_ops` list (names, absent = all). Profiles generalise that list.
+
+## Decision
+
+### 1. Three families, one naming rule
+
+`<family>.<area>.<verb>[.<sub>]`, family = the database the op runs on: `fo` = SMILE_FO, `pos` = SMILE_POS, `bo` = SMILE_BO.
+The registry validates family against `target_db` (the four mismatches move). Area is lowerCamel and comes from a closed
+list in the registry; verbs are `get`, `list`, `search`, `save`, `create`, `update`, `delete`, `post`, `approve` and
+named domain verbs. All lower-case multiword names such as `fo.masterdata.creditcardtype` are renamed to camelCase in the
+same pass as the aliases. Names must keep matching the cloud's frame regex `^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9]+)+@[1-9]\d{0,3}$`
+(no hyphen, op name <= 100 chars). Cross-database reads are not an op: they are two ops composed by the cloud.
+
+### 2. One registry, projects hold profiles only
+
+`ops-registry.json` is the only definition of ops, owned by devlibrary (generated first from the embedded manifest). It
+holds: ops (as the manifest today, plus `family`, `area`, `aliases`), `limits` (`hello_max_ops`, `op_caps_check`,
+`frame_max_bytes`), and `profiles`: `{ name, ops: [names or area globs] }`, for example `smile-pms`, `azolo-pur`,
+`azolo-bo`. A project defines no ops. Clouds vendor a generated, read-only copy (name list + hash + limits) with the same
+script that replaces the three hand-copied `packages/shared/src/ops` trees; a new op is a devlibrary PR.
+
+A profile is enforced at both ends: the cloud refuses to queue an op outside its profile, and the agent refuses it
+(`OP_REJECTED op_not_allowed_for_this_cloud`, already built for `allowed_ops`) before the journal or any database. A binding
+config gets `profile: "<name>"`; `allowed_ops` stays and may only narrow a profile.
+
+### 3. Limits in one place, with drift tests
+
+- `limits` in the registry is the only value. devlibrary generates `MAX_HELLO_OPS` from it; each cloud's vendored copy
+  generates `AGENT_MAX_HELLO_OPS`.
+- Drift tests (all fail the build): registry limit == agent constant; registry limit == cloud constant (vendored copy hash
+  check); cloud constant == latest `ctl.agents.op_caps` CHECK (the existing test, kept); hello size of every profile <=
+  limit with 25 percent headroom; every op in a cloud's call sites exists in the registry or its alias table
+  (fixes the 20 missing names).
+- Long term the hello stops carrying the list: it carries `profile` + `registry_hash`, and the cloud resolves the ops from its
+  vendored copy. The cap then no longer depends on op count. That field is new, so it follows the gating rule below.
+
+### 4. Alias period
+
+An alias is `old name -> new op`, one table in the registry (`aliases: [{from, to, until}]`). Both ends resolve it:
+- cloud sending an old name: the agent maps it to the new op, runs it, and bumps a counter `alias_hit{from}` in telemetry;
+- agent hello: lists the new names and, for the alias window only, the old names too (about 45 extra entries, far below the cap).
+Merged ops keep the old name as an alias and also add a column projection when the keeper has more columns than the old
+caller used. Removal: the earlier of `agent release date + 60 days` and the day `alias_hit` has been zero for 14 days across all
+live agents, never before both clouds that call the name have shipped the new name. The date is written in the alias row.
+
+### 5. Hello and binding protocol
+
+- `module` stays the enrolment and hub `product_links` unit. `pms-site` keeps its id (renaming it breaks `remoteAttach`,
+  `bindings` and installs in the field); it is described as "the db gateway module" in docs. `arrival`, `einvoice`,
+  `pda-sync` keep their modules and are not ops (see Consequences).
+- Hello keeps `ops: ["name@ver"]` as the carrier. New optional fields (`profile`, `registry_hash`, `registry_ver`) are sent
+  only after the cloud has said it understands them (the cloud's `cfg` or token response carries `hello_ext: 1`); an old cloud
+  never sees them. Until then the profile name travels in the binding config, not on the wire.
+- `contract_ver` per op is unchanged; a new op name starts at 1 or inherits the aliased op's version.
+
+### 6. Migration order (no cloud ever refuses a hello)
+
+1. devlibrary: registry + generator + drift tests, no behaviour change.
+2. Clouds (azolo-pms, azolo-pur, azolo-bo): accept the new names and the aliases, make hello extension fields optional in the
+   schema (`.strict()` stays, the new keys are listed), serve both names. Deploy and verify first.
+3. Agent: new names, alias table, profiles, gated hello extension. Released after step 2 is live in all clouds.
+4. Clouds switch their call sites to the new names (one PR each, behind the alias window).
+5. Remove old names (registry, agent, clouds) at the date in the alias row.
+The cap is not touched at any step; sizes stay <= 640 against 2000.
+
+## Consequences
+
+- Ops: 593 -> 573 firm (16 merges, 4 in-process dropped from hello) -> 553 with the 20 receiving duplicates; moves and renames do not change the count.
+- Advertised ops during the alias window: about 610; after removal: 549 to 573.
+- Manifests: 4 hand-maintained full manifests (1 embedded union + 3 cloud copies) plus 2 pinned lists become 1 registry and
+  3 generated name lists.
+- Module-embedded SQL (einvoice, arrival, pda-sync, membership, hotellink, pms-device) is not covered by this ADR's
+  mechanism. They are listed against the same three databases in the registry's `consumers` section so that a table or proc
+  change has one impact list, and are moved to shared ops only by a later decision (they push or capture, they are not
+  request/response).
+- Risk: merging a select into a wider one returns more columns; the cloud decoders must ignore extras (checked per merge).
+  The 20 `bo.inv.rcv*` versus `bo.purRcv.*` pairs call different procs; merging means deciding which proc set is installed on
+  sites, which is a data decision, not code (see report Q3).
+
+## Appendix A. Closed lists (phase 1, ops-registry.json)
+
+Name = `<family>.<area>.<verb>[.<sub>]`; `sub` is lowerCamel and may name the entity or a variant. An op name is at most 100 characters and
+matches `^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9]+)+$`. The registry holds the lists; the drift test `ops_registry_drift` refuses a name outside them.
+
+Verbs (49): get, list, post, unpost, rebalance, save, create, update, adjust, batch, dispose, import, delete, apply, reopen, approve, assign, back, cancel, change, hold, notAllow, recreate, reissue, send, split, add, search, finish, mark, reassign, remove, audit, handoff, clear, reject, submit, markPaid, ack, decide, invite, signIn, signOut, login, close, open, pay, claim, complete.
+Reads use `get` (one record or a fixed shape), `list` (a set or code list) and `search` (filtered). Writes use `save`, `create`, `update`, `delete`,
+`approve`, `post` and the named domain verbs above.
+
+Areas (the existing module segment, camelCase; 69 in total):
+- fo (31): arrivals, availability, clerk, client, dashboard, departures, deposit, discrepancy, folio, group, groups, hkInOut, hkmsg, hotelDate, houseFrame, housekeeping, inhouse, itemPosted, lookup, masterdata, pos, procReport, profile, purInt, ratecodes, report, reservation, revenue, roomplan, trn, walkin
+- pos (12): cashier, check, clerk, dashboard, lookup, meal, menu, outbox, outlets, purRcp, shift, tender
+- bo (26): arap, auth, cb, fa, faDetail, gl, inv, isInvoice, isVoucher, pur, purCfg, purEml, purInt, purMl, purMst, purPo, purPrPic, purPrRd, purRcp, purRcv, purSec, purStr, purVnd, purVndContract, purVndPortal, purVndQuote
+
+Measured counts: 553 active ops, 40 retired (16 merged, 20 duplicate receiving ops, 4 in-process), 531 aliases until 2027-02-28.
+Profiles (ops + aliases pointing at them): smile-pms 305+305, azolo-pur 219+204, azolo-bo 223+227; limit 2000, 75 percent = 1500.
+`bo.purSec.options` was missing from the inventory CSV (592 rows for 593 manifest ops); it is a PUR read, profile azolo-pur.
+The full old -> new map is `crates/dl-agent-pms/assets/ops-rename-map.csv`.
