@@ -74,8 +74,10 @@ pub const ERROR_CODES: [&str; 8] = [
 /// SMILE-only contract (there is no site schema any more; the cloud ignores it).
 pub const SCHEMA_VERSION_UNKNOWN: i64 = 0;
 
-/// The most entries of `hello.ops`.
-pub const MAX_HELLO_OPS: usize = 500;
+/// The most entries of `hello.ops`. Mirrors the clouds' `AGENT_MAX_HELLO_OPS` (azolo-pms / azolo-pur
+/// `agent-protocol/constants.ts`). 500 until RT-2039: the union manifest (521 advertised ops) outgrew it, and a hello over the
+/// cap is refused whole, so the site would advertise nothing.
+pub const MAX_HELLO_OPS: usize = 2000;
 
 /// WebSocket close codes the cloud uses; the reason string is the error code.
 pub const CLOSE_BAD_FRAME: u16 = 4400;

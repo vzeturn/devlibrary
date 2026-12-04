@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "f3185c82f9f15eae47f19971d5a639c3827c219794571e898f7dc50e0b972b86",
+  "allowlist_hash": "c65af936fcba0b59f51b76f4d26d7b5a1c82462547234b0e0a92cc4c678899fb",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -184,7 +184,67 @@
     "SMILE_Pur_VndPortalSession",
     "SMILE_Pur_VndPortalSignInRequest",
     "SMILE_Pur_VndPortalSignInVerify",
-    "SMILE_Pur_VndPortalSignOut"
+    "SMILE_Pur_VndPortalSignOut",
+    "SMILE_Pur_EmlApprovalDue",
+    "SMILE_Pur_EmlApprovalSent",
+    "SMILE_Pur_EmlLog",
+    "SMILE_Pur_EmlPoQueue",
+    "SMILE_Pur_EmlPoSent",
+    "SMILE_Pur_EmlStatus",
+    "SMILE_Pur_IntCost",
+    "SMILE_Pur_IntMinibar",
+    "SMILE_Pur_IntMinibarFacts",
+    "SMILE_Pur_IntStockLinks",
+    "SMILE_Pur_MlItemPick",
+    "SMILE_Pur_MlLog",
+    "SMILE_Pur_MlSearch",
+    "SMILE_Pur_MlVendors",
+    "SMILE_Pur_PrCancel",
+    "SMILE_Pur_PrChangeText",
+    "SMILE_Pur_PrDeleteHeld",
+    "SMILE_Pur_PrNotAllow",
+    "SMILE_Pur_PrPicAdd",
+    "SMILE_Pur_PrPicGet",
+    "SMILE_Pur_PrPicList",
+    "SMILE_Pur_PrPicRemove",
+    "SMILE_Pur_PrRdDeleteLog",
+    "SMILE_Pur_PrRdFormOptions",
+    "SMILE_Pur_PrRdHeld",
+    "SMILE_Pur_PrRdItemPick",
+    "SMILE_Pur_PrRdLog",
+    "SMILE_Pur_PrRdLogs",
+    "SMILE_Pur_PrRdPending",
+    "SMILE_Pur_PrRecreate",
+    "SMILE_Pur_PrReissueHeld",
+    "SMILE_Pur_PrSplit",
+    "SMILE_Pur_PrSplitLine",
+    "SMILE_Pur_RcpFacts",
+    "SMILE_Pur_RcpRecipe",
+    "SMILE_Pur_RcpRecipes",
+    "SMILE_Pur_RcpStock",
+    "SMILE_Pur_SecBoUsers",
+    "SMILE_Pur_SecClerkHotelsApply",
+    "SMILE_Pur_SecHotelDelete",
+    "SMILE_Pur_SecHotels",
+    "SMILE_Pur_SecHotelSave",
+    "SMILE_Pur_SecSignatureClear",
+    "SMILE_Pur_SecSignatureImage",
+    "SMILE_Pur_SecSignatures",
+    "SMILE_Pur_SecSignatureSave",
+    "SMILE_Pur_VndClients",
+    "SMILE_Pur_VndClientSave",
+    "SMILE_Pur_VndPriceDelete",
+    "SMILE_Pur_VndPriceFacts",
+    "SMILE_Pur_VndPrices",
+    "SMILE_Bo_CbBankAccountSave",
+    "SMILE_Bo_CbBankCreate",
+    "SMILE_Bo_CbBankUpdate",
+    "SMILE_Bo_CbGetLoanEdit",
+    "SMILE_Bo_CbLoanContractSave",
+    "SMILE_Bo_CbLoanDrawdownSave",
+    "SMILE_Bo_CbLoanTypeSave",
+    "SMILE_Bo_GetBankAccountForm",
+    "SMILE_Bo_GetBankEdit"
   ],
   "tables": [
     {
@@ -3054,6 +3114,49 @@
         "ParaString",
         "WSID"
       ]
+    },
+    {
+      "name": "MemberList",
+      "columns": [
+        "ARAccount",
+        "BusinessType",
+        "CancelDate",
+        "CardType",
+        "CompanyName",
+        "CreditLimit",
+        "IsCancel",
+        "JoinDate",
+        "JoiningFee",
+        "MasterRelation",
+        "MemberCat",
+        "MemberID",
+        "MemberName",
+        "MemberSubID",
+        "MemberType",
+        "Nationality",
+        "PaymentMethod",
+        "Status",
+        "StsFrom",
+        "StsTo",
+        "Title",
+        "ValidTo"
+      ]
+    },
+    {
+      "name": "MemberRelation",
+      "columns": [
+        "Code",
+        "Description",
+        "HotelID"
+      ]
+    },
+    {
+      "name": "MemberStatus",
+      "columns": [
+        "Description",
+        "HotelID",
+        "StsCode"
+      ]
     }
   ],
   "excluded_proc_patterns": [
@@ -4375,6 +4478,130 @@
       ]
     },
     {
+      "name": "bo.arap.memberList",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MemberList",
+            "columns": [
+              "MemberID",
+              "MemberSubID",
+              "MemberName",
+              "Title",
+              "MemberType",
+              "MemberCat",
+              "Status",
+              "StsFrom",
+              "StsTo",
+              "JoinDate",
+              "ValidTo",
+              "ARAccount",
+              "CreditLimit",
+              "JoiningFee",
+              "MasterRelation",
+              "Nationality",
+              "CompanyName",
+              "BusinessType",
+              "PaymentMethod",
+              "CardType",
+              "IsCancel",
+              "CancelDate"
+            ],
+            "where": [],
+            "order_by": [
+              "MemberID",
+              "MemberSubID"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.memberRelation",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MemberRelation",
+            "columns": [
+              "Code",
+              "Description",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [
+              "Code"
+            ],
+            "max_rows": 5000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.memberStatus",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MemberStatus",
+            "columns": [
+              "StsCode",
+              "Description",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [
+              "StsCode"
+            ],
+            "max_rows": 5000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.memberTitle",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Title",
+            "columns": [
+              "TitleCode",
+              "Title",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [
+              "TitleCode"
+            ],
+            "max_rows": 5000
+          }
+        }
+      ]
+    },
+    {
       "name": "bo.auth.clerk",
       "contract_ver": 1,
       "kind": "read",
@@ -4512,6 +4739,340 @@
             ],
             "max_rows": 10000
           }
+        }
+      ]
+    },
+    {
+      "name": "bo.cb.bankAccountForm",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GetBankAccountForm",
+          "params": [
+            {
+              "name": "BankNumber",
+              "type": "varchar",
+              "arg": "bankNumber",
+              "size": 50,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.cb.bankAccountSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_CbBankAccountSave",
+          "params": [
+            {
+              "name": "BankNumber",
+              "type": "varchar",
+              "arg": "bankNumber",
+              "size": 51
+            },
+            {
+              "name": "BankID",
+              "type": "varchar",
+              "arg": "bankId",
+              "size": 101
+            },
+            {
+              "name": "BankAddress",
+              "type": "varchar",
+              "arg": "bankAddress",
+              "size": 301,
+              "nullable": true
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.cb.bankCreate",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_CbBankCreate",
+          "params": [
+            {
+              "name": "BankID",
+              "type": "varchar",
+              "arg": "bankId",
+              "size": 101,
+              "nullable": true
+            },
+            {
+              "name": "BankName",
+              "type": "varchar",
+              "arg": "bankName",
+              "size": 101,
+              "nullable": true
+            },
+            {
+              "name": "InvoiceName",
+              "type": "varchar",
+              "arg": "invoiceName",
+              "size": 101,
+              "nullable": true
+            },
+            {
+              "name": "BAddress1",
+              "type": "varchar",
+              "arg": "bAddress1",
+              "size": 201,
+              "nullable": true
+            },
+            {
+              "name": "BAddress2",
+              "type": "varchar",
+              "arg": "bAddress2",
+              "size": 201,
+              "nullable": true
+            },
+            {
+              "name": "BTel",
+              "type": "varchar",
+              "arg": "bTel",
+              "size": 21,
+              "nullable": true
+            },
+            {
+              "name": "BFax",
+              "type": "varchar",
+              "arg": "bFax",
+              "size": 21,
+              "nullable": true
+            },
+            {
+              "name": "Email",
+              "type": "varchar",
+              "arg": "email",
+              "size": 101,
+              "nullable": true
+            },
+            {
+              "name": "Country",
+              "type": "varchar",
+              "arg": "country",
+              "size": 21,
+              "nullable": true
+            },
+            {
+              "name": "VATCode",
+              "type": "varchar",
+              "arg": "vatCode",
+              "size": 21,
+              "nullable": true
+            },
+            {
+              "name": "ContactPerson",
+              "type": "varchar",
+              "arg": "contactPerson",
+              "size": 101,
+              "nullable": true
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.cb.bankEdit",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GetBankEdit",
+          "params": [
+            {
+              "name": "nSeq",
+              "type": "bigint",
+              "arg": "nSeq"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.cb.bankUpdate",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_CbBankUpdate",
+          "params": [
+            {
+              "name": "nSeq",
+              "type": "bigint",
+              "arg": "nSeq"
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "BankName",
+              "type": "varchar",
+              "arg": "bankName",
+              "size": 101,
+              "nullable": true
+            },
+            {
+              "name": "InvoiceName",
+              "type": "varchar",
+              "arg": "invoiceName",
+              "size": 101,
+              "nullable": true
+            },
+            {
+              "name": "BAddress1",
+              "type": "varchar",
+              "arg": "bAddress1",
+              "size": 201,
+              "nullable": true
+            },
+            {
+              "name": "BAddress2",
+              "type": "varchar",
+              "arg": "bAddress2",
+              "size": 201,
+              "nullable": true
+            },
+            {
+              "name": "BTel",
+              "type": "varchar",
+              "arg": "bTel",
+              "size": 21,
+              "nullable": true
+            },
+            {
+              "name": "BFax",
+              "type": "varchar",
+              "arg": "bFax",
+              "size": 21,
+              "nullable": true
+            },
+            {
+              "name": "Email",
+              "type": "varchar",
+              "arg": "email",
+              "size": 101,
+              "nullable": true
+            },
+            {
+              "name": "Country",
+              "type": "varchar",
+              "arg": "country",
+              "size": 21,
+              "nullable": true
+            },
+            {
+              "name": "VATCode",
+              "type": "varchar",
+              "arg": "vatCode",
+              "size": 21,
+              "nullable": true
+            },
+            {
+              "name": "ContactPerson",
+              "type": "varchar",
+              "arg": "contactPerson",
+              "size": 101,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
         }
       ]
     },
@@ -4885,6 +5446,414 @@
             ],
             "max_rows": 10000
           }
+        }
+      ]
+    },
+    {
+      "name": "bo.cb.loanContractSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_CbLoanContractSave",
+          "params": [
+            {
+              "name": "Action",
+              "type": "varchar",
+              "arg": "action",
+              "size": 10
+            },
+            {
+              "name": "CNo",
+              "type": "bigint",
+              "arg": "cNo",
+              "nullable": true
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "ContractNo",
+              "type": "varchar",
+              "arg": "contractNo",
+              "size": 100
+            },
+            {
+              "name": "ContractDate",
+              "type": "date",
+              "arg": "contractDate"
+            },
+            {
+              "name": "ContractInfo",
+              "type": "varchar",
+              "arg": "contractInfo",
+              "size": 2000,
+              "nullable": true
+            },
+            {
+              "name": "BankID",
+              "type": "varchar",
+              "arg": "bankId",
+              "size": 100
+            },
+            {
+              "name": "ValidFrom",
+              "type": "date",
+              "arg": "validFrom"
+            },
+            {
+              "name": "ValidTo",
+              "type": "date",
+              "arg": "validTo"
+            },
+            {
+              "name": "RefNo",
+              "type": "varchar",
+              "arg": "refNo",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "Amount",
+              "type": "varchar",
+              "arg": "amount",
+              "size": 50
+            },
+            {
+              "name": "IRate",
+              "type": "varchar",
+              "arg": "iRate",
+              "size": 50
+            },
+            {
+              "name": "InterestDate",
+              "type": "int",
+              "arg": "interestDate",
+              "nullable": true
+            },
+            {
+              "name": "Contractype",
+              "type": "varchar",
+              "arg": "contractype",
+              "size": 30
+            },
+            {
+              "name": "AccNo",
+              "type": "varchar",
+              "arg": "accNo",
+              "size": 20
+            },
+            {
+              "name": "Currency",
+              "type": "varchar",
+              "arg": "currency",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 30,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.cb.loanDrawdownSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_CbLoanDrawdownSave",
+          "params": [
+            {
+              "name": "Action",
+              "type": "varchar",
+              "arg": "action",
+              "size": 10
+            },
+            {
+              "name": "CNo",
+              "type": "bigint",
+              "arg": "cNo"
+            },
+            {
+              "name": "DtlSeq",
+              "type": "bigint",
+              "arg": "dtlSeq",
+              "nullable": true
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "DtlDate",
+              "type": "date",
+              "arg": "dtlDate"
+            },
+            {
+              "name": "LDate",
+              "type": "date",
+              "arg": "lDate"
+            },
+            {
+              "name": "DueDate",
+              "type": "date",
+              "arg": "dueDate",
+              "nullable": true
+            },
+            {
+              "name": "IRate",
+              "type": "varchar",
+              "arg": "iRate",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "Amount",
+              "type": "varchar",
+              "arg": "amount",
+              "size": 50
+            },
+            {
+              "name": "MonthAmount",
+              "type": "varchar",
+              "arg": "monthAmount",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "DtlNo",
+              "type": "varchar",
+              "arg": "dtlNo",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "DtlInfo",
+              "type": "varchar",
+              "arg": "dtlInfo",
+              "size": 2000,
+              "nullable": true
+            },
+            {
+              "name": "DbAcc",
+              "type": "varchar",
+              "arg": "dbAcc",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "ClientID",
+              "type": "varchar",
+              "arg": "clientId",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "LPeriod",
+              "type": "int",
+              "arg": "lPeriod"
+            },
+            {
+              "name": "VoucherType",
+              "type": "varchar",
+              "arg": "voucherType",
+              "size": 30
+            },
+            {
+              "name": "VoucherNo",
+              "type": "varchar",
+              "arg": "voucherNo",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "VDesc",
+              "type": "varchar",
+              "arg": "vDesc",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "Currency",
+              "type": "varchar",
+              "arg": "currency",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 30,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.cb.loanEdit",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_CbGetLoanEdit",
+          "params": [
+            {
+              "name": "CNo",
+              "type": "bigint",
+              "arg": "cNo",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.cb.loanTypeSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_CbLoanTypeSave",
+          "params": [
+            {
+              "name": "Action",
+              "type": "varchar",
+              "arg": "action",
+              "size": 10
+            },
+            {
+              "name": "CType",
+              "type": "varchar",
+              "arg": "cType",
+              "size": 30
+            },
+            {
+              "name": "Description",
+              "type": "varchar",
+              "arg": "description",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 30,
+              "nullable": true
+            }
+          ]
         }
       ]
     },
@@ -9438,6 +10407,128 @@
       ]
     },
     {
+      "name": "bo.pur.pr.cancel",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_PrCancel",
+          "params": [
+            {
+              "name": "OpKey",
+              "type": "varchar",
+              "arg": "opKey",
+              "size": 64
+            },
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "PRNumber",
+              "type": "bigint",
+              "arg": "prNumber"
+            },
+            {
+              "name": "ExpectedState",
+              "type": "smallint",
+              "arg": "expectedState"
+            },
+            {
+              "name": "Reason",
+              "type": "nvarchar",
+              "arg": "reason",
+              "size": 500
+            },
+            {
+              "name": "LineIdsJson",
+              "type": "nvarchar",
+              "arg": "lineIdsJson",
+              "size": "max",
+              "nullable": true
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.pur.pr.changeText",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_PrChangeText",
+          "params": [
+            {
+              "name": "OpKey",
+              "type": "varchar",
+              "arg": "opKey",
+              "size": 64
+            },
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "PRNumber",
+              "type": "bigint",
+              "arg": "prNumber"
+            },
+            {
+              "name": "ExpectedState",
+              "type": "smallint",
+              "arg": "expectedState"
+            },
+            {
+              "name": "Field",
+              "type": "varchar",
+              "arg": "field",
+              "size": 20
+            },
+            {
+              "name": "Text",
+              "type": "nvarchar",
+              "arg": "text",
+              "size": 4000,
+              "nullable": true
+            },
+            {
+              "name": "DueDate",
+              "type": "date",
+              "arg": "dueDate",
+              "nullable": true
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "bo.pur.pr.create",
       "contract_ver": 1,
       "kind": "write",
@@ -9522,6 +10613,47 @@
               "type": "nvarchar",
               "arg": "linesJson",
               "size": "max",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.pur.pr.deleteHeld",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_PrDeleteHeld",
+          "params": [
+            {
+              "name": "OpKey",
+              "type": "varchar",
+              "arg": "opKey",
+              "size": 64
+            },
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "LineIdsJson",
+              "type": "nvarchar",
+              "arg": "lineIdsJson",
+              "size": "max"
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
               "nullable": true
             }
           ]
@@ -9630,6 +10762,102 @@
       ]
     },
     {
+      "name": "bo.pur.pr.notAllow",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_PrNotAllow",
+          "params": [
+            {
+              "name": "OpKey",
+              "type": "varchar",
+              "arg": "opKey",
+              "size": 64
+            },
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "PRNumber",
+              "type": "bigint",
+              "arg": "prNumber"
+            },
+            {
+              "name": "ExpectedState",
+              "type": "smallint",
+              "arg": "expectedState"
+            },
+            {
+              "name": "Reason",
+              "type": "nvarchar",
+              "arg": "reason",
+              "size": 500
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.pur.pr.recreate",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_PrRecreate",
+          "params": [
+            {
+              "name": "OpKey",
+              "type": "varchar",
+              "arg": "opKey",
+              "size": 64
+            },
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "PRNumber",
+              "type": "bigint",
+              "arg": "prNumber"
+            },
+            {
+              "name": "ExpectedState",
+              "type": "smallint",
+              "arg": "expectedState"
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "bo.pur.pr.reissue",
       "contract_ver": 1,
       "kind": "write",
@@ -9657,6 +10885,90 @@
               "name": "PRNumber",
               "type": "bigint",
               "arg": "prNumber"
+            },
+            {
+              "name": "LineIdsJson",
+              "type": "nvarchar",
+              "arg": "lineIdsJson",
+              "size": "max"
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.pur.pr.reissueHeld",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_PrReissueHeld",
+          "params": [
+            {
+              "name": "OpKey",
+              "type": "varchar",
+              "arg": "opKey",
+              "size": 64
+            },
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "Department",
+              "type": "varchar",
+              "arg": "department",
+              "size": 50
+            },
+            {
+              "name": "Location",
+              "type": "int",
+              "arg": "location"
+            },
+            {
+              "name": "DueDate",
+              "type": "date",
+              "arg": "dueDate"
+            },
+            {
+              "name": "OrderBy",
+              "type": "varchar",
+              "arg": "orderBy",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "ApprovedBy",
+              "type": "varchar",
+              "arg": "approvedBy",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "Reference",
+              "type": "nvarchar",
+              "arg": "reference",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "Description",
+              "type": "nvarchar",
+              "arg": "description",
+              "size": 500
             },
             {
               "name": "LineIdsJson",
@@ -9708,6 +11020,125 @@
               "name": "NewStatus",
               "type": "smallint",
               "arg": "newStatus"
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.pur.pr.splitLine",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_PrSplitLine",
+          "params": [
+            {
+              "name": "OpKey",
+              "type": "varchar",
+              "arg": "opKey",
+              "size": 64
+            },
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "PRNumber",
+              "type": "bigint",
+              "arg": "prNumber"
+            },
+            {
+              "name": "ExpectedState",
+              "type": "smallint",
+              "arg": "expectedState"
+            },
+            {
+              "name": "LineId",
+              "type": "bigint",
+              "arg": "lineId"
+            },
+            {
+              "name": "SplitQty",
+              "type": "varchar",
+              "arg": "splitQty",
+              "size": 40
+            },
+            {
+              "name": "SplitApproveQty",
+              "type": "varchar",
+              "arg": "splitApproveQty",
+              "size": 40,
+              "nullable": true
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.pur.pr.splitPr",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_PrSplit",
+          "params": [
+            {
+              "name": "OpKey",
+              "type": "varchar",
+              "arg": "opKey",
+              "size": 64
+            },
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "PRNumber",
+              "type": "bigint",
+              "arg": "prNumber"
+            },
+            {
+              "name": "ExpectedState",
+              "type": "smallint",
+              "arg": "expectedState"
+            },
+            {
+              "name": "LineIdsJson",
+              "type": "nvarchar",
+              "arg": "lineIdsJson",
+              "size": "max"
+            },
+            {
+              "name": "CancelSource",
+              "type": "bit",
+              "arg": "cancelSource"
             },
             {
               "name": "HotelID",
@@ -10762,6 +12193,294 @@
       ]
     },
     {
+      "name": "bo.purEml.approvalDue",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_EmlApprovalDue",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "MaxRows",
+              "type": "int",
+              "arg": "maxRows"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purEml.approvalSent",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_EmlApprovalSent",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "PRNumber",
+              "type": "int",
+              "arg": "prNumber"
+            },
+            {
+              "name": "Role",
+              "type": "varchar",
+              "arg": "role",
+              "size": 7
+            },
+            {
+              "name": "Level",
+              "type": "int",
+              "arg": "level"
+            },
+            {
+              "name": "RecipientsJson",
+              "type": "nvarchar",
+              "arg": "recipientsJson",
+              "size": "max"
+            },
+            {
+              "name": "OpKey",
+              "type": "varchar",
+              "arg": "opKey",
+              "size": 64
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purEml.log",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_EmlLog",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "Kind",
+              "type": "varchar",
+              "arg": "kind",
+              "size": 12,
+              "nullable": true
+            },
+            {
+              "name": "DocNumber",
+              "type": "int",
+              "arg": "docNumber",
+              "nullable": true
+            },
+            {
+              "name": "MaxRows",
+              "type": "int",
+              "arg": "maxRows"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purEml.poQueue",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_EmlPoQueue",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "MaxRows",
+              "type": "int",
+              "arg": "maxRows"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purEml.poSent",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_EmlPoSent",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "POID",
+              "type": "int",
+              "arg": "poId"
+            },
+            {
+              "name": "Email",
+              "type": "nvarchar",
+              "arg": "email",
+              "size": 500
+            },
+            {
+              "name": "OpKey",
+              "type": "varchar",
+              "arg": "opKey",
+              "size": 64
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purEml.status",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_EmlStatus",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purInt.cost",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_IntCost",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "CodesJson",
+              "type": "nvarchar",
+              "arg": "codesJson",
+              "size": "max"
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            },
+            {
+              "name": "Store",
+              "type": "int",
+              "arg": "store",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purInt.minibarFacts",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_IntMinibarFacts",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "CodesJson",
+              "type": "nvarchar",
+              "arg": "codesJson",
+              "size": "max"
+            },
+            {
+              "name": "Store",
+              "type": "int",
+              "arg": "store",
+              "nullable": true
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            },
+            {
+              "name": "AsOfDate",
+              "type": "date",
+              "arg": "asOf"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "bo.purMl.applyPrices",
       "contract_ver": 1,
       "kind": "write",
@@ -10939,6 +12658,71 @@
               "name": "MID",
               "type": "bigint",
               "arg": "mid"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purMl.itemPick",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_MlItemPick",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "MID",
+              "type": "bigint",
+              "arg": "mid"
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            },
+            {
+              "name": "IClass",
+              "type": "varchar",
+              "arg": "iClass",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "ISGroup",
+              "type": "varchar",
+              "arg": "iSGroup",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "CodePrefix",
+              "type": "varchar",
+              "arg": "codePrefix",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "Text",
+              "type": "nvarchar",
+              "arg": "text",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "MaxRows",
+              "type": "int",
+              "arg": "maxRows"
             }
           ]
         }
@@ -11252,6 +13036,102 @@
       ]
     },
     {
+      "name": "bo.purMl.log",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_MlLog",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "MID",
+              "type": "bigint",
+              "arg": "mid",
+              "nullable": true
+            },
+            {
+              "name": "FromDate",
+              "type": "date",
+              "arg": "fromDate",
+              "nullable": true
+            },
+            {
+              "name": "ToDate",
+              "type": "date",
+              "arg": "toDate",
+              "nullable": true
+            },
+            {
+              "name": "Offset",
+              "type": "int",
+              "arg": "offset"
+            },
+            {
+              "name": "PageSize",
+              "type": "int",
+              "arg": "pageSize"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purMl.search",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_MlSearch",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "Department",
+              "type": "varchar",
+              "arg": "department",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "Text",
+              "type": "nvarchar",
+              "arg": "text",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "Offset",
+              "type": "int",
+              "arg": "offset"
+            },
+            {
+              "name": "PageSize",
+              "type": "int",
+              "arg": "pageSize"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "bo.purMl.toPr",
       "contract_ver": 1,
       "kind": "write",
@@ -11385,6 +13265,39 @@
               "type": "varchar",
               "arg": "opKey",
               "size": 64
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purMl.vendors",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_MlVendors",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "Text",
+              "type": "nvarchar",
+              "arg": "text",
+              "size": 100
+            },
+            {
+              "name": "MaxRows",
+              "type": "int",
+              "arg": "maxRows"
             }
           ]
         }
@@ -11918,6 +13831,587 @@
               "type": "varchar",
               "arg": "clerkId",
               "size": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purPrPic.add",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_PrPicAdd",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "PRNumber",
+              "type": "bigint",
+              "arg": "prNumber"
+            },
+            {
+              "name": "LineId",
+              "type": "bigint",
+              "arg": "lineId"
+            },
+            {
+              "name": "ExpState",
+              "type": "smallint",
+              "arg": "expState"
+            },
+            {
+              "name": "ExpLevel",
+              "type": "int",
+              "arg": "expLevel"
+            },
+            {
+              "name": "MaxPerLine",
+              "type": "int",
+              "arg": "maxPerLine"
+            },
+            {
+              "name": "StorageKey",
+              "type": "varchar",
+              "arg": "storageKey",
+              "size": 400
+            },
+            {
+              "name": "FileName",
+              "type": "nvarchar",
+              "arg": "fileName",
+              "size": 260
+            },
+            {
+              "name": "ContentType",
+              "type": "varchar",
+              "arg": "contentType",
+              "size": 100
+            },
+            {
+              "name": "ByteSize",
+              "type": "bigint",
+              "arg": "byteSize"
+            },
+            {
+              "name": "Sha256",
+              "type": "varchar",
+              "arg": "sha256",
+              "size": 64
+            },
+            {
+              "name": "OpKey",
+              "type": "varchar",
+              "arg": "opKey",
+              "size": 64
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purPrPic.get",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_PrPicGet",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "PRNumber",
+              "type": "bigint",
+              "arg": "prNumber"
+            },
+            {
+              "name": "AttachmentID",
+              "type": "bigint",
+              "arg": "attachmentId"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purPrPic.list",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_PrPicList",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "PRNumber",
+              "type": "bigint",
+              "arg": "prNumber"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purPrPic.remove",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_PrPicRemove",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "PRNumber",
+              "type": "bigint",
+              "arg": "prNumber"
+            },
+            {
+              "name": "AttachmentID",
+              "type": "bigint",
+              "arg": "attachmentId"
+            },
+            {
+              "name": "ExpState",
+              "type": "smallint",
+              "arg": "expState"
+            },
+            {
+              "name": "ExpLevel",
+              "type": "int",
+              "arg": "expLevel"
+            },
+            {
+              "name": "OpKey",
+              "type": "varchar",
+              "arg": "opKey",
+              "size": 64
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purPrRd.deleteLog",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_PrRdDeleteLog",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "Department",
+              "type": "varchar",
+              "arg": "department",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "FromDate",
+              "type": "date",
+              "arg": "fromDate",
+              "nullable": true
+            },
+            {
+              "name": "ToDate",
+              "type": "date",
+              "arg": "toDate",
+              "nullable": true
+            },
+            {
+              "name": "MaxRows",
+              "type": "int",
+              "arg": "maxRows"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purPrRd.formOptions",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_PrRdFormOptions",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "Department",
+              "type": "varchar",
+              "arg": "department",
+              "size": 50
+            },
+            {
+              "name": "LocationByDept",
+              "type": "bit",
+              "arg": "locationByDept"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purPrRd.held",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_PrRdHeld",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "PRNumber",
+              "type": "bigint",
+              "arg": "prNumber",
+              "nullable": true
+            },
+            {
+              "name": "FromDate",
+              "type": "date",
+              "arg": "fromDate",
+              "nullable": true
+            },
+            {
+              "name": "ToDate",
+              "type": "date",
+              "arg": "toDate",
+              "nullable": true
+            },
+            {
+              "name": "MaxRows",
+              "type": "int",
+              "arg": "maxRows"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purPrRd.itemPick",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_PrRdItemPick",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "PRNumber",
+              "type": "bigint",
+              "arg": "prNumber"
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            },
+            {
+              "name": "IClass",
+              "type": "varchar",
+              "arg": "iClass",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "IGroup",
+              "type": "varchar",
+              "arg": "iGroup",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "ISGroup",
+              "type": "varchar",
+              "arg": "isGroup",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "CodePrefix",
+              "type": "varchar",
+              "arg": "codePrefix",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "Text",
+              "type": "nvarchar",
+              "arg": "text",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "TextLegacy",
+              "type": "nvarchar",
+              "arg": "textLegacy",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "MaxRows",
+              "type": "int",
+              "arg": "maxRows"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purPrRd.log",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_PrRdLog",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "Department",
+              "type": "varchar",
+              "arg": "department",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "PRNumber",
+              "type": "bigint",
+              "arg": "prNumber",
+              "nullable": true
+            },
+            {
+              "name": "FromDate",
+              "type": "date",
+              "arg": "fromDate",
+              "nullable": true
+            },
+            {
+              "name": "ToDate",
+              "type": "date",
+              "arg": "toDate",
+              "nullable": true
+            },
+            {
+              "name": "VendorCode",
+              "type": "int",
+              "arg": "vendorCode",
+              "nullable": true
+            },
+            {
+              "name": "IncludeCanceled",
+              "type": "bit",
+              "arg": "includeCanceled"
+            },
+            {
+              "name": "MaxRows",
+              "type": "int",
+              "arg": "maxRows"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purPrRd.logs",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_PrRdLogs",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "PRNumber",
+              "type": "bigint",
+              "arg": "prNumber"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purPrRd.pending",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_PrRdPending",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "ShowAll",
+              "type": "bit",
+              "arg": "showAll"
+            },
+            {
+              "name": "MaxRows",
+              "type": "int",
+              "arg": "maxRows"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purRcp.facts",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_RcpFacts",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "CodesJson",
+              "type": "nvarchar",
+              "arg": "codesJson",
+              "size": "max"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purRcp.stock",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_RcpStock",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "CodesJson",
+              "type": "nvarchar",
+              "arg": "codesJson",
+              "size": "max"
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            },
+            {
+              "name": "Store",
+              "type": "int",
+              "arg": "store",
+              "nullable": true
             }
           ]
         }
@@ -13073,6 +15567,74 @@
       ]
     },
     {
+      "name": "bo.purSec.boUsers",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_SecBoUsers",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purSec.clerkHotelsApply",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_SecClerkHotelsApply",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "TargetClerkID",
+              "type": "varchar",
+              "arg": "targetClerkId",
+              "size": 10
+            },
+            {
+              "name": "ExpectedJson",
+              "type": "nvarchar",
+              "arg": "expectedJson",
+              "size": "max"
+            },
+            {
+              "name": "GrantJson",
+              "type": "nvarchar",
+              "arg": "grantJson",
+              "size": "max"
+            },
+            {
+              "name": "RevokeJson",
+              "type": "nvarchar",
+              "arg": "revokeJson",
+              "size": "max"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "bo.purSec.clerkLevelDelete",
       "contract_ver": 1,
       "kind": "write",
@@ -13242,6 +15804,110 @@
               "type": "nvarchar",
               "arg": "revokeJson",
               "size": "max"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purSec.hotelDelete",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_SecHotelDelete",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "TargetHotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30
+            },
+            {
+              "name": "Stamp",
+              "type": "varchar",
+              "arg": "stamp",
+              "size": 64
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purSec.hotelSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_SecHotelSave",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "TargetHotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30
+            },
+            {
+              "name": "HotelName",
+              "type": "varchar",
+              "arg": "hotelName",
+              "size": 100
+            },
+            {
+              "name": "DatabaseName",
+              "type": "varchar",
+              "arg": "databaseName",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "Stamp",
+              "type": "varchar",
+              "arg": "stamp",
+              "size": 64,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purSec.hotels",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_SecHotels",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
             }
           ]
         }
@@ -13480,6 +16146,143 @@
       "calls": [
         {
           "proc": "SMILE_Pur_SecScopes",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "TargetClerkID",
+              "type": "varchar",
+              "arg": "targetClerkId",
+              "size": 10,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purSec.signatureClear",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_SecSignatureClear",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "TargetClerkID",
+              "type": "varchar",
+              "arg": "targetClerkId",
+              "size": 10
+            },
+            {
+              "name": "Stamp",
+              "type": "varchar",
+              "arg": "stamp",
+              "size": 64
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purSec.signatureImage",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_SecSignatureImage",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "TargetClerkID",
+              "type": "varchar",
+              "arg": "targetClerkId",
+              "size": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purSec.signatureSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_SecSignatureSave",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "TargetClerkID",
+              "type": "varchar",
+              "arg": "targetClerkId",
+              "size": 10
+            },
+            {
+              "name": "Stamp",
+              "type": "varchar",
+              "arg": "stamp",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "PicHex",
+              "type": "varchar",
+              "arg": "picHex",
+              "size": "max"
+            },
+            {
+              "name": "Multi",
+              "type": "bit",
+              "arg": "multi"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purSec.signatures",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_SecSignatures",
           "params": [
             {
               "name": "ClerkID",
@@ -14176,6 +16979,216 @@
               "name": "MaxRows",
               "type": "int",
               "arg": "maxRows"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purVnd.clientSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_VndClientSave",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "Code",
+              "type": "int",
+              "arg": "code",
+              "nullable": true
+            },
+            {
+              "name": "Mode",
+              "type": "varchar",
+              "arg": "mode",
+              "size": 6
+            },
+            {
+              "name": "Stamp",
+              "type": "varchar",
+              "arg": "stamp",
+              "size": 23,
+              "nullable": true
+            },
+            {
+              "name": "ClientJson",
+              "type": "nvarchar",
+              "arg": "clientJson",
+              "size": "max"
+            },
+            {
+              "name": "OpKey",
+              "type": "varchar",
+              "arg": "opKey",
+              "size": 64
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purVnd.clients",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_VndClients",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "Code",
+              "type": "int",
+              "arg": "code",
+              "nullable": true
+            },
+            {
+              "name": "Text",
+              "type": "nvarchar",
+              "arg": "text",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "Kind",
+              "type": "varchar",
+              "arg": "kind",
+              "size": 2,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purVnd.priceDelete",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_VndPriceDelete",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "VendorCode",
+              "type": "int",
+              "arg": "vendorCode"
+            },
+            {
+              "name": "ItemCode",
+              "type": "varchar",
+              "arg": "itemCode",
+              "size": 20
+            },
+            {
+              "name": "Stamp",
+              "type": "varchar",
+              "arg": "stamp",
+              "size": 23,
+              "nullable": true
+            },
+            {
+              "name": "OpKey",
+              "type": "varchar",
+              "arg": "opKey",
+              "size": 64
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purVnd.priceFacts",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_VndPriceFacts",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "VendorsJson",
+              "type": "varchar",
+              "arg": "vendorsJson",
+              "size": "max"
+            },
+            {
+              "name": "ItemsJson",
+              "type": "varchar",
+              "arg": "itemsJson",
+              "size": "max"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purVnd.prices",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_VndPrices",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "VendorCode",
+              "type": "int",
+              "arg": "vendorCode",
+              "nullable": true
+            },
+            {
+              "name": "ItemCode",
+              "type": "varchar",
+              "arg": "itemCode",
+              "size": 20,
+              "nullable": true
             }
           ]
         }
@@ -23649,6 +26662,78 @@
       ]
     },
     {
+      "name": "fo.purInt.minibar",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_IntMinibar",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "FromDate",
+              "type": "date",
+              "arg": "fromDate"
+            },
+            {
+              "name": "ToDate",
+              "type": "date",
+              "arg": "toDate"
+            },
+            {
+              "name": "GroupsJson",
+              "type": "nvarchar",
+              "arg": "groupsJson",
+              "size": "max"
+            },
+            {
+              "name": "Floor",
+              "type": "smallint",
+              "arg": "floor",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.purInt.stockLinks",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_IntStockLinks",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "CodesJson",
+              "type": "nvarchar",
+              "arg": "codesJson",
+              "size": "max"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "fo.ratecodes.list",
       "contract_ver": 1,
       "kind": "read",
@@ -28351,6 +31436,75 @@
             ],
             "max_rows": 10000
           }
+        }
+      ]
+    },
+    {
+      "name": "pos.purRcp.recipe",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_RcpRecipe",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "RecipeCode",
+              "type": "varchar",
+              "arg": "recipeCode",
+              "size": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.purRcp.recipes",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_RcpRecipes",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "Search",
+              "type": "nvarchar",
+              "arg": "search",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "Cursor",
+              "type": "varchar",
+              "arg": "cursor",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "PageSize",
+              "type": "int",
+              "arg": "pageSize"
+            }
+          ]
         }
       ]
     },
