@@ -105,8 +105,9 @@ columns the manifest declares in its top-level `tables` list:
   `SELECT` on the declared tables.
 
 `assets/ops-manifest.json` is the union of the SMILE-PMS manifest
-(`packages/shared/src/ops/ops-manifest.json`, manifest v2), the BO inventory reads and the Azolo PUR
-manifest (`bo.pur*`). `tests/ops_manifest_drift.rs` fails when a source file named in
+(`packages/shared/src/ops/ops-manifest.json`, manifest v2), the Azolo BO manifest (`bo.*`: reads, inventory,
+cash and bank edits, AR/AP and fixed-asset posting; azolo-bo `packages/shared/src/ops/ops-manifest.json`) and the Azolo PUR
+manifest (`bo.pur*`). Build it with azolo-pur `tools/demo/union-agent-manifest.mjs` (existing ops win, 0 differing ops expected). `tests/ops_manifest_drift.rs` fails when a source file named in
 `OPS_MANIFEST_SOURCES` (`:` separated) is not a subset of it or when it holds an op or proc that no
 source declares.
 

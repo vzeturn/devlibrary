@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "c65af936fcba0b59f51b76f4d26d7b5a1c82462547234b0e0a92cc4c678899fb",
+  "allowlist_hash": "feda6b5788e91d426854f688f422f4715d1a40a033a7ef692024fa19d141f4ff",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -244,7 +244,68 @@
     "SMILE_Bo_CbLoanDrawdownSave",
     "SMILE_Bo_CbLoanTypeSave",
     "SMILE_Bo_GetBankAccountForm",
-    "SMILE_Bo_GetBankEdit"
+    "SMILE_Bo_GetBankEdit",
+    "SMILE_Bo_AccountDeptLinkSave",
+    "SMILE_Bo_ArapGlPost",
+    "SMILE_Bo_ArapGlUnpost",
+    "SMILE_Bo_ArapMasterLists",
+    "SMILE_Bo_ArapRebalance",
+    "SMILE_Bo_FaAdjust",
+    "SMILE_Bo_FaBatch",
+    "SMILE_Bo_FaDispose",
+    "SMILE_Bo_FaGetRcvAssetRegCheck",
+    "SMILE_Bo_FaGetRcvAssetRegLines",
+    "SMILE_Bo_FaGetRcvAssetRegLogs",
+    "SMILE_Bo_FaGetRcvAssetRegOptions",
+    "SMILE_Bo_FaImport",
+    "SMILE_Bo_FaPost",
+    "SMILE_Bo_FaRcvAssetRegApply",
+    "SMILE_Bo_GlPeriods",
+    "SMILE_Bo_GlStsCodeDelete",
+    "SMILE_Bo_GlStsCodeSave",
+    "SMILE_Bo_GlStsOrder",
+    "SMILE_Bo_InvCatalogDelete",
+    "SMILE_Bo_InvCatalogSave",
+    "SMILE_Bo_InvCountApply",
+    "SMILE_Bo_InvCountCreate",
+    "SMILE_Bo_InvCountDelete",
+    "SMILE_Bo_InvCountReopen",
+    "SMILE_Bo_InvCountSave",
+    "SMILE_Bo_InvGetCatalog",
+    "SMILE_Bo_InvGetCountApplies",
+    "SMILE_Bo_InvGetCountApplyPreview",
+    "SMILE_Bo_InvGetCountSession",
+    "SMILE_Bo_InvGetCountSessions",
+    "SMILE_Bo_InvGetImportPreview",
+    "SMILE_Bo_InvGetItemForm",
+    "SMILE_Bo_InvGetItemSettings",
+    "SMILE_Bo_InvGetMinMax",
+    "SMILE_Bo_InvGetPriceApplyPreview",
+    "SMILE_Bo_InvGetPriceDefs",
+    "SMILE_Bo_InvGetRcvAllocCheck",
+    "SMILE_Bo_InvGetRcvAllocLogs",
+    "SMILE_Bo_InvGetRcvAllocOptions",
+    "SMILE_Bo_InvGetRcvEntries",
+    "SMILE_Bo_InvGetRcvEntry",
+    "SMILE_Bo_InvGetRcvEntryItems",
+    "SMILE_Bo_InvGetRcvPostCheck",
+    "SMILE_Bo_InvGetRcvPostLogs",
+    "SMILE_Bo_InvGetRcvPosts",
+    "SMILE_Bo_InvImportApply",
+    "SMILE_Bo_InvItemActive",
+    "SMILE_Bo_InvItemSave",
+    "SMILE_Bo_InvMinMaxSave",
+    "SMILE_Bo_InvPostReceiving",
+    "SMILE_Bo_InvPriceApply",
+    "SMILE_Bo_InvPriceSeed",
+    "SMILE_Bo_InvPriceSet",
+    "SMILE_Bo_InvRcvAllocApply",
+    "SMILE_Bo_InvRcvAllocNo",
+    "SMILE_Bo_InvRcvEntryDelete",
+    "SMILE_Bo_InvRcvEntryHeader",
+    "SMILE_Bo_InvRcvEntrySave",
+    "SMILE_Bo_InvVoidRcvPost",
+    "SMILE_Bo_UserDefineDefSave"
   ],
   "tables": [
     {
@@ -4471,6 +4532,186 @@
       ]
     },
     {
+      "name": "bo.arap.glPost",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_ArapGlPost",
+          "params": [
+            {
+              "name": "PostKey",
+              "type": "varchar",
+              "arg": "postKey",
+              "size": 64
+            },
+            {
+              "name": "Ledger",
+              "type": "varchar",
+              "arg": "ledger",
+              "size": 2
+            },
+            {
+              "name": "InvSeq",
+              "type": "bigint",
+              "arg": "invSeq"
+            },
+            {
+              "name": "VoucherDate",
+              "type": "date",
+              "arg": "voucherDate"
+            },
+            {
+              "name": "JType",
+              "type": "varchar",
+              "arg": "jType",
+              "size": 20
+            },
+            {
+              "name": "Description",
+              "type": "nvarchar",
+              "arg": "description",
+              "size": 250
+            },
+            {
+              "name": "Person",
+              "type": "nvarchar",
+              "arg": "person",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "LinesJson",
+              "type": "nvarchar",
+              "arg": "linesJson",
+              "size": "max"
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "Wsid",
+              "type": "nvarchar",
+              "arg": "wsid",
+              "size": 200,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.glUnpost",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_ArapGlUnpost",
+          "params": [
+            {
+              "name": "UnpostKey",
+              "type": "varchar",
+              "arg": "unpostKey",
+              "size": 64
+            },
+            {
+              "name": "Ledger",
+              "type": "varchar",
+              "arg": "ledger",
+              "size": 2
+            },
+            {
+              "name": "InvSeq",
+              "type": "bigint",
+              "arg": "invSeq"
+            },
+            {
+              "name": "ReversalDate",
+              "type": "date",
+              "arg": "reversalDate"
+            },
+            {
+              "name": "Description",
+              "type": "nvarchar",
+              "arg": "description",
+              "size": 250
+            },
+            {
+              "name": "Reason",
+              "type": "nvarchar",
+              "arg": "reason",
+              "size": 400
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.masterLists",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_ArapMasterLists",
+          "params": [
+            {
+              "name": "Ledger",
+              "type": "varchar",
+              "arg": "ledger",
+              "size": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "bo.arap.memberList",
       "contract_ver": 1,
       "kind": "read",
@@ -4584,6 +4825,59 @@
             ],
             "max_rows": 5000
           }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.rebalance",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 120000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_ArapRebalance",
+          "params": [
+            {
+              "name": "RebalanceKey",
+              "type": "varchar",
+              "arg": "rebalanceKey",
+              "size": 64
+            },
+            {
+              "name": "Ledger",
+              "type": "varchar",
+              "arg": "ledger",
+              "size": 2
+            },
+            {
+              "name": "Client",
+              "type": "bigint",
+              "arg": "client",
+              "nullable": true
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            }
+          ]
         }
       ]
     },
@@ -5912,6 +6206,95 @@
       ]
     },
     {
+      "name": "bo.fa.adjust",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaAdjust",
+          "params": [
+            {
+              "name": "AdjustKey",
+              "type": "varchar",
+              "arg": "adjustKey",
+              "size": 64
+            },
+            {
+              "name": "AssetGroup",
+              "type": "varchar",
+              "arg": "assetGroup",
+              "size": 20
+            },
+            {
+              "name": "AdjustDate",
+              "type": "date",
+              "arg": "adjustDate"
+            },
+            {
+              "name": "Kind",
+              "type": "varchar",
+              "arg": "kind",
+              "size": 12
+            },
+            {
+              "name": "JType",
+              "type": "varchar",
+              "arg": "jType",
+              "size": 20
+            },
+            {
+              "name": "Description",
+              "type": "nvarchar",
+              "arg": "description",
+              "size": 250
+            },
+            {
+              "name": "VendorDesc",
+              "type": "varchar",
+              "arg": "vendorDesc",
+              "size": 250,
+              "nullable": true
+            },
+            {
+              "name": "ItemsJson",
+              "type": "nvarchar",
+              "arg": "itemsJson",
+              "size": "max"
+            },
+            {
+              "name": "LinesJson",
+              "type": "nvarchar",
+              "arg": "linesJson",
+              "size": "max"
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "bo.fa.assets",
       "contract_ver": 1,
       "kind": "read",
@@ -5966,6 +6349,105 @@
       ]
     },
     {
+      "name": "bo.fa.batch",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaBatch",
+          "params": [
+            {
+              "name": "BatchKey",
+              "type": "varchar",
+              "arg": "batchKey",
+              "size": 64
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            },
+            {
+              "name": "CodesJson",
+              "type": "nvarchar",
+              "arg": "codesJson",
+              "size": "max"
+            },
+            {
+              "name": "Dept",
+              "type": "varchar",
+              "arg": "dept",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "Loc",
+              "type": "varchar",
+              "arg": "loc",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "DbAccount",
+              "type": "varchar",
+              "arg": "dbAccount",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "CrAccount",
+              "type": "varchar",
+              "arg": "crAccount",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "EndPeriod",
+              "type": "int",
+              "arg": "endPeriod",
+              "nullable": true
+            },
+            {
+              "name": "DprMethod",
+              "type": "tinyint",
+              "arg": "dprMethod",
+              "nullable": true
+            },
+            {
+              "name": "FinalText",
+              "type": "varchar",
+              "arg": "finalText",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "bo.fa.departments",
       "contract_ver": 1,
       "kind": "read",
@@ -6001,6 +6483,154 @@
       ]
     },
     {
+      "name": "bo.fa.dispose",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaDispose",
+          "params": [
+            {
+              "name": "DisposeKey",
+              "type": "varchar",
+              "arg": "disposeKey",
+              "size": 64
+            },
+            {
+              "name": "AssetGroup",
+              "type": "varchar",
+              "arg": "assetGroup",
+              "size": 20
+            },
+            {
+              "name": "DisposeDate",
+              "type": "date",
+              "arg": "disposeDate"
+            },
+            {
+              "name": "CostAccount",
+              "type": "varchar",
+              "arg": "costAccount",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "JType",
+              "type": "varchar",
+              "arg": "jType",
+              "size": 20
+            },
+            {
+              "name": "Description",
+              "type": "nvarchar",
+              "arg": "description",
+              "size": 250
+            },
+            {
+              "name": "VendorDesc",
+              "type": "varchar",
+              "arg": "vendorDesc",
+              "size": 250,
+              "nullable": true
+            },
+            {
+              "name": "ItemsJson",
+              "type": "nvarchar",
+              "arg": "itemsJson",
+              "size": "max"
+            },
+            {
+              "name": "LinesJson",
+              "type": "nvarchar",
+              "arg": "linesJson",
+              "size": "max"
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.fa.import",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 120000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaImport",
+          "params": [
+            {
+              "name": "ImportKey",
+              "type": "varchar",
+              "arg": "importKey",
+              "size": 64
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            },
+            {
+              "name": "RowsJson",
+              "type": "nvarchar",
+              "arg": "rowsJson",
+              "size": "max"
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "bo.fa.locations",
       "contract_ver": 1,
       "kind": "read",
@@ -6024,6 +6654,93 @@
             ],
             "max_rows": 10000
           }
+        }
+      ]
+    },
+    {
+      "name": "bo.fa.post",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 300000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaPost",
+          "params": [
+            {
+              "name": "PostKey",
+              "type": "varchar",
+              "arg": "postKey",
+              "size": 64
+            },
+            {
+              "name": "AssetGroup",
+              "type": "varchar",
+              "arg": "assetGroup",
+              "size": 20
+            },
+            {
+              "name": "AssetFilter",
+              "type": "varchar",
+              "arg": "assetFilter",
+              "size": 50
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            },
+            {
+              "name": "DeprDate",
+              "type": "date",
+              "arg": "deprDate"
+            },
+            {
+              "name": "JType",
+              "type": "varchar",
+              "arg": "jType",
+              "size": 20
+            },
+            {
+              "name": "VoucherDate",
+              "type": "date",
+              "arg": "voucherDate"
+            },
+            {
+              "name": "VDesc",
+              "type": "varchar",
+              "arg": "vDesc",
+              "size": 100
+            },
+            {
+              "name": "VRef",
+              "type": "varchar",
+              "arg": "vRef",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            }
+          ]
         }
       ]
     },
@@ -6469,6 +7186,62 @@
       ]
     },
     {
+      "name": "bo.gl.labelSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_UserDefineDefSave",
+          "params": [
+            {
+              "name": "UserDefineNum",
+              "type": "int",
+              "arg": "userDefineNum"
+            },
+            {
+              "name": "ExpectedContent",
+              "type": "varchar",
+              "arg": "expectedContent",
+              "size": 51,
+              "nullable": true
+            },
+            {
+              "name": "ExpectedIsUse",
+              "type": "bit",
+              "arg": "expectedIsUse"
+            },
+            {
+              "name": "Content",
+              "type": "varchar",
+              "arg": "content",
+              "size": 51
+            },
+            {
+              "name": "IsUse",
+              "type": "bit",
+              "arg": "isUse"
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "bo.gl.ledger",
       "contract_ver": 1,
       "kind": "read",
@@ -6669,6 +7442,184 @@
             ],
             "max_rows": 10000
           }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.linkSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_AccountDeptLinkSave",
+          "params": [
+            {
+              "name": "Account",
+              "type": "varchar",
+              "arg": "account",
+              "size": 20
+            },
+            {
+              "name": "Dept",
+              "type": "varchar",
+              "arg": "dept",
+              "size": 20
+            },
+            {
+              "name": "Remove",
+              "type": "bit",
+              "arg": "remove"
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.periods",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlPeriods",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.stsCodeDelete",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlStsCodeDelete",
+          "params": [
+            {
+              "name": "Dim",
+              "type": "int",
+              "arg": "dim"
+            },
+            {
+              "name": "StsCode",
+              "type": "varchar",
+              "arg": "stsCode",
+              "size": 20
+            },
+            {
+              "name": "ExpectedDescription",
+              "type": "varchar",
+              "arg": "expectedDescription",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.stsCodeSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlStsCodeSave",
+          "params": [
+            {
+              "name": "Dim",
+              "type": "int",
+              "arg": "dim"
+            },
+            {
+              "name": "StsCode",
+              "type": "varchar",
+              "arg": "stsCode",
+              "size": 20
+            },
+            {
+              "name": "Description",
+              "type": "varchar",
+              "arg": "description",
+              "size": 100
+            },
+            {
+              "name": "ExpectedDescription",
+              "type": "varchar",
+              "arg": "expectedDescription",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "IsNew",
+              "type": "bit",
+              "arg": "isNew"
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.stsOrder",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlStsOrder",
+          "params": []
         }
       ]
     },
@@ -7348,6 +8299,238 @@
       ]
     },
     {
+      "name": "bo.inv.catalog",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvGetCatalog",
+          "params": [
+            {
+              "name": "Kind",
+              "type": "varchar",
+              "arg": "kind",
+              "size": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.catalogDelete",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvCatalogDelete",
+          "params": [
+            {
+              "name": "Kind",
+              "type": "varchar",
+              "arg": "kind",
+              "size": 10
+            },
+            {
+              "name": "Code",
+              "type": "varchar",
+              "arg": "code",
+              "size": 20
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.catalogSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvCatalogSave",
+          "params": [
+            {
+              "name": "Kind",
+              "type": "varchar",
+              "arg": "kind",
+              "size": 10
+            },
+            {
+              "name": "Create",
+              "type": "bit",
+              "arg": "create"
+            },
+            {
+              "name": "Code",
+              "type": "varchar",
+              "arg": "code",
+              "size": 20
+            },
+            {
+              "name": "Name",
+              "type": "varchar",
+              "arg": "name",
+              "size": 100
+            },
+            {
+              "name": "EName",
+              "type": "varchar",
+              "arg": "eName",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "DscAble",
+              "type": "bit",
+              "arg": "dscAble",
+              "nullable": true
+            },
+            {
+              "name": "PriceIncludeTax",
+              "type": "bit",
+              "arg": "priceIncludeTax",
+              "nullable": true
+            },
+            {
+              "name": "IsService",
+              "type": "bit",
+              "arg": "isService",
+              "nullable": true
+            },
+            {
+              "name": "AllowMinus",
+              "type": "bit",
+              "arg": "allowMinus",
+              "nullable": true
+            },
+            {
+              "name": "IsSale",
+              "type": "bit",
+              "arg": "isSale",
+              "nullable": true
+            },
+            {
+              "name": "IsInv",
+              "type": "bit",
+              "arg": "isInv",
+              "nullable": true
+            },
+            {
+              "name": "Tax1Code",
+              "type": "varchar",
+              "arg": "tax1Code",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "Tax2Code",
+              "type": "varchar",
+              "arg": "tax2Code",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "Tax3Code",
+              "type": "varchar",
+              "arg": "tax3Code",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "Tax4Code",
+              "type": "varchar",
+              "arg": "tax4Code",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "Tax5Code",
+              "type": "varchar",
+              "arg": "tax5Code",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "bo.inv.consDelete",
       "contract_ver": 1,
       "kind": "write",
@@ -7617,6 +8800,449 @@
       ]
     },
     {
+      "name": "bo.inv.countApplies",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvGetCountApplies",
+          "params": [
+            {
+              "name": "ApplyID",
+              "type": "bigint",
+              "arg": "applyId",
+              "nullable": true
+            },
+            {
+              "name": "VSeq",
+              "type": "bigint",
+              "arg": "vSeq",
+              "nullable": true
+            },
+            {
+              "name": "Top",
+              "type": "int",
+              "arg": "top"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.countApply",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvCountApply",
+          "params": [
+            {
+              "name": "VSeq",
+              "type": "bigint",
+              "arg": "vSeq"
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "JType",
+              "type": "varchar",
+              "arg": "jType",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "VDesc",
+              "type": "varchar",
+              "arg": "vDesc",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "DefaultDesc",
+              "type": "varchar",
+              "arg": "defaultDesc",
+              "size": 200
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "PUser",
+              "type": "varchar",
+              "arg": "pUser",
+              "size": 20
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.countApplyPreview",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvGetCountApplyPreview",
+          "params": [
+            {
+              "name": "VSeq",
+              "type": "bigint",
+              "arg": "vSeq"
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.countCreate",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvCountCreate",
+          "params": [
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "RVC",
+              "type": "int",
+              "arg": "rvc"
+            },
+            {
+              "name": "InvDate",
+              "type": "date",
+              "arg": "invDate"
+            },
+            {
+              "name": "InvDesc",
+              "type": "varchar",
+              "arg": "invDesc",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "PostLoc",
+              "type": "int",
+              "arg": "postLoc"
+            },
+            {
+              "name": "PostDept",
+              "type": "varchar",
+              "arg": "postDept",
+              "size": 20
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "PUser",
+              "type": "varchar",
+              "arg": "pUser",
+              "size": 20
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.countDelete",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvCountDelete",
+          "params": [
+            {
+              "name": "VSeq",
+              "type": "bigint",
+              "arg": "vSeq"
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.countReopen",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvCountReopen",
+          "params": [
+            {
+              "name": "ApplyID",
+              "type": "bigint",
+              "arg": "applyId"
+            },
+            {
+              "name": "ExpectedRowVer",
+              "type": "varchar",
+              "arg": "expectedRowVer",
+              "size": 16
+            },
+            {
+              "name": "Reason",
+              "type": "nvarchar",
+              "arg": "reason",
+              "size": 400
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.countSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvCountSave",
+          "params": [
+            {
+              "name": "VSeq",
+              "type": "bigint",
+              "arg": "vSeq"
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "LinesJson",
+              "type": "nvarchar",
+              "arg": "linesJson",
+              "size": "max"
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "CountBy",
+              "type": "varchar",
+              "arg": "countBy",
+              "size": 20
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.countSession",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvGetCountSession",
+          "params": [
+            {
+              "name": "VSeq",
+              "type": "bigint",
+              "arg": "vSeq"
+            },
+            {
+              "name": "OmitZero",
+              "type": "bit",
+              "arg": "omitZero"
+            },
+            {
+              "name": "IClass",
+              "type": "varchar",
+              "arg": "iClass",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "IName",
+              "type": "varchar",
+              "arg": "iName",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "Top",
+              "type": "int",
+              "arg": "top"
+            },
+            {
+              "name": "HeaderOnly",
+              "type": "bit",
+              "arg": "headerOnly"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.countSessions",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvGetCountSessions",
+          "params": [
+            {
+              "name": "VPeriod",
+              "type": "int",
+              "arg": "vPeriod",
+              "nullable": true
+            },
+            {
+              "name": "RVC",
+              "type": "int",
+              "arg": "rvc",
+              "nullable": true
+            },
+            {
+              "name": "Top",
+              "type": "int",
+              "arg": "top"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "bo.inv.document",
       "contract_ver": 1,
       "kind": "read",
@@ -7782,6 +9408,94 @@
             ],
             "max_rows": 10000
           }
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.importApply",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvImportApply",
+          "params": [
+            {
+              "name": "BatchKey",
+              "type": "varchar",
+              "arg": "batchKey",
+              "size": 64
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "RowsJson",
+              "type": "nvarchar",
+              "arg": "rowsJson",
+              "size": "max"
+            },
+            {
+              "name": "FileName",
+              "type": "nvarchar",
+              "arg": "fileName",
+              "size": 260,
+              "nullable": true
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "ChangeBy",
+              "type": "varchar",
+              "arg": "changeBy",
+              "size": 30
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.importPreview",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvGetImportPreview",
+          "params": [
+            {
+              "name": "RowsJson",
+              "type": "nvarchar",
+              "arg": "rowsJson",
+              "size": "max"
+            }
+          ]
         }
       ]
     },
@@ -8315,6 +10029,322 @@
       ]
     },
     {
+      "name": "bo.inv.itemActive",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvItemActive",
+          "params": [
+            {
+              "name": "ICode",
+              "type": "varchar",
+              "arg": "iCode",
+              "size": 20
+            },
+            {
+              "name": "Active",
+              "type": "bit",
+              "arg": "active"
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "ChangeBy",
+              "type": "varchar",
+              "arg": "changeBy",
+              "size": 30
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.itemForm",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvGetItemForm",
+          "params": [
+            {
+              "name": "ICode",
+              "type": "varchar",
+              "arg": "iCode",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "Prefix",
+              "type": "varchar",
+              "arg": "prefix",
+              "size": 20,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.itemSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvItemSave",
+          "params": [
+            {
+              "name": "Create",
+              "type": "bit",
+              "arg": "create"
+            },
+            {
+              "name": "ICode",
+              "type": "varchar",
+              "arg": "iCode",
+              "size": 40
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "IBarCode",
+              "type": "varchar",
+              "arg": "iBarCode",
+              "size": 60,
+              "nullable": true
+            },
+            {
+              "name": "IName",
+              "type": "varchar",
+              "arg": "iName",
+              "size": 500
+            },
+            {
+              "name": "PrintName",
+              "type": "varchar",
+              "arg": "printName",
+              "size": 500,
+              "nullable": true
+            },
+            {
+              "name": "IName1",
+              "type": "nvarchar",
+              "arg": "iName1",
+              "size": 500,
+              "nullable": true
+            },
+            {
+              "name": "IClass",
+              "type": "varchar",
+              "arg": "iClass",
+              "size": 40
+            },
+            {
+              "name": "IGroup",
+              "type": "varchar",
+              "arg": "iGroup",
+              "size": 40,
+              "nullable": true
+            },
+            {
+              "name": "ISGroup",
+              "type": "varchar",
+              "arg": "isGroup",
+              "size": 40,
+              "nullable": true
+            },
+            {
+              "name": "IUnit",
+              "type": "int",
+              "arg": "iUnit"
+            },
+            {
+              "name": "IUnit1",
+              "type": "int",
+              "arg": "iUnit1",
+              "nullable": true
+            },
+            {
+              "name": "IUnit1Cnv",
+              "type": "varchar",
+              "arg": "iUnit1Cnv",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "IUnit2",
+              "type": "int",
+              "arg": "iUnit2",
+              "nullable": true
+            },
+            {
+              "name": "IUnit2Cnv",
+              "type": "varchar",
+              "arg": "iUnit2Cnv",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "IUDiv1",
+              "type": "int",
+              "arg": "iuDiv1",
+              "nullable": true
+            },
+            {
+              "name": "IUDiv2",
+              "type": "int",
+              "arg": "iuDiv2",
+              "nullable": true
+            },
+            {
+              "name": "InTaxCode",
+              "type": "int",
+              "arg": "inTaxCode",
+              "nullable": true
+            },
+            {
+              "name": "IOrg",
+              "type": "int",
+              "arg": "iOrg",
+              "nullable": true
+            },
+            {
+              "name": "IRegion",
+              "type": "int",
+              "arg": "iRegion",
+              "nullable": true
+            },
+            {
+              "name": "IColor",
+              "type": "int",
+              "arg": "iColor",
+              "nullable": true
+            },
+            {
+              "name": "ISize",
+              "type": "int",
+              "arg": "iSize",
+              "nullable": true
+            },
+            {
+              "name": "IPacking",
+              "type": "int",
+              "arg": "iPacking",
+              "nullable": true
+            },
+            {
+              "name": "Price",
+              "type": "varchar",
+              "arg": "price",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "WPrice",
+              "type": "varchar",
+              "arg": "wPrice",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "ChangeBy",
+              "type": "varchar",
+              "arg": "changeBy",
+              "size": 30
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.itemSettings",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvGetItemSettings",
+          "params": []
+        }
+      ]
+    },
+    {
       "name": "bo.inv.items",
       "contract_ver": 1,
       "kind": "read",
@@ -8404,6 +10434,88 @@
             ],
             "max_rows": 10000
           }
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.minMax",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvGetMinMax",
+          "params": [
+            {
+              "name": "ICode",
+              "type": "varchar",
+              "arg": "iCode",
+              "size": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.minMaxSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvMinMaxSave",
+          "params": [
+            {
+              "name": "ICode",
+              "type": "varchar",
+              "arg": "iCode",
+              "size": 20
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "RowsJson",
+              "type": "nvarchar",
+              "arg": "rowsJson",
+              "size": "max"
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
         }
       ]
     },
@@ -8568,6 +10680,1210 @@
               "type": "varchar",
               "arg": "actor",
               "size": 50
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.priceApply",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvPriceApply",
+          "params": [
+            {
+              "name": "Mode",
+              "type": "varchar",
+              "arg": "mode",
+              "size": 6
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.priceDefs",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvGetPriceDefs",
+          "params": [
+            {
+              "name": "Prefix",
+              "type": "varchar",
+              "arg": "prefix",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "Name",
+              "type": "varchar",
+              "arg": "name",
+              "size": 250,
+              "nullable": true
+            },
+            {
+              "name": "After",
+              "type": "varchar",
+              "arg": "after",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "Top",
+              "type": "int",
+              "arg": "top"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.pricePreview",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvGetPriceApplyPreview",
+          "params": [
+            {
+              "name": "Mode",
+              "type": "varchar",
+              "arg": "mode",
+              "size": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.priceSeed",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvPriceSeed",
+          "params": [
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.priceSet",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvPriceSet",
+          "params": [
+            {
+              "name": "ICode",
+              "type": "varchar",
+              "arg": "iCode",
+              "size": 20
+            },
+            {
+              "name": "Price",
+              "type": "varchar",
+              "arg": "price",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "WholePrice",
+              "type": "varchar",
+              "arg": "wholePrice",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "SPrice",
+              "type": "varchar",
+              "arg": "sPrice",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "SWholePrice",
+              "type": "varchar",
+              "arg": "sWholePrice",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvAllocApply",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvRcvAllocApply",
+          "params": [
+            {
+              "name": "RequestId",
+              "type": "varchar",
+              "arg": "requestId",
+              "size": 64
+            },
+            {
+              "name": "SourcesJson",
+              "type": "nvarchar",
+              "arg": "sourcesJson",
+              "size": "max"
+            },
+            {
+              "name": "TargetVSeq",
+              "type": "bigint",
+              "arg": "targetVSeq",
+              "nullable": true
+            },
+            {
+              "name": "NewVNo",
+              "type": "varchar",
+              "arg": "newVNo",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "VDate",
+              "type": "date",
+              "arg": "vDate",
+              "nullable": true
+            },
+            {
+              "name": "VendorCode",
+              "type": "bigint",
+              "arg": "vendorCode",
+              "nullable": true
+            },
+            {
+              "name": "InvoiceSeri",
+              "type": "varchar",
+              "arg": "invoiceSeri",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "InvoiceNumber",
+              "type": "varchar",
+              "arg": "invoiceNumber",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "VDesc",
+              "type": "varchar",
+              "arg": "vDesc",
+              "size": 250,
+              "nullable": true
+            },
+            {
+              "name": "Amount",
+              "type": "varchar",
+              "arg": "amount",
+              "size": 50
+            },
+            {
+              "name": "AmountVN",
+              "type": "varchar",
+              "arg": "amountVN",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "VatCode",
+              "type": "varchar",
+              "arg": "vatCode",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvAllocCheck",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvGetRcvAllocCheck",
+          "params": [
+            {
+              "name": "SourcesJson",
+              "type": "nvarchar",
+              "arg": "sourcesJson",
+              "size": "max"
+            },
+            {
+              "name": "TargetVSeq",
+              "type": "bigint",
+              "arg": "targetVSeq",
+              "nullable": true
+            },
+            {
+              "name": "VPeriod",
+              "type": "int",
+              "arg": "vPeriod",
+              "nullable": true
+            },
+            {
+              "name": "VatCode",
+              "type": "varchar",
+              "arg": "vatCode",
+              "size": 10,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvAllocLogs",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvGetRcvAllocLogs",
+          "params": [
+            {
+              "name": "LogID",
+              "type": "bigint",
+              "arg": "logId",
+              "nullable": true
+            },
+            {
+              "name": "VPeriod",
+              "type": "int",
+              "arg": "vPeriod",
+              "nullable": true
+            },
+            {
+              "name": "RequestId",
+              "type": "varchar",
+              "arg": "requestId",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "Top",
+              "type": "int",
+              "arg": "top"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvAllocNo",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvRcvAllocNo",
+          "params": [
+            {
+              "name": "VPeriod",
+              "type": "int",
+              "arg": "vPeriod"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvAllocOptions",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvGetRcvAllocOptions",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvAssetRegApply",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaRcvAssetRegApply",
+          "params": [
+            {
+              "name": "RequestId",
+              "type": "varchar",
+              "arg": "requestId",
+              "size": 64
+            },
+            {
+              "name": "ITrnSeq",
+              "type": "bigint",
+              "arg": "iTrnSeq"
+            },
+            {
+              "name": "Qty",
+              "type": "varchar",
+              "arg": "qty",
+              "size": 50
+            },
+            {
+              "name": "MultiAsset",
+              "type": "bit",
+              "arg": "multiAsset"
+            },
+            {
+              "name": "AssetGroup",
+              "type": "varchar",
+              "arg": "assetGroup",
+              "size": 20
+            },
+            {
+              "name": "DepartmentCode",
+              "type": "varchar",
+              "arg": "departmentCode",
+              "size": 20
+            },
+            {
+              "name": "DbAccount",
+              "type": "varchar",
+              "arg": "dbAccount",
+              "size": 20
+            },
+            {
+              "name": "CrAccount",
+              "type": "varchar",
+              "arg": "crAccount",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "StartPeriod",
+              "type": "int",
+              "arg": "startPeriod"
+            },
+            {
+              "name": "Months",
+              "type": "int",
+              "arg": "months"
+            },
+            {
+              "name": "GLPeriod",
+              "type": "int",
+              "arg": "glPeriod"
+            },
+            {
+              "name": "RemarkedName",
+              "type": "varchar",
+              "arg": "remarkedName",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "Description",
+              "type": "varchar",
+              "arg": "description",
+              "size": 1000,
+              "nullable": true
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvAssetRegCheck",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaGetRcvAssetRegCheck",
+          "params": [
+            {
+              "name": "ITrnSeq",
+              "type": "bigint",
+              "arg": "iTrnSeq"
+            },
+            {
+              "name": "GLPeriod",
+              "type": "int",
+              "arg": "glPeriod"
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvAssetRegLines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaGetRcvAssetRegLines",
+          "params": [
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period",
+              "nullable": true
+            },
+            {
+              "name": "RVC",
+              "type": "int",
+              "arg": "rvc",
+              "nullable": true
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "Top",
+              "type": "int",
+              "arg": "top"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvAssetRegLogs",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaGetRcvAssetRegLogs",
+          "params": [
+            {
+              "name": "LogID",
+              "type": "bigint",
+              "arg": "logId",
+              "nullable": true
+            },
+            {
+              "name": "ITrnSeq",
+              "type": "bigint",
+              "arg": "iTrnSeq",
+              "nullable": true
+            },
+            {
+              "name": "RequestId",
+              "type": "varchar",
+              "arg": "requestId",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "Top",
+              "type": "int",
+              "arg": "top"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvAssetRegOptions",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaGetRcvAssetRegOptions",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvEntries",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvGetRcvEntries",
+          "params": [
+            {
+              "name": "VPeriod",
+              "type": "int",
+              "arg": "vPeriod",
+              "nullable": true
+            },
+            {
+              "name": "Top",
+              "type": "int",
+              "arg": "top"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvEntry",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvGetRcvEntry",
+          "params": [
+            {
+              "name": "VSeq",
+              "type": "bigint",
+              "arg": "vSeq"
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvEntryDelete",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvRcvEntryDelete",
+          "params": [
+            {
+              "name": "VSeq",
+              "type": "bigint",
+              "arg": "vSeq"
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvEntryHeader",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvRcvEntryHeader",
+          "params": [
+            {
+              "name": "VSeq",
+              "type": "bigint",
+              "arg": "vSeq"
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "VNo",
+              "type": "varchar",
+              "arg": "vNo",
+              "size": 40
+            },
+            {
+              "name": "VDesc",
+              "type": "varchar",
+              "arg": "vDesc",
+              "size": 500,
+              "nullable": true
+            },
+            {
+              "name": "VPeriod",
+              "type": "int",
+              "arg": "vPeriod"
+            },
+            {
+              "name": "AllowFuture",
+              "type": "bit",
+              "arg": "allowFuture"
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvEntryItems",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvGetRcvEntryItems",
+          "params": [
+            {
+              "name": "Codes",
+              "type": "nvarchar",
+              "arg": "codes",
+              "size": "max"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvEntrySave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvRcvEntrySave",
+          "params": [
+            {
+              "name": "VSeq",
+              "type": "bigint",
+              "arg": "vSeq",
+              "nullable": true
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "VNo",
+              "type": "varchar",
+              "arg": "vNo",
+              "size": 40,
+              "nullable": true
+            },
+            {
+              "name": "VPeriod",
+              "type": "int",
+              "arg": "vPeriod"
+            },
+            {
+              "name": "VDate",
+              "type": "date",
+              "arg": "vDate"
+            },
+            {
+              "name": "VendorCode",
+              "type": "bigint",
+              "arg": "vendorCode"
+            },
+            {
+              "name": "VDesc",
+              "type": "varchar",
+              "arg": "vDesc",
+              "size": 500,
+              "nullable": true
+            },
+            {
+              "name": "VRef",
+              "type": "varchar",
+              "arg": "vRef",
+              "size": 60,
+              "nullable": true
+            },
+            {
+              "name": "InvoiceSeri",
+              "type": "varchar",
+              "arg": "invoiceSeri",
+              "size": 40,
+              "nullable": true
+            },
+            {
+              "name": "InvoiceNumber",
+              "type": "varchar",
+              "arg": "invoiceNumber",
+              "size": 60,
+              "nullable": true
+            },
+            {
+              "name": "ReceiveBy",
+              "type": "nvarchar",
+              "arg": "receiveBy",
+              "size": 60,
+              "nullable": true
+            },
+            {
+              "name": "LinesJson",
+              "type": "nvarchar",
+              "arg": "linesJson",
+              "size": "max"
+            },
+            {
+              "name": "AllowFuture",
+              "type": "bit",
+              "arg": "allowFuture"
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "PUser",
+              "type": "varchar",
+              "arg": "pUser",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvPostCheck",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvGetRcvPostCheck",
+          "params": [
+            {
+              "name": "VSeq",
+              "type": "bigint",
+              "arg": "vSeq"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvPostList",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvGetRcvPosts",
+          "params": [
+            {
+              "name": "VPeriod",
+              "type": "int",
+              "arg": "vPeriod",
+              "nullable": true
+            },
+            {
+              "name": "Top",
+              "type": "int",
+              "arg": "top"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvPostLoadBack",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvVoidRcvPost",
+          "params": [
+            {
+              "name": "ReopenKey",
+              "type": "varchar",
+              "arg": "reopenKey",
+              "size": 64
+            },
+            {
+              "name": "LogID",
+              "type": "bigint",
+              "arg": "logId"
+            },
+            {
+              "name": "ExpectedRowVer",
+              "type": "varchar",
+              "arg": "expectedRowVer",
+              "size": 16
+            },
+            {
+              "name": "Reason",
+              "type": "nvarchar",
+              "arg": "reason",
+              "size": 400
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvPostLogs",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvGetRcvPostLogs",
+          "params": [
+            {
+              "name": "LogID",
+              "type": "bigint",
+              "arg": "logId",
+              "nullable": true
+            },
+            {
+              "name": "VPeriod",
+              "type": "int",
+              "arg": "vPeriod",
+              "nullable": true
+            },
+            {
+              "name": "Top",
+              "type": "int",
+              "arg": "top"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inv.rcvPostRun",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvPostReceiving",
+          "params": [
+            {
+              "name": "PostKey",
+              "type": "varchar",
+              "arg": "postKey",
+              "size": 64
+            },
+            {
+              "name": "VSeq",
+              "type": "bigint",
+              "arg": "vSeq"
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
             }
           ]
         }
