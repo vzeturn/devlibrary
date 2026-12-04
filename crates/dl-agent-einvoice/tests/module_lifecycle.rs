@@ -153,6 +153,18 @@ fn not_enrolled_idles_degraded_answers_commands_and_stops_promptly() {
     );
     let unknown = r.command("einvoice.reboot");
     assert!(!unknown.ok);
+    // Every kind the operation manifest lists as a hub command is answered (RT-2019).
+    for kind in dl_agent_einvoice::ops::COMMAND_KINDS {
+        let answer = r.command(&format!("einvoice.{kind}"));
+        assert!(
+            !answer.output.starts_with("unknown einvoice command"),
+            "einvoice.{kind} is in the manifest but not answered: {}",
+            answer.output
+        );
+    }
+    let ops = r.command("einvoice.ops");
+    assert!(ops.ok);
+    assert_eq!(ops.output, dl_agent_einvoice::ops::EMBEDDED);
     for kind in ["einvoice.collect_dry_run", "einvoice.writeback_probe"] {
         let check = r.command(kind);
         assert!(!check.ok, "{kind}");

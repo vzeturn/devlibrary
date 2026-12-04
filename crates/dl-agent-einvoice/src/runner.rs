@@ -156,6 +156,8 @@ pub struct Runner {
     pub cfg: AgentConfig,
     device_name: String,
     config_stale_streak: u32,
+    /// The hub's latest `diagnose_requested` flag (an operator asked for a sender diagnostic).
+    diagnose_requested: bool,
     /// Whether every collected database has the agent's write-back procedure (checked
     /// until it succeeds once per run).
     writeback_ensured: bool,
@@ -195,6 +197,7 @@ impl Runner {
             cfg,
             device_name: device_name(),
             config_stale_streak: 0,
+            diagnose_requested: false,
             writeback_ensured: false,
             writeback_worker: false,
             writeback_pending: CycleResult::default(),
@@ -529,6 +532,7 @@ impl Runner {
             }
             Ok(remote) => {
                 self.config_stale_streak = 0;
+                self.diagnose_requested = remote.diagnose_requested;
                 let same = match (self.cfg.collect_from, remote.collect_from) {
                     (Some(a), Some(b)) => a.unix_nanos() == b.unix_nanos(),
                     (None, None) => true,
@@ -595,6 +599,11 @@ impl Runner {
         if let Err(e) = self.cli.heartbeat(&hb) {
             log::warn("heartbeat failed", &[("error", V::S(&e.to_string()))]);
         }
+    }
+
+    /// Whether the hub's latest config asked for a fresh sender diagnostic.
+    pub fn diagnose_requested(&self) -> bool {
+        self.diagnose_requested
     }
 
     /// Consecutive failed hub-config refreshes.
