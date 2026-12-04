@@ -311,3 +311,39 @@ fn registry_counts_are_the_adr_numbers() {
         "593 manifest ops + bo.purSec.options - 40 retired"
     );
 }
+
+/// Project names an area must never carry: the agent has three parts (fo, pos, bo) and the projects only list ops.
+const PROJECT_TOKENS: [&str; 6] = ["pur", "pms", "bo", "checkin", "pda", "einvoice"];
+/// Generic buckets that hide the domain.
+const BUCKET_AREAS: [&str; 4] = ["lookup", "masterdata", "misc", "common"];
+
+#[test]
+fn areas_are_smile_domains_never_project_names_or_buckets() {
+    let reg = registry();
+    let mut used: BTreeSet<(String, String)> = BTreeSet::new();
+    for o in arr(&reg, "ops") {
+        used.insert((s(o, "family").to_string(), s(o, "area").to_string()));
+    }
+    let mut listed: BTreeSet<(String, String)> = BTreeSet::new();
+    for (family, list) in reg["areas"].as_object().expect("areas").iter() {
+        for a in list.as_array().expect("area list") {
+            let area = a.as_str().unwrap();
+            let lower = area.to_ascii_lowercase();
+            for token in PROJECT_TOKENS {
+                assert!(
+                    lower != token && !lower.starts_with(token),
+                    "{family}.{area}: an area is a SMILE domain, not a project name ({token})"
+                );
+            }
+            assert!(
+                !BUCKET_AREAS.contains(&lower.as_str()),
+                "{family}.{area}: a generic bucket hides the domain"
+            );
+            listed.insert((family.clone(), area.to_string()));
+        }
+    }
+    assert_eq!(
+        listed, used,
+        "the closed area list must be exactly the areas the ops use"
+    );
+}

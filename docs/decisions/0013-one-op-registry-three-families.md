@@ -115,12 +115,13 @@ Verbs (49): get, list, post, unpost, rebalance, save, create, update, adjust, ba
 Reads use `get` (one record or a fixed shape), `list` (a set or code list) and `search` (filtered). Writes use `save`, `create`, `update`, `delete`,
 `approve`, `post` and the named domain verbs above.
 
-Areas (the existing module segment, camelCase; 69 in total):
-- fo (31): arrivals, availability, clerk, client, dashboard, departures, deposit, discrepancy, folio, group, groups, hkInOut, hkmsg, hotelDate, houseFrame, housekeeping, inhouse, itemPosted, lookup, masterdata, pos, procReport, profile, purInt, ratecodes, report, reservation, revenue, roomplan, trn, walkin
-- pos (12): cashier, check, clerk, dashboard, lookup, meal, menu, outbox, outlets, purRcp, shift, tender
-- bo (26): arap, auth, cb, fa, faDetail, gl, inv, isInvoice, isVoucher, pur, purCfg, purEml, purInt, purMl, purMst, purPo, purPrPic, purPrRd, purRcp, purRcv, purSec, purStr, purVnd, purVndContract, purVndPortal, purVndQuote
+Areas (RT-2055 phase 1b: SMILE business domains of the database, 43 in total; ops per area in brackets): an area is never a project name and never a generic bucket. The agent has three parts (fo, pos, bo) and the projects (azolo-pms, azolo-pur, azolo-bo) inherit ops through profiles, so a name carries no project: `bo.purPo.*` became `bo.po.*`, `bo.purRcv.*` `bo.receiving.*`, and `fo.lookup.*` / `fo.masterdata.*` were split into the domain each code list or setting belongs to (`fo.room.list.buildings`, `fo.profile.list.country`, `fo.transaction.list.currency`). The drift test `areas_are_smile_domains_never_project_names_or_buckets` fails when an area equals or starts with `pur`, `pms`, `bo`, `checkin`, `pda` or `einvoice`, is `lookup`, `masterdata`, `misc` or `common`, or when the list differs from the areas the ops use.
+- fo (18): report 25, folio 21, profile 21, housekeeping 16, transaction 15, reservation 13, room 12, stay 10, service 9, clerk 8, hotel 8, availability 7, rate 7, group 5, owner 5, deposit 4, sales 4, wakeup 3
+- pos (7): check 10, outlet 4, cashier 3, menu 3, recipe 2, payment 1, shift 1
+- bo (18): inventory 61, pr 39, receiving 33, security 25, gl 22, po 21, ar 17, config 17, marketList 16, cashBank 14, storeRequisition 14, vendorPortal 13, fixedAsset 10, vendorContract 10, vendor 8, ap 7, vendorQuote 7, recipe 2
+Old names stay as aliases until 2027-02-28 (the manifest names; the phase 1 names were never released). Profiles stay per project and only list ops; a profile name never appears in an op name.
 
 Measured counts: 553 active ops, 40 retired (16 merged, 20 duplicate receiving ops, 4 in-process), 531 aliases until 2027-02-28.
 Profiles (ops + aliases pointing at them): smile-pms 305+305, azolo-pur 219+204, azolo-bo 223+227; limit 2000, 75 percent = 1500.
 `bo.purSec.options` was missing from the inventory CSV (592 rows for 593 manifest ops); it is a PUR read, profile azolo-pur.
-The full old -> new map is `crates/dl-agent-pms/assets/ops-rename-map.csv`.
+The full old (manifest) -> new map is `crates/dl-agent-pms/assets/ops-rename-map.csv`.
