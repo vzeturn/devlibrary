@@ -1,0 +1,299 @@
+{
+  "manifest_version": 1,
+  "module": "einvoice",
+  "replaces": "MM-EINVOICE Go agent (cmd/agent, internal/agentcollector, internal/egressrelay), RT-2019",
+  "statuses": {
+    "parity": "same behaviour as the Go agent",
+    "replaced": "done by dl-agent itself or another path",
+    "new": "no Go equivalent",
+    "dropped": "intentionally not carried over"
+  },
+  "ops": [
+    {
+      "name": "collect.cycle",
+      "kind": "loop",
+      "effect": "write",
+      "go": "Runner.Run / runCycle (runner.go:521, :556)",
+      "rust": "module/collector.rs, runner.rs",
+      "status": "parity",
+      "notes": "First cycle at once, then every poll interval; also on einvoice.collect_now."
+    },
+    {
+      "name": "collect.hub_config",
+      "kind": "loop",
+      "effect": "none",
+      "go": "Runner.refreshHubConfig (runner.go:421); GET /config",
+      "rust": "runner.rs, platform.rs",
+      "status": "parity",
+      "notes": "collect_from, collect_sources, recalc_tax_into_sc, collect_profile; five failures in a row escalate to Error and file einvoice_config_stale."
+    },
+    {
+      "name": "collect.pending_select",
+      "kind": "loop",
+      "effect": "read",
+      "go": "SelectPendingCollect (collectsource_select.go:20, collectsource_pending.go)",
+      "rust": "sql.rs, pending.rs",
+      "status": "parity",
+      "notes": "RT-0784 split: never-sent every cycle, 48 h re-hash every 2 min, night sweep from 02:00."
+    },
+    {
+      "name": "collect.fetch",
+      "kind": "loop",
+      "effect": "read",
+      "go": "FetchCollected FO/POS (collectsource_fetch.go, collectsource_folio.go, collectsource_raw.go)",
+      "rust": "fetch.rs, fo.rs, pos.rs, money.rs, tcvn3.rs",
+      "status": "parity",
+      "notes": "800 golden push items byte-identical to the Go code (tests/golden.rs)."
+    },
+    {
+      "name": "collect.drift_check",
+      "kind": "loop",
+      "effect": "read",
+      "go": "FO charge-code drift guard (driftcheck.go:238)",
+      "rust": "sql/drift.rs, sql.rs",
+      "status": "parity"
+    },
+    {
+      "name": "collect.catalog",
+      "kind": "loop",
+      "effect": "write",
+      "go": "ListTrnTypes + POST /trn-types, ProbeFOSchema (collectsource_select.go:94, :125)",
+      "rust": "sql.rs, platform.rs",
+      "status": "parity",
+      "notes": "First cycle, then every 6 h (RT-0758)."
+    },
+    {
+      "name": "collect.pos_item_names",
+      "kind": "loop",
+      "effect": "read",
+      "go": "POS line names from ItemDef.IName1 (pos_item_names.go:48)",
+      "rust": "sql.rs, profile.rs",
+      "status": "parity",
+      "notes": "Only when the hub collect_profile.pos_item_name is iname1 (Go always did): check the tenant profile before a switch."
+    },
+    {
+      "name": "push.invoices",
+      "kind": "loop",
+      "effect": "write",
+      "go": "PushCycle, POST /invoices:push, durable outbox (runner.go:234, outbox.go)",
+      "rust": "runner.rs, outbox.rs, platform.rs",
+      "status": "parity",
+      "notes": "Outbox is outbox.json instead of bbolt; items left in the Go outbox.db are collected again and deduplicated by the platform."
+    },
+    {
+      "name": "push.mark_collected",
+      "kind": "loop",
+      "effect": "write",
+      "go": "MarkCollected (collectsource_folio.go:141)",
+      "rust": "sql.rs",
+      "status": "parity",
+      "notes": "Marks a bill in dbo.MMEI_Collected only after a successful push."
+    },
+    {
+      "name": "writeback.apply",
+      "kind": "loop",
+      "effect": "write",
+      "go": "WritebackCycle, POST /poll, sp_ApplyInvoiceWriteback, POST /writeback:ack (runner.go:300, sqlsource.go:89)",
+      "rust": "module/writeback.rs, runner/writeback.rs, sql.rs",
+      "status": "parity",
+      "notes": "Long-polled on its own worker (RT-0785); idempotent."
+    },
+    {
+      "name": "relay.vnpt",
+      "kind": "loop",
+      "effect": "write",
+      "go": "RelayWorker (relay.go): GET /relay/next, POST /relay/{id}/result, ADR 0016",
+      "rust": "relay/",
+      "status": "parity",
+      "notes": "VNPT hosts only, https 443, 60 s cap, 8 MiB cap."
+    },
+    {
+      "name": "heartbeat",
+      "kind": "loop",
+      "effect": "write",
+      "go": "POST /heartbeat with log ring (client.go:328, loghandler.go)",
+      "rust": "runner.rs, platform.rs, log.rs",
+      "status": "parity",
+      "notes": "agent_version is dl-agent-<version> instead of b<N>-<sha8>."
+    },
+    {
+      "name": "diagnostics.sender",
+      "kind": "loop",
+      "effect": "read",
+      "go": "Diagnoser (diag*.go): POST /diagnostics every 6 h and on diagnose_requested (RT-0437)",
+      "rust": "diag/",
+      "status": "parity",
+      "notes": "Added by RT-2019. sql_perf (RT-0926) is not ported; the report shape makes it optional. OS lists come from schtasks and PowerShell WMI instead of Win32 calls."
+    },
+    {
+      "name": "status",
+      "kind": "command",
+      "effect": "none",
+      "go": "— (new)",
+      "rust": "module/commands.rs",
+      "status": "new",
+      "notes": "einvoice.status: counters, health, how SQL is reached, effective collect settings."
+    },
+    {
+      "name": "collect_now",
+      "kind": "command",
+      "effect": "write",
+      "go": "-once (main.go:160)",
+      "rust": "module/commands.rs",
+      "status": "parity",
+      "notes": "einvoice.collect_now queues one cycle in the running module."
+    },
+    {
+      "name": "selftest",
+      "kind": "command",
+      "effect": "none",
+      "go": "-selftest (main.go:297)",
+      "rust": "module/selftest.rs, module/commands.rs",
+      "status": "parity",
+      "notes": "einvoice.selftest and dl-agent selftest: richer than Go (auth mode, rung, procedures, outbox)."
+    },
+    {
+      "name": "collect_dry_run",
+      "kind": "command",
+      "effect": "none",
+      "go": "— (new)",
+      "rust": "dryrun.rs",
+      "status": "new",
+      "notes": "Builds the bills of a window and says which would be pushed; writes nothing."
+    },
+    {
+      "name": "writeback_probe",
+      "kind": "command",
+      "effect": "none",
+      "go": "— (new)",
+      "rust": "sql/probe.rs",
+      "status": "new",
+      "notes": "The write-back table, procedure and the login's rights; writes nothing."
+    },
+    {
+      "name": "sweep_probe",
+      "kind": "command",
+      "effect": "none",
+      "go": "— (new)",
+      "rust": "sql.rs",
+      "status": "new",
+      "notes": "Times mode-3 pages of the select SP."
+    },
+    {
+      "name": "install_collectors",
+      "kind": "command",
+      "effect": "write",
+      "go": "— (new)",
+      "rust": "sql.rs, install.rs",
+      "status": "new",
+      "notes": "Installs the collector procedures through the module's own SQL session (sealed DSN or sql.json) when the enrol tool's SQL login could not; idempotent."
+    },
+    {
+      "name": "diagnose",
+      "kind": "command",
+      "effect": "write",
+      "go": "— (new, runs the Diagnoser on request)",
+      "rust": "diag/run.rs",
+      "status": "new",
+      "notes": "Collects the sender diagnostic now and posts it; refused while one runs."
+    },
+    {
+      "name": "ops",
+      "kind": "command",
+      "effect": "none",
+      "go": "— (new)",
+      "rust": "ops.rs",
+      "status": "new",
+      "notes": "Returns this manifest."
+    },
+    {
+      "name": "enroll",
+      "kind": "tool",
+      "effect": "write",
+      "go": "-enroll, -enroll-token, -platform-url, -sql-host, -sql-user, -sql-password, -sql-prompt, -collect-from (enroll.go, enroll_prompt.go, enroll_transport.go)",
+      "rust": "enroll/",
+      "status": "parity",
+      "notes": "dl-agent einvoice-enroll; no service step, dl-agent installs its own."
+    },
+    {
+      "name": "enroll.switch",
+      "kind": "tool",
+      "effect": "write",
+      "go": "switch_dl.go (hub-ordered switch, RT-0237) and a Go re-run of -enroll",
+      "rust": "enroll/switch.rs",
+      "status": "replaced",
+      "notes": "dl-agent einvoice-enroll --switch keeps SQL connection, collect window and DB marks; the exchange revokes the Go key. The Go service is removed by install.ps1 -Replace."
+    },
+    {
+      "name": "install.sql",
+      "kind": "tool",
+      "effect": "write",
+      "go": "installsql*.go: collect procedures, SQL Server 2008 rewrite, self-heal on error 2812",
+      "rust": "install.rs, legacy.rs, sql.rs",
+      "status": "parity",
+      "notes": "Run by einvoice-enroll and proactively before the first cycle."
+    },
+    {
+      "name": "config.seal",
+      "kind": "tool",
+      "effect": "write",
+      "go": "config.go: config.enc (DPAPI LocalMachine), redacted log",
+      "rust": "agent_config.rs",
+      "status": "parity",
+      "notes": "Same folder and format as the Go agent."
+    },
+    {
+      "name": "update.self",
+      "kind": "hub",
+      "effect": "write",
+      "go": "selfupdate.go: /update/manifest, /update/binary, SHA-256, rollback guard",
+      "rust": "dl-agent core (agent_update.rs, update.rs)",
+      "status": "replaced",
+      "notes": "Signed manifest with canary lane; platform update hints are ignored."
+    },
+    {
+      "name": "update.optout",
+      "kind": "hub",
+      "effect": "none",
+      "go": "selfupdate.go:42 no-update file",
+      "rust": "dl-agent core (optout.rs)",
+      "status": "replaced",
+      "notes": "An old opt-out in the MM-EInvoice folder is not carried over: copy it into the dl-agent data dir at the switch."
+    },
+    {
+      "name": "service.host",
+      "kind": "hub",
+      "effect": "none",
+      "go": "service_windows.go, cmd/agent/service_windows.go",
+      "rust": "dl-agent core (cli.rs, service_watch.rs)",
+      "status": "replaced",
+      "notes": "dl-agent is the one service."
+    },
+    {
+      "name": "selfcheck",
+      "kind": "hub",
+      "effect": "none",
+      "go": "-selfcheck (main.go:44)",
+      "rust": "dl-agent core (cli_install.rs verify_build)",
+      "status": "replaced"
+    },
+    {
+      "name": "mock.sources",
+      "kind": "tool",
+      "effect": "none",
+      "go": "MMEI_AGENT_MOCK (main.go:175)",
+      "rust": "—",
+      "status": "dropped",
+      "notes": "Test only."
+    },
+    {
+      "name": "config.env_seed",
+      "kind": "tool",
+      "effect": "none",
+      "go": "MMEI_AGENT_* seeding when there is no config.enc (config.go:216)",
+      "rust": "—",
+      "status": "dropped",
+      "notes": "Development only; the module reports not enrolled."
+    }
+  ]
+}

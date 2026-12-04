@@ -59,6 +59,8 @@ pub struct HubConfig {
     pub recalc_tax_into_sc: bool,
     /// Per-tenant collect choices (`collect_profile`); every key defaults to the old behaviour.
     pub collect_profile: CollectProfile,
+    /// An operator asked for a fresh sender diagnostic (`diagnose_requested`, RT-0437).
+    pub diagnose_requested: bool,
 }
 
 /// One per-item outcome of `/invoices:push`.
@@ -300,7 +302,20 @@ impl Platform {
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
             collect_profile: CollectProfile::parse(v.get("collect_profile")),
+            diagnose_requested: v
+                .get("diagnose_requested")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
         })
+    }
+
+    /// `POST /diagnostics`: the sender diagnostic report (a JSON object).
+    ///
+    /// # Errors
+    /// The request failed after its retries, or the hub refused the report.
+    pub fn post_diagnostics(&self, body: &str, deadline: Instant) -> Result<(), ApiError> {
+        self.call(Method::Post, "/diagnostics", Some(body), deadline)
+            .map(|_| ())
     }
 
     /// `POST /invoices:push`.

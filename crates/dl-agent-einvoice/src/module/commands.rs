@@ -8,8 +8,10 @@
 //! | `collect_dry_run` | fetches and builds the bills of a date window ([`crate::dryrun`]) | nothing |
 //! | `writeback_probe` | the write-back target and the login's rights on it | nothing |
 //! | `sweep_probe` | times mode-3 pages of the select SP (the night sweep's query) | nothing |
+//! | `diagnose` | collects the sender diagnostic now and posts it to the hub ([`crate::diag`]) | the hub's stored report |
+//! | `ops` | the operation manifest ([`crate::ops`]): every Go agent operation and where it went | nothing |
 //!
-//! The last four block on SQL Server or the platform, so each runs on its own thread, one
+//! The ones that block on SQL Server or the platform (all but `status`, `collect_now` and `ops`) so each runs on its own thread, one
 //! at a time, and answers when it ends; the module thread keeps answering everything else.
 
 use std::sync::Arc;
@@ -24,7 +26,9 @@ use dl_json::{Map, Value};
 use super::collector::{Effective, Shared, report_step_down};
 use super::selftest;
 use super::settings::Settings;
+use crate::diag::Diagnoser;
 use crate::dryrun::{self, DryRun};
+use crate::platform::Platform;
 use crate::runner::sources_for;
 use crate::sql::{Sql, WritebackProbe};
 
@@ -59,6 +63,25 @@ pub(super) fn answer(ctx: &ModuleContext, cmd: &Command, env: &Env<'_>, detail: 
             None => ctx.complete(&cmd.id, false, detail),
         },
         "selftest" => spawn_check(ctx, cmd, run_selftest),
+        "ops" => ctx.complete(&cmd.id, true, crate::ops::EMBEDDED),
+        "install_collectors" => {
+            let Some(eff) = env.shared.and_then(|s| s.effective()) else {
+                ctx.complete(&cmd.id, false, &format!("module not collecting: {detail}"));
+                return;
+            };
+            let (settings, args) = (env.settings.clone(), cmd.args.clone());
+            spawn_check(ctx, cmd, move |ctx| {
+                install_collectors(ctx, &settings, &eff, &args)
+            });
+        }
+        "diagnose" => {
+            let Some(eff) = env.shared.and_then(|s| s.effective()) else {
+                ctx.complete(&cmd.id, false, &format!("module not collecting: {detail}"));
+                return;
+            };
+            let settings = env.settings.clone();
+            spawn_check(ctx, cmd, move |ctx| diagnose(ctx, &settings, &eff));
+        }
         "collect_dry_run" | "writeback_probe" | "sweep_probe" => {
             let Some(eff) = env.shared.and_then(|s| s.effective()) else {
                 ctx.complete(&cmd.id, false, &format!("module not collecting: {detail}"));
@@ -182,6 +205,50 @@ fn run_selftest(ctx: &ModuleContext) -> Result<String, String> {
     );
     let out = dl_json::to_string(&Value::Object(m));
     if failed { Err(out) } else { Ok(out) }
+}
+
+/// `einvoice.install_collectors` (`{"source": "FO"|"POS"}`, optional): installs the collector
+/// procedures into the database of each source through the module's own SQL session. Writes
+/// SQL objects only (idempotent `CREATE OR ALTER`); fails when a source failed.
+fn install_collectors(
+    ctx: &ModuleContext,
+    settings: &Settings,
+    eff: &Effective,
+    args: &Value,
+) -> Result<String, String> {
+    let sources = match args.get("source").and_then(Value::as_str).map(str::trim) {
+        None | Some("") => sources_for(&eff.cfg.collect_sources),
+        Some("FO") => vec!["FO"],
+        Some("POS") => vec!["POS"],
+        Some(other) => return Err(format!("source {other:?}: expected FO or POS")),
+    };
+    let sql = open(ctx, settings, eff)?;
+    let mut out = Map::new();
+    let mut failed = false;
+    for source in sources {
+        match sql.install_collectors(source) {
+            Ok(()) => out.insert(source, "installed"),
+            Err(e) => {
+                failed = true;
+                out.insert(source, e)
+            }
+        };
+    }
+    report_steps(ctx, &sql);
+    let text = dl_json::to_string(&Value::Object(out));
+    if failed { Err(text) } else { Ok(text) }
+}
+
+/// `einvoice.diagnose`: runs the sender diagnostic now and posts it to the hub.
+fn diagnose(ctx: &ModuleContext, settings: &Settings, eff: &Effective) -> Result<String, String> {
+    let hub = Platform::new(
+        &eff.cfg.platform_base_url,
+        &eff.cfg.api_key,
+        eff.cfg.device_id,
+    );
+    Diagnoser::new(hub, settings.clone(), ctx.clone())
+        .run_now(&eff.cfg, eff.pos_item_name)
+        .map(|v| dl_json::to_string(&v))
 }
 
 /// Opens the SQL connections the collector would use, on this thread.

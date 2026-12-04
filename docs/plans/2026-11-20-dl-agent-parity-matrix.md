@@ -120,6 +120,21 @@ Old agent read: `MM-EINVOICE/cmd/agent/*.go`, `internal/agentcollector/*.go` (6.
 3. **Go service must be gone** — trung (double push, relay fight). Already handled by `-Replace` / bench `remove_legacy`; check on the canary.
 4. Not a gap, a verification item: Windows SCM + Schannel + `config.enc` DPAPI of a real Go install on the SR bench (already in INVENTORY §4b).
 
+### RT-2019 update (2026-12-04): Go agent changes after `c5d193d`
+
+Every operation of the Go agent is now an entry of `crates/dl-agent-einvoice/assets/ops-manifest.json` (served by `einvoice.ops`).
+The Go changes since the matrix, checked against this crate:
+
+| Go change (MM-EINVOICE) | State in dl-agent-einvoice |
+|---|---|
+| RT-0437 / RT-0926 sender diagnostic (`diag*.go`, `POST /diagnostics`, `diagnose_requested`) | **was missing**; ported in `src/diag/` (services, tasks, processes, SQL Agent jobs, sessions, config URLs, summary, size cap, cadence) plus `einvoice.diagnose`. `report.sql_perf` (RT-0926) is **not** ported |
+| RT-0758 catalog/probe every 6 h, RT-0784 pending split, RT-0785 write-back on arrival | ported before this task (`pending.rs`, `module/writeback.rs`) |
+| 50-VND-rounded FO VAT, write-back ack deadline, night-sweep back-off | ported before this task (commits 049e379, cb786d1, f7ad1a4) |
+| RT-0320 / RT-0333 / RT-0628 folio balance code | provider side and `MMEI_Collected`-independent; the agent only reports whether FO has the code (`folio_balance_code` in `runner.rs`) |
+| RT-0237 hub-ordered switch (`switch_dl*.go`) | Go side only; the target is `einvoice-enroll --switch` |
+| Go `no-update` | still not carried over (gap 2 above): runbook step |
+
+
 ## 2. PDAOrder SyncAgent (`SML-PDAOrder/apps/sql-sync-agent`, C#) → `dl-agent-pda-sync`
 
 Read on both sides: the C# host, verbs, options, endpoints and SQL texts; the Rust module glue

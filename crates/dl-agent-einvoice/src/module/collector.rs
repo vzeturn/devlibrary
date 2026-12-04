@@ -13,6 +13,7 @@ use dl_json::{Map, Value};
 use dl_winsvc::StopSignal;
 
 use crate::agent_config::AgentConfig;
+use crate::diag::Diagnoser;
 use crate::log::{self, V};
 use crate::profile::PosItemName;
 use crate::runner::{CycleResult, Runner};
@@ -125,6 +126,7 @@ pub struct Collector {
     stop: StopSignal,
     shared: Arc<Shared>,
     ctx: ModuleContext,
+    diagnoser: Option<Arc<Diagnoser>>,
 }
 
 impl Collector {
@@ -142,7 +144,15 @@ impl Collector {
             stop,
             shared,
             ctx,
+            diagnoser: None,
         }
+    }
+
+    /// Runs the sender diagnostic (RT-0437) after cycles, on its own thread, when it is due or
+    /// the hub asks for it.
+    pub fn with_diagnoser(mut self, d: Arc<Diagnoser>) -> Collector {
+        self.diagnoser = Some(d);
+        self
     }
 
     /// Runs until stopped or replaced.
@@ -157,6 +167,15 @@ impl Collector {
                 let mut runner = self.runner.lock().unwrap_or_else(PoisonError::into_inner);
                 let res = runner.run_cycle();
                 self.record(&mut runner, &res);
+                if let Some(d) = &self.diagnoser
+                    && !res.replaced()
+                {
+                    d.step(
+                        runner.diagnose_requested(),
+                        &runner.cfg,
+                        runner.sql.pos_item_name(),
+                    );
+                }
                 drop(runner);
                 if res.replaced() {
                     self.shared.replaced.store(true, Ordering::Relaxed);

@@ -27,6 +27,7 @@ use dl_json::Map;
 use dl_winsvc::StopSignal;
 
 use crate::agent_config::AgentConfig;
+use crate::diag::Diagnoser;
 use crate::log::{self, V};
 use crate::outbox::Outbox;
 use crate::platform::Platform;
@@ -232,6 +233,11 @@ fn run_enrolled(
     let relay_hub = Platform::new(&cfg.platform_base_url, &cfg.api_key, cfg.device_id);
     let cli = Platform::new(&cfg.platform_base_url, &cfg.api_key, cfg.device_id);
     let wb_hub = Platform::new(&cfg.platform_base_url, &cfg.api_key, cfg.device_id);
+    let diagnoser = Diagnoser::new(
+        Platform::new(&cfg.platform_base_url, &cfg.api_key, cfg.device_id),
+        settings.clone(),
+        ctx.clone(),
+    );
     let sql = settings.open_sql(ctx, &cfg).map_err(|e| {
         let mut m = Map::new();
         m.insert("config_dir", settings.config_dir.display().to_string());
@@ -256,7 +262,8 @@ fn run_enrolled(
         stop.clone(),
         shared.clone(),
         ctx.clone(),
-    );
+    )
+    .with_diagnoser(diagnoser);
     let mut workers = vec![(
         "collector",
         spawn("einvoice-collector", move || collector.run())?,

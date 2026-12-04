@@ -26,6 +26,7 @@ use crate::pos_names;
 use crate::profile::PosItemName;
 
 mod conn;
+mod diag;
 mod export;
 mod probe;
 mod run;
@@ -756,6 +757,22 @@ impl Sql {
                 .arg("p6", Arg::OptTime(a.issued_at)),
             timeout,
         )
+    }
+
+    /// Installs the whole collector set (shared SA_ layer, select procedures, marker table,
+    /// write-back procedure) into the database of `source` through the module's own session
+    /// (the sealed DSN, or the `sql.json` pool when `sql_source` is `site`). Idempotent
+    /// (`CREATE OR ALTER`). The hub command `einvoice.install_collectors` for a site whose
+    /// enrolment could not install them (the enrol tool's SQL login failed).
+    pub fn install_collectors(&self, source: &str) -> Result<(), String> {
+        let mut installed = Ok(());
+        self.conn(source)
+            .with(INSTALL_TIMEOUT, |c| {
+                installed = crate::install::install_into(c);
+                Ok(())
+            })
+            .map_err(|e| err(&format!("agent: install collectors ({source})"), e))?;
+        installed
     }
 
     fn install_writeback(&self, source: &str) -> Result<(), String> {
