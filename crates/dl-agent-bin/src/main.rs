@@ -26,9 +26,6 @@ fn main() {
         .module(dl_agent_pms_device::pms_device_module())
         .tool(dl_agent_pms_device::pms_device_enroll_tool())
         .selftest(dl_agent_pms_device::pms_device_selftest())
-        .module(dl_agent_hotellink::hotellink_module())
-        .tool(dl_agent_hotellink::hl_enroll_tool())
-        .selftest(dl_agent_hotellink::hotellink_selftest())
         .module(dl_agent_arrival::arrival_module())
         .tool(dl_agent_arrival::arrival_enroll_tool())
         .selftest(dl_agent_arrival::arrival_selftest());
@@ -47,7 +44,6 @@ fn main() {
         .sql_source(dl_agent_einvoice::legacy_sql::einvoice_legacy_sql)
         .sql_source(dl_agent_arrival::legacy_sql::arrival_legacy_sql)
         .sql_source(dl_agent_membership::legacy_sql::membership_legacy_sql)
-        .sql_source(dl_agent_hotellink::legacy_sql::hotellink_legacy_sql)
         .sql_source(dl_agent_pda_sync::legacy_sql::pda_legacy_sql);
     std::process::exit(dl_agent::cli::main(app));
 }

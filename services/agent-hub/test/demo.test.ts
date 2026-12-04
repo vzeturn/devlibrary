@@ -88,9 +88,9 @@ describe('POST /admin/demo-bench', () => {
   });
 
   it('lists what the operator sets: prefilled options, placeholders for every required code', async () => {
-    const set = await create({ settings: { DL_AGENT_DEMO_EINVOICE_URL: 'https://einvoice.example', DL_AGENT_DEMO_HL_HOTEL_ID: 'H-42' } });
+    const set = await create({ settings: { DL_AGENT_DEMO_EINVOICE_URL: 'https://einvoice.example', DL_AGENT_DEMO_PMS_DEVICE_AGENT_ID: 'H-42' } });
     expect(set.operator_env).toContain("$env:DL_AGENT_DEMO_EINVOICE_URL = 'https://einvoice.example'");
-    expect(set.operator_env).toContain("$env:DL_AGENT_DEMO_HL_HOTEL_ID = 'H-42'");
+    expect(set.operator_env).toContain("$env:DL_AGENT_DEMO_PMS_DEVICE_AGENT_ID = 'H-42'");
     for (const m of DEMO_MODULES) {
       for (const s of m.secrets.filter((x) => x.required)) {
         expect(set.operator_env.some((l) => l.startsWith(`$env:${s.from} = '<`))).toBe(true);
@@ -123,7 +123,7 @@ describe('POST /admin/demo-bench', () => {
     ['a module code in settings', { settings: { DL_AGENT_DEMO_PDA_CODE: 'ABC-123' } }],
     ['an unknown variable', { settings: { PATH: 'x' } }],
     ['a URL that is not https', { settings: { DL_AGENT_DEMO_PMS_URL: 'http://pms.example' } }],
-    ['a quote in a value', { settings: { DL_AGENT_DEMO_HL_HOTEL_ID: "a'b" } }],
+    ['a quote in a value', { settings: { DL_AGENT_DEMO_PMS_DEVICE_AGENT_ID: "a'b" } }],
     ['an unknown module', { modules: ['einvoice', 'nope'] }],
     ['a module twice', { modules: ['einvoice', 'einvoice'] }],
     ['no module', { modules: [] }],
@@ -156,7 +156,6 @@ const CRATE: Record<string, string> = {
   'pms-site': 'dl-agent-pms',
   arrival: 'dl-agent-arrival',
   membership: 'dl-agent-membership',
-  hotellink: 'dl-agent-hotellink',
   backup: 'dl-agent-backup',
   'pda-sync': 'dl-agent-pda-sync',
   'pms-device': 'dl-agent-pms-device',

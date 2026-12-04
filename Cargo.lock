@@ -69,7 +69,6 @@ dependencies = [
  "dl-agent-arrival",
  "dl-agent-backup",
  "dl-agent-einvoice",
- "dl-agent-hotellink",
  "dl-agent-membership",
  "dl-agent-pda-sync",
  "dl-agent-pms",
@@ -93,23 +92,6 @@ dependencies = [
  "dl-tds",
  "dl-time",
  "dl-uuid",
- "dl-winos",
- "dl-winsvc",
-]
-
-[[package]]
-name = "dl-agent-hotellink"
-version = "0.2.3"
-dependencies = [
- "dl-agent",
- "dl-cli",
- "dl-encoding",
- "dl-hash",
- "dl-http",
- "dl-json",
- "dl-log",
- "dl-tds",
- "dl-time",
  "dl-winos",
  "dl-winsvc",
 ]

@@ -189,7 +189,7 @@ curl -sS https://agent.pms.id.vn/admin/demo-bench -H "Authorization: Bearer $ADM
 
 It answers a one-time enrolment code (canary: the tenant is created as, or must already be, a demo
 tenant; `409 tenant_not_demo` otherwise) whose first config enables `einvoice`, `pms-site`,
-`arrival`, `membership`, `hotellink`, `backup`, `pda-sync`, `pms-device` and `speaker` (or the
+`arrival`, `membership`, `backup`, `pda-sync`, `pms-device` and `speaker` (or the
 `modules` asked for), the `install_command` with `-Demo`, the variables each module needs and
 `operator_env`: PowerShell lines with the non-secret `settings` prefilled and a placeholder for each
 module code. The hub mints only the dl-agent code: every module code comes from that product's own
@@ -214,7 +214,6 @@ refused) and, after the install:
 | `pms-site` | `pms-enroll` | `DL_AGENT_DEMO_PMS_CODE` → `DL_AGENT_PMS_CODE`; `DL_AGENT_DEMO_PMS_URL` → `--cloud-url` |
 | `arrival` | `arrival-enroll` | `DL_AGENT_DEMO_ARRIVAL_TOKEN` → `DL_AGENT_ARRIVAL_TOKEN`, optional `DL_AGENT_DEMO_ARRIVAL_PMS` → `DL_AGENT_ARRIVAL_PMS`; `DL_AGENT_DEMO_ARRIVAL_URL` → `--cloud-url` |
 | `membership` | `membership-enroll` | `DL_AGENT_DEMO_MEMBERSHIP_TOKEN` → `DL_AGENT_MEMBERSHIP_TOKEN`, optional `DL_AGENT_DEMO_MEMBERSHIP_SMILE` → `DL_AGENT_MEMBERSHIP_SMILE`; `DL_AGENT_DEMO_MEMBERSHIP_URL` → `--hub-url` |
-| `hotellink` | `hl-enroll` | `DL_AGENT_DEMO_HL_TOKEN` → `DL_AGENT_HL_TOKEN`, optional `DL_AGENT_DEMO_HL_SQL_PASSWORD` → `DL_AGENT_HL_SQL_PASSWORD`; `DL_AGENT_DEMO_HL_URL` → `--hub-url`, `DL_AGENT_DEMO_HL_HOTEL_ID` → `--hotel-id`, `DL_AGENT_DEMO_HL_INSTANCE_ID` → `--instance-id`, optional `DL_AGENT_DEMO_HL_SQL_USER` → `--sql-user` |
 | `backup` | `backup-enroll` | `DL_AGENT_DEMO_BACKUP_KEY` → `DL_AGENT_BACKUP_KEY`; `DL_AGENT_DEMO_BACKUP_URL` → `--hub-url` |
 | `pda-sync` | `pda-enroll` | `DL_AGENT_DEMO_PDA_CODE` → `DL_AGENT_PDA_CODE`; `DL_AGENT_DEMO_PDA_URL` → `--url` |
 | `pms-device` | `pms-device-enroll` | `DL_AGENT_DEMO_PMS_DEVICE_URL` → `--api-url`, optional `DL_AGENT_DEMO_PMS_DEVICE_AGENT_ID` → `--agent-id`, optional `DL_AGENT_DEMO_PMS_DEVICE_TOKEN` → `DL_AGENT_PMS_DEVICE_TOKEN` (else generated; the tool prints its sha256 to register in the PMS) |
@@ -269,7 +268,7 @@ not a SQL Server administrator (agent 1.3.19 or newer for `--sql-admin-saved`):
 
 - `"reenroll": true` enrols again over an existing enrolment, moving the module to the new
   product tenant (the hub adds the tool's `--force`; einvoice, pms-site, arrival, membership,
-  hotellink, backup). The SQL connection the module already has is kept.
+  backup). The SQL connection the module already has is kept.
 - `"flags": [...]` passes value-less flags from the module's list. `pda-sync` takes
   `--sql-admin-saved`: `pda-enroll` signs in as the SQL login dl-agent keeps in `sql.json`
   (the POS database's, else the first SQL login) instead of LocalSystem, which fixes
@@ -309,7 +308,7 @@ with the product's enrol tool (`--switch`: keeps the hotel identity, SQL login a
 |-----------|----------------------------------------|-------|
 | E-Invoice (Go) | yes: `agent_config.switch_to_dl` (RT-0237) | MM-EINVOICE `internal/agentcollector/switch_dl.go`, `POST /api/v1/agent/update/switch` |
 | Check-In (.NET) | yes: `POST /api/platform/tenants/{id}/dl-switch` (RT-0252) | SmileCheckin `docs/saas/AGENT_DL_INSTALLER.md` |
-| Hotel Link (Go) | no: new installs only (`SMILEHL_AGENT_INSTALLER=dl`) | SMILE-HLAPI `go/internal/hub/dlinstall.go` |
+| Hotel Link (Go) | not a dl-agent module any more: it ships from its own repo (RT-2021, RT-2055 phase 4) | SMILE-HLAPI |
 | Membership (.NET) | no: `membership-enroll --switch` exists, nothing orders it | DevLibrary `crates/dl-agent-membership/src/enroll/switch.rs` |
 | PDAOrder SyncAgent / speaker | no | SML-PDAOrder `apps/sql-sync-agent`, `apps/speaker-agent` |
 | SMILE-PMS site / device agent | no | SMILE-PMS `apps/site-agent`, `apps/device-agent` |
