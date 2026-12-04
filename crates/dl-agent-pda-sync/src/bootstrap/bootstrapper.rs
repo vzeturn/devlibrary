@@ -283,13 +283,14 @@ pub const STEPS: [BootstrapStep; 33] = [
         "Sql.260_meal_grants.sql",
         false,
     ),
-    // RT-1425 owner decision (temporary): full read/write on the SMILE databases. Revert
-    // this step (with its existence check and the probe's FULL_RW_SQL) to tighten again.
+    // RT-1429 (reverts RT-1425): last, after every narrow grant above, drops pda_sync from
+    // db_datawriter (and db_datareader on SMILE_FO / SMILE_BO) and revokes the database-wide EXECUTE on the POS
+    // database, SMILE_FO and SMILE_BO (agent-run, idempotent, no data touched).
     step(
-        "full_rw_grants",
-        StepKind::FullRwGrants,
+        "narrow_full_rw",
+        StepKind::NarrowFullRw,
         LOGIN_NAME,
-        "Sql.210_full_rw_grants.sql",
+        "Sql.270_narrow_full_rw.sql",
         false,
     ),
 ];
@@ -421,8 +422,8 @@ const SCRIPTS: [(&str, &str); 33] = [
         include_str!("../../assets/sql/260_meal_grants.sql"),
     ),
     (
-        "Sql.210_full_rw_grants.sql",
-        include_str!("../../assets/sql/210_full_rw_grants.sql"),
+        "Sql.270_narrow_full_rw.sql",
+        include_str!("../../assets/sql/270_narrow_full_rw.sql"),
     ),
     (
         "Sql.220_money_card_grants.sql",

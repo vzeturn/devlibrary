@@ -151,24 +151,24 @@ pub const CHECKED: [(&str, &str, Option<&str>); 9] = [
     ("dbo.tmpInvoice", "UPDATE", Some("PONumber")),
 ];
 
-/// The full read/write of script 210 (owner decision RT-1425, temporary), read as
-/// `pda_sync` in the POS database: a writer-role membership and the database-wide EXECUTE.
-/// A missing one makes the service self-repair apply the script. Revert with the step.
-pub const FULL_RW_SQL: &str =
-    "SELECT IS_ROLEMEMBER(N'db_datawriter'), HAS_PERMS_BY_NAME(NULL, N'DATABASE', N'EXECUTE');";
+/// The wide grant left over from RT-1425 (script 210, gone), read as `pda_sync` in the POS
+/// database as `1 - flag`: `0` is a writer-role membership or the database-wide EXECUTE still
+/// held. It makes the service self-repair apply script 270 (RT-1429), which removes both.
+pub const FULL_RW_SQL: &str = "SELECT 1 - IS_ROLEMEMBER(N'db_datawriter'), \
+     1 - HAS_PERMS_BY_NAME(NULL, N'DATABASE', N'EXECUTE');";
 
-/// The missing-permission entries of [`FULL_RW_SQL`]'s row: `0` is missing, `NULL` (unknown)
-/// is not reported.
+/// The still-wide entries of [`FULL_RW_SQL`]'s row: `0` is still held (to revoke), `NULL`
+/// (unknown) is not reported.
 pub fn full_rw_missing(
     writer: Option<&dl_tds::Value>,
     execute: Option<&dl_tds::Value>,
 ) -> Vec<String> {
     let mut out = Vec::new();
     if writer == Some(&dl_tds::Value::I32(0)) {
-        out.push("ROLE db_datawriter".to_owned());
+        out.push("REVOKE ROLE db_datawriter".to_owned());
     }
     if execute == Some(&dl_tds::Value::I32(0)) {
-        out.push("EXECUTE DATABASE".to_owned());
+        out.push("REVOKE EXECUTE DATABASE".to_owned());
     }
     out
 }
@@ -303,13 +303,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn full_rw_probe_reports_only_a_refused_writer_role_or_execute() {
-        assert!(FULL_RW_SQL.contains("IS_ROLEMEMBER(N'db_datawriter')"));
+    fn full_rw_probe_reports_only_a_wide_writer_role_or_execute_still_held() {
+        assert!(FULL_RW_SQL.contains("1 - IS_ROLEMEMBER(N'db_datawriter')"));
         assert!(FULL_RW_SQL.contains("HAS_PERMS_BY_NAME(NULL, N'DATABASE', N'EXECUTE')"));
         let (no, yes) = (dl_tds::Value::I32(0), dl_tds::Value::I32(1));
         assert_eq!(
             full_rw_missing(Some(&no), Some(&no)),
-            ["ROLE db_datawriter", "EXECUTE DATABASE"]
+            ["REVOKE ROLE db_datawriter", "REVOKE EXECUTE DATABASE"]
         );
         assert!(full_rw_missing(Some(&yes), Some(&yes)).is_empty());
         assert!(full_rw_missing(Some(&dl_tds::Value::Null), None).is_empty());

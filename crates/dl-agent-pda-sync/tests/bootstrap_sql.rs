@@ -60,7 +60,7 @@ fn first_run_creates_login_user_tables_and_grants_in_order() {
             "ar_post_log",
             "ar_post_grants",
             "meal_grants",
-            "full_rw_grants"
+            "narrow_full_rw"
         ]
     );
     assert!(report.steps.iter().all(|s| s.executed));
@@ -388,7 +388,7 @@ fn embedded_scripts_only_create_agent_owned_objects_and_never_touch_vendor_table
                 | StepKind::ArPostGrants
                 | StepKind::MealGrants
                 | StepKind::FoPictureGrants
-                | StepKind::FullRwGrants
+                | StepKind::NarrowFullRw
         )
     }) {
         let sql = read_script(step.resource_name).unwrap();

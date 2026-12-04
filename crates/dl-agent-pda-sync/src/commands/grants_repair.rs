@@ -259,7 +259,7 @@ mod tests {
     fn a_refused_windows_identity_falls_back_to_the_smile_login() {
         let (apply, ran) = runner(vec![
             refused(codes::SQL_NO_ACCESS),
-            Ok(vec!["po_number_grants".into(), "full_rw_grants".into()]),
+            Ok(vec!["po_number_grants".into(), "narrow_full_rw".into()]),
         ]);
         let repair =
             BootstrapGrantsRepair::with_parts(attempts(Some(PASSWORD)), apply, &Logger::none());
@@ -269,7 +269,7 @@ mod tests {
         assert_eq!(*ran.lock().unwrap(), ["windows", "smile"]);
         assert_eq!(out.applied_by(), Some("sql:smile"));
         // RT-1425: the steps it ran, for one SQL_GRANT_APPLIED event each.
-        assert_eq!(out.applied_steps, ["po_number_grants", "full_rw_grants"]);
+        assert_eq!(out.applied_steps, ["po_number_grants", "narrow_full_rw"]);
         assert_eq!(out.summary(), "windows: SQL_NO_ACCESS; sql:smile: applied");
         let json = dl_json::to_string(&out.to_json());
         assert!(!json.contains(PASSWORD), "never a password: {json}");
@@ -279,7 +279,7 @@ mod tests {
     fn a_windows_schema_mismatch_falls_back_to_the_smile_login() {
         let (apply, ran) = runner(vec![
             refused(codes::FINGERPRINT_MISMATCH),
-            Ok(vec!["full_rw_grants".into()]),
+            Ok(vec!["narrow_full_rw".into()]),
         ]);
         let repair =
             BootstrapGrantsRepair::with_parts(attempts(Some(PASSWORD)), apply, &Logger::none());

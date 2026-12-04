@@ -55,10 +55,10 @@ fn the_ar_log_and_its_grants_run_after_the_fo_post_grants_and_before_the_full_gr
                 false
             ),
             (
-                "full_rw_grants",
-                StepKind::FullRwGrants,
+                "narrow_full_rw",
+                StepKind::NarrowFullRw,
                 "pda_sync",
-                "Sql.210_full_rw_grants.sql",
+                "Sql.270_narrow_full_rw.sql",
                 false
             ),
         ]

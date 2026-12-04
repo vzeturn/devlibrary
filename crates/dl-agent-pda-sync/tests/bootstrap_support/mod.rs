@@ -156,7 +156,7 @@ fn matches(step: &BootstrapStep, script: &str) -> bool {
         StepKind::FoPictureGrants => {
             grant && script.contains("dbo.AdditionalName") && script.contains("dbo.ProfilePicture")
         }
-        StepKind::FullRwGrants => grant && script.contains("db_datawriter"),
+        StepKind::NarrowFullRw => script.contains("DROP MEMBER [pda_sync]"),
         StepKind::MoneyCardGrants => grant && script.contains("N'MoneyCardTrn'"),
         StepKind::Table => script.contains(&format!("CREATE TABLE dbo.{}", step.object_name)),
     }
