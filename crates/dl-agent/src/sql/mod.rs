@@ -25,6 +25,7 @@ pub mod perf;
 pub mod pool;
 pub mod probe;
 pub mod secret;
+pub mod selfgrant;
 pub mod setup;
 pub mod survey;
 pub mod transport;
@@ -83,6 +84,20 @@ impl TdsConnector {
             lock_timeout: Some(DEFAULT_LOCK_TIMEOUT),
             port: AtomicU32::new(0),
         })
+    }
+
+    /// A connector for already built settings (the self-grant administrator session).
+    pub fn from_config(config: dl_tds::Config) -> TdsConnector {
+        let rungs = transport::rungs(&config, None);
+        TdsConnector {
+            guarded: guarded(&config, None, &rungs),
+            rungs,
+            config,
+            at: AtomicUsize::new(0),
+            settled: AtomicBool::new(false),
+            lock_timeout: Some(DEFAULT_LOCK_TIMEOUT),
+            port: AtomicU32::new(0),
+        }
     }
 
     /// Fixes the transport rung (`None` = walk the ladder).
