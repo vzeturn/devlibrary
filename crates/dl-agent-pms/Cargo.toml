@@ -12,6 +12,7 @@ readme = "README.md"
 
 [dependencies]
 dl-agent.workspace = true
+dl-agent-ops.workspace = true
 dl-cli.workspace = true
 dl-log.workspace = true
 dl-json.workspace = true

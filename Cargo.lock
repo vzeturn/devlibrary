@@ -133,6 +133,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "dl-agent-ops"
+version = "0.2.3"
+dependencies = [
+ "dl-agent",
+ "dl-encoding",
+ "dl-flate",
+ "dl-hash",
+ "dl-json",
+ "dl-log",
+ "dl-rand",
+ "dl-tds",
+ "dl-time",
+]
+
+[[package]]
 name = "dl-agent-pda-sync"
 version = "0.2.3"
 dependencies = [
@@ -164,6 +179,7 @@ name = "dl-agent-pms"
 version = "0.2.3"
 dependencies = [
  "dl-agent",
+ "dl-agent-ops",
  "dl-cli",
  "dl-decimal",
  "dl-ed25519",
