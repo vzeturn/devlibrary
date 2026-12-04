@@ -28,8 +28,6 @@ pub const ENROLL_PATH: &str = "/agent/v1/enroll";
 /// Exchanges a signed request for a short-lived JWT.
 pub const TOKEN_PATH: &str = "/agent/v1/token";
 
-/// Caps every frame, compressed or not, and after decompression.
-pub const MAX_FRAME_BYTES: usize = 8 * 1024 * 1024;
 /// A frame whose JSON is larger goes as a binary gzip message.
 pub const GZIP_THRESHOLD_BYTES: usize = 64 * 1024;
 /// How often the cloud pings.
@@ -74,10 +72,10 @@ pub const ERROR_CODES: [&str; 8] = [
 /// SMILE-only contract (there is no site schema any more; the cloud ignores it).
 pub const SCHEMA_VERSION_UNKNOWN: i64 = 0;
 
-/// The most entries of `hello.ops`. Mirrors the clouds' `AGENT_MAX_HELLO_OPS` (azolo-pms / azolo-pur
-/// `agent-protocol/constants.ts`). 500 until RT-2039: the union manifest (521 advertised ops) outgrew it, and a hello over the
-/// cap is refused whole, so the site would advertise nothing.
-pub const MAX_HELLO_OPS: usize = 2000;
+mod limits_gen;
+/// `MAX_HELLO_OPS` (the most entries of `hello.ops`, mirrors the clouds' `AGENT_MAX_HELLO_OPS`) and `MAX_FRAME_BYTES` (caps every
+/// frame, compressed or not, and after decompression) are generated from the op registry (RT-2055).
+pub use limits_gen::{MAX_FRAME_BYTES, MAX_HELLO_OPS};
 
 /// WebSocket close codes the cloud uses; the reason string is the error code.
 pub const CLOSE_BAD_FRAME: u16 = 4400;
