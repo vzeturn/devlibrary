@@ -180,6 +180,15 @@
       "notes": "Times mode-3 pages of the select SP."
     },
     {
+      "name": "install_collectors",
+      "kind": "command",
+      "effect": "write",
+      "go": "— (new)",
+      "rust": "sql.rs, install.rs",
+      "status": "new",
+      "notes": "Installs the collector procedures through the module's own SQL session (sealed DSN or sql.json) when the enrol tool's SQL login could not; idempotent."
+    },
+    {
       "name": "diagnose",
       "kind": "command",
       "effect": "write",

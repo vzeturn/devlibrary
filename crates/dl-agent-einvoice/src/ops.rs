@@ -15,13 +15,14 @@ pub const EMBEDDED: &str = include_str!("../assets/ops-manifest.json");
 pub const MANIFEST_VERSION: i64 = 1;
 
 /// The `einvoice.<kind>` hub commands the module answers.
-pub const COMMAND_KINDS: [&str; 8] = [
+pub const COMMAND_KINDS: [&str; 9] = [
     "status",
     "collect_now",
     "selftest",
     "collect_dry_run",
     "writeback_probe",
     "sweep_probe",
+    "install_collectors",
     "diagnose",
     "ops",
 ];

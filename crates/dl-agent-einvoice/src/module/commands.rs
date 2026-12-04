@@ -64,6 +64,16 @@ pub(super) fn answer(ctx: &ModuleContext, cmd: &Command, env: &Env<'_>, detail: 
         },
         "selftest" => spawn_check(ctx, cmd, run_selftest),
         "ops" => ctx.complete(&cmd.id, true, crate::ops::EMBEDDED),
+        "install_collectors" => {
+            let Some(eff) = env.shared.and_then(|s| s.effective()) else {
+                ctx.complete(&cmd.id, false, &format!("module not collecting: {detail}"));
+                return;
+            };
+            let (settings, args) = (env.settings.clone(), cmd.args.clone());
+            spawn_check(ctx, cmd, move |ctx| {
+                install_collectors(ctx, &settings, &eff, &args)
+            });
+        }
         "diagnose" => {
             let Some(eff) = env.shared.and_then(|s| s.effective()) else {
                 ctx.complete(&cmd.id, false, &format!("module not collecting: {detail}"));
@@ -195,6 +205,38 @@ fn run_selftest(ctx: &ModuleContext) -> Result<String, String> {
     );
     let out = dl_json::to_string(&Value::Object(m));
     if failed { Err(out) } else { Ok(out) }
+}
+
+/// `einvoice.install_collectors` (`{"source": "FO"|"POS"}`, optional): installs the collector
+/// procedures into the database of each source through the module's own SQL session. Writes
+/// SQL objects only (idempotent `CREATE OR ALTER`); fails when a source failed.
+fn install_collectors(
+    ctx: &ModuleContext,
+    settings: &Settings,
+    eff: &Effective,
+    args: &Value,
+) -> Result<String, String> {
+    let sources = match args.get("source").and_then(Value::as_str).map(str::trim) {
+        None | Some("") => sources_for(&eff.cfg.collect_sources),
+        Some("FO") => vec!["FO"],
+        Some("POS") => vec!["POS"],
+        Some(other) => return Err(format!("source {other:?}: expected FO or POS")),
+    };
+    let sql = open(ctx, settings, eff)?;
+    let mut out = Map::new();
+    let mut failed = false;
+    for source in sources {
+        match sql.install_collectors(source) {
+            Ok(()) => out.insert(source, "installed"),
+            Err(e) => {
+                failed = true;
+                out.insert(source, e)
+            }
+        };
+    }
+    report_steps(ctx, &sql);
+    let text = dl_json::to_string(&Value::Object(out));
+    if failed { Err(text) } else { Ok(text) }
 }
 
 /// `einvoice.diagnose`: runs the sender diagnostic now and posts it to the hub.

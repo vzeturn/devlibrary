@@ -169,6 +169,7 @@ Commands (`POST /admin/commands`, `module: "einvoice"`):
 | `einvoice.selftest` | SQL auth mode and rung, procedures and their version, collect profile, last collect, outbox depth | nothing |
 | `einvoice.collect_dry_run` | `{from?, to?, sources?, limit?}`: fetches and builds the bills of a window, says which would be pushed | nothing |
 | `einvoice.writeback_probe` | `{source?, bill?}`: the write-back table and procedure, the login's rights, one bill's mark | nothing |
+| `einvoice.install_collectors` | `{source?}`: installs the collector procedures into the source databases through the module's own SQL session (sealed DSN or `sql.json`); idempotent | SQL objects |
 | `einvoice.sweep_probe` | `{source?, limit?, pages?, timeout_s?}`: times the night sweep's select pages | nothing |
 | `einvoice.diagnose` | collects the sender diagnostic now and posts it to the hub (below); refused while one is running | the hub's stored report |
 | `einvoice.ops` | the operation manifest (below) | nothing |
