@@ -29,6 +29,23 @@ pub struct RegOp {
     pub contract_ver: i64,
 }
 
+/// An op a module runs through the executor (RT-2055 R2): it is registered, pinned and
+/// profiled, but it is not a wire op: it never enters the hello, the alias table or
+/// [`Registry::hash`], and no frame can name it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModuleOp {
+    /// The name, `<family>.<area>.<verb>.<sub>` like every op.
+    pub name: String,
+    /// The module that runs it (`einvoice`).
+    pub module: String,
+    /// The database it runs on (`SMILE_FO`, `SMILE_POS`, `SMILE_BO`).
+    pub target_db: String,
+    /// `read`, `write` or `provision`.
+    pub kind: String,
+    /// Contract version.
+    pub contract_ver: i64,
+}
+
 /// An old name and where it leads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Alias {
@@ -68,7 +85,101 @@ pub struct Registry {
     aliases: BTreeMap<String, Alias>,
     in_process: HashSet<String>,
     profiles: BTreeMap<String, Vec<String>>,
+    module_ops: Vec<ModuleOp>,
+    module_profiles: BTreeMap<String, Vec<String>>,
     today: String,
+}
+
+fn parse_module_ops(
+    v: &Value,
+    by_name: &HashMap<String, usize>,
+    aliases: &BTreeMap<String, Alias>,
+    in_process: &HashSet<String>,
+) -> Result<Vec<ModuleOp>, String> {
+    let Some(list) = v.as_array() else {
+        return if v.is_null() {
+            Ok(Vec::new())
+        } else {
+            Err(e("module_ops: not an array"))
+        };
+    };
+    let mut out: Vec<ModuleOp> = Vec::new();
+    for o in list {
+        let op = ModuleOp {
+            name: text(&o["name"], "module op name")?,
+            module: text(&o["module"], "module op module")?,
+            target_db: text(&o["target_db"], "module op target_db")?,
+            kind: text(&o["kind"], "module op kind")?,
+            contract_ver: o["contract_ver"]
+                .as_i64()
+                .ok_or_else(|| e("module op contract_ver"))?,
+        };
+        if !matches!(op.kind.as_str(), "read" | "write" | "provision") {
+            return Err(e(format!("module op {}: kind {}", op.name, op.kind)));
+        }
+        if !crate::ops::TARGET_DBS.contains(&op.target_db.as_str()) {
+            return Err(e(format!(
+                "module op {}: database {}",
+                op.name, op.target_db
+            )));
+        }
+        let family = op.name.split('.').next().unwrap_or_default();
+        let want = match op.target_db.as_str() {
+            "SMILE_FO" => "fo",
+            "SMILE_POS" => "pos",
+            _ => "bo",
+        };
+        if family != want {
+            return Err(e(format!(
+                "module op {}: family {family} is not the database {}",
+                op.name, op.target_db
+            )));
+        }
+        if by_name.contains_key(&op.name)
+            || aliases.contains_key(&op.name)
+            || in_process.contains(&op.name)
+            || out.iter().any(|x| x.name == op.name)
+        {
+            return Err(e(format!(
+                "module op {} clashes with another name",
+                op.name
+            )));
+        }
+        out.push(op);
+    }
+    Ok(out)
+}
+
+fn module_profile_names(
+    name: &str,
+    module: &str,
+    pats: &Value,
+    module_ops: &[ModuleOp],
+) -> Result<Vec<String>, String> {
+    let mut names: Vec<String> = Vec::new();
+    for pat in pats
+        .as_array()
+        .ok_or_else(|| e(format!("profile {name}: ops not an array")))?
+    {
+        let pat = text(pat, "profile op")?;
+        let hits: Vec<&ModuleOp> = module_ops
+            .iter()
+            .filter(|o| o.module == module)
+            .filter(|o| match pat.strip_suffix('*') {
+                Some(prefix) => o.name.starts_with(prefix),
+                None => o.name == pat,
+            })
+            .collect();
+        if hits.is_empty() {
+            return Err(e(format!("profile {name}: {pat} names no {module} op")));
+        }
+        for h in hits {
+            if !names.contains(&h.name) {
+                names.push(h.name.clone());
+            }
+        }
+    }
+    Ok(names)
 }
 
 fn e(m: impl Into<String>) -> String {
@@ -177,12 +288,19 @@ impl Registry {
                 );
             }
         }
+        let module_ops = parse_module_ops(&v["module_ops"], &by_name, &aliases, &in_process)?;
         let mut profiles = BTreeMap::new();
+        let mut module_profiles = BTreeMap::new();
         for (name, p) in v["profiles"]
             .as_object()
             .ok_or_else(|| e("profiles: not an object"))?
             .iter()
         {
+            if let Some(module) = p["module"].as_str() {
+                let names = module_profile_names(name, module, &p["ops"], &module_ops)?;
+                module_profiles.insert(name.to_string(), names);
+                continue;
+            }
             let mut names = Vec::new();
             for pat in p["ops"]
                 .as_array()
@@ -223,8 +341,30 @@ impl Registry {
             aliases,
             in_process,
             profiles,
+            module_ops,
+            module_profiles,
             today: today.to_owned(),
         })
+    }
+
+    /// The ops modules run through the executor, in registry order.
+    pub fn module_ops(&self) -> &[ModuleOp] {
+        &self.module_ops
+    }
+
+    /// The module op named `name`.
+    pub fn module_op(&self, name: &str) -> Option<&ModuleOp> {
+        self.module_ops.iter().find(|o| o.name == name)
+    }
+
+    /// The ops of a module profile (`azolo-einvoice`): enforcement and inventory, never a hello.
+    pub fn module_profile(&self, name: &str) -> Option<&[String]> {
+        self.module_profiles.get(name).map(Vec::as_slice)
+    }
+
+    /// The module profile names.
+    pub fn module_profile_names(&self) -> Vec<&str> {
+        self.module_profiles.keys().map(String::as_str).collect()
     }
 
     /// The day aliases were judged by.

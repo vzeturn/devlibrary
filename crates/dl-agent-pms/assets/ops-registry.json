@@ -4260,6 +4260,43 @@
         "pos.shift.list.payments",
         "pos.payment.list.modes"
       ]
+    },
+    "azolo-einvoice": {
+      "module": "einvoice",
+      "ops": [
+        "fo.folio.list.pendingInvoices",
+        "pos.check.list.pendingInvoices",
+        "fo.hotel.get.selectProcParams",
+        "pos.outlet.get.selectProcParams",
+        "fo.folio.get.invoiceSource",
+        "pos.check.get.invoiceSource",
+        "fo.folio.mark.invoiceCollected",
+        "pos.check.mark.invoiceCollected",
+        "fo.folio.apply.invoiceWriteback",
+        "pos.check.apply.invoiceWriteback",
+        "fo.transaction.list.invoiceTypes",
+        "fo.hotel.get.invoiceSchema",
+        "pos.menu.list.checkItemNames",
+        "fo.folio.list.invoiceWindow",
+        "pos.check.list.invoiceWindow",
+        "fo.folio.get.writebackRights",
+        "pos.check.get.writebackRights",
+        "fo.folio.get.writebackMarks",
+        "pos.check.get.writebackMarks",
+        "fo.folio.get.invoiceMark",
+        "pos.check.get.invoiceMark",
+        "fo.hotel.get.procExists",
+        "pos.outlet.get.procExists",
+        "fo.hotel.get.procDate",
+        "pos.outlet.get.procDate",
+        "fo.hotel.get.procDefinition",
+        "fo.hotel.get.serverVersion",
+        "pos.outlet.get.serverVersion",
+        "fo.hotel.get.invoiceSchemaFlags",
+        "pos.outlet.get.invoiceSchemaFlags",
+        "fo.folio.apply.collectorInstall",
+        "pos.check.apply.collectorInstall"
+      ]
     }
   },
   "aliases": [
@@ -43503,6 +43540,1107 @@
       "timeout_ms": 30000,
       "idempotent": true,
       "calls": []
+    }
+  ],
+  "module_ops": [
+    {
+      "name": "fo.folio.list.pendingInvoices",
+      "module": "einvoice",
+      "family": "fo",
+      "area": "folio",
+      "verb": "list",
+      "sub": "pendingInvoices",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.list.pendingInvoices",
+          "variant": "legacy",
+          "sha256": "fa16da4981414492da7d4deff802de2f0b3c38c2d49fb940f8664f939b3ff463",
+          "proc_slot": "sp",
+          "params": [
+            {
+              "name": "Limit",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "CollectFrom",
+              "type": "datetimeoffset",
+              "nullable": true
+            }
+          ]
+        },
+        {
+          "stmt": "fo.folio.list.pendingInvoices",
+          "variant": "split",
+          "sha256": "932ccbe4691c545a4c47ee52ba6ebae6a482c3ab5156dfabfd204757af898ea5",
+          "proc_slot": "sp",
+          "params": [
+            {
+              "name": "Limit",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "CollectFrom",
+              "type": "datetimeoffset",
+              "nullable": true
+            },
+            {
+              "name": "Mode",
+              "type": "tinyint",
+              "nullable": false
+            },
+            {
+              "name": "ChangedFrom",
+              "type": "datetimeoffset",
+              "nullable": true
+            },
+            {
+              "name": "After",
+              "type": "nvarchar",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.list.pendingInvoices",
+      "module": "einvoice",
+      "family": "pos",
+      "area": "check",
+      "verb": "list",
+      "sub": "pendingInvoices",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.list.pendingInvoices",
+          "variant": "legacy",
+          "sha256": "fa16da4981414492da7d4deff802de2f0b3c38c2d49fb940f8664f939b3ff463",
+          "proc_slot": "sp",
+          "params": [
+            {
+              "name": "Limit",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "CollectFrom",
+              "type": "datetimeoffset",
+              "nullable": true
+            }
+          ]
+        },
+        {
+          "stmt": "pos.check.list.pendingInvoices",
+          "variant": "split",
+          "sha256": "932ccbe4691c545a4c47ee52ba6ebae6a482c3ab5156dfabfd204757af898ea5",
+          "proc_slot": "sp",
+          "params": [
+            {
+              "name": "Limit",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "CollectFrom",
+              "type": "datetimeoffset",
+              "nullable": true
+            },
+            {
+              "name": "Mode",
+              "type": "tinyint",
+              "nullable": false
+            },
+            {
+              "name": "ChangedFrom",
+              "type": "datetimeoffset",
+              "nullable": true
+            },
+            {
+              "name": "After",
+              "type": "nvarchar",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.selectProcParams",
+      "module": "einvoice",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "selectProcParams",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.selectProcParams",
+          "sha256": "b81c13ec4cb85ba3e965c4ee2009da5ec0f62ad727faee5819d41c9ccc9e6c47",
+          "params": [
+            {
+              "name": "sp",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.outlet.get.selectProcParams",
+      "module": "einvoice",
+      "family": "pos",
+      "area": "outlet",
+      "verb": "get",
+      "sub": "selectProcParams",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.outlet.get.selectProcParams",
+          "sha256": "b81c13ec4cb85ba3e965c4ee2009da5ec0f62ad727faee5819d41c9ccc9e6c47",
+          "params": [
+            {
+              "name": "sp",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.get.invoiceSource",
+      "module": "einvoice",
+      "family": "fo",
+      "area": "folio",
+      "verb": "get",
+      "sub": "invoiceSource",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.get.invoiceSource",
+          "sha256": "ce7df63fe7b034e216a797ebd1d226674d1e6111f22b89b8ead21eef9a704b5e",
+          "proc_slot": "sp",
+          "params": [
+            {
+              "name": "ID",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.get.invoiceSource",
+      "module": "einvoice",
+      "family": "pos",
+      "area": "check",
+      "verb": "get",
+      "sub": "invoiceSource",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.get.invoiceSource",
+          "sha256": "ce7df63fe7b034e216a797ebd1d226674d1e6111f22b89b8ead21eef9a704b5e",
+          "proc_slot": "sp",
+          "params": [
+            {
+              "name": "ID",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.mark.invoiceCollected",
+      "module": "einvoice",
+      "family": "fo",
+      "area": "folio",
+      "verb": "mark",
+      "sub": "invoiceCollected",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.folio.mark.invoiceCollected",
+          "sha256": "05b1ea006368b5c5b70325156f55ad1234d73fdfd33a784bce84ede281690334",
+          "proc_slot": "sp",
+          "params": [
+            {
+              "name": "Source",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "ID",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Ok",
+              "type": "bit",
+              "nullable": false
+            },
+            {
+              "name": "Message",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.mark.invoiceCollected",
+      "module": "einvoice",
+      "family": "pos",
+      "area": "check",
+      "verb": "mark",
+      "sub": "invoiceCollected",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "pos.check.mark.invoiceCollected",
+          "sha256": "05b1ea006368b5c5b70325156f55ad1234d73fdfd33a784bce84ede281690334",
+          "proc_slot": "sp",
+          "params": [
+            {
+              "name": "Source",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "ID",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Ok",
+              "type": "bit",
+              "nullable": false
+            },
+            {
+              "name": "Message",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.apply.invoiceWriteback",
+      "module": "einvoice",
+      "family": "fo",
+      "area": "folio",
+      "verb": "apply",
+      "sub": "invoiceWriteback",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.folio.apply.invoiceWriteback",
+          "sha256": "42ccef701eacea7d502f0ca54d261b38c3bb7bdf335234547820433260e2ea92",
+          "proc_slot": "",
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p2",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p3",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p4",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p5",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p6",
+              "type": "datetimeoffset",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.apply.invoiceWriteback",
+      "module": "einvoice",
+      "family": "pos",
+      "area": "check",
+      "verb": "apply",
+      "sub": "invoiceWriteback",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "pos.check.apply.invoiceWriteback",
+          "sha256": "42ccef701eacea7d502f0ca54d261b38c3bb7bdf335234547820433260e2ea92",
+          "proc_slot": "",
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p2",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p3",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p4",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p5",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p6",
+              "type": "datetimeoffset",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.transaction.list.invoiceTypes",
+      "module": "einvoice",
+      "family": "fo",
+      "area": "transaction",
+      "verb": "list",
+      "sub": "invoiceTypes",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.transaction.list.invoiceTypes",
+          "sha256": "e77209a473881df120af6a3a624927dc083d63ef000c95d4148711cabcf8c87a",
+          "proc_slot": "sp",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.invoiceSchema",
+      "module": "einvoice",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "invoiceSchema",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.invoiceSchema",
+          "sha256": "e77209a473881df120af6a3a624927dc083d63ef000c95d4148711cabcf8c87a",
+          "proc_slot": "sp",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "pos.menu.list.checkItemNames",
+      "module": "einvoice",
+      "family": "pos",
+      "area": "menu",
+      "verb": "list",
+      "sub": "checkItemNames",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.menu.list.checkItemNames",
+          "sha256": "8119daad73b83d85116a8f818d148cf055b9db870493718c83383c24cc19e3fb",
+          "executesql": true,
+          "params": [
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.list.invoiceWindow",
+      "module": "einvoice",
+      "family": "fo",
+      "area": "folio",
+      "verb": "list",
+      "sub": "invoiceWindow",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.list.invoiceWindow",
+          "sha256": "5ca4a976d1ecb1ae0e57964307915823f603c4a6328fea9336a1eb9b5ac0c828",
+          "params": [
+            {
+              "name": "From",
+              "type": "datetime2",
+              "nullable": false
+            },
+            {
+              "name": "To",
+              "type": "datetime2",
+              "nullable": false
+            },
+            {
+              "name": "Limit",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.list.invoiceWindow",
+      "module": "einvoice",
+      "family": "pos",
+      "area": "check",
+      "verb": "list",
+      "sub": "invoiceWindow",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.list.invoiceWindow",
+          "sha256": "237278605ab6d46863092928b0ba6a6a32aa1a20a760254d27862a6d89616e9e",
+          "params": [
+            {
+              "name": "From",
+              "type": "datetime2",
+              "nullable": false
+            },
+            {
+              "name": "To",
+              "type": "datetime2",
+              "nullable": false
+            },
+            {
+              "name": "Limit",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.get.writebackRights",
+      "module": "einvoice",
+      "family": "fo",
+      "area": "folio",
+      "verb": "get",
+      "sub": "writebackRights",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.get.writebackRights",
+          "sha256": "592e6c101465f0255f8cd2185df54903163aa1d48fee261b76dce4aa7c087fb2",
+          "params": [
+            {
+              "name": "Sp",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.get.writebackRights",
+      "module": "einvoice",
+      "family": "pos",
+      "area": "check",
+      "verb": "get",
+      "sub": "writebackRights",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.get.writebackRights",
+          "sha256": "592e6c101465f0255f8cd2185df54903163aa1d48fee261b76dce4aa7c087fb2",
+          "params": [
+            {
+              "name": "Sp",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.get.writebackMarks",
+      "module": "einvoice",
+      "family": "fo",
+      "area": "folio",
+      "verb": "get",
+      "sub": "writebackMarks",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.get.writebackMarks",
+          "sha256": "8bcd6bf57e4e6e3996d5036656f315230542a67c7a0926241e14d76ef780779a",
+          "params": [
+            {
+              "name": "Source",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.get.writebackMarks",
+      "module": "einvoice",
+      "family": "pos",
+      "area": "check",
+      "verb": "get",
+      "sub": "writebackMarks",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.get.writebackMarks",
+          "sha256": "8bcd6bf57e4e6e3996d5036656f315230542a67c7a0926241e14d76ef780779a",
+          "params": [
+            {
+              "name": "Source",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.get.invoiceMark",
+      "module": "einvoice",
+      "family": "fo",
+      "area": "folio",
+      "verb": "get",
+      "sub": "invoiceMark",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.get.invoiceMark",
+          "sha256": "961ec93df1530eae16f91a95503b5d373b8f5ca43e16efffca638d7e23083b49",
+          "params": [
+            {
+              "name": "Source",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "ID",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.get.invoiceMark",
+      "module": "einvoice",
+      "family": "pos",
+      "area": "check",
+      "verb": "get",
+      "sub": "invoiceMark",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.get.invoiceMark",
+          "sha256": "961ec93df1530eae16f91a95503b5d373b8f5ca43e16efffca638d7e23083b49",
+          "params": [
+            {
+              "name": "Source",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "ID",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.procExists",
+      "module": "einvoice",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "procExists",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.procExists",
+          "sha256": "aec0c99fb00918bb0899151c4dc2c0499757a2f0b6a6c61df748bd1fbaeae853",
+          "params": [
+            {
+              "name": "Name",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.outlet.get.procExists",
+      "module": "einvoice",
+      "family": "pos",
+      "area": "outlet",
+      "verb": "get",
+      "sub": "procExists",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.outlet.get.procExists",
+          "sha256": "aec0c99fb00918bb0899151c4dc2c0499757a2f0b6a6c61df748bd1fbaeae853",
+          "params": [
+            {
+              "name": "Name",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.procDate",
+      "module": "einvoice",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "procDate",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.procDate",
+          "sha256": "308e9eb72e7ebeed7af989a2248cff95bd588a6d60b7ae88abfffb3e06542e27",
+          "params": [
+            {
+              "name": "Name",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.outlet.get.procDate",
+      "module": "einvoice",
+      "family": "pos",
+      "area": "outlet",
+      "verb": "get",
+      "sub": "procDate",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.outlet.get.procDate",
+          "sha256": "308e9eb72e7ebeed7af989a2248cff95bd588a6d60b7ae88abfffb3e06542e27",
+          "params": [
+            {
+              "name": "Name",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.procDefinition",
+      "module": "einvoice",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "procDefinition",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.procDefinition",
+          "sha256": "55ac2984bb0143de9a8cd26561cbe0dcef18079a7b2b2fdfbf5b8360962b3fe2",
+          "params": [
+            {
+              "name": "name",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.serverVersion",
+      "module": "einvoice",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "serverVersion",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.serverVersion",
+          "sha256": "498a77bc39129b71d5453016450eda2ce38a6ebb1d3bb93b1395dbeb1b3fa7d6",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "pos.outlet.get.serverVersion",
+      "module": "einvoice",
+      "family": "pos",
+      "area": "outlet",
+      "verb": "get",
+      "sub": "serverVersion",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.outlet.get.serverVersion",
+          "sha256": "498a77bc39129b71d5453016450eda2ce38a6ebb1d3bb93b1395dbeb1b3fa7d6",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.invoiceSchemaFlags",
+      "module": "einvoice",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "invoiceSchemaFlags",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.invoiceSchemaFlags",
+          "sha256": "b1f4b7ffaae1701bdc6ae2bd9ad0fa1baf7d9c67ccfdce661a6cede08d451fc7",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "pos.outlet.get.invoiceSchemaFlags",
+      "module": "einvoice",
+      "family": "pos",
+      "area": "outlet",
+      "verb": "get",
+      "sub": "invoiceSchemaFlags",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.outlet.get.invoiceSchemaFlags",
+          "sha256": "b1f4b7ffaae1701bdc6ae2bd9ad0fa1baf7d9c67ccfdce661a6cede08d451fc7",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.apply.collectorInstall",
+      "module": "einvoice",
+      "family": "fo",
+      "area": "folio",
+      "verb": "apply",
+      "sub": "collectorInstall",
+      "contract_ver": 1,
+      "kind": "provision",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "provision": {
+            "marker_property": "dl.einvoice.collector.fo",
+            "scripts": [
+              {
+                "id": "00_marker_table.sql",
+                "sha256": "898c089bc7f45a5bd89e8273f6706bbcc7b40ce1ca897eb61a992b87088ba168"
+              },
+              {
+                "id": "01_source_hash.sql",
+                "sha256": "f5d5a265f73a2f0db2d313e899fe2b6fa681ea0d2388a45e089595b408bce6d4"
+              },
+              {
+                "id": "sp_FetchFO.sql",
+                "sha256": "2fc431ecd870d67a471d9fb40d1ee380c6bb2b75ab9860e76b4bb927bf6c0771"
+              },
+              {
+                "id": "sp_FetchPOS.sql",
+                "sha256": "7cd2d9b8cfee4b772c311cfe539eca8a752cfe2b406d0d4d5724e7a2fa388bd2"
+              },
+              {
+                "id": "sp_ListTrnTypes.sql",
+                "sha256": "475a711fe6a69005bb4d35f9b37a5d9a56c301bf07149571419bf41f2f04980d"
+              },
+              {
+                "id": "sp_MarkCollected.sql",
+                "sha256": "52457041dffcbe1ffd4826fbf277b17070d261faabb9716bf6f1ea8c479fd8e0"
+              },
+              {
+                "id": "sp_ProbeFOSchema.sql",
+                "sha256": "1d972a203bfd8d49ecdd30cb73ea7d1c1291846e72758deafd9b9cda73bf083b"
+              },
+              {
+                "id": "sp_SelectPendingFO.sql",
+                "sha256": "4b21d1bfcddf1ea14436bfaf1c590eb407276af82bcb27cea4d41cf58b46b9d8"
+              },
+              {
+                "id": "sp_SelectPendingPOS.sql",
+                "sha256": "f60deecd3529cef571a674da09e08493c45dd16d025e27626a475c713b82fd00"
+              },
+              {
+                "id": "writeback.sql",
+                "sha256": "b94740dc645af2863bd46fbe17494f79052463ca750d3966832787528073ff32"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "pos.check.apply.collectorInstall",
+      "module": "einvoice",
+      "family": "pos",
+      "area": "check",
+      "verb": "apply",
+      "sub": "collectorInstall",
+      "contract_ver": 1,
+      "kind": "provision",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "provision": {
+            "marker_property": "dl.einvoice.collector.pos",
+            "scripts": [
+              {
+                "id": "00_marker_table.sql",
+                "sha256": "898c089bc7f45a5bd89e8273f6706bbcc7b40ce1ca897eb61a992b87088ba168"
+              },
+              {
+                "id": "01_source_hash.sql",
+                "sha256": "f5d5a265f73a2f0db2d313e899fe2b6fa681ea0d2388a45e089595b408bce6d4"
+              },
+              {
+                "id": "sp_FetchFO.sql",
+                "sha256": "2fc431ecd870d67a471d9fb40d1ee380c6bb2b75ab9860e76b4bb927bf6c0771"
+              },
+              {
+                "id": "sp_FetchPOS.sql",
+                "sha256": "7cd2d9b8cfee4b772c311cfe539eca8a752cfe2b406d0d4d5724e7a2fa388bd2"
+              },
+              {
+                "id": "sp_ListTrnTypes.sql",
+                "sha256": "475a711fe6a69005bb4d35f9b37a5d9a56c301bf07149571419bf41f2f04980d"
+              },
+              {
+                "id": "sp_MarkCollected.sql",
+                "sha256": "52457041dffcbe1ffd4826fbf277b17070d261faabb9716bf6f1ea8c479fd8e0"
+              },
+              {
+                "id": "sp_ProbeFOSchema.sql",
+                "sha256": "1d972a203bfd8d49ecdd30cb73ea7d1c1291846e72758deafd9b9cda73bf083b"
+              },
+              {
+                "id": "sp_SelectPendingFO.sql",
+                "sha256": "4b21d1bfcddf1ea14436bfaf1c590eb407276af82bcb27cea4d41cf58b46b9d8"
+              },
+              {
+                "id": "sp_SelectPendingPOS.sql",
+                "sha256": "f60deecd3529cef571a674da09e08493c45dd16d025e27626a475c713b82fd00"
+              },
+              {
+                "id": "writeback.sql",
+                "sha256": "b94740dc645af2863bd46fbe17494f79052463ca750d3966832787528073ff32"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "meta": {

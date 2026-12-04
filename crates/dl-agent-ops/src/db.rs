@@ -122,9 +122,14 @@ struct State {
     closed: bool,
 }
 
+/// How a pool opens a session: the module's own ladder or login logic (RT-2055 R2).
+/// Receives the pool's config with the connect timeout of the caller already applied.
+pub type Connector = Arc<dyn Fn(&Config) -> Result<Client, dl_tds::Error> + Send + Sync>;
+
 /// A `databases.json` pool.
 struct Own {
     cfg: Config,
+    connector: Option<Connector>,
     max_open: usize,
     st: Mutex<State>,
     cv: Condvar,
@@ -297,7 +302,11 @@ impl Own {
                         .max(Duration::from_millis(1)),
                 );
             }
-            return match Client::connect(&cfg) {
+            let opened = match &self.connector {
+                Some(open) => open(&cfg),
+                None => Client::connect(&cfg),
+            };
+            return match opened {
                 Ok(c) => Ok(Conn {
                     slot: Slot::Own(self, Some(c)),
                 }),
@@ -330,6 +339,22 @@ impl Pool {
             name: name.to_owned(),
             backend: Backend::Own(Box::new(Own {
                 cfg,
+                connector: None,
+                max_open: max_open.max(1),
+                st: Mutex::new(State::default()),
+                cv: Condvar::new(),
+            })),
+        }
+    }
+
+    /// As [`Pool::new`], but sessions are opened by `connector`: a module keeps its own
+    /// transport ladder (RT-2055 R2) and the executor only borrows the sessions.
+    pub fn with_connector(name: &str, cfg: Config, max_open: usize, connector: Connector) -> Pool {
+        Pool {
+            name: name.to_owned(),
+            backend: Backend::Own(Box::new(Own {
+                cfg,
+                connector: Some(connector),
                 max_open: max_open.max(1),
                 st: Mutex::new(State::default()),
                 cv: Condvar::new(),

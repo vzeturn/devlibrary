@@ -192,3 +192,46 @@ fn the_pin_file_is_sorted_and_newline_terminated() {
     assert_eq!(keys, ["a", "b"]);
     assert!(f.ends_with('\n'));
 }
+
+#[test]
+fn a_procedure_slot_is_filled_with_a_validated_unbracketed_name() {
+    let st = Stmt::new("p", "SMILE_FO", "EXEC {sp} @ID = @ID")
+        .dynamic_proc("sp")
+        .param(StmtParam::new("ID", StmtParamType::NVarChar));
+    st.validate().unwrap();
+    let names = |n: &str| BTreeMap::from([("sp".to_owned(), n.to_owned())]);
+    assert_eq!(
+        st.render(&names("sp_FetchFO")).unwrap(),
+        "EXEC sp_FetchFO @ID = @ID"
+    );
+    assert_eq!(
+        st.render(&names("dbo.Site_Fetch")).unwrap(),
+        "EXEC dbo.Site_Fetch @ID = @ID"
+    );
+    for bad in [
+        "",
+        "dbo.",
+        "a.b.c",
+        "sp; DROP TABLE x",
+        "sp FetchFO",
+        "[sp]",
+    ] {
+        assert!(st.render(&names(bad)).is_err(), "{bad:?}");
+    }
+    assert!(st.render(&BTreeMap::new()).is_err(), "a slot needs a name");
+    // The positional slot is the token `{}`.
+    let pos = Stmt::new("q", "SMILE_POS", "EXEC {} @a = @p1")
+        .dynamic_proc("")
+        .param(StmtParam::new("p1", StmtParamType::NVarChar));
+    pos.validate().unwrap();
+    let n = BTreeMap::from([(String::new(), "sp_Apply".to_owned())]);
+    assert_eq!(pos.render(&n).unwrap(), "EXEC sp_Apply @a = @p1");
+    // A declared slot must be in the text, and an undeclared one is a placeholder error.
+    assert!(
+        Stmt::new("r", "SMILE_FO", "EXEC x")
+            .dynamic_proc("sp")
+            .validate()
+            .is_err()
+    );
+    assert!(Stmt::new("s", "SMILE_FO", "EXEC {sp}").validate().is_err());
+}

@@ -10,11 +10,13 @@ use std::time::Duration;
 
 use dl_agent::sql::SqlPool;
 use dl_json::Value;
-use dl_tds::{Client, Param, Row};
+use dl_tds::{Client, Row};
 use dl_time::{DateTime, OffsetDateTime};
 
 use crate::fo::{FoDetailRow, FoHeaderRow, FoLineRow, FoRows};
-use crate::install::{INSTALL_TIMEOUT, install_writeback_into, is_default_writeback_sp};
+use crate::install::{
+    INSTALL_TIMEOUT, WRITEBACK_SCRIPT, install_writeback_into, is_default_writeback_sp,
+};
 use crate::log::V;
 use crate::pending::{
     MODE_LEGACY, MODE_NEW, MODE_SWEEP, PendingCall, PendingPlanner, PendingQuerier, PendingRow,
@@ -24,10 +26,17 @@ use crate::pos_names;
 use crate::profile::PosItemName;
 
 mod conn;
+mod export;
 mod probe;
+mod run;
+mod stmts;
 use conn::Conn;
 pub use conn::StepDown;
+pub use export::{registry_op_names, registry_ops_json};
 pub use probe::{BillMark, WindowBill, WritebackProbe};
+use run::{Arg, Call};
+pub use run::{SqlMode, WireCall, WireLog, registry_text as __registry_text};
+use stmts::Q;
 
 /// SQL Server's "Could not find stored procedure".
 const MISSING_PROCEDURE: i32 = 2812;
@@ -118,6 +127,10 @@ pub struct Sql {
     sp: SpNames,
     pos_item_name: PosItemName,
     pending: PendingPlanner,
+    /// The executor path (`sql_mode: registry`); `None` is legacy.
+    registry: Option<run::RegistryPath>,
+    /// Test hook: the statements sent, in order.
+    wire: Option<WireLog>,
 }
 
 /// `select_pending`'s result.
@@ -154,14 +167,22 @@ impl SelectQuerier<'_> {
             "agent: select procedure predates the pending split; upgrading it",
             &attrs,
         );
-        let installed = self
-            .sql
-            .conn(source)
-            .with(INSTALL_TIMEOUT, |c| {
-                Ok(crate::install::install_script_into(c, script))
-            })
-            .map_err(|e| err(&format!("agent: upgrade select sp ({source})"), e))
-            .and_then(|r| r);
+        let installed = if self.sql.registry.is_some() {
+            let body = crate::install::SCRIPTS
+                .iter()
+                .find(|(n, _)| *n == script)
+                .map(|(n, b)| (*n, *b))
+                .ok_or_else(|| format!("agent: no embedded script {script}"))?;
+            self.sql.provision(source, &[body], true, INSTALL_TIMEOUT)
+        } else {
+            self.sql
+                .conn(source)
+                .with(INSTALL_TIMEOUT, |c| {
+                    Ok(crate::install::install_script_into(c, script))
+                })
+                .map_err(|e| err(&format!("agent: upgrade select sp ({source})"), e))
+                .and_then(|r| r)
+        };
         if let Err(e) = installed {
             crate::log::error(
                 "agent: select procedure upgrade failed; keeping the single old call until the next start",
@@ -183,13 +204,10 @@ impl PendingQuerier for SelectQuerier<'_> {
         let sp = self.sql.select_sp(source);
         let rs = self
             .sql
-            .conn(source)
-            .with(self.timeout, |c| {
-                c.query(
-                    "SELECT COUNT(*) FROM sys.parameters WHERE object_id = OBJECT_ID(@sp) AND name = '@Mode'",
-                    &[Param::new("sp", sp)],
-                )
-            })
+            .run(
+                &Call::new(Q::SplitProbe, source).arg("sp", Arg::Str(sp)),
+                self.timeout,
+            )
             .map_err(|e| err(&format!("agent: probe select sp ({source})"), e))?;
         let n: i32 = rs
             .rows()
@@ -206,30 +224,30 @@ impl PendingQuerier for SelectQuerier<'_> {
 
     fn query(&self, source: &str, call: &PendingCall) -> Result<Vec<PendingRow>, String> {
         let sp = self.sql.select_sp(source);
-        let mut q = format!("EXEC {sp} @Limit = @Limit, @CollectFrom = @CollectFrom");
-        let mut params = vec![
-            Param::new("Limit", call.limit),
-            Param::new("CollectFrom", call.collect_from),
-        ];
+        let mut q = Call::new(Q::Pending, source)
+            .sp(sp)
+            .variant(if call.mode == MODE_LEGACY {
+                "legacy"
+            } else {
+                "split"
+            })
+            .arg("Limit", Arg::I64(call.limit))
+            .arg("CollectFrom", Arg::OptTime(call.collect_from));
         if call.mode != MODE_LEGACY {
-            q.push_str(", @Mode = @Mode, @ChangedFrom = @ChangedFrom, @After = @After");
-            params.push(Param::new("Mode", call.mode));
-            params.push(Param::new("ChangedFrom", call.changed_from));
-            params.push(Param::new("After", call.after.as_deref()));
+            q = q
+                .arg("Mode", Arg::U8(call.mode))
+                .arg("ChangedFrom", Arg::OptTime(call.changed_from))
+                .arg("After", Arg::OptStr(call.after.as_deref()));
         }
-        let rs = self
-            .sql
-            .conn(source)
-            .with(self.timeout, |c| c.query(&q, &params))
-            .map_err(|e| {
-                err(
-                    &format!(
-                        "agent: select pending collect ({source}, mode {})",
-                        call.mode
-                    ),
-                    e,
-                )
-            })?;
+        let rs = self.sql.run(&q, self.timeout).map_err(|e| {
+            err(
+                &format!(
+                    "agent: select pending collect ({source}, mode {})",
+                    call.mode
+                ),
+                e,
+            )
+        })?;
         rs.rows()
             .iter()
             .map(|r| {
@@ -270,6 +288,8 @@ impl Sql {
             sp,
             pos_item_name: PosItemName::default(),
             pending: PendingPlanner::default(),
+            registry: None,
+            wire: None,
         }
     }
 
@@ -282,6 +302,8 @@ impl Sql {
             sp,
             pos_item_name: PosItemName::default(),
             pending: PendingPlanner::default(),
+            registry: None,
+            wire: None,
         }
     }
 
@@ -301,6 +323,7 @@ impl Sql {
         let mut m = dl_json::Map::new();
         m.insert("FO", self.fo.describe());
         m.insert("POS", self.conn("POS").describe());
+        m.insert("sql_mode", self.mode().as_str());
         Value::Object(m)
     }
 
@@ -329,10 +352,10 @@ impl Sql {
             return Ok(Default::default());
         };
         let rs = self
-            .conn("POS")
-            .with(timeout, |c| {
-                c.query(pos_names::ITEM_NAMES_QUERY, &[Param::new("CheckNo", n)])
-            })
+            .run(
+                &Call::new(Q::ItemNames, "POS").arg("CheckNo", Arg::I64(n)),
+                timeout,
+            )
             .map_err(|e| {
                 err(
                     &format!("agent: look up POS item names (check {check_no})"),
@@ -361,6 +384,9 @@ impl Sql {
 
     /// Pings FO, and POS when it has its own database.
     pub fn ping(&self, timeout: Duration) -> Result<(), String> {
+        if self.registry.is_some() {
+            return self.ping_all(timeout);
+        }
         self.fo
             .with(timeout, Client::ping)
             .map_err(|e| err("agent: ping FO source", e))?;
@@ -471,10 +497,11 @@ impl Sql {
             source: "POS".into(),
             id: id.to_owned(),
         };
-        let q = format!("EXEC {sp} @ID = @ID");
         let rs = self
-            .conn("POS")
-            .with(timeout, |c| c.query(&q, &[Param::new("ID", id)]))
+            .run(
+                &Call::new(Q::Fetch, "POS").sp(sp).arg("ID", Arg::Str(id)),
+                timeout,
+            )
             .map_err(|e| err(&format!("agent: fetch pos raw ({})", key.source_ref()), e))?;
         let sets = rs.sets();
         let mut raw = PosRawCheck {
@@ -552,10 +579,11 @@ impl Sql {
         let sp = &self.sp.fetch_fo;
         validate_sp_name(sp)?;
         let src = format!("FO:{id}");
-        let q = format!("EXEC {sp} @ID = @ID");
         let rs = self
-            .conn("FO")
-            .with(timeout, |c| c.query(&q, &[Param::new("ID", id)]))
+            .run(
+                &Call::new(Q::Fetch, "FO").sp(sp).arg("ID", Arg::Str(id)),
+                timeout,
+            )
             .map_err(|e| err(&format!("agent: fetch collected ({src})"), e))?;
         let sets = rs.sets();
         let mut rows = FoRows::default();
@@ -678,21 +706,16 @@ impl Sql {
     ) -> Result<(), String> {
         let sp = &self.sp.mark_collected;
         validate_sp_name(sp)?;
-        let q = format!("EXEC {sp} @Source = @Source, @ID = @ID, @Ok = @Ok, @Message = @Message");
-        self.conn(&key.source)
-            .with(timeout, |c| {
-                c.execute(
-                    &q,
-                    &[
-                        Param::new("Source", key.source.as_str()),
-                        Param::new("ID", key.id.as_str()),
-                        Param::new("Ok", ok),
-                        Param::new("Message", msg),
-                    ],
-                )
-            })
-            .map(|_| ())
-            .map_err(|e| err(&format!("agent: mark collected ({})", key.source_ref()), e))
+        self.run_write(
+            &Call::new(Q::Mark, &key.source)
+                .sp(sp)
+                .arg("Source", Arg::Str(key.source.as_str()))
+                .arg("ID", Arg::Str(key.id.as_str()))
+                .arg("Ok", Arg::Bool(ok))
+                .arg("Message", Arg::Str(msg)),
+            timeout,
+        )
+        .map_err(|e| err(&format!("agent: mark collected ({})", key.source_ref()), e))
     }
 
     /// `ApplyWriteback`. A site enrolled before the procedure was embedded lacks it: on
@@ -722,28 +745,23 @@ impl Sql {
     }
 
     fn exec_writeback(&self, a: &WritebackApply, timeout: Duration) -> Result<(), dl_tds::Error> {
-        let q = format!(
-            "EXEC {} @BillID = @p1, @BillType = @p2, @InvoiceNumber = @p3, @KyHieu = @p4, @MaCQT = @p5, @IssuedAt = @p6",
-            self.sp.writeback
-        );
-        self.conn(&a.bill_type)
-            .with(timeout, |c| {
-                c.execute(
-                    &q,
-                    &[
-                        Param::new("p1", a.bill_id.as_str()),
-                        Param::new("p2", a.bill_type.as_str()),
-                        Param::new("p3", a.invoice_number.as_str()),
-                        Param::new("p4", a.ky_hieu.as_str()),
-                        Param::new("p5", a.ma_cqt.as_str()),
-                        Param::new("p6", a.issued_at),
-                    ],
-                )
-            })
-            .map(|_| ())
+        self.run_write(
+            &Call::new(Q::Writeback, &a.bill_type)
+                .sp(&self.sp.writeback)
+                .arg("p1", Arg::Str(a.bill_id.as_str()))
+                .arg("p2", Arg::Str(a.bill_type.as_str()))
+                .arg("p3", Arg::Str(a.invoice_number.as_str()))
+                .arg("p4", Arg::Str(a.ky_hieu.as_str()))
+                .arg("p5", Arg::Str(a.ma_cqt.as_str()))
+                .arg("p6", Arg::OptTime(a.issued_at)),
+            timeout,
+        )
     }
 
     fn install_writeback(&self, source: &str) -> Result<(), String> {
+        if self.registry.is_some() {
+            return self.provision(source, &[WRITEBACK_SCRIPT], true, INSTALL_TIMEOUT);
+        }
         let mut installed = Ok(());
         self.conn(source)
             .with(INSTALL_TIMEOUT, |c| {
@@ -784,10 +802,8 @@ impl Sql {
             return Ok(Vec::new());
         }
         validate_sp_name(sp)?;
-        let q = format!("EXEC {sp}");
         let rs = self
-            .fo
-            .with(timeout, |c| c.query(&q, &[]))
+            .run(&Call::new(Q::TrnTypes, "FO").sp(sp), timeout)
             .map_err(|e| err("agent: list trn-types", e))?;
         rs.rows()
             .iter()
@@ -811,13 +827,10 @@ impl Sql {
         let mut missing = Vec::new();
         for name in names.iter().filter(|n| !n.is_empty()) {
             let rs = self
-                .conn(source)
-                .with(timeout, |c| {
-                    c.query(
-                        "SELECT CAST(CASE WHEN OBJECT_ID(@Name, 'P') IS NULL THEN 0 ELSE 1 END AS bit)",
-                        &[Param::new("Name", *name)],
-                    )
-                })
+                .run(
+                    &Call::new(Q::ProcExists, source).arg("Name", Arg::Str(name)),
+                    timeout,
+                )
                 .map_err(|e| err(&format!("agent: look up {name} ({source})"), e))?;
             let present = rs.rows().first().map(|r| r.get::<bool>(0)).transpose();
             match present.map_err(|e| err("agent: scan procedure lookup", e))? {
@@ -838,10 +851,8 @@ impl Sql {
             });
         }
         validate_sp_name(sp)?;
-        let q = format!("EXEC {sp}");
         let rs = self
-            .fo
-            .with(timeout, |c| c.query(&q, &[]))
+            .run(&Call::new(Q::SchemaProbe, "FO").sp(sp), timeout)
             .map_err(|e| err("agent: probe fo schema", e))?;
         let Some(r) = rs.rows().first() else {
             return Err("agent: probe fo schema: sql: no rows in result set".into());
@@ -870,13 +881,10 @@ impl Sql {
         validate_sp_name(&self.sp.fetch_pos)?;
         let read = |name: &str| -> Result<String, String> {
             let rs = self
-                .fo
-                .with(timeout, |c| {
-                    c.query(
-                        "SELECT m.definition FROM sys.sql_modules m WHERE m.object_id = OBJECT_ID(@name)",
-                        &[Param::new("name", name)],
-                    )
-                })
+                .run(
+                    &Call::new(Q::ProcDef, "FO").arg("name", Arg::Str(name)),
+                    timeout,
+                )
                 .map_err(|e| format!("agent: drift check: read {name} definition: {e}"))?;
             match rs.rows().first().map(|r| r.get::<Option<String>>(0)) {
                 Some(Ok(Some(def))) => Ok(def),

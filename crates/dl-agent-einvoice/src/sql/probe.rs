@@ -6,10 +6,10 @@
 
 use std::time::Duration;
 
-use dl_tds::{Param, Row};
+use dl_tds::Row;
 use dl_time::DateTime;
 
-use super::{Sql, err};
+use super::{Arg, Call, Q, Sql, err};
 
 /// One bill of a dry-run window, as the shipped select procedures filter it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -123,7 +123,7 @@ impl WritebackProbe {
     }
 }
 
-const WINDOW_FO: &str = "SET NOCOUNT ON;
+pub(crate) const WINDOW_FO: &str = "SET NOCOUNT ON;
 DECLARE @F datetime, @T datetime;
 SET @F = @From; SET @T = @To;
 SELECT k.ID, k.Total, Hash = dbo.MMEI_SourceHash('FO', k.ID), c.Ok, c.SourceHash, c.InvoiceNumber
@@ -137,7 +137,7 @@ FROM (SELECT TOP (@Limit) ID = CAST(b.BillID AS varchar(64)), Total = COUNT(*) O
 LEFT JOIN dbo.MMEI_Collected c ON c.Source = 'FO' AND c.ID = k.ID
 ORDER BY k.Ord DESC;";
 
-const WINDOW_POS: &str = "SET NOCOUNT ON;
+pub(crate) const WINDOW_POS: &str = "SET NOCOUNT ON;
 DECLARE @F datetime, @T datetime;
 SET @F = @From; SET @T = @To;
 SELECT k.ID, k.Total, Hash = dbo.MMEI_SourceHash('POS', k.ID), c.Ok, c.SourceHash, c.InvoiceNumber
@@ -153,7 +153,7 @@ FROM (SELECT TOP (@Limit) ID = CAST(i.CheckNo AS varchar(64)), Total = COUNT(*) 
 LEFT JOIN dbo.MMEI_Collected c ON c.Source = 'POS' AND c.ID = k.ID
 ORDER BY k.Ord DESC;";
 
-const WRITEBACK_RIGHTS: &str = "SELECT
+pub(crate) const WRITEBACK_RIGHTS: &str = "SELECT
   Db = DB_NAME(), LoginName = SUSER_SNAME(), UserName = USER_NAME(),
   ProcExists = CAST(CASE WHEN OBJECT_ID(@Sp, 'P') IS NULL THEN 0 ELSE 1 END AS bit),
   TableExists = CAST(CASE WHEN OBJECT_ID('dbo.MMEI_Collected', 'U') IS NULL THEN 0 ELSE 1 END AS bit),
@@ -168,14 +168,22 @@ const WRITEBACK_RIGHTS: &str = "SELECT
   ReadWrite = CAST(CASE WHEN CAST(DATABASEPROPERTYEX(DB_NAME(), 'Updateability') AS varchar(20)) = 'READ_WRITE'
                         THEN 1 ELSE 0 END AS bit);";
 
-const WRITEBACK_MARKS: &str = "SELECT
+pub(crate) const WRITEBACK_MARKS: &str = "SELECT
   Marked = (SELECT COUNT(*) FROM dbo.MMEI_Collected WHERE Source = @Source),
   Invoiced = (SELECT COUNT(*) FROM dbo.MMEI_Collected WHERE Source = @Source AND InvoiceNumber IS NOT NULL);";
 
-const BILL_MARK: &str =
+pub(crate) const BILL_MARK: &str =
     "SELECT Ok, InvoiceNumber, KyHieu FROM dbo.MMEI_Collected WHERE Source = @Source AND ID = @ID;";
 
-const PROC_DATE: &str = "SELECT o.modify_date FROM sys.objects o WHERE o.object_id = OBJECT_ID(@Name) AND o.type IN ('P', 'FN')";
+pub(crate) const PROC_DATE: &str = "SELECT o.modify_date FROM sys.objects o WHERE o.object_id = OBJECT_ID(@Name) AND o.type IN ('P', 'FN')";
+
+/// The dry-run window statement of a database.
+pub(super) fn window_text(fam: super::stmts::Fam) -> &'static str {
+    match fam {
+        super::stmts::Fam::Pos => WINDOW_POS,
+        super::stmts::Fam::Fo => WINDOW_FO,
+    }
+}
 
 impl Sql {
     /// The bills of `[from, to)` that the shipped select procedure of `source` would
@@ -192,24 +200,15 @@ impl Sql {
         limit: i64,
         timeout: Duration,
     ) -> Result<Vec<WindowBill>, String> {
-        let q = if source == "POS" {
-            WINDOW_POS
-        } else {
-            WINDOW_FO
-        };
         let ctx = format!("agent: dry-run window ({source})");
         let rs = self
-            .conn(source)
-            .with(timeout, |c| {
-                c.query(
-                    q,
-                    &[
-                        Param::new("From", from),
-                        Param::new("To", to),
-                        Param::new("Limit", limit),
-                    ],
-                )
-            })
+            .run(
+                &Call::new(Q::Window, source)
+                    .arg("From", Arg::Naive(from))
+                    .arg("To", Arg::Naive(to))
+                    .arg("Limit", Arg::I64(limit)),
+                timeout,
+            )
             .map_err(|e| err(&ctx, e))?;
         rs.rows()
             .iter()
@@ -231,34 +230,35 @@ impl Sql {
         let sp = self.sp.writeback.clone();
         super::validate_sp_name(&sp)?;
         let ctx = format!("agent: write-back probe ({source})");
-        let conn = self.conn(source);
-        let rs = conn
-            .with(timeout, |c| {
-                c.query(WRITEBACK_RIGHTS, &[Param::new("Sp", sp.as_str())])
-            })
+        let rs = self
+            .run(
+                &Call::new(Q::Rights, source).arg("Sp", Arg::Str(sp.as_str())),
+                timeout,
+            )
             .map_err(|e| err(&ctx, e))?;
         let row = rs.rows().first().ok_or_else(|| format!("{ctx}: no row"))?;
         let mut p = rights(row, sp).map_err(|e| err(&ctx, e))?;
         if !p.table_exists {
             return Ok(p);
         }
-        let rs = conn
-            .with(timeout, |c| {
-                c.query(WRITEBACK_MARKS, &[Param::new("Source", source)])
-            })
+        let rs = self
+            .run(
+                &Call::new(Q::Marks, source).arg("Source", Arg::Str(source)),
+                timeout,
+            )
             .map_err(|e| err(&ctx, e))?;
         if let Some(r) = rs.rows().first() {
             p.marked = Some(r.get::<i64>(0).map_err(|e| err(&ctx, e))?);
             p.invoiced = Some(r.get::<i64>(1).map_err(|e| err(&ctx, e))?);
         }
         if let Some(id) = bill {
-            let rs = conn
-                .with(timeout, |c| {
-                    c.query(
-                        BILL_MARK,
-                        &[Param::new("Source", source), Param::new("ID", id)],
-                    )
-                })
+            let rs = self
+                .run(
+                    &Call::new(Q::BillMark, source)
+                        .arg("Source", Arg::Str(source))
+                        .arg("ID", Arg::Str(id)),
+                    timeout,
+                )
                 .map_err(|e| err(&ctx, e))?;
             let mark = match rs.rows().first() {
                 None => None,
@@ -287,10 +287,10 @@ impl Sql {
         let mut out = Vec::new();
         for name in names.iter().filter(|n| !n.is_empty()) {
             let rs = self
-                .conn(source)
-                .with(timeout, |c| {
-                    c.query(PROC_DATE, &[Param::new("Name", *name)])
-                })
+                .run(
+                    &Call::new(Q::ProcDate, source).arg("Name", Arg::Str(name)),
+                    timeout,
+                )
                 .map_err(|e| err(&format!("agent: look up {name} ({source})"), e))?;
             let at = match rs.rows().first() {
                 Some(r) => Some(

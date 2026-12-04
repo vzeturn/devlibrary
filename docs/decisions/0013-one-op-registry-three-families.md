@@ -126,3 +126,7 @@ Measured counts: 553 active ops, 40 retired (16 merged, 20 duplicate receiving o
 Profiles (ops + aliases pointing at them): smile-pms 305+305, azolo-pur 219+204, azolo-bo 223+227; limit 2000, 75 percent = 1500. After phase 4: smile-pms 323 + 331, azolo-pur 219 + 240, azolo-bo 223 + 242, no profile 571 + 599.
 `bo.purSec.options` was missing from the inventory CSV (592 rows for 593 manifest ops); it is a PUR read, profile azolo-pur.
 The full old (manifest) -> new map is `crates/dl-agent-pms/assets/ops-rename-map.csv`.
+
+## Appendix B. Module ops (RT-2055 R2)
+
+Ops that a module runs through the executor (the einvoice module first) are listed in the registry under `module_ops`, with `module`, `kind` (`read`, `write` or `provision`), the sha256 of every statement text and its typed parameters, and in a profile that carries `module` (`azolo-einvoice`). Names follow Appendix A: the family is the database the statement runs on and the area is a SMILE domain of that database (`fo.folio`, `pos.check`, `fo.hotel`, `pos.outlet`, `pos.menu`, `fo.transaction`), never the module. They are not wire ops: they never enter the hello, the alias table or `registry_hash`, and no frame can name them, so the hello of every pms profile stays byte-identical. The code renders the entries (`dl_agent_einvoice::sql::registry_ops_json`), `scripts/ops-registry/merge-module-ops.mjs` writes them, and the test `registry_ops` fails when the file and the code differ. Einvoice: 30 statement ops and 2 provisioning ops.
