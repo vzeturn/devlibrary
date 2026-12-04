@@ -50,20 +50,20 @@ WHERE c.object_id IN (OBJECT_ID(N'dbo.GlobalParameter'), OBJECT_ID(N'dbo.ExtraBe
                       OBJECT_ID(N'dbo.ServiceCharge'))";
 
 /// `HotelProbeSql` (before Dapper expands `IN @Names`).
-const HOTEL_PROBE_SQL: &str = "SELECT DISTINCT TOP (2) LTRIM(RTRIM(HotelID)) AS HotelID
+pub(crate) const HOTEL_PROBE_SQL: &str = "SELECT DISTINCT TOP (2) LTRIM(RTRIM(HotelID)) AS HotelID
 FROM dbo.GlobalParameter
 WHERE ParaName IN {names} AND HotelID IS NOT NULL AND LTRIM(RTRIM(HotelID)) <> ''";
 
 /// `ParametersSql` (before Dapper expands `IN @Names`).
-const PARAMETERS_SQL: &str = "SELECT LTRIM(RTRIM(ParaName)) AS ParaName, ParaString
+pub(crate) const PARAMETERS_SQL: &str = "SELECT LTRIM(RTRIM(ParaName)) AS ParaName, ParaString
 FROM dbo.GlobalParameter
 WHERE LTRIM(RTRIM(HotelID)) = @HotelId AND ParaName IN {names}";
 
 /// `StockSql`.
-const STOCK_SQL: &str = "SELECT SUM(CAST(NumBed AS bigint)) FROM dbo.ExtraBedInv WHERE LTRIM(RTRIM(HotelID)) = @HotelId";
+pub(crate) const STOCK_SQL: &str = "SELECT SUM(CAST(NumBed AS bigint)) FROM dbo.ExtraBedInv WHERE LTRIM(RTRIM(HotelID)) = @HotelId";
 
 /// `HotelDateSql`.
-const HOTEL_DATE_SQL: &str = "SELECT TOP (1) HotelDate FROM dbo.HotelParameter
+pub(crate) const HOTEL_DATE_SQL: &str = "SELECT TOP (1) HotelDate FROM dbo.HotelParameter
 WHERE LTRIM(RTRIM(HotelID)) = @HotelId";
 
 /// `SpecialSql`.
@@ -114,12 +114,13 @@ WHERE AutoPost = 1",
 }
 
 /// `TaxRateSql`.
-const TAX_RATE_SQL: &str = "SELECT DISTINCT TOP (2) TRY_CONVERT(decimal(9, 6), TaxRate) AS Rate
+pub(crate) const TAX_RATE_SQL: &str =
+    "SELECT DISTINCT TOP (2) TRY_CONVERT(decimal(9, 6), TaxRate) AS Rate
 FROM dbo.TaxDef
 WHERE LTRIM(RTRIM(TaxCode)) = @Code";
 
 /// `ServiceRateSql`.
-const SERVICE_RATE_SQL: &str =
+pub(crate) const SERVICE_RATE_SQL: &str =
     "SELECT DISTINCT TOP (2) TRY_CONVERT(decimal(9, 6), ServiceRate) AS Rate
 FROM dbo.ServiceCharge
 WHERE LTRIM(RTRIM(ServiceChargeCode)) = @Code";

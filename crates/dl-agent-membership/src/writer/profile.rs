@@ -16,7 +16,7 @@ use crate::smile::SmileError;
 /// `ProfileMemberKey.MaxLength` (`Profile.ExternalProfileNumber` is `varchar(12)`).
 pub const MEMBER_KEY_MAX_LENGTH: usize = 12;
 
-const BY_EXTERNAL_SQL: &str = "SELECT TOP 1 ProfileNumber, COUNT(*) OVER () AS Total
+pub(crate) const BY_EXTERNAL_SQL: &str = "SELECT TOP 1 ProfileNumber, COUNT(*) OVER () AS Total
 FROM Profile WHERE ExternalProfileNumber = @Ext ORDER BY ProfileNumber";
 
 /// `ProfileMemberKey`.
@@ -192,7 +192,7 @@ impl ProfileWriter {
             if let Some(raced) = first_by_external(s, &key.key())? {
                 return Ok(raced.number);
             }
-            let rows = s.call("GetProfileNumber", &[])?.rows;
+            let rows = s.call(PROC_PROFILE_NUMBER, &[])?.rows;
             let number = rows
                 .first()
                 .ok_or(WriteError::Smile(SmileError::Decode("ProfileNumber")))?
@@ -223,7 +223,7 @@ impl ProfileWriter {
         found: &Hit,
     ) -> Result<(), WriteError> {
         s.execute(
-            "UPDATE Profile SET ExternalProfileNumber = @Code WHERE ProfileNumber = @ProfileNumber AND ExternalProfileNumber = @Legacy",
+            ADOPT_LEGACY_SQL,
             &[
                 p("@Code", varchar(Some(&key.key()))),
                 p("@Legacy", varchar(Some(&key.legacy_key()))),
@@ -265,15 +265,23 @@ impl ProfileWriter {
             return Ok(());
         }
         let c = c.param("@ProfileNumber", decimal(number));
-        s.execute(
-            &format!(
-                "UPDATE Profile SET {} WHERE ProfileNumber = @ProfileNumber",
-                c.set_clause()?
-            ),
-            c.params(),
-        )?;
+        s.execute(&fill_blank_sql(&c.set_clause()?), c.params())?;
         Ok(())
     }
+}
+
+/// SMILE's profile counter.
+pub(crate) const PROC_PROFILE_NUMBER: &str = "GetProfileNumber";
+
+/// The legacy key of a profile becomes the member code.
+pub(crate) const ADOPT_LEGACY_SQL: &str = "UPDATE Profile SET ExternalProfileNumber = @Code WHERE ProfileNumber = @ProfileNumber AND ExternalProfileNumber = @Legacy";
+
+/// The blank contact cells of a profile, with the `SET` items of its column list.
+pub(crate) fn fill_blank_sql(set: &str) -> String {
+    format!(
+        "UPDATE Profile SET {} WHERE ProfileNumber = @ProfileNumber",
+        set
+    )
 }
 
 #[cfg(test)]

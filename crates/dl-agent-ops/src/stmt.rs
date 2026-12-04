@@ -14,7 +14,13 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use dl_tds::{Param, ParamValue};
+
 use crate::ops::TARGET_DBS;
+
+mod holes;
+
+pub use holes::{Hole, VALUE_LITERALS};
 
 /// The SQL type of a statement parameter: the proc-call types of the manifest plus the two
 /// module SQL needs (E5).
@@ -134,6 +140,16 @@ impl StmtParam {
     }
 }
 
+/// How the text is sent (RT-2055 R3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum StmtKind {
+    /// A parameterized text batch.
+    #[default]
+    Text,
+    /// A stored procedure call by name (RPC): the text is the procedure name.
+    Proc,
+}
+
 /// What a statement hands back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ResultShape {
@@ -171,6 +187,15 @@ pub struct Stmt {
     pub shape: ResultShape,
     /// The text runs `sp_executesql` itself behind a probe (E5); only a pinned text may.
     pub allow_executesql: bool,
+    /// How the text is sent.
+    pub kind: StmtKind,
+    /// Typed holes (RT-2055 R3): `{name}` tokens of the template and what may stand there.
+    /// The pin is the sha256 of the template; the runtime text must be the template with
+    /// every hole filled by its kind ([`Stmt::conforms`]).
+    pub holes: Vec<(String, Hole)>,
+    /// Parameters the text composes (a column list's `@col`): any identifier the text uses
+    /// is accepted, its type is the module's. The declared parameters are still checked.
+    pub open_params: bool,
 }
 
 impl Stmt {
@@ -187,7 +212,31 @@ impl Stmt {
             params: Vec::new(),
             shape: ResultShape::Rows,
             allow_executesql: false,
+            kind: StmtKind::Text,
+            holes: Vec::new(),
+            open_params: false,
         }
+    }
+
+    /// Declares a typed hole (`{name}` in the text).
+    #[must_use]
+    pub fn hole(mut self, name: &str, kind: Hole) -> Stmt {
+        self.holes.push((name.to_owned(), kind));
+        self
+    }
+
+    /// Marks the statement as a stored procedure call: the text is the procedure name.
+    #[must_use]
+    pub fn proc_call(mut self) -> Stmt {
+        self.kind = StmtKind::Proc;
+        self
+    }
+
+    /// Accepts the parameters the text composes (see [`Stmt::open_params`]).
+    #[must_use]
+    pub fn open_params(mut self) -> Stmt {
+        self.open_params = true;
+        self
     }
 
     /// Adds a parameter.
@@ -286,6 +335,12 @@ impl Stmt {
     /// # Errors
     /// A placeholder has no name, or a name is not `^[A-Za-z0-9_]+$`.
     pub fn render(&self, names: &BTreeMap<String, String>) -> Result<String, StmtError> {
+        if !self.holes.is_empty() {
+            return Err(StmtError::new(
+                &self.id,
+                "a statement with holes has no single text; the module fills them and the executor checks the result".into(),
+            ));
+        }
         let mut text = self.text.clone();
         for ph in &self.dynamic_dbs {
             let name = names.get(ph).ok_or_else(|| {
@@ -312,6 +367,67 @@ impl Stmt {
             text = text.replace(&format!("{{{slot}}}"), name);
         }
         Ok(text)
+    }
+
+    /// Whether `text` is what this statement may send: its only text, the template with
+    /// every hole filled by its kind, or the procedure name of a call.
+    ///
+    /// # Errors
+    /// What differs.
+    pub fn conforms(&self, text: &str, names: &BTreeMap<String, String>) -> Result<(), StmtError> {
+        let bad = |m: String| Err(StmtError::new(&self.id, m));
+        if self.kind == StmtKind::Proc {
+            let want = self.render(names)?;
+            return if text == want {
+                Ok(())
+            } else {
+                bad("the procedure name is not the registered one".into())
+            };
+        }
+        if self.holes.is_empty() {
+            return if self.render(names)? == text {
+                Ok(())
+            } else {
+                bad("the text is not the registered text".into())
+            };
+        }
+        holes::match_template(&self.text, &self.holes, text).or_else(bad)
+    }
+
+    /// Checks the parameters a call sends against the declared ones: every name is declared
+    /// (a name ending in `#` declares the numbered family `K0`, `K1`, ...) or, for an
+    /// open statement, an identifier the text uses; each value has the declared type; null
+    /// only where nullable; a required parameter is present.
+    ///
+    /// # Errors
+    /// The first parameter that does not fit.
+    pub fn check_params(&self, params: &[Param]) -> Result<(), StmtError> {
+        let bad = |m: String| Err(StmtError::new(&self.id, m));
+        for p in params {
+            let name = p.name();
+            let Some(d) = self.params.iter().find(|d| declares(&d.name, name)) else {
+                if self.open_params && valid_ident(name) {
+                    continue;
+                }
+                return bad(format!("parameter {name} is not declared"));
+            };
+            if is_null_value(p.value()) && !d.nullable {
+                return bad(format!("parameter {name} may not be null"));
+            }
+            if !value_fits(d.typ, p.value()) {
+                return bad(format!(
+                    "parameter {name} is {}, the statement declares {}",
+                    p.declaration(),
+                    d.typ.name()
+                ));
+            }
+        }
+        for d in &self.params {
+            if !d.name.ends_with('#') && !d.nullable && !params.iter().any(|p| p.name() == d.name) {
+                return bad(format!("parameter {} is required", d.name));
+            }
+        }
+        Ok(())
     }
 
     /// Checks the statement; see [`StmtRegistry::add`].
@@ -354,13 +470,21 @@ impl Stmt {
         if lower.contains("sp_executesql") && !self.allow_executesql {
             return bad("text runs sp_executesql without allow_executesql".into());
         }
+        if self.kind == StmtKind::Proc && !valid_proc_name(&self.text) {
+            return bad("the text of a procedure call is a name or schema.name".into());
+        }
         let mut seen = Vec::new();
         for p in &self.params {
-            if !valid_ident(&p.name) || seen.contains(&p.name.to_ascii_lowercase()) {
+            let base = p.name.strip_suffix('#').unwrap_or(&p.name);
+            if !valid_ident(base) || seen.contains(&p.name.to_ascii_lowercase()) {
                 return bad(format!("parameter {} is not a unique identifier", p.name));
             }
             seen.push(p.name.to_ascii_lowercase());
-            if !lower.contains(&format!("@{}", p.name.to_ascii_lowercase())) {
+            if self.kind == StmtKind::Text
+                && self.holes.is_empty()
+                && !p.name.ends_with('#')
+                && !lower.contains(&format!("@{}", base.to_ascii_lowercase()))
+            {
                 return bad(format!("parameter {} is not used by the text", p.name));
             }
         }
@@ -375,6 +499,7 @@ impl Stmt {
         let mut found = placeholders(&self.text);
         found.retain(|f| !self.proc_slots.contains(f));
         let mut declared = self.dynamic_dbs.clone();
+        declared.extend(self.holes.iter().map(|(n, _)| n.clone()));
         found.sort();
         declared.sort();
         found.dedup();
@@ -385,10 +510,87 @@ impl Stmt {
             ));
         }
         if declared.iter().any(|d| !valid_ident(d)) {
-            return bad("a dynamic database placeholder is not an identifier".into());
+            return bad("a dynamic database placeholder or hole is not an identifier".into());
+        }
+        if !self.holes.is_empty() {
+            if self.kind == StmtKind::Proc || !self.dynamic_dbs.is_empty() {
+                return bad("holes go with a plain text statement".into());
+            }
+            let (pieces, order) = holes::split_template(&self.text, &self.holes);
+            // A hole may stand more than once (a column named in two places); each place is filled
+            // on its own by what the kind allows.
+            if (0..self.holes.len()).any(|k| !order.contains(&k)) {
+                return bad("every hole must stand in the text".into());
+            }
+            if pieces[1..pieces.len() - 1].iter().any(String::is_empty) {
+                return bad("two holes may not touch".into());
+            }
+            if self
+                .holes
+                .iter()
+                .any(|(_, h)| matches!(h, Hole::Choice(c) if c.is_empty()))
+            {
+                return bad("a choice hole needs at least one text".into());
+            }
         }
         Ok(())
     }
+}
+
+/// Whether a declared parameter name covers `name`: the same name, or `K#` and `K` followed
+/// by digits.
+fn declares(declared: &str, name: &str) -> bool {
+    match declared.strip_suffix('#') {
+        Some(base) => name
+            .strip_prefix(base)
+            .is_some_and(|d| !d.is_empty() && d.bytes().all(|c| c.is_ascii_digit())),
+        None => declared == name,
+    }
+}
+
+fn is_null_value(v: &ParamValue) -> bool {
+    match v {
+        ParamValue::Null => true,
+        ParamValue::Bool(x) => x.is_none(),
+        ParamValue::U8(x) => x.is_none(),
+        ParamValue::I16(x) => x.is_none(),
+        ParamValue::I32(x) => x.is_none(),
+        ParamValue::I64(x) => x.is_none(),
+        ParamValue::F32(x) => x.is_none(),
+        ParamValue::F64(x) => x.is_none(),
+        ParamValue::Decimal(x) => x.is_none(),
+        ParamValue::String(x) | ParamValue::VarChar(x) => x.is_none(),
+        ParamValue::Bytes(x) => x.is_none(),
+        ParamValue::Uuid(x) => x.is_none(),
+        ParamValue::Date(x) => x.is_none(),
+        ParamValue::Time(x) => x.is_none(),
+        ParamValue::DateTime(x) => x.is_none(),
+        ParamValue::DateTimeOffset(x) => x.is_none(),
+        _ => false,
+    }
+}
+
+/// Whether a driver value has the wire type a declared type stands for: the .NET and Rust
+/// modules bound each integer at its own width, `decimal` as decimal, `datetime` as the
+/// driver's date-time. An untyped null fits any declared type.
+fn value_fits(typ: StmtParamType, v: &ParamValue) -> bool {
+    use StmtParamType as T;
+    matches!(
+        (typ, v),
+        (_, ParamValue::Null)
+            | (T::Bit, ParamValue::Bool(_))
+            | (T::TinyInt, ParamValue::U8(_))
+            | (T::SmallInt, ParamValue::I16(_))
+            | (T::Int, ParamValue::I32(_))
+            | (T::BigInt, ParamValue::I64(_))
+            | (T::Decimal, ParamValue::Decimal(_))
+            | (T::VarChar, ParamValue::VarChar(_))
+            | (T::NVarChar | T::Xml, ParamValue::String(_))
+            | (T::Date, ParamValue::Date(_))
+            | (T::DateTime | T::DateTime2, ParamValue::DateTime(_))
+            | (T::DateTimeOffset, ParamValue::DateTimeOffset(_))
+            | (T::VarBinary, ParamValue::Bytes(_))
+    )
 }
 
 pub(crate) fn key_of(id: &str, variant: Option<&str>) -> String {

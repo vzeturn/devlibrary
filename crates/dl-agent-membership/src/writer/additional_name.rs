@@ -38,6 +38,27 @@ CROSS APPLY (SELECT TOP 1 x.IdAddition, x.FirstName, x.LastName FROM AdditionalN
 WHERE a.FolioNum = @FolioNum AND ISNULL(a.ACancelNum, 0) = 0
 ORDER BY a.IdAddition";
 
+/// The keys the guest rows of a folio inherit.
+pub(crate) const CONFIRM_KEYS_SQL: &str =
+    "SELECT ConfirmNum, OriginCode FROM Folio WHERE FolioNum = @FolioNum";
+
+/// One guest row of a folio, deleted when the party shrinks.
+pub(crate) const DELETE_ROW_SQL: &str =
+    "DELETE FROM AdditionalName WHERE IdAddition = @Id AND FolioNum = @FolioNum";
+
+/// The guest rows of a folio with the `IsChild` expression the install allows.
+pub(crate) fn rows_sql(is_child_sql: &str) -> String {
+    format!("{ROWS_SQL_HEAD}{is_child_sql}{ROWS_SQL_TAIL}")
+}
+
+/// The update of one guest row, with the `SET` items of its column list.
+pub(crate) fn update_row_sql(set: &str) -> String {
+    format!(
+        "UPDATE AdditionalName SET {} WHERE IdAddition = @IdAddition AND FolioNum = @FolioNum",
+        set
+    )
+}
+
 /// `AdditionalNameColumns`.
 fn columns<'a>(schema: &'a TableSchema, room: &Room, contact: Mode) -> ColumnList<'a> {
     let guest = room.guest.as_ref();
@@ -123,10 +144,7 @@ pub fn update(
     let targets = plan_guests(room, schema.has("IsChild"));
     let key = [p("@FolioNum", decimal(folio_num))];
     let k = s
-        .rows(
-            "SELECT ConfirmNum, OriginCode FROM Folio WHERE FolioNum = @FolioNum",
-            &key,
-        )?
+        .rows(CONFIRM_KEYS_SQL, &key)?
         .into_iter()
         .next()
         .ok_or(WriteError::Smile(SmileError::Decode("ConfirmNum")))?;
@@ -140,10 +158,7 @@ pub fn update(
         "0"
     };
     let rows = s
-        .rows(
-            &format!("{ROWS_SQL_HEAD}{is_child_sql}{ROWS_SQL_TAIL}"),
-            &key,
-        )?
+        .rows(&rows_sql(is_child_sql), &key)?
         .iter()
         .map(|r| {
             Ok(GuestRow {
@@ -207,16 +222,13 @@ pub fn update(
     }
     for id in &to_delete {
         s.execute(
-            "DELETE FROM AdditionalName WHERE IdAddition = @Id AND FolioNum = @FolioNum",
+            DELETE_ROW_SQL,
             &[p("@Id", decimal(*id)), p("@FolioNum", decimal(folio_num))],
         )?;
     }
 
     let c = columns(schema, room, Mode::KeepWhenNull).param("@FolioNum", decimal(folio_num));
-    let sql = format!(
-        "UPDATE AdditionalName SET {} WHERE IdAddition = @IdAddition AND FolioNum = @FolioNum",
-        c.set_clause()?
-    );
+    let sql = update_row_sql(&c.set_clause()?);
     let survivors = std::iter::once(rows[0].id).chain(
         rows.iter()
             .filter(|r| r.placeholder && !to_delete.contains(&r.id))

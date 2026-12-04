@@ -23,6 +23,14 @@ fn ops_of(v: &Value) -> Vec<Value> {
     v.as_array().expect("an array").clone()
 }
 
+/// The einvoice ops (other modules register theirs in the same `module_ops`).
+fn mine(reg: &Value) -> Vec<Value> {
+    ops_of(&reg["module_ops"])
+        .into_iter()
+        .filter(|o| o["module"].as_str() == Some("einvoice"))
+        .collect()
+}
+
 #[test]
 fn dump_for_the_registry_merge() {
     if let Ok(path) = std::env::var("DL_DUMP_MODULE_OPS") {
@@ -33,7 +41,7 @@ fn dump_for_the_registry_merge() {
 #[test]
 fn the_registry_lists_exactly_the_ops_the_code_registers() {
     let want = ops_of(&generated());
-    let have = ops_of(&registry()["module_ops"]);
+    let have = mine(&registry());
     assert_eq!(
         have.len(),
         want.len(),
@@ -123,7 +131,7 @@ fn every_registered_text_is_a_pinned_text() {
     );
     let mut statements = 0;
     let mut scripts = 0;
-    for op in ops_of(&registry()["module_ops"]) {
+    for op in mine(&registry()) {
         for call in op["calls"].as_array().unwrap() {
             if let Some(s) = call["stmt"].as_str() {
                 statements += 1;

@@ -4,7 +4,7 @@ use super::session::{Session, p};
 use crate::jobs::plan::WriteError;
 use crate::jobs::travel_agent::{TravelAgent, USER_DEFINE_COUNT};
 
-const FIND_SQL: &str = "SELECT TOP 1
+pub(crate) const FIND_SQL: &str = "SELECT TOP 1
        S.ClientCode                              AS Code,
        ISNULL(C.ClientName, '')                  AS ClientName,
        CAST(ISNULL(C.Deleted, 0) AS bit)         AS IsDeleted,

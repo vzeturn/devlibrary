@@ -198,9 +198,9 @@ fn registry_hash_is_the_documented_sha256_of_the_sorted_names() {
     assert_eq!(reg().hash, crate::sha256_hex(names.join("\n").as_bytes()));
 }
 
-/// RT-2055 R2: the ops a module runs through the executor are registered and profiled
-/// (`module_ops`, profile `azolo-einvoice`) but are not wire ops: no hello, alias or
-/// `registry_hash` of any pms profile moves.
+/// RT-2055 R2/R3: the ops a module runs through the executor are registered and profiled
+/// (`module_ops`, profiles `azolo-einvoice` and `azolo-membership`) but are not wire ops: no
+/// hello, alias or `registry_hash` of any pms profile moves.
 #[test]
 fn module_ops_never_reach_a_hello_or_the_registry_hash() {
     let r = reg();
@@ -210,14 +210,18 @@ fn module_ops_never_reach_a_hello_or_the_registry_hash() {
         "cac55c556354773e75d8af58b6f8e2f1893242dfafaa0080c6b210128064dd39"
     );
     assert_eq!(r.ops().len(), 587);
-    assert_eq!(r.module_ops().len(), 32);
+    assert_eq!(r.module_ops().len(), 32 + 79);
     assert_eq!(r.profile_names(), ["azolo-bo", "azolo-pur", "smile-pms"]);
     let names = r.module_profile("azolo-einvoice").unwrap();
     assert_eq!(names.len(), 32);
     assert!(names.iter().all(|n| r.module_op(n).is_some()));
     assert!(r.module_op("fo.folio.list.pendingInvoices").is_some());
+    let membership = r.module_profile("azolo-membership").unwrap();
+    assert_eq!(membership.len(), 79);
+    assert!(membership.iter().all(|n| r.module_op(n).is_some()));
+    assert!(r.module_op("fo.folio.list.lookup").is_some());
     // No module op resolves as a wire op or an alias: a frame cannot name one.
-    for n in names {
+    for n in names.iter().chain(membership.iter()) {
         assert!(r.resolve(n).is_none(), "{n}");
         assert!(r.op(n).is_none(), "{n}");
     }
@@ -225,14 +229,16 @@ fn module_ops_never_reach_a_hello_or_the_registry_hash() {
     let mut raw = dl_json::parse(EMBEDDED).unwrap();
     let obj = raw.as_object_mut().unwrap();
     assert!(obj.remove("module_ops").is_some());
-    assert!(
-        obj.get_mut("profiles")
-            .unwrap()
-            .as_object_mut()
-            .unwrap()
-            .remove("azolo-einvoice")
-            .is_some()
-    );
+    for module_profile in ["azolo-einvoice", "azolo-membership"] {
+        assert!(
+            obj.get_mut("profiles")
+                .unwrap()
+                .as_object_mut()
+                .unwrap()
+                .remove(module_profile)
+                .is_some()
+        );
+    }
     let before = Registry::parse(&dl_json::to_string(&raw), "2026-12-04").unwrap();
     assert!(before.module_ops().is_empty());
     assert_eq!(before.hash, r.hash);

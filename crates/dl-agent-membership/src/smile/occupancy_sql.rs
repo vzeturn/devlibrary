@@ -17,10 +17,10 @@ use super::{
 };
 use crate::wire::RoomTypeLine;
 
-const DECLARE_RANGE: &str =
+pub(crate) const DECLARE_RANGE: &str =
     "DECLARE @From datetime = CAST(@FromP AS datetime), @To datetime = CAST(@ToP AS datetime);\n";
 
-const PROBE_SQL: &str = "\
+pub(crate) const PROBE_SQL: &str = "\
 SELECT fo.FolioCount, ISNULL(fo.FolioHash, 0) AS FolioHash, ISNULL(fo.FolioSum, 0) AS FolioSum,
        fo.OooCount, ISNULL(fo.OooHash, 0) AS OooHash,
        ro.RoomCount, ISNULL(ro.RoomHash, 0) AS RoomHash,
@@ -84,7 +84,7 @@ CROSS JOIN (
 ) gb
 OPTION (MAXDOP 1)";
 
-const OCCUPANCY_SQL: &str = "\
+pub(crate) const OCCUPANCY_SQL: &str = "\
 SELECT TOP (@Max)
        RoomTypeBooked AS RoomTypeCode,
        ArrivalDate,
@@ -100,7 +100,7 @@ WHERE ISNULL(CancelNum, 0) = 0
   AND DepartureDate > @From
 ORDER BY ArrivalDate";
 
-const ROOM_BLOCKS_SQL: &str = "\
+pub(crate) const ROOM_BLOCKS_SQL: &str = "\
 SELECT LTRIM(RTRIM(r.RoomCode)) AS RoomCode,
        LTRIM(RTRIM(r.RoomTypeCode)) AS RoomTypeCode,
        CAST(CAST(o.FromDate AS date) AS datetime) AS FromDate,
@@ -131,7 +131,7 @@ WHERE f.FolioStatus IN (4, 5)
   AND r.RoomCode IS NOT NULL
 OPTION (MAXDOP 1)";
 
-const GROUP_BLOCKS_SQL: &str = "\
+pub(crate) const GROUP_BLOCKS_SQL: &str = "\
 DECLARE @HotelDate datetime = ISNULL((SELECT TOP (1) HotelDate FROM HotelParameter), @From);
 SELECT LTRIM(RTRIM(b.AllocationID)) AS GroupCode,
        LTRIM(RTRIM(b.RoomTypeCode)) AS RoomTypeCode,
@@ -155,7 +155,7 @@ WHERE ISNULL(b.Cancelled, 0) = 0
            AND b.FromDate >= DATEADD(day, ISNULL(b.DReleaseDays, 0), @HotelDate)))
 OPTION (MAXDOP 1)";
 
-const ROOMS_SQL: &str = "\
+pub(crate) const ROOMS_SQL: &str = "\
 SELECT r.RoomCode, r.RoomName, r.RoomTypeCode, r.Floor,
        r.RStatus AS StsCode,
        r.HSKPClean, r.Inspected, r.TouchedUp,
@@ -217,24 +217,24 @@ OUTER APPLY (
 WHERE ISNULL(r.RoomTypeCode, '') <> '**'
   AND r.RoomCode IS NOT NULL";
 
-const ROOM_TYPES_SQL: &str = "\
+pub(crate) const ROOM_TYPES_SQL: &str = "\
 SELECT t.RoomTypeCode, t.Description, t.NumRoom, t.DisplayOrder
 FROM dbo.RoomType t
 WHERE LTRIM(RTRIM(t.RoomTypeCode)) <> '**'
 ORDER BY t.DisplayOrder, t.RoomTypeCode";
 
-const EXTRA_BED_SCHEMA_SQL: &str = "\
+pub(crate) const EXTRA_BED_SCHEMA_SQL: &str = "\
 SELECT OBJECT_NAME(c.object_id) AS TableName, c.name AS ColumnName
 FROM sys.columns c
 WHERE c.object_id IN (OBJECT_ID(N'dbo.GlobalParameter'), OBJECT_ID(N'dbo.Folio'), OBJECT_ID(N'dbo.Folio_Special'))";
 
-const SPECIAL_BY_DATE_SQL: &str = "\
+pub(crate) const SPECIAL_BY_DATE_SQL: &str = "\
 SELECT DISTINCT TOP (2) LTRIM(RTRIM(ISNULL(ParaString, ''))) AS Value
 FROM dbo.GlobalParameter
 WHERE LTRIM(RTRIM(ParaName)) = @Name
   AND (@HotelId IS NULL OR LTRIM(RTRIM(HotelID)) = @HotelId)";
 
-const SPECIAL_ROWS_SQL: &str = "\
+pub(crate) const SPECIAL_ROWS_SQL: &str = "\
 SELECT TOP (@Max) f.ArrivalDate, f.DepartureDate,
        CAST(s.Qty AS int) AS Qty, CAST(s.FromDay AS int) AS FromDay, CAST(s.ToDay AS int) AS ToDay
 FROM dbo.Folio_Special s
@@ -249,7 +249,7 @@ GROUP BY FolioNum) f ON f.FolioNum = s.FolioNum
 WHERE LTRIM(RTRIM(s.SpecialCode)) = @Code
   AND s.Qty > 0";
 
-const EXTRA_BED_ROWS_SQL: &str = "\
+pub(crate) const EXTRA_BED_ROWS_SQL: &str = "\
 SELECT TOP (@Max) ArrivalDate, DepartureDate, CAST(ExtraBed AS int) AS Qty,
        CAST(NULL AS int) AS FromDay, CAST(NULL AS int) AS ToDay
 FROM dbo.Folio
@@ -267,7 +267,7 @@ fn range(from: Date, to: Date) -> [Param; 2] {
     ]
 }
 
-fn with_range(body: &str) -> String {
+pub(crate) fn with_range(body: &str) -> String {
     format!("{DECLARE_RANGE}{body}")
 }
 

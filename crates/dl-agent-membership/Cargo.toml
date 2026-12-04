@@ -25,10 +25,12 @@ dl-log.workspace = true
 dl-cli.workspace = true
 dl-vn.workspace = true
 dl-agent-smile-shared.workspace = true
+# The op registry and its executor (RT-2055 R3): the registry SQL mode runs through it.
+dl-agent-ops.workspace = true
 
 [lints]
 workspace = true
 
 [dev-dependencies]
-# The SQL pin helpers (RT-2055 R1): builder variants are pinned by tests in this crate.
-dl-agent-ops.workspace = true
+# The scripted TDS server behind the recorded-wire diff test (RT-2055 R3).
+dl-tds = { workspace = true, features = ["fake-server"] }

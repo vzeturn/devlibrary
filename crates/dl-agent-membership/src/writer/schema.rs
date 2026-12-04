@@ -99,7 +99,7 @@ pub const OPTIONAL_COLUMNS: &[(&str, &[&str])] = &[
     ),
 ];
 
-const COLUMNS_SQL: &str = "\
+pub(crate) const COLUMNS_SQL: &str = "\
 SELECT COLUMN_NAME AS Name, CHARACTER_MAXIMUM_LENGTH AS MaxLength
 FROM INFORMATION_SCHEMA.COLUMNS
 WHERE TABLE_NAME = @Table AND TABLE_SCHEMA IN (SCHEMA_NAME(), 'dbo')";
@@ -389,11 +389,10 @@ impl<'a> ColumnList<'a> {
         self.check()?;
         let cols: Vec<&str> = self.items.iter().map(|i| i.column.as_str()).collect();
         let vals: Vec<&str> = self.items.iter().map(|i| i.value_sql.as_str()).collect();
-        Ok(format!(
-            "INSERT INTO {} ({}) VALUES ({})",
+        Ok(insert_text(
             self.schema.table(),
-            cols.join(", "),
-            vals.join(", ")
+            &cols.join(", "),
+            &vals.join(", "),
         ))
     }
 
@@ -422,6 +421,11 @@ impl<'a> ColumnList<'a> {
     pub fn params(&self) -> &[Param] {
         &self.params
     }
+}
+
+/// The insert of one row: the table, its columns and their values.
+pub(crate) fn insert_text(table: &str, cols: &str, vals: &str) -> String {
+    format!("INSERT INTO {} ({}) VALUES ({})", table, cols, vals)
 }
 
 #[cfg(test)]

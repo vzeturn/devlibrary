@@ -18,9 +18,13 @@ pub const PROFILE_NUMBER_LOCK: &str = "SMILE_ProfileNumber";
 /// `AppLock.AcquireAsync`'s default wait.
 pub const DEFAULT_TIMEOUT_MS: i32 = 15_000;
 
-const BEGIN: &str = "SET TRANSACTION ISOLATION LEVEL READ COMMITTED; BEGIN TRANSACTION";
-const COMMIT: &str = "COMMIT TRANSACTION";
-const ROLLBACK: &str = "IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION";
+/// The procedure that takes a transaction-scoped application lock.
+pub(crate) const APPLOCK_PROC: &str = "sp_getapplock";
+
+/// The control statements the registry mode leaves to its transaction scope.
+pub(crate) const BEGIN: &str = "SET TRANSACTION ISOLATION LEVEL READ COMMITTED; BEGIN TRANSACTION";
+pub(crate) const COMMIT: &str = "COMMIT TRANSACTION";
+pub(crate) const ROLLBACK: &str = "IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION";
 
 /// `AcquireAsync` (`lock_timeout_ms` `None`) or `AcquireManyAsync` (`Some`): runs `body`
 /// inside the locked transaction.
@@ -87,7 +91,7 @@ fn reset_lock_timeout(s: &mut dyn Session) {
 
 fn get_app_lock(s: &mut dyn Session, resource: &str, timeout_ms: i32) -> Result<(), WriteError> {
     let called = s.call(
-        "sp_getapplock",
+        APPLOCK_PROC,
         &[
             p("@Resource", nvarchar(Some(resource))),
             p("@LockMode", nvarchar(Some("Exclusive"))),
@@ -119,7 +123,8 @@ mod tests {
 
     #[test]
     fn the_body_commits_inside_the_lock_and_the_timeout_is_reset() {
-        let mut r = Recorder::default();
+        // The body runs a stand-in statement, not a registered one.
+        let mut r = Recorder::default().ungated();
         let v = in_lock(&mut r, &[FOLIO_NUMBER_LOCK], 10_000, Some(10_000), |s| {
             s.execute("UPDATE Folio SET X = 1", &[])?;
             Ok(7)

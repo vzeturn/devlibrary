@@ -235,3 +235,146 @@ fn a_procedure_slot_is_filled_with_a_validated_unbracketed_name() {
     );
     assert!(Stmt::new("s", "SMILE_FO", "EXEC {sp}").validate().is_err());
 }
+
+fn listed() -> Stmt {
+    Stmt::new(
+        "mbr.folio.list.byKeys",
+        "SMILE_FO",
+        "SELECT FolioNum FROM Folio WHERE ExternalConfirmNumber IN ({list}) AND Tag LIKE @Tag",
+    )
+    .hole("list", Hole::ParamList)
+    .param(StmtParam::new("K#", StmtParamType::NVarChar))
+    .param(StmtParam::new("Tag", StmtParamType::NVarChar))
+}
+
+#[test]
+fn a_hole_template_registers_and_has_no_single_text() {
+    let mut r = StmtRegistry::new();
+    r.add(listed()).unwrap();
+    assert!(listed().render(&BTreeMap::new()).is_err());
+    let undeclared = Stmt::new("a", "SMILE_FO", "SELECT {x} FROM T");
+    assert!(
+        undeclared.validate().is_err(),
+        "an undeclared {{x}} is refused"
+    );
+    let touching = Stmt::new("a", "SMILE_FO", "SELECT {a}{b} FROM T")
+        .hole("a", Hole::Ident)
+        .hole("b", Hole::Ident);
+    assert!(touching.validate().unwrap_err().message.contains("touch"));
+    let missing = Stmt::new("a", "SMILE_FO", "SELECT 1").hole("a", Hole::Ident);
+    assert!(missing.validate().is_err());
+}
+
+#[test]
+fn conforms_takes_the_template_with_its_holes_filled_and_nothing_else() {
+    let s = listed();
+    let names = BTreeMap::new();
+    let text = |l: &str| {
+        format!("SELECT FolioNum FROM Folio WHERE ExternalConfirmNumber IN ({l}) AND Tag LIKE @Tag")
+    };
+    s.conforms(&text("@K0"), &names).unwrap();
+    s.conforms(&text("@K0,@K1,@K2"), &names).unwrap();
+    for bad in [text("1,2"), text("@K0) OR (1=1"), "SELECT 1".to_owned()] {
+        assert!(s.conforms(&bad, &names).is_err(), "{bad}");
+    }
+    let fixed = ok();
+    fixed
+        .conforms("SELECT RoomNo FROM Room WHERE RoomType = @rt", &names)
+        .unwrap();
+    assert!(fixed.conforms("SELECT RoomNo FROM Room", &names).is_err());
+}
+
+#[test]
+fn check_params_matches_names_numbered_families_widths_and_nulls() {
+    use dl_tds::Param;
+    let s = listed();
+    s.check_params(&[
+        Param::new("K0", "a"),
+        Param::new("K1", "b"),
+        Param::new("@Tag", "x"),
+    ])
+    .unwrap();
+    for (why, ps) in [
+        (
+            "undeclared",
+            vec![Param::new("Other", "a"), Param::new("Tag", "x")],
+        ),
+        (
+            "a numbered name needs digits",
+            vec![Param::new("K", "a"), Param::new("Tag", "x")],
+        ),
+        (
+            "wrong type",
+            vec![Param::new("K0", 1i32), Param::new("Tag", "x")],
+        ),
+        (
+            "varchar is not nvarchar",
+            vec![
+                Param::new("K0", dl_tds::ParamValue::VarChar(Some("a".into()))),
+                Param::new("Tag", "x"),
+            ],
+        ),
+        ("required missing", vec![Param::new("K0", "a")]),
+        (
+            "null",
+            vec![
+                Param::new("K0", "a"),
+                Param::new("Tag", Option::<String>::None),
+            ],
+        ),
+    ] {
+        assert!(s.check_params(&ps).is_err(), "{why}");
+    }
+    let n = Stmt::new("n", "SMILE_FO", "SELECT @a, @b")
+        .param(StmtParam::new("a", StmtParamType::Int))
+        .param(StmtParam::new("b", StmtParamType::DateTime).null());
+    n.check_params(&[Param::new("a", 1i32)]).unwrap();
+    assert!(
+        n.check_params(&[Param::new("a", 1i64)]).is_err(),
+        "int is not bigint"
+    );
+    n.check_params(&[
+        Param::new("a", 1i32),
+        Param::new("b", Option::<dl_time::DateTime>::None),
+    ])
+    .unwrap();
+}
+
+#[test]
+fn an_open_statement_accepts_the_parameters_its_text_composes() {
+    use dl_tds::Param;
+    let s = Stmt::new(
+        "w",
+        "SMILE_FO",
+        "UPDATE Folio SET {set} WHERE FolioNum = @FolioNum",
+    )
+    .hole("set", Hole::SetList)
+    .open_params()
+    .param(StmtParam::new("FolioNum", StmtParamType::Decimal));
+    let d = dl_tds::ParamValue::Decimal(Some(1i64.into()));
+    s.check_params(&[
+        Param::new("@TelNumM", "0"),
+        Param::new("@FolioNum", d.clone()),
+    ])
+    .unwrap();
+    assert!(s.check_params(&[Param::new("@TelNumM", "0")]).is_err());
+    assert!(
+        s.check_params(&[Param::new("bad name", "0"), Param::new("FolioNum", d)])
+            .is_err()
+    );
+}
+
+#[test]
+fn a_procedure_call_is_its_name() {
+    let s = Stmt::new("p", "SMILE_FO", "GetFolioNumber").proc_call();
+    s.validate().unwrap();
+    let names = BTreeMap::new();
+    s.conforms("GetFolioNumber", &names).unwrap();
+    assert!(s.conforms("GetConfirmNum", &names).is_err());
+    assert!(
+        Stmt::new("p", "SMILE_FO", "Get Folio")
+            .proc_call()
+            .validate()
+            .is_err()
+    );
+}

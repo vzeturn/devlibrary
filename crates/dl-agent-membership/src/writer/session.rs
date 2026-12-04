@@ -1,8 +1,8 @@
-//! The SQL port the SMILE writers run on ([`Session`]), its `dl_tds::Client` adapter and
+//! The SQL port the SMILE writers run on ([`Session`]; its adapter is [`crate::sqlreg::Db`]) and
 //! [`Rec`], a driver-free row so the writers (and their recording fake) never see TDS types.
 
 use dl_decimal::Decimal;
-use dl_tds::{Client, Param, ParamValue, ResultSet, Row, Value};
+use dl_tds::{Param, ParamValue, Row, Value};
 use dl_time::{Date, DateTime};
 
 use crate::smile::SmileError;
@@ -39,7 +39,7 @@ impl Rec {
         Rec(cols.into_iter().map(|(c, v)| (c.to_owned(), v)).collect())
     }
 
-    fn from_row(row: Row) -> Rec {
+    pub(crate) fn from_row(row: Row) -> Rec {
         let names: Vec<String> = row.columns().iter().map(|c| c.name().to_owned()).collect();
         Rec(names.into_iter().zip(row.into_values()).collect())
     }
@@ -147,41 +147,6 @@ impl Rec {
             Value::Bool(b) => Some(*b),
             _ => self.opt_int(col)?.map(|n| n != 0),
         })
-    }
-}
-
-fn first(sets: Vec<ResultSet>) -> Vec<Rec> {
-    sets.into_iter()
-        .next()
-        .map(|s| s.into_rows().into_iter().map(Rec::from_row).collect())
-        .unwrap_or_default()
-}
-
-impl Session for Client {
-    fn rows(&mut self, sql: &str, params: &[Param]) -> Result<Vec<Rec>, SmileError> {
-        let r = self
-            .query(sql, params)
-            .map_err(|e| SmileError::from_tds(&e))?;
-        Ok(first(r.into_sets()))
-    }
-
-    fn execute(&mut self, sql: &str, params: &[Param]) -> Result<u64, SmileError> {
-        Client::execute(self, sql, params).map_err(|e| SmileError::from_tds(&e))
-    }
-
-    fn call(&mut self, procedure: &str, params: &[Param]) -> Result<Called, SmileError> {
-        let r = Client::call(self, procedure, params).map_err(|e| SmileError::from_tds(&e))?;
-        let status = r.return_status();
-        Ok(Called {
-            rows: first(r.into_sets()),
-            status,
-        })
-    }
-
-    fn batch(&mut self, sql: &str) -> Result<(), SmileError> {
-        Client::batch(self, sql)
-            .map(|_| ())
-            .map_err(|e| SmileError::from_tds(&e))
     }
 }
 

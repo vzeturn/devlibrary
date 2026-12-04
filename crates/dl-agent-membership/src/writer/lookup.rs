@@ -19,13 +19,79 @@ use crate::jobs::room_diff::{ExistingFolio, ExistingGuest};
 use crate::log::{self, V};
 use crate::smile::SmileError;
 
-const HAND_ENTERED_SQL: &str = "SELECT FolioNum, LastName
+pub(crate) const HAND_ENTERED_SQL: &str = "SELECT FolioNum, LastName
 FROM Folio
 WHERE ISNULL(CancelNum, 0) = 0
   AND ISNULL(ExternalConfirmNumber, '') = ''
   AND RoomTypeBooked = @RoomType
   AND ArrivalDate = @Arrival
   AND DepartureDate = @Departure";
+
+/// The `WHERE` of the lookup by confirmation code.
+pub(crate) const BY_CONFIRMATION_WHERE: &str = "f.ExternalConfirmNumber = @Ext";
+
+/// The `WHERE` of the lookup by folio numbers (hand-entered folios only).
+pub(crate) fn by_folio_nums_where(list: &str) -> String {
+    format!("f.FolioNum IN {list} AND ISNULL(f.ExternalConfirmNumber, '') = ''")
+}
+
+/// The folio lookup: `cols` are the expressions of `ExtraBed`, the note, first name, phone, e-mail,
+/// birth date, gender and nationality (the column when the install has it, else `NULL`).
+pub(crate) fn lookup_sql(cols: [String; 8], where_clause: &str) -> String {
+    let [
+        extra_bed,
+        note,
+        first_name,
+        phone,
+        email,
+        birth_date,
+        gender,
+        nationality,
+    ] = cols;
+    format!(
+        "SELECT f.FolioNum,
+       f.UserInfo1        AS RoomItemId,
+       f.RoomTypeBooked,
+       f.ArrivalDate,
+       f.DepartureDate,
+       ISNULL((SELECT SUM(fr.RateAmount) FROM FolioRate fr
+               WHERE fr.FolioNum = f.FolioNum AND ISNULL(fr.isCancel, 0) = 0),
+              f.RateAmount) AS RateAmount,
+       ISNULL(f.RoomCode, '')   AS RoomCode,
+       ISNULL(f.FolioStatus, 1) AS FolioStatus,
+       ISNULL(f.CancelNum, 0)   AS CancelNum,
+       ISNULL(f.NumAdult, 0)    AS NumAdult,
+       ISNULL(f.NumChild, 0)    AS NumChild,
+       f.LastName               AS LastName,
+       {}  AS ExtraBed,
+       {}  AS Note,
+       {} AS FirstName,
+       {}   AS Phone,
+       {}     AS Email,
+       an.BirthDate, an.Gender, an.Nationality
+FROM Folio f
+OUTER APPLY (SELECT TOP 1 {}       AS BirthDate,
+                          {}          AS Gender,
+                          {} AS Nationality
+             FROM AdditionalName a
+             WHERE a.FolioNum = f.FolioNum AND ISNULL(a.ACancelNum, 0) = 0
+             ORDER BY a.IdAddition) an
+WHERE {where_clause}",
+        extra_bed, note, first_name, phone, email, birth_date, gender, nationality,
+    )
+}
+
+/// The special rows of a set of folios: `num` are the quantity, price, first and last day.
+pub(crate) fn special_bed_rows_sql(num: [String; 4], list: &str, cancel: &str) -> String {
+    let [qty, price, from_day, to_day] = num;
+    format!(
+        "SELECT s.FolioNum, s.SPNotes, LTRIM(RTRIM(ISNULL(s.SpecialCode, ''))) AS SpecialCode,
+       {} AS Qty, {} AS Price, {} AS FromDay, {} AS ToDay
+FROM Folio_Special s
+WHERE s.FolioNum IN {list} {cancel}",
+        qty, price, from_day, to_day,
+    )
+}
 
 /// `SpecialRowMarkerPattern`: `MM:{room} %`.
 pub fn special_row_marker_pattern(room_item_id: Uuid) -> String {
@@ -120,7 +186,7 @@ impl FolioWriter {
     ) -> Result<Vec<ExistingFolio>, WriteError> {
         self.lookup(
             s,
-            "f.ExternalConfirmNumber = @Ext".into(),
+            BY_CONFIRMATION_WHERE.into(),
             vec![p("@Ext", nvarchar(Some(ext)))],
         )
     }
@@ -135,11 +201,7 @@ impl FolioWriter {
             return Ok(Vec::new());
         }
         let (list, params) = dapper_in("Nums", nums.iter().map(|n| decimal(*n)));
-        self.lookup(
-            s,
-            format!("f.FolioNum IN {list} AND ISNULL(f.ExternalConfirmNumber, '') = ''"),
-            params,
-        )
+        self.lookup(s, by_folio_nums_where(&list), params)
     }
 
     fn lookup(
@@ -150,43 +212,18 @@ impl FolioWriter {
     ) -> Result<Vec<ExistingFolio>, WriteError> {
         let folio = self.probe.get(s, "Folio")?;
         let an = self.probe.get(s, "AdditionalName")?;
-        let sql = format!(
-            "SELECT f.FolioNum,
-       f.UserInfo1        AS RoomItemId,
-       f.RoomTypeBooked,
-       f.ArrivalDate,
-       f.DepartureDate,
-       ISNULL((SELECT SUM(fr.RateAmount) FROM FolioRate fr
-               WHERE fr.FolioNum = f.FolioNum AND ISNULL(fr.isCancel, 0) = 0),
-              f.RateAmount) AS RateAmount,
-       ISNULL(f.RoomCode, '')   AS RoomCode,
-       ISNULL(f.FolioStatus, 1) AS FolioStatus,
-       ISNULL(f.CancelNum, 0)   AS CancelNum,
-       ISNULL(f.NumAdult, 0)    AS NumAdult,
-       ISNULL(f.NumChild, 0)    AS NumChild,
-       f.LastName               AS LastName,
-       {}  AS ExtraBed,
-       {}  AS Note,
-       {} AS FirstName,
-       {}   AS Phone,
-       {}     AS Email,
-       an.BirthDate, an.Gender, an.Nationality
-FROM Folio f
-OUTER APPLY (SELECT TOP 1 {}       AS BirthDate,
-                          {}          AS Gender,
-                          {} AS Nationality
-             FROM AdditionalName a
-             WHERE a.FolioNum = f.FolioNum AND ISNULL(a.ACancelNum, 0) = 0
-             ORDER BY a.IdAddition) an
-WHERE {where_clause}",
-            col(&folio, "f", "ExtraBed")?,
-            col(&folio, "f", NOTE_COLUMN)?,
-            col(&folio, "f", "FirstName")?,
-            col(&folio, "f", "TelNumM")?,
-            col(&folio, "f", "MailM")?,
-            col(&an, "a", "BirthDate")?,
-            col(&an, "a", "Gender")?,
-            col(&an, "a", "NationalityCode")?,
+        let sql = lookup_sql(
+            [
+                col(&folio, "f", "ExtraBed")?,
+                col(&folio, "f", NOTE_COLUMN)?,
+                col(&folio, "f", "FirstName")?,
+                col(&folio, "f", "TelNumM")?,
+                col(&folio, "f", "MailM")?,
+                col(&an, "a", "BirthDate")?,
+                col(&an, "a", "Gender")?,
+                col(&an, "a", "NationalityCode")?,
+            ],
+            &where_clause,
         );
         let rows = s.rows(&sql, &params)?;
         let mut keyed = Vec::with_capacity(rows.len());
@@ -286,15 +323,10 @@ WHERE {where_clause}",
             }
         }
         let (list, params) = dapper_in("Nums", distinct.iter().map(|n| decimal(*n)));
-        let sql = format!(
-            "SELECT s.FolioNum, s.SPNotes, LTRIM(RTRIM(ISNULL(s.SpecialCode, ''))) AS SpecialCode,
-       {} AS Qty, {} AS Price, {} AS FromDay, {} AS ToDay
-FROM Folio_Special s
-WHERE s.FolioNum IN {list} {cancel}",
-            num("Qty"),
-            num("Price"),
-            num("FromDay"),
-            num("ToDay"),
+        let sql = special_bed_rows_sql(
+            [num("Qty"), num("Price"), num("FromDay"), num("ToDay")],
+            &list,
+            cancel,
         );
         let rows = s.rows(&sql, &params)?;
         let code = self.effective_special_code();

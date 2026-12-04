@@ -5,7 +5,7 @@
 //! numbered parameters (500 at a time, like the .NET chunking).
 
 use dl_decimal::Decimal;
-use dl_tds::{Client, Param};
+use dl_tds::Param;
 use dl_time::OffsetDateTime;
 
 use super::wire::RevenueLine;
@@ -13,6 +13,7 @@ use crate::folio::earn::{EarnPair, filter};
 use crate::log::{self, V};
 use crate::smile::folio_sql::{CATALOG_SQL, IN_LIMIT, catalog_from_sets, catalog_params, in_list};
 use crate::smile::{EarnCatalog, SmileError, to_utc};
+use crate::sqlreg::Db;
 use crate::wire::StayClassification;
 use crate::writer::session::{Rec, Session, decimal, nvarchar};
 
@@ -22,7 +23,7 @@ pub trait EarnDb: Session {
     fn earn_catalog(&mut self, extra_bed_code: &str) -> Result<EarnCatalog, SmileError>;
 }
 
-impl EarnDb for Client {
+impl EarnDb for Db<'_> {
     fn earn_catalog(&mut self, extra_bed_code: &str) -> Result<EarnCatalog, SmileError> {
         let sets: Vec<Vec<dl_tds::Row>> = self
             .query(CATALOG_SQL, &catalog_params(extra_bed_code))
@@ -132,7 +133,7 @@ WHERE {scope}
     )
 }
 
-const BOOKING_CLASSIFICATION_SQL: &str = "\
+pub(crate) const BOOKING_CLASSIFICATION_SQL: &str = "\
 SELECT 'O' AS K, LTRIM(RTRIM(f.OriginCode)) AS V FROM Folio f
   WHERE f.ExternalConfirmNumber = @Key AND ISNULL(f.CancelNum, 0) = 0
 UNION
@@ -142,7 +143,7 @@ UNION
 SELECT 'R', LTRIM(RTRIM(f.RoomRateCode)) FROM Folio f
   WHERE f.ExternalConfirmNumber = @Key AND ISNULL(f.CancelNum, 0) = 0";
 
-const WALK_IN_CLASSIFICATION_SQL: &str = "\
+pub(crate) const WALK_IN_CLASSIFICATION_SQL: &str = "\
 SELECT 'O' AS K, LTRIM(RTRIM(f.OriginCode)) AS V FROM Folio f
   WHERE f.ConfirmNum = @Key AND f.ExternalConfirmNumber IS NULL AND ISNULL(f.CancelNum, 0) = 0
 UNION
@@ -152,7 +153,7 @@ UNION
 SELECT 'R', LTRIM(RTRIM(f.RoomRateCode)) FROM Folio f
   WHERE f.ConfirmNum = @Key AND f.ExternalConfirmNumber IS NULL AND ISNULL(f.CancelNum, 0) = 0";
 
-const CHECKED_OUT_AT_SQL: &str = "\
+pub(crate) const CHECKED_OUT_AT_SQL: &str = "\
 SELECT MAX(CheckOutTime)
 FROM Folio
 WHERE ISNULL(CancelNum, 0) = 0
@@ -165,6 +166,16 @@ FROM dbo.Folio f
 WHERE {predicate}
   AND ISNULL(f.RmChgTrn, 0) <> 0"
     )
+}
+
+/// The folios of a chunk of bookings, by confirmation code.
+pub(crate) fn booking_keys_predicate(list: &str) -> String {
+    format!("f.ExternalConfirmNumber IN ({list})")
+}
+
+/// The folios of a chunk of walk-in groups, by confirm number.
+pub(crate) fn walk_in_keys_predicate(list: &str) -> String {
+    format!("f.ConfirmNum IN ({list}) AND f.ExternalConfirmNumber IS NULL")
 }
 
 /// `EarnPairReader.ReadRoomChargeTrnAsync` for a booking or walk-in scope: the distinct
@@ -191,10 +202,7 @@ pub fn room_charge_trn(db: &mut dyn Session, scope: &FolioScope) -> Result<Vec<i
             for chunk in keys.chunks(IN_LIMIT) {
                 let (list, params) =
                     in_list("Keys", chunk, |c: &String| nvarchar(Some(c.as_str())));
-                add(db.rows(
-                    &rm_chg_trn_sql(&format!("f.ExternalConfirmNumber IN ({list})")),
-                    &params,
-                )?)?;
+                add(db.rows(&rm_chg_trn_sql(&booking_keys_predicate(&list)), &params)?)?;
             }
         }
         FolioScope::WalkIns(nums) => {
@@ -206,12 +214,7 @@ pub fn room_charge_trn(db: &mut dyn Session, scope: &FolioScope) -> Result<Vec<i
             }
             for chunk in keys.chunks(IN_LIMIT) {
                 let (list, params) = in_list("Keys", chunk, |n| decimal(*n));
-                add(db.rows(
-                    &rm_chg_trn_sql(&format!(
-                        "f.ConfirmNum IN ({list}) AND f.ExternalConfirmNumber IS NULL"
-                    )),
-                    &params,
-                )?)?;
+                add(db.rows(&rm_chg_trn_sql(&walk_in_keys_predicate(&list)), &params)?)?;
             }
         }
     }

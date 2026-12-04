@@ -44,15 +44,16 @@ WHERE SpecialServiceCode = @ExtraBedCode
   AND ISNULL(IncludeInRoomCharge, 0) = 0
   AND NULLIF(LTRIM(RTRIM(TrnCode)), '') IS NOT NULL;";
 
-const DECLARE_WATERMARK: &str = "DECLARE @Watermark datetime = CAST(@WatermarkP AS datetime);\n";
+pub(crate) const DECLARE_WATERMARK: &str =
+    "DECLARE @Watermark datetime = CAST(@WatermarkP AS datetime);\n";
 
-const RM_CHG_TRN_SQL: &str = "\
+pub(crate) const RM_CHG_TRN_SQL: &str = "\
 SELECT DISTINCT f.RmChgTrn
 FROM dbo.Folio f
 WHERE f.LastChangeTime >= @Watermark AND f.FolioStatus IN (1,2,3)
   AND ISNULL(f.RmChgTrn, 0) <> 0";
 
-const OCCUPANCY_SCHEMA_SQL: &str = "\
+pub(crate) const OCCUPANCY_SCHEMA_SQL: &str = "\
 SELECT OBJECT_NAME(c.object_id) AS TableName, c.name AS ColumnName
 FROM sys.columns c
 WHERE c.object_id IN (OBJECT_ID(N'dbo.Folio'), OBJECT_ID(N'dbo.Folio_Special'))
@@ -85,6 +86,41 @@ FROM dbo.Folio f
 WHERE f.LastChangeTime >= @Watermark
   AND f.FolioStatus IN (1,2,3)
 ORDER BY f.LastChangeTime, f.FolioNum, f.FolioSubNum"
+    )
+}
+
+/// The room-charge keys of the folios changed since the watermark.
+pub(crate) fn room_charge_since_sql() -> String {
+    format!("{DECLARE_WATERMARK}{RM_CHG_TRN_SQL}")
+}
+
+/// `EarnPairReader`: the earn revenue of a chunk of folios.
+pub(crate) fn revenues_sql(list: &str, earn: &str) -> String {
+    format!(
+        "\
+SELECT t.FolioNum,
+       MAX(t.TransactionID)     AS LastTxnId,
+       COUNT(*)                 AS TxnCount,
+       SUM(t.TransactionAmount) AS TotalAmount
+FROM dbo.FolioTransaction t
+WHERE t.FolioNum IN ({list})
+  AND t.FolioBalanceCode = 'A'
+  AND {earn}
+GROUP BY t.FolioNum"
+    )
+}
+
+/// The extra-bed special quantity of a chunk of folios.
+pub(crate) fn extra_bed_special_qty_sql(list: &str, cancel: &str) -> String {
+    format!(
+        "\
+SELECT s.FolioNum, CAST(SUM(s.Qty) AS int) AS Qty
+FROM dbo.Folio_Special s
+WHERE s.FolioNum IN ({list})
+  AND LTRIM(RTRIM(s.SpecialCode)) = @Code
+  AND s.Qty > 0
+  {cancel}
+GROUP BY s.FolioNum"
     )
 }
 
@@ -212,11 +248,13 @@ impl FolioSource for TdsSmile {
     }
 
     fn room_charge_trn_since(&self, watermark: DateTime) -> Result<Vec<i64>, SmileError> {
-        let sql = format!("{DECLARE_WATERMARK}{RM_CHG_TRN_SQL}");
-        self.rows(&sql, &[Param::new("WatermarkP", watermark)])?
-            .iter()
-            .map(|r| rows::int(r, "RmChgTrn"))
-            .collect()
+        self.rows(
+            &room_charge_since_sql(),
+            &[Param::new("WatermarkP", watermark)],
+        )?
+        .iter()
+        .map(|r| rows::int(r, "RmChgTrn"))
+        .collect()
     }
 
     fn occupancy_columns(&self) -> Result<OccupancyColumns, SmileError> {
@@ -267,18 +305,7 @@ impl FolioSource for TdsSmile {
                 in_list("FolioNum", chunk, |n| ParamValue::VarChar(Some(n.clone())));
             let (earn, earn_params) = filter(pairs).map_err(SmileError::Invalid)?;
             params.extend(earn_params);
-            let sql = format!(
-                "\
-SELECT t.FolioNum,
-       MAX(t.TransactionID)     AS LastTxnId,
-       COUNT(*)                 AS TxnCount,
-       SUM(t.TransactionAmount) AS TotalAmount
-FROM dbo.FolioTransaction t
-WHERE t.FolioNum IN ({list})
-  AND t.FolioBalanceCode = 'A'
-  AND {earn}
-GROUP BY t.FolioNum"
-            );
+            let sql = revenues_sql(&list, &earn);
             for r in self.rows(&sql, &params)? {
                 out.push(RevenueRow {
                     folio_num: rows::text(&r, "FolioNum")?.trim().to_owned(),
@@ -325,16 +352,7 @@ GROUP BY t.FolioNum"
         for chunk in folio_nums.chunks(IN_LIMIT) {
             let (list, mut params) = in_list("FolioNum", chunk, |n| ParamValue::Decimal(Some(*n)));
             params.push(Param::new("Code", code));
-            let sql = format!(
-                "\
-SELECT s.FolioNum, CAST(SUM(s.Qty) AS int) AS Qty
-FROM dbo.Folio_Special s
-WHERE s.FolioNum IN ({list})
-  AND LTRIM(RTRIM(s.SpecialCode)) = @Code
-  AND s.Qty > 0
-  {cancel}
-GROUP BY s.FolioNum"
-            );
+            let sql = extra_bed_special_qty_sql(&list, cancel);
             for r in self.rows(&sql, &params)? {
                 out.push((rows::dec(&r, "FolioNum")?, rows::int(&r, "Qty")?));
             }

@@ -4329,6 +4329,90 @@
         "fo.folio.apply.collectorInstall",
         "pos.check.apply.collectorInstall"
       ]
+    },
+    "azolo-membership": {
+      "module": "membership",
+      "ops": [
+        "fo.hotel.get.identityCore",
+        "fo.hotel.get.identityRecovery",
+        "fo.hotel.get.identityBroker",
+        "fo.folio.get.foreignWrite",
+        "fo.hotel.get.occupancySchema",
+        "fo.hotel.get.extraBedSchema",
+        "fo.hotel.get.termsSchema",
+        "fo.hotel.get.bedTermsSchema",
+        "fo.hotel.get.tableColumns",
+        "fo.folio.list.changed",
+        "fo.folio.list.roomChargeSince",
+        "fo.folio.list.guestContacts",
+        "fo.transaction.list.earnRevenue",
+        "fo.folio.list.extraBedSpecialQty",
+        "fo.service.get.extraBedCatalog",
+        "fo.stay.get.occupancyProbe",
+        "fo.stay.list.occupancy",
+        "fo.room.list.blocks",
+        "fo.group.list.blocks",
+        "fo.room.list.rooms",
+        "fo.room.list.typeLines",
+        "fo.hotel.get.specialByDate",
+        "fo.stay.list.extraBedSpecialRows",
+        "fo.stay.list.extraBedRows",
+        "fo.service.list.specials",
+        "fo.transaction.list.codeTax",
+        "fo.transaction.list.taxRates",
+        "fo.transaction.list.serviceRates",
+        "fo.hotel.get.bedHotelId",
+        "fo.hotel.get.bedParameters",
+        "fo.hotel.get.bedStock",
+        "fo.hotel.get.hotelDate",
+        "fo.service.get.special",
+        "fo.transaction.get.bedCodeTax",
+        "fo.transaction.get.bedRoomTax",
+        "fo.transaction.get.taxRate",
+        "fo.transaction.get.serviceRate",
+        "fo.folio.list.checkedOut",
+        "fo.folio.list.cancelled",
+        "fo.folio.list.walkInCheckouts",
+        "fo.folio.list.walkInCheckoutsPage",
+        "fo.transaction.get.earnRevenueSum",
+        "fo.transaction.list.earnRevenueLines",
+        "fo.folio.list.bookingClassification",
+        "fo.folio.list.walkInClassification",
+        "fo.folio.get.checkedOutAt",
+        "fo.folio.list.roomChargeKeys",
+        "fo.folio.get.duplicate",
+        "fo.folio.get.note",
+        "fo.folio.get.linkRow",
+        "fo.folio.get.handEntered",
+        "fo.folio.list.lookup",
+        "fo.folio.list.specialRows",
+        "fo.folio.get.hasPosted",
+        "fo.folio.list.guestNames",
+        "fo.folio.get.confirmKeys",
+        "fo.folio.list.specialAgentRows",
+        "fo.folio.get.nseqIdentity",
+        "fo.profile.get.byExternal",
+        "fo.profile.get.travelAgent",
+        "fo.folio.update.fields",
+        "fo.folio.delete.rates",
+        "fo.folio.update.cancelNames",
+        "fo.folio.create.folio",
+        "fo.folio.create.rate",
+        "fo.folio.create.guestName",
+        "fo.folio.create.special",
+        "fo.profile.create.profile",
+        "fo.folio.update.guestName",
+        "fo.folio.delete.guestName",
+        "fo.folio.delete.specialAgentRows",
+        "fo.profile.update.adoptLegacy",
+        "fo.profile.update.fillBlank",
+        "fo.folio.get.folioNumber",
+        "fo.folio.get.confirmNumber",
+        "fo.folio.get.cancelNumber",
+        "fo.profile.get.profileNumber",
+        "fo.transaction.post.discount",
+        "fo.hotel.get.applock"
+      ]
     }
   },
   "aliases": [
@@ -45557,6 +45641,2816 @@
               }
             ]
           }
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.identityCore",
+      "module": "membership",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "identityCore",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.identityCore",
+          "sha256": "d4d5afc754acd46518fc091f0998d85b56a741be7fa5367e6119c8b0bbc285fa",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.identityRecovery",
+      "module": "membership",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "identityRecovery",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.identityRecovery",
+          "sha256": "776ad3dafa94d9dd0b694ff1e757d38e2a32f17f56106e7c89592ed5031557d9",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.identityBroker",
+      "module": "membership",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "identityBroker",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.identityBroker",
+          "sha256": "4a0193da5b5cc7d5d80031a4a6a55430115490d24b096a63ffa9c7ccb7d98e58",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.get.foreignWrite",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "get",
+      "sub": "foreignWrite",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.get.foreignWrite",
+          "sha256": "846f0d1c59a07fa0442efd1cdd08fefd3630de3de8c47f10b0cbfbbe7ee7205a",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.occupancySchema",
+      "module": "membership",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "occupancySchema",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.occupancySchema",
+          "sha256": "7493bc2e81dfe290997649ce41be2cc8a66117e8b5aa1158c3737edc66c79e5a",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.extraBedSchema",
+      "module": "membership",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "extraBedSchema",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.extraBedSchema",
+          "sha256": "33c39703e86ddcfd661e87ceeae609b2fe80c58f4f7f0ccc7e067821d5d0e259",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.termsSchema",
+      "module": "membership",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "termsSchema",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.termsSchema",
+          "sha256": "a20a697c77161570c656b9f2e2c2a44fb520ccd22b7dc192877cc0ccac266899",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.bedTermsSchema",
+      "module": "membership",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "bedTermsSchema",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.bedTermsSchema",
+          "sha256": "92b794572ecd784315de03806a4955784d349b68f63c2f73bfb9e1603959c21c",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.tableColumns",
+      "module": "membership",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "tableColumns",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.tableColumns",
+          "sha256": "b3e3c23dd33f252aaa724a3e9b2f16a44c4f418002fd2baa09d116baa8bf6c8c",
+          "params": [
+            {
+              "name": "Table",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.list.changed",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "list",
+      "sub": "changed",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.list.changed",
+          "variant": "extraBed",
+          "sha256": "78175bcea5cc7ada7f8c75f2e3fa4bdd07ac7fd5336388376447455cbde8080b",
+          "params": [
+            {
+              "name": "MaxRow",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "WatermarkP",
+              "type": "datetime",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "fo.folio.list.changed",
+          "variant": "numEnf",
+          "sha256": "f3d7640dd62f8a8b764086d11a49ec027551bda4afbac87c388c240954728947",
+          "params": [
+            {
+              "name": "MaxRow",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "WatermarkP",
+              "type": "datetime",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "fo.folio.list.changed",
+          "variant": "numEnfExtraBed",
+          "sha256": "be3ead8eb7dfb18a5d0d80706773bb7625969c93562119640648d55cf5457be2",
+          "params": [
+            {
+              "name": "MaxRow",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "WatermarkP",
+              "type": "datetime",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "fo.folio.list.changed",
+          "variant": "plain",
+          "sha256": "1259987be4a7f29b1752a6bf5fbba37f5bc865753e714e469caf4de8e0d9b913",
+          "params": [
+            {
+              "name": "MaxRow",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "WatermarkP",
+              "type": "datetime",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.list.roomChargeSince",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "list",
+      "sub": "roomChargeSince",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.list.roomChargeSince",
+          "sha256": "d4a69bd28c70ee53c9c4e76897df93296fd547cf1395bcf624e72454c34d4d6f",
+          "params": [
+            {
+              "name": "WatermarkP",
+              "type": "datetime",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.list.guestContacts",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "list",
+      "sub": "guestContacts",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.list.guestContacts",
+          "sha256": "a874185d1e4615b55cdf5ea0c1f6653290c4fada7b0c5d50c9f23a20020950a6",
+          "holes": [
+            {
+              "name": "column",
+              "kind": "ident"
+            },
+            {
+              "name": "list",
+              "kind": "param_list"
+            }
+          ],
+          "params": [
+            {
+              "name": "FolioNum#",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.transaction.list.earnRevenue",
+      "module": "membership",
+      "family": "fo",
+      "area": "transaction",
+      "verb": "list",
+      "sub": "earnRevenue",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.transaction.list.earnRevenue",
+          "sha256": "042ab4e0fa6563c968b62ea6b80212e49afbd26140665fc701d2373465878f31",
+          "holes": [
+            {
+              "name": "list",
+              "kind": "param_list"
+            },
+            {
+              "name": "earn",
+              "kind": "expr"
+            }
+          ],
+          "params": [
+            {
+              "name": "FolioNum#",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "EarnAny#",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "EarnC#",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "EarnS#",
+              "type": "varchar",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.list.extraBedSpecialQty",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "list",
+      "sub": "extraBedSpecialQty",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.list.extraBedSpecialQty",
+          "sha256": "2e9e8046dfbcf59751fce424e450b27f16382b062f8c8e84298a9a879dc3ec15",
+          "holes": [
+            {
+              "name": "list",
+              "kind": "param_list"
+            },
+            {
+              "name": "cancel",
+              "kind": "expr"
+            }
+          ],
+          "params": [
+            {
+              "name": "FolioNum#",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "Code",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.service.get.extraBedCatalog",
+      "module": "membership",
+      "family": "fo",
+      "area": "service",
+      "verb": "get",
+      "sub": "extraBedCatalog",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.service.get.extraBedCatalog",
+          "sha256": "09863c82b63b9056ee2936fc3201034dee106f885778ecbe3f2502b7920d1f2c",
+          "params": [
+            {
+              "name": "ExtraBedCode",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.stay.get.occupancyProbe",
+      "module": "membership",
+      "family": "fo",
+      "area": "stay",
+      "verb": "get",
+      "sub": "occupancyProbe",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.stay.get.occupancyProbe",
+          "sha256": "8cc791947c45d6c3ee85a8f9e3bffaceb6d6e47e88d5380e4349af79539e5606",
+          "params": [
+            {
+              "name": "FromP",
+              "type": "datetime",
+              "nullable": false
+            },
+            {
+              "name": "ToP",
+              "type": "datetime",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.stay.list.occupancy",
+      "module": "membership",
+      "family": "fo",
+      "area": "stay",
+      "verb": "list",
+      "sub": "occupancy",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.stay.list.occupancy",
+          "sha256": "c8ce28e6857f0fcb461f7f8954f7b82d9faf8584d45aa39216d2701e7b25384f",
+          "params": [
+            {
+              "name": "FromP",
+              "type": "datetime",
+              "nullable": false
+            },
+            {
+              "name": "ToP",
+              "type": "datetime",
+              "nullable": false
+            },
+            {
+              "name": "Max",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.room.list.blocks",
+      "module": "membership",
+      "family": "fo",
+      "area": "room",
+      "verb": "list",
+      "sub": "blocks",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.room.list.blocks",
+          "sha256": "c381e9df82d2f45e03ba40ae649ac951a5e15cf6e48098d39eb4788680804d7f",
+          "params": [
+            {
+              "name": "FromP",
+              "type": "datetime",
+              "nullable": false
+            },
+            {
+              "name": "ToP",
+              "type": "datetime",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.group.list.blocks",
+      "module": "membership",
+      "family": "fo",
+      "area": "group",
+      "verb": "list",
+      "sub": "blocks",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.group.list.blocks",
+          "sha256": "05351ca20bfdff9df50fa43dd5392e8a10ef46c9dcba35eddbd44576b3c1adf3",
+          "params": [
+            {
+              "name": "FromP",
+              "type": "datetime",
+              "nullable": false
+            },
+            {
+              "name": "ToP",
+              "type": "datetime",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.room.list.rooms",
+      "module": "membership",
+      "family": "fo",
+      "area": "room",
+      "verb": "list",
+      "sub": "rooms",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.room.list.rooms",
+          "sha256": "4350d1168b3ef976faab42c7bb66e1c2d80a90fec933a5727ce89dd317b10444",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.room.list.typeLines",
+      "module": "membership",
+      "family": "fo",
+      "area": "room",
+      "verb": "list",
+      "sub": "typeLines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.room.list.typeLines",
+          "sha256": "83813bd769863c30c24a885bbd293070fb79721ca7374261a7307cea5393d2bd",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.specialByDate",
+      "module": "membership",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "specialByDate",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.specialByDate",
+          "sha256": "29bf5808cfbf474c4995e4e8daea831ca909cfa9d77720abf853a063e97ff282",
+          "params": [
+            {
+              "name": "Name",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "HotelId",
+              "type": "nvarchar",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.stay.list.extraBedSpecialRows",
+      "module": "membership",
+      "family": "fo",
+      "area": "stay",
+      "verb": "list",
+      "sub": "extraBedSpecialRows",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.stay.list.extraBedSpecialRows",
+          "sha256": "58aa3980ce1ee4135d4f6049544f01b5031d41304dd46105ddd53e54ea6bfa44",
+          "params": [
+            {
+              "name": "FromP",
+              "type": "datetime",
+              "nullable": false
+            },
+            {
+              "name": "ToP",
+              "type": "datetime",
+              "nullable": false
+            },
+            {
+              "name": "Max",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Code",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.stay.list.extraBedRows",
+      "module": "membership",
+      "family": "fo",
+      "area": "stay",
+      "verb": "list",
+      "sub": "extraBedRows",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.stay.list.extraBedRows",
+          "sha256": "834b473d24bbcafdeaf3a904232f6925c31b96ab35593b0d5d26b5c4687bffaa",
+          "open_params": true,
+          "params": [
+            {
+              "name": "FromP",
+              "type": "datetime",
+              "nullable": false
+            },
+            {
+              "name": "ToP",
+              "type": "datetime",
+              "nullable": false
+            },
+            {
+              "name": "Max",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.service.list.specials",
+      "module": "membership",
+      "family": "fo",
+      "area": "service",
+      "verb": "list",
+      "sub": "specials",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.service.list.specials",
+          "variant": "named",
+          "sha256": "b3433d7e9907f2f520d2db6e2eed32d1c8b94c3d0ec9d32a1f555968113c0541",
+          "params": []
+        },
+        {
+          "stmt": "fo.service.list.specials",
+          "variant": "unnamed",
+          "sha256": "9daccc25dc3b541ec9cba7fccadb22e12d246e7d0fab493bd6e551a23e9abd0e",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.transaction.list.codeTax",
+      "module": "membership",
+      "family": "fo",
+      "area": "transaction",
+      "verb": "list",
+      "sub": "codeTax",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.transaction.list.codeTax",
+          "variant": "plain",
+          "sha256": "e83d4b85851efaccb191fc3294e40405ad5ea3206c0e4636476c48f2b7622974",
+          "holes": [
+            {
+              "name": "codes",
+              "kind": "param_list"
+            }
+          ],
+          "params": [
+            {
+              "name": "Codes#",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "fo.transaction.list.codeTax",
+          "variant": "serviceTax",
+          "sha256": "f48830e715e79b6c53a4232cfdb6ba5ce86b69978e247be59e919397ba89b673",
+          "holes": [
+            {
+              "name": "codes",
+              "kind": "param_list"
+            }
+          ],
+          "params": [
+            {
+              "name": "Codes#",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.transaction.list.taxRates",
+      "module": "membership",
+      "family": "fo",
+      "area": "transaction",
+      "verb": "list",
+      "sub": "taxRates",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.transaction.list.taxRates",
+          "sha256": "15b88041d176034fba48a7c0efcec30e0d855532d308988893cf6a1dd218994f",
+          "holes": [
+            {
+              "name": "codes",
+              "kind": "param_list"
+            }
+          ],
+          "params": [
+            {
+              "name": "Codes#",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.transaction.list.serviceRates",
+      "module": "membership",
+      "family": "fo",
+      "area": "transaction",
+      "verb": "list",
+      "sub": "serviceRates",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.transaction.list.serviceRates",
+          "sha256": "0632178badf85fd26bf9ae27c788af331efb40a4c2931fdad236807129f24dc9",
+          "holes": [
+            {
+              "name": "codes",
+              "kind": "param_list"
+            }
+          ],
+          "params": [
+            {
+              "name": "Codes#",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.bedHotelId",
+      "module": "membership",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "bedHotelId",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.bedHotelId",
+          "sha256": "5df6bee3d8be5436f59f2fabfc6cd7c357c2918c297e91d2e92bd294422c9d1b",
+          "holes": [
+            {
+              "name": "names",
+              "kind": "param_list"
+            }
+          ],
+          "params": [
+            {
+              "name": "Names#",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.bedParameters",
+      "module": "membership",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "bedParameters",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.bedParameters",
+          "sha256": "1d6cfbb9cd572a5b87cfd0cf59079e30528004ada852336f51877ff5bfb2d920",
+          "holes": [
+            {
+              "name": "names",
+              "kind": "param_list"
+            }
+          ],
+          "params": [
+            {
+              "name": "HotelId",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Names#",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.bedStock",
+      "module": "membership",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "bedStock",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.bedStock",
+          "sha256": "aea308cfec3bd44ef7feb95214642f50eecb3cd43c4dbacf810e0f3cdc0a3cdd",
+          "params": [
+            {
+              "name": "HotelId",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.hotelDate",
+      "module": "membership",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "hotelDate",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.hotelDate",
+          "sha256": "2fda42dd095f4727f9813abb65d5894651a98456dfa68a90e342f5bd96875763",
+          "params": [
+            {
+              "name": "HotelId",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.service.get.special",
+      "module": "membership",
+      "family": "fo",
+      "area": "service",
+      "verb": "get",
+      "sub": "special",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.service.get.special",
+          "sha256": "490bec0b781dc54406e7db66728ebd5ec0da4dcde1417af8c6eac3f1c0388ec2",
+          "params": [
+            {
+              "name": "Code",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.transaction.get.bedCodeTax",
+      "module": "membership",
+      "family": "fo",
+      "area": "transaction",
+      "verb": "get",
+      "sub": "bedCodeTax",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.transaction.get.bedCodeTax",
+          "variant": "plain",
+          "sha256": "48aa1cfd54b2f9b78c3c0fe06e811f11e106966549890c3a17905dcd78c27513",
+          "params": [
+            {
+              "name": "Code",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Sub",
+              "type": "nvarchar",
+              "nullable": true
+            }
+          ]
+        },
+        {
+          "stmt": "fo.transaction.get.bedCodeTax",
+          "variant": "serviceTax",
+          "sha256": "480ac8de90e8ce3c768631336df689b6cd45a3ae17178ac56df49b43e3c6d8e0",
+          "params": [
+            {
+              "name": "Code",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Sub",
+              "type": "nvarchar",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.transaction.get.bedRoomTax",
+      "module": "membership",
+      "family": "fo",
+      "area": "transaction",
+      "verb": "get",
+      "sub": "bedRoomTax",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.transaction.get.bedRoomTax",
+          "variant": "plain",
+          "sha256": "0c000d559bffeece801ce21575018988c5c3ec4734682d4cd75718c13b27ad49",
+          "params": []
+        },
+        {
+          "stmt": "fo.transaction.get.bedRoomTax",
+          "variant": "serviceTax",
+          "sha256": "1e2b65fcce582f06baf4ff0597b4fa515f50ef08053f6d8bf83bfb5730e66516",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.transaction.get.taxRate",
+      "module": "membership",
+      "family": "fo",
+      "area": "transaction",
+      "verb": "get",
+      "sub": "taxRate",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.transaction.get.taxRate",
+          "sha256": "4437dc85a34a68c49a12c5887fd6119873133a5474937d264f9560a56b1fdc56",
+          "params": [
+            {
+              "name": "Code",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.transaction.get.serviceRate",
+      "module": "membership",
+      "family": "fo",
+      "area": "transaction",
+      "verb": "get",
+      "sub": "serviceRate",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.transaction.get.serviceRate",
+          "sha256": "c2059b95417d39d747c5c62e00aeccaa8d1ea09fbb180043b133e3371436afff",
+          "params": [
+            {
+              "name": "Code",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.list.checkedOut",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "list",
+      "sub": "checkedOut",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.list.checkedOut",
+          "sha256": "50e1f2093e2d789402800ffd60f4c320e7bdda12836e8eeb7a5b43a3510d43fd",
+          "holes": [
+            {
+              "name": "list",
+              "kind": "param_list"
+            }
+          ],
+          "params": [
+            {
+              "name": "Tag",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Codes#",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.list.cancelled",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "list",
+      "sub": "cancelled",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.list.cancelled",
+          "sha256": "8532296270a2273194c3928444d4ff3ccf924f476477e53be952f1dbc0f9404c",
+          "holes": [
+            {
+              "name": "list",
+              "kind": "param_list"
+            }
+          ],
+          "params": [
+            {
+              "name": "Codes#",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.list.walkInCheckouts",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "list",
+      "sub": "walkInCheckouts",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.list.walkInCheckouts",
+          "sha256": "92abf3a274165bdc574f9e616db85320101af6fd22684bb6ab3c0d801d0cc287",
+          "holes": [
+            {
+              "name": "column",
+              "kind": "ident"
+            },
+            {
+              "name": "exclude",
+              "kind": "expr"
+            }
+          ],
+          "params": [
+            {
+              "name": "SinceP",
+              "type": "datetime",
+              "nullable": false
+            },
+            {
+              "name": "Max",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Ex#",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.list.walkInCheckoutsPage",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "list",
+      "sub": "walkInCheckoutsPage",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.list.walkInCheckoutsPage",
+          "variant": "cursor",
+          "sha256": "5575b3b259aa4c923f8a069ef94c7dee6533dfddcc9bb9b93f56c40d9c5b7cac",
+          "holes": [
+            {
+              "name": "column",
+              "kind": "ident"
+            }
+          ],
+          "params": [
+            {
+              "name": "FromP",
+              "type": "datetime",
+              "nullable": false
+            },
+            {
+              "name": "ToP",
+              "type": "datetime",
+              "nullable": false
+            },
+            {
+              "name": "Max",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CursorAtP",
+              "type": "datetime",
+              "nullable": false
+            },
+            {
+              "name": "CursorConf",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "fo.folio.list.walkInCheckoutsPage",
+          "variant": "first",
+          "sha256": "9550ed0c0644486d1f30eb0694d4cc62f0d9875b75f55ec7e1d3f6fc1325fbe8",
+          "holes": [
+            {
+              "name": "column",
+              "kind": "ident"
+            }
+          ],
+          "params": [
+            {
+              "name": "FromP",
+              "type": "datetime",
+              "nullable": false
+            },
+            {
+              "name": "ToP",
+              "type": "datetime",
+              "nullable": false
+            },
+            {
+              "name": "Max",
+              "type": "int",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.transaction.get.earnRevenueSum",
+      "module": "membership",
+      "family": "fo",
+      "area": "transaction",
+      "verb": "get",
+      "sub": "earnRevenueSum",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.transaction.get.earnRevenueSum",
+          "sha256": "68cca4694e4538f47fc349c7b9f072e738becdc0f28710559d0dc5b48389b81f",
+          "holes": [
+            {
+              "name": "scope",
+              "kind": "choice",
+              "choices": [
+                "f.ExternalConfirmNumber = @Ext",
+                "f.ConfirmNum = @Conf AND f.ExternalConfirmNumber IS NULL"
+              ]
+            },
+            {
+              "name": "pairs",
+              "kind": "expr"
+            }
+          ],
+          "params": [
+            {
+              "name": "Ext",
+              "type": "nvarchar",
+              "nullable": true
+            },
+            {
+              "name": "Conf",
+              "type": "decimal",
+              "nullable": true
+            },
+            {
+              "name": "EarnAny#",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "EarnC#",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "EarnS#",
+              "type": "varchar",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.transaction.list.earnRevenueLines",
+      "module": "membership",
+      "family": "fo",
+      "area": "transaction",
+      "verb": "list",
+      "sub": "earnRevenueLines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.transaction.list.earnRevenueLines",
+          "variant": "all",
+          "sha256": "837fa70bed9bfee24c76f8ce14dfceb0710e2b6da24f96eea3c8d5506b645b9b",
+          "holes": [
+            {
+              "name": "scope",
+              "kind": "choice",
+              "choices": [
+                "f.ExternalConfirmNumber = @Ext",
+                "f.ConfirmNum = @Conf AND f.ExternalConfirmNumber IS NULL"
+              ]
+            }
+          ],
+          "params": [
+            {
+              "name": "Ext",
+              "type": "nvarchar",
+              "nullable": true
+            },
+            {
+              "name": "Conf",
+              "type": "decimal",
+              "nullable": true
+            }
+          ]
+        },
+        {
+          "stmt": "fo.transaction.list.earnRevenueLines",
+          "variant": "qualified",
+          "sha256": "fc5ce4ed7114ea9a7b7038fdd353633394160714de874c314e6048a9cb2a9240",
+          "holes": [
+            {
+              "name": "scope",
+              "kind": "choice",
+              "choices": [
+                "f.ExternalConfirmNumber = @Ext",
+                "f.ConfirmNum = @Conf AND f.ExternalConfirmNumber IS NULL"
+              ]
+            },
+            {
+              "name": "pairs",
+              "kind": "expr"
+            }
+          ],
+          "params": [
+            {
+              "name": "Ext",
+              "type": "nvarchar",
+              "nullable": true
+            },
+            {
+              "name": "Conf",
+              "type": "decimal",
+              "nullable": true
+            },
+            {
+              "name": "EarnAny#",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "EarnC#",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "EarnS#",
+              "type": "varchar",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.list.bookingClassification",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "list",
+      "sub": "bookingClassification",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.list.bookingClassification",
+          "sha256": "4148b5fc289ff232a0c5529c8d7cde41b2b32f383c4f096e3f7c8ad83531f2d1",
+          "params": [
+            {
+              "name": "Key",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.list.walkInClassification",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "list",
+      "sub": "walkInClassification",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.list.walkInClassification",
+          "sha256": "a59d9deec84b0e0ddf9debd3571a5ea3b5d295519306fe9016d4c1839882a784",
+          "params": [
+            {
+              "name": "Key",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.get.checkedOutAt",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "get",
+      "sub": "checkedOutAt",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.get.checkedOutAt",
+          "sha256": "c69e7d57d50aea30ef3f8f78281fc4ae49dc5cffd6ec45e28aff0559b582f16e",
+          "params": [
+            {
+              "name": "Code",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.list.roomChargeKeys",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "list",
+      "sub": "roomChargeKeys",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.list.roomChargeKeys",
+          "variant": "booking",
+          "sha256": "f6083eb268e8758a5c7565d3c11845649a16203118071b7909a615c8e1eaa14a",
+          "holes": [
+            {
+              "name": "list",
+              "kind": "param_list"
+            }
+          ],
+          "params": [
+            {
+              "name": "Keys#",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "fo.folio.list.roomChargeKeys",
+          "variant": "walkIn",
+          "sha256": "7a488973bccea8cda1563465b51f6a7f7a0716d18c20bba48a388fd270d03901",
+          "holes": [
+            {
+              "name": "list",
+              "kind": "param_list"
+            }
+          ],
+          "params": [
+            {
+              "name": "Keys#",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.get.duplicate",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "get",
+      "sub": "duplicate",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.get.duplicate",
+          "sha256": "2dd665dd2c531f4cc3b56aab45d9570b484b1e206989067993af193153a95f14",
+          "params": [
+            {
+              "name": "Ext",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Room",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.get.note",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "get",
+      "sub": "note",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.get.note",
+          "sha256": "5e644e51145e4a88d91e9885dbe82274ada2b2634a8d6abd4e19027492c6175a",
+          "params": [
+            {
+              "name": "FolioNum",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.get.linkRow",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "get",
+      "sub": "linkRow",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.get.linkRow",
+          "sha256": "f7702b8aca223403e3ff2b7d274d5bfbb65e4d4f354f6c71c6da5a22460e1b75",
+          "params": [
+            {
+              "name": "FolioNum",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.get.handEntered",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "get",
+      "sub": "handEntered",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.get.handEntered",
+          "sha256": "3b53793c49914094cb93f318ca6bb67116d62e7adecd6399f336e3dd3669eef1",
+          "params": [
+            {
+              "name": "RoomType",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Arrival",
+              "type": "datetime",
+              "nullable": false
+            },
+            {
+              "name": "Departure",
+              "type": "datetime",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.list.lookup",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "list",
+      "sub": "lookup",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.list.lookup",
+          "sha256": "5c306e2fae95cc988887f38b5d9286d4b8d1cc049c34cb76b7c543a4fd52bf63",
+          "holes": [
+            {
+              "name": "c0",
+              "kind": "expr"
+            },
+            {
+              "name": "c1",
+              "kind": "expr"
+            },
+            {
+              "name": "c2",
+              "kind": "expr"
+            },
+            {
+              "name": "c3",
+              "kind": "expr"
+            },
+            {
+              "name": "c4",
+              "kind": "expr"
+            },
+            {
+              "name": "c5",
+              "kind": "expr"
+            },
+            {
+              "name": "c6",
+              "kind": "expr"
+            },
+            {
+              "name": "c7",
+              "kind": "expr"
+            },
+            {
+              "name": "where",
+              "kind": "expr"
+            }
+          ],
+          "params": [
+            {
+              "name": "Ext",
+              "type": "nvarchar",
+              "nullable": true
+            },
+            {
+              "name": "Nums#",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.list.specialRows",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "list",
+      "sub": "specialRows",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.list.specialRows",
+          "sha256": "dd4b1263d0379812dde102ea190ccd60d918fae9e82abd0d40612769b08b72c2",
+          "holes": [
+            {
+              "name": "n0",
+              "kind": "expr"
+            },
+            {
+              "name": "n1",
+              "kind": "expr"
+            },
+            {
+              "name": "n2",
+              "kind": "expr"
+            },
+            {
+              "name": "n3",
+              "kind": "expr"
+            },
+            {
+              "name": "list",
+              "kind": "param_list"
+            },
+            {
+              "name": "cancel",
+              "kind": "expr"
+            }
+          ],
+          "params": [
+            {
+              "name": "Nums#",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.get.hasPosted",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "get",
+      "sub": "hasPosted",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.get.hasPosted",
+          "sha256": "af32330c25786b9d1c0c99830ee38f63d4b6e997deb96131693c55cd01b29ddd",
+          "holes": [
+            {
+              "name": "list",
+              "kind": "param_list"
+            }
+          ],
+          "params": [
+            {
+              "name": "Folios#",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Ref",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Clerk",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.list.guestNames",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "list",
+      "sub": "guestNames",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.list.guestNames",
+          "sha256": "9c54a6010ba13c9f75db41082d376c655cb9358a4c4b882b4de9f211e4ad1789",
+          "holes": [
+            {
+              "name": "isChild",
+              "kind": "expr"
+            }
+          ],
+          "params": [
+            {
+              "name": "FolioNum",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.get.confirmKeys",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "get",
+      "sub": "confirmKeys",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.get.confirmKeys",
+          "sha256": "91fdfb29182863c3fff8319cb2440f7addfd297bb931b8ea1d47f6141056fcf4",
+          "params": [
+            {
+              "name": "FolioNum",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.list.specialAgentRows",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "list",
+      "sub": "specialAgentRows",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.list.specialAgentRows",
+          "sha256": "c4f1c4c986128dd61dc59353d19a4edc0e0a1f927bf25ca09b3973a09198d4ff",
+          "holes": [
+            {
+              "name": "cancelled",
+              "kind": "expr"
+            }
+          ],
+          "params": [
+            {
+              "name": "FolioNum",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "Marker",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.get.nseqIdentity",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "get",
+      "sub": "nseqIdentity",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.get.nseqIdentity",
+          "sha256": "ed70edc38518648bc73ec7953cd3d78f969f36235e81c6774b718df223df95d7",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.get.byExternal",
+      "module": "membership",
+      "family": "fo",
+      "area": "profile",
+      "verb": "get",
+      "sub": "byExternal",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.profile.get.byExternal",
+          "sha256": "a81d15b0ee0c1f763e079dfc019d1c73ee57adf31db922d4c63c271c491e401b",
+          "params": [
+            {
+              "name": "Ext",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.get.travelAgent",
+      "module": "membership",
+      "family": "fo",
+      "area": "profile",
+      "verb": "get",
+      "sub": "travelAgent",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.profile.get.travelAgent",
+          "sha256": "2f0c5db9a4af9d6228fd965d03d8d87b0da3e0c42889968fc1ff38301fa10b11",
+          "params": [
+            {
+              "name": "Code",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.update.fields",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "update",
+      "sub": "fields",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.folio.update.fields",
+          "sha256": "65395b4949265e32fcf88b91a18c1adda72388e746cd646c4d12f7bda607de77",
+          "holes": [
+            {
+              "name": "set",
+              "kind": "set_list"
+            }
+          ],
+          "open_params": true,
+          "params": [
+            {
+              "name": "FolioNum",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.delete.rates",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "delete",
+      "sub": "rates",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.folio.delete.rates",
+          "sha256": "a52fea4da5f621e00a6511cac0a1a0cd721cfa4aa96e8418412629575704e77d",
+          "params": [
+            {
+              "name": "FolioNum",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.update.cancelNames",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "update",
+      "sub": "cancelNames",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.folio.update.cancelNames",
+          "sha256": "d221f1737fda924da15b2ec6097e0b1cbfdd9f7ae8c22cd919c61e3166f14b85",
+          "params": [
+            {
+              "name": "CancelNum",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "FolioNum",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.create.folio",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "create",
+      "sub": "folio",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.folio.create.folio",
+          "sha256": "7531e28403c8753f7eb7ef425f0e640990a4c1bdc89de545b4a08f49287ade69",
+          "holes": [
+            {
+              "name": "cols",
+              "kind": "ident_list"
+            },
+            {
+              "name": "vals",
+              "kind": "value_list"
+            }
+          ],
+          "open_params": true,
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.create.rate",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "create",
+      "sub": "rate",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.folio.create.rate",
+          "sha256": "cb56b0852303fecd7d1eca9c41691da81bbace8e359fc917c4694c03f03210c0",
+          "holes": [
+            {
+              "name": "cols",
+              "kind": "ident_list"
+            },
+            {
+              "name": "vals",
+              "kind": "value_list"
+            }
+          ],
+          "open_params": true,
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.create.guestName",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "create",
+      "sub": "guestName",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.folio.create.guestName",
+          "sha256": "8bede3d8004fb3915a111a22a24e946fbcb37978a74ad9359fc071320e91ba42",
+          "holes": [
+            {
+              "name": "cols",
+              "kind": "ident_list"
+            },
+            {
+              "name": "vals",
+              "kind": "value_list"
+            }
+          ],
+          "open_params": true,
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.create.special",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "create",
+      "sub": "special",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.folio.create.special",
+          "sha256": "c94df88944ab2fa9e2f45784e197c346cbd423d332a1f1ac7add7570b8cce6bb",
+          "holes": [
+            {
+              "name": "cols",
+              "kind": "ident_list"
+            },
+            {
+              "name": "vals",
+              "kind": "value_list",
+              "literals": [
+                "(SELECT ISNULL(MAX(s.nSeq), 0) + 1 FROM Folio_Special s WITH (UPDLOCK, HOLDLOCK) WHERE s.FolioNum = @FolioNum)"
+              ]
+            }
+          ],
+          "open_params": true,
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.create.profile",
+      "module": "membership",
+      "family": "fo",
+      "area": "profile",
+      "verb": "create",
+      "sub": "profile",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.profile.create.profile",
+          "sha256": "f9e39ec5b0934b7d951d0471738502b764a4c36ed788f9db367f95807e0b0a0d",
+          "holes": [
+            {
+              "name": "cols",
+              "kind": "ident_list"
+            },
+            {
+              "name": "vals",
+              "kind": "value_list"
+            }
+          ],
+          "open_params": true,
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.update.guestName",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "update",
+      "sub": "guestName",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.folio.update.guestName",
+          "sha256": "615d5488e5d08a6b0730e137957a12c55900c26cd3870cb5cb785efc79a48049",
+          "holes": [
+            {
+              "name": "set",
+              "kind": "set_list"
+            }
+          ],
+          "open_params": true,
+          "params": [
+            {
+              "name": "IdAddition",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "FolioNum",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.delete.guestName",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "delete",
+      "sub": "guestName",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.folio.delete.guestName",
+          "sha256": "d99cbe00ad0bcd17f02b561286c49b22cd4da6348d73f3e28cfe069972c85f87",
+          "params": [
+            {
+              "name": "Id",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "FolioNum",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.delete.specialAgentRows",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "delete",
+      "sub": "specialAgentRows",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.folio.delete.specialAgentRows",
+          "sha256": "d5044c2989502a84a64c9826d68409f6003b5daa078e270d38cdc208d0a73a27",
+          "params": [
+            {
+              "name": "FolioNum",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "Marker",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.update.adoptLegacy",
+      "module": "membership",
+      "family": "fo",
+      "area": "profile",
+      "verb": "update",
+      "sub": "adoptLegacy",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.profile.update.adoptLegacy",
+          "sha256": "b707e95d258751a9b33af25b3fcb51eeff45f80d02098de4687bdf9001c7c21a",
+          "params": [
+            {
+              "name": "Code",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "ProfileNumber",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "Legacy",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.update.fillBlank",
+      "module": "membership",
+      "family": "fo",
+      "area": "profile",
+      "verb": "update",
+      "sub": "fillBlank",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.profile.update.fillBlank",
+          "sha256": "826b4ee89eddec9736f0144d259bf8eb1f26f40629eda383eb62790bccd1f83f",
+          "holes": [
+            {
+              "name": "set",
+              "kind": "set_list"
+            }
+          ],
+          "open_params": true,
+          "params": [
+            {
+              "name": "ProfileNumber",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.get.folioNumber",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "get",
+      "sub": "folioNumber",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.folio.get.folioNumber",
+          "sha256": "4789bb1df7e2f5f9e2e9e29864aa265123c08429c8afcec1b8c9199fa3b4d08e",
+          "proc": true,
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.get.confirmNumber",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "get",
+      "sub": "confirmNumber",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.folio.get.confirmNumber",
+          "sha256": "025a5d7b8e2b2caaaae92134b8d824b4a6c5243e664c9c95361f98ae5417fcbb",
+          "proc": true,
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.get.cancelNumber",
+      "module": "membership",
+      "family": "fo",
+      "area": "folio",
+      "verb": "get",
+      "sub": "cancelNumber",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.folio.get.cancelNumber",
+          "sha256": "8821d9cda75173ac0f0a64d1163ff964ad2e97aeb8f44c67db4cffd8e9d6c6f9",
+          "proc": true,
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.get.profileNumber",
+      "module": "membership",
+      "family": "fo",
+      "area": "profile",
+      "verb": "get",
+      "sub": "profileNumber",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.profile.get.profileNumber",
+          "sha256": "6a246a7275ca73c7d64f5fab1c91d6fef2d6e4465757a13f9daa4571e0a549fa",
+          "proc": true,
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.transaction.post.discount",
+      "module": "membership",
+      "family": "fo",
+      "area": "transaction",
+      "verb": "post",
+      "sub": "discount",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.transaction.post.discount",
+          "sha256": "e130e09766d992012ed6a8d415fa4cc3bc03f27b1bcee6794f426320f36cd3e1",
+          "proc": true,
+          "params": [
+            {
+              "name": "FolioNum",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "BillAmount",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "BillExRate",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "TransactionCode",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "TransactionSubCode",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "sTransactionDate",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "RoomCode",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "RefNumber",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "TransactionAmount",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "FolioBalanceCode",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "MealPeriodNumber",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Comment",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "sSystemTime",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "OriginAmount",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "OriginCurrency",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "OriginFolioNumber",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "PostingClerkID",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "NumberCover",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "OriginRoom",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Discount",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.applock",
+      "module": "membership",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "applock",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.applock",
+          "sha256": "9d27d4fe2c9efd2c2c65e83a0d0c566bd20aefb9de46e0e14f353c34836bfb85",
+          "proc": true,
+          "params": [
+            {
+              "name": "Resource",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "LockMode",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "LockOwner",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "LockTimeout",
+              "type": "int",
+              "nullable": false
+            }
+          ]
         }
       ]
     }
