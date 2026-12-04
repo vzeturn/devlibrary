@@ -6,6 +6,9 @@
 
 use dl_uuid::Uuid;
 
+use dl_decimal::Decimal;
+
+use super::ar_correction::ArCorrectionUnit;
 use super::ar_post_invoice::ArPostUnit;
 use super::error::Result;
 use super::fo_post_batch::FoPostBatchUnit;
@@ -13,6 +16,7 @@ use super::master::{MasterEntity, MasterKey};
 use super::meal_check::MealCheckUnit;
 use super::money_card::MoneyCardUnit;
 use super::stock_unit::TxnStockUnit;
+use super::tip_group::TipGroupUnit;
 use super::txn::TxnCommandUnit;
 use super::txn_counters::TxnCounterUnit;
 use super::txn_room_charge::TxnRoomChargeUnit;
@@ -20,11 +24,11 @@ use crate::contracts::mapping::VendorRow;
 use crate::contracts::wire::StaffClerk;
 use crate::contracts::wire::{
     OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckCloseResult, OrderCheckLine,
-    OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckResult, OrderComboPostPayload,
-    OrderCoversPayload, OrderItemPostPayload, OrderItemVoidPayload, OrderItemsMovePayload,
-    OrderPoNumberPayload, OrderRoomChargePayload, OrderSendPayload, OrderTableChangePayload,
-    OrderTableTransferPayload, OrderTenderAddPayload, OrderTenderRemovePayload,
-    ReservationSavePayload, SyncCommandResult,
+    OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckReopenPayload, OrderCheckResult,
+    OrderComboPostPayload, OrderCoversPayload, OrderItemPostPayload, OrderItemVoidPayload,
+    OrderItemsMovePayload, OrderPoNumberPayload, OrderRoomChargePayload, OrderSendPayload,
+    OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload,
+    OrderTenderRemovePayload, ReservationSavePayload, SyncCommandResult,
 };
 use crate::util::ctx::Ctx;
 
@@ -149,8 +153,14 @@ pub trait SiteCommandUnit {
     /// The AR post log and invoice writes of `txn.ar_post_invoice` (RT-1558 S031) in the same
     /// transaction.
     fn ar_post(&mut self) -> &mut dyn ArPostUnit;
+    /// The A/R corrections (RT-1772: unapply, folio transfer) in the same transaction.
+    fn ar_correction(&mut self) -> &mut dyn ArCorrectionUnit;
+
     /// The meal check write-back (RT-1737 S117) in the same transaction.
     fn meal_check(&mut self) -> &mut dyn MealCheckUnit;
+
+    /// The tip group snapshot write (RT-1776 S097) in the same transaction.
+    fn tip_group(&mut self) -> &mut dyn TipGroupUnit;
 }
 
 /// What one cashier write changes at the store (`CashierApply`, ADR 0150): the
@@ -289,6 +299,14 @@ pub trait OrderCommandUnit {
         payload: &OrderCheckClosePayload,
         ctx: &Ctx,
     ) -> Result<OrderCloseOutcome>;
+
+    /// `order.check_reopen` (RT-1766 S085): the closed bill back in the open-check tables with
+    /// the reversal of its Front Office post, or the refusal (which wrote nothing).
+    fn reopen_check(
+        &mut self,
+        payload: &OrderCheckReopenPayload,
+        ctx: &Ctx,
+    ) -> Result<OrderReopenOutcome>;
 }
 
 /// The SMILE_POS writes and reads of the table and multi-check verbs (OW1e, ADR 0112).
@@ -387,8 +405,48 @@ impl OrderPostOutcome {
     }
 }
 
+/// What the Front Office reversal of `order.check_reopen` posted.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct FolioReversal {
+    /// The close's post was reversed (false: the store does not post this check).
+    pub folio_reversed: bool,
+    /// The folio posted to (0 when none).
+    pub folio_num: i64,
+    /// Calls of the vendor post.
+    pub reversed_lines: i32,
+    /// Sum of the posted amounts, base currency.
+    pub reversed_amount: Decimal,
+}
+
+/// The reversal of a reopened bill, or the reason the batch refused the reopen.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OrderReopenOutcome {
+    /// The reversal (also when nothing had to be reversed).
+    pub reversal: Option<FolioReversal>,
+    /// The refusal.
+    pub reason: Option<String>,
+}
+
+impl OrderReopenOutcome {
+    /// A reopened bill.
+    pub fn done(reversal: FolioReversal) -> OrderReopenOutcome {
+        OrderReopenOutcome {
+            reversal: Some(reversal),
+            reason: None,
+        }
+    }
+
+    /// A refusal.
+    pub fn refused(reason: &str) -> OrderReopenOutcome {
+        OrderReopenOutcome {
+            reversal: None,
+            reason: Some(reason.to_owned()),
+        }
+    }
+}
+
 /// The closed bill, or the reason the close batch refused it with.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct OrderCloseOutcome {
     /// The closed bill.
     pub closed: Option<OrderCheckCloseResult>,

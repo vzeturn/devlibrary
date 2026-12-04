@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use dl_agent_pda_sync::contracts::wire::OrderCheckLine;
+use dl_decimal::Decimal;
 
 /// A KDS line.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -27,6 +28,10 @@ pub struct Check {
 pub struct OrderBook {
     pub checks: HashMap<(i32, i64), Check>,
     pub lines: BTreeMap<(i64, i64), OrderCheckLine>,
+    /// The permanent rows of closed checks (`dbo.Trn`), back to `lines` on a reopen.
+    pub closed_lines: BTreeMap<(i64, i64), OrderCheckLine>,
+    /// SMILE_FO postings of room charges, one entry per close (+) or reopen (-).
+    pub folio: Vec<Decimal>,
     pub items: HashSet<String>,
     pub next_check_no: i64,
     pub next_trn_seq: i64,
@@ -37,6 +42,8 @@ impl Default for OrderBook {
         OrderBook {
             checks: HashMap::new(),
             lines: BTreeMap::new(),
+            closed_lines: BTreeMap::new(),
+            folio: Vec::new(),
             items: ["CF01", "TEA"].iter().map(|s| (*s).to_owned()).collect(),
             next_check_no: 7001,
             next_trn_seq: 1,

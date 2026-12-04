@@ -64,6 +64,9 @@ pub mod site_command_types {
     pub const FO_MEAL_GROUPS: &str = "fo.meal_groups";
     /// One used meal written to (or, reversing, deleted from) `dbo.POSMealCheck` (RT-1737 S117).
     pub const POS_MEAL_CHECK_POST: &str = "pos.meal_check_post";
+    /// The cloud's active tip groups written to `dbo.TipGroup` as one full snapshot (RT-1776 S097,
+    /// ADR 0219).
+    pub const POS_TIP_GROUP_SYNC: &str = "pos.tip_group_sync";
     /// Read-only reconcile of the order rows the agent's commands left in SMILE_POS
     /// (RT-1365, ADR 0182). Check numbers only.
     pub const POS_ORDER_RESIDUE: &str = "pos.order_residue";
@@ -99,8 +102,9 @@ pub mod site_command_contract {
     use super::*;
     use crate::contracts::wire::{
         money_card_types, money_command_types as m, order_command_types as o, pos_stock_types,
-        table_command_types as t, txn_ar_post_types, txn_command_types as x, txn_fo_post_types,
-        txn_stock_count_types, txn_stock_issue_types, txn_stock_receipt_types, txn_stock_types,
+        table_command_types as t, txn_ar_correction_types, txn_ar_post_types,
+        txn_command_types as x, txn_fo_post_types, txn_stock_count_types, txn_stock_issue_types,
+        txn_stock_receipt_types, txn_stock_types,
     };
 
     /// Contract version.
@@ -155,6 +159,8 @@ pub mod site_command_contract {
         spec(site_command_types::POS_MEAL_CHECK_POST, Durable, 8),
         spec(site_command_types::POS_ORDER_RESIDUE, Durable, 3),
         spec(site_command_types::POS_PO_NUMBER_READ, Durable, 3),
+        // RT-1776 S097 (ADR 0219): the tip groups snapshot into dbo.TipGroup.
+        spec(site_command_types::POS_TIP_GROUP_SYNC, Durable, 8),
         // RT-1024 (ADR 0165): read-only SMILE_BO stock balance; ported to Rust by RT-1427.
         spec(pos_stock_types::STOCK_BALANCE, Durable, 3),
         spec(o::CHECK_OPEN, Interactive, 3),
@@ -171,6 +177,8 @@ pub mod site_command_contract {
         spec(m::TENDER_ADD, Interactive, 3),
         spec(m::TENDER_REMOVE, Interactive, 3),
         spec(m::CHECK_CLOSE, Interactive, 3),
+        spec(m::ROOM_CHARGE, Interactive, 3),
+        spec(m::CHECK_REOPEN, Interactive, 3), // RT-1766 S085
         // ADR 0208: the money card verbs; the command log dedupes a write, a read is tried once.
         spec(money_card_types::ISSUE, Interactive, 3),
         spec(money_card_types::TOPUP, Interactive, 3),
@@ -208,6 +216,9 @@ pub mod site_command_contract {
         // RT-1558 S031: the A/R invoice of a closed cloud bill (or its deletion on reopen), same
         // delivery as the FO batch.
         spec(txn_ar_post_types::AR_POST_INVOICE, Durable, 10),
+        // RT-1772 (ADR 0239): the A/R corrections, same delivery as the A/R invoice.
+        spec(txn_ar_correction_types::AR_UNAPPLY, Durable, 10),
+        spec(txn_ar_correction_types::AR_FOLIO_TRANSFER, Durable, 10),
     ];
 
     /// The spec of a type (ordinal).

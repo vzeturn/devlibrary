@@ -6,21 +6,27 @@
 
 #![allow(dead_code)]
 
+mod ar_correction;
 mod ar_post;
 mod cashier;
 mod fo_post;
 mod master;
 mod meal;
 mod money;
+#[allow(unused_imports)]
+pub use money::FAKE_FOLIO;
 mod money_card;
 mod nudge;
 mod orders;
 mod stock;
 pub mod stock_cmd;
 mod tables;
+mod tip;
 mod txn;
 mod txn_fo;
 
+#[allow(unused_imports)]
+pub use ar_correction::{ArCorrectionBook, FakeApply, FakeDetail};
 #[allow(unused_imports)]
 pub use ar_post::{ArPostBook, FakeArInvoice};
 #[allow(unused_imports)]
@@ -37,6 +43,8 @@ pub use money_card::{FakeCardAccount, FakeCardTrn, MoneyCardBook};
 pub use nudge::CountingNudge;
 pub use orders::{Check, Line, OrderBook};
 pub use stock::StockState;
+#[allow(unused_imports)]
+pub use tip::TipBook;
 pub use txn::TxnState;
 #[allow(unused_imports)]
 pub use txn_fo::{CounterBook, FakeFolioRow, FolioBook};
@@ -48,19 +56,20 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use dl_agent_pda_sync::commands::master::{MasterEntity, MasterKey};
 use dl_agent_pda_sync::commands::{
     CashierCommandUnit, CheckMoneyFacts, CommandError, CommandWork, EmptyBillFacts, MealCheckUnit,
-    OrderCloseOutcome, OrderCommandUnit, OrderLineFacts, OrderPostOutcome, Result,
-    SiteCommandStore, SiteCommandUnit, StoreColumn, TableCommandUnit, TxnCommandUnit,
+    OrderCloseOutcome, OrderCommandUnit, OrderLineFacts, OrderPostOutcome, OrderReopenOutcome,
+    Result, SiteCommandStore, SiteCommandUnit, StoreColumn, TableCommandUnit, TxnCommandUnit,
     TxnCounterUnit, TxnRoomChargeUnit, TxnStockUnit,
 };
 use dl_agent_pda_sync::config::{ManualClock, SharedClock, Timestamp};
 use dl_agent_pda_sync::contracts::mapping::VendorRow;
 use dl_agent_pda_sync::contracts::wire::{
     CheckStateHeader, OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckLine,
-    OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckResult, OrderComboPostPayload,
-    OrderCoversPayload, OrderItemPostPayload, OrderItemVoidPayload, OrderItemsMovePayload,
-    OrderPoNumberPayload, OrderRoomChargePayload, OrderSendPayload, OrderTableChangePayload,
-    OrderTableTransferPayload, OrderTenderAddPayload, OrderTenderRemovePayload,
-    ReservationSavePayload, SyncCommandResult, kds_line_actions, order_command_reasons as reasons,
+    OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckReopenPayload, OrderCheckResult,
+    OrderComboPostPayload, OrderCoversPayload, OrderItemPostPayload, OrderItemVoidPayload,
+    OrderItemsMovePayload, OrderPoNumberPayload, OrderRoomChargePayload, OrderSendPayload,
+    OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload,
+    OrderTenderRemovePayload, ReservationSavePayload, SyncCommandResult, kds_line_actions,
+    order_command_reasons as reasons,
 };
 use dl_agent_pda_sync::util::ctx::Ctx;
 use dl_decimal::Decimal;
@@ -90,6 +99,10 @@ pub struct State {
     pub fo_post: FoPostBook,
     /// `txn.ar_post_invoice` (RT-1558 S031): `dbo.Pda_ArPostLog` + the AR database.
     pub ar_post: ArPostBook,
+    /// `txn.ar_unapply` / `txn.ar_folio_transfer` (RT-1772): `dbo.Pda_ArCorrectionLog` + the AR rows.
+    pub ar_correction: ArCorrectionBook,
+    /// `pos.tip_group_sync` (RT-1776 S097): the POS database's `dbo.TipGroup`.
+    pub tip: TipBook,
     /// `pos.meal_check_post` (RT-1737 S117): `dbo.POSMealCheck` + the entitled folios.
     pub meal: MealBook,
     /// `dbo.IClassDef`: `ClsCode` to `ClsName`.
@@ -115,6 +128,8 @@ impl Default for State {
             money_cards: MoneyCardBook::default(),
             fo_post: FoPostBook::default(),
             ar_post: ArPostBook::default(),
+            ar_correction: ArCorrectionBook::default(),
+            tip: TipBook::default(),
             meal: MealBook::default(),
             item_classes: BTreeMap::new(),
             cashiers: BTreeMap::new(),
@@ -138,6 +153,8 @@ pub struct Knobs {
     pub kds_accept_columns_missing: bool,
     pub throw_in_work: Option<Throw>,
     pub post_refusal: Option<String>,
+    /// When set, `order.check_reopen` is refused with this reason (a folio guard).
+    pub reopen_refusal: Option<String>,
     pub close_before_covers: bool,
     pub missing_columns: HashSet<String>,
     pub paid_checks: HashSet<i64>,
@@ -434,7 +451,15 @@ impl SiteCommandUnit for Unit<'_> {
         self
     }
 
+    fn ar_correction(&mut self) -> &mut dyn dl_agent_pda_sync::commands::ArCorrectionUnit {
+        self
+    }
+
     fn meal_check(&mut self) -> &mut dyn MealCheckUnit {
+        self
+    }
+
+    fn tip_group(&mut self) -> &mut dyn dl_agent_pda_sync::commands::TipGroupUnit {
         self
     }
 
@@ -706,6 +731,10 @@ impl OrderCommandUnit for Unit<'_> {
 
     fn close_check(&mut self, p: &OrderCheckClosePayload, _: &Ctx) -> Result<OrderCloseOutcome> {
         Ok(self.fake_close_check(p))
+    }
+
+    fn reopen_check(&mut self, p: &OrderCheckReopenPayload, _: &Ctx) -> Result<OrderReopenOutcome> {
+        Ok(self.fake_reopen_check(p))
     }
 }
 

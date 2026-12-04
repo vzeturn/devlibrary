@@ -16,6 +16,7 @@ use super::error::{CommandError, Result};
 use super::money_card::MoneyCardSource;
 use super::po_number_read::PoNumberReadSource;
 use super::resnapshot::ResnapshotCommandHandler;
+use super::schema_guard::LogOnlyEvents;
 use super::schema_guard::TableSchemaGuard;
 use super::units::{CommandWork, SiteCommandStore, SiteCommandUnit};
 use crate::capture::CaptureNudge;
@@ -32,14 +33,15 @@ use crate::contracts::wire::{
     ReservationSavePayload, ReservationSavedResult, SyncCommand, SyncCommandResult,
     check_aggregate, kds_line_actions, money_card_types, money_command_types,
     order_command_reasons as order, order_command_types, pos_stock_types, site_command_reasons,
-    site_command_types, table_command_reasons as table, table_command_types, txn_ar_post_types,
-    txn_command_types, txn_fo_post_types, txn_stock_count_types, txn_stock_issue_types,
-    txn_stock_receipt_types, txn_stock_types,
+    site_command_types, table_command_reasons as table, table_command_types,
+    txn_ar_correction_types, txn_ar_post_types, txn_command_types, txn_fo_post_types,
+    txn_stock_count_types, txn_stock_issue_types, txn_stock_receipt_types, txn_stock_types,
 };
 use crate::legacy_export::{LEGACY_EXPORT, LegacyExportCommandHandler};
-use crate::reporting::{Logger, Value};
+use crate::reporting::{Logger, SiteEvents, Value};
 use crate::util::ctx::Ctx;
 
+mod ar_correction;
 mod ar_post_invoice;
 mod cashier;
 mod fo_post_batch;
@@ -53,6 +55,7 @@ mod stock_count;
 mod stock_issue;
 mod stock_receipt;
 mod stock_run;
+mod tip_group;
 mod txn;
 mod txn_counters;
 mod txn_room_charge;
@@ -171,6 +174,12 @@ const ADVERTISED_TXN: &[&str] = &[
     txn_ar_post_types::AR_POST_INVOICE,
     // RT-1737 S117: the meal check write-back into dbo.POSMealCheck.
     site_command_types::POS_MEAL_CHECK_POST,
+    // RT-1772 (ADR 0239): the A/R corrections; the cloud refuses a correction while an agent
+    // does not advertise them.
+    txn_ar_correction_types::AR_UNAPPLY,
+    txn_ar_correction_types::AR_FOLIO_TRANSFER,
+    // RT-1776 S097: queued only for an agent that advertises the tip group snapshot.
+    site_command_types::POS_TIP_GROUP_SYNC,
 ];
 
 /// The order, table and money command types this agent runs: its heartbeat `commands`
@@ -204,6 +213,8 @@ pub struct SiteCommandExecutor {
     nudge: Option<Arc<dyn CaptureNudge>>,
     grants: Option<Arc<dyn GrantsCheck>>,
     schema: Arc<TableSchemaGuard>,
+    /// The host's site events (the reopen audit, RT-1766); log only until `with_events`.
+    events: Arc<dyn SiteEvents>,
     reads: pos_reads::PosReads,
     /// The SMILE_BO databases the stock verbs already checked in this run.
     stock_caches: stock_run::StockCaches,
@@ -224,6 +235,7 @@ impl SiteCommandExecutor {
     pub fn new(store: Arc<dyn SiteCommandStore>, clock: SharedClock, log: &Logger) -> Self {
         let log = log.for_category(CATEGORY);
         let schema = Arc::new(TableSchemaGuard::log_only(&log));
+        let events: Arc<dyn SiteEvents> = Arc::new(LogOnlyEvents(log.clone()));
         SiteCommandExecutor {
             store,
             clock,
@@ -239,6 +251,7 @@ impl SiteCommandExecutor {
             nudge: None,
             grants: None,
             schema,
+            events,
             reads: pos_reads::PosReads::default(),
             stock_caches: stock_run::StockCaches::default(),
             mapper: None,
@@ -322,6 +335,12 @@ impl SiteCommandExecutor {
         self
     }
 
+    /// Reports the reopen audit through `events` (the host's site events).
+    pub fn with_events(mut self, events: Arc<dyn SiteEvents>) -> Self {
+        self.events = events;
+        self
+    }
+
     /// Runs `command` (`ExecuteAsync`).
     pub fn execute(&self, command: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
         let result = match self.dispatch(command, ctx) {
@@ -330,7 +349,8 @@ impl SiteCommandExecutor {
                 if (is_order_verb(&command.type_)
                     || txn_command_types::is_txn(Some(&command.type_))
                     || money_card_types::WRITES.contains(&command.type_.as_str())
-                    || command.type_ == site_command_types::POS_MEAL_CHECK_POST)
+                    || command.type_ == site_command_types::POS_MEAL_CHECK_POST
+                    || command.type_ == site_command_types::POS_TIP_GROUP_SYNC)
                     && e.is_permission_denied() =>
             {
                 // Terminal, not retried to dead (GR1): the transaction rolled back and
@@ -409,6 +429,7 @@ impl SiteCommandExecutor {
             s::POS_MEAL_CHECK_POST => self.pos_meal_check_post(c, ctx),
             s::POS_ORDER_RESIDUE => self.pos_order_residue(c, ctx),
             s::POS_PO_NUMBER_READ => self.pos_po_number_read(c, ctx),
+            s::POS_TIP_GROUP_SYNC => self.pos_tip_group_sync(c, ctx),
             money_card_types::ISSUE => self.money_card_issue(c, ctx),
             money_card_types::TOPUP => self.money_card_top_up(c, ctx),
             money_card_types::BALANCE => self.money_card_balance(c, ctx),
@@ -433,6 +454,7 @@ impl SiteCommandExecutor {
             money_command_types::TENDER_REMOVE => self.tender_remove(c, ctx),
             money_command_types::ROOM_CHARGE => self.room_charge(c, ctx),
             money_command_types::CHECK_CLOSE => self.check_close(c, ctx),
+            money_command_types::CHECK_REOPEN => self.check_reopen(c, ctx),
             t::CHECK_CANCEL_EMPTY => self.check_cancel_empty(c, ctx),
             t::PO_NUMBER => self.po_number(c, ctx),
             txn_command_types::SNAPSHOT => self.txn_snapshot(c, ctx),
@@ -450,6 +472,8 @@ impl SiteCommandExecutor {
             txn_command_types::ROOM_CHARGE_VOID => self.txn_room_charge_void(c, ctx),
             txn_fo_post_types::FO_POST_BATCH => self.txn_fo_post_batch(c, ctx),
             txn_ar_post_types::AR_POST_INVOICE => self.txn_ar_post_invoice(c, ctx),
+            txn_ar_correction_types::AR_UNAPPLY => self.txn_ar_unapply(c, ctx),
+            txn_ar_correction_types::AR_FOLIO_TRANSFER => self.txn_ar_folio_transfer(c, ctx),
             _ => Ok(self.reject(c, reasons::UNKNOWN_TYPE)),
         }
     }

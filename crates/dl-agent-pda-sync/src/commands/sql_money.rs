@@ -4,14 +4,15 @@
 
 use dl_tds::{Param, ParamValue, Results, Value};
 
+use super::batches_folio::CHECK_REOPEN;
 use super::batches_money as b;
 use super::error::{CommandError, Result};
 use super::sql;
 use super::sql_store::SqlSiteCommandUnit;
-use super::units::{OrderCloseOutcome, OrderPostOutcome};
+use super::units::{FolioReversal, OrderCloseOutcome, OrderPostOutcome, OrderReopenOutcome};
 use crate::contracts::wire::{
-    OrderCheckClosePayload, OrderCheckCloseResult, OrderRoomChargePayload, OrderTenderAddPayload,
-    OrderTenderRemovePayload,
+    OrderCheckClosePayload, OrderCheckCloseResult, OrderCheckReopenPayload, OrderRoomChargePayload,
+    OrderTenderAddPayload, OrderTenderRemovePayload,
 };
 use crate::util::ctx::Ctx;
 
@@ -77,6 +78,16 @@ pub fn check_close_parameters(p: &OrderCheckClosePayload) -> Vec<Param> {
         rvc(p.rvc_no),
         check(p.check_no),
         sql::text_param("CloseBy", Some(&p.cashier)),
+    ]
+}
+
+/// The parameters of [`CHECK_REOPEN`] (RT-1766): the bill's keys and the cashier, who signs the
+/// `MemberPoint` row that takes the close's award back (POS WIN's reopen records no user on the bill).
+pub fn check_reopen_parameters(p: &OrderCheckReopenPayload) -> Vec<Param> {
+    vec![
+        rvc(p.rvc_no),
+        check(p.check_no),
+        sql::text_param("ReopenBy", Some(&p.cashier)),
     ]
 }
 
@@ -208,5 +219,27 @@ pub(super) fn close_check(
         sub_total: decimal(&row, 3)?,
         total_paid: decimal(&row, 4)?,
         already_closed: row.is_out == 2,
+    }))
+}
+
+pub(super) fn reopen_check(
+    u: &mut SqlSiteCommandUnit<'_>,
+    p: &OrderCheckReopenPayload,
+    ctx: &Ctx,
+) -> Result<OrderReopenOutcome> {
+    let r = sql::query(u.c, CHECK_REOPEN, &check_reopen_parameters(p), ctx)?;
+    let Some(row) = status_row(&r, 6)? else {
+        return Err(CommandError::invalid(
+            "The reopen batch returned no status row.",
+        ));
+    };
+    if row.is_out != 0 {
+        return Ok(OrderReopenOutcome::refused(&row.reason));
+    }
+    Ok(OrderReopenOutcome::done(FolioReversal {
+        folio_reversed: sql::int32(row.values, 2)? != 0,
+        folio_num: sql::int64(row.values, 3)?,
+        reversed_lines: sql::int32(row.values, 4)?,
+        reversed_amount: decimal(&row, 5)?,
     }))
 }

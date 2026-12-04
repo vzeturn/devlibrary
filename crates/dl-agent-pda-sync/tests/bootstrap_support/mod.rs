@@ -151,7 +151,10 @@ fn matches(step: &BootstrapStep, script: &str) -> bool {
         }
         StepKind::PoNumberGrants => grant && script.contains("dbo.tmpInvoice (PONumber)"),
         StepKind::FoPostGrants => grant && script.contains("dbo.HotelParameter"),
-        StepKind::ArPostGrants => grant && script.contains("dbo.ARReCalculateBalance"),
+        StepKind::ArPostGrants => {
+            grant && script.contains("dbo.ARReCalculateBalance") && !script.contains("dbo.ARApply")
+        }
+        StepKind::ArCorrectionGrants => grant && script.contains("dbo.ARApply"),
         StepKind::MealGrants => grant && script.contains("dbo.POSMealCheck"),
         StepKind::FoPictureGrants => {
             grant && script.contains("dbo.AdditionalName") && script.contains("dbo.ProfilePicture")
@@ -365,6 +368,7 @@ pub fn agent_owned(t: &str) -> bool {
         || t.starts_with("Pda_TxnStock")
         || t == "Pda_FoPostLog"
         || t == "Pda_ArPostLog"
+        || t == "Pda_ArCorrectionLog"
 }
 
 /// The code of a script without its `--` comments.

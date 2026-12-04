@@ -446,7 +446,15 @@ impl SiteCommandUnit for SqlSiteCommandUnit<'_> {
         self
     }
 
+    fn ar_correction(&mut self) -> &mut dyn super::ar_correction::ArCorrectionUnit {
+        self
+    }
+
     fn meal_check(&mut self) -> &mut dyn super::meal_check::MealCheckUnit {
+        self
+    }
+
+    fn tip_group(&mut self) -> &mut dyn super::tip_group::TipGroupUnit {
         self
     }
 }

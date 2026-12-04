@@ -192,6 +192,7 @@ pub fn build(
         .with_stock_balance(stock_balance)
         .with_grants(grants.clone())
         .with_schema(schema)
+        .with_events(events.clone())
         .with_mapper(mapper);
     if let Some(n) = &extras.nudge {
         executor = executor.with_nudge(n.clone());

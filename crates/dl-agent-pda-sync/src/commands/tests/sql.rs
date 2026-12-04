@@ -331,6 +331,7 @@ fn strip(sql: &str) -> String {
 }
 
 const TYPES: &[&str] = &[
+    "SYSNAME",
     "TABLE",
     "INT",
     "BIGINT",

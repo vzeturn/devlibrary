@@ -27,6 +27,8 @@ mod staff_sync;
 mod streams;
 mod sync_verify;
 mod table_commands;
+mod tip_group;
+mod txn_ar_correction;
 mod txn_ar_post;
 mod txn_commands;
 mod txn_counters;
@@ -59,8 +61,9 @@ pub use meal_check::{
 };
 pub use meal_groups::{FoMealGroup, FoMealGroupsPayload, FoMealGroupsResult};
 pub use money::{
-    OrderCheckClosePayload, OrderCheckCloseResult, OrderRoomChargePayload, OrderTenderAddPayload,
-    OrderTenderRemovePayload, money_command_reasons, money_command_types,
+    OrderCheckClosePayload, OrderCheckCloseResult, OrderCheckReopenPayload, OrderCheckReopenResult,
+    OrderRoomChargePayload, OrderTenderAddPayload, OrderTenderRemovePayload, money_command_reasons,
+    money_command_types,
 };
 pub use money_card::{
     MoneyCardBalancePayload, MoneyCardBalanceResult, MoneyCardIssuePayload, MoneyCardStoreAccount,
@@ -110,6 +113,15 @@ pub use table_commands::{
     OrderItemsMovePayload, OrderMultiCheckResult, OrderPoNumberPayload, OrderTableChangePayload,
     OrderTableTransferPayload, is_local_timestamp, multi_check_aggregate, table_command_reasons,
     table_command_types,
+};
+pub use tip_group::{
+    PosTipGroupSyncPayload, PosTipGroupSyncResult, TipGroupRow, tip_group_outcomes,
+    tip_group_reasons,
+};
+pub use txn_ar_correction::{
+    MAX_ACCOUNT as AR_CORRECTION_MAX_ACCOUNT, TxnArFolioTransferPayload, TxnArFolioTransferResult,
+    TxnArUnapplyPayload, TxnArUnapplyResult, txn_ar_correction_outcomes, txn_ar_correction_reasons,
+    txn_ar_correction_scope, txn_ar_correction_types,
 };
 pub use txn_ar_post::{
     MAX_ACCOUNT as AR_POST_MAX_ACCOUNT, TxnArPostInvoicePayload, TxnArPostInvoiceResult,

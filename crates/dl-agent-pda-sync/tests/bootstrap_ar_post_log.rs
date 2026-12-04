@@ -55,6 +55,20 @@ fn the_ar_log_and_its_grants_run_after_the_fo_post_grants_and_before_the_full_gr
                 false
             ),
             (
+                "ar_correction_log",
+                StepKind::Table,
+                "Pda_ArCorrectionLog",
+                "Sql.280_ar_correction_log.sql",
+                false
+            ),
+            (
+                "ar_correction_grants",
+                StepKind::ArCorrectionGrants,
+                "pda_sync",
+                "Sql.285_ar_correction_grants.sql",
+                false
+            ),
+            (
                 "narrow_full_rw",
                 StepKind::NarrowFullRw,
                 "pda_sync",

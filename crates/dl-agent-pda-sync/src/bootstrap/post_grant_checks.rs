@@ -40,6 +40,18 @@ pub const AR_POST_GRANTS: [(&str, &str, &str); 8] = [
     ("ARReCalculateBalance", "P", "EXECUTE"),
 ];
 
+/// What script 285 grants in the AR database for the A/R corrections (RT-1772); the UPDATE on
+/// `ARTransactionDetail` is the column grant on `ClientFolioNum` (it shows on the object too).
+pub const AR_CORRECTION_GRANTS: [(&str, &str, &str); 7] = [
+    ("CLIENT", "U", "SELECT"),
+    ("ARApply", "U", "SELECT"),
+    ("ARApply", "U", "DELETE"),
+    ("ARInvoicePayment", "U", "SELECT"),
+    ("ARTransactionDetail", "U", "SELECT"),
+    ("ARTransactionDetail", "U", "UPDATE"),
+    ("ARReCalculateBalance", "P", "EXECUTE"),
+];
+
 /// The tables script 260 grants SELECT on in the Front Office database (the meal reads' joins).
 pub const MEAL_FO_TABLES: [&str; 3] = ["Folio", "BreakfastCode", "GroupFolio"];
 
@@ -61,7 +73,16 @@ pub fn select_grant_query(db: &str, table: &str) -> String {
 /// The script 255 check in an existing AR database `db` (`@name`): 0 while an object it grants
 /// on exists without its grant to `@name`, else 1.
 pub fn ar_post_grants_query(db: &str) -> String {
-    let checks: Vec<String> = AR_POST_GRANTS
+    ar_grants_query(db, &AR_POST_GRANTS)
+}
+
+/// The script 285 check, the same way as [`ar_post_grants_query`].
+pub fn ar_correction_grants_query(db: &str) -> String {
+    ar_grants_query(db, &AR_CORRECTION_GRANTS)
+}
+
+fn ar_grants_query(db: &str, grants: &[(&str, &str, &str)]) -> String {
+    let checks: Vec<String> = grants
         .iter()
         .map(|(object, kind, permission)| {
             let id = format!("OBJECT_ID(N'[{db}].dbo.{object}', N'{kind}')");
@@ -122,6 +143,20 @@ pub(super) fn fo_post_grants_exist(c: &mut Client, name: &str, ctx: &Ctx) -> Res
 /// Script 255: done when every object it grants on in the AR database carries its grant; an
 /// unset or unusable AR name or an absent database is skipped (nothing to grant).
 pub(super) fn ar_post_grants_exist(c: &mut Client, name: &str, ctx: &Ctx) -> Result<bool> {
+    ar_grants_exist(c, name, ar_post_grants_query, ctx)
+}
+
+/// Script 285 (RT-1772), checked like script 255.
+pub(super) fn ar_correction_grants_exist(c: &mut Client, name: &str, ctx: &Ctx) -> Result<bool> {
+    ar_grants_exist(c, name, ar_correction_grants_query, ctx)
+}
+
+fn ar_grants_exist(
+    c: &mut Client,
+    name: &str,
+    query: fn(&str) -> String,
+    ctx: &Ctx,
+) -> Result<bool> {
     let r = run(c, AR_DATABASE_SQL, &[], COMMAND_TIMEOUT, ctx)?;
     let para = match r.rows().first() {
         Some(row) => row.get::<Option<String>>(0).map_err(cast)?,
@@ -142,7 +177,7 @@ pub(super) fn ar_post_grants_exist(c: &mut Client, name: &str, ctx: &Ctx) -> Res
     }
     let r = run(
         c,
-        &ar_post_grants_query(&ar),
+        &query(&ar),
         &[Param::new("name", name)],
         COMMAND_TIMEOUT,
         ctx,

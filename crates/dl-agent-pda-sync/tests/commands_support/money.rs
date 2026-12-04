@@ -3,11 +3,15 @@
 //! checks the balance like the batch, marks the check closed and drops its lines, and a
 //! repeated close answers already closed.
 
-use dl_agent_pda_sync::commands::{OrderCloseOutcome, OrderPostOutcome};
+use std::collections::BTreeMap;
+
+use dl_agent_pda_sync::commands::{
+    FolioReversal, OrderCloseOutcome, OrderPostOutcome, OrderReopenOutcome,
+};
 use dl_agent_pda_sync::contracts::wire::{
-    OrderCheckClosePayload, OrderCheckCloseResult, OrderCheckLine, OrderRoomChargePayload,
-    OrderTenderAddPayload, OrderTenderRemovePayload, money_command_reasons as money,
-    order_command_reasons as reasons,
+    OrderCheckClosePayload, OrderCheckCloseResult, OrderCheckLine, OrderCheckReopenPayload,
+    OrderRoomChargePayload, OrderTenderAddPayload, OrderTenderRemovePayload,
+    money_command_reasons as money, order_command_reasons as reasons,
 };
 use dl_decimal::Decimal;
 
@@ -123,31 +127,94 @@ impl Unit<'_> {
         if status == 2 {
             return OrderCloseOutcome::done(bill(Decimal::ZERO, Decimal::ZERO, true));
         }
-        let lines = self
+        let lines: Vec<&OrderCheckLine> = self
             .s
             .orders
             .lines
             .iter()
-            .filter(|(k, _)| k.0 == p.check_no);
-        let (mut sub_total, mut paid) = (Decimal::ZERO, Decimal::ZERO);
-        for (_, l) in lines {
-            if l.is_item() {
-                sub_total += l.amount;
-            }
-            if l.transaction_code.as_deref() == Some(TENDER_CODE) {
-                paid += l.amount;
-            }
-        }
+            .filter(|(k, _)| k.0 == p.check_no)
+            .map(|(_, l)| l)
+            .collect();
+        let sub_total = lines
+            .iter()
+            .filter(|l| l.is_item())
+            .fold(Decimal::ZERO, |a, l| a + l.amount);
+        let paid = lines
+            .iter()
+            .filter(|l| is_tender(l))
+            .fold(Decimal::ZERO, |a, l| a + l.amount);
         if paid < sub_total {
             return OrderCloseOutcome::refused(money::UNDERPAID);
         }
         if paid > sub_total {
             return OrderCloseOutcome::refused(money::OVERPAID);
         }
+        let room = lines
+            .iter()
+            .filter(|l| is_room_charge(l))
+            .fold(Decimal::ZERO, |a, l| a + l.amount);
         if let Some(c) = self.s.orders.checks.get_mut(&key) {
             c.status = 2;
         }
-        self.s.orders.lines.retain(|k, _| k.0 != p.check_no);
+        let (moved, kept): (BTreeMap<_, _>, BTreeMap<_, _>) =
+            std::mem::take(&mut self.s.orders.lines)
+                .into_iter()
+                .partition(|(k, _)| k.0 == p.check_no);
+        self.s.orders.lines = kept;
+        self.s.orders.closed_lines.extend(moved);
+        if room != Decimal::ZERO {
+            self.s.orders.folio.push(room);
+        }
         OrderCloseOutcome::done(bill(sub_total, paid, false))
     }
+
+    pub(super) fn fake_reopen_check(&mut self, p: &OrderCheckReopenPayload) -> OrderReopenOutcome {
+        self.owner.call(format!("reopen {}", p.check_no));
+        let key = (p.rvc_no, p.check_no);
+        match self.s.orders.checks.get(&key).map(|c| c.status) {
+            None => return OrderReopenOutcome::refused(reasons::CHECK_NOT_FOUND),
+            Some(2) => {}
+            Some(_) => return OrderReopenOutcome::refused(money::CHECK_NOT_CLOSED),
+        }
+        if let Some(reason) = self.owner.knobs().reopen_refusal.clone() {
+            return OrderReopenOutcome::refused(&reason);
+        }
+        let (moved, kept): (BTreeMap<_, _>, BTreeMap<_, _>) =
+            std::mem::take(&mut self.s.orders.closed_lines)
+                .into_iter()
+                .partition(|(k, _)| k.0 == p.check_no);
+        self.s.orders.closed_lines = kept;
+        let room: Vec<Decimal> = moved
+            .iter()
+            .filter(|(_, l)| is_room_charge(l))
+            .map(|(_, l)| l.amount)
+            .collect();
+        let amount = room.iter().fold(Decimal::ZERO, |a, x| a + *x);
+        self.s.orders.lines.extend(moved);
+        if let Some(c) = self.s.orders.checks.get_mut(&key) {
+            c.status = 1;
+        }
+        self.touch(p.rvc_no, p.check_no);
+        let reversed = amount != Decimal::ZERO;
+        if reversed {
+            self.s.orders.folio.push(Decimal::ZERO - amount);
+        }
+        OrderReopenOutcome::done(FolioReversal {
+            folio_reversed: reversed,
+            folio_num: if reversed { FAKE_FOLIO } else { 0 },
+            reversed_lines: i32::try_from(room.len()).unwrap_or(i32::MAX),
+            reversed_amount: Decimal::ZERO - amount,
+        })
+    }
+}
+
+fn is_tender(l: &OrderCheckLine) -> bool {
+    l.transaction_code.as_deref() == Some(TENDER_CODE)
+}
+
+/// The folio number the fake posts room charges to.
+pub const FAKE_FOLIO: i64 = 501;
+
+fn is_room_charge(l: &OrderCheckLine) -> bool {
+    is_tender(l) && l.item_code.as_deref() == Some("ROOM CHARGE")
 }

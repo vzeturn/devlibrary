@@ -95,6 +95,11 @@ pub enum StepKind {
     /// EXECUTE on `ARReCalculateBalance` in the AR database of `txn.ar_post_invoice`
     /// (RT-1558 S031, script 255; unverified on a real store).
     ArPostGrants,
+    /// SELECT/DELETE on `ARApply`, SELECT on `CLIENT`/`ARInvoicePayment`/`ARTransactionDetail`, UPDATE
+    /// of `ARTransactionDetail.ClientFolioNum` and EXECUTE on `ARReCalculateBalance` in the AR
+    /// database of `txn.ar_unapply` / `txn.ar_folio_transfer` (RT-1772, script 285; unverified
+    /// on a real store).
+    ArCorrectionGrants,
     /// `fo.guest_picture` (RT-1558 S032, ADR 0207, script 230; unverified on a real store).
     FoPictureGrants,
     /// SELECT on the Front Office `Folio`/`BreakfastCode`/`GroupFolio` and SELECT/INSERT/DELETE on
@@ -139,6 +144,7 @@ impl StepKind {
             StepKind::PoNumberGrants => "PoNumberGrants",
             StepKind::FoPostGrants => "FoPostGrants",
             StepKind::ArPostGrants => "ArPostGrants",
+            StepKind::ArCorrectionGrants => "ArCorrectionGrants",
             StepKind::FoPictureGrants => "FoPictureGrants",
             StepKind::MealGrants => "MealGrants",
             StepKind::NarrowFullRw => "NarrowFullRw",
