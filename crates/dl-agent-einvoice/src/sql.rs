@@ -26,8 +26,8 @@ use crate::pos_names;
 use crate::profile::PosItemName;
 
 mod conn;
-mod export;
 mod diag;
+mod export;
 mod probe;
 mod run;
 mod stmts;
