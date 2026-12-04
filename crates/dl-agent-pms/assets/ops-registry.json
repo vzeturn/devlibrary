@@ -3352,20 +3352,20 @@
   "profiles": {
     "smile-pms": {
       "ops": [
-        "bo.ap.get.apAccount",
-        "bo.ap.list.apAccounts",
-        "bo.ap.get.apAgeing",
-        "bo.ap.get.apDocument",
-        "bo.ap.list.apDocumentLines",
-        "bo.ap.list.apDocuments",
-        "bo.ap.get.apStatement",
-        "bo.ar.get.arAccount",
-        "bo.ar.list.arAccounts",
-        "bo.ar.get.arAgeing",
-        "bo.ar.get.arDocument",
-        "bo.ar.list.arDocumentLines",
-        "bo.ar.list.arDocuments",
-        "bo.ar.get.arStatement",
+        "bo.ap.get.account",
+        "bo.ap.list.accounts",
+        "bo.ap.get.ageing",
+        "bo.ap.get.document",
+        "bo.ap.list.documentLines",
+        "bo.ap.list.documents",
+        "bo.ap.get.statement",
+        "bo.ar.get.account",
+        "bo.ar.list.accounts",
+        "bo.ar.get.ageing",
+        "bo.ar.get.document",
+        "bo.ar.list.documentLines",
+        "bo.ar.list.documents",
+        "bo.ar.get.statement",
         "bo.security.get.clerk",
         "bo.security.list.functions",
         "bo.security.list.permissions",
@@ -3431,21 +3431,21 @@
         "bo.inventory.list.itemDefs",
         "bo.inventory.list.itemSubGroups",
         "bo.inventory.list.locations",
-        "bo.po.get.po",
-        "bo.po.get.poFinLog",
-        "bo.po.list.poLines",
-        "bo.po.get.poReceiving",
-        "bo.pr.get.pr",
+        "bo.po.get",
+        "bo.po.get.finLog",
+        "bo.po.list.lines",
+        "bo.po.get.receiving",
+        "bo.pr.get",
         "bo.pr.get.hidden",
         "bo.pr.list.holds",
         "bo.pr.list.lines",
-        "bo.receiving.list.receivingHeaders",
+        "bo.receiving.list.headers",
         "bo.inventory.get.stockInterfaceLinks",
         "bo.config.list.taxes",
         "bo.config.list.units",
         "bo.vendorContract.list.vendorContracts",
         "bo.pr.list.vendorPrices",
-        "bo.vendor.list.vendors",
+        "bo.vendor.list",
         "fo.stay.get.arrivalsExpected",
         "fo.availability.get.chart",
         "fo.availability.get.contractStatus",
@@ -3503,32 +3503,32 @@
         "fo.folio.get.billConfig",
         "fo.folio.get.billConfigInfo",
         "fo.profile.list.cgCategories",
-        "fo.clerk.list.clerkPermissions",
-        "fo.clerk.get.clerkPermissionsByClerk",
+        "fo.clerk.list.permissions",
+        "fo.clerk.get.permissionsByClerk",
         "fo.profile.list.clients",
         "fo.reservation.list.cnf",
         "fo.report.list.crReports",
         "fo.report.list.crRptGroups",
         "fo.reservation.list.deniedReasons",
         "fo.room.get.extraBedInv",
-        "fo.folio.get.folioLogDef",
+        "fo.folio.get.logDef",
         "fo.folio.list.foliosOfOtherHotels",
         "fo.transaction.list.forexRates",
         "fo.clerk.list.functions",
         "fo.hotel.list.globalParamRows",
         "fo.housekeeping.get.hkStaff",
-        "fo.hotel.get.hotel",
-        "fo.hotel.list.hotelDailyNotes",
-        "fo.hotel.list.hotelParameterDates",
+        "fo.hotel.get",
+        "fo.hotel.list.dailyNotes",
+        "fo.hotel.list.parameterDates",
         "fo.folio.list.houseFolios",
         "fo.housekeeping.list.jobDefs",
         "fo.housekeeping.get.lostFound",
         "fo.hotel.get.nightAuditStatus",
         "fo.report.list.nightPackJobs",
-        "fo.owner.list.ownerExpCodes",
-        "fo.owner.list.ownerFocArrivals",
-        "fo.owner.list.ownerFocDepartures",
-        "fo.owner.list.ownerRooms",
+        "fo.owner.list.expCodes",
+        "fo.owner.list.focArrivals",
+        "fo.owner.list.focDepartures",
+        "fo.owner.list.rooms",
         "fo.rate.list.packages",
         "pos.outlet.list.rvcs",
         "pos.outlet.list.tables",
@@ -3540,12 +3540,12 @@
         "fo.report.get.roomBudget",
         "fo.owner.list.roomOwners",
         "fo.rate.list.roomSurcharges",
-        "fo.sales.list.salesAccounts",
-        "fo.service.list.serviceBookings",
-        "fo.service.list.serviceDefs",
-        "fo.service.list.serviceUnits",
+        "fo.sales.list.accounts",
+        "fo.service.list.bookings",
+        "fo.service.list.defs",
+        "fo.service.list.units",
         "fo.sales.list.taClasses",
-        "fo.wakeup.list.wakeups",
+        "fo.wakeup.list",
         "fo.wakeup.get.wakeupsByDay",
         "fo.wakeup.get.wakeupsByFolio",
         "fo.hotel.list.wsParameters",
@@ -3556,22 +3556,22 @@
         "fo.rate.list.breakfastCode",
         "fo.room.list.buildings",
         "fo.reservation.list.cancelReason",
-        "fo.clerk.list.clerk",
-        "fo.clerk.list.clerkGroup",
+        "fo.clerk.list",
+        "fo.clerk.list.group",
         "fo.reservation.list.commentCode",
         "fo.profile.list.company",
         "fo.profile.list.country",
         "fo.transaction.list.creditCardType",
         "fo.reservation.list.cruises",
         "fo.transaction.list.currency",
-        "fo.deposit.list.depositCode",
+        "fo.deposit.list.code",
         "fo.room.list.floor",
         "fo.room.list.functionRoom",
         "fo.room.list.functionRoomType",
         "fo.profile.list.geographic1",
         "fo.profile.list.geographic2",
-        "fo.group.list.groupStatus",
-        "fo.group.list.groupType",
+        "fo.group.list.status",
+        "fo.group.list.type",
         "fo.profile.list.interest",
         "fo.service.list.itemGroup",
         "fo.service.list.items",
@@ -3590,16 +3590,16 @@
         "fo.transaction.list.payment",
         "fo.transaction.list.paymentMode",
         "fo.transaction.list.paymentType",
-        "fo.profile.list.profileType",
+        "fo.profile.list.type",
         "fo.reservation.list.purpose",
-        "fo.rate.list.rateReason",
-        "fo.report.list.reportInfo",
-        "fo.room.list.roomAttributes",
-        "fo.room.list.roomExposures",
-        "fo.room.list.rooms",
-        "fo.room.list.roomTypes",
-        "fo.sales.list.salesAction",
-        "fo.sales.list.salesResult",
+        "fo.rate.list.reason",
+        "fo.report.list.info",
+        "fo.room.list.attributes",
+        "fo.room.list.exposures",
+        "fo.room.list",
+        "fo.room.list.types",
+        "fo.sales.list.action",
+        "fo.sales.list.result",
         "fo.transaction.list.serviceCharge",
         "fo.service.list.specialService",
         "fo.transaction.list.specialTax",
@@ -3607,7 +3607,7 @@
         "fo.transaction.list.tax",
         "fo.profile.list.title",
         "fo.transaction.list.transactionCodes",
-        "fo.transaction.list.transactionType",
+        "fo.transaction.list.type",
         "fo.transaction.list.transferType",
         "fo.transaction.list.trnAutoPost",
         "fo.profile.list.vip",
@@ -3623,7 +3623,7 @@
         "fo.report.get.production",
         "fo.report.get.productionRevenue",
         "fo.report.get.roomTypeOccupancy",
-        "fo.reservation.list.reservations",
+        "fo.reservation.list",
         "fo.reservation.list.figures",
         "fo.report.list.revenueFacts",
         "fo.room.list.planBars",
@@ -3639,13 +3639,13 @@
         "fo.stay.list.walkinRooms",
         "pos.cashier.get.byInitial",
         "pos.cashier.get.login",
-        "pos.check.close.check",
+        "pos.check.close",
         "pos.check.get.detail",
-        "pos.check.list.checks",
-        "pos.check.open.check",
-        "pos.check.pay.check",
+        "pos.check.list",
+        "pos.check.open",
+        "pos.check.pay",
         "pos.check.post.item",
-        "pos.check.send.check",
+        "pos.check.send",
         "pos.cashier.list.permissions",
         "pos.outlet.get.revenue",
         "pos.menu.list.mealPeriods",
@@ -3654,7 +3654,7 @@
         "pos.check.claim.outbox",
         "pos.check.complete.outbox",
         "pos.check.get.outboxSource",
-        "pos.outlet.list.outlets",
+        "pos.outlet.list",
         "pos.shift.list.payments",
         "pos.payment.list.modes"
       ]
@@ -3673,39 +3673,39 @@
         "bo.inventory.list.itemSubGroups",
         "bo.inventory.list.locations",
         "bo.config.create.number",
-        "bo.po.get.po",
-        "bo.po.get.poFinLog",
-        "bo.po.list.poLines",
-        "bo.po.get.poReceiving",
-        "bo.pr.get.pr",
-        "bo.pr.approve.pr",
+        "bo.po.get",
+        "bo.po.get.finLog",
+        "bo.po.list.lines",
+        "bo.po.get.receiving",
+        "bo.pr.get",
+        "bo.pr.approve",
         "bo.pr.assign.line",
         "bo.pr.assign.send",
-        "bo.pr.back.pr",
-        "bo.pr.cancel.pr",
+        "bo.pr.back",
+        "bo.pr.cancel",
         "bo.pr.change.text",
-        "bo.pr.create.pr",
+        "bo.pr.create",
         "bo.pr.delete.held",
         "bo.pr.delete.line",
-        "bo.pr.hold.pr",
-        "bo.pr.notAllow.pr",
-        "bo.pr.recreate.pr",
-        "bo.pr.reissue.pr",
+        "bo.pr.hold",
+        "bo.pr.notAllow",
+        "bo.pr.recreate",
+        "bo.pr.reissue",
         "bo.pr.reissue.held",
-        "bo.pr.send.pr",
+        "bo.pr.send",
         "bo.pr.split.line",
-        "bo.pr.split.pr",
-        "bo.pr.update.pr",
+        "bo.pr.split",
+        "bo.pr.update",
         "bo.pr.get.hidden",
         "bo.pr.list.holds",
         "bo.pr.list.lines",
-        "bo.receiving.list.receivingHeaders",
+        "bo.receiving.list.headers",
         "bo.inventory.get.stockInterfaceLinks",
         "bo.config.list.taxes",
         "bo.config.list.units",
         "bo.vendorContract.list.vendorContracts",
         "bo.pr.list.vendorPrices",
-        "bo.vendor.list.vendors",
+        "bo.vendor.list",
         "bo.config.delete.budget",
         "bo.config.save.budget",
         "bo.config.list.budgets",
@@ -3878,26 +3878,26 @@
         "fo.clerk.get.rights",
         "fo.service.get.minibar",
         "fo.service.list.minibarStockLinks",
-        "pos.recipe.get.recipe",
-        "pos.recipe.list.recipes"
+        "pos.recipe.get",
+        "pos.recipe.list"
       ]
     },
     "azolo-bo": {
       "ops": [
-        "bo.ap.get.apAccount",
-        "bo.ap.list.apAccounts",
-        "bo.ap.get.apAgeing",
-        "bo.ap.get.apDocument",
-        "bo.ap.list.apDocumentLines",
-        "bo.ap.list.apDocuments",
-        "bo.ap.get.apStatement",
-        "bo.ar.get.arAccount",
-        "bo.ar.list.arAccounts",
-        "bo.ar.get.arAgeing",
-        "bo.ar.get.arDocument",
-        "bo.ar.list.arDocumentLines",
-        "bo.ar.list.arDocuments",
-        "bo.ar.get.arStatement",
+        "bo.ap.get.account",
+        "bo.ap.list.accounts",
+        "bo.ap.get.ageing",
+        "bo.ap.get.document",
+        "bo.ap.list.documentLines",
+        "bo.ap.list.documents",
+        "bo.ap.get.statement",
+        "bo.ar.get.account",
+        "bo.ar.list.accounts",
+        "bo.ar.get.ageing",
+        "bo.ar.get.document",
+        "bo.ar.list.documentLines",
+        "bo.ar.list.documents",
+        "bo.ar.get.statement",
         "bo.gl.post.arap",
         "bo.gl.unpost.arap",
         "bo.ar.list.masterLists",
@@ -4020,21 +4020,21 @@
         "bo.inventory.list.itemDefs",
         "bo.inventory.list.itemSubGroups",
         "bo.inventory.list.locations",
-        "bo.po.get.po",
-        "bo.po.get.poFinLog",
-        "bo.po.list.poLines",
-        "bo.po.get.poReceiving",
-        "bo.pr.get.pr",
+        "bo.po.get",
+        "bo.po.get.finLog",
+        "bo.po.list.lines",
+        "bo.po.get.receiving",
+        "bo.pr.get",
         "bo.pr.get.hidden",
         "bo.pr.list.holds",
         "bo.pr.list.lines",
-        "bo.receiving.list.receivingHeaders",
+        "bo.receiving.list.headers",
         "bo.inventory.get.stockInterfaceLinks",
         "bo.config.list.taxes",
         "bo.config.list.units",
         "bo.vendorContract.list.vendorContracts",
         "bo.pr.list.vendorPrices",
-        "bo.vendor.list.vendors",
+        "bo.vendor.list",
         "bo.receiving.apply.alloc",
         "bo.receiving.list.allocFacts",
         "bo.receiving.list.allocLogs",
@@ -4076,26 +4076,26 @@
         "fo.housekeeping.list.rooms",
         "fo.stay.list.inHouse",
         "fo.room.list.buildings",
-        "fo.room.list.roomAttributes",
-        "fo.room.list.roomExposures",
-        "fo.room.list.rooms",
-        "fo.room.list.roomTypes",
+        "fo.room.list.attributes",
+        "fo.room.list.exposures",
+        "fo.room.list",
+        "fo.room.list.types",
         "fo.transaction.list.transactionCodes",
         "fo.room.list.wings",
         "fo.folio.post.pos",
         "fo.rate.list.codes",
-        "fo.reservation.list.reservations",
+        "fo.reservation.list",
         "fo.reservation.list.figures",
         "fo.room.list.planBars",
         "pos.cashier.get.byInitial",
         "pos.cashier.get.login",
-        "pos.check.close.check",
+        "pos.check.close",
         "pos.check.get.detail",
-        "pos.check.list.checks",
-        "pos.check.open.check",
-        "pos.check.pay.check",
+        "pos.check.list",
+        "pos.check.open",
+        "pos.check.pay",
         "pos.check.post.item",
-        "pos.check.send.check",
+        "pos.check.send",
         "pos.cashier.list.permissions",
         "pos.outlet.get.revenue",
         "pos.menu.list.mealPeriods",
@@ -4104,7 +4104,7 @@
         "pos.check.claim.outbox",
         "pos.check.complete.outbox",
         "pos.check.get.outboxSource",
-        "pos.outlet.list.outlets",
+        "pos.outlet.list",
         "pos.shift.list.payments",
         "pos.payment.list.modes"
       ]
@@ -4113,72 +4113,72 @@
   "aliases": [
     {
       "from": "bo.arap.apAccount",
-      "to": "bo.ap.get.apAccount",
+      "to": "bo.ap.get.account",
       "until": "2027-02-28"
     },
     {
       "from": "bo.arap.apAccounts",
-      "to": "bo.ap.list.apAccounts",
+      "to": "bo.ap.list.accounts",
       "until": "2027-02-28"
     },
     {
       "from": "bo.arap.apAgeing",
-      "to": "bo.ap.get.apAgeing",
+      "to": "bo.ap.get.ageing",
       "until": "2027-02-28"
     },
     {
       "from": "bo.arap.apDocument",
-      "to": "bo.ap.get.apDocument",
+      "to": "bo.ap.get.document",
       "until": "2027-02-28"
     },
     {
       "from": "bo.arap.apDocumentLines",
-      "to": "bo.ap.list.apDocumentLines",
+      "to": "bo.ap.list.documentLines",
       "until": "2027-02-28"
     },
     {
       "from": "bo.arap.apDocuments",
-      "to": "bo.ap.list.apDocuments",
+      "to": "bo.ap.list.documents",
       "until": "2027-02-28"
     },
     {
       "from": "bo.arap.apStatement",
-      "to": "bo.ap.get.apStatement",
+      "to": "bo.ap.get.statement",
       "until": "2027-02-28"
     },
     {
       "from": "bo.arap.arAccount",
-      "to": "bo.ar.get.arAccount",
+      "to": "bo.ar.get.account",
       "until": "2027-02-28"
     },
     {
       "from": "bo.arap.arAccounts",
-      "to": "bo.ar.list.arAccounts",
+      "to": "bo.ar.list.accounts",
       "until": "2027-02-28"
     },
     {
       "from": "bo.arap.arAgeing",
-      "to": "bo.ar.get.arAgeing",
+      "to": "bo.ar.get.ageing",
       "until": "2027-02-28"
     },
     {
       "from": "bo.arap.arDocument",
-      "to": "bo.ar.get.arDocument",
+      "to": "bo.ar.get.document",
       "until": "2027-02-28"
     },
     {
       "from": "bo.arap.arDocumentLines",
-      "to": "bo.ar.list.arDocumentLines",
+      "to": "bo.ar.list.documentLines",
       "until": "2027-02-28"
     },
     {
       "from": "bo.arap.arDocuments",
-      "to": "bo.ar.list.arDocuments",
+      "to": "bo.ar.list.documents",
       "until": "2027-02-28"
     },
     {
       "from": "bo.arap.arStatement",
-      "to": "bo.ar.get.arStatement",
+      "to": "bo.ar.get.statement",
       "until": "2027-02-28"
     },
     {
@@ -4868,32 +4868,32 @@
     },
     {
       "from": "bo.pur.po",
-      "to": "bo.po.get.po",
+      "to": "bo.po.get",
       "until": "2027-02-28"
     },
     {
       "from": "bo.pur.pofinlog",
-      "to": "bo.po.get.poFinLog",
+      "to": "bo.po.get.finLog",
       "until": "2027-02-28"
     },
     {
       "from": "bo.pur.polines",
-      "to": "bo.po.list.poLines",
+      "to": "bo.po.list.lines",
       "until": "2027-02-28"
     },
     {
       "from": "bo.pur.porcv",
-      "to": "bo.po.get.poReceiving",
+      "to": "bo.po.get.receiving",
       "until": "2027-02-28"
     },
     {
       "from": "bo.pur.pr",
-      "to": "bo.pr.get.pr",
+      "to": "bo.pr.get",
       "until": "2027-02-28"
     },
     {
       "from": "bo.pur.pr.approve",
-      "to": "bo.pr.approve.pr",
+      "to": "bo.pr.approve",
       "until": "2027-02-28"
     },
     {
@@ -4908,12 +4908,12 @@
     },
     {
       "from": "bo.pur.pr.back",
-      "to": "bo.pr.back.pr",
+      "to": "bo.pr.back",
       "until": "2027-02-28"
     },
     {
       "from": "bo.pur.pr.cancel",
-      "to": "bo.pr.cancel.pr",
+      "to": "bo.pr.cancel",
       "until": "2027-02-28"
     },
     {
@@ -4923,7 +4923,7 @@
     },
     {
       "from": "bo.pur.pr.create",
-      "to": "bo.pr.create.pr",
+      "to": "bo.pr.create",
       "until": "2027-02-28"
     },
     {
@@ -4938,22 +4938,22 @@
     },
     {
       "from": "bo.pur.pr.hold",
-      "to": "bo.pr.hold.pr",
+      "to": "bo.pr.hold",
       "until": "2027-02-28"
     },
     {
       "from": "bo.pur.pr.notAllow",
-      "to": "bo.pr.notAllow.pr",
+      "to": "bo.pr.notAllow",
       "until": "2027-02-28"
     },
     {
       "from": "bo.pur.pr.recreate",
-      "to": "bo.pr.recreate.pr",
+      "to": "bo.pr.recreate",
       "until": "2027-02-28"
     },
     {
       "from": "bo.pur.pr.reissue",
-      "to": "bo.pr.reissue.pr",
+      "to": "bo.pr.reissue",
       "until": "2027-02-28"
     },
     {
@@ -4963,7 +4963,7 @@
     },
     {
       "from": "bo.pur.pr.send",
-      "to": "bo.pr.send.pr",
+      "to": "bo.pr.send",
       "until": "2027-02-28"
     },
     {
@@ -4973,12 +4973,12 @@
     },
     {
       "from": "bo.pur.pr.splitPr",
-      "to": "bo.pr.split.pr",
+      "to": "bo.pr.split",
       "until": "2027-02-28"
     },
     {
       "from": "bo.pur.pr.update",
-      "to": "bo.pr.update.pr",
+      "to": "bo.pr.update",
       "until": "2027-02-28"
     },
     {
@@ -4998,7 +4998,7 @@
     },
     {
       "from": "bo.pur.rcvheaders",
-      "to": "bo.receiving.list.receivingHeaders",
+      "to": "bo.receiving.list.headers",
       "until": "2027-02-28"
     },
     {
@@ -5033,7 +5033,7 @@
     },
     {
       "from": "bo.pur.vendors",
-      "to": "bo.vendor.list.vendors",
+      "to": "bo.vendor.list",
       "until": "2027-02-28"
     },
     {
@@ -5988,12 +5988,12 @@
     },
     {
       "from": "fo.lookup.clerkPermissions",
-      "to": "fo.clerk.list.clerkPermissions",
+      "to": "fo.clerk.list.permissions",
       "until": "2027-02-28"
     },
     {
       "from": "fo.lookup.clerkPermissionsByClerk",
-      "to": "fo.clerk.get.clerkPermissionsByClerk",
+      "to": "fo.clerk.get.permissionsByClerk",
       "until": "2027-02-28"
     },
     {
@@ -6033,7 +6033,7 @@
     },
     {
       "from": "fo.lookup.folioLogDef",
-      "to": "fo.folio.get.folioLogDef",
+      "to": "fo.folio.get.logDef",
       "until": "2027-02-28"
     },
     {
@@ -6063,17 +6063,17 @@
     },
     {
       "from": "fo.lookup.hotel",
-      "to": "fo.hotel.get.hotel",
+      "to": "fo.hotel.get",
       "until": "2027-02-28"
     },
     {
       "from": "fo.lookup.hotelDailyNotes",
-      "to": "fo.hotel.list.hotelDailyNotes",
+      "to": "fo.hotel.list.dailyNotes",
       "until": "2027-02-28"
     },
     {
       "from": "fo.lookup.hotelParameterDates",
-      "to": "fo.hotel.list.hotelParameterDates",
+      "to": "fo.hotel.list.parameterDates",
       "until": "2027-02-28"
     },
     {
@@ -6083,7 +6083,7 @@
     },
     {
       "from": "fo.lookup.houseRooms",
-      "to": "fo.room.list.rooms",
+      "to": "fo.room.list",
       "until": "2027-02-28"
     },
     {
@@ -6108,22 +6108,22 @@
     },
     {
       "from": "fo.lookup.ownerExpCodes",
-      "to": "fo.owner.list.ownerExpCodes",
+      "to": "fo.owner.list.expCodes",
       "until": "2027-02-28"
     },
     {
       "from": "fo.lookup.ownerFocArrivals",
-      "to": "fo.owner.list.ownerFocArrivals",
+      "to": "fo.owner.list.focArrivals",
       "until": "2027-02-28"
     },
     {
       "from": "fo.lookup.ownerFocDepartures",
-      "to": "fo.owner.list.ownerFocDepartures",
+      "to": "fo.owner.list.focDepartures",
       "until": "2027-02-28"
     },
     {
       "from": "fo.lookup.ownerRooms",
-      "to": "fo.owner.list.ownerRooms",
+      "to": "fo.owner.list.rooms",
       "until": "2027-02-28"
     },
     {
@@ -6173,7 +6173,7 @@
     },
     {
       "from": "fo.lookup.roomList",
-      "to": "fo.room.list.rooms",
+      "to": "fo.room.list",
       "until": "2027-02-28"
     },
     {
@@ -6193,22 +6193,22 @@
     },
     {
       "from": "fo.lookup.salesAccounts",
-      "to": "fo.sales.list.salesAccounts",
+      "to": "fo.sales.list.accounts",
       "until": "2027-02-28"
     },
     {
       "from": "fo.lookup.serviceBookings",
-      "to": "fo.service.list.serviceBookings",
+      "to": "fo.service.list.bookings",
       "until": "2027-02-28"
     },
     {
       "from": "fo.lookup.serviceDefs",
-      "to": "fo.service.list.serviceDefs",
+      "to": "fo.service.list.defs",
       "until": "2027-02-28"
     },
     {
       "from": "fo.lookup.serviceUnits",
-      "to": "fo.service.list.serviceUnits",
+      "to": "fo.service.list.units",
       "until": "2027-02-28"
     },
     {
@@ -6223,7 +6223,7 @@
     },
     {
       "from": "fo.lookup.wakeups",
-      "to": "fo.wakeup.list.wakeups",
+      "to": "fo.wakeup.list",
       "until": "2027-02-28"
     },
     {
@@ -6283,12 +6283,12 @@
     },
     {
       "from": "fo.masterdata.clerk",
-      "to": "fo.clerk.list.clerk",
+      "to": "fo.clerk.list",
       "until": "2027-02-28"
     },
     {
       "from": "fo.masterdata.clerkgroup",
-      "to": "fo.clerk.list.clerkGroup",
+      "to": "fo.clerk.list.group",
       "until": "2027-02-28"
     },
     {
@@ -6323,7 +6323,7 @@
     },
     {
       "from": "fo.masterdata.depositcode",
-      "to": "fo.deposit.list.depositCode",
+      "to": "fo.deposit.list.code",
       "until": "2027-02-28"
     },
     {
@@ -6353,12 +6353,12 @@
     },
     {
       "from": "fo.masterdata.groupstatus",
-      "to": "fo.group.list.groupStatus",
+      "to": "fo.group.list.status",
       "until": "2027-02-28"
     },
     {
       "from": "fo.masterdata.grouptype",
-      "to": "fo.group.list.groupType",
+      "to": "fo.group.list.type",
       "until": "2027-02-28"
     },
     {
@@ -6458,7 +6458,7 @@
     },
     {
       "from": "fo.masterdata.profiletype",
-      "to": "fo.profile.list.profileType",
+      "to": "fo.profile.list.type",
       "until": "2027-02-28"
     },
     {
@@ -6468,42 +6468,42 @@
     },
     {
       "from": "fo.masterdata.ratereason",
-      "to": "fo.rate.list.rateReason",
+      "to": "fo.rate.list.reason",
       "until": "2027-02-28"
     },
     {
       "from": "fo.masterdata.reportinfo",
-      "to": "fo.report.list.reportInfo",
+      "to": "fo.report.list.info",
       "until": "2027-02-28"
     },
     {
       "from": "fo.masterdata.roomattributes",
-      "to": "fo.room.list.roomAttributes",
+      "to": "fo.room.list.attributes",
       "until": "2027-02-28"
     },
     {
       "from": "fo.masterdata.roomexposures",
-      "to": "fo.room.list.roomExposures",
+      "to": "fo.room.list.exposures",
       "until": "2027-02-28"
     },
     {
       "from": "fo.masterdata.rooms",
-      "to": "fo.room.list.rooms",
+      "to": "fo.room.list",
       "until": "2027-02-28"
     },
     {
       "from": "fo.masterdata.roomtypes",
-      "to": "fo.room.list.roomTypes",
+      "to": "fo.room.list.types",
       "until": "2027-02-28"
     },
     {
       "from": "fo.masterdata.salesaction",
-      "to": "fo.sales.list.salesAction",
+      "to": "fo.sales.list.action",
       "until": "2027-02-28"
     },
     {
       "from": "fo.masterdata.salesresult",
-      "to": "fo.sales.list.salesResult",
+      "to": "fo.sales.list.result",
       "until": "2027-02-28"
     },
     {
@@ -6543,7 +6543,7 @@
     },
     {
       "from": "fo.masterdata.transactiontype",
-      "to": "fo.transaction.list.transactionType",
+      "to": "fo.transaction.list.type",
       "until": "2027-02-28"
     },
     {
@@ -6748,12 +6748,12 @@
     },
     {
       "from": "pos.purRcp.recipe",
-      "to": "pos.recipe.get.recipe",
+      "to": "pos.recipe.get",
       "until": "2027-02-28"
     },
     {
       "from": "pos.purRcp.recipes",
-      "to": "pos.recipe.list.recipes",
+      "to": "pos.recipe.list",
       "until": "2027-02-28"
     },
     {
@@ -6769,13 +6769,13 @@
   ],
   "ops": [
     {
-      "name": "bo.ap.get.apAccount",
+      "name": "bo.ap.get.account",
       "manifest_name": "bo.arap.apAccount",
       "manifest_index": 0,
       "family": "bo",
       "area": "ap",
       "verb": "get",
-      "sub": "apAccount",
+      "sub": "account",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -6905,13 +6905,13 @@
       ]
     },
     {
-      "name": "bo.ap.list.apAccounts",
+      "name": "bo.ap.list.accounts",
       "manifest_name": "bo.arap.apAccounts",
       "manifest_index": 1,
       "family": "bo",
       "area": "ap",
       "verb": "list",
-      "sub": "apAccounts",
+      "sub": "accounts",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -6952,13 +6952,13 @@
       ]
     },
     {
-      "name": "bo.ap.get.apAgeing",
+      "name": "bo.ap.get.ageing",
       "manifest_name": "bo.arap.apAgeing",
       "manifest_index": 2,
       "family": "bo",
       "area": "ap",
       "verb": "get",
-      "sub": "apAgeing",
+      "sub": "ageing",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -7082,13 +7082,13 @@
       ]
     },
     {
-      "name": "bo.ap.get.apDocument",
+      "name": "bo.ap.get.document",
       "manifest_name": "bo.arap.apDocument",
       "manifest_index": 3,
       "family": "bo",
       "area": "ap",
       "verb": "get",
-      "sub": "apDocument",
+      "sub": "document",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -7161,13 +7161,13 @@
       ]
     },
     {
-      "name": "bo.ap.list.apDocumentLines",
+      "name": "bo.ap.list.documentLines",
       "manifest_name": "bo.arap.apDocumentLines",
       "manifest_index": 4,
       "family": "bo",
       "area": "ap",
       "verb": "list",
-      "sub": "apDocumentLines",
+      "sub": "documentLines",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -7260,13 +7260,13 @@
       ]
     },
     {
-      "name": "bo.ap.list.apDocuments",
+      "name": "bo.ap.list.documents",
       "manifest_name": "bo.arap.apDocuments",
       "manifest_index": 5,
       "family": "bo",
       "area": "ap",
       "verb": "list",
-      "sub": "apDocuments",
+      "sub": "documents",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -7366,13 +7366,13 @@
       ]
     },
     {
-      "name": "bo.ap.get.apStatement",
+      "name": "bo.ap.get.statement",
       "manifest_name": "bo.arap.apStatement",
       "manifest_index": 6,
       "family": "bo",
       "area": "ap",
       "verb": "get",
-      "sub": "apStatement",
+      "sub": "statement",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -7457,13 +7457,13 @@
       ]
     },
     {
-      "name": "bo.ar.get.arAccount",
+      "name": "bo.ar.get.account",
       "manifest_name": "bo.arap.arAccount",
       "manifest_index": 7,
       "family": "bo",
       "area": "ar",
       "verb": "get",
-      "sub": "arAccount",
+      "sub": "account",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -7593,13 +7593,13 @@
       ]
     },
     {
-      "name": "bo.ar.list.arAccounts",
+      "name": "bo.ar.list.accounts",
       "manifest_name": "bo.arap.arAccounts",
       "manifest_index": 8,
       "family": "bo",
       "area": "ar",
       "verb": "list",
-      "sub": "arAccounts",
+      "sub": "accounts",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -7640,13 +7640,13 @@
       ]
     },
     {
-      "name": "bo.ar.get.arAgeing",
+      "name": "bo.ar.get.ageing",
       "manifest_name": "bo.arap.arAgeing",
       "manifest_index": 9,
       "family": "bo",
       "area": "ar",
       "verb": "get",
-      "sub": "arAgeing",
+      "sub": "ageing",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -7770,13 +7770,13 @@
       ]
     },
     {
-      "name": "bo.ar.get.arDocument",
+      "name": "bo.ar.get.document",
       "manifest_name": "bo.arap.arDocument",
       "manifest_index": 10,
       "family": "bo",
       "area": "ar",
       "verb": "get",
-      "sub": "arDocument",
+      "sub": "document",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -7849,13 +7849,13 @@
       ]
     },
     {
-      "name": "bo.ar.list.arDocumentLines",
+      "name": "bo.ar.list.documentLines",
       "manifest_name": "bo.arap.arDocumentLines",
       "manifest_index": 11,
       "family": "bo",
       "area": "ar",
       "verb": "list",
-      "sub": "arDocumentLines",
+      "sub": "documentLines",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -7948,13 +7948,13 @@
       ]
     },
     {
-      "name": "bo.ar.list.arDocuments",
+      "name": "bo.ar.list.documents",
       "manifest_name": "bo.arap.arDocuments",
       "manifest_index": 12,
       "family": "bo",
       "area": "ar",
       "verb": "list",
-      "sub": "arDocuments",
+      "sub": "documents",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -8054,13 +8054,13 @@
       ]
     },
     {
-      "name": "bo.ar.get.arStatement",
+      "name": "bo.ar.get.statement",
       "manifest_name": "bo.arap.arStatement",
       "manifest_index": 13,
       "family": "bo",
       "area": "ar",
       "verb": "get",
-      "sub": "arStatement",
+      "sub": "statement",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -16639,13 +16639,12 @@
       ]
     },
     {
-      "name": "bo.po.get.po",
+      "name": "bo.po.get",
       "manifest_name": "bo.pur.po",
       "manifest_index": 158,
       "family": "bo",
       "area": "po",
       "verb": "get",
-      "sub": "po",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -16717,13 +16716,13 @@
       ]
     },
     {
-      "name": "bo.po.get.poFinLog",
+      "name": "bo.po.get.finLog",
       "manifest_name": "bo.pur.pofinlog",
       "manifest_index": 159,
       "family": "bo",
       "area": "po",
       "verb": "get",
-      "sub": "poFinLog",
+      "sub": "finLog",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -16771,13 +16770,13 @@
       ]
     },
     {
-      "name": "bo.po.list.poLines",
+      "name": "bo.po.list.lines",
       "manifest_name": "bo.pur.polines",
       "manifest_index": 160,
       "family": "bo",
       "area": "po",
       "verb": "list",
-      "sub": "poLines",
+      "sub": "lines",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -16845,13 +16844,13 @@
       ]
     },
     {
-      "name": "bo.po.get.poReceiving",
+      "name": "bo.po.get.receiving",
       "manifest_name": "bo.pur.porcv",
       "manifest_index": 161,
       "family": "bo",
       "area": "po",
       "verb": "get",
-      "sub": "poReceiving",
+      "sub": "receiving",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -16904,13 +16903,12 @@
       ]
     },
     {
-      "name": "bo.pr.get.pr",
+      "name": "bo.pr.get",
       "manifest_name": "bo.pur.pr",
       "manifest_index": 162,
       "family": "bo",
       "area": "pr",
       "verb": "get",
-      "sub": "pr",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -16986,13 +16984,12 @@
       ]
     },
     {
-      "name": "bo.pr.approve.pr",
+      "name": "bo.pr.approve",
       "manifest_name": "bo.pur.pr.approve",
       "manifest_index": 163,
       "family": "bo",
       "area": "pr",
       "verb": "approve",
-      "sub": "pr",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -17190,13 +17187,12 @@
       ]
     },
     {
-      "name": "bo.pr.back.pr",
+      "name": "bo.pr.back",
       "manifest_name": "bo.pur.pr.back",
       "manifest_index": 166,
       "family": "bo",
       "area": "pr",
       "verb": "back",
-      "sub": "pr",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -17258,13 +17254,12 @@
       ]
     },
     {
-      "name": "bo.pr.cancel.pr",
+      "name": "bo.pr.cancel",
       "manifest_name": "bo.pur.pr.cancel",
       "manifest_index": 167,
       "family": "bo",
       "area": "pr",
       "verb": "cancel",
-      "sub": "pr",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -17392,13 +17387,12 @@
       ]
     },
     {
-      "name": "bo.pr.create.pr",
+      "name": "bo.pr.create",
       "manifest_name": "bo.pur.pr.create",
       "manifest_index": 169,
       "family": "bo",
       "area": "pr",
       "verb": "create",
-      "sub": "pr",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -17587,13 +17581,12 @@
       ]
     },
     {
-      "name": "bo.pr.hold.pr",
+      "name": "bo.pr.hold",
       "manifest_name": "bo.pur.pr.hold",
       "manifest_index": 172,
       "family": "bo",
       "area": "pr",
       "verb": "hold",
-      "sub": "pr",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -17649,13 +17642,12 @@
       ]
     },
     {
-      "name": "bo.pr.notAllow.pr",
+      "name": "bo.pr.notAllow",
       "manifest_name": "bo.pur.pr.notAllow",
       "manifest_index": 173,
       "family": "bo",
       "area": "pr",
       "verb": "notAllow",
-      "sub": "pr",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -17706,13 +17698,12 @@
       ]
     },
     {
-      "name": "bo.pr.recreate.pr",
+      "name": "bo.pr.recreate",
       "manifest_name": "bo.pur.pr.recreate",
       "manifest_index": 174,
       "family": "bo",
       "area": "pr",
       "verb": "recreate",
-      "sub": "pr",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -17757,13 +17748,12 @@
       ]
     },
     {
-      "name": "bo.pr.reissue.pr",
+      "name": "bo.pr.reissue",
       "manifest_name": "bo.pur.pr.reissue",
       "manifest_index": 175,
       "family": "bo",
       "area": "pr",
       "verb": "reissue",
-      "sub": "pr",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -17899,13 +17889,12 @@
       ]
     },
     {
-      "name": "bo.pr.send.pr",
+      "name": "bo.pr.send",
       "manifest_name": "bo.pur.pr.send",
       "manifest_index": 177,
       "family": "bo",
       "area": "pr",
       "verb": "send",
-      "sub": "pr",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -18019,13 +18008,12 @@
       ]
     },
     {
-      "name": "bo.pr.split.pr",
+      "name": "bo.pr.split",
       "manifest_name": "bo.pur.pr.splitPr",
       "manifest_index": 179,
       "family": "bo",
       "area": "pr",
       "verb": "split",
-      "sub": "pr",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -18081,13 +18069,12 @@
       ]
     },
     {
-      "name": "bo.pr.update.pr",
+      "name": "bo.pr.update",
       "manifest_name": "bo.pur.pr.update",
       "manifest_index": 180,
       "family": "bo",
       "area": "pr",
       "verb": "update",
-      "sub": "pr",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -18336,13 +18323,13 @@
       ]
     },
     {
-      "name": "bo.receiving.list.receivingHeaders",
+      "name": "bo.receiving.list.headers",
       "manifest_name": "bo.pur.rcvheaders",
       "manifest_index": 184,
       "family": "bo",
       "area": "receiving",
       "verb": "list",
-      "sub": "receivingHeaders",
+      "sub": "headers",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -18562,13 +18549,12 @@
       ]
     },
     {
-      "name": "bo.vendor.list.vendors",
+      "name": "bo.vendor.list",
       "manifest_name": "bo.pur.vendors",
       "manifest_index": 191,
       "family": "bo",
       "area": "vendor",
       "verb": "list",
-      "sub": "vendors",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -31304,13 +31290,13 @@
       ]
     },
     {
-      "name": "fo.clerk.list.clerkPermissions",
+      "name": "fo.clerk.list.permissions",
       "manifest_name": "fo.lookup.clerkPermissions",
       "manifest_index": 425,
       "family": "fo",
       "area": "clerk",
       "verb": "list",
-      "sub": "clerkPermissions",
+      "sub": "permissions",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -31335,13 +31321,13 @@
       ]
     },
     {
-      "name": "fo.clerk.get.clerkPermissionsByClerk",
+      "name": "fo.clerk.get.permissionsByClerk",
       "manifest_name": "fo.lookup.clerkPermissionsByClerk",
       "manifest_index": 426,
       "family": "fo",
       "area": "clerk",
       "verb": "get",
-      "sub": "clerkPermissionsByClerk",
+      "sub": "permissionsByClerk",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -31580,13 +31566,13 @@
       ]
     },
     {
-      "name": "fo.folio.get.folioLogDef",
+      "name": "fo.folio.get.logDef",
       "manifest_name": "fo.lookup.folioLogDef",
       "manifest_index": 434,
       "family": "fo",
       "area": "folio",
       "verb": "get",
-      "sub": "folioLogDef",
+      "sub": "logDef",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -31793,13 +31779,12 @@
       ]
     },
     {
-      "name": "fo.hotel.get.hotel",
+      "name": "fo.hotel.get",
       "manifest_name": "fo.lookup.hotel",
       "manifest_index": 440,
       "family": "fo",
       "area": "hotel",
       "verb": "get",
-      "sub": "hotel",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -31839,13 +31824,13 @@
       ]
     },
     {
-      "name": "fo.hotel.list.hotelDailyNotes",
+      "name": "fo.hotel.list.dailyNotes",
       "manifest_name": "fo.lookup.hotelDailyNotes",
       "manifest_index": 441,
       "family": "fo",
       "area": "hotel",
       "verb": "list",
-      "sub": "hotelDailyNotes",
+      "sub": "dailyNotes",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -31890,13 +31875,13 @@
       ]
     },
     {
-      "name": "fo.hotel.list.hotelParameterDates",
+      "name": "fo.hotel.list.parameterDates",
       "manifest_name": "fo.lookup.hotelParameterDates",
       "manifest_index": 442,
       "family": "fo",
       "area": "hotel",
       "verb": "list",
-      "sub": "hotelParameterDates",
+      "sub": "parameterDates",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -32151,13 +32136,13 @@
       ]
     },
     {
-      "name": "fo.owner.list.ownerExpCodes",
+      "name": "fo.owner.list.expCodes",
       "manifest_name": "fo.lookup.ownerExpCodes",
       "manifest_index": 449,
       "family": "fo",
       "area": "owner",
       "verb": "list",
-      "sub": "ownerExpCodes",
+      "sub": "expCodes",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -32189,13 +32174,13 @@
       ]
     },
     {
-      "name": "fo.owner.list.ownerFocArrivals",
+      "name": "fo.owner.list.focArrivals",
       "manifest_name": "fo.lookup.ownerFocArrivals",
       "manifest_index": 450,
       "family": "fo",
       "area": "owner",
       "verb": "list",
-      "sub": "ownerFocArrivals",
+      "sub": "focArrivals",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -32253,13 +32238,13 @@
       ]
     },
     {
-      "name": "fo.owner.list.ownerFocDepartures",
+      "name": "fo.owner.list.focDepartures",
       "manifest_name": "fo.lookup.ownerFocDepartures",
       "manifest_index": 451,
       "family": "fo",
       "area": "owner",
       "verb": "list",
-      "sub": "ownerFocDepartures",
+      "sub": "focDepartures",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -32317,13 +32302,13 @@
       ]
     },
     {
-      "name": "fo.owner.list.ownerRooms",
+      "name": "fo.owner.list.rooms",
       "manifest_name": "fo.lookup.ownerRooms",
       "manifest_index": 452,
       "family": "fo",
       "area": "owner",
       "verb": "list",
-      "sub": "ownerRooms",
+      "sub": "rooms",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -32788,13 +32773,13 @@
       ]
     },
     {
-      "name": "fo.sales.list.salesAccounts",
+      "name": "fo.sales.list.accounts",
       "manifest_name": "fo.lookup.salesAccounts",
       "manifest_index": 466,
       "family": "fo",
       "area": "sales",
       "verb": "list",
-      "sub": "salesAccounts",
+      "sub": "accounts",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -32820,13 +32805,13 @@
       ]
     },
     {
-      "name": "fo.service.list.serviceBookings",
+      "name": "fo.service.list.bookings",
       "manifest_name": "fo.lookup.serviceBookings",
       "manifest_index": 467,
       "family": "fo",
       "area": "service",
       "verb": "list",
-      "sub": "serviceBookings",
+      "sub": "bookings",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -32887,13 +32872,13 @@
       ]
     },
     {
-      "name": "fo.service.list.serviceDefs",
+      "name": "fo.service.list.defs",
       "manifest_name": "fo.lookup.serviceDefs",
       "manifest_index": 468,
       "family": "fo",
       "area": "service",
       "verb": "list",
-      "sub": "serviceDefs",
+      "sub": "defs",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -32920,13 +32905,13 @@
       ]
     },
     {
-      "name": "fo.service.list.serviceUnits",
+      "name": "fo.service.list.units",
       "manifest_name": "fo.lookup.serviceUnits",
       "manifest_index": 469,
       "family": "fo",
       "area": "service",
       "verb": "list",
-      "sub": "serviceUnits",
+      "sub": "units",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -32984,13 +32969,12 @@
       ]
     },
     {
-      "name": "fo.wakeup.list.wakeups",
+      "name": "fo.wakeup.list",
       "manifest_name": "fo.lookup.wakeups",
       "manifest_index": 472,
       "family": "fo",
       "area": "wakeup",
       "verb": "list",
-      "sub": "wakeups",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -33379,13 +33363,12 @@
       ]
     },
     {
-      "name": "fo.clerk.list.clerk",
+      "name": "fo.clerk.list",
       "manifest_name": "fo.masterdata.clerk",
       "manifest_index": 484,
       "family": "fo",
       "area": "clerk",
       "verb": "list",
-      "sub": "clerk",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -33420,13 +33403,13 @@
       ]
     },
     {
-      "name": "fo.clerk.list.clerkGroup",
+      "name": "fo.clerk.list.group",
       "manifest_name": "fo.masterdata.clerkgroup",
       "manifest_index": 485,
       "family": "fo",
       "area": "clerk",
       "verb": "list",
-      "sub": "clerkGroup",
+      "sub": "group",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -33644,13 +33627,13 @@
       ]
     },
     {
-      "name": "fo.deposit.list.depositCode",
+      "name": "fo.deposit.list.code",
       "manifest_name": "fo.masterdata.depositcode",
       "manifest_index": 492,
       "family": "fo",
       "area": "deposit",
       "verb": "list",
-      "sub": "depositCode",
+      "sub": "code",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -33839,13 +33822,13 @@
       ]
     },
     {
-      "name": "fo.group.list.groupStatus",
+      "name": "fo.group.list.status",
       "manifest_name": "fo.masterdata.groupstatus",
       "manifest_index": 498,
       "family": "fo",
       "area": "group",
       "verb": "list",
-      "sub": "groupStatus",
+      "sub": "status",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -33869,13 +33852,13 @@
       ]
     },
     {
-      "name": "fo.group.list.groupType",
+      "name": "fo.group.list.type",
       "manifest_name": "fo.masterdata.grouptype",
       "manifest_index": 499,
       "family": "fo",
       "area": "group",
       "verb": "list",
-      "sub": "groupType",
+      "sub": "type",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -34477,13 +34460,13 @@
       ]
     },
     {
-      "name": "fo.profile.list.profileType",
+      "name": "fo.profile.list.type",
       "manifest_name": "fo.masterdata.profiletype",
       "manifest_index": 519,
       "family": "fo",
       "area": "profile",
       "verb": "list",
-      "sub": "profileType",
+      "sub": "type",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -34536,13 +34519,13 @@
       ]
     },
     {
-      "name": "fo.rate.list.rateReason",
+      "name": "fo.rate.list.reason",
       "manifest_name": "fo.masterdata.ratereason",
       "manifest_index": 521,
       "family": "fo",
       "area": "rate",
       "verb": "list",
-      "sub": "rateReason",
+      "sub": "reason",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -34567,13 +34550,13 @@
       ]
     },
     {
-      "name": "fo.report.list.reportInfo",
+      "name": "fo.report.list.info",
       "manifest_name": "fo.masterdata.reportinfo",
       "manifest_index": 522,
       "family": "fo",
       "area": "report",
       "verb": "list",
-      "sub": "reportInfo",
+      "sub": "info",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -34603,13 +34586,13 @@
       ]
     },
     {
-      "name": "fo.room.list.roomAttributes",
+      "name": "fo.room.list.attributes",
       "manifest_name": "fo.masterdata.roomattributes",
       "manifest_index": 523,
       "family": "fo",
       "area": "room",
       "verb": "list",
-      "sub": "roomAttributes",
+      "sub": "attributes",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -34633,13 +34616,13 @@
       ]
     },
     {
-      "name": "fo.room.list.roomExposures",
+      "name": "fo.room.list.exposures",
       "manifest_name": "fo.masterdata.roomexposures",
       "manifest_index": 524,
       "family": "fo",
       "area": "room",
       "verb": "list",
-      "sub": "roomExposures",
+      "sub": "exposures",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -34664,13 +34647,12 @@
       ]
     },
     {
-      "name": "fo.room.list.rooms",
+      "name": "fo.room.list",
       "manifest_name": "fo.masterdata.rooms",
       "manifest_index": 525,
       "family": "fo",
       "area": "room",
       "verb": "list",
-      "sub": "rooms",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -34706,13 +34688,13 @@
       ]
     },
     {
-      "name": "fo.room.list.roomTypes",
+      "name": "fo.room.list.types",
       "manifest_name": "fo.masterdata.roomtypes",
       "manifest_index": 526,
       "family": "fo",
       "area": "room",
       "verb": "list",
-      "sub": "roomTypes",
+      "sub": "types",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -34748,13 +34730,13 @@
       ]
     },
     {
-      "name": "fo.sales.list.salesAction",
+      "name": "fo.sales.list.action",
       "manifest_name": "fo.masterdata.salesaction",
       "manifest_index": 527,
       "family": "fo",
       "area": "sales",
       "verb": "list",
-      "sub": "salesAction",
+      "sub": "action",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -34778,13 +34760,13 @@
       ]
     },
     {
-      "name": "fo.sales.list.salesResult",
+      "name": "fo.sales.list.result",
       "manifest_name": "fo.masterdata.salesresult",
       "manifest_index": 528,
       "family": "fo",
       "area": "sales",
       "verb": "list",
-      "sub": "salesResult",
+      "sub": "result",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -35062,13 +35044,13 @@
       ]
     },
     {
-      "name": "fo.transaction.list.transactionType",
+      "name": "fo.transaction.list.type",
       "manifest_name": "fo.masterdata.transactiontype",
       "manifest_index": 536,
       "family": "fo",
       "area": "transaction",
       "verb": "list",
-      "sub": "transactionType",
+      "sub": "type",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -37840,13 +37822,12 @@
       ]
     },
     {
-      "name": "fo.reservation.list.reservations",
+      "name": "fo.reservation.list",
       "manifest_name": "fo.reservation.list",
       "manifest_index": 554,
       "family": "fo",
       "area": "reservation",
       "verb": "list",
-      "sub": "reservations",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -39129,13 +39110,12 @@
       ]
     },
     {
-      "name": "pos.check.close.check",
+      "name": "pos.check.close",
       "manifest_name": "pos.check.close",
       "manifest_index": 572,
       "family": "pos",
       "area": "check",
       "verb": "close",
-      "sub": "check",
       "contract_ver": 1,
       "kind": "write",
       "target": "POS",
@@ -39301,13 +39281,12 @@
       ]
     },
     {
-      "name": "pos.check.list.checks",
+      "name": "pos.check.list",
       "manifest_name": "pos.check.list",
       "manifest_index": 574,
       "family": "pos",
       "area": "check",
       "verb": "list",
-      "sub": "checks",
       "contract_ver": 1,
       "kind": "read",
       "target": "POS",
@@ -39358,13 +39337,12 @@
       ]
     },
     {
-      "name": "pos.check.open.check",
+      "name": "pos.check.open",
       "manifest_name": "pos.check.open",
       "manifest_index": 575,
       "family": "pos",
       "area": "check",
       "verb": "open",
-      "sub": "check",
       "contract_ver": 1,
       "kind": "write",
       "target": "POS",
@@ -39426,13 +39404,12 @@
       ]
     },
     {
-      "name": "pos.check.pay.check",
+      "name": "pos.check.pay",
       "manifest_name": "pos.check.pay",
       "manifest_index": 576,
       "family": "pos",
       "area": "check",
       "verb": "pay",
-      "sub": "check",
       "contract_ver": 1,
       "kind": "write",
       "target": "POS",
@@ -39582,13 +39559,12 @@
       ]
     },
     {
-      "name": "pos.check.send.check",
+      "name": "pos.check.send",
       "manifest_name": "pos.check.send",
       "manifest_index": 578,
       "family": "pos",
       "area": "check",
       "verb": "send",
-      "sub": "check",
       "contract_ver": 1,
       "kind": "write",
       "target": "POS",
@@ -40302,13 +40278,12 @@
       ]
     },
     {
-      "name": "pos.outlet.list.outlets",
+      "name": "pos.outlet.list",
       "manifest_name": "pos.outlets.list",
       "manifest_index": 588,
       "family": "pos",
       "area": "outlet",
       "verb": "list",
-      "sub": "outlets",
       "contract_ver": 1,
       "kind": "read",
       "target": "POS",
@@ -40337,13 +40312,12 @@
       ]
     },
     {
-      "name": "pos.recipe.get.recipe",
+      "name": "pos.recipe.get",
       "manifest_name": "pos.purRcp.recipe",
       "manifest_index": 589,
       "family": "pos",
       "area": "recipe",
       "verb": "get",
-      "sub": "recipe",
       "contract_ver": 1,
       "kind": "read",
       "target": "POS",
@@ -40371,13 +40345,12 @@
       ]
     },
     {
-      "name": "pos.recipe.list.recipes",
+      "name": "pos.recipe.list",
       "manifest_name": "pos.purRcp.recipes",
       "manifest_index": 590,
       "family": "pos",
       "area": "recipe",
       "verb": "list",
-      "sub": "recipes",
       "contract_ver": 1,
       "kind": "read",
       "target": "POS",
@@ -42131,7 +42104,7 @@
       "manifest_name": "fo.lookup.houseRooms",
       "manifest_index": 444,
       "status": "merged",
-      "into": "fo.room.list.rooms",
+      "into": "fo.room.list",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",
@@ -42157,7 +42130,7 @@
       "manifest_name": "fo.lookup.roomList",
       "manifest_index": 462,
       "status": "merged",
-      "into": "fo.room.list.rooms",
+      "into": "fo.room.list",
       "contract_ver": 1,
       "kind": "read",
       "target": "FO",

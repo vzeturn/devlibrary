@@ -347,3 +347,24 @@ fn areas_are_smile_domains_never_project_names_or_buckets() {
         "the closed area list must be exactly the areas the ops use"
     );
 }
+
+/// RT-2055 phase 1c: the object of an op never restates its area (fo.room.list, not fo.room.list.rooms). An object
+/// stays only when dropping it would collide with another op of the same area and verb.
+#[test]
+fn objects_never_restate_the_area() {
+    let reg = registry();
+    let names: BTreeSet<String> = arr(&reg, "ops").iter().map(|o| s(o, "name").to_string()).collect();
+    for o in arr(&reg, "ops") {
+        let Some(sub) = o["sub"].as_str() else { continue };
+        let area = s(o, "area");
+        let low = sub.to_ascii_lowercase();
+        let rest = low.strip_prefix(area);
+        let restates = rest == Some("") || rest == Some("s") || (rest.is_some() && sub[area.len()..].starts_with(|c: char| c.is_ascii_uppercase()));
+        if !restates {
+            continue;
+        }
+        let tail = if rest == Some("") || rest == Some("s") { String::new() } else { format!("{}{}", sub[area.len()..area.len() + 1].to_ascii_lowercase(), &sub[area.len() + 1..]) };
+        let shorter = if tail.is_empty() { format!("{}.{}.{}", s(o, "family"), area, s(o, "verb")) } else { format!("{}.{}.{}.{tail}", s(o, "family"), area, s(o, "verb")) };
+        assert!(names.contains(&shorter), "{}: object restates the area {area}; rename to {shorter}", s(o, "name"));
+    }
+}
