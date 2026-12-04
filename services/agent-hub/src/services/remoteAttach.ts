@@ -38,6 +38,9 @@ export function linkProduct(module: string, binding: string | undefined): string
   return binding ? `${module}:${binding}` : module;
 }
 
+/** The op profiles of the agent (ADR 0013): which ops one cloud may call. Absent: every op the build runs. */
+export const OP_PROFILES = ['smile-pms', 'azolo-pur', 'azolo-bo'] as const;
+
 const value = z.string().min(1).max(4096);
 const option = z.string().min(1).max(2048).regex(/^[^\r\n]+$/, 'one line');
 export const remoteAttachBody = z.object({
@@ -54,6 +57,8 @@ export const remoteAttachBody = z.object({
   binding: bindingName.optional(),
   /** With a binding: the ops (union manifest names) this cloud may call; absent: all. */
   ops: z.array(opName).min(1).max(200).optional(),
+  /** pms-site only: the cloud's op profile, passed to pms-enroll as `--profile` (RT-2055); absent: no profile, every op. */
+  profile: z.enum(OP_PROFILES).optional(),
   /** The product's tenant id, recorded in `product_links` so the product finds its agent. */
   external_id: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/).optional(),
   ttl_seconds: z.number().int().min(60).max(86400).default(3600),
@@ -142,6 +147,9 @@ export async function remoteAttach(env: Env, agentId: string, body: RemoteAttach
   if ((body.binding || body.ops) && !BINDABLE_MODULES.includes(m.module)) {
     throw new HttpError(400, 'module_has_no_bindings', { modules: BINDABLE_MODULES });
   }
+  if (body.profile && !BINDABLE_MODULES.includes(m.module)) {
+    throw new HttpError(400, 'module_has_no_bindings', { modules: BINDABLE_MODULES });
+  }
   if (body.ops && !body.binding) throw new HttpError(400, 'ops_need_a_binding');
   if (!m.setup && (Object.keys(body.secret).length > 0 || Object.keys(body.options).length > 0 || body.flags.length > 0 || body.reenroll)) {
     throw new HttpError(400, 'module_has_no_enrol_step');
@@ -155,9 +163,10 @@ export async function remoteAttach(env: Env, agentId: string, body: RemoteAttach
   const base = current ? (JSON.parse(current.body) as unknown) : DEFAULT_CONFIG.body;
   // A binding keeps its config and state under the default config's directory, so the module's own
   // paths (--config, --state-dir) are not passed: the tool derives them from --binding.
+  const profileArgv = body.profile ? ['--profile', body.profile] : [];
   const argv = body.binding
-    ? [...args, '--binding', body.binding, ...(body.ops ? ['--ops', body.ops.join(',')] : [])]
-    : [...args, ...dirArgv(m, base)];
+    ? [...args, '--binding', body.binding, ...profileArgv, ...(body.ops ? ['--ops', body.ops.join(',')] : [])]
+    : [...args, ...dirArgv(m, base), ...profileArgv];
   const merged = mergeModules(base, { [m.module]: { enabled: true } });
   const changed = JSON.stringify(merged) !== JSON.stringify(base);
   const version = changed || !current ? await putConfig(env.DB, agent.id, JSON.stringify(merged), now) : current.version;

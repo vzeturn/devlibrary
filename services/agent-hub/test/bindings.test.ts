@@ -86,6 +86,20 @@ describe('bindings: several clouds on one agent', () => {
     expect(JSON.parse(row.body).modules['pms-site']).toEqual({ enabled: true, config_path: 'C:\\pms\\config.json', state_dir: 'C:\\pms\\state' });
   });
 
+  it('passes the cloud profile to pms-enroll as --profile, after --binding, and rejects an unknown one (RT-2055)', async () => {
+    const agent = await enrollAgent(env, 'dl-bench');
+    const res = await admin(env, 'POST', `/admin/agents/${agent.id}/attach`, { ...PUR, profile: 'azolo-pur' });
+    expect(res.status).toBe(202);
+    const hb = await heartbeat(agent);
+    expect((hb.commands[0]?.args as { argv: string[] }).argv).toEqual(['--cloud-url', 'https://azolo-demo-pur.example', '--binding', 'pur', '--profile', 'azolo-pur']);
+    const bad = await admin(env, 'POST', `/admin/agents/${agent.id}/attach`, { ...PUR, profile: 'nope' });
+    expect(bad.status).toBe(400);
+    const noBinding = await admin(env, 'POST', `/admin/agents/${agent.id}/attach`, { ...PMS, profile: 'smile-pms' });
+    expect(noBinding.status).toBe(202);
+    const hb2 = await heartbeat(agent);
+    expect((hb2.commands.at(-1)?.args as { argv: string[] }).argv).toEqual(['--cloud-url', 'https://azolo-demo-pms.example', '--profile', 'smile-pms']);
+  });
+
   it('keeps the old single attach exactly as before (no binding, re-enrol replaces the default link)', async () => {
     const agent = await enrollAgent(env, 'dl-bench');
     await admin(env, 'POST', `/admin/agents/${agent.id}/attach`, PMS);
