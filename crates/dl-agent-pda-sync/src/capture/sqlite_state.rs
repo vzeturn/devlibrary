@@ -207,9 +207,15 @@ impl CaptureState for SqliteCaptureState {
         self.with(ctx, |db| {
             let tx = db.transaction_with(TransactionBehavior::Immediate)?;
             if let (Some(stream), Some(seq)) = (&commit.stream, commit.seq) {
+                // No `ON CONFLICT` upserts here: they need SQLite 3.24 and the OS library can be older.
+                let next = seq + 1;
                 tx.execute(
-                    "INSERT INTO stream_seq (stream, next_seq) VALUES ($s, $n) ON CONFLICT(stream) DO UPDATE SET next_seq = $n",
-                    &[stream, &(seq + 1)],
+                    "UPDATE stream_seq SET next_seq = $n WHERE stream = $s",
+                    &[&next, stream],
+                )?;
+                tx.execute(
+                    "INSERT OR IGNORE INTO stream_seq (stream, next_seq) VALUES ($s, $n)",
+                    &[stream, &next],
                 )?;
             }
             for w in &commit.shadow {
@@ -221,7 +227,11 @@ impl CaptureState for SqliteCaptureState {
                 }
                 for e in &w.upserts {
                     tx.execute(
-                        "INSERT INTO shadow (tbl, key, hash, bucket, ref) VALUES ($t, $k, $h, $b, $r) ON CONFLICT(tbl, key) DO UPDATE SET hash = $h, bucket = $b, ref = $r",
+                        "UPDATE shadow SET hash = $h, bucket = $b, ref = $r WHERE tbl = $t AND key = $k",
+                        &[&e.hash, &e.bucket, &e.ref_, &w.table, &e.key],
+                    )?;
+                    tx.execute(
+                        "INSERT OR IGNORE INTO shadow (tbl, key, hash, bucket, ref) VALUES ($t, $k, $h, $b, $r)",
                         &[&w.table, &e.key, &e.hash, &e.bucket, &e.ref_],
                     )?;
                 }
@@ -233,7 +243,11 @@ impl CaptureState for SqliteCaptureState {
                     }
                     Some(v) => {
                         tx.execute(
-                            "INSERT INTO cursor (name, value) VALUES ($n, $v) ON CONFLICT(name) DO UPDATE SET value = $v",
+                            "UPDATE cursor SET value = $v WHERE name = $n",
+                            &[v, &name],
+                        )?;
+                        tx.execute(
+                            "INSERT OR IGNORE INTO cursor (name, value) VALUES ($n, $v)",
                             &[&name, v],
                         )?;
                     }

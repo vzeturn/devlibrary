@@ -141,9 +141,15 @@ impl SqliteOutbox {
     }
 
     pub(super) fn set_meta(db: &Connection, key: &str, value: &str) -> Result<()> {
+        // No `ON CONFLICT` upsert: it needs SQLite 3.24 and the OS library can be older.
         sql::exec(
             db,
-            "INSERT INTO meta(key,value) VALUES($k,$v) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            "UPDATE meta SET value=$v WHERE key=$k",
+            &[("$k", &key), ("$v", &value)],
+        )?;
+        sql::exec(
+            db,
+            "INSERT OR IGNORE INTO meta(key,value) VALUES($k,$v)",
             &[("$k", &key), ("$v", &value)],
         )?;
         Ok(())
@@ -260,9 +266,12 @@ impl SqliteOutbox {
         )?;
         sql::exec(
             &tx,
-            "INSERT INTO stream_state(stream,last_seq,watermark) VALUES($s,$q,$w)
-ON CONFLICT(stream) DO UPDATE SET last_seq=excluded.last_seq,
-  watermark=COALESCE(excluded.watermark, stream_state.watermark)",
+            "UPDATE stream_state SET last_seq=$q, watermark=COALESCE($w, watermark) WHERE stream=$s",
+            &[("$s", &stream), ("$q", &seq), ("$w", &batch.watermark)],
+        )?;
+        sql::exec(
+            &tx,
+            "INSERT OR IGNORE INTO stream_state(stream,last_seq,watermark) VALUES($s,$q,$w)",
             &[("$s", &stream), ("$q", &seq), ("$w", &batch.watermark)],
         )?;
         tx.commit()?;

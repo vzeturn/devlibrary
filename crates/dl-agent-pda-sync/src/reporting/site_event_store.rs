@@ -137,8 +137,10 @@ fn meta(db: &Connection, key: &str) -> Result<Option<String>> {
 }
 
 fn set_meta(db: &Connection, key: &str, value: &str) -> Result<()> {
+    // No `ON CONFLICT` upsert: it needs SQLite 3.24 and the OS library can be older.
+    db.execute("UPDATE meta SET value=$v WHERE key=$k", &[&value, &key])?;
     db.execute(
-        "INSERT INTO meta(key, value) VALUES ($k, $v) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        "INSERT OR IGNORE INTO meta(key, value) VALUES ($k, $v)",
         &[&key, &value],
     )?;
     Ok(())
