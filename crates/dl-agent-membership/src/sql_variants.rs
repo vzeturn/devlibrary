@@ -40,7 +40,7 @@ fn list_of(n: usize) -> String {
     in_list("K", &strs(n), |s| ParamValue::VarChar(Some(s.clone()))).0
 }
 
-fn all() -> Vec<Found> {
+pub(crate) fn all() -> Vec<Found> {
     let mut v = Vec::new();
     // terms/catalog.rs
     for d in [false, true] {

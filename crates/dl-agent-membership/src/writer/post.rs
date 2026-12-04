@@ -10,14 +10,22 @@ use super::{MEMBERSHIP_CLERK_ID, REF_MAX_LENGTH, dapper_in};
 use crate::folio::read::folio_num_as_varchar;
 use crate::jobs::plan::WriteError;
 
-const HAS_POSTED_SQL_HEAD: &str = "SELECT CASE WHEN EXISTS (
+pub(crate) const HAS_POSTED_SQL_HEAD: &str = "SELECT CASE WHEN EXISTS (
     SELECT 1
     FROM FolioTransaction t
     WHERE t.FolioNum IN ";
-const HAS_POSTED_SQL_TAIL: &str = "
+pub(crate) const HAS_POSTED_SQL_TAIL: &str = "
       AND t.RefNumber = @Ref
       AND t.PostingClerkID = @Clerk
 ) THEN 1 ELSE 0 END";
+
+/// SMILE's posting procedure.
+pub(crate) const POST_PROC: &str = "PostOneTransaction";
+
+/// The guard on the agent's own postings, over the numbered folio parameters `list`.
+pub(crate) fn has_posted_sql(list: &str) -> String {
+    format!("{HAS_POSTED_SQL_HEAD}{list}{HAS_POSTED_SQL_TAIL}")
+}
 
 fn fmt(now: DateTime, pattern: &str) -> Result<String, WriteError> {
     now.format(pattern).map_err(|e| WriteError::Coded {
@@ -64,7 +72,7 @@ impl FolioWriter {
             p("@OriginRoom", nvarchar(Some(""))),
             p("@Discount", decimal(amount.abs())),
         ];
-        s.call("PostOneTransaction", &params)?;
+        s.call(POST_PROC, &params)?;
         Ok(())
     }
 
@@ -88,10 +96,7 @@ impl FolioWriter {
         );
         params.push(p("@Ref", varchar(Some(&stored))));
         params.push(p("@Clerk", varchar(Some(MEMBERSHIP_CLERK_ID))));
-        let rows = s.rows(
-            &format!("{HAS_POSTED_SQL_HEAD}{list}{HAS_POSTED_SQL_TAIL}"),
-            &params,
-        )?;
+        let rows = s.rows(&has_posted_sql(&list), &params)?;
         let found = match rows.first() {
             Some(r) => first_int(r)?,
             None => 0,

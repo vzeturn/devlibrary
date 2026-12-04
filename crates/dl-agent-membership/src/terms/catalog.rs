@@ -26,7 +26,7 @@ const REQUIRED_COLUMNS: [&str; 6] = [
 ];
 
 /// `SchemaSql`.
-const SCHEMA_SQL: &str = "SELECT OBJECT_NAME(c.object_id) AS TableName, c.name AS ColumnName, TYPE_NAME(c.system_type_id) AS TypeName
+pub(crate) const SCHEMA_SQL: &str = "SELECT OBJECT_NAME(c.object_id) AS TableName, c.name AS ColumnName, TYPE_NAME(c.system_type_id) AS TypeName
 FROM sys.columns c
 WHERE c.object_id IN (OBJECT_ID(N'dbo.SpecialService'), OBJECT_ID(N'dbo.TransactionCode'),
                       OBJECT_ID(N'dbo.TaxDef'), OBJECT_ID(N'dbo.ServiceCharge'))";
@@ -71,12 +71,12 @@ WHERE LTRIM(RTRIM(TransactionCode)) IN {codes}"
 }
 
 /// `TaxRatesSql`.
-const TAX_RATES_SQL: &str =
+pub(crate) const TAX_RATES_SQL: &str =
     "SELECT DISTINCT LTRIM(RTRIM(TaxCode)) AS Code, TRY_CONVERT(decimal(9, 6), TaxRate) AS Rate
 FROM dbo.TaxDef WHERE LTRIM(RTRIM(TaxCode)) IN {codes}";
 
 /// `ServiceRatesSql`.
-const SERVICE_RATES_SQL: &str = "SELECT DISTINCT LTRIM(RTRIM(ServiceChargeCode)) AS Code, TRY_CONVERT(decimal(9, 6), ServiceRate) AS Rate
+pub(crate) const SERVICE_RATES_SQL: &str = "SELECT DISTINCT LTRIM(RTRIM(ServiceChargeCode)) AS Code, TRY_CONVERT(decimal(9, 6), ServiceRate) AS Rate
 FROM dbo.ServiceCharge WHERE LTRIM(RTRIM(ServiceChargeCode)) IN {codes}";
 
 /// `AgentSpecialServiceItem`.

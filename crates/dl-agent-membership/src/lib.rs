@@ -30,6 +30,7 @@ pub mod module;
 pub mod rooms;
 pub mod settings;
 pub mod smile;
+pub mod sqlreg;
 pub mod stj;
 pub mod sync;
 pub mod terms;

@@ -11,10 +11,13 @@ use std::collections::HashSet;
 use std::sync::Mutex;
 use std::time::Duration;
 
+use dl_agent_ops::exec::tx::TxKind;
 use dl_tds::{Client, Config, Encrypt, Param, ResultSet, Row, TlsVersion};
 
 use super::{BACKGROUND_LOCK_TIMEOUT_MS, SmileError, SmileHealth, rows};
 use crate::identity::{ForeignState, IdentityProbe, Snapshot};
+use crate::sqlreg::path::{Opts, RegistryPath};
+use crate::sqlreg::{Db, SqlMode, WireLog};
 use crate::wire::DbIdentity;
 
 /// `SmileConnectionFactory.DefaultConnectTimeoutSeconds`.
@@ -27,18 +30,18 @@ const IDENTITY_TIMEOUT: Duration = Duration::from_secs(10);
 /// SQL errors that make one optional identity field unreadable (`UnreadableFieldErrors`).
 const UNREADABLE_FIELD_ERRORS: [i32; 5] = [229, 297, 300, 207, 208];
 
-const CORE_SQL: &str = "\
+pub(crate) const CORE_SQL: &str = "\
 SELECT COALESCE(CAST(@@SERVERNAME AS nvarchar(256)), CAST(SERVERPROPERTY('ServerName') AS nvarchar(256))) AS Server,
        DB_NAME() AS DatabaseName, d.create_date AS CreateDate, GETDATE() AS PmsNow
 FROM sys.databases d WHERE d.database_id = DB_ID()";
 
-const RECOVERY_SQL: &str = "SELECT database_guid AS DatabaseGuid, family_guid AS FamilyGuid FROM sys.database_recovery_status WHERE database_id = DB_ID()";
+pub(crate) const RECOVERY_SQL: &str = "SELECT database_guid AS DatabaseGuid, family_guid AS FamilyGuid FROM sys.database_recovery_status WHERE database_id = DB_ID()";
 
-const BROKER_SQL: &str =
+pub(crate) const BROKER_SQL: &str =
     "SELECT service_broker_guid FROM sys.databases WHERE database_id = DB_ID()";
 
 /// `ForeignSql` with `SmileClerk.App` = `APP` and a 30-day window.
-const FOREIGN_SQL: &str = "\
+pub(crate) const FOREIGN_SQL: &str = "\
 SELECT TOP 1 LastChangeTime FROM Folio WITH (NOLOCK)
 WHERE ISNULL(LastChangeClerkID, '') <> 'APP'
   AND LastChangeTime >= DATEADD(day, -30, GETDATE())
@@ -200,6 +203,12 @@ pub struct TdsSmile {
     lock_timeout_ms: Option<i32>,
     client: Mutex<Option<Client>>,
     warned: Mutex<HashSet<&'static str>>,
+    /// The registry executor over this source's own sessions (` + "`sql_mode`" + ` registry).
+    registry: Option<RegistryPath>,
+    /// Where a test collects what every statement sent.
+    wire: Option<WireLog>,
+    /// Resolves every statement against the registry and answers nothing (tests).
+    check: bool,
 }
 
 impl std::fmt::Debug for TdsSmile {
@@ -220,7 +229,50 @@ impl TdsSmile {
             lock_timeout_ms: None,
             client: Mutex::new(None),
             warned: Mutex::new(HashSet::new()),
+            registry: None,
+            wire: None,
+            check: false,
         })
+    }
+
+    /// A source that sends nothing: every statement is resolved against the op registry (a
+    /// refusal is recorded on the wire log as ` + "`refused: ...`" + `) and every answer is empty. For the
+    /// test that every statement the readers build is registered.
+    #[doc(hidden)]
+    pub fn for_check(connection_string: &str) -> Result<TdsSmile, SmileError> {
+        let mut s = TdsSmile::new(connection_string)?;
+        s.check = true;
+        Ok(s)
+    }
+
+    /// Picks how statements run (RT-2055 R3). ` + "`Registry`" + ` builds the executor over a pool of
+    /// this source's own connection settings; it fails only when the embedded op manifest does
+    /// not load.
+    ///
+    /// # Errors
+    /// The embedded op manifest does not load.
+    pub fn with_mode(mut self, mode: SqlMode) -> Result<TdsSmile, String> {
+        self.registry = match mode {
+            SqlMode::Legacy => None,
+            SqlMode::Registry => Some(RegistryPath::new(&self.cfg)?),
+        };
+        Ok(self)
+    }
+
+    /// The mode in force.
+    pub fn mode(&self) -> SqlMode {
+        if self.registry.is_some() {
+            SqlMode::Registry
+        } else {
+            SqlMode::Legacy
+        }
+    }
+
+    /// Records the text and parameters of every statement, whichever mode sends it.
+    #[must_use]
+    pub fn with_wire_recorder(mut self, log: WireLog) -> TdsSmile {
+        self.wire = Some(log);
+        self
     }
 
     /// `OpenBackgroundReadAsync` (RT-0756): a source whose sessions only run background
@@ -254,9 +306,18 @@ impl TdsSmile {
     pub(crate) fn with<T>(
         &self,
         timeout: Option<Duration>,
-        f: impl FnOnce(&mut Client) -> Result<T, dl_tds::Error>,
+        f: impl FnOnce(&mut Db<'_>) -> Result<T, dl_tds::Error>,
     ) -> Result<T, SmileError> {
-        self.session(timeout, |c| f(c).map_err(|e| SmileError::from_tds(&e)))
+        self.read_session(timeout, |c| f(c).map_err(|e| SmileError::from_tds(&e)))
+    }
+
+    /// [`Self::session`] for a read: the registry mode rolls its transaction back at the end.
+    pub(crate) fn read_session<T, E: From<SmileError>>(
+        &self,
+        timeout: Option<Duration>,
+        f: impl FnOnce(&mut Db<'_>) -> Result<T, E>,
+    ) -> Result<T, E> {
+        self.run(TxKind::Read, timeout, f)
     }
 
     /// [`Self::with`] for callers with their own error type (the SMILE writers): the same
@@ -264,8 +325,28 @@ impl TdsSmile {
     pub(crate) fn session<T, E: From<SmileError>>(
         &self,
         timeout: Option<Duration>,
-        f: impl FnOnce(&mut Client) -> Result<T, E>,
+        f: impl FnOnce(&mut Db<'_>) -> Result<T, E>,
     ) -> Result<T, E> {
+        self.run(TxKind::Write, timeout, f)
+    }
+
+    fn run<T, E: From<SmileError>>(
+        &self,
+        kind: TxKind,
+        timeout: Option<Duration>,
+        f: impl FnOnce(&mut Db<'_>) -> Result<T, E>,
+    ) -> Result<T, E> {
+        if self.check {
+            return f(&mut Db::check(self.wire.as_ref()));
+        }
+        if let Some(rp) = &self.registry {
+            let o = Opts {
+                kind,
+                command_timeout: timeout.unwrap_or(self.command_timeout),
+                lock_timeout_ms: self.lock_timeout_ms,
+            };
+            return rp.run(&o, self.wire.as_ref(), f);
+        }
         let mut slot = self
             .client
             .lock()
@@ -294,7 +375,7 @@ impl TdsSmile {
             *slot = None;
             return Err(SmileError::from_tds(&e).into());
         }
-        let out = f(client);
+        let out = f(&mut Db::client(client, self.wire.as_ref()));
         // A session whose timeout cannot be restored is dropped and reopened next time.
         let restore_failed =
             timeout.is_some() && client.set_timeout(Some(self.command_timeout)).is_err();
@@ -310,10 +391,18 @@ impl TdsSmile {
     /// later booking write never inherits the 2 s wait.
     pub(crate) fn background_session<T, E: From<SmileError>>(
         &self,
-        f: impl FnOnce(&mut Client) -> Result<T, E>,
+        f: impl FnOnce(&mut Db<'_>) -> Result<T, E>,
     ) -> Result<T, E> {
-        if self.lock_timeout_ms.is_some() {
-            return self.session(None, f);
+        if self.lock_timeout_ms.is_some() || self.check {
+            return self.read_session(None, f);
+        }
+        if let Some(rp) = &self.registry {
+            let o = Opts {
+                kind: TxKind::Read,
+                command_timeout: self.command_timeout,
+                lock_timeout_ms: Some(BACKGROUND_LOCK_TIMEOUT_MS),
+            };
+            return rp.run(&o, self.wire.as_ref(), f);
         }
         let mut reset_failed = false;
         let out = self.session(None, |c| {
@@ -427,7 +516,12 @@ impl TdsSmile {
 
 impl SmileHealth for TdsSmile {
     fn ping(&self) -> Result<(), SmileError> {
-        self.with(Some(IDENTITY_TIMEOUT), Client::ping)
+        if let Some(rp) = &self.registry {
+            return rp
+                .ping(IDENTITY_TIMEOUT)
+                .map_err(|e| SmileError::from_tds(&e));
+        }
+        self.with(Some(IDENTITY_TIMEOUT), |c| c.ping())
     }
 }
 
@@ -494,7 +588,7 @@ impl IdentityProbe for TdsSmile {
 }
 
 /// `SET LOCK_TIMEOUT n` (`SET` takes no parameter; `n` is a number we chose).
-fn lock_timeout_sql(ms: i32) -> String {
+pub(crate) fn lock_timeout_sql(ms: i32) -> String {
     format!("SET LOCK_TIMEOUT {ms}")
 }
 

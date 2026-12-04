@@ -14,9 +14,14 @@ use crate::jobs::payload::{LinkFolio, LinkFolioPayload};
 use crate::jobs::plan::WriteError;
 use crate::jobs::result::LINK_TARGET_CHANGED;
 
-const LINK_ROW_SQL: &str = "SELECT ISNULL(CancelNum, 0) AS CancelNum, ConfirmNum, RoomTypeBooked, ExternalConfirmNumber, UserInfo1, UserInfo2
+pub(crate) const LINK_ROW_SQL: &str = "SELECT ISNULL(CancelNum, 0) AS CancelNum, ConfirmNum, RoomTypeBooked, ExternalConfirmNumber, UserInfo1, UserInfo2
 FROM Folio WITH (UPDLOCK, ROWLOCK)
 WHERE FolioNum = @FolioNum";
+
+/// The link of a folio to its booking, with the `SET` items of its column list.
+pub(crate) fn link_sql(set: &str) -> String {
+    format!("UPDATE Folio SET {} WHERE FolioNum = @FolioNum", set)
+}
 
 /// `LinkRow`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -166,13 +171,7 @@ impl FolioWriter {
                         .core("UserInfo2", nvarchar(Some(&tag))),
                 )
                 .param("@FolioNum", decimal(target.folio_num));
-                s.execute(
-                    &format!(
-                        "UPDATE Folio SET {} WHERE FolioNum = @FolioNum",
-                        c.set_clause()?
-                    ),
-                    c.params(),
-                )?;
+                s.execute(&link_sql(&c.set_clause()?), c.params())?;
             }
             Ok(())
         })

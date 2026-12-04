@@ -20,7 +20,7 @@ use super::{ExecErr, Limits, SetBuilder, SqlExecutor};
 use crate::ctx::Ctx;
 use crate::db::{self, DbError};
 use crate::ops;
-use crate::stmt::{Stmt, StmtParam, StmtParamType, StmtRegistry, key_of};
+use crate::stmt::{Stmt, StmtKind, StmtParam, StmtParamType, StmtRegistry, key_of};
 use crate::txlog::{Claim, TxnKey, TxnLog};
 use crate::wire::Row;
 
@@ -220,6 +220,68 @@ impl<'a> Tx<'a, '_> {
         let r = self.conn.query(self.ctx, &text, &params)?;
         self.trace.push(key_of(id, variant));
         Ok(r)
+    }
+
+    /// Runs the registered statement `id` (or its variant) with the text and the typed
+    /// parameters a module built (RT-2055 R3): the text must be the registered one (or the
+    /// registered template with its holes filled by their kind) and the parameters must fit
+    /// the declared ones, else nothing is sent. The driver's results come back untouched.
+    ///
+    /// # Errors
+    /// Not allowed, unknown, text or parameters outside the registration, or the database.
+    pub fn stmt_checked(
+        &mut self,
+        id: &str,
+        variant: Option<&str>,
+        text: &str,
+        params: &[Param],
+    ) -> Result<dl_tds::Results, TxError> {
+        let st = self.lookup(id, variant)?;
+        st.conforms(text, &self.names)
+            .map_err(|e| TxError::BadArgs(e.message))?;
+        st.check_params(params)
+            .map_err(|e| TxError::BadArgs(e.message))?;
+        let r = self.conn.query(self.ctx, text, params)?;
+        self.trace.push(key_of(id, variant));
+        Ok(r)
+    }
+
+    /// As [`Tx::stmt_checked`] for a registered stored procedure call: `procedure` must be
+    /// the registered name.
+    ///
+    /// # Errors
+    /// As [`Tx::stmt_checked`].
+    pub fn call_checked(
+        &mut self,
+        id: &str,
+        procedure: &str,
+        params: &[Param],
+    ) -> Result<dl_tds::Results, TxError> {
+        let st = self.lookup(id, None)?;
+        if st.kind != StmtKind::Proc {
+            return Err(TxError::NotAllowed(format!("{id} is not a procedure call")));
+        }
+        st.conforms(procedure, &self.names)
+            .map_err(|e| TxError::BadArgs(e.message))?;
+        st.check_params(params)
+            .map_err(|e| TxError::BadArgs(e.message))?;
+        let r = self.conn.call(self.ctx, procedure, params)?;
+        self.trace.push(id.to_owned());
+        Ok(r)
+    }
+
+    /// `SET LOCK_TIMEOUT ms` inside the transaction (-1 waits): a module that bounds the row
+    /// lock waits of one step. The number is the only thing in the text.
+    ///
+    /// # Errors
+    /// `ms` outside -1..=600000, or the database.
+    pub fn set_lock_timeout(&mut self, ms: i32) -> Result<(), TxError> {
+        if !(-1..=600_000).contains(&ms) {
+            return Err(TxError::BadArgs("lock timeout must be -1..=600000".into()));
+        }
+        self.conn
+            .batch(self.ctx, &format!("SET LOCK_TIMEOUT {ms}"))?;
+        Ok(())
     }
 
     fn lookup(&self, id: &str, variant: Option<&str>) -> Result<&'a Stmt, TxError> {
