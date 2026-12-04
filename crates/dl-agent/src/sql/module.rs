@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 use dl_json::{Map, Value, json};
 
 use super::bundle::Bundle;
+use super::selfgrant::{self, Outcome, Status};
 use super::{
     Connector, Pools, SqlPools, aggregate, install, inventory, inventory_ranges, perf, probe,
     survey,
@@ -35,6 +36,21 @@ pub struct SqlModule<C: Connector> {
     unencrypted: BTreeSet<String>,
     surveyed: BTreeMap<String, Instant>,
     trusted: TrustedKeys,
+    grant: GrantRunner,
+    granted_at: BTreeMap<String, Instant>,
+    absent: BTreeMap<String, Instant>,
+    grant_detail: BTreeMap<String, Value>,
+}
+
+/// Runs one self-grant (data dir, database, error number, module config): the real one signs
+/// in as an administrator; tests pass a fake.
+pub type GrantRunner =
+    Arc<dyn Fn(&std::path::Path, &str, Option<i32>, &Value) -> Outcome + Send + Sync>;
+
+fn live_grant() -> GrantRunner {
+    Arc::new(|dir, db, number, config| {
+        selfgrant::run_live(dir, db, number, config, &selfgrant::Live)
+    })
 }
 
 /// Factory for the module over the site's pools.
@@ -51,7 +67,74 @@ impl<C: Connector> SqlModule<C> {
             unencrypted: BTreeSet::new(),
             surveyed: BTreeMap::new(),
             trusted: crate::agent::release_keys(),
+            grant: live_grant(),
+            granted_at: BTreeMap::new(),
+            absent: BTreeMap::new(),
+            grant_detail: BTreeMap::new(),
         }
+    }
+
+    /// Replaces the self-grant runner (tests).
+    pub fn with_grant_runner(mut self, runner: GrantRunner) -> SqlModule<C> {
+        self.grant = runner;
+        self
+    }
+
+    /// Repairs the service login's access to `name` with an administrator login, at most once an
+    /// hour per database. The result is a heartbeat detail (`self_grant`) and, when something was
+    /// changed or tried, a `sql_self_grant` report.
+    fn self_grant(
+        &mut self,
+        ctx: &ModuleContext,
+        name: &str,
+        number: Option<i32>,
+    ) -> Option<Status> {
+        if !selfgrant::triggers(number)
+            || selfgrant::setting(ctx.config()) == selfgrant::Setting::Off
+            || self
+                .granted_at
+                .get(name)
+                .is_some_and(|at| at.elapsed() < selfgrant::RETRY_AFTER)
+        {
+            return None;
+        }
+        self.granted_at.insert(name.to_string(), Instant::now());
+        let out = (self.grant)(ctx.data_dir(), name, number, ctx.config());
+        match out.status {
+            Status::Absent => {
+                self.absent.insert(name.to_string(), Instant::now());
+            }
+            Status::Repaired => {
+                self.absent.remove(name);
+            }
+            _ => {}
+        }
+        if out.reportable() {
+            let sev = if out.status == Status::Failed {
+                Severity::Warning
+            } else {
+                Severity::Info
+            };
+            let mut context = db_context(name);
+            if let Value::Object(o) = out.to_json() {
+                for (k, v) in o.iter() {
+                    context.insert(k, v.clone());
+                }
+            }
+            ctx.report(sev, selfgrant::REPORT_CODE, &out.message(), context);
+        }
+        self.grant_detail.insert(name.to_string(), out.to_json());
+        ctx.set_metric(
+            "self_grant",
+            Value::Object({
+                let mut m = Map::new();
+                for (k, v) in &self.grant_detail {
+                    m.insert(k.as_str(), v.clone());
+                }
+                m
+            }),
+        );
+        Some(out.status)
     }
 
     /// Replaces the keys SQL bundles must be signed with (tests).
@@ -66,6 +149,13 @@ impl<C: Connector> SqlModule<C> {
         for pool in self.pools.all() {
             pool.reap();
             let name = pool.name().to_string();
+            if self
+                .absent
+                .get(&name)
+                .is_some_and(|at| at.elapsed() < selfgrant::RETRY_AFTER)
+            {
+                continue; // not on the server: nothing probes it until the next hourly look
+            }
             match pool.check() {
                 Ok(_) => {
                     if self.down.remove(&name) {
@@ -98,11 +188,20 @@ impl<C: Connector> SqlModule<C> {
                         .is_none_or(|at| at.elapsed() >= SURVEY_EVERY)
                     {
                         // A failure is already filed as `sql_survey_failed`; retried tomorrow.
-                        let _ = self.survey_one(ctx, &name);
+                        if let Ok(s) = self.survey_one(ctx, &name)
+                            && lacks_grants(&s)
+                        {
+                            self.self_grant(ctx, &name, None);
+                        }
                     }
                 }
                 Err(e) => {
                     let msg = e.to_string();
+                    if self.self_grant(ctx, &name, selfgrant::error_number(&msg))
+                        == Some(Status::Absent)
+                    {
+                        continue;
+                    }
                     if self.down.insert(name.clone()) {
                         // A wrong password reads as `sql_access_denied`, not as a dead server.
                         let code = super::problem_code(&e, "sql_unreachable");
@@ -457,6 +556,14 @@ fn ledger(ctx: &ModuleContext, database: &str, b: &Bundle, at: u64, result: &Val
             db_context(database),
         );
     }
+}
+
+/// The survey found the login without the grants the modules need.
+fn lacks_grants(survey: &Value) -> bool {
+    survey
+        .get("warnings")
+        .and_then(Value::as_array)
+        .is_some_and(|w| w.iter().any(|x| x.as_str() == Some("no_execute_grant")))
 }
 
 fn db_context(name: &str) -> Map {
