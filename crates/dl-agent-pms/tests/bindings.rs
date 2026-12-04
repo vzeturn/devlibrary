@@ -330,3 +330,84 @@ fn an_allow_list_with_an_unknown_op_is_an_invalid_binding_not_a_crash() {
     assert_eq!(pur.seen().enrolls, 0);
     assert!(r.stop() < Duration::from_secs(3));
 }
+
+#[test]
+fn one_install_serves_three_clouds_and_removing_a_binding_leaves_the_others_connected() {
+    let dir = TestDir::new("b-three");
+    let sess = || vec![Session::new(&[op_id(1)], End::Hold)];
+    let pur = FakeCloud::start("PUR-CODE", sess());
+    let pms = FakeCloud::start("PMS-CODE", sess());
+    // BO is entered twice: removed, then added back with a fresh enrolment.
+    let bo = FakeCloud::start("BO-CODE", vec![sess().remove(0), sess().remove(0)]);
+    let cfg = support::write_config_with(
+        &dir,
+        &pur.base,
+        Some("PUR-CODE"),
+        &[("profile", "azolo-pur".into())],
+    );
+    add_profile_binding(&dir, "pms", &pms.base, "PMS-CODE", "smile-pms", None);
+    add_binding(&dir, "bo", &bo.base, "BO-CODE", Some(&["fo.hotelDate.get"]));
+    let mut r = rig(module(FakeExec::new(Duration::ZERO)), section(&cfg));
+    let st = r.tick_until(10_000, |s| {
+        s.state == ModuleState::Running && s.detail.contains("pms:") && s.detail.contains("bo:")
+    });
+    assert_eq!(st.state, ModuleState::Running, "{st:?}");
+
+    // All three sessions ready, one stream each, no protocol errors.
+    let ready = |c: &FakeCloud| c.wait(10_000, |s| s.streams == 1 && !s.hello_frames.is_empty());
+    let (p0, m0, b0) = (ready(&pur), ready(&pms), ready(&bo));
+    for s in [&p0, &m0, &b0] {
+        assert_eq!((s.enrolls, s.streams, s.tokens), (1, 1, 1), "{s:?}");
+        assert!(s.bad.is_empty(), "{:?}", s.bad);
+    }
+
+    // Each cloud sees only its own profile's ops in the hello.
+    let reg = dl_agent_pms::registry::Registry::load().unwrap();
+    let want = |profile: &str| reg.hello_ops(&reg.effective(Some(profile), &[]).unwrap());
+    let pur_ops = hello_ops(&p0.hello_frames[0]);
+    let pms_ops = hello_ops(&m0.hello_frames[0]);
+    assert_eq!(pur_ops, want("azolo-pur"));
+    assert_eq!(pms_ops, want("smile-pms"));
+    assert_ne!(pur_ops, pms_ops);
+    assert_eq!(
+        hello_ops(&b0.hello_frames[0]),
+        ["fo.hotel.get.date@1", "fo.hotelDate.get@1"]
+    );
+
+    // Remove "bo": its stream closes normally, the other two are not touched.
+    std::fs::remove_dir_all(bind_dir(&dir, "bo")).unwrap();
+    let b1 = bo.wait(8000, |s| !s.closes.is_empty());
+    assert_eq!(b1.closes, [1000], "{b1:?}");
+    std::thread::sleep(Duration::from_millis(1500));
+    let st = r.tick_until(3000, |s| s.state == ModuleState::Running);
+    assert_eq!(st.state, ModuleState::Running, "{st:?}");
+    for (c, before) in [(&pur, &p0), (&pms, &m0)] {
+        let now = c.seen();
+        assert_eq!(
+            (now.enrolls, now.streams, now.tokens, now.hello_frames.len()),
+            (1, 1, 1, 1),
+            "reconnected after bo was removed: {now:?}"
+        );
+        assert!(now.closes.is_empty(), "{now:?}");
+        assert_eq!(now.hellos, before.hellos);
+    }
+
+    // Add "bo" back: three ready again, the other two still on their first stream.
+    add_binding(&dir, "bo", &bo.base, "BO-CODE", Some(&["fo.hotelDate.get"]));
+    let b2 = bo.wait(10_000, |s| s.streams == 2);
+    assert_eq!((b2.enrolls, b2.streams), (2, 2), "{b2:?}");
+    assert_eq!(
+        hello_ops(&b2.hello_frames[1]),
+        ["fo.hotel.get.date@1", "fo.hotelDate.get@1"]
+    );
+    let st = r.tick_until(8000, |s| {
+        s.state == ModuleState::Running && s.detail.contains("bo:")
+    });
+    assert_eq!(st.state, ModuleState::Running, "{st:?}");
+    for c in [&pur, &pms] {
+        let now = c.seen();
+        assert_eq!((now.enrolls, now.streams, now.tokens), (1, 1, 1), "{now:?}");
+        assert!(now.closes.is_empty(), "{now:?}");
+    }
+    assert!(r.stop() < Duration::from_secs(6));
+}

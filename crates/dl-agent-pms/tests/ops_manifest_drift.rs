@@ -13,7 +13,12 @@ use dl_json::Value;
 
 fn sources() -> Vec<String> {
     let mut paths: Vec<String> = std::env::var("OPS_MANIFEST_SOURCES")
-        .map(|v| v.split(':').filter(|p| !p.is_empty()).map(String::from).collect())
+        .map(|v| {
+            v.split(':')
+                .filter(|p| !p.is_empty())
+                .map(String::from)
+                .collect()
+        })
         .unwrap_or_default();
     if let Ok(p) = std::env::var("PMS_OPS_MANIFEST") {
         paths.push(p);
@@ -63,21 +68,33 @@ fn embedded_manifest_is_the_union_of_its_sources() {
             "{path}: manifest_version differs"
         );
         for (name, op) in ops_by_name(&theirs, path) {
-            let embedded = our_ops
-                .get(&name)
-                .unwrap_or_else(|| panic!("{path}: op {name} is missing from the embedded manifest"));
-            assert!(embedded == &op, "{path}: op {name} drifted from the embedded manifest");
+            let embedded = our_ops.get(&name).unwrap_or_else(|| {
+                panic!("{path}: op {name} is missing from the embedded manifest")
+            });
+            assert!(
+                embedded == &op,
+                "{path}: op {name} drifted from the embedded manifest"
+            );
             union_ops.insert(name, ());
         }
         for p in procs(&theirs, path) {
-            assert!(our_procs.contains(&p), "{path}: proc {p} is missing from the embedded manifest");
+            assert!(
+                our_procs.contains(&p),
+                "{path}: proc {p} is missing from the embedded manifest"
+            );
             union_procs.insert(p, ());
         }
     }
     for name in our_ops.keys() {
-        assert!(union_ops.contains_key(name), "embedded op {name} is in none of the sources");
+        assert!(
+            union_ops.contains_key(name),
+            "embedded op {name} is in none of the sources"
+        );
     }
     for p in &our_procs {
-        assert!(union_procs.contains_key(p), "embedded proc {p} is in none of the sources");
+        assert!(
+            union_procs.contains_key(p),
+            "embedded proc {p} is in none of the sources"
+        );
     }
 }
