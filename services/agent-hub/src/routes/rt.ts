@@ -11,7 +11,7 @@ import { getAgent } from '../repo/agents';
 import { listCommands } from '../repo/commands';
 import { findCodeById, listCodes, revokeCode } from '../repo/enrollCodes';
 import { getTenant, upsertTenant } from '../repo/tenants';
-import { agentView, createEnrollCode, enqueueCommand } from '../services/admin';
+import { agentsView, agentView, createEnrollCode, enqueueCommand } from '../services/admin';
 import { remoteAttach, remoteAttachBody } from '../services/remoteAttach';
 
 /** Tenants the RT hub mints for: `rt-<customer>`. RT reads and drives only agents of these tenants. */
@@ -201,6 +201,37 @@ rtRoutes.post('/agents/:id/commands', async (c) => {
     nowSeconds(),
   );
   return c.json({ ...queued, kind: body.kind }, 201);
+});
+
+/** One heartbeat module as RT sees it: name, state and a scrubbed detail line only (no metrics). */
+function rtModules(heartbeat: unknown): { name: string; state: string; detail: string | null }[] {
+  const list = (heartbeat as { modules?: unknown } | null)?.modules;
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((m: unknown) => {
+    const o = m as { name?: unknown; state?: unknown; detail?: unknown } | null;
+    if (!o || typeof o.name !== 'string' || typeof o.state !== 'string') return [];
+    return [{ name: o.name, state: o.state, detail: typeof o.detail === 'string' ? scrubText(o.detail).slice(0, 300) : null }];
+  });
+}
+
+/** Read-only list of live agents (RT adoption reconcile): ids, version, channel, presence, products, module states. No hostname, os or secrets. */
+rtRoutes.get('/agents', async (c) => {
+  const tenant = c.req.query('tenant_id');
+  if (tenant !== undefined && !ID.test(tenant)) throw new HttpError(400, 'invalid_tenant_id');
+  const agents = await agentsView(c.env, tenant, nowSeconds());
+  return c.json({
+    agents: agents.map((a) => ({
+      id: a.id,
+      tenant_id: a.tenant_id,
+      site_id: a.site_id,
+      version: a.version,
+      channel: a.channel,
+      online: a.online,
+      last_seen_at: a.last_seen_at,
+      products: a.products.map((p) => ({ product: p.product, external_id: p.external_id })),
+      heartbeat: { modules: rtModules(a.heartbeat) },
+    })),
+  });
 });
 
 /** The newest successful `iis.survey` answer of the agent, sanitized; `{survey: null}` when none. */
