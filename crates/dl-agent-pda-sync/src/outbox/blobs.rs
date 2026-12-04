@@ -175,12 +175,23 @@ impl SqliteBlobOutbox {
         }
         let json = address.to_json();
         let created = DateTimeOffset::now_utc().to_round_trip_string();
+        // No `ON CONFLICT` upsert: it needs SQLite 3.24 and the OS library can be older.
         sql::exec(
             &tx,
-            "INSERT INTO blob_queue(ref_key,ref_json,sha256,content,bytes,created_utc) VALUES($k,$j,$s,$c,$b,$t)
-ON CONFLICT(ref_key) DO UPDATE SET ref_json=excluded.ref_json, sha256=excluded.sha256,
-  content=excluded.content, bytes=excluded.bytes, quarantined=0, attempts=0, reason=NULL,
-  created_utc=excluded.created_utc",
+            "UPDATE blob_queue SET ref_json=$j, sha256=$s, content=$c, bytes=$b, quarantined=0,
+  attempts=0, reason=NULL, created_utc=$t WHERE ref_key=$k",
+            &[
+                ("$k", &key),
+                ("$j", &json),
+                ("$s", &address.sha256),
+                ("$c", &content),
+                ("$b", &len),
+                ("$t", &created),
+            ],
+        )?;
+        sql::exec(
+            &tx,
+            "INSERT OR IGNORE INTO blob_queue(ref_key,ref_json,sha256,content,bytes,created_utc) VALUES($k,$j,$s,$c,$b,$t)",
             &[
                 ("$k", &key),
                 ("$j", &json),
