@@ -43,7 +43,7 @@ const fn step(
 }
 
 /// The steps in order (`SqlBootstrapper.Steps`).
-pub const STEPS: [BootstrapStep; 33] = [
+pub const STEPS: [BootstrapStep; 35] = [
     step(
         "login",
         StepKind::Login,
@@ -283,6 +283,22 @@ pub const STEPS: [BootstrapStep; 33] = [
         "Sql.260_meal_grants.sql",
         false,
     ),
+    // RT-1772 (ADR 0239): the A/R corrections. Numbered 280/285 here: script 260 is the meal
+    // grants in this agent (the PDA repo agent numbers its copies 260/265).
+    step(
+        "ar_correction_log",
+        StepKind::Table,
+        "Pda_ArCorrectionLog",
+        "Sql.280_ar_correction_log.sql",
+        false,
+    ),
+    step(
+        "ar_correction_grants",
+        StepKind::ArCorrectionGrants,
+        LOGIN_NAME,
+        "Sql.285_ar_correction_grants.sql",
+        false,
+    ),
     // RT-1429 (reverts RT-1425): last, after every narrow grant above, drops pda_sync from
     // db_datawriter (and db_datareader on SMILE_FO / SMILE_BO) and revokes the database-wide EXECUTE on the POS
     // database, SMILE_FO and SMILE_BO (agent-run, idempotent, no data touched).
@@ -296,7 +312,7 @@ pub const STEPS: [BootstrapStep; 33] = [
 ];
 
 /// The embedded scripts by C# resource name.
-const SCRIPTS: [(&str, &str); 33] = [
+const SCRIPTS: [(&str, &str); 35] = [
     (
         "Sql.010_login.sql",
         include_str!("../../assets/sql/010_login.sql"),
@@ -420,6 +436,14 @@ const SCRIPTS: [(&str, &str); 33] = [
     (
         "Sql.260_meal_grants.sql",
         include_str!("../../assets/sql/260_meal_grants.sql"),
+    ),
+    (
+        "Sql.280_ar_correction_log.sql",
+        include_str!("../../assets/sql/280_ar_correction_log.sql"),
+    ),
+    (
+        "Sql.285_ar_correction_grants.sql",
+        include_str!("../../assets/sql/285_ar_correction_grants.sql"),
     ),
     (
         "Sql.270_narrow_full_rw.sql",

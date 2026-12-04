@@ -154,7 +154,7 @@ fn a_paid_check_closes_once_and_a_replay_answers_from_the_log() {
     let replay = t.exec(&cmd);
 
     assert_eq!(first.status, CommandStatus::Applied, "{:?}", first.reason);
-    let bill = OrderCheckCloseResult::close_result_from(first.result.as_ref()).unwrap();
+    let bill = OrderCheckCloseResult::result_from(first.result.as_ref()).unwrap();
     assert_eq!(
         (bill.sub_total, bill.total_paid, bill.already_closed),
         (Decimal::from(250_000), Decimal::from(250_000), false)

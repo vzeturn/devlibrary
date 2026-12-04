@@ -47,13 +47,17 @@ fn room_charge() -> OrderRoomChargePayload {
 #[test]
 fn every_money_batch_is_the_csharp_text_byte_for_byte() {
     let cs = cs_consts(CS_MONEY);
+    // CheckClose and RoomChargeAdd moved past the C# text (RT-1558 S028 folio guards, RT-1766
+    // reopen sharing the close's PostToSmile block): `sql_money_folio` holds them by their guards.
     let rust: &[(&str, &str)] = &[
         ("TenderAdd", b::TENDER_ADD),
         ("TenderRemove", b::TENDER_REMOVE),
-        ("CheckClose", b::CHECK_CLOSE),
-        ("RoomChargeAdd", b::ROOM_CHARGE_ADD),
     ];
-    assert_eq!(cs.len(), rust.len(), "every C# batch has its Rust constant");
+    assert_eq!(
+        cs.len(),
+        rust.len() + 2,
+        "every C# batch has its Rust constant"
+    );
     for (name, text) in rust {
         assert_eq!(cs.get(*name).map(String::as_str), Some(*text), "{name}");
     }

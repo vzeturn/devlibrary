@@ -20,8 +20,10 @@
 //!   beside it behind the flag `capture.change_tracking` (RT-1318), one round of which
 //!   is [`change_tracking_round`]; [`service::services`]: the host's loop factory.
 
+pub mod ar_correction;
 pub mod ar_post_invoice;
 pub mod batches;
+pub mod batches_folio;
 pub mod batches_money;
 mod cashier;
 pub mod change_tracking;
@@ -56,6 +58,7 @@ pub mod result_outbox;
 mod schema_guard;
 pub mod service;
 mod sql;
+mod sql_ar_correction;
 mod sql_ar_post_invoice;
 mod sql_cashier;
 mod sql_fo_ar;
@@ -75,10 +78,12 @@ mod sql_stock_text;
 mod sql_store;
 mod sql_table;
 pub mod sql_text;
+mod sql_tip_group;
 mod sql_txn;
 mod sql_txn_counters;
 mod sql_txn_room_charge;
 pub mod stock_unit;
+pub mod tip_group;
 mod txn;
 mod txn_counters;
 mod txn_room_charge;
@@ -87,6 +92,9 @@ mod units;
 pub mod verify;
 pub mod verify_manifest;
 
+pub use ar_correction::{
+    ArApplication, ArCorrectionLogRow, ArCorrectionLogged, ArCorrectionUnit, ArInvoiceHolding,
+};
 pub use ar_post_invoice::{ArInvoiceCall, ArPostLogRow, ArPostLogged, ArPostUnit};
 pub use cashier::{CashierCommandSupport, cashier_reasons};
 pub use change_tracking::{ChangeTrackingMonitor, CtParts, CtState};
@@ -138,6 +146,7 @@ pub use stock_unit::{
     StockReceiptPostedLine, StockResult, StockSettings, StockStoreMap, StockVoucher,
     StockVoucherLine, TxnStockUnit,
 };
+pub use tip_group::TipGroupUnit;
 pub use txn::{
     TxnAppliedState, TxnCommandUnit, aggregate_hash as txn_aggregate_hash,
     aggregate_line as txn_aggregate_line, convert_rows as txn_convert_rows,
@@ -149,9 +158,9 @@ pub use txn_value::{
     max_chars as txn_max_chars, param as txn_param, try_convert as txn_try_convert,
 };
 pub use units::{
-    CashierApply, CashierCommandUnit, CheckMoneyFacts, CommandWork, EmptyBillFacts,
-    OrderCloseOutcome, OrderCommandUnit, OrderLineFacts, OrderPostOutcome, SiteCommandStore,
-    SiteCommandUnit, StoreColumn, TableCommandUnit,
+    CashierApply, CashierCommandUnit, CheckMoneyFacts, CommandWork, EmptyBillFacts, FolioReversal,
+    OrderCloseOutcome, OrderCommandUnit, OrderLineFacts, OrderPostOutcome, OrderReopenOutcome,
+    SiteCommandStore, SiteCommandUnit, StoreColumn, TableCommandUnit,
 };
 pub use verify::{VerifyCommandHandler, VerifyParts};
 pub use verify_manifest::{
@@ -163,6 +172,13 @@ pub use verify_manifest::{
 /// `@variables` against them.
 pub mod params {
     pub use super::fo_inhouse::DATABASE_ACCESS_SQL;
+    pub use super::sql_ar_correction::{
+        APPLICATION_SQL as AR_CORRECTION_APPLICATION_SQL,
+        DELETE_APPLICATION_SQL as AR_CORRECTION_DELETE_APPLICATION_SQL,
+        INVOICE_SQL as AR_CORRECTION_INVOICE_SQL, LOCK_LOG_SQL as AR_CORRECTION_LOCK_LOG_SQL,
+        MOVE_SQL as AR_CORRECTION_MOVE_SQL, SAVE_LOG_SQL as AR_CORRECTION_SAVE_LOG_SQL,
+        SCHEMA_SQL as AR_CORRECTION_SCHEMA_SQL,
+    };
     pub use super::sql_ar_post_invoice::{
         ACCOUNT_SQL as AR_POST_ACCOUNT_SQL, DELETE_SQL as AR_POST_DELETE_SQL,
         INVOICE_SQL as AR_POST_INVOICE_SQL, LOCK_LOG_SQL as AR_POST_LOCK_LOG_SQL,
@@ -182,8 +198,8 @@ pub mod params {
         post_parameters as fo_post_parameters,
     };
     pub use super::sql_money::{
-        check_close_parameters, room_charge_parameters, tender_add_parameters,
-        tender_remove_parameters,
+        check_close_parameters, check_reopen_parameters, room_charge_parameters,
+        tender_add_parameters, tender_remove_parameters,
     };
     pub use super::sql_money_card::{
         BALANCE_SQL as MONEY_CARD_BALANCE_SQL, GATES_SQL as MONEY_CARD_GATES_SQL,

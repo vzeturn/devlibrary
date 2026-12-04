@@ -126,6 +126,12 @@ pub mod codes {
     pub const SYNC_PARENT_PENDING: &str = "SYNC_PARENT_PENDING";
     /// The outbox holds a backlog of batches waiting for upload (RT-1309).
     pub const SYNC_OUTBOX_BACKLOG: &str = "SYNC_OUTBOX_BACKLOG";
+    /// A closed bill was reopened by `order.check_reopen` with no folio posting to reverse
+    /// (RT-1766 S085).
+    pub const CHECK_REOPEN: &str = "CHECK_REOPEN";
+    /// A closed bill was reopened by `order.check_reopen` and its SMILE_FO posting was
+    /// reversed (negated) in the same transaction (RT-1766 S085).
+    pub const CHECK_REOPEN_FO_REVERSE: &str = "CHECK_REOPEN_FO_REVERSE";
     /// A targeted resnapshot was scheduled (ADR 0102).
     pub const SYNC_STREAM_RESNAPSHOT: &str = "SYNC_STREAM_RESNAPSHOT";
     /// One capture table fails with a schema error and is skipped (AD1).

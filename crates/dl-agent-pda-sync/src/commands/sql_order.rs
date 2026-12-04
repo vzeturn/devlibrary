@@ -9,13 +9,15 @@ use super::sql;
 use super::sql_money;
 use super::sql_store::SqlSiteCommandUnit;
 use super::sql_text as q;
-use super::units::{OrderCloseOutcome, OrderCommandUnit, OrderLineFacts, OrderPostOutcome};
+use super::units::{
+    OrderCloseOutcome, OrderCommandUnit, OrderLineFacts, OrderPostOutcome, OrderReopenOutcome,
+};
 use crate::contracts::mapping::tcvn3;
 use crate::contracts::wire::{
     CheckStateHeader, OrderCheckClosePayload, OrderCheckLine, OrderCheckOpenPayload,
-    OrderCheckResult, OrderComboPostPayload, OrderCoversPayload, OrderItemPostPayload,
-    OrderItemVoidPayload, OrderRoomChargePayload, OrderSendPayload, OrderTenderAddPayload,
-    OrderTenderRemovePayload, order_command_reasons as reasons,
+    OrderCheckReopenPayload, OrderCheckResult, OrderComboPostPayload, OrderCoversPayload,
+    OrderItemPostPayload, OrderItemVoidPayload, OrderRoomChargePayload, OrderSendPayload,
+    OrderTenderAddPayload, OrderTenderRemovePayload, order_command_reasons as reasons,
 };
 use crate::util::ctx::Ctx;
 use crate::util::store_text;
@@ -406,6 +408,14 @@ impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
         ctx: &Ctx,
     ) -> Result<OrderCloseOutcome> {
         sql_money::close_check(self, payload, ctx)
+    }
+
+    fn reopen_check(
+        &mut self,
+        payload: &OrderCheckReopenPayload,
+        ctx: &Ctx,
+    ) -> Result<OrderReopenOutcome> {
+        sql_money::reopen_check(self, payload, ctx)
     }
 }
 

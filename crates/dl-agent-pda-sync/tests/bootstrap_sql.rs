@@ -60,6 +60,8 @@ fn first_run_creates_login_user_tables_and_grants_in_order() {
             "ar_post_log",
             "ar_post_grants",
             "meal_grants",
+            "ar_correction_log",
+            "ar_correction_grants",
             "narrow_full_rw"
         ]
     );
@@ -386,6 +388,7 @@ fn embedded_scripts_only_create_agent_owned_objects_and_never_touch_vendor_table
                 | StepKind::MoneyCardGrants
                 | StepKind::FoPostGrants
                 | StepKind::ArPostGrants
+                | StepKind::ArCorrectionGrants
                 | StepKind::MealGrants
                 | StepKind::FoPictureGrants
                 | StepKind::NarrowFullRw
