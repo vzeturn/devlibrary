@@ -12,6 +12,11 @@ pub const SCRIPTS: &[(&str, &str)] = &[
         "00_marker_table.sql",
         include_str!("../sql/collect/00_marker_table.sql"),
     ),
+    // Rust-only (RT-2055/2019): the Go agent has no counterpart; see the script header.
+    (
+        "00a_marker_hash_type.sql",
+        include_str!("../sql/collect/00a_marker_hash_type.sql"),
+    ),
     (
         "01_source_hash.sql",
         include_str!("../sql/collect/01_source_hash.sql"),
@@ -379,6 +384,41 @@ mod tests {
                 "{script} embedded"
             );
         }
+    }
+
+    #[test]
+    fn marker_hash_type_is_normalised_before_the_select_procs_compile() {
+        // RT-2055/2019 (SQL error 257 on the demo): a MMEI_Collected whose SourceHash is
+        // (n)varchar makes sp_SelectPendingFO's INSERT @cand fail to compile, so the drift
+        // reinstall kept the old no-parameter proc. The fix script must run first.
+        let pos = |n: &str| SCRIPTS.iter().position(|(s, _)| *s == n).unwrap();
+        let fix = pos("00a_marker_hash_type.sql");
+        assert!(pos("00_marker_table.sql") < fix);
+        for later in [
+            "01_source_hash.sql",
+            "sp_SelectPendingFO.sql",
+            "sp_SelectPendingPOS.sql",
+            "sp_MarkCollected.sql",
+        ] {
+            assert!(fix < pos(later), "{later} must install after the type fix");
+        }
+        let body = SCRIPTS[fix].1;
+        // Copy, never ALTER COLUMN (it refuses the implicit conversion), explicit CONVERT,
+        // only on a non-varbinary column, and nothing newer than compat level 100.
+        assert!(body.contains("system_type_id <> TYPE_ID('varbinary')"));
+        assert!(body.contains("CONVERT(varbinary(32), SourceHash)"));
+        assert!(!body.to_ascii_uppercase().contains("ALTER COLUMN"));
+        assert!(!body.to_ascii_uppercase().contains("TRY_CONVERT"));
+        assert!(crate::legacy::post2008_feature(body).is_none());
+        // Every batch is dynamic or guarded, so it compiles on a table without the new column.
+        assert!(body.contains("EXEC('UPDATE dbo.MMEI_Collected"));
+        // The select proc still stores into a varbinary(32) variable: the table must match it.
+        let fo = SCRIPTS
+            .iter()
+            .find(|(s, _)| *s == "sp_SelectPendingFO.sql")
+            .unwrap()
+            .1;
+        assert!(fo.contains("SourceHash varbinary(32) NOT NULL"));
     }
 
     #[test]

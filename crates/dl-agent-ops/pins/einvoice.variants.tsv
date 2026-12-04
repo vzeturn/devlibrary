@@ -71,6 +71,7 @@ variant	einvoice:01_source_hash.sql:probe=1101:legacy=false:body	54523de5f7d6b4c
 variant	einvoice:sp_ProbeFOSchema.sql:probe=-:legacy=false:batch=0:stub	559dd671250586908023c3085522b6b9e6177a3b45a9eaecb9355623fb6db39e	111
 variant	einvoice:sp_ProbeFOSchema.sql:probe=-:legacy=true:batch=0:stub	559dd671250586908023c3085522b6b9e6177a3b45a9eaecb9355623fb6db39e	111
 variant	einvoice:01_source_hash.sql:probe=1111:legacy=false:batch=0:alter	57e5330add5c46690287ad5924d7a3ab519c176547b0b6a5ce95efbd1211a4c4	15453
+variant	einvoice:00a_marker_hash_type.sql:probe=-:legacy=false:body	5add8001165786bd86ea464a586297d18cc0db7c32b42219313a605ef2b5044f	1908
 variant	einvoice:sp_MarkCollected.sql:probe=-:legacy=false:batch=0:stub	5f85dafd8b812a6fbf7c54c851746dfb1418c1ae72289e87a8c4616c029738df	111
 variant	einvoice:sp_MarkCollected.sql:probe=-:legacy=true:batch=0:stub	5f85dafd8b812a6fbf7c54c851746dfb1418c1ae72289e87a8c4616c029738df	111
 variant	einvoice:sp_FetchPOS.sql:probe=-:legacy=true:batch=0:alter	61124c86a468a5489152b81f61f8e8c3b3fb314d94eb2b65b2f2153e69570e43	2860
@@ -104,6 +105,7 @@ variant	einvoice:01_source_hash.sql:probe=0011:legacy=false:body	97fb54013d2f168
 variant	einvoice:01_source_hash.sql:probe=0111:legacy=false:body	97fb54013d2f1683b0b9d709300c8de5039d26686510bc74296e715c9398e460	15283
 variant	einvoice:01_source_hash.sql:probe=0000:legacy=true:batch=0:alter	97fc3ef26f013c3990e67d665afcacc8108af04257bfd0fc45d74f9767966f7b	14104
 variant	einvoice:01_source_hash.sql:probe=0100:legacy=true:batch=0:alter	97fc3ef26f013c3990e67d665afcacc8108af04257bfd0fc45d74f9767966f7b	14104
+variant	einvoice:00a_marker_hash_type.sql:probe=-:legacy=true:body	98a2a059cbc9fe58b114c8be350d6e5e21f2c0564bd805574f06967dff7a4ae3	1081
 variant	einvoice:01_source_hash.sql:probe=0011:legacy=true:batch=0:alter	990c673dcadf453e959f9a9c80e5fe6434b8c1fbf2916061a36140b1b27e6de9	14254
 variant	einvoice:01_source_hash.sql:probe=0111:legacy=true:batch=0:alter	990c673dcadf453e959f9a9c80e5fe6434b8c1fbf2916061a36140b1b27e6de9	14254
 variant	einvoice:01_source_hash.sql:probe=0001:legacy=false:batch=0:alter	a238b6614c2b94de099527e5e2b02512221d7d9ace53a801c66a53bd3f218f5b	15218
