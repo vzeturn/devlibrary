@@ -16,7 +16,7 @@ is a **module**. Business data still goes from the module to its own product clo
 | 5 | SMILE-PMS | `apps/device-agent` (.NET 10 + Rust port) | C# / Rust | door locks (LockSDK x86), ESC/POS, serial, PC/SC, OPOS, SAPI | `pms-device` |
 | 6 | SmileCheckin | `src/MM.Arrival.Agent` (.NET 10, live) | C# | SMILE_FO (`srCI_*` procs), SMILE_PICTURE, LegalVault | `arrival` |
 | 7 | MM-MEMBERSHIP | `src/MM.Membership.Agent` (.NET 10, live at VIC-SGN, VICVT) | C# | SMILE_FO (jobs, checkout/availability/folio scanners) | `membership` |
-| 8 | SMILE-HL (HLAPI) | `go/cmd/agent` (Go, live) | Go | SMILE_FO (`Folio`, `RoomTypeMapped`, availability proc) | (own repo) |
+| 8 | SMILE-HL (HLAPI) | `go/cmd/agent` (Go, live) | Go | SMILE_FO (`Folio`, `RoomTypeMapped`, availability proc) | `hotellink` |
 | 9 | SRBackup | `agent` (Go) | Go | any SQL Server: BACKUP/RESTORE, uploads to Drive/OneDrive/S3/Azure | `backup` |
 
 Not replaceable / out of scope: wifi-hub (RouterOS scripts – protocol ideas only), MM.Licensing.Client
@@ -87,7 +87,7 @@ shared by every module on the site.
   EarnPoints, the checkout / walk-in scanner + backfill tool, SMILE_SPECIAL extra beds and terms sync, and
   `membership-enroll --switch/--rollback` that keeps the .NET `config.dpapi`. Open: Windows DPAPI/SCM run and real
   SMILE_FO data at Victory.
-- **hotellink** (removed from this workspace in RT-2055 phase 4; Hotel Link ships from its own repo, RT-2021): job long-poll + local queue + re-ack, availability push, mapping commands, PMS circuit
+- **hotellink**: job long-poll + local queue + re-ack, availability push, mapping commands, PMS circuit
   breaker, local config UI on 127.0.0.1:8088. Built as `dl-agent-hotellink`; RT-0259 (PR #66) added the SQL
   end-to-end tests (booking, ack replay after a crash, breaker), site `Encrypt=false;TrustServerCertificate=true`
   strings and a prompt stop.
@@ -117,7 +117,7 @@ shared by every module on the site.
 | core | `dl-agent`, `dl-tds`, `dl-http` | service, enrol, signed update + rollback, reports, remote config, canary gate, SQL ladder, survey, diagnostics, NTLMv2, named instance, TDS 7.3 (RT-0258) | yes; Windows build by cross clippy | Windows SSPI/SCM bench, SQL 2008 at Muine Bay Resort (RT-0252) |
 | einvoice | `dl-agent-einvoice` | full | yes (SQL 2017/2022) | SR bench Windows checks |
 | pms-site / pms-device | `dl-agent-pms`, `dl-agent-pms-device` | full | yes | device hardware (locks, printers) on bench |
-| hotellink | removed (own repo, RT-2021) | n/a | n/a | n/a |
+| hotellink | `dl-agent-hotellink` | full | yes (RT-0259 e2e) | real kill -9, site UI |
 | backup | `dl-agent-backup` | full + per-tenant sealing | yes (RT-0259 restore REPLACE) | SRBackup hub `backup-key` route |
 | arrival | `dl-agent-arrival` | full | yes | Check-In pilot RT-0252 / task 646, 727 |
 | membership | `dl-agent-membership` | full (RT-0256) | yes (SQL 2022) | Victory cutover on Windows |

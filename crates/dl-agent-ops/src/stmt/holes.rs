@@ -23,6 +23,9 @@ pub enum Hole {
     ValueList(Vec<String>),
     /// The items of an `UPDATE ... SET`: each one of the five forms of the module's column list.
     SetList,
+    /// The changed columns of a positional `UPDATE ... SET` (RT-2055 R4): `, Col = @p2, Col2 = @p3`,
+    /// each column one of the listed ones, the parameters numbered, or nothing.
+    PosSet(Vec<String>),
     /// A bounded SQL fragment, or nothing (a column expression or a predicate): letters, digits and
     /// `_ . , ( ) @ ' = < > + - * / % [ ]`, white space; no `;`, comment or unbalanced quote or parenthesis.
     Expr,
@@ -41,6 +44,7 @@ impl Hole {
             Hole::IdentList => "ident_list",
             Hole::ValueList(_) => "value_list",
             Hole::SetList => "set_list",
+            Hole::PosSet(_) => "pos_set",
             Hole::Expr => "expr",
         }
     }
@@ -57,6 +61,7 @@ impl Hole {
                     .all(|x| value_item(x) || extra.iter().any(|e| e == x))
             }),
             Hole::SetList => split_top(text).is_some_and(|v| v.iter().all(|x| set_item(x))),
+            Hole::PosSet(cols) => pos_set(text, cols),
             Hole::Expr => text.is_empty() || expr(text),
         }
     }
@@ -160,6 +165,27 @@ fn set_item(item: &str) -> bool {
         format!("CASE WHEN LTRIM(RTRIM(ISNULL({c}, ''))) = '' THEN @{c} ELSE {c} END"),
     ];
     forms.iter().any(|f| f == rest) || VALUE_LITERALS.contains(&rest)
+}
+
+/// `, Col = @p2, Col2 = @p3`: items of `, <listed column> = @p<digits>`, or nothing.
+fn pos_set(s: &str, cols: &[String]) -> bool {
+    let mut rest = s;
+    while !rest.is_empty() {
+        let Some(item) = rest.strip_prefix(", ") else {
+            return false;
+        };
+        let end = item.find(", ").unwrap_or(item.len());
+        let (one, tail) = item.split_at(end);
+        let Some((col, p)) = one.split_once(" = @p") else {
+            return false;
+        };
+        if !cols.iter().any(|c| c == col) || p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit())
+        {
+            return false;
+        }
+        rest = tail;
+    }
+    true
 }
 
 fn expr(s: &str) -> bool {
@@ -330,6 +356,28 @@ mod tests {
             "A = (SELECT 1)",
         ] {
             assert!(!Hole::SetList.accepts(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_pos_set_is_listed_columns_with_numbered_parameters() {
+        let h = Hole::PosSet(vec!["ArrivalDate".into(), "LastName".into()]);
+        for ok in [
+            "",
+            ", ArrivalDate = @p2",
+            ", ArrivalDate = @p2, LastName = @p3",
+        ] {
+            assert!(h.accepts(ok), "{ok}");
+        }
+        for bad in [
+            "ArrivalDate = @p2",
+            ", CancelNum = @p2",
+            ", ArrivalDate = 1",
+            ", ArrivalDate = @p",
+            ", ArrivalDate = @p2 OR 1 = 1",
+            ", ArrivalDate = @p2,LastName = @p3",
+        ] {
+            assert!(!h.accepts(bad), "{bad}");
         }
     }
 

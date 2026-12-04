@@ -4413,6 +4413,54 @@
         "fo.transaction.post.discount",
         "fo.hotel.get.applock"
       ]
+    },
+    "azolo-hotellink": {
+      "module": "hotellink",
+      "ops": [
+        "fo.reservation.list.liveFolios",
+        "fo.reservation.get.userCancelled",
+        "fo.reservation.list.agentCancelled",
+        "fo.reservation.get.confirmNumber",
+        "fo.reservation.get.cancelNumber",
+        "fo.reservation.get.folioNumber",
+        "fo.reservation.create.folio",
+        "fo.rate.create.folioRate",
+        "fo.reservation.create.additionalName",
+        "fo.reservation.cancel.folio",
+        "fo.reservation.cancel.additionalName",
+        "fo.reservation.update.fields",
+        "fo.reservation.update.additionalName",
+        "fo.reservation.mark.changed",
+        "fo.reservation.add.log",
+        "fo.reservation.add.logAny",
+        "fo.rate.list.folioRates",
+        "fo.rate.delete.folioRates",
+        "fo.hotel.get.columnLengths",
+        "fo.hotel.get.globalParameter",
+        "fo.hotel.add.globalParameter",
+        "fo.hotel.get.businessDate",
+        "fo.hotel.get.ping",
+        "fo.profile.get.clientByName",
+        "fo.profile.get.clientByFolioNum",
+        "fo.profile.get.contactByName",
+        "fo.profile.get.clientSts",
+        "fo.room.apply.mappingTable",
+        "fo.room.get.mappingCount",
+        "fo.room.add.mappingSeed",
+        "fo.room.list.mapping",
+        "fo.room.get.mappingPair",
+        "fo.room.get.mappingBookingRow",
+        "fo.room.add.mapping",
+        "fo.room.get.mappingOriginal",
+        "fo.room.get.mappingPairConflict",
+        "fo.room.get.mappingBookingConflict",
+        "fo.room.update.mapping",
+        "fo.room.delete.mapping",
+        "fo.availability.list.chart",
+        "fo.reservation.list.audit",
+        "fo.reservation.list.auditLog",
+        "fo.rate.list.auditRates"
+      ]
     }
   },
   "aliases": [
@@ -48448,6 +48496,1550 @@
             {
               "name": "LockTimeout",
               "type": "int",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.list.liveFolios",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "reservation",
+      "verb": "list",
+      "sub": "liveFolios",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.reservation.list.liveFolios",
+          "sha256": "39cdcbd70860c7625baaf6bb9bdd4fcee669010ec56edd9382d824c85896d235",
+          "holes": [
+            {
+              "name": "key",
+              "kind": "choice",
+              "choices": [
+                "ExternalConfirmNumber",
+                "Booker"
+              ]
+            }
+          ],
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.get.userCancelled",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "reservation",
+      "verb": "get",
+      "sub": "userCancelled",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.reservation.get.userCancelled",
+          "sha256": "ebdf8eaf1ee04f78d23dc1031a8366c498d5b41a1e48af0ee07ac4a00675fb33",
+          "holes": [
+            {
+              "name": "ph",
+              "kind": "param_list"
+            },
+            {
+              "name": "a",
+              "kind": "choice",
+              "choices": [
+                "2",
+                "3"
+              ]
+            },
+            {
+              "name": "b",
+              "kind": "choice",
+              "choices": [
+                "3",
+                "4"
+              ]
+            }
+          ],
+          "params": [
+            {
+              "name": "p#",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.list.agentCancelled",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "reservation",
+      "verb": "list",
+      "sub": "agentCancelled",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.reservation.list.agentCancelled",
+          "sha256": "799c2d9e86b31402f2459e20b74582da6cd3b0962eb16a9f23c7e615a5d45f2c",
+          "holes": [
+            {
+              "name": "ph",
+              "kind": "param_list"
+            },
+            {
+              "name": "a",
+              "kind": "choice",
+              "choices": [
+                "2",
+                "3"
+              ]
+            },
+            {
+              "name": "b",
+              "kind": "choice",
+              "choices": [
+                "3",
+                "4"
+              ]
+            }
+          ],
+          "params": [
+            {
+              "name": "p#",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.get.confirmNumber",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "reservation",
+      "verb": "get",
+      "sub": "confirmNumber",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.reservation.get.confirmNumber",
+          "sha256": "be96ba3f5018e32cca3afa2bdb63485ba900dc8f4e0e9c84096bf09d8e412f21",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.get.cancelNumber",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "reservation",
+      "verb": "get",
+      "sub": "cancelNumber",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.reservation.get.cancelNumber",
+          "sha256": "006f2357e569638c4b2973387afb8a1717c37bea85c0c9f8391c7ad8763e1b83",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.get.folioNumber",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "reservation",
+      "verb": "get",
+      "sub": "folioNumber",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.reservation.get.folioNumber",
+          "sha256": "08d88058a3eefdf601924288d7cc7081e768df5e0ce7d8128388a3982fd5714d",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.create.folio",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "reservation",
+      "verb": "create",
+      "sub": "folio",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.reservation.create.folio",
+          "sha256": "7531e28403c8753f7eb7ef425f0e640990a4c1bdc89de545b4a08f49287ade69",
+          "holes": [
+            {
+              "name": "cols",
+              "kind": "ident_list"
+            },
+            {
+              "name": "vals",
+              "kind": "param_list"
+            }
+          ],
+          "open_params": true,
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.rate.create.folioRate",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "rate",
+      "verb": "create",
+      "sub": "folioRate",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.rate.create.folioRate",
+          "sha256": "cb56b0852303fecd7d1eca9c41691da81bbace8e359fc917c4694c03f03210c0",
+          "holes": [
+            {
+              "name": "cols",
+              "kind": "ident_list"
+            },
+            {
+              "name": "vals",
+              "kind": "param_list"
+            }
+          ],
+          "open_params": true,
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.create.additionalName",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "reservation",
+      "verb": "create",
+      "sub": "additionalName",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.reservation.create.additionalName",
+          "sha256": "8bede3d8004fb3915a111a22a24e946fbcb37978a74ad9359fc071320e91ba42",
+          "holes": [
+            {
+              "name": "cols",
+              "kind": "ident_list"
+            },
+            {
+              "name": "vals",
+              "kind": "param_list"
+            }
+          ],
+          "open_params": true,
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.cancel.folio",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "reservation",
+      "verb": "cancel",
+      "sub": "folio",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.reservation.cancel.folio",
+          "sha256": "62c46a0551bfb9ba86e1ab7bbc6cabb4892d067fb3540fb283303db968b41ee5",
+          "params": [
+            {
+              "name": "p1",
+              "type": "float",
+              "nullable": false
+            },
+            {
+              "name": "p2",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "p3",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.cancel.additionalName",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "reservation",
+      "verb": "cancel",
+      "sub": "additionalName",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.reservation.cancel.additionalName",
+          "sha256": "5e19799a6e1022d01880828e5aa4707f62b8d40dadfc14c2f9395e2dfd840e0a",
+          "params": [
+            {
+              "name": "p1",
+              "type": "float",
+              "nullable": false
+            },
+            {
+              "name": "p2",
+              "type": "float",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.update.fields",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "reservation",
+      "verb": "update",
+      "sub": "fields",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.reservation.update.fields",
+          "sha256": "695a10c0a30512c9c37ca6b04f6245d5088e467d50ae352cf298372a4e2e1bfc",
+          "holes": [
+            {
+              "name": "set",
+              "kind": "pos_set",
+              "choices": [
+                "ArrivalDate",
+                "DepartureDate",
+                "NumAdult",
+                "NumChild",
+                "LastName",
+                "TelNumM",
+                "MailM",
+                "RateAmount",
+                "IncludeBF",
+                "BreakfastCode",
+                "NumGuestBF",
+                "NumChildBF",
+                "ExternalConfirmNumber",
+                "RoomTypeCode",
+                "RoomTypeBooked",
+                "RoomCode"
+              ]
+            },
+            {
+              "name": "n",
+              "kind": "choice",
+              "choices": [
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9",
+                "10",
+                "11",
+                "12",
+                "13",
+                "14",
+                "15",
+                "16",
+                "17",
+                "18"
+              ]
+            }
+          ],
+          "open_params": true,
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.update.additionalName",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "reservation",
+      "verb": "update",
+      "sub": "additionalName",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.reservation.update.additionalName",
+          "sha256": "dbc9422f88db0f339fe9baac89c0ebc223409c6ebe26a15a6ce4fcebff33b47e",
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p2",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p3",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p4",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p5",
+              "type": "float",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.mark.changed",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "reservation",
+      "verb": "mark",
+      "sub": "changed",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.reservation.mark.changed",
+          "sha256": "183d171d4cd460f5161f59b9bd45f1af80d171280cf49620270b6e60409cfc08",
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p2",
+              "type": "float",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.add.log",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "reservation",
+      "verb": "add",
+      "sub": "log",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.reservation.add.log",
+          "sha256": "acb86412f250b19915433db02a2a60a283198eacfe9177e7ed74ccb63eac70b8",
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p2",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p3",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p4",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p5",
+              "type": "float",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.add.logAny",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "reservation",
+      "verb": "add",
+      "sub": "logAny",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.reservation.add.logAny",
+          "sha256": "8b0135784cc8f633e71e964177531744f375c88be6403df3e73ddc91ea5f08a7",
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p2",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p3",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p4",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p5",
+              "type": "float",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.rate.list.folioRates",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "rate",
+      "verb": "list",
+      "sub": "folioRates",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.rate.list.folioRates",
+          "sha256": "dd381405b010b715ded17c01659acc5d82e37c86030128971e37091346b1baed",
+          "params": [
+            {
+              "name": "p1",
+              "type": "float",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.rate.delete.folioRates",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "rate",
+      "verb": "delete",
+      "sub": "folioRates",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.rate.delete.folioRates",
+          "sha256": "f16913721aeb657e7c03947c6c25a1187b48069f9464a9deaff0ce7d0e0b9c9a",
+          "params": [
+            {
+              "name": "p1",
+              "type": "float",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.columnLengths",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "columnLengths",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.columnLengths",
+          "sha256": "23ad510aa20d3d31bdbdfbe89677d1a9f018745db68a4d6c78b723fedcbc8ce3",
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.globalParameter",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "globalParameter",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.globalParameter",
+          "sha256": "bb9440195bd293d7dd8e0c0d1b08f3e5f069830dbb6bdc0579c2e283f3a8e65b",
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.add.globalParameter",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "add",
+      "sub": "globalParameter",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.hotel.add.globalParameter",
+          "sha256": "0e8db0f61306f6c66d7bcc19598aa4b59586d33868220b8ce4dce15fb08100c4",
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p2",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.businessDate",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "businessDate",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.businessDate",
+          "sha256": "92c4f24716f87f1e2acbca518c7e10b6bcf08ff80b3fa5f1b004617808c55ea6",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.ping",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "ping",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.ping",
+          "sha256": "e004ebd5b5532a4b85984a62f8ad48a81aa3460c1ca07701f386135d72cdecf5",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.get.clientByName",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "profile",
+      "verb": "get",
+      "sub": "clientByName",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.profile.get.clientByName",
+          "sha256": "dc9e7c19bdee90be44370c37ebb6d58bad55461570c63285b8a41722b68e786a",
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.get.clientByFolioNum",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "profile",
+      "verb": "get",
+      "sub": "clientByFolioNum",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.profile.get.clientByFolioNum",
+          "sha256": "0143136bea8e14ac99e3d7f0852c836efafdbab32a60919e8f377afa2b8b21e1",
+          "params": [
+            {
+              "name": "p1",
+              "type": "float",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.get.contactByName",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "profile",
+      "verb": "get",
+      "sub": "contactByName",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.profile.get.contactByName",
+          "sha256": "c3f2c99b1a00682a943e150939a2932ff64eef2ecf454b12a03e3de1e728774e",
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.get.clientSts",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "profile",
+      "verb": "get",
+      "sub": "clientSts",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.profile.get.clientSts",
+          "sha256": "ab2cb6e17dad100f9451ed6f4953758002471bdbeb7a153371a2f30ba074a60e",
+          "params": [
+            {
+              "name": "p1",
+              "type": "float",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.room.apply.mappingTable",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "room",
+      "verb": "apply",
+      "sub": "mappingTable",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.room.apply.mappingTable",
+          "sha256": "40932560ecd1dbd73b0ac2fb29f12dfafd47061b3f9f546ec6c557497b48d7d8",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.room.get.mappingCount",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "room",
+      "verb": "get",
+      "sub": "mappingCount",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.room.get.mappingCount",
+          "sha256": "e46c9b93461733c979b4a827e7a66c8d2441daba30e7f8c98356843193c5dbdd",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.room.add.mappingSeed",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "room",
+      "verb": "add",
+      "sub": "mappingSeed",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.room.add.mappingSeed",
+          "sha256": "0f42e59e58cdf73cff63675a21c6d83a52f69240ab4051c4ba4b97fadf58925c",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.room.list.mapping",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "room",
+      "verb": "list",
+      "sub": "mapping",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.room.list.mapping",
+          "sha256": "5d1a7ef30477db6f350428635ac3d57c0b7d9c3578ab2dcf13542b18d11fc4cb",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.room.get.mappingPair",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "room",
+      "verb": "get",
+      "sub": "mappingPair",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.room.get.mappingPair",
+          "sha256": "ea0293c4c2ef09ae908371cfdba12d5e6a63dfa68bd4e07b53437fa7286a7a95",
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p2",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.room.get.mappingBookingRow",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "room",
+      "verb": "get",
+      "sub": "mappingBookingRow",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.room.get.mappingBookingRow",
+          "sha256": "ea97ec0290ef123d61208a239cd81f20f07fcf26a3d2507d2f99c76f6cc6642e",
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.room.add.mapping",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "room",
+      "verb": "add",
+      "sub": "mapping",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.room.add.mapping",
+          "sha256": "8d4bb1ffb7de2a0e218d14037d0370ed085d4efc01bf8d4c56a1e3290088080e",
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p2",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p3",
+              "type": "bigint",
+              "nullable": true
+            },
+            {
+              "name": "p4",
+              "type": "bigint",
+              "nullable": true
+            },
+            {
+              "name": "p5",
+              "type": "bit",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.room.get.mappingOriginal",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "room",
+      "verb": "get",
+      "sub": "mappingOriginal",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.room.get.mappingOriginal",
+          "sha256": "6808fc2cd65e392e63379cb4a88a3376f558fa4b36e30693c5b02e690caad317",
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p2",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p3",
+              "type": "bit",
+              "nullable": false
+            },
+            {
+              "name": "p4",
+              "type": "bigint",
+              "nullable": true
+            },
+            {
+              "name": "p5",
+              "type": "bigint",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.room.get.mappingPairConflict",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "room",
+      "verb": "get",
+      "sub": "mappingPairConflict",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.room.get.mappingPairConflict",
+          "sha256": "ea1e9c9ed576d37ec17ad9465d0178ca6088c8097c3973e6710bf7617314b9db",
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p2",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p3",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p4",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p5",
+              "type": "bit",
+              "nullable": false
+            },
+            {
+              "name": "p6",
+              "type": "bigint",
+              "nullable": true
+            },
+            {
+              "name": "p7",
+              "type": "bigint",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.room.get.mappingBookingConflict",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "room",
+      "verb": "get",
+      "sub": "mappingBookingConflict",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.room.get.mappingBookingConflict",
+          "sha256": "78df7a66a7b35d99944009a2729776c2c03ec45a6b8249fe4f7402135fcec33d",
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p2",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p3",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p4",
+              "type": "bit",
+              "nullable": false
+            },
+            {
+              "name": "p5",
+              "type": "bigint",
+              "nullable": true
+            },
+            {
+              "name": "p6",
+              "type": "bigint",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.room.update.mapping",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "room",
+      "verb": "update",
+      "sub": "mapping",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.room.update.mapping",
+          "sha256": "ac0a2838c03fb15a6ec50e9c9e5e47d546d06a34de4a9de92456bbf90b43e967",
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p2",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p3",
+              "type": "bigint",
+              "nullable": true
+            },
+            {
+              "name": "p4",
+              "type": "bigint",
+              "nullable": true
+            },
+            {
+              "name": "p5",
+              "type": "bit",
+              "nullable": false
+            },
+            {
+              "name": "p6",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p7",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p8",
+              "type": "bit",
+              "nullable": false
+            },
+            {
+              "name": "p9",
+              "type": "bigint",
+              "nullable": true
+            },
+            {
+              "name": "p10",
+              "type": "bigint",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.room.delete.mapping",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "room",
+      "verb": "delete",
+      "sub": "mapping",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": false,
+      "calls": [
+        {
+          "stmt": "fo.room.delete.mapping",
+          "sha256": "5afcd1402d41bde1d42cadf92c8040ffdbcb24dba26860017672c5ef8d0802ac",
+          "params": [
+            {
+              "name": "p1",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p2",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p3",
+              "type": "bit",
+              "nullable": false
+            },
+            {
+              "name": "p4",
+              "type": "bigint",
+              "nullable": true
+            },
+            {
+              "name": "p5",
+              "type": "bigint",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.availability.list.chart",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "availability",
+      "verb": "list",
+      "sub": "chart",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.availability.list.chart",
+          "sha256": "72858f30f2023fdfdb2e519cb57982ec49549c65bdfabfcb407a7d9eb89017d3",
+          "params": [
+            {
+              "name": "RoomType",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "sDate",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "NumDate",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.list.audit",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "reservation",
+      "verb": "list",
+      "sub": "audit",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.reservation.list.audit",
+          "variant": "keys",
+          "sha256": "9fb9954950c07776f5728e36ad0b19657e979597dc9235e00fc9759a1dcc8666",
+          "holes": [
+            {
+              "name": "ph",
+              "kind": "param_list"
+            }
+          ],
+          "params": [
+            {
+              "name": "p1",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "p#",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "fo.reservation.list.audit",
+          "variant": "window",
+          "sha256": "5ccde41adfb85f64c4df2dfc9d1965e7b3722b709e0ec9a33b5ade49ad292c44",
+          "params": [
+            {
+              "name": "p1",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "p2",
+              "type": "datetime",
+              "nullable": false
+            },
+            {
+              "name": "p3",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p4",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "p5",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.list.auditLog",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "reservation",
+      "verb": "list",
+      "sub": "auditLog",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.reservation.list.auditLog",
+          "sha256": "15b2adbd6f4dde7e6ba573c93e9f226d02a319f8daf6069433bb9060e74e69d8",
+          "holes": [
+            {
+              "name": "ph",
+              "kind": "param_list"
+            }
+          ],
+          "params": [
+            {
+              "name": "p1",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "p#",
+              "type": "float",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.rate.list.auditRates",
+      "module": "hotellink",
+      "family": "fo",
+      "area": "rate",
+      "verb": "list",
+      "sub": "auditRates",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.rate.list.auditRates",
+          "sha256": "c75deae463f0f82299e23960b4c02daa1e5c0aed90fb6f693c01573e6f10f21d",
+          "holes": [
+            {
+              "name": "ph",
+              "kind": "param_list"
+            }
+          ],
+          "params": [
+            {
+              "name": "p#",
+              "type": "float",
               "nullable": false
             }
           ]

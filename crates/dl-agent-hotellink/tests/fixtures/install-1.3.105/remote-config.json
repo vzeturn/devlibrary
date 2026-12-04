@@ -1,0 +1,1 @@
+{"modules": {"sys": {"enabled": true}, "sql": {"enabled": true}, "hotellink": {"enabled": true, "config_path": "C:\\ProgramData\\SMILE-HL-Agent\\config.json"}}}

@@ -45,6 +45,14 @@ fn membership() -> Vec<Found> {
     rust(&crates().join("dl-agent-membership"))
 }
 
+/// The module's shipped SQL: `e2e/` is test-only code that builds the test database.
+fn hotellink() -> Vec<Found> {
+    let mut f = rust(&crates().join("dl-agent-hotellink"));
+    // `sql_variants.rs` is test-only code that builds the pinned variants.
+    f.retain(|x| !x.id.starts_with("src/e2e/") && !x.id.starts_with("src/sql_variants.rs"));
+    f
+}
+
 fn pda_sync() -> Vec<Found> {
     let root = crates().join("dl-agent-pda-sync");
     let mut f = rust(&root);
@@ -76,6 +84,11 @@ fn membership_sql_is_unchanged() {
 }
 
 #[test]
+fn hotellink_sql_is_unchanged() {
+    pins::check_or_write(&pin_file("hotellink"), &hotellink());
+}
+
+#[test]
 fn pda_sync_sql_is_unchanged() {
     let f = pda_sync();
     assert!(count(&f, "file") >= 30, "the pda-sync assets/sql scripts");
@@ -90,6 +103,7 @@ fn every_embedded_sql_asset_is_pinned() {
         ("dl-agent-arrival", arrival()),
         ("dl-agent-einvoice", einvoice()),
         ("dl-agent-membership", membership()),
+        ("dl-agent-hotellink", hotellink()),
         ("dl-agent-pda-sync", pda_sync()),
     ] {
         let root = crates().join(krate);
@@ -99,7 +113,8 @@ fn every_embedded_sql_asset_is_pinned() {
             let src = std::fs::read_to_string(&f).unwrap();
             for part in src.split("include_str!(\"").skip(1) {
                 let path = part.split('"').next().unwrap();
-                if !path.ends_with(".sql") {
+                // A test fixture (the SMILE schema the SQL tests apply) is not shipped SQL.
+                if !path.ends_with(".sql") || path.contains("tests/fixtures/") {
                     continue;
                 }
                 let name = path.trim_start_matches("../");

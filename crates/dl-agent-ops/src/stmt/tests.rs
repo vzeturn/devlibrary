@@ -167,6 +167,7 @@ fn the_type_names_round_trip_and_include_xml_and_datetime() {
         StmtParamType::SmallInt,
         StmtParamType::Int,
         StmtParamType::BigInt,
+        StmtParamType::Float,
         StmtParamType::Decimal,
         StmtParamType::VarChar,
         StmtParamType::NVarChar,
