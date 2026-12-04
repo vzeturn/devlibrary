@@ -5,7 +5,7 @@
 //! ```text
 //! stream_seq (stream TEXT PRIMARY KEY, next_seq INTEGER NOT NULL)
 //! cursor     (name TEXT PRIMARY KEY, value TEXT NOT NULL)
-//! shadow     (tbl, key, hash, bucket TEXT NOT NULL, ref TEXT, PRIMARY KEY (tbl, key)) WITHOUT ROWID
+//! shadow     (tbl, key, hash, bucket TEXT NOT NULL, ref TEXT, PRIMARY KEY (tbl, key))
 //! ix_shadow_bucket ON shadow (tbl, bucket)
 //! ```
 
@@ -25,13 +25,14 @@ const KEY_CHUNK: usize = 400;
 /// The pragmas the C# constructor runs.
 pub const PRAGMAS: &str = "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;";
 
-/// The schema script the C# constructor runs.
+/// The schema script the C# constructor runs, minus `WITHOUT ROWID` (SQLite 3.8.2; the OS
+/// library can be older, RT-2058). A table the C# agent made that way is read unchanged.
 pub const SCHEMA: &str =
     "CREATE TABLE IF NOT EXISTS stream_seq (stream TEXT PRIMARY KEY, next_seq INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS cursor (name TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS shadow (
     tbl TEXT NOT NULL, key TEXT NOT NULL, hash TEXT NOT NULL, bucket TEXT NOT NULL, ref TEXT,
-    PRIMARY KEY (tbl, key)) WITHOUT ROWID;
+    PRIMARY KEY (tbl, key));
 CREATE INDEX IF NOT EXISTS ix_shadow_bucket ON shadow (tbl, bucket);";
 
 /// Microsoft.Data.Sqlite retries a busy database for the command timeout (30 s).
