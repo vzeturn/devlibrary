@@ -3372,6 +3372,73 @@
         "Description",
         "UserDefCode"
       ]
+    },
+    {
+      "name": "MaintainJob",
+      "columns": [
+        "CreateBy",
+        "CreateTime",
+        "Description",
+        "HotelID",
+        "IsCancel",
+        "IsFinished",
+        "isHold",
+        "IsWorking",
+        "JobDesc",
+        "JobID",
+        "LastChangeBy",
+        "LastChangeTime",
+        "nSeq",
+        "Prio",
+        "QTy",
+        "Ref",
+        "RoomCode",
+        "RqDept"
+      ]
+    },
+    {
+      "name": "RoomMaintainant",
+      "columns": [
+        "AssignDept",
+        "AssignStaff",
+        "BeginTime",
+        "CompleteTime",
+        "EndTime",
+        "HotelID",
+        "MaintainSeq",
+        "nSeq",
+        "PendingNotes"
+      ]
+    },
+    {
+      "name": "FolioVoucher",
+      "columns": [
+        "FolioNum",
+        "HotelID",
+        "IsCancel",
+        "VoucherNo"
+      ]
+    },
+    {
+      "name": "COJobConfig",
+      "columns": [
+        "HotelID",
+        "Job",
+        "nSeq",
+        "RoomType"
+      ]
+    },
+    {
+      "name": "FolioCOCheckList",
+      "columns": [
+        "ChangedClerkID",
+        "ChangedTime",
+        "COJob",
+        "Comment",
+        "FolioNum",
+        "HotelID",
+        "nSeq"
+      ]
     }
   ],
   "excluded_proc_patterns": [
@@ -37005,6 +37072,339 @@
               "size": "max"
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.maintainJobs",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MaintainJob",
+            "columns": [
+              "nSeq",
+              "JobID",
+              "JobDesc",
+              "Description",
+              "Ref",
+              "RoomCode",
+              "CreateTime",
+              "CreateBy",
+              "LastChangeTime",
+              "LastChangeBy",
+              "RqDept",
+              "Prio",
+              "QTy",
+              "IsCancel",
+              "IsFinished",
+              "IsWorking",
+              "isHold",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "nSeq",
+                "op": ">=",
+                "param": {
+                  "name": "seqFrom",
+                  "type": "bigint",
+                  "arg": "seqFrom"
+                }
+              },
+              {
+                "column": "nSeq",
+                "op": "<",
+                "param": {
+                  "name": "seqBefore",
+                  "type": "bigint",
+                  "arg": "seqBefore"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.maintainJob",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MaintainJob",
+            "columns": [
+              "nSeq",
+              "JobID",
+              "JobDesc",
+              "Description",
+              "Ref",
+              "RoomCode",
+              "CreateTime",
+              "CreateBy",
+              "LastChangeTime",
+              "LastChangeBy",
+              "RqDept",
+              "Prio",
+              "QTy",
+              "IsCancel",
+              "IsFinished",
+              "IsWorking",
+              "isHold",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "nSeq",
+                "op": "=",
+                "param": {
+                  "name": "nSeq",
+                  "type": "bigint",
+                  "arg": "nSeq"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.roomMaintainants",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "RoomMaintainant",
+            "columns": [
+              "nSeq",
+              "MaintainSeq",
+              "AssignStaff",
+              "AssignDept",
+              "BeginTime",
+              "EndTime",
+              "CompleteTime",
+              "PendingNotes",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "MaintainSeq",
+                "op": ">=",
+                "param": {
+                  "name": "seqFrom",
+                  "type": "bigint",
+                  "arg": "seqFrom"
+                }
+              },
+              {
+                "column": "MaintainSeq",
+                "op": "<",
+                "param": {
+                  "name": "seqBefore",
+                  "type": "bigint",
+                  "arg": "seqBefore"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.roomMaintainantsOfJob",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "RoomMaintainant",
+            "columns": [
+              "nSeq",
+              "MaintainSeq",
+              "AssignStaff",
+              "AssignDept",
+              "BeginTime",
+              "EndTime",
+              "CompleteTime",
+              "PendingNotes",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "MaintainSeq",
+                "op": "=",
+                "param": {
+                  "name": "nSeq",
+                  "type": "bigint",
+                  "arg": "nSeq"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.roomPlaces",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Room",
+            "columns": [
+              "RoomCode",
+              "BuildingCode",
+              "WingCode",
+              "Floor",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.voucherFolios",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FolioVoucher",
+            "columns": [
+              "FolioNum",
+              "VoucherNo",
+              "IsCancel",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "VoucherNo",
+                "op": "=",
+                "param": {
+                  "name": "voucherNo",
+                  "type": "varchar",
+                  "size": 30,
+                  "arg": "voucherNo"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.coJobConfig",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "COJobConfig",
+            "columns": [
+              "nSeq",
+              "Job",
+              "RoomType",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "RoomType",
+                "op": "=",
+                "param": {
+                  "name": "roomType",
+                  "type": "varchar",
+                  "size": 30,
+                  "arg": "roomType"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.lookup.coCheckList",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FolioCOCheckList",
+            "columns": [
+              "nSeq",
+              "FolioNum",
+              "COJob",
+              "Comment",
+              "ChangedClerkID",
+              "ChangedTime",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": "=",
+                "param": {
+                  "name": "folioNum",
+                  "type": "varchar",
+                  "size": 20,
+                  "arg": "folioNum"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
         }
       ]
     }
