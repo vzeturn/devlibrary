@@ -7,7 +7,7 @@ use common::{TempDir, field, i, s};
 use dl_agent_arrival::agent::installer::{self, LEGACY_PICTURE_HASH, PICTURE_PHASE};
 use dl_agent_arrival::agent::journal::entry_line;
 use dl_agent_arrival::agent::link_status::{self, LinkStatus, heartbeat_line};
-use dl_agent_arrival::agent::secrets::Identity;
+use dl_agent_arrival::agent::secrets::{IDENTITY_ENTROPY, Identity, protect, unprotect};
 use dl_agent_arrival::contracts::{PmsResponse, Status};
 use dl_time::OffsetDateTime;
 
@@ -29,10 +29,13 @@ fn identity_written_by_the_dotnet_agent_loads_in_place() {
     assert_eq!(from_json.tenant_n(), s(id, "tenant_n"));
     assert!(from_json.cipher().is_ok());
 
-    // Off Windows `AgentIdentityStore.Save` writes the JSON itself (DPAPI is Windows only).
+    // `AgentIdentityStore.Save` seals the JSON with DPAPI LocalMachine and the identity
+    // entropy on Windows (sealed here at test time: a blob is bound to the machine that made
+    // it) and writes the JSON itself elsewhere (DPAPI is Windows only).
     let dir = TempDir::new("golden-identity");
     let path = dir.path().join("agent-identity.bin");
-    std::fs::write(&path, json).expect("write fixture");
+    let sealed = protect(json.as_bytes(), IDENTITY_ENTROPY).expect("seal fixture");
+    std::fs::write(&path, sealed).expect("write fixture");
     let loaded = Identity::load(&path).expect("load").expect("present");
     assert_eq!(loaded.agent_id, "agt-7Hq");
     assert_eq!(loaded.to_json(), json);
@@ -45,9 +48,14 @@ fn identity_written_by_the_dotnet_agent_loads_in_place() {
     // What this agent saves, the .NET agent reads back byte for byte.
     let again = dir.path().join("again.bin");
     loaded.save(&again).expect("save");
+    let saved = std::fs::read(&again).expect("read");
     if cfg!(not(windows)) {
-        assert_eq!(std::fs::read_to_string(&again).expect("read"), json);
+        assert_eq!(String::from_utf8(saved.clone()).expect("utf-8"), json);
     }
+    assert_eq!(
+        unprotect(&saved, IDENTITY_ENTROPY).expect("unseal"),
+        json.as_bytes()
+    );
 }
 
 #[test]
