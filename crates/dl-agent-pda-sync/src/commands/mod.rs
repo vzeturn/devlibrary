@@ -23,6 +23,7 @@
 pub mod ar_correction;
 pub mod ar_post_invoice;
 pub mod batches;
+pub mod batches_discount;
 pub mod batches_folio;
 pub mod batches_money;
 mod cashier;
@@ -61,6 +62,7 @@ mod sql;
 mod sql_ar_correction;
 mod sql_ar_post_invoice;
 mod sql_cashier;
+mod sql_discount;
 mod sql_fo_ar;
 mod sql_fo_guest_picture;
 mod sql_fo_hotel_date;
@@ -190,6 +192,7 @@ pub mod params {
         DELETE_ALL_RVCS_SQL, DELETE_RVCS_SQL, INSERT_COLUMNS, INSERT_RVC_SQL, PERMISSION_SQL,
         PERMISSION_UPSERT_SQL, PIN_TAKEN_SQL, RVC_SQL, SCHEMA_SQL, insert_sql, update_sql,
     };
+    pub use super::sql_discount::{discount_apply_parameters, discount_remove_parameters};
     pub use super::sql_fo_post_batch::{
         BALANCE_CODE_SQL as FO_POST_BALANCE_CODE_SQL, DECIMALS_SQL as FO_POST_DECIMALS_SQL,
         FOLIO_SQL as FO_POST_FOLIO_SQL, HOTEL_DATE_SQL as FO_POST_HOTEL_DATE_SQL,

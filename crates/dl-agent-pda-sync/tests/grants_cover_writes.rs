@@ -9,6 +9,16 @@ use dl_agent_pda_sync::bootstrap::{STEPS, StepKind, read_script};
 /// (commands that write it, permission, object).
 const WRITES: &[(&str, &str, &str)] = &[
     ("kds.line_state", "UPDATE", "tmpTrnInfo"),
+    // RT-2107: the discount line, the DscRef links, its removal with the void archive and the VOID activity.
+    ("order.discount_apply", "INSERT", "tmpTrn"),
+    (
+        "order.discount_apply, order.discount_remove",
+        "UPDATE",
+        "tmpTrn",
+    ),
+    ("order.discount_remove", "DELETE", "tmpTrn"),
+    ("order.discount_remove", "INSERT", "VoidTrn"),
+    ("order.discount_remove", "INSERT", "TrnActivities"),
     (
         "reservation.save, reservation.cancel",
         "INSERT",

@@ -6,18 +6,22 @@ use dl_tds::{Param, Results};
 use super::batches as b;
 use super::error::{CommandError, Result};
 use super::sql;
+use super::sql_discount;
 use super::sql_money;
 use super::sql_store::SqlSiteCommandUnit;
 use super::sql_text as q;
 use super::units::{
-    OrderCloseOutcome, OrderCommandUnit, OrderLineFacts, OrderPostOutcome, OrderReopenOutcome,
+    DiscountOutcome, OrderCloseOutcome, OrderCommandUnit, OrderLineFacts, OrderPostOutcome,
+    OrderReopenOutcome,
 };
 use crate::contracts::mapping::tcvn3;
 use crate::contracts::wire::{
     CheckStateHeader, OrderCheckClosePayload, OrderCheckLine, OrderCheckOpenPayload,
     OrderCheckReopenPayload, OrderCheckResult, OrderComboPostPayload, OrderCoversPayload,
-    OrderItemPostPayload, OrderItemVoidPayload, OrderRoomChargePayload, OrderSendPayload,
-    OrderTenderAddPayload, OrderTenderRemovePayload, order_command_reasons as reasons,
+    OrderDiscountApplyPayload, OrderDiscountApplyResult, OrderDiscountRemovePayload,
+    OrderDiscountRemoveResult, OrderItemPostPayload, OrderItemVoidPayload, OrderRoomChargePayload,
+    OrderSendPayload, OrderTenderAddPayload, OrderTenderRemovePayload,
+    order_command_reasons as reasons,
 };
 use crate::util::ctx::Ctx;
 use crate::util::store_text;
@@ -416,6 +420,22 @@ impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
         ctx: &Ctx,
     ) -> Result<OrderReopenOutcome> {
         sql_money::reopen_check(self, payload, ctx)
+    }
+
+    fn apply_discount(
+        &mut self,
+        payload: &OrderDiscountApplyPayload,
+        ctx: &Ctx,
+    ) -> Result<DiscountOutcome<OrderDiscountApplyResult>> {
+        sql_discount::apply_discount(self, payload, ctx)
+    }
+
+    fn remove_discount(
+        &mut self,
+        payload: &OrderDiscountRemovePayload,
+        ctx: &Ctx,
+    ) -> Result<DiscountOutcome<OrderDiscountRemoveResult>> {
+        sql_discount::remove_discount(self, payload, ctx)
     }
 }
 
