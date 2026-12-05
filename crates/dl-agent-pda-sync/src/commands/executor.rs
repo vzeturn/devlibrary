@@ -44,6 +44,7 @@ use crate::util::ctx::Ctx;
 mod ar_correction;
 mod ar_post_invoice;
 mod cashier;
+mod discount;
 mod fo_post_batch;
 mod fo_reads;
 mod master;
@@ -455,6 +456,8 @@ impl SiteCommandExecutor {
             money_command_types::ROOM_CHARGE => self.room_charge(c, ctx),
             money_command_types::CHECK_CLOSE => self.check_close(c, ctx),
             money_command_types::CHECK_REOPEN => self.check_reopen(c, ctx),
+            money_command_types::DISCOUNT_APPLY => self.discount_apply(c, ctx),
+            money_command_types::DISCOUNT_REMOVE => self.discount_remove(c, ctx),
             t::CHECK_CANCEL_EMPTY => self.check_cancel_empty(c, ctx),
             t::PO_NUMBER => self.po_number(c, ctx),
             txn_command_types::SNAPSHOT => self.txn_snapshot(c, ctx),
@@ -750,6 +753,10 @@ impl SiteCommandExecutor {
                 };
                 if !line.is_item() {
                     return Ok(self.reject(c, order::NOT_AN_ITEM_LINE));
+                }
+                // frmCheck.cmdVoid_Click: "Please void Discount on this item first!" (RT-2107).
+                if line.discounted {
+                    return Ok(self.reject(c, order::DISCOUNT_ON_LINE));
                 }
                 // ADR 0104 §5: the unsent removal never deletes a line the kitchen has.
                 if !p.sent && line.sent {

@@ -195,7 +195,8 @@ fn reinstall_due(last: &mut Option<Instant>, now: Instant) -> bool {
 /// True when the drift check failed because an installed object is absent (the bundle never
 /// installed or was dropped), as opposed to a read failure or a real predicate drift.
 fn collect_missing(err: &str) -> bool {
-    err.starts_with("agent: drift check: installed ") && err.ends_with("not found in sys.sql_modules")
+    err.starts_with("agent: drift check: installed ")
+        && err.ends_with("not found in sys.sql_modules")
 }
 
 /// True when the FO catalog and schema probe should run at `now`; records the
@@ -750,7 +751,9 @@ mod tests {
         assert!(!collect_missing(
             "agent: sp_FetchFO charge-code predicate drifted from the config"
         ));
-        assert!(!collect_missing("agent: drift check: read sp_FetchFO definition: timeout"));
+        assert!(!collect_missing(
+            "agent: drift check: read sp_FetchFO definition: timeout"
+        ));
     }
 
     #[test]
@@ -759,7 +762,10 @@ mod tests {
         let mut last = None;
         assert!(reinstall_due(&mut last, t0));
         assert!(!reinstall_due(&mut last, t0 + Duration::from_secs(30)));
-        assert!(!reinstall_due(&mut last, t0 + REINSTALL_EVERY - Duration::from_secs(1)));
+        assert!(!reinstall_due(
+            &mut last,
+            t0 + REINSTALL_EVERY - Duration::from_secs(1)
+        ));
         assert!(reinstall_due(&mut last, t0 + REINSTALL_EVERY));
     }
 

@@ -109,6 +109,27 @@ pub const MENU_ITEM: MasterEntity = MasterEntity {
     ..ITEM
 };
 
+/// `rvc_item_price` -> `dbo.RVCItem` (RT-2108): the outlet sell price of an item, `Price` and `WPrice` only, whole
+/// units like `ItemDef.Price`. Update only: the outlet row is the POS's (no create), and `PrintName`, `Active`,
+/// `Status`, `OpenPrice`, `OpenItem` stay the POS's. A field the editor leaves out keeps the store value. Key text
+/// `rvc:ItemCode`.
+pub const RVC_ITEM_PRICE: MasterEntity = MasterEntity {
+    wire: "rvc_item_price",
+    table: "RVCItem",
+    key: &[
+        MasterKeyColumn::outlet("RVC"),
+        MasterKeyColumn::str("ItemCode", 30),
+    ],
+    writable: &[
+        MasterColumn::numeric("Price", 0, 999_999_999_999),
+        MasterColumn::numeric("WPrice", 0, 999_999_999_999),
+    ],
+    update_sql: "UPDATE dbo.RVCItem SET Price = COALESCE(@Price, Price), WPrice = COALESCE(@WPrice, WPrice) WHERE RVC = @Rvc AND ItemCode = @Key;",
+    insert_sql: None,
+    keeps_missing: true,
+    ..ITEM
+};
+
 /// `discount_code` -> `dbo.DiscountCode`: name (ASCII, capture reads it without the TCVN3
 /// decode), by-amount flag, amount (`numeric(18,2)`), open flag and void. Voiding stamps
 /// `VoidedBy`/`VoidedAt` unless already stamped; restoring clears them. `RVC` may be NULL

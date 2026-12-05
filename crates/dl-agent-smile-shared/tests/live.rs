@@ -130,14 +130,23 @@ fn installs_on_compat_100_without_pos_database_or_sub_code_column() {
     let mut c = Client::connect(&cfg).expect("connect");
     // (tag, TransactionCode table DDL or none, expected description of ('110','0'))
     let variants: &[(&str, Option<&str>, Option<&str>)] = &[
-        ("nosub", Some("CREATE TABLE dbo.TransactionCode (TransactionCode varchar(10), Description nvarchar(100)); INSERT dbo.TransactionCode VALUES ('110','Room')"), Some("Room")),
+        (
+            "nosub",
+            Some(
+                "CREATE TABLE dbo.TransactionCode (TransactionCode varchar(10), Description nvarchar(100)); INSERT dbo.TransactionCode VALUES ('110','Room')",
+            ),
+            Some("Room"),
+        ),
         ("notable", None, None),
     ];
     for (tag, ddl, want) in variants {
         let db = format!("sa_compat_live_{tag}");
         c.batch("USE master").expect("master");
         c.batch(&format!("IF DB_ID('{db}') IS NOT NULL BEGIN ALTER DATABASE {db} SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE {db} END; CREATE DATABASE {db}")).expect("create db");
-        c.batch(&format!("ALTER DATABASE {db} SET COMPATIBILITY_LEVEL = 100")).expect("compat 100");
+        c.batch(&format!(
+            "ALTER DATABASE {db} SET COMPATIBILITY_LEVEL = 100"
+        ))
+        .expect("compat 100");
         c.batch(&format!("USE {db}")).expect("use");
         if let Some(ddl) = ddl {
             c.batch(ddl).expect("tc");
@@ -146,12 +155,25 @@ fn installs_on_compat_100_without_pos_database_or_sub_code_column() {
         c.batch("INSERT dbo.FolioTransaction (FolioNum,FolioBalanceCode,TransactionDate,TransactionCode,TransactionSubCode,RefNumber,TransactionAmount) VALUES ('1001','A','2026-11-20','110',0,'',1000000)").expect("ft rows");
         dl_agent_smile_shared::install_into(&mut c).unwrap_or_else(|e| panic!("{tag}: {e}"));
         dl_agent_smile_shared::install_into(&mut c).unwrap_or_else(|e| panic!("{tag} again: {e}"));
-        let rs = c.query("SELECT Description FROM dbo.SA_TrnCode_Resolve('110', '0', 1, 1)", &[]).expect("resolve");
+        let rs = c
+            .query(
+                "SELECT Description FROM dbo.SA_TrnCode_Resolve('110', '0', 1, 1)",
+                &[],
+            )
+            .expect("resolve");
         let got: Option<String> = rs.rows().first().map(|r| r.get::<String>(0).expect("col"));
         assert_eq!(got.as_deref(), *want, "{tag}");
-        let rs = c.query("SELECT Source, Amount FROM dbo.SA_FolioBill(1001, NULL)", &[]).expect("bill");
+        let rs = c
+            .query(
+                "SELECT Source, Amount FROM dbo.SA_FolioBill(1001, NULL)",
+                &[],
+            )
+            .expect("bill");
         assert_eq!(rs.rows().len(), 1, "{tag}: one folio line, no POS database");
         c.batch("USE master").ok();
-        c.batch(&format!("ALTER DATABASE {db} SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE {db}")).ok();
+        c.batch(&format!(
+            "ALTER DATABASE {db} SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE {db}"
+        ))
+        .ok();
     }
 }

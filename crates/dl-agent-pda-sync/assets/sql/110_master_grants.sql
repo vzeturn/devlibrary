@@ -54,6 +54,13 @@ IF OBJECT_ID(N'dbo.ItemMenu', N'U') IS NOT NULL AND COL_LENGTH(N'dbo.ItemMenu', 
 IF COL_LENGTH(N'dbo.RVCItemMenu', N'ItemShow') IS NOT NULL
     EXECUTE sys.sp_executesql N'GRANT INSERT ON OBJECT::dbo.RVCItemMenu TO [pda_sync]; GRANT UPDATE ON OBJECT::dbo.RVCItemMenu (ItemShow) TO [pda_sync];';
 
+-- RT-2108: rvc_item_price writes the outlet sell price of an existing RVCItem row; update only (no INSERT), and the key, the print
+-- name and the flags are never written.
+IF COL_LENGTH(N'dbo.RVCItem', N'Price') IS NOT NULL
+    EXECUTE sys.sp_executesql N'GRANT UPDATE ON OBJECT::dbo.RVCItem (Price) TO [pda_sync];';
+IF COL_LENGTH(N'dbo.RVCItem', N'WPrice') IS NOT NULL
+    EXECUTE sys.sp_executesql N'GRANT UPDATE ON OBJECT::dbo.RVCItem (WPrice) TO [pda_sync];';
+
 IF OBJECT_ID(N'dbo.DiscountCode', N'U') IS NOT NULL AND COL_LENGTH(N'dbo.DiscountCode', N'VoidedAt') IS NOT NULL
     EXECUTE sys.sp_executesql N'GRANT INSERT ON OBJECT::dbo.DiscountCode TO [pda_sync]; GRANT UPDATE ON OBJECT::dbo.DiscountCode (DscName, DscByAmount, DscAmount, isOpen, IsVoided, VoidedBy, VoidedAt) TO [pda_sync];';
 

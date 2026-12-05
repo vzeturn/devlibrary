@@ -559,6 +559,7 @@ impl OrderCommandUnit for Unit<'_> {
             .map(|l| OrderLineFacts {
                 transaction_code: l.transaction_code.clone(),
                 sent: l.sent,
+                discounted: false,
             }))
     }
 
