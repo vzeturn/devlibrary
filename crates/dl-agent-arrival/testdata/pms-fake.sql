@@ -390,6 +390,9 @@ ALTER TABLE dbo.TransactionCode ADD TransactionGroup INT NULL, CurrencyCode NVAR
 ALTER TABLE dbo.FolioTransaction ADD TransactionID DECIMAL(18,0) NULL, SubAmount DECIMAL(18,4) NULL,
     ServiceCharge DECIMAL(18,4) NULL, TaxAmount DECIMAL(18,4) NULL, STaxAmount DECIMAL(18,4) NULL;
 GO
+-- RT-2111 (RT-2091 of the .NET agent): the line remark srCI_InformationBill prints as the folio's Note.
+IF COL_LENGTH('dbo.FolioTransaction', 'Comment') IS NULL ALTER TABLE dbo.FolioTransaction ADD Comment NVARCHAR(200) NULL;
+GO
 -- Rooms and the numbering counters, for op_sweep's rollback proof (tests/sql_live.rs): the columns the room and
 -- walk-in procedures (srCI_HousekeepingRooms, srCI_HousekeepingUpdateRoomStatus, srCI_AssignRoomToFolio,
 -- srCI_WalkInCreateReservation) touch, with seeded rows the sweep's writes hit.

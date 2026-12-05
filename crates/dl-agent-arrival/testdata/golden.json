@@ -7430,8 +7430,8 @@
     "journal_at": "\"2026-11-19T01:02:03.4567+00:00\""
   },
   "bundle": {
-    "bytes": 192565,
-    "bundle_hash": "90e9b5ee235321a1",
+    "bytes": 193546,
+    "bundle_hash": "a5d33ec1a8724cbe",
     "picture_hash": "26c979cd08417911",
     "batches": 237,
     "phases": {
@@ -7444,7 +7444,7 @@
       "pms:b02f45adfa9a4b1b",
       "pms:6e4649f762f2da04",
       "pms:87d973b3ef294fd4",
-      "pms:c1f6b2a97dd5d345",
+      "pms:a2aa28fc492c3518",
       "picture:1fcb8d964b7b2965",
       "picture:52e3a46fb3fc607d",
       "picture:0753ad033d9ec1fe",
@@ -7538,11 +7538,11 @@
       "pms:8cfc1a78c36cf3c2",
       "pms:0be774d5bd682258",
       "pms:25f53b2e8f81e55d",
-      "pms:1cdf96874a3afdb6",
+      "pms:6ed3deb1c63764da",
       "pms:fd73c10872f6f52e",
       "pms:8537e79eb4aa2a62",
       "pms:41d1e2f7f13612c3",
-      "pms:11358e533f78a7d2",
+      "pms:e774b66cfec9b476",
       "pms:3ec4c11bbfc4282b",
       "pms:e433761d4e657b8f",
       "pms:d0b5e47231a52f7f",
@@ -7679,7 +7679,7 @@
     ]
   },
   "catalog": {
-    "version": 6,
+    "version": 7,
     "operations": [
       {
         "name": "auth.login-user",
