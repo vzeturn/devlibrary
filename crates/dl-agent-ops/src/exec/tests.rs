@@ -74,6 +74,26 @@ fn binds_like_go() {
 }
 
 #[test]
+fn issue_items_takes_the_optional_depts_between_hotel_id_and_top() {
+    let m = Manifest::load().unwrap();
+    let op = m.lookup("bo.inv.issueItems").unwrap();
+    let names: Vec<&str> = op.calls[0].params.iter().map(|p| p.name.as_str()).collect();
+    let at = names.iter().position(|n| *n == "Depts").unwrap();
+    assert_eq!(names[at - 1], "HotelID");
+    assert_eq!(names[at + 1], "Top");
+    let args = |s: &str| json::parse(s.as_bytes()).unwrap();
+    let base = r#""fromRvc":1,"vPeriod":202612,"top":50"#;
+    let without = bind_args(op, &args(&format!("{{{base}}}"))).unwrap();
+    let with = bind_args(
+        op,
+        &args(&format!(r#"{{{base},"depts":"[\"A\",\"B\"]"}}"#)),
+    )
+    .unwrap();
+    assert_eq!(without[0].params.len(), names.len());
+    assert_eq!(with[0].params.len(), names.len());
+}
+
+#[test]
 fn args_must_match_the_plan() {
     let m = Manifest::load().unwrap();
     let op = m.lookup("fo.hotelDate.get").unwrap();
