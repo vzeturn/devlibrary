@@ -401,8 +401,13 @@ impl BatchUploader {
         let episode = self.parents.park(&item.stream, parent, now).clone();
         let waited = seconds(episode.waited_ticks(now));
         let resent = self.outbox.stream_resnapshot_finished_at(parent)?;
+        let parent_idle = parent != item.stream && self.parent_delivered_and_idle(parent)?;
+        self.parents
+            .note_parent_idle(&item.stream, parent_idle, now);
+        let episode = self.parents.find(&item.stream).cloned().unwrap_or(episode);
         if self.parents.parent_gone(&episode, resent, now)
             || self.parents.skip_orphans_early(&episode, now)
+            || self.parents.parent_cannot_arrive(&episode, now)
         {
             return self.skip_orphans(item, parent, waited, "was resent in full", ctx);
         }
@@ -464,6 +469,16 @@ impl BatchUploader {
             ],
         );
         Ok(Outcome::Parked)
+    }
+
+    /// The parent stream has handed capture's batches over before and none is queued now:
+    /// nothing of it is on its way to the cloud.
+    fn parent_delivered_and_idle(&self, parent: &str) -> Result<bool, UploadError> {
+        if self.outbox.last_seq(parent)? == 0 {
+            return Ok(false);
+        }
+        let queued = self.outbox.depth_by_stream(i32::MAX)?;
+        Ok(!queued.iter().any(|(s, n)| s == parent && *n > 0))
     }
 
     /// After the escalation: why the parent resend cannot finish (full outbox or overdue).

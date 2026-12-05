@@ -114,27 +114,27 @@ bo.inv.priceDefs,bo.inventory.list.priceDefs,rename: SMILE domain area <family>.
 bo.inv.pricePreview,bo.inventory.get.pricePreview,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.inv.priceSeed,bo.inventory.save.priceSeed,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.inv.priceSet,bo.inventory.save.priceSet,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
-bo.inv.rcvAllocApply,bo.receiving.apply.alloc,duplicate of bo.purRcv.* (PUR receiving set kept; different procs)
-bo.inv.rcvAllocCheck,bo.receiving.list.allocFacts,duplicate of bo.purRcv.* (PUR receiving set kept; different procs)
-bo.inv.rcvAllocLogs,bo.receiving.list.allocLogs,duplicate of bo.purRcv.* (PUR receiving set kept; different procs)
+bo.inv.rcvAllocApply,bo.inventory.apply.rcvAlloc,rename: own BO receiving SQL (not merged into bo.purRcv.*; RT-2083)
+bo.inv.rcvAllocCheck,bo.inventory.list.rcvAllocFacts,rename: own BO receiving SQL (not merged into bo.purRcv.*; RT-2083)
+bo.inv.rcvAllocLogs,bo.inventory.list.rcvAllocLogs,rename: own BO receiving SQL (not merged into bo.purRcv.*; RT-2083)
 bo.inv.rcvAllocNo,bo.receiving.get.allocNo,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
-bo.inv.rcvAllocOptions,bo.receiving.list.allocOptions,duplicate of bo.purRcv.* (PUR receiving set kept; different procs)
-bo.inv.rcvAssetRegApply,bo.receiving.apply.assetReg,duplicate of bo.purRcv.* (PUR receiving set kept; different procs)
-bo.inv.rcvAssetRegCheck,bo.receiving.list.assetRegFacts,duplicate of bo.purRcv.* (PUR receiving set kept; different procs)
-bo.inv.rcvAssetRegLines,bo.receiving.list.assetRegLines,duplicate of bo.purRcv.* (PUR receiving set kept; different procs)
-bo.inv.rcvAssetRegLogs,bo.receiving.list.assetRegLogs,duplicate of bo.purRcv.* (PUR receiving set kept; different procs)
-bo.inv.rcvAssetRegOptions,bo.receiving.list.assetRegOptions,duplicate of bo.purRcv.* (PUR receiving set kept; different procs)
-bo.inv.rcvEntries,bo.receiving.list.entry,duplicate of bo.purRcv.* (PUR receiving set kept; different procs)
-bo.inv.rcvEntry,bo.receiving.get.entryDetail,duplicate of bo.purRcv.* (PUR receiving set kept; different procs)
-bo.inv.rcvEntryDelete,bo.receiving.delete.entry,duplicate of bo.purRcv.* (PUR receiving set kept; different procs)
-bo.inv.rcvEntryHeader,bo.receiving.save.entryHeader,duplicate of bo.purRcv.* (PUR receiving set kept; different procs)
-bo.inv.rcvEntryItems,bo.receiving.list.entryItems,duplicate of bo.purRcv.* (PUR receiving set kept; different procs)
-bo.inv.rcvEntrySave,bo.receiving.save.entry,duplicate of bo.purRcv.* (PUR receiving set kept; different procs)
-bo.inv.rcvPostCheck,bo.receiving.list.postFacts,duplicate of bo.purRcv.* (PUR receiving set kept; different procs)
-bo.inv.rcvPostList,bo.receiving.list.postReceipts,duplicate of bo.purRcv.* (PUR receiving set kept; different procs)
-bo.inv.rcvPostLoadBack,bo.receiving.unpost.receipt,duplicate of bo.purRcv.* (PUR receiving set kept; different procs)
-bo.inv.rcvPostLogs,bo.receiving.list.postLogs,duplicate of bo.purRcv.* (PUR receiving set kept; different procs)
-bo.inv.rcvPostRun,bo.receiving.post,duplicate of bo.purRcv.* (PUR receiving set kept; different procs)
+bo.inv.rcvAllocOptions,bo.inventory.list.rcvAllocOptions,rename: own BO receiving SQL (not merged into bo.purRcv.*; RT-2083)
+bo.inv.rcvAssetRegApply,bo.inventory.apply.rcvAssetReg,rename: own BO receiving SQL (not merged into bo.purRcv.*; RT-2083)
+bo.inv.rcvAssetRegCheck,bo.inventory.list.rcvAssetRegFacts,rename: own BO receiving SQL (not merged into bo.purRcv.*; RT-2083)
+bo.inv.rcvAssetRegLines,bo.inventory.list.rcvAssetRegLines,rename: own BO receiving SQL (not merged into bo.purRcv.*; RT-2083)
+bo.inv.rcvAssetRegLogs,bo.inventory.list.rcvAssetRegLogs,rename: own BO receiving SQL (not merged into bo.purRcv.*; RT-2083)
+bo.inv.rcvAssetRegOptions,bo.inventory.list.rcvAssetRegOptions,rename: own BO receiving SQL (not merged into bo.purRcv.*; RT-2083)
+bo.inv.rcvEntries,bo.inventory.list.rcvEntries,rename: own BO receiving SQL (not merged into bo.purRcv.*; RT-2083)
+bo.inv.rcvEntry,bo.inventory.get.rcvEntry,rename: own BO receiving SQL (not merged into bo.purRcv.*; RT-2083)
+bo.inv.rcvEntryDelete,bo.inventory.delete.rcvEntry,rename: own BO receiving SQL (not merged into bo.purRcv.*; RT-2083)
+bo.inv.rcvEntryHeader,bo.inventory.save.rcvEntryHeader,rename: own BO receiving SQL (not merged into bo.purRcv.*; RT-2083)
+bo.inv.rcvEntryItems,bo.inventory.list.rcvEntryItems,rename: own BO receiving SQL (not merged into bo.purRcv.*; RT-2083)
+bo.inv.rcvEntrySave,bo.inventory.save.rcvEntry,rename: own BO receiving SQL (not merged into bo.purRcv.*; RT-2083)
+bo.inv.rcvPostCheck,bo.inventory.list.rcvPostFacts,rename: own BO receiving SQL (not merged into bo.purRcv.*; RT-2083)
+bo.inv.rcvPostList,bo.inventory.list.rcvPostReceipts,rename: own BO receiving SQL (not merged into bo.purRcv.*; RT-2083)
+bo.inv.rcvPostLoadBack,bo.inventory.unpost.rcvReceipt,rename: own BO receiving SQL (not merged into bo.purRcv.*; RT-2083)
+bo.inv.rcvPostLogs,bo.inventory.list.rcvPostLogs,rename: own BO receiving SQL (not merged into bo.purRcv.*; RT-2083)
+bo.inv.rcvPostRun,bo.inventory.post.rcvReceipt,rename: own BO receiving SQL (not merged into bo.purRcv.*; RT-2083)
 bo.inv.stockCard,bo.inventory.get.stockCard,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.inv.stockInterface,bo.inventory.get.stockInterface,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.inv.transfer,bo.inventory.get.transfer,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
@@ -383,7 +383,7 @@ fo.deposit.folios,fo.folio.get.detail,merge: select is a subset of the keeper (a
 fo.deposit.transactions,fo.deposit.list.transactions,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.discrepancy.blockFolios,fo.room.list.blockFolios,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.discrepancy.occupiedFolios,fo.folio.list.houseFolios,merge: select is a subset of the keeper (alias to keeper)
-fo.discrepancy.rooms,fo.housekeeping.list.rooms,merge: select is a subset of the keeper (alias to keeper)
+fo.discrepancy.rooms,fo.housekeeping.list.discrepancyRooms,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]; not merged: the keeper decodes a NULL HSKPOccupied as false (RT-1711)
 fo.folio.detail,fo.folio.get.detail,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.folio.windowLines,fo.folio.list.windowLines,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.folioLogDef.list,,in-process op (no site call): dropped from hello
@@ -428,6 +428,8 @@ fo.lookup.clerkPermissions,fo.clerk.list.permissions,rename: SMILE domain area <
 fo.lookup.clerkPermissionsByClerk,fo.clerk.get.permissionsByClerk,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.clients,fo.profile.list.clients,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.cnfList,fo.reservation.list.cnf,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+fo.lookup.coCheckList,fo.housekeeping.list.coCheckList,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+fo.lookup.coJobConfig,fo.housekeeping.list.coJobs,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.crReports,fo.report.list.crReports,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.crRptGroups,fo.report.list.crRptGroups,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.currencies,fo.transaction.list.currency,merge: select is a subset of the keeper (alias to keeper)
@@ -446,6 +448,8 @@ fo.lookup.houseFolios,fo.folio.list.houseFolios,rename: SMILE domain area <famil
 fo.lookup.houseRooms,fo.room.list,merge: select is a subset of the keeper (alias to keeper)
 fo.lookup.jobDefs,fo.housekeeping.list.jobDefs,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.lostFound,fo.housekeeping.get.lostFound,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+fo.lookup.maintainJob,fo.housekeeping.get.maintainJob,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+fo.lookup.maintainJobs,fo.housekeeping.list.maintainJobs,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.nightAuditStatus,fo.hotel.get.nightAuditStatus,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.nightPackJobs,fo.report.list.nightPackJobs,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.ownerExpCodes,fo.owner.list.expCodes,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
@@ -462,14 +466,18 @@ fo.lookup.residenceFolios,fo.folio.list.residenceFolios,rename: SMILE domain are
 fo.lookup.residenceGuests,fo.folio.list.residenceGuests,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.roomBudget,fo.report.get.roomBudget,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.roomList,fo.room.list,merge: select is a subset of the keeper (alias to keeper)
+fo.lookup.roomMaintainants,fo.housekeeping.list.maintainAssignments,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+fo.lookup.roomMaintainantsOfJob,fo.housekeeping.list.jobAssignments,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.roomOos,fo.housekeeping.list.oos,merge: select is a subset of the keeper (alias to keeper)
 fo.lookup.roomOwners,fo.owner.list.roomOwners,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+fo.lookup.roomPlaces,fo.room.list.places,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.roomSurcharges,fo.rate.list.roomSurcharges,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.salesAccounts,fo.sales.list.accounts,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.serviceBookings,fo.service.list.bookings,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.serviceDefs,fo.service.list.defs,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.serviceUnits,fo.service.list.units,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.taClasses,fo.sales.list.taClasses,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+fo.lookup.voucherFolios,fo.reservation.search.voucherFolios,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.wakeupDatabase,fo.hotel.list.globalParamRows,merge: select is a subset of the keeper (alias to keeper)
 fo.lookup.wakeups,fo.wakeup.list,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.wakeupsByDay,fo.wakeup.get.wakeupsByDay,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]

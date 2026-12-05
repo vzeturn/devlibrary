@@ -306,7 +306,7 @@ token) for the Access application whose audience is `RT_ACCESS_AUD` (team `ACCES
 | `POST /rt/v1/bundles {customer, site, modules[], ttl_seconds?}` | one one-time enrol code for tenant `rt-<customer>` (created when missing), site `site`, first config enabling `modules` (demo-bench module names); TTL 24 h default, 7 days max. 201 `{bundle_id, install_command, deploy_url, expires_at, …}`: the code is in this answer only, never again. A new mint for the same tenant + site revokes the earlier unused code |
 | `GET /rt/v1/bundles/:id` | `{used, expires_at, revoked, agent_id, version, last_seen, modules: [{module, health}]}` of the agent that used the code (`health` = heartbeat state, `not_reported`, or `not_enrolled` before use) |
 | `POST /rt/v1/agents/:id/attach {module, external_id?, secret?, options?}` | remote attach (ADR 0003); product codes only in `secret`, which rides in the command secret |
-| `POST /rt/v1/agents/:id/commands {kind, module?, args}` | queues `iis.survey`, `migrate.run`, `migrate.status` or `update_now`; any other kind is 400 `command_not_allowed` |
+| `POST /rt/v1/agents/:id/commands {kind, module?, args, secret?}` | queues `iis.survey`, `migrate.run`, `migrate.status` or `update_now`; any other kind is 400 `command_not_allowed`. `secret` (`{DL_AGENT_*: value}`, only for `migrate.run`, else 400 `secret_not_allowed`) rides in the command secret and reaches the agent once as `args.env` (ADR 0014, fixture `docs/contracts/migrate-run.json`) |
 | `GET /rt/v1/agents/:id/survey/iis` | the newest successful `iis.survey` result, secret-named fields, connection strings and `Password=` values redacted; `{survey: null}` when none |
 
 Every authenticated call (reads and refusals too) writes an `admin_audit` row with actor

@@ -1,0 +1,56 @@
+{
+  "contract": "migrate-run/1",
+  "adr": "devlibrary docs/decisions/0014-migrate-command-contract.md",
+  "note": "One fixture for the three repos: request-tracking test/onboarding/fixtures/migrate-run-contract.json is a byte-for-byte copy. Fake values only.",
+  "rt_to_hub": {
+    "path": "/rt/v1/agents/:id/commands",
+    "body": {
+      "kind": "migrate.run",
+      "args": {
+        "module": "arrival",
+        "site_ref": "MM-Arrival",
+        "dry_run": true,
+        "cloud_url": "https://hotel1.azolo.vn"
+      },
+      "secret": {
+        "DL_AGENT_MIGRATION_TOKEN": "fixture.migration.token.0123456789"
+      }
+    }
+  },
+  "hub_to_agent": {
+    "kind": "migrate.run",
+    "args": {
+      "module": "arrival",
+      "site_ref": "MM-Arrival",
+      "dry_run": true,
+      "cloud_url": "https://hotel1.azolo.vn",
+      "env": {
+        "DL_AGENT_MIGRATION_TOKEN": "fixture.migration.token.0123456789"
+      }
+    }
+  },
+  "agent_to_tool": {
+    "site_path": "D:\\iis\\MM-Arrival",
+    "args": [
+      "-NonInteractive",
+      "-CloudUrl",
+      "https://hotel1.azolo.vn",
+      "-SitePath",
+      "D:\\iis\\MM-Arrival",
+      "-DryRun"
+    ],
+    "env": {
+      "MM_MIGRATION_TOKEN": "fixture.migration.token.0123456789"
+    }
+  },
+  "tool_stdout": "==> Looking for the old IIS site\nMM_MIGRATION_RESULT={\"schema\":1,\"status\":\"dry_run\",\"exitCode\":0,\"dryRun\":true,\"counts\":{\"settings\":8,\"email\":true,\"checkout\":false,\"clerkProfiles\":3},\"leftOut\":[],\"error\":null}",
+  "agent_result": {
+    "state": "dry_run_ok",
+    "counts": {
+      "settings": 8,
+      "email": 1,
+      "checkout": 0,
+      "clerkProfiles": 3
+    }
+  }
+}

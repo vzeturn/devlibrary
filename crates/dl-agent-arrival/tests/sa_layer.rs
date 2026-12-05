@@ -1,5 +1,6 @@
 //! RT-1432: the bundle carries the shared SA_ layer ahead of the procedures. RT-2018: the Check-In bill procedure
 //! is the .NET agent's again (per-line keys for srCI_InformationBillItems), so it no longer reads that layer.
+//! RT-2111: catalog v7 adds the bill line Note and the folio's CompanyName and GuestAddress.
 
 use dl_agent_arrival::agent::installer;
 
@@ -110,4 +111,44 @@ fn folio_bill_function_is_sargable_and_reads_pos_only_when_needed() {
         1,
         "Trn is read once"
     );
+}
+
+fn proc_batch(name: &str) -> String {
+    let head = format!("CREATE PROCEDURE dbo.{name}\n");
+    installer::bundle()
+        .batches
+        .iter()
+        .find(|x| x.sql.contains(&head))
+        .unwrap_or_else(|| panic!("{name} batch"))
+        .sql
+        .clone()
+}
+
+/// RT-2111: catalog v7 of the .NET agent (azolo-checkinonline 9d328947, RT-2091). Each bill line carries its remark
+/// (FolioTransaction.Comment, TCVN-3 decoded, empty as NULL) as `Note`, the last column of the final select.
+#[test]
+fn bill_procedure_returns_the_line_note() {
+    let sql = bill_batch();
+    assert!(sql.contains("FT.TaxAmount, FT.STaxAmount, FT.Comment,\n"));
+    let select = &sql[sql.rfind("    SELECT\n").expect("final select")..];
+    assert!(select.contains(
+        "TC.TransactionGroup AS TransactionGroup, -- RT-1496: 2 payment, 3 transfer: printed as paid, not as a discount\n"
+    ));
+    assert!(select.contains(
+        "        NULLIF(LTRIM(RTRIM(dbo.fTCVNToUnicode(ISNULL(FT.Comment, N'')))), N'') AS Note\n    FROM #bl FT\n"
+    ));
+}
+
+/// RT-2111: srCI_FolioInformation returns the booking's company (Folio.CompanyName) and the first non-cancelled
+/// guest's address (AdditionalName.Address1), both TCVN-3 decoded and empty as NULL, as the .NET procedure does.
+#[test]
+fn folio_information_returns_company_and_guest_address() {
+    let sql = proc_batch("srCI_FolioInformation");
+    assert!(sql.contains("CAST(ISNULL(F.ConfirmPrintFlag, 0) AS BIT) AS ConfirmPrintFlag,\n"));
+    assert!(sql.contains(
+        "        NULLIF(LTRIM(RTRIM(dbo.fTCVNToUnicode(ISNULL(F.CompanyName, N'')))), N'') AS CompanyName,\n        GA.GuestAddress\n    FROM dbo.Folio F WITH (NOLOCK)\n"
+    ));
+    assert!(sql.contains(
+        "    OUTER APPLY (\n        SELECT TOP 1 NULLIF(LTRIM(RTRIM(dbo.fTCVNToUnicode(ISNULL(A.Address1, N'')))), N'') AS GuestAddress\n        FROM dbo.AdditionalName A WITH (NOLOCK)\n        WHERE A.FolioNum = F.FolioNum AND ISNULL(A.ACancelNum, 0) = 0\n        ORDER BY A.IdAddition\n    ) GA\n    WHERE F.FolioNum = @FolioNum;"
+    ));
 }

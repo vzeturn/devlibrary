@@ -124,6 +124,10 @@ Old names stay as aliases until 2027-02-28 (the manifest names; the phase 1 name
 
 Measured counts: 553 active ops, 40 retired (16 merged, 20 duplicate receiving ops, 4 in-process), 531 aliases until 2027-02-28. RT-2055 phase 4 (agent release): +50 alias rows for renamed ops that had none, +18 `fo.lookup.*` reads azolo-pms calls (now `fo.room|owner|rate|sales|profile.list.*`) and +2 in-process `fo.coCheckList.*` ops: 571 active ops, 42 retired (6 in-process), 599 aliases.
 Profiles (ops + aliases pointing at them): smile-pms 305+305, azolo-pur 219+204, azolo-bo 223+227; limit 2000, 75 percent = 1500. After phase 4: smile-pms 323 + 331, azolo-pur 219 + 240, azolo-bo 223 + 242, no profile 571 + 599.
+
+RT-1711 (2026-12-05): `fo.discrepancy.rooms` is un-merged (15 merges): it is the op `fo.housekeeping.list.discrepancyRooms` again (alias from its old name), because its keeper `fo.housekeeping.list.rooms` is decoded by the cloud with a NULL `HSKPOccupied` read as false, while `GetDiscrepancyNumber` counts a room whose flag is NULL on neither side. A merge is only safe when the keeper keeps every value the old read returned, NULLs included.
+
+RT-2083 (2026-12-05): the 20 `bo.inv.rcv*` ops are un-merged. They call `SMILE_Bo_InvRcv*` procedures, `bo.purRcv.*` call `SMILE_Pur_Rcv*`; as aliases of `bo.receiving.*` every azolo-bo receiving call ran the PUR procedure. They are `bo.inventory.<verb>.rcv*` in the `azolo-bo` profile (old names alias to them), `bo.receiving.*` of the 20 pairs is `azolo-pur` only. Now 620 ops, 0 duplicates, registry hash moved. Rule (drift test `no_two_ops_collide_on_one_name`): two manifest ops share a name only when their SQL is identical or the merge is on the reviewed list; aliases are agent-wide, so this holds across profiles.
 `bo.purSec.options` was missing from the inventory CSV (592 rows for 593 manifest ops); it is a PUR read, profile azolo-pur.
 The full old (manifest) -> new map is `crates/dl-agent-pms/assets/ops-rename-map.csv`.
 

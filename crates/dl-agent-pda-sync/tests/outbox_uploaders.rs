@@ -742,6 +742,71 @@ fn a_stream_whose_orphans_were_skipped_skips_them_again_after_a_short_wait() {
     assert_eq!(fx.outbox.quarantined_count().unwrap(), 0);
 }
 
+// ---- RT awaken 05/12: a parent that cannot arrive any more is not waited for 45 minutes ----
+
+#[test]
+fn a_stream_whose_parent_is_its_own_stream_skips_orphans_after_one_short_wait() {
+    let mut fx = Fx::new();
+    fx.cloud.with(|c| {
+        c.parent_pending.insert(CHILD.into(), CHILD.into());
+        c.honor_skip_orphans = true;
+    });
+    fx.enqueue_stream(CHILD);
+    fx.cycle();
+    assert!(
+        orphan_skip_seqs(&fx).is_empty(),
+        "not before the short wait"
+    );
+
+    fx.wait_parked(STEP);
+
+    assert_eq!(orphan_skip_seqs(&fx), [1]);
+    assert_eq!(fx.outbox.depth().unwrap(), 0);
+    assert_eq!(fx.outbox.quarantined_count().unwrap(), 0);
+    assert!(
+        fx.outbox.pending_stream_resnapshot().unwrap().is_empty(),
+        "no resend of a stream that is itself parked"
+    );
+    assert!(fx.errors().is_empty());
+}
+
+#[test]
+fn a_stream_whose_parent_stream_is_delivered_and_idle_skips_orphans_after_five_minutes() {
+    let mut fx = Fx::new();
+    fx.cloud.with(|c| {
+        c.parent_pending.insert(CHILD.into(), PARENT.into());
+        c.honor_skip_orphans = true;
+    });
+    fx.enqueue_stream(PARENT);
+    fx.cycle(); // the parent stream reached the cloud and nothing of it is queued any more
+    assert_eq!(fx.outbox.depth().unwrap(), 0);
+    fx.enqueue_stream(CHILD);
+    fx.cycle();
+    fx.wait_parked(Duration::from_secs(4 * 60));
+    assert!(orphan_skip_seqs(&fx).is_empty(), "inside the grace");
+
+    fx.wait_parked(STEP * 2);
+
+    assert_eq!(orphan_skip_seqs(&fx), [1]);
+    assert_eq!(fx.outbox.depth().unwrap(), 0);
+    assert_eq!(fx.outbox.quarantined_count().unwrap(), 0);
+    assert!(fx.errors().is_empty());
+}
+
+#[test]
+fn a_stream_whose_parent_stream_never_sent_anything_still_waits_for_the_escalation() {
+    let mut fx = Fx::new();
+    fx.cloud.with(|c| {
+        c.parent_pending.insert(CHILD.into(), PARENT.into());
+        c.honor_skip_orphans = true;
+    });
+    fx.enqueue_stream(CHILD);
+    fx.cycle();
+    fx.wait_parked(Duration::from_secs(14 * 60));
+    assert!(orphan_skip_seqs(&fx).is_empty());
+    assert_eq!(fx.outbox.depth().unwrap(), 1);
+}
+
 #[test]
 fn a_424_without_the_parent_pending_code_is_still_quarantined() {
     assert!(

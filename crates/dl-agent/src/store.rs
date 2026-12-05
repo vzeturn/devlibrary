@@ -28,8 +28,19 @@ pub fn write_json(path: &Path, value: &Value) -> Result<(), Error> {
     write_bytes(path, dl_json::to_string_pretty(value).as_bytes())
 }
 
+/// Writes a JSON document atomically without forcing it to disk: for liveness files that are
+/// rewritten every minute (a lost one only reads as "no beat yet"). The bytes are the same as
+/// [`write_json`]; only the `fsync` is skipped (21 ms on macOS, RT-2078).
+pub fn write_json_volatile(path: &Path, value: &Value) -> Result<(), Error> {
+    write_atomic(path, dl_json::to_string_pretty(value).as_bytes(), false)
+}
+
 /// Writes bytes atomically.
 pub fn write_bytes(path: &Path, bytes: &[u8]) -> Result<(), Error> {
+    write_atomic(path, bytes, true)
+}
+
+fn write_atomic(path: &Path, bytes: &[u8], durable: bool) -> Result<(), Error> {
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         io("create data dir", fs::create_dir_all(dir))?;
     }
@@ -37,7 +48,9 @@ pub fn write_bytes(path: &Path, bytes: &[u8]) -> Result<(), Error> {
     {
         let mut f = io("create temp file", fs::File::create(&tmp))?;
         io("write temp file", f.write_all(bytes))?;
-        io("flush temp file", f.sync_all())?;
+        if durable {
+            io("flush temp file", f.sync_all())?;
+        }
     }
     if let Err(e) = fs::rename(&tmp, path) {
         let _ = fs::remove_file(&tmp); // best effort; the rename error is what matters

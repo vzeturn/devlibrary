@@ -1,5 +1,5 @@
 -- MM-Arrival PMS procedure bundle (generated from DatabaseMigrator; do not edit by hand).
--- catalog-version: 6
+-- catalog-version: 7
 -- @@mmarrival:batch picture
 IF DB_ID('SMILE_PICTURE') IS NULL
             CREATE DATABASE SMILE_PICTURE
@@ -1494,7 +1494,7 @@ BEGIN
     SELECT TOP 500
         FT.FolioNum, FT.FolioBalanceCode, FT.TransactionAmount, FT.Qty, FT.UnitPrice, FT.TransactionDate, FT.Description,
         FT.RefNumber, FT.TransactionID, FT.TransactionCode, FT.TransactionSubCode, FT.SubAmount, FT.ServiceCharge,
-        FT.TaxAmount, FT.STaxAmount,
+        FT.TaxAmount, FT.STaxAmount, FT.Comment,
         LTRIM(RTRIM(CAST(FT.TransactionCode AS varchar(20)))) AS CodeKey,
         CASE WHEN LTRIM(RTRIM(CAST(FT.TransactionSubCode AS varchar(20)))) = '' THEN '0' ELSE ISNULL(NULLIF(REPLACE(LTRIM(REPLACE(LTRIM(RTRIM(CAST(FT.TransactionSubCode AS varchar(20)))), '0', ' ')), ' ', '0'), ''), '0') END AS SubKey
     INTO #bl
@@ -1533,7 +1533,10 @@ BEGIN
         FT.SubAmount AS SubAmount,
         FT.ServiceCharge AS ServiceCharge,
         ISNULL(FT.TaxAmount, 0) + ISNULL(FT.STaxAmount, 0) AS Tax,
-        TC.TransactionGroup AS TransactionGroup -- RT-1496: 2 payment, 3 transfer: printed as paid, not as a discount
+        TC.TransactionGroup AS TransactionGroup, -- RT-1496: 2 payment, 3 transfer: printed as paid, not as a discount
+        -- RT-2091: the line's remark (FolioTransaction.Comment, TCVN-3 like Description), printed in the folio's Note
+        -- column. Not part of the bill hash; an older agent's procedure has no Note and the column stays empty.
+        NULLIF(LTRIM(RTRIM(dbo.fTCVNToUnicode(ISNULL(FT.Comment, N'')))), N'') AS Note
     FROM #bl FT
     LEFT JOIN #bk TC ON TC.CodeKey = FT.CodeKey AND TC.SubKey = FT.SubKey
     ORDER BY FT.TransactionDate;
@@ -1664,10 +1667,20 @@ BEGIN
         F.GroupCode, F.TelNumM, F.MailM,
         F.MemberID, F.ProfileNumber,
         -- Folio.ConfirmPrintFlag = true: the stay price must not be printed on the registration card.
-        CAST(ISNULL(F.ConfirmPrintFlag, 0) AS BIT) AS ConfirmPrintFlag
+        CAST(ISNULL(F.ConfirmPrintFlag, 0) AS BIT) AS ConfirmPrintFlag,
+        -- RT-2091: the booking's company (Folio.CompanyName) and the first guest's address (AdditionalName.Address1),
+        -- both TCVN-3 decoded, for the Muine Bay folio and card. An older agent's procedure has neither: they print empty.
+        NULLIF(LTRIM(RTRIM(dbo.fTCVNToUnicode(ISNULL(F.CompanyName, N'')))), N'') AS CompanyName,
+        GA.GuestAddress
     FROM dbo.Folio F WITH (NOLOCK)
     LEFT JOIN dbo.RoomType RT WITH (NOLOCK) ON RT.RoomTypeCode = F.RoomTypeCode
     LEFT JOIN dbo.RoomType RTB WITH (NOLOCK) ON RTB.RoomTypeCode = F.RoomTypeBooked
+    OUTER APPLY (
+        SELECT TOP 1 NULLIF(LTRIM(RTRIM(dbo.fTCVNToUnicode(ISNULL(A.Address1, N'')))), N'') AS GuestAddress
+        FROM dbo.AdditionalName A WITH (NOLOCK)
+        WHERE A.FolioNum = F.FolioNum AND ISNULL(A.ACancelNum, 0) = 0
+        ORDER BY A.IdAddition
+    ) GA
     WHERE F.FolioNum = @FolioNum;
 END
 -- @@mmarrival:batch pms

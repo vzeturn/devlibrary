@@ -233,6 +233,7 @@ impl SysModule {
                     worker.data_dir(),
                     &cmd,
                     &crate::migrate_cmd::PowerShell,
+                    &crate::migrate_cmd::iis_site_path,
                 );
                 worker.complete(&cmd.id, ok, &out);
             });

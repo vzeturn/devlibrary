@@ -4162,11 +4162,19 @@
    "class": "A",
    "rows": 12319,
    "used_by_pda": true,
-   "pg_target": null,
-   "note": "master/config; no PG home yet",
+   "pg_target": "sync.raw_rows",
+   "pg_raw": true,
+   "pg_raw_reason": "no typed recipe table in the cloud; the recipe usage and item list reports read the vendor row from sync.raw_rows (RT-2008)",
+   "optional_on_site": true,
+   "optional_reason": "RecipeDtl read-only mirror for the PDAOrder recipe reports; the SMILE build may lack it or carry another shape. A schema fault skips only this table and the module stays healthy.",
+   "note": "recipe lines, read-only mirror",
    "source_keys": [
     "rID"
    ],
+   "pg_keys": [
+    "rID"
+   ],
+   "unmapped_vendor_columns": [],
    "capture": "scan-diff",
    "watermark_candidates": [
     "rID",

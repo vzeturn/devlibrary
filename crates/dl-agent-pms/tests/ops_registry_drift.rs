@@ -223,6 +223,59 @@ fn every_manifest_name_is_the_name_or_an_alias() {
     );
 }
 
+/// Old names reviewed to share their keeper's op although their SQL text differs (a subset select or the same rows,
+/// ADR 0013). Adding one is a review decision: the keeper's SQL must answer the old caller.
+const REVIEWED_MERGES: [&str; 15] = [
+    "bo.pur.departments",
+    "bo.pur.rvc",
+    "fo.deposit.folios",
+    "fo.discrepancy.occupiedFolios",
+    "fo.inhouse.folioRows",
+    "fo.lookup.balanceCodes",
+    "fo.lookup.currencies",
+    "fo.lookup.houseRooms",
+    "fo.lookup.roomList",
+    "fo.lookup.roomOos",
+    "fo.lookup.wakeupDatabase",
+    "fo.masterdata.balancecode",
+    "fo.masterdata.packagecode",
+    "fo.roomplan.rooms",
+    "fo.settings.globalParam",
+];
+
+/// RT-2083: two manifest ops never resolve to one name (aliases are agent-wide, whatever the profile) unless they
+/// run the same SQL or the merge was reviewed. `bo.inv.rcv*` and `bo.purRcv.*` once shared `bo.receiving.*`.
+#[test]
+fn no_two_ops_collide_on_one_name() {
+    let reg = registry();
+    let ops: BTreeMap<&str, &Value> = arr(&reg, "ops").iter().map(|o| (s(o, "name"), o)).collect();
+    let mut collisions = Vec::new();
+    for r in arr(&reg, "retired") {
+        let Some(into) = r["into"].as_str() else {
+            continue;
+        };
+        let from = s(r, "manifest_name");
+        if r["calls"] != ops[into]["calls"] && !REVIEWED_MERGES.contains(&from) {
+            collisions.push(format!(
+                "{from} -> {into} ({})",
+                s(ops[into], "manifest_name")
+            ));
+        }
+    }
+    // Every other alias is the rename of its target's own op, so it cannot collide.
+    for a in arr(&reg, "aliases") {
+        let (from, to) = (s(a, "from"), s(a, "to"));
+        let renamed = s(ops[to], "manifest_name") == from;
+        let merged = arr(&reg, "retired")
+            .iter()
+            .any(|r| s(r, "manifest_name") == from && r["into"].as_str() == Some(to));
+        if !renamed && !merged {
+            collisions.push(format!("{from} -> {to} has no op of its own behind it"));
+        }
+    }
+    assert!(collisions.is_empty(), "alias collisions: {collisions:#?}");
+}
+
 #[test]
 fn names_follow_family_area_verb_sub_with_closed_lists() {
     let reg = registry();
@@ -359,11 +412,15 @@ fn registry_counts_are_the_adr_numbers() {
     let reg = registry();
     let retired = arr(&reg, "retired");
     let count = |st: &str| retired.iter().filter(|r| s(r, "status") == st).count();
-    assert_eq!(count("merged"), 16, "ADR 0013: 16 merges");
+    assert_eq!(
+        count("merged"),
+        15,
+        "ADR 0013: 16 merges, less fo.discrepancy.rooms (un-merged, RT-1711)"
+    );
     assert_eq!(
         count("duplicate"),
-        20,
-        "ADR 0013: 20 bo.inv.rcv* duplicates of bo.purRcv.*"
+        0,
+        "ADR 0013: the 20 bo.inv.rcv* ops call other procs than bo.purRcv.*, so they are their own ops (RT-2083)"
     );
     assert_eq!(
         count("in_process"),
@@ -372,8 +429,36 @@ fn registry_counts_are_the_adr_numbers() {
     );
     assert_eq!(
         arr(&reg, "ops").len(),
-        587,
-        "593 manifest ops + bo.purSec.options - 40 retired + 18 fo.lookup.* reads azolo-pms calls (RT-2055 phase 4)"
+        620,
+        "20 bo.inv.rcv* un-merged (RT-2083) on top of: 593 manifest ops + bo.purSec.options - 40 retired + 18 fo.lookup.* reads azolo-pms calls (RT-2055 phase 4) + 16 bo.gl (RT-1991) + 4 bo.security rights / report grants (RT-1856) + 8 RT-1711 fo.lookup selects + fo.discrepancy.rooms un-merged (RT-1711)"
+    );
+}
+
+/// RT-1711 S2: fo.discrepancy.rooms is its own op again, not an alias of fo.housekeeping.list.rooms. The keeper
+/// reads ten Room columns and the cloud's housekeeping decoder turns a NULL HSKPOccupied into false, while the
+/// vendor GetDiscrepancyNumber counts a room with a NULL flag on neither side; the discrepancy read needs the NULL.
+#[test]
+fn discrepancy_rooms_is_not_merged_into_the_housekeeping_rooms() {
+    let reg = registry();
+    let op = arr(&reg, "ops")
+        .iter()
+        .find(|o| s(o, "manifest_name") == "fo.discrepancy.rooms")
+        .expect("fo.discrepancy.rooms is an active op");
+    assert_eq!(s(op, "name"), "fo.housekeeping.list.discrepancyRooms");
+    let columns: Vec<&str> = arr(&op["calls"][0]["select"], "columns")
+        .iter()
+        .map(|c| c.as_str().unwrap())
+        .collect();
+    assert_eq!(columns, ["RoomCode", "HSKPOccupied"]);
+    assert!(
+        arr(&reg, "retired")
+            .iter()
+            .all(|r| s(r, "manifest_name") != "fo.discrepancy.rooms")
+    );
+    assert!(
+        arr(&reg["profiles"]["smile-pms"], "ops")
+            .iter()
+            .any(|n| n.as_str() == Some("fo.housekeeping.list.discrepancyRooms"))
     );
 }
 
