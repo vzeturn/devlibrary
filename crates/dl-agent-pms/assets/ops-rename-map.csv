@@ -383,7 +383,7 @@ fo.deposit.folios,fo.folio.get.detail,merge: select is a subset of the keeper (a
 fo.deposit.transactions,fo.deposit.list.transactions,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.discrepancy.blockFolios,fo.room.list.blockFolios,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.discrepancy.occupiedFolios,fo.folio.list.houseFolios,merge: select is a subset of the keeper (alias to keeper)
-fo.discrepancy.rooms,fo.housekeeping.list.rooms,merge: select is a subset of the keeper (alias to keeper)
+fo.discrepancy.rooms,fo.housekeeping.list.discrepancyRooms,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]; not merged: the keeper decodes a NULL HSKPOccupied as false (RT-1711)
 fo.folio.detail,fo.folio.get.detail,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.folio.windowLines,fo.folio.list.windowLines,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.folioLogDef.list,,in-process op (no site call): dropped from hello

@@ -3708,6 +3708,7 @@
         "fo.housekeeping.get.duty",
         "fo.housekeeping.list.oos",
         "fo.housekeeping.list.rooms",
+        "fo.housekeeping.list.discrepancyRooms",
         "fo.housekeeping.get.staff",
         "fo.stay.get.foliosArriving",
         "fo.stay.get.foliosInHouse",
@@ -6464,7 +6465,7 @@
     },
     {
       "from": "fo.discrepancy.rooms",
-      "to": "fo.housekeeping.list.rooms",
+      "to": "fo.housekeeping.list.discrepancyRooms",
       "until": "2027-02-28"
     },
     {
@@ -30420,6 +30421,46 @@
       ]
     },
     {
+      "name": "fo.housekeeping.list.discrepancyRooms",
+      "manifest_name": "fo.discrepancy.rooms",
+      "manifest_index": 384,
+      "family": "fo",
+      "area": "housekeeping",
+      "verb": "list",
+      "sub": "discrepancyRooms",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Room",
+            "columns": [
+              "RoomCode",
+              "HSKPOccupied"
+            ],
+            "where": [
+              {
+                "column": "RoomTypeCode",
+                "op": "<>",
+                "param": {
+                  "name": "pseudo",
+                  "type": "varchar",
+                  "size": 10,
+                  "value": "**"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.folio.get.detail",
       "manifest_name": "fo.folio.detail",
       "manifest_index": 385,
@@ -44786,43 +44827,6 @@
                   "name": "departFrom",
                   "type": "date",
                   "arg": "departFrom"
-                }
-              }
-            ],
-            "order_by": [],
-            "max_rows": 10000
-          }
-        }
-      ]
-    },
-    {
-      "manifest_name": "fo.discrepancy.rooms",
-      "manifest_index": 384,
-      "status": "merged",
-      "into": "fo.housekeeping.list.rooms",
-      "contract_ver": 1,
-      "kind": "read",
-      "target": "FO",
-      "target_db": "SMILE_FO",
-      "timeout_ms": 20000,
-      "idempotent": true,
-      "calls": [
-        {
-          "select": {
-            "table": "Room",
-            "columns": [
-              "RoomCode",
-              "HSKPOccupied"
-            ],
-            "where": [
-              {
-                "column": "RoomTypeCode",
-                "op": "<>",
-                "param": {
-                  "name": "pseudo",
-                  "type": "varchar",
-                  "size": 10,
-                  "value": "**"
                 }
               }
             ],

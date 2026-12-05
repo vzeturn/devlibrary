@@ -359,7 +359,11 @@ fn registry_counts_are_the_adr_numbers() {
     let reg = registry();
     let retired = arr(&reg, "retired");
     let count = |st: &str| retired.iter().filter(|r| s(r, "status") == st).count();
-    assert_eq!(count("merged"), 16, "ADR 0013: 16 merges");
+    assert_eq!(
+        count("merged"),
+        15,
+        "ADR 0013: 16 merges, less fo.discrepancy.rooms (un-merged, RT-1711)"
+    );
     assert_eq!(
         count("duplicate"),
         20,
@@ -372,8 +376,36 @@ fn registry_counts_are_the_adr_numbers() {
     );
     assert_eq!(
         arr(&reg, "ops").len(),
-        599,
-        "593 manifest ops + bo.purSec.options - 40 retired + 18 fo.lookup.* reads azolo-pms calls (RT-2055 phase 4) + 16 bo.gl (RT-1991) + 4 bo.security rights / report grants (RT-1856) + 8 RT-1711 fo.lookup selects"
+        600,
+        "593 manifest ops + bo.purSec.options - 40 retired + 18 fo.lookup.* reads azolo-pms calls (RT-2055 phase 4) + 16 bo.gl (RT-1991) + 4 bo.security rights / report grants (RT-1856) + 8 RT-1711 fo.lookup selects + fo.discrepancy.rooms un-merged (RT-1711)"
+    );
+}
+
+/// RT-1711 S2: fo.discrepancy.rooms is its own op again, not an alias of fo.housekeeping.list.rooms. The keeper
+/// reads ten Room columns and the cloud's housekeeping decoder turns a NULL HSKPOccupied into false, while the
+/// vendor GetDiscrepancyNumber counts a room with a NULL flag on neither side; the discrepancy read needs the NULL.
+#[test]
+fn discrepancy_rooms_is_not_merged_into_the_housekeeping_rooms() {
+    let reg = registry();
+    let op = arr(&reg, "ops")
+        .iter()
+        .find(|o| s(o, "manifest_name") == "fo.discrepancy.rooms")
+        .expect("fo.discrepancy.rooms is an active op");
+    assert_eq!(s(op, "name"), "fo.housekeeping.list.discrepancyRooms");
+    let columns: Vec<&str> = arr(&op["calls"][0]["select"], "columns")
+        .iter()
+        .map(|c| c.as_str().unwrap())
+        .collect();
+    assert_eq!(columns, ["RoomCode", "HSKPOccupied"]);
+    assert!(
+        arr(&reg, "retired")
+            .iter()
+            .all(|r| s(r, "manifest_name") != "fo.discrepancy.rooms")
+    );
+    assert!(
+        arr(&reg["profiles"]["smile-pms"], "ops")
+            .iter()
+            .any(|n| n.as_str() == Some("fo.housekeeping.list.discrepancyRooms"))
     );
 }
 
