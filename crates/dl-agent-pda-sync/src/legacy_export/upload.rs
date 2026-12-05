@@ -226,7 +226,7 @@ pub struct TransportFailure {
 }
 
 impl TransportFailure {
-    fn of(e: &TransportError) -> TransportFailure {
+    pub(super) fn of(e: &TransportError) -> TransportFailure {
         match e {
             TransportError::Agent(a) => TransportFailure {
                 code: a.code().to_owned(),

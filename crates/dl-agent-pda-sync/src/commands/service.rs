@@ -179,7 +179,7 @@ pub fn build(
     let mut executor = SiteCommandExecutor::new(store, s.clock.clone(), log)
         .with_resnapshot(resnapshot)
         .with_verify(verify)
-        .with_legacy_export(legacy_export)
+        .with_legacy_export(legacy_export.clone())
         .with_residue(residue)
         .with_po_number_reads(po_number_reads)
         .with_money_card_reads(money_card_reads)
@@ -226,6 +226,10 @@ pub fn build(
     }
     Ok(vec![
         Box::new(CommandService::new(channel)),
+        Box::new(crate::legacy_export::auto::AutoMigrateService::new(
+            legacy_export,
+            s.options.legacy_auto_migrate,
+        )),
         Box::new(OrderGrantsService::new(grants).with_change_tracking(change_tracking)),
     ])
 }

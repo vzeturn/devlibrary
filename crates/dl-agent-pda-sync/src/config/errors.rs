@@ -57,6 +57,10 @@ pub mod codes {
     pub const LEGACY_SITE_UNRESOLVED: &str = "LEGACY_SITE_UNRESOLVED";
     /// legacy-export `take_offline`: `app_offline.htm` could not be written or removed.
     pub const LEGACY_SITE_OFFLINE_FAILED: &str = "LEGACY_SITE_OFFLINE_FAILED";
+    /// legacy-export: no verified backup before the commit (RT-1930); nothing was committed.
+    pub const LEGACY_BACKUP_FAILED: &str = "LEGACY_BACKUP_FAILED";
+    /// legacy-export: item images could not all be migrated and verified (RT-1930).
+    pub const LEGACY_IMAGES_FAILED: &str = "LEGACY_IMAGES_FAILED";
     /// legacy-export failed.
     pub const LEGACY_EXPORT_FAILED: &str = "LEGACY_EXPORT_FAILED";
     /// No `pda.db` at the given path (ADR 0093).

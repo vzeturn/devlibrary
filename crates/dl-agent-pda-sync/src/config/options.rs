@@ -124,6 +124,9 @@ pub struct AgentOptions {
     pub upload_parallel_streams: i32,
     /// Self-update (ADR 0097). Default on.
     pub auto_update: bool,
+    /// The agent migrates a lone old PDA IIS install by itself (RT-1930). Default on; the hub's
+    /// `modules.pda-sync.LegacyAutoMigrate` false is the per-customer hold. A `legacy-auto/hold` file on the machine also stops it.
+    pub legacy_auto_migrate: bool,
     /// Minutes between self-update checks (45).
     pub auto_update_check_minutes: i32,
     /// The print relay endpoint.
@@ -152,6 +155,7 @@ impl Default for AgentOptions {
             command_workers: 8,
             upload_parallel_streams: 4,
             auto_update: true,
+            legacy_auto_migrate: true,
             auto_update_check_minutes: 45,
             print_relay: PrintRelayOptions::default(),
             capture: CaptureFlags::default(),
@@ -321,6 +325,10 @@ impl AgentOptions {
             &mut o.upload_parallel_streams,
         )?;
         b.bool(&format!("{s}:AutoUpdate"), &mut o.auto_update)?;
+        b.bool(
+            &format!("{s}:LegacyAutoMigrate"),
+            &mut o.legacy_auto_migrate,
+        )?;
         b.int(
             &format!("{s}:AutoUpdateCheckMinutes"),
             &mut o.auto_update_check_minutes,

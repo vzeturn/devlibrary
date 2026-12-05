@@ -172,6 +172,13 @@ pub trait LegacySqlSource: Send + Sync {
         columns: &[String],
         sink: &mut dyn FnMut(Vec<dl_tds::Value>) -> Result<()>,
     ) -> Result<()>;
+    /// RT-1930 (G5): a native `BACKUP DATABASE ... WITH COPY_ONLY, CHECKSUM` of the legacy database into
+    /// `file` (a path the SQL Server service can write), then `RESTORE VERIFYONLY ... WITH CHECKSUM`.
+    /// `Ok(Some(bytes))` when both passed (0 when the file is not readable from the agent);
+    /// `Ok(None)` for a source that has no SQL Server behind it (the default).
+    fn native_backup(&self, _file: &str) -> Result<Option<u64>> {
+        Ok(None)
+    }
 }
 
 /// True for a schema-qualified SQL Server table that once held this app's business data.

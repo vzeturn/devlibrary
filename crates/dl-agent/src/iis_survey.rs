@@ -15,12 +15,17 @@ use dl_json::{Value, json};
 /// The products a site can look like, by the assembly name prefix (lower case).
 pub const SIGNATURES: &[(&str, &str)] = &[
     ("mm.arrival", "checkin"),
+    ("mm.checkin", "checkin"),
+    ("smilecheckin", "checkin"),
     ("mm.pdaorder", "pda-order"),
     ("mm.pda", "pda-order"),
     ("mm.inventory", "inventory"),
     ("smileinventory", "inventory"),
     ("mm.membership", "membership"),
 ];
+
+/// Folder names that mark a Check-In install (lower case, whole path segment).
+pub const CHECKIN_FOLDERS: &[&str] = &["checkin", "onlinecheckin", "azolocheckin"];
 
 /// Most sites listed (a runaway `appcmd` answer cannot flood the heartbeat).
 pub const MAX_SITES: usize = 64;
@@ -33,6 +38,76 @@ pub trait IisHost {
     fn file_names(&self, dir: &Path) -> Vec<String>;
     /// The text of `dir/web.config`, used only to find assembly names.
     fn web_config(&self, dir: &Path) -> Option<String>;
+    /// Newest `u_ex*.log` date (`yyyy-mm-dd`) of a site's W3SVC log folder.
+    fn newest_log(&self, _site_id: &str) -> Option<String> {
+        None
+    }
+    /// Size in MB of a database from `sys.master_files`; `None` when SQL is not reachable.
+    fn database_mb(&self, _database: &str) -> Option<u64> {
+        None
+    }
+    /// The old .NET Check-In agent (`MM.Arrival.Agent` service or folder), as a short text.
+    fn legacy_checkin_agent(&self) -> Option<String> {
+        None
+    }
+}
+
+/// One application (or the root) of a site.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct App {
+    /// IIS path (`/` for the root, `/api`, ...).
+    pub path: String,
+    /// Physical path of its root virtual directory.
+    pub physical_path: String,
+    /// Application pool.
+    pub app_pool: String,
+    /// Products it looks like.
+    pub products: Vec<String>,
+    /// Database name from its `connectionStrings` (name only, never credentials).
+    pub database: Option<String>,
+    /// Size of that database in MB, when SQL answered.
+    pub database_mb: Option<u64>,
+}
+
+/// The database name of the first connection string: `Initial Catalog` or `Database`
+/// only. Server, user and password are never read.
+pub fn database_of(web_config: &str) -> Option<String> {
+    let lower = web_config.to_lowercase();
+    for key in ["initial catalog", "database"] {
+        let mut from = 0;
+        while let Some(i) = lower[from..].find(key) {
+            let at = from + i;
+            from = at + key.len();
+            let before_ok = at == 0
+                || !lower[..at]
+                    .chars()
+                    .next_back()
+                    .is_some_and(char::is_alphanumeric);
+            let rest = web_config[from..].trim_start();
+            let Some(rest) = rest.strip_prefix('=') else {
+                continue;
+            };
+            if !before_ok {
+                continue;
+            }
+            let v: String = rest
+                .trim_start()
+                .chars()
+                .take_while(|c| !matches!(c, ';' | '"' | '\'' | '<'))
+                .collect();
+            let v = v.trim();
+            if !v.is_empty() {
+                return Some(v.to_string());
+            }
+        }
+    }
+    None
+}
+
+/// True when a path has a Check-In folder name as a whole segment.
+pub fn checkin_path(path: &str) -> bool {
+    path.split(['\\', '/'])
+        .any(|seg| CHECKIN_FOLDERS.contains(&seg.to_lowercase().as_str()))
 }
 
 /// One surveyed site.
@@ -48,8 +123,12 @@ pub struct Site {
     pub app_pool: String,
     /// `Started`, `Stopped`, ...
     pub state: String,
-    /// Product ids the site looks like.
+    /// Product ids the site looks like (all its applications).
     pub products: Vec<String>,
+    /// The root application and every sub-application.
+    pub apps: Vec<App>,
+    /// Newest IIS log date of the site.
+    pub last_log: Option<String>,
 }
 
 /// `key:value` pairs inside the trailing `(...)` of an `appcmd list` line; values may hold
@@ -131,6 +210,32 @@ pub fn products_of(files: &[String], web_config: Option<&str>) -> Vec<String> {
     found
 }
 
+fn app_of(host: &dyn IisHost, path: String, app_pool: String, physical_path: String) -> App {
+    let mut products = Vec::new();
+    let mut database = None;
+    if !physical_path.is_empty() {
+        let root = Path::new(&physical_path);
+        let mut files = host.file_names(root);
+        files.extend(host.file_names(&root.join("bin")));
+        let cfg = host.web_config(root);
+        products = products_of(&files, cfg.as_deref());
+        if checkin_path(&physical_path) && !products.iter().any(|p| p == "checkin") {
+            products.push("checkin".into());
+            products.sort();
+        }
+        database = cfg.as_deref().and_then(database_of);
+    }
+    let database_mb = database.as_deref().and_then(|d| host.database_mb(d));
+    App {
+        path,
+        physical_path,
+        app_pool,
+        products,
+        database,
+        database_mb,
+    }
+}
+
 /// Surveys the machine: every site with its root application's path and pool.
 pub fn survey(host: &dyn IisHost) -> Vec<Site> {
     survey_text(host, host.appcmd("site"))
@@ -140,7 +245,7 @@ fn survey_text(host: &dyn IisHost, sites: Option<String>) -> Vec<Site> {
     let Some(sites) = sites else {
         return Vec::new();
     };
-    let apps = host.appcmd("app").unwrap_or_default();
+    let apps_text = host.appcmd("app").unwrap_or_default();
     let vdirs = host.appcmd("vdir").unwrap_or_default();
     let mut out = Vec::new();
     for line in sites.lines().filter(|l| l.trim_start().starts_with("SITE")) {
@@ -150,8 +255,9 @@ fn survey_text(host: &dyn IisHost, sites: Option<String>) -> Vec<Site> {
             .map(hosts_of)
             .unwrap_or_default();
         let state = attr(line, "state", &keys).unwrap_or("").to_string();
+        let site_id = attr(line, "id", &keys).unwrap_or("").to_string();
         let root_app = format!("{name}/");
-        let app_pool = apps
+        let app_pool = apps_text
             .lines()
             .filter(|l| l.trim_start().starts_with("APP"))
             .find(|l| quoted(l).is_some_and(|q| q.eq_ignore_ascii_case(&root_app)))
@@ -165,13 +271,44 @@ fn survey_text(host: &dyn IisHost, sites: Option<String>) -> Vec<Site> {
             .and_then(|l| attr(l, "physicalPath", &["physicalPath"]))
             .unwrap_or("")
             .to_string();
-        let products = if physical_path.is_empty() {
-            Vec::new()
+        let mut apps = Vec::new();
+        let prefix = format!("{name}/").to_lowercase();
+        for al in apps_text
+            .lines()
+            .filter(|l| l.trim_start().starts_with("APP"))
+        {
+            let Some(q) = quoted(al) else { continue };
+            if !q.to_lowercase().starts_with(&prefix) {
+                continue;
+            }
+            let path = q[name.len()..].to_string();
+            let pool = attr(al, "applicationPool", &["applicationPool"])
+                .unwrap_or("")
+                .to_string();
+            let phys = vdirs
+                .lines()
+                .filter(|l| l.trim_start().starts_with("VDIR"))
+                .find(|l| quoted(l).is_some_and(|v| v.eq_ignore_ascii_case(q)))
+                .and_then(|l| attr(l, "physicalPath", &["physicalPath"]))
+                .unwrap_or("")
+                .to_string();
+            apps.push(app_of(host, path, pool, phys));
+        }
+        if apps.is_empty() && !physical_path.is_empty() {
+            apps.push(app_of(
+                host,
+                "/".into(),
+                app_pool.clone(),
+                physical_path.clone(),
+            ));
+        }
+        let mut products: Vec<String> = apps.iter().flat_map(|a| a.products.clone()).collect();
+        products.sort();
+        products.dedup();
+        let last_log = if site_id.is_empty() {
+            None
         } else {
-            let root = Path::new(&physical_path);
-            let mut files = host.file_names(root);
-            files.extend(host.file_names(&root.join("bin")));
-            products_of(&files, host.web_config(root).as_deref())
+            host.newest_log(&site_id)
         };
         out.push(Site {
             name: name.to_string(),
@@ -180,6 +317,8 @@ fn survey_text(host: &dyn IisHost, sites: Option<String>) -> Vec<Site> {
             app_pool,
             state,
             products,
+            apps,
+            last_log,
         });
         if out.len() >= MAX_SITES {
             break;
@@ -203,10 +342,23 @@ pub fn answer(host: &dyn IisHost) -> Value {
                 "app_pool": s.app_pool,
                 "state": s.state,
                 "products": s.products,
+                "last_log": s.last_log,
+                "apps": s.apps.iter().map(|a| json!({
+                    "path": a.path,
+                    "physical_path": a.physical_path,
+                    "app_pool": a.app_pool,
+                    "products": a.products,
+                    "database": a.database,
+                    "database_mb": a.database_mb,
+                })).collect::<Vec<_>>(),
             })
         })
         .collect();
-    json!({"iis_present": present, "sites": list})
+    json!({
+        "iis_present": present,
+        "sites": list,
+        "legacy_checkin_agent": host.legacy_checkin_agent(),
+    })
 }
 
 /// The machine's IIS: `%windir%\system32\inetsrv\appcmd.exe`, only on Windows.
@@ -241,6 +393,47 @@ impl IisHost for SystemIis {
                     .collect()
             })
             .unwrap_or_default()
+    }
+
+    fn newest_log(&self, site_id: &str) -> Option<String> {
+        let drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
+        let dir =
+            Path::new(&format!("{drive}\\")).join(format!("inetpub/logs/LogFiles/W3SVC{site_id}"));
+        let mut best: Option<String> = None;
+        for n in self.file_names(&dir) {
+            // u_exYYMMDD.log
+            let Some(d) = n.strip_prefix("u_ex").and_then(|r| r.strip_suffix(".log")) else {
+                continue;
+            };
+            if d.len() == 6 && d.bytes().all(|b| b.is_ascii_digit()) {
+                let date = format!("20{}-{}-{}", &d[0..2], &d[2..4], &d[4..6]);
+                if best.as_ref().is_none_or(|b| date > *b) {
+                    best = Some(date);
+                }
+            }
+        }
+        best
+    }
+
+    fn legacy_checkin_agent(&self) -> Option<String> {
+        if !cfg!(windows) {
+            return None;
+        }
+        let service = std::process::Command::new("sc.exe")
+            .args(["query", "MM.Arrival.Agent"])
+            .stdin(std::process::Stdio::null())
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).contains("RUNNING"));
+        let pf = std::env::var("ProgramFiles").unwrap_or_else(|_| "C:\\Program Files".into());
+        let folder = Path::new(&pf).join("MM-Arrival Agent").is_dir();
+        match (service, folder) {
+            (Some(true), _) => Some("service running".into()),
+            (Some(false), _) => Some("service stopped".into()),
+            (None, true) => Some("folder only".into()),
+            (None, false) => None,
+        }
     }
 
     fn web_config(&self, dir: &Path) -> Option<String> {
