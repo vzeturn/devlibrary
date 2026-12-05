@@ -124,8 +124,10 @@ pub struct AgentOptions {
     pub upload_parallel_streams: i32,
     /// Self-update (ADR 0097). Default on.
     pub auto_update: bool,
-    /// The agent migrates a lone old PDA IIS install by itself (RT-1930). Default on; the hub's
-    /// `modules.pda-sync.LegacyAutoMigrate` false is the per-customer hold. A `legacy-auto/hold` file on the machine also stops it.
+    /// The agent migrates a lone old PDA IIS install by itself (RT-1930). Default OFF: the cloud-import
+    /// path (bundle and item images into the cloud Postgres) is wrong for a site_sync tenant, whose data stays on the
+    /// hotel SQL Server. Only an explicit `modules.pda-sync.LegacyAutoMigrate` true (Bong Spa style, cloud Postgres)
+    /// turns it on. A `legacy-auto/hold` file on the machine also stops it.
     pub legacy_auto_migrate: bool,
     /// Minutes between self-update checks (45).
     pub auto_update_check_minutes: i32,
@@ -155,7 +157,7 @@ impl Default for AgentOptions {
             command_workers: 8,
             upload_parallel_streams: 4,
             auto_update: true,
-            legacy_auto_migrate: true,
+            legacy_auto_migrate: false,
             auto_update_check_minutes: 45,
             print_relay: PrintRelayOptions::default(),
             capture: CaptureFlags::default(),
@@ -590,6 +592,15 @@ mod tests {
         assert_eq!(o.upload_batches_per_cycle, 16);
         assert_eq!(o.upload_blobs_per_cycle, 7);
         assert!(o.auto_update);
+        assert!(
+            !o.legacy_auto_migrate,
+            "auto migrate is off unless the hub turns it on"
+        );
+        assert!(
+            load(&[("Agent:LegacyAutoMigrate", Some("true"))])
+                .unwrap()
+                .legacy_auto_migrate
+        );
         assert_eq!(o.blob_queue_cap_bytes, 255);
         assert!(
             !load(&[("Agent:AutoUpdate", Some("false\0\0"))])
