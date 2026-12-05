@@ -401,3 +401,31 @@ fn the_enrol_record_reports_the_imported_key_for_status() {
     let text = std::fs::read_to_string(&record).unwrap();
     assert!(!text.contains(&to_base64(&new)));
 }
+
+#[test]
+fn a_key_file_that_does_not_open_is_backed_up_raw_and_replaced() {
+    let dir = TempDir::new("imp");
+    let rig = rig(dir.path(), "", None);
+    // Corrupt (or another machine's DPAPI blob): not a 32-byte key once opened.
+    let junk = b"not a sealed tenant key".to_vec();
+    std::fs::write(&rig.file, &junk).unwrap();
+    let new = key();
+    let response = rig.processor.handle(&import(&new, &fp(&new), &new));
+    assert_eq!(response.status, Status::Ok, "{:?}", response.error);
+    assert_eq!(
+        result(&response),
+        format!("imported:{};previous:unreadable", fp(&new))
+    );
+    let saved = backups(&rig.file);
+    assert_eq!(saved.len(), 1, "{saved:?}");
+    assert_eq!(std::fs::read(&saved[0]).unwrap(), junk, "raw bytes kept");
+    assert_eq!(
+        TenantKeyStore::new("", rig.file.clone())
+            .load_existing()
+            .unwrap()
+            .unwrap(),
+        new.to_vec()
+    );
+    assert!(!dir.path().join("agent-tenant-key.bin.import-tmp").exists());
+    assert_no_key(&rig, &response, &new);
+}

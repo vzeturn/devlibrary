@@ -325,12 +325,18 @@ impl TenantKeyStore {
             dl_log::error!("tenant key import failed"; step = %what, file = %self.file.display(), error = %e);
             ImportRefusal::WriteFailed
         };
-        let current = self
-            .load_existing()
-            .map_err(|e| fail("read current key", &e))?
-            .map(|k| TenantKeyVault::new(&k).map(|v| v.fingerprint()))
-            .transpose()
-            .map_err(|e| fail("read current key", &e))?;
+        // A key file that exists but does not open here (corrupt, another machine's DPAPI) is
+        // no reason to refuse: its raw bytes are still kept as the backup below.
+        let current = match self.load_existing().and_then(|k| {
+            k.map(|k| TenantKeyVault::new(&k).map(|v| v.fingerprint()))
+                .transpose()
+        }) {
+            Ok(fp) => fp,
+            Err(e) => {
+                dl_log::warn!("the current tenant key does not open; importing over it, its file kept as the backup"; file = %self.file.display(), error = %e);
+                Some(UNREADABLE.to_string())
+            }
+        };
         let fingerprint = new.fingerprint();
         if current.as_deref() == Some(fingerprint.as_str()) {
             *slot = Some(Ok(new));
@@ -346,12 +352,14 @@ impl TenantKeyStore {
         };
         let blob = protect(key, TENANT_KEY_ENTROPY).map_err(|e| fail("protect", &e))?;
         let tmp = sibling(&self.file, ".import-tmp");
-        write_secret(&tmp, &blob, "tenant key").map_err(|e| fail("write temp key file", &e))?;
+        if let Err(e) = write_secret(&tmp, &blob, "tenant key") {
+            let refusal = fail("write temp key file", &e);
+            remove_tmp(&tmp);
+            return Err(refusal);
+        }
         if let Err(e) = std::fs::rename(&tmp, &self.file) {
             let refusal = fail("replace key file", &e);
-            if let Err(e) = std::fs::remove_file(&tmp) {
-                dl_log::warn!("temp key file not removed"; file = %tmp.display(), error = %e);
-            }
+            remove_tmp(&tmp);
             return Err(refusal);
         }
         *slot = Some(Ok(new));
@@ -455,6 +463,18 @@ fn record_import(
     let mut text = dl_json::to_string_pretty(&Value::Object(root));
     text.push('\n');
     files::write_file(&install.join(files::ENROLL_RECORD), text.as_bytes(), true)
+}
+
+/// `previous` of an import over a key file that exists but does not open.
+pub const UNREADABLE: &str = "unreadable";
+
+/// Removes a leftover temp key file (absent is fine).
+fn remove_tmp(tmp: &Path) {
+    match std::fs::remove_file(tmp) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => dl_log::warn!("temp key file not removed"; file = %tmp.display(), error = %e),
+    }
 }
 
 /// `path` with `suffix` added to its file name.
