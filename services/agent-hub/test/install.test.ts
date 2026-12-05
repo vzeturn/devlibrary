@@ -267,6 +267,17 @@ describe('install picks the latest build and never downgrades silently (RT-2099)
     expect(block).toContain('else { Stop-Install 78');
   });
 
+  it('maps the agent exit 73 (old service still marked for deletion) to its own message, apart from 78', async () => {
+    const text = await installScript(BASE);
+    const at = text.indexOf('if ($rc -eq 73)');
+    expect(at).toBeGreaterThan(text.indexOf('& $tmp @argv'));
+    expect(at).toBeLessThan(text.indexOf("Stop-Install $rc ('The install stopped"));
+    const line = text.slice(at, text.indexOf('\n', at));
+    expect(line).toContain('Stop-Install 73');
+    expect(line).toContain('khoi dong lai may');
+    expect(line).not.toContain('78');
+  });
+
   it.skipIf(!havePwsh)('Compare-Version orders versions by SemVer and Get-InstalledVersion reads the heartbeat', async () => {
     const text = await installScript(BASE);
     const grab = (name: string): string => {
