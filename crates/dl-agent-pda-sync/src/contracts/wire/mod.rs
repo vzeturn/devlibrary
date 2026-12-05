@@ -11,6 +11,7 @@ mod fo_hotel_date;
 mod fo_inhouse;
 mod hops;
 mod legacy_import;
+mod line_edit;
 mod meal_check;
 mod meal_groups;
 mod money;
@@ -60,6 +61,7 @@ pub use legacy_import::{
     LegacyImportAck, LegacyImportBranchAck, LegacyImportHostPrinterAck, LegacyImportTableAck,
     legacy_import_wire,
 };
+pub use line_edit::{OrderItemNotePayload, OrderItemQtyPayload};
 pub use meal_check::{
     FoMealPackage, FoMealPackagePayload, FoMealPackageResult, PosMealCheckPostPayload,
     PosMealCheckPostResult, meal_check_outcomes, meal_check_reasons,

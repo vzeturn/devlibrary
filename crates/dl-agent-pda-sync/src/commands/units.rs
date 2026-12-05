@@ -309,6 +309,36 @@ pub trait OrderCommandUnit {
         ctx: &Ctx,
     ) -> Result<OrderReopenOutcome>;
 
+    /// The facts a line edit needs (RT-2107 slice 2); `None` when the line is not on the check. A unit without
+    /// SQL Server refuses to run it.
+    fn line_edit_facts(
+        &mut self,
+        rvc_no: i32,
+        check_no: i64,
+        trn_seq: i64,
+        ctx: &Ctx,
+    ) -> Result<Option<LineEditFacts>> {
+        let _ = (rvc_no, check_no, trn_seq, ctx);
+        Err(CommandError::invalid(
+            "This order unit does not run the line edits.",
+        ))
+    }
+
+    /// Replaces the kitchen note (`CGTrn` code 0) of a line in place, `note` empty to clear it (RT-2107 slice 2).
+    /// False when the store has no `CGTrn` table (nothing written).
+    fn set_line_note(
+        &mut self,
+        trn_seq: i64,
+        item_code: &str,
+        note: &str,
+        ctx: &Ctx,
+    ) -> Result<bool> {
+        let _ = (trn_seq, item_code, note, ctx);
+        Err(CommandError::invalid(
+            "This order unit does not run order.item_note.",
+        ))
+    }
+
     /// `order.discount_apply` (RT-2107): the discount line(s) POS WIN would write, or the
     /// `discount_command_reasons` refusal (nothing written). A unit without SQL Server refuses to run it.
     fn apply_discount(
@@ -414,6 +444,28 @@ impl OrderLineFacts {
         self.transaction_code.as_deref().map(str::trim)
             == Some(OrderCheckLine::ITEM_TRANSACTION_CODE)
     }
+}
+
+/// What a line edit (`order.item_note` / `order.item_qty`, RT-2107 slice 2) needs to know about a line: enough to
+/// post it again as POS WIN would (code, store price, seat, note, open name).
+#[derive(Debug, Clone, PartialEq)]
+pub struct LineEditFacts {
+    /// The line's facts the void also reads.
+    pub line: OrderLineFacts,
+    /// A component or paid modifier of another line (`Rsv1` names its parent).
+    pub child: bool,
+    /// `ItemCode`, trimmed.
+    pub item_code: String,
+    /// `TrnQty`.
+    pub qty: Decimal,
+    /// The `PostITrn @Price` of the line: `OrgPrice` / the item currency's `DecDiv`.
+    pub price: Decimal,
+    /// The seat (`MealPeriod`, as the post writes `@SeatNo`).
+    pub seat_no: i32,
+    /// The name of an open-name item (`TrnDesc`, decoded), `None` for a catalogue item.
+    pub open_name: Option<String>,
+    /// The kitchen note (`CGTrn` code 0, decoded), `None` when it has none.
+    pub note: Option<String>,
 }
 
 /// The posted line, or the `order_command_reasons` value the batch refused it with.

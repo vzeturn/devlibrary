@@ -169,6 +169,9 @@ pub mod site_command_contract {
         spec(o::ITEM_VOID, Interactive, 3),
         spec(o::COVERS, Interactive, 3),
         spec(o::COMBO_POST, Interactive, 3),
+        // RT-2107 slice 2: the clerk waits for a note or quantity edit like an item post.
+        spec(o::ITEM_NOTE, Interactive, 3),
+        spec(o::ITEM_QTY, Interactive, 3),
         spec(t::TABLE_CHANGE, Interactive, 3),
         spec(t::TABLE_TRANSFER, Interactive, 3),
         spec(t::CHECK_MERGE, Interactive, 3),

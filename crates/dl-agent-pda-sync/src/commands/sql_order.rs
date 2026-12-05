@@ -11,8 +11,8 @@ use super::sql_money;
 use super::sql_store::SqlSiteCommandUnit;
 use super::sql_text as q;
 use super::units::{
-    DiscountOutcome, OrderCloseOutcome, OrderCommandUnit, OrderLineFacts, OrderPostOutcome,
-    OrderReopenOutcome,
+    DiscountOutcome, LineEditFacts, OrderCloseOutcome, OrderCommandUnit, OrderLineFacts,
+    OrderPostOutcome, OrderReopenOutcome,
 };
 use crate::contracts::mapping::tcvn3;
 use crate::contracts::wire::{
@@ -236,6 +236,26 @@ impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
             sent,
             discounted,
         }))
+    }
+
+    fn line_edit_facts(
+        &mut self,
+        rvc_no: i32,
+        check_no: i64,
+        trn_seq: i64,
+        ctx: &Ctx,
+    ) -> Result<Option<LineEditFacts>> {
+        super::sql_line_edit::line_edit_facts(self, rvc_no, check_no, trn_seq, ctx)
+    }
+
+    fn set_line_note(
+        &mut self,
+        trn_seq: i64,
+        item_code: &str,
+        note: &str,
+        ctx: &Ctx,
+    ) -> Result<bool> {
+        super::sql_line_edit::set_line_note(self, trn_seq, item_code, note, ctx)
     }
 
     fn post_item(&mut self, payload: &OrderItemPostPayload, ctx: &Ctx) -> Result<OrderPostOutcome> {

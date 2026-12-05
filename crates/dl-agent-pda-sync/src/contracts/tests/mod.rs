@@ -13,6 +13,7 @@ mod wire_discount;
 mod wire_fo_ar;
 mod wire_fo_guest_picture;
 mod wire_fo_hotel_date;
+mod wire_line_edit;
 mod wire_meal_check;
 mod wire_meal_groups;
 mod wire_money_card;

@@ -47,6 +47,7 @@ mod cashier;
 mod discount;
 mod fo_post_batch;
 mod fo_reads;
+mod line_edit;
 mod master;
 mod meal_check_post;
 mod money;
@@ -447,6 +448,8 @@ impl SiteCommandExecutor {
             o::ITEM_VOID => self.item_void(c, ctx),
             o::COVERS => self.covers(c, ctx),
             o::COMBO_POST => self.combo_post(c, ctx),
+            o::ITEM_NOTE => self.item_note(c, ctx),
+            o::ITEM_QTY => self.item_qty(c, ctx),
             t::TABLE_CHANGE => self.table_change(c, ctx),
             t::TABLE_TRANSFER => self.table_transfer(c, ctx),
             t::CHECK_MERGE => self.check_merge(c, ctx),

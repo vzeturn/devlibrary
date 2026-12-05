@@ -19,6 +19,9 @@ const WRITES: &[(&str, &str, &str)] = &[
     ("order.discount_remove", "DELETE", "tmpTrn"),
     ("order.discount_remove", "INSERT", "VoidTrn"),
     ("order.discount_remove", "INSERT", "TrnActivities"),
+    // RT-2107 slice 2: the note of a sent line in place (a re-post is the void and the post above).
+    ("order.item_note", "DELETE", "CGTrn"),
+    ("order.item_note", "INSERT", "CGTrn"),
     (
         "reservation.save, reservation.cancel",
         "INSERT",
