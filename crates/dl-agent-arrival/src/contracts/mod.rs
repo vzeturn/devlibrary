@@ -44,6 +44,26 @@ pub mod errors {
         }
     }
 
+    /// The number `RAISERROR` without an id gives: a `srCI_` procedure refusing the call.
+    pub const RAISERROR: i32 = 50000;
+
+    /// [`describe`] plus, for a `RAISERROR` (50000) from a named procedure, `[proc#state]`
+    /// (RT-2141). Only the procedure name (identifier characters, at most 128) and the state
+    /// cross the wire, never the message text; other numbers are unchanged.
+    pub fn describe_sql(n: i32, proc: &str, state: u8) -> String {
+        let base = describe(n);
+        let clean: String = proc
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '.')
+            .take(128)
+            .collect();
+        if n == RAISERROR && !clean.is_empty() {
+            format!("{base} [{clean}#{state}]")
+        } else {
+            base
+        }
+    }
+
     /// `PmsErrors.IsRecordLocked`.
     pub fn is_record_locked(error: Option<&str>) -> bool {
         error.is_some_and(|e| e.starts_with(&format!("PMS error {LOCK_TIMEOUT}")))
