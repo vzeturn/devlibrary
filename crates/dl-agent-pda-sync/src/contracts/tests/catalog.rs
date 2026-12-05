@@ -109,6 +109,8 @@ fn schema_gap_tables_are_optional_on_site_with_a_reason() {
         "Member",
         "PdaReopenLineAudit",
         "OrderHold",
+        // RT-2008 follow-up: the recipe mirror is read-only and absent or shaped differently on some builds.
+        "RecipeDtl",
     ] {
         let t = c.find(name).unwrap();
         assert!(t.optional_on_site, "{name}");
