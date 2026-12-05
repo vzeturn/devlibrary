@@ -53,18 +53,24 @@ fn start_with(events: &Events, cfg: EdgeConfig) -> Option<RunningServer> {
 /// Connects with the dl-tls client, presenting `sni`, and sends `request`; returns the whole
 /// response (the request carries `Connection: close`).
 fn fetch(addr: SocketAddr, sni: &str, request: &str) -> String {
-    let tcp = TcpStream::connect(addr).unwrap();
+    try_fetch(addr, sni, request).unwrap()
+}
+
+/// [`fetch`] that reports a refused connection or handshake (a server at its connection
+/// limit resets new peers) instead of panicking.
+fn try_fetch(addr: SocketAddr, sni: &str, request: &str) -> Result<String, String> {
+    let tcp = TcpStream::connect(addr).map_err(|e| format!("connect: {e}"))?;
     tcp.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
     tcp.set_write_timeout(Some(Duration::from_secs(10)))
         .unwrap();
     let cfg = Config::new(sni).verify(Verify::None).alpn(&[b"http/1.1"]);
-    let mut tls = TlsStream::connect(&cfg, tcp).expect("tls handshake");
+    let mut tls = TlsStream::connect(&cfg, tcp).map_err(|e| format!("tls handshake: {e:?}"))?;
     assert_eq!(tls.alpn_protocol(), Some(&b"http/1.1"[..]));
     tls.write_all(request.as_bytes()).unwrap();
     let mut out = Vec::new();
     // The server ends with close_notify or a reset; both end the response.
     tls.read_to_end(&mut out).ok();
-    String::from_utf8(out).unwrap()
+    Ok(String::from_utf8(out).unwrap())
 }
 
 fn health(host: &str) -> String {
@@ -159,6 +165,14 @@ fn plain_http_and_junk_on_the_tls_port_fail_the_handshake_only() {
     s.stop().unwrap();
 }
 
+/// Whether curl is built on Schannel (its `--version` lists it).
+fn curl_is_schannel() -> bool {
+    Command::new("curl")
+        .arg("--version")
+        .output()
+        .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("Schannel"))
+}
+
 fn have(tool: &str, arg: &str) -> bool {
     let ok = Command::new(tool)
         .arg(arg)
@@ -190,9 +204,18 @@ fn curl_verifies_the_chain_and_sees_host_and_sni_rules() {
     let root = root_file("curl");
     let url = format!("https://localhost:{port}/edge/v1/health");
     let resolve = format!("localhost:{port}:127.0.0.1");
+    // Schannel curl (Windows) asks for revocation status, which a test root without a CRL
+    // or OCSP endpoint cannot give; the chain itself is still verified against --cacert.
+    let no_revoke: &[&str] = if curl_is_schannel() {
+        &["--ssl-no-revoke"]
+    } else {
+        &[]
+    };
     let run = |extra: &[&str]| {
         let out = Command::new("curl")
-            .args(["-sS", "--max-time", "20", "--cacert"])
+            .args(["-sS", "--max-time", "20"])
+            .args(no_revoke)
+            .arg("--cacert")
             .arg(&root)
             .args(["--resolve", &resolve, "-w", "\n%{http_code}"])
             .args(extra)
@@ -370,10 +393,11 @@ fn a_slow_drip_handshake_is_cut_at_the_request_timeout() {
         took < Duration::from_secs(4),
         "cut after {took:?}, expected about the request timeout"
     );
-    // The slot came back: with max_connections = 1 a real client is served.
+    // The slot came back: with max_connections = 1 a real client is served. Until the
+    // server has released the dripping connection's slot it resets new peers.
     let started = std::time::Instant::now();
     let r = loop {
-        let r = fetch(addr, "localhost", &health("localhost"));
+        let r = try_fetch(addr, "localhost", &health("localhost")).unwrap_or_else(|e| e);
         if r.starts_with("HTTP/1.1 200") || started.elapsed() > Duration::from_secs(5) {
             break r;
         }

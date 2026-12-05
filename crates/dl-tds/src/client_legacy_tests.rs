@@ -405,12 +405,23 @@ fn tls10_only_sql_2008_r2_errors_are_tls_errors_until_unencrypted() {
     assert_eq!(c.tds_version(), TDS_73B);
     let seen = srv.attempts();
     assert_eq!(seen.len(), 3);
-    assert_eq!(
-        seen[0].tls_alert,
-        Some(70),
-        "protocol_version alert: {:?}",
-        seen[0]
-    );
+    if cfg!(windows) {
+        // SChannel refuses the TLS 1.0 ServerHello with SEC_E_ALGORITHM_MISMATCH and may
+        // hand back no alert token (Windows Server 2025 does not); any alert it sends is
+        // protocol_version.
+        assert!(
+            matches!(seen[0].tls_alert, None | Some(70)),
+            "protocol_version alert or none: {:?}",
+            seen[0]
+        );
+    } else {
+        assert_eq!(
+            seen[0].tls_alert,
+            Some(70),
+            "protocol_version alert: {:?}",
+            seen[0]
+        );
+    }
     crate::fake::assert_offers_tls10(&seen[1]);
     assert!(!seen[0].logged_in && !seen[1].logged_in && seen[2].logged_in);
 }
