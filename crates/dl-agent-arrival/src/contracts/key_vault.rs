@@ -11,6 +11,14 @@ pub const OP_WRAP: &str = "crypto.wrap-key";
 pub const OP_UNWRAP: &str = "crypto.unwrap-key";
 /// `crypto.export-key`.
 pub const OP_EXPORT: &str = "crypto.export-key";
+/// `crypto.import-key` (RT-2112): restore an escrowed key over the current one.
+pub const OP_IMPORT: &str = "crypto.import-key";
+/// Import: the expected fingerprint of `key` (16 lower-case hex).
+pub const FINGERPRINT_PARAM: &str = "fingerprint";
+/// Import: one data key as the tenant's ring stores it wrapped (base64).
+pub const PROBE_PARAM: &str = "probe";
+/// Import: the context the probe unwraps under.
+pub const PROBE_CONTEXT_PARAM: &str = "probeContext";
 /// Key parameter (base64).
 pub const KEY_PARAM: &str = "key";
 /// Context parameter (bound as AAD).
@@ -22,7 +30,7 @@ const FINGERPRINT_LEN: usize = 8;
 
 /// `AgentKeyOps.IsKeyOp`.
 pub fn is_key_op(operation: &str) -> bool {
-    matches!(operation, OP_WRAP | OP_UNWRAP | OP_EXPORT)
+    matches!(operation, OP_WRAP | OP_UNWRAP | OP_EXPORT | OP_IMPORT)
 }
 
 /// The tenant master key.
