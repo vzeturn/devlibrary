@@ -21,26 +21,24 @@ use std::time::Duration;
 use dl_json::{Map, Value as Json};
 use dl_uuid::Uuid;
 
-use super::bundle::{self, ExportParts};
 use super::events::{EventsFactory, RunEvents};
 use super::offline::{self, LegacySite, Placement};
 use super::payload::{LegacyExportPayload, sources};
+use super::progress::stage;
 use super::sources::{
-    AppPoolProbe, BrandingSource, ExportError, LegacySqlSource, LegacyStore, Result, VietQrRead,
-    VietQrSource, explain_missing_store, maintenance_gate, require_sql_store, stages,
+    AppPoolProbe, BrandingSource, ExportError, LegacySqlSource, Result, VietQrRead, VietQrSource,
+    explain_missing_store, maintenance_gate, require_sql_store, stages,
 };
-use super::sql_source::LegacySqlStoreSource;
-use super::sqlite_source::LegacySqliteSource;
 use super::upload::{BundleUploader, BundleZip, UploadOutcome, UploadPlan, run_sequence};
 use crate::commands::Result as CommandResult;
 use crate::config::codes;
 use crate::config::time::SharedClock;
 use crate::contracts::WireJson;
+use crate::contracts::legacy::LegacyBundleMaintenance;
 use crate::contracts::legacy::bundle::VIETQR_ONLY_MODE;
-use crate::contracts::legacy::{LegacyBundleMaintenance, builds};
 use crate::contracts::time::{DateTimeOffset, TimeZone};
 use crate::contracts::wire::{
-    CommandStatus, SyncCommand, SyncCommandResult, site_command_contract, site_event_levels,
+    CommandStatus, SyncCommand, SyncCommandResult, site_command_contract,
 };
 use crate::reporting::{Logger, Value};
 use crate::util::ctx::Ctx;
@@ -53,7 +51,7 @@ pub const RUN_DEADLINE: Duration = Duration::from_secs(2 * 60 * 60);
 /// Commands remembered, so a redelivery gets the same answer.
 const REMEMBERED: usize = 16;
 /// Left-out tables named in the leftover event.
-const LEFTOVER_NAMES: usize = 20;
+pub(super) const LEFTOVER_NAMES: usize = 20;
 
 /// Builds the SQL source for a command (the instance and database it names, else the
 /// enrolled agent's).
@@ -92,6 +90,8 @@ pub struct LegacyExportEnv {
     pub max_bytes: u64,
     /// Reads the legacy API's version.
     pub app_version: AppVersionProbe,
+    /// The item image calls to the cloud (RT-1930).
+    pub images: Arc<dyn super::image_sync::ImageUploader>,
 }
 
 #[derive(Default)]
@@ -120,7 +120,7 @@ fn lock(m: &Mutex<State>) -> MutexGuard<'_, State> {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Store {
+pub(super) enum Store {
     PdaDb,
     FromSql,
     /// `vietqr_only`: no store at all.
@@ -138,14 +138,14 @@ impl Store {
 }
 
 /// What the pre-check settled.
-struct Prepared {
-    sql: Option<Arc<dyn LegacySqlSource>>,
-    store: Store,
-    maintenance: LegacyBundleMaintenance,
-    app_version: Option<String>,
-    vietqr: VietQrRead,
+pub(super) struct Prepared {
+    pub(super) sql: Option<Arc<dyn LegacySqlSource>>,
+    pub(super) store: Store,
+    pub(super) maintenance: LegacyBundleMaintenance,
+    pub(super) app_version: Option<String>,
+    pub(super) vietqr: VietQrRead,
     /// The `app_offline.htm` of `take_offline`.
-    offline: Option<Placement>,
+    pub(super) offline: Option<Placement>,
 }
 
 /// The reason string stored for a refused command.
@@ -462,7 +462,7 @@ impl Drop for Slot<'_> {
     }
 }
 
-fn now(clock: &SharedClock) -> DateTimeOffset {
+pub(super) fn now(clock: &SharedClock) -> DateTimeOffset {
     DateTimeOffset::from_unix_nanos(clock.now().unix_nanos(), 0)
         .unwrap_or(DateTimeOffset::UNIX_EPOCH)
 }
@@ -514,9 +514,10 @@ fn run(
     );
 
     clear_stale(&env.work_dir, log);
+    super::progress::set(&env.work_dir, stage::EXPORT, "running", "", log);
     let run_dir = env.work_dir.join(run_id);
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        run_stages(env, p, prep, &run_dir, &events)
+        run_stages(env, p, prep, &run_dir, &events, log)
     }))
     .unwrap_or_else(|_| {
         Err(ExportError::new(
@@ -568,6 +569,17 @@ fn run(
                     &[Value::from(format!("{:?}", e.kind()))],
                 );
             }
+            if let (true, Some(inv)) = (done.committed, &done.images) {
+                let ctx = Ctx::background().with_timeout(RUN_DEADLINE);
+                super::image_step::run(env.images.as_ref(), &env.work_dir, &events, log, inv, &ctx);
+            } else {
+                let end = if done.committed {
+                    stage::DONE
+                } else {
+                    "dry_run_done"
+                };
+                super::progress::set(&env.work_dir, end, "done", "", log);
+            }
             log.info(
                 "legacy.export run {RunId} finished (committed {Committed})",
                 &[Value::from(run_id), Value::from(done.committed)],
@@ -575,6 +587,7 @@ fn run(
         }
         Err(e) => {
             events.failed(&e);
+            super::progress::set(&env.work_dir, e.stage, "failed", &e.code, log);
             log.warn(
                 "legacy.export run {RunId} failed at {Stage} ({Code})",
                 &[
@@ -594,6 +607,7 @@ struct Done {
     rows: i64,
     committed: bool,
     outcome: UploadOutcome,
+    images: Option<super::images::ImageInventory>,
 }
 
 impl Done {
@@ -629,11 +643,12 @@ fn run_stages(
     prep: &Prepared,
     run_dir: &Path,
     events: &RunEvents,
+    log: &Logger,
 ) -> Result<Done> {
     let bundle_dir = run_dir.join("bundle");
     std::fs::create_dir_all(run_dir)
         .map_err(|e| ExportError::io(stages::EXPORT, "the work folder could not be created", &e))?;
-    export_bundle(env, p, prep, &bundle_dir, events)?;
+    super::export_stage::export_bundle(env, p, prep, &bundle_dir, events)?;
 
     let zip = BundleZip::create(&bundle_dir, run_dir, env.max_bytes)?;
     let root = p
@@ -646,10 +661,13 @@ fn run_stages(
     }
     if p.commit {
         // RT-1930: no commit without a verified backup; a refusal here puts the old site back online.
+        super::progress::set(&env.work_dir, stage::BACKUP, "running", "", log);
         let db = (prep.store == Store::PdaDb).then_some(env.pda_db.as_path());
-        let sql = (prep.store == Store::FromSql)
-            .then(|| prep.sql.as_deref())
-            .flatten();
+        let sql = if prep.store == Store::FromSql {
+            prep.sql.as_deref()
+        } else {
+            None
+        };
         super::backup::before_commit(
             &env.work_dir,
             run_dir,
@@ -667,6 +685,7 @@ fn run_stages(
         keep_tenant: p.keep_tenant,
         vietqr_only: p.vietqr_only,
     };
+    super::progress::set(&env.work_dir, stage::UPLOAD, "running", "", log);
     let outcome = run_sequence(env.uploader.as_ref(), &zip, plan, events, &ctx)?;
     Ok(Done {
         manifest_sha: zip.bundle.manifest_sha256.clone(),
@@ -675,151 +694,6 @@ fn run_stages(
         rows: zip.rows,
         committed: outcome.commit.is_some(),
         outcome,
+        images,
     })
-}
-
-fn export_bundle(
-    env: &LegacyExportEnv,
-    p: &LegacyExportPayload,
-    prep: &Prepared,
-    out: &Path,
-    events: &RunEvents,
-) -> Result<()> {
-    let mut notify = |f: &crate::contracts::legacy::LegacyBundleFile, bytes: u64| {
-        let mut d = Map::new();
-        d.insert("table", f.table.as_str());
-        d.insert("rows", f.rows);
-        d.insert("bytes", i64::try_from(bytes).unwrap_or(i64::MAX));
-        d.insert("disposition", f.disposition.json_name());
-        events.export(
-            site_event_levels::INFO,
-            "LEGACY_EXPORT_TABLE",
-            &format!("{}: {} rows", f.table, f.rows),
-            d,
-        );
-    };
-    report_vietqr(events, &prep.vietqr);
-    let created = now(&env.clock);
-
-    if p.vietqr_only {
-        let database = p.database.clone().unwrap_or_default();
-        let m = bundle::export_vietqr_only(
-            out,
-            &prep.vietqr,
-            prep.app_version.clone(),
-            &database,
-            &env.exporter,
-            created,
-            &mut notify,
-        )?;
-        written(events, &m, &prep.maintenance.mode, None);
-        return Ok(());
-    }
-
-    let sql = prep.sql.clone().ok_or_else(|| {
-        ExportError::new(
-            stages::EXPORT,
-            codes::LEGACY_EXPORT_FAILED,
-            "no SQL source for the run",
-        )
-    })?;
-    let store: Box<dyn LegacyStore> = match prep.store {
-        Store::FromSql => Box::new(LegacySqlStoreSource::open(sql.clone(), env.zone.clone())?),
-        _ => Box::new(LegacySqliteSource::open(&env.pda_db)?),
-    };
-    let parts = ExportParts {
-        store: store.as_ref(),
-        sql: sql.as_ref(),
-        branding: env.branding.as_ref(),
-        vietqr: &prep.vietqr,
-        app_version: prep.app_version.clone(),
-        maintenance: prep.maintenance.clone(),
-        exporter: env.exporter.clone(),
-        created_at: created,
-    };
-    let manifest = bundle::export(out, &parts, &mut notify)?;
-    let leftovers = bundle::leftovers(&manifest, store.as_ref());
-    if !leftovers.is_empty() {
-        let mut d = Map::new();
-        d.insert("tables", i64::try_from(leftovers.len()).unwrap_or(i64::MAX));
-        d.insert("rows", leftovers.iter().map(|l| l.rows).sum::<i64>());
-        let names: Vec<Json> = leftovers
-            .iter()
-            .take(LEFTOVER_NAMES)
-            .map(|l| Json::from(format!("{}:{}", l.table, l.rows)))
-            .collect();
-        d.insert("names", Json::Array(names));
-        events.export(
-            site_event_levels::WARN,
-            "LEGACY_EXPORT_SQL_LEFTOVERS",
-            "SQL Server still holds rows nobody accounted for; they are not in the bundle",
-            d,
-        );
-    }
-    written(events, &manifest, &prep.maintenance.mode, store.kind());
-    Ok(())
-}
-
-fn written(
-    events: &RunEvents,
-    m: &crate::contracts::legacy::LegacyBundleManifest,
-    mode: &str,
-    store: Option<String>,
-) {
-    let mut d = Map::new();
-    d.insert("files", i64::try_from(m.files.len()).unwrap_or(i64::MAX));
-    d.insert("rows", m.files.iter().map(|f| f.rows).sum::<i64>());
-    d.insert(
-        "left_out",
-        i64::try_from(m.left_out.len()).unwrap_or(i64::MAX),
-    );
-    d.insert("mode", mode);
-    d.insert("database", m.source.sql_database.as_str());
-    d.insert(
-        "app_version",
-        m.source.app_version.clone().unwrap_or_default(),
-    );
-    d.insert(
-        "build_standing",
-        format!("{:?}", builds::standing(m.source.app_version.as_deref())).to_lowercase(),
-    );
-    d.insert(
-        "store",
-        store.unwrap_or_else(|| builds::PDA_DB_STORE.to_owned()),
-    );
-    events.export(
-        site_event_levels::INFO,
-        "LEGACY_EXPORT_WRITTEN",
-        &format!("Bundle written: {} files", m.files.len()),
-        d,
-    );
-}
-
-/// What was found of the VietQR account: bank BIN and the masked account number only,
-/// never the full number.
-fn report_vietqr(events: &RunEvents, vietqr: &VietQrRead) {
-    match vietqr {
-        VietQrRead::Read(_) => {
-            let mut d = Map::new();
-            d.insert("bank_bin", vietqr.value("BankBin").unwrap_or_default());
-            d.insert("account", vietqr.masked_account());
-            events.export(
-                site_event_levels::INFO,
-                "LEGACY_EXPORT_VIETQR",
-                &format!("VietQR account {} read", vietqr.masked_account()),
-                d,
-            );
-        }
-        VietQrRead::NotSet => {}
-        VietQrRead::Unreadable(problem) => {
-            let mut d = Map::new();
-            d.insert("problem", problem.as_str());
-            events.export(
-                site_event_levels::WARN,
-                codes::LEGACY_VIETQR_UNREADABLE,
-                &format!("VietQR account not read: {problem}"),
-                d,
-            );
-        }
-    }
 }

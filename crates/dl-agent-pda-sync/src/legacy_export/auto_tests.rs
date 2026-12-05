@@ -62,6 +62,14 @@ fn a_hold_a_done_marker_and_a_running_export_stop_the_start() {
     mark_done(&work(&t)).unwrap();
     assert_eq!(
         decide(&work(&t), std::slice::from_ref(&a), false),
+        AutoDecision::ImagesPending {
+            site_root: a.clone()
+        },
+        "committed but images not verified yet"
+    );
+    std::fs::write(auto_dir(&work(&t)).join("images_done"), b"verified").unwrap();
+    assert_eq!(
+        decide(&work(&t), std::slice::from_ref(&a), false),
         AutoDecision::Done
     );
     std::fs::write(auto_dir(&work(&t)).join("hold"), b"").unwrap();

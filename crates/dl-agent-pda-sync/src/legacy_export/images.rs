@@ -31,9 +31,24 @@ pub const IMAGE_EXTS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "svg", "b
 /// Deepest folder level walked below an image folder.
 const MAX_DEPTH: usize = 6;
 
+/// One image file found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImageEntry {
+    /// Path relative to the site root, with `/`.
+    pub rel: String,
+    /// Where the file is.
+    pub path: PathBuf,
+    /// Its size.
+    pub bytes: u64,
+    /// Lowercase hex SHA-256.
+    pub sha256: String,
+}
+
 /// What the walk found.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ImageInventory {
+    /// Every readable file, sorted by relative path.
+    pub entries: Vec<ImageEntry>,
     /// Image files.
     pub files: u64,
     /// Their total size in bytes.
@@ -105,6 +120,12 @@ pub fn inventory(site_root: &Path) -> ImageInventory {
                 inv.files += 1;
                 inv.bytes += m.len();
                 let _ = writeln!(inv.manifest, "{rel}\t{}\t{sha}", m.len());
+                inv.entries.push(ImageEntry {
+                    rel,
+                    path: p.clone(),
+                    bytes: m.len(),
+                    sha256: sha,
+                });
             }
             _ => {
                 inv.unreadable += 1;

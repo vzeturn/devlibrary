@@ -18,10 +18,15 @@ pub mod auto;
 pub mod backup;
 pub mod bundle;
 pub mod events;
+pub mod export_stage;
 pub mod handler;
+pub mod image_http;
+pub mod image_step;
+pub mod image_sync;
 pub mod images;
 pub mod offline;
 pub mod payload;
+pub mod progress;
 pub mod sources;
 pub mod sql_source;
 pub mod sqlite_source;
@@ -32,9 +37,13 @@ mod auto_tests;
 #[cfg(test)]
 mod backup_tests;
 #[cfg(test)]
+mod image_sync_tests;
+#[cfg(test)]
 mod images_tests;
 #[cfg(test)]
 mod offline_tests;
+#[cfg(test)]
+mod progress_tests;
 #[cfg(test)]
 mod tests;
 
@@ -140,6 +149,10 @@ pub fn production_env(p: ProductionParts) -> LegacyExportEnv {
         site: Arc::new(offline::IisSite::default()),
         branding: Arc::new(sources::MachineRegistry),
         vietqr: Arc::new(sources::machine_vietqr()),
+        images: Arc::new(image_http::HttpImageUploader::new(
+            p.http.clone(),
+            p.tokens.clone(),
+        )),
         uploader: Arc::new(upload::HttpBundleUploader::new(p.http, p.tokens)),
         events: p.events,
         clock: p.clock,

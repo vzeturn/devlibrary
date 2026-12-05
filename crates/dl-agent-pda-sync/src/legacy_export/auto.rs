@@ -46,8 +46,13 @@ pub enum AutoDecision {
     Ambiguous(usize),
     /// An operator or the hub put a hold on this machine.
     Held,
-    /// A commit already succeeded.
+    /// A commit already succeeded and its images are verified (or the site is gone).
     Done,
+    /// A commit succeeded but the images are not all verified yet: the image step runs again (idempotent).
+    ImagesPending {
+        /// The physical path of the legacy site.
+        site_root: String,
+    },
     /// Tried `MAX_ATTEMPTS` times; waits for the operator.
     GaveUp,
     /// A legacy export is running now.
@@ -72,14 +77,19 @@ pub fn decide(work_dir: &Path, paths: &[String], running: bool) -> AutoDecision 
     if dir.join("hold").exists() {
         return AutoDecision::Held;
     }
-    if dir.join("done").exists() {
-        return AutoDecision::Done;
-    }
     let mut found: Vec<&String> = paths
         .iter()
         .filter(|p| looks_like_pda(Path::new(p.as_str())))
         .collect();
     found.dedup();
+    if dir.join("done").exists() {
+        return match found.as_slice() {
+            [one] if !dir.join("images_done").exists() && !running => AutoDecision::ImagesPending {
+                site_root: (*one).clone(),
+            },
+            _ => AutoDecision::Done,
+        };
+    }
     match found.len() {
         0 => return AutoDecision::NoLegacy,
         1 => {}
@@ -110,6 +120,21 @@ fn count_attempt(work_dir: &Path) -> std::io::Result<()> {
 }
 
 impl LegacyExportCommandHandler {
+    /// Runs the image step again for a site whose commit succeeded (the first run stopped early or the cloud was not ready).
+    fn finish_images(&self, site_root: &str, ctx: &Ctx) {
+        let run_id = Uuid::new_v4().to_string();
+        let events = super::events::RunEvents::new((self.env.events)(&run_id), &run_id);
+        let inv = super::images::inventory(Path::new(site_root));
+        super::image_step::run(
+            self.env.images.as_ref(),
+            &self.env.work_dir,
+            &events,
+            &self.log,
+            &inv,
+            ctx,
+        );
+    }
+
     /// One look: decides and, when it says start, orders the run through the normal handler.
     pub fn auto_tick(&self, ctx: &Ctx) -> AutoDecision {
         let paths = match self.env.site.physical_paths() {
@@ -123,6 +148,10 @@ impl LegacyExportCommandHandler {
             }
         };
         let decision = decide(&self.env.work_dir, &paths, self.running().is_some());
+        if let AutoDecision::ImagesPending { site_root } = &decision {
+            self.finish_images(site_root, ctx);
+            return decision;
+        }
         let AutoDecision::Start { site_root } = &decision else {
             return decision;
         };
@@ -170,12 +199,13 @@ impl LegacyExportCommandHandler {
 /// The loop that calls [`LegacyExportCommandHandler::auto_tick`].
 pub struct AutoMigrateService {
     handler: Arc<LegacyExportCommandHandler>,
+    enabled: bool,
 }
 
 impl AutoMigrateService {
     /// The loop over `handler`.
-    pub fn new(handler: Arc<LegacyExportCommandHandler>) -> AutoMigrateService {
-        AutoMigrateService { handler }
+    pub fn new(handler: Arc<LegacyExportCommandHandler>, enabled: bool) -> AutoMigrateService {
+        AutoMigrateService { handler, enabled }
     }
 }
 
@@ -185,6 +215,15 @@ impl LoopService for AutoMigrateService {
     }
 
     fn run_loop(&mut self, ctx: &Ctx) -> Result<(), ServiceError> {
+        if !self.enabled {
+            // The hub's LegacyAutoMigrate false (per-customer hold): nothing starts here until the module restarts with it on.
+            self.handler.log.info(
+                "legacy auto migrate is held by the hub setting LegacyAutoMigrate",
+                &[],
+            );
+            ctx.wait_done();
+            return Ok(());
+        }
         if !ctx.sleep(FIRST_DELAY) {
             return Ok(());
         }

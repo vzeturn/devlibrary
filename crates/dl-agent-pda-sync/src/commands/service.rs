@@ -228,6 +228,7 @@ pub fn build(
         Box::new(CommandService::new(channel)),
         Box::new(crate::legacy_export::auto::AutoMigrateService::new(
             legacy_export,
+            s.options.legacy_auto_migrate,
         )),
         Box::new(OrderGrantsService::new(grants).with_change_tracking(change_tracking)),
     ])

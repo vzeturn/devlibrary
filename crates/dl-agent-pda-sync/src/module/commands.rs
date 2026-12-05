@@ -179,6 +179,15 @@ impl Runtime {
     /// Then the capture pass timings (`capture_pass_ms`, `capture_open_gap_ms`, RT-1318)
     /// once a pass has run.
     pub fn metrics(&self) -> Vec<(String, Value)> {
+        let mut out = self.queue_metrics();
+        // RT-1930: the legacy migration's stage and image n/N (legacy_* keys), empty when none ran here.
+        out.extend(crate::legacy_export::progress::metrics(
+            self.paths.data_dir(),
+        ));
+        out
+    }
+
+    fn queue_metrics(&self) -> Vec<(String, Value)> {
         let Some(q) = &self.queues else {
             return Vec::new();
         };
