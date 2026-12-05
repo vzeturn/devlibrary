@@ -100,8 +100,14 @@ fn setup(app: &App, dir: &Path, o: &MachineOpts) -> Result<i32, Failure> {
     apply_target(app, dir, o.target.as_ref())?;
     let since = now().saturating_sub(5);
     let (exe_s, data_s) = (exe.display().to_string(), dir.display().to_string());
-    register_service(app, &exe_s, &data_s)
-        .map_err(|e| config(e, "close the Services console and run again"))?;
+    register_inner(app, &exe_s, &data_s).map_err(|e| match e {
+        Register::Pending => Failure::new(
+            PENDING_DELETE_MESSAGE,
+            PENDING_DELETE_NEXT,
+            EXIT_SERVICE_PENDING,
+        ),
+        Register::Other(e) => config(e, "close the Services console and run again"),
+    })?;
     println!("Service {} started; watchdog task registered", app.service);
     for line in crate::av::trust_hint(&av.others, &exe, dir, Some(&sha)) {
         eprintln!("Warning: {line}");
@@ -489,29 +495,86 @@ fn apply_target(app: &App, dir: &Path, target: Option<&Target>) -> Result<(), Fa
 /// Creates or updates the service for `exe run --data <data>`, sets recovery and delayed
 /// start, starts it and registers the watchdog task. Safe to run again.
 pub(crate) fn register_service(app: &App, exe: &str, data: &str) -> Result<(), Error> {
+    register_inner(app, exe, data).map_err(|e| match e {
+        Register::Pending => {
+            Error::Config(format!("{PENDING_DELETE_MESSAGE}; {PENDING_DELETE_NEXT}"))
+        }
+        Register::Other(e) => e,
+    })
+}
+
+/// Exit code when Windows still holds the old service (marked for deletion) after the wait.
+pub const EXIT_SERVICE_PENDING: i32 = 73;
+const PENDING_DELETE_MESSAGE: &str = "Windows còn giữ service cũ (đang chờ xóa) / Windows still holds the old service (marked for deletion)";
+const PENDING_DELETE_NEXT: &str = "đóng Services/Task Manager hoặc khởi động lại máy rồi chạy lại lệnh / close Services and Task Manager or restart the PC, then run the command again";
+const PENDING_DELETE_WAIT: Duration = Duration::from_secs(60);
+const PENDING_DELETE_STEP: Duration = Duration::from_secs(1);
+
+/// Why registering the service failed.
+pub(crate) enum Register {
+    /// The old service was still marked for deletion after the wait.
+    Pending,
+    Other(Error),
+}
+
+/// Runs `attempt` again while it fails with ERROR_SERVICE_MARKED_FOR_DELETE, up to `tries`
+/// calls, calling `pause` between them. Every attempt opens its own handles and drops them
+/// before the next, so Windows can finish the deletion. Other errors end at once.
+pub(crate) fn retry_pending_delete<T>(
+    tries: u32,
+    mut pause: impl FnMut(),
+    mut attempt: impl FnMut() -> Result<T, dl_winsvc::Error>,
+) -> Result<T, Register> {
+    let mut n = 0;
+    loop {
+        n += 1;
+        match attempt() {
+            Ok(v) => return Ok(v),
+            Err(e) if e.code() == Some(codes::SERVICE_MARKED_FOR_DELETE) => {
+                if n >= tries {
+                    return Err(Register::Pending);
+                }
+                pause();
+            }
+            Err(e) => return Err(Register::Other(svc(e))),
+        }
+    }
+}
+
+fn register_inner(app: &App, exe: &str, data: &str) -> Result<(), Register> {
+    let other = |e| Register::Other(svc(e));
     let bin = dl_winsvc::command_line(exe, &["run", "--data", data]);
-    let manager = Manager::connect().map_err(svc)?;
+    let manager = Manager::connect().map_err(other)?;
     let cfg =
         ServiceConfig::new(&app.display, StartType::Automatic, &bin).with_description(DESCRIPTION);
-    let service = match manager.open(&app.service) {
-        Ok(s) => {
-            s.update_config(&cfg).map_err(svc)?;
-            s
-        }
-        Err(e) if e.code() == Some(codes::SERVICE_DOES_NOT_EXIST) => {
-            manager.create(&app.service, &cfg).map_err(svc)?
-        }
-        Err(e) => return Err(svc(e)),
-    };
+    let tries = (PENDING_DELETE_WAIT.as_secs() / PENDING_DELETE_STEP.as_secs()) as u32 + 1;
+    let mut waited = false;
+    let service = retry_pending_delete(
+        tries,
+        || {
+            if !waited {
+                println!("Windows still holds the old service; waiting up to 60 s for it to go...");
+                waited = true;
+            }
+            std::thread::sleep(PENDING_DELETE_STEP);
+        },
+        || match manager.open(&app.service) {
+            Ok(s) => s.update_config(&cfg).map(|()| s),
+            Err(e) if e.code() == Some(codes::SERVICE_DOES_NOT_EXIST) => {
+                manager.create(&app.service, &cfg)
+            }
+            Err(e) => Err(e),
+        },
+    )?;
     // Exit 75 (update installed, restart requested) and crashes both restart the service.
-    crate::service_watch::set_recovery(&service)?;
-    service.set_delayed_auto_start(true).map_err(svc)?;
+    crate::service_watch::set_recovery(&service).map_err(Register::Other)?;
+    service.set_delayed_auto_start(true).map_err(other)?;
     match service.start(&[]) {
         Ok(()) => {}
         Err(e) if e.code() == Some(codes::SERVICE_ALREADY_RUNNING) => {}
-        Err(e) => return Err(svc(e)),
+        Err(e) => return Err(other(e)),
     }
-    crate::service_watch::register(app, exe, data)
+    crate::service_watch::register(app, exe, data).map_err(Register::Other)
 }
 
 /// Waits for a heartbeat answered by the hub after `since`; prints the last log lines if none.
@@ -551,6 +614,65 @@ fn last_lines(path: &Path, n: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn marked() -> dl_winsvc::Error {
+        dl_winsvc::Error::Win32 {
+            op: "ChangeServiceConfigW",
+            code: codes::SERVICE_MARKED_FOR_DELETE,
+        }
+    }
+
+    #[test]
+    fn a_service_marked_for_deletion_is_waited_for_then_created() {
+        let (mut calls, mut pauses) = (0, 0);
+        let r = retry_pending_delete(
+            61,
+            || pauses += 1,
+            || {
+                calls += 1;
+                if calls < 4 {
+                    Err(marked())
+                } else {
+                    Ok("created")
+                }
+            },
+        );
+        assert!(matches!(r, Ok("created")));
+        assert_eq!((calls, pauses), (4, 3));
+    }
+
+    #[test]
+    fn a_service_still_marked_after_the_wait_is_pending() {
+        let (mut calls, mut pauses) = (0, 0);
+        let r: Result<(), Register> = retry_pending_delete(
+            5,
+            || pauses += 1,
+            || {
+                calls += 1;
+                Err(marked())
+            },
+        );
+        assert!(matches!(r, Err(Register::Pending)));
+        assert_eq!((calls, pauses), (5, 4));
+    }
+
+    #[test]
+    fn other_service_errors_are_not_retried() {
+        let mut calls = 0;
+        let r: Result<(), Register> = retry_pending_delete(
+            5,
+            || {},
+            || {
+                calls += 1;
+                Err(dl_winsvc::Error::Win32 {
+                    op: "OpenServiceW",
+                    code: codes::ACCESS_DENIED,
+                })
+            },
+        );
+        assert!(matches!(r, Err(Register::Other(_))));
+        assert_eq!(calls, 1);
+    }
 
     #[test]
     fn like_matches_powershell_wildcards_without_case() {
