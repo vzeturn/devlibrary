@@ -414,6 +414,12 @@ fn supervise(
     loop {
         shared.set_pinned_identity(tracker.pinned());
         let h = shared.health();
+        // Metrics first, from the same reading as the detail: a status that shows this
+        // detail never carries the metrics of an older pass (smile.ok true beside
+        // "SMILE unreachable").
+        for (k, v) in shared.metrics_for(&h).iter() {
+            ctx.set_metric(k, v.clone());
+        }
         let detail = match h.problem() {
             Some(p) => {
                 ctx.set_degraded(&p);
@@ -436,9 +442,6 @@ fn supervise(
                 }
                 ctx.report(r.severity, r.code, &r.message, m);
             }
-        }
-        for (k, v) in shared.metrics().iter() {
-            ctx.set_metric(k, v.clone());
         }
         while let Some(cmd) = ctx.next_command() {
             answer(ctx, &cmd, Some(shared), &detail);
