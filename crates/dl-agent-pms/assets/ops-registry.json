@@ -4287,26 +4287,26 @@
         "bo.vendorContract.list.vendorContracts",
         "bo.pr.list.vendorPrices",
         "bo.vendor.list",
-        "bo.receiving.apply.alloc",
-        "bo.receiving.list.allocFacts",
-        "bo.receiving.list.allocLogs",
-        "bo.receiving.list.allocOptions",
-        "bo.receiving.apply.assetReg",
-        "bo.receiving.list.assetRegFacts",
-        "bo.receiving.list.assetRegLines",
-        "bo.receiving.list.assetRegLogs",
-        "bo.receiving.list.assetRegOptions",
-        "bo.receiving.delete.entry",
-        "bo.receiving.get.entryDetail",
-        "bo.receiving.save.entryHeader",
-        "bo.receiving.list.entryItems",
-        "bo.receiving.list.entry",
-        "bo.receiving.save.entry",
-        "bo.receiving.post",
-        "bo.receiving.list.postFacts",
-        "bo.receiving.unpost.receipt",
-        "bo.receiving.list.postLogs",
-        "bo.receiving.list.postReceipts",
+        "bo.inventory.apply.rcvAlloc",
+        "bo.inventory.list.rcvAllocFacts",
+        "bo.inventory.list.rcvAllocLogs",
+        "bo.inventory.list.rcvAllocOptions",
+        "bo.inventory.apply.rcvAssetReg",
+        "bo.inventory.list.rcvAssetRegFacts",
+        "bo.inventory.list.rcvAssetRegLines",
+        "bo.inventory.list.rcvAssetRegLogs",
+        "bo.inventory.list.rcvAssetRegOptions",
+        "bo.inventory.delete.rcvEntry",
+        "bo.inventory.get.rcvEntry",
+        "bo.inventory.save.rcvEntryHeader",
+        "bo.inventory.list.rcvEntryItems",
+        "bo.inventory.list.rcvEntries",
+        "bo.inventory.save.rcvEntry",
+        "bo.inventory.post.rcvReceipt",
+        "bo.inventory.list.rcvPostFacts",
+        "bo.inventory.unpost.rcvReceipt",
+        "bo.inventory.list.rcvPostLogs",
+        "bo.inventory.list.rcvPostReceipts",
         "fo.stay.get.arrivalsExpected",
         "fo.availability.get.chart",
         "fo.availability.get.contractStatus",
@@ -5125,17 +5125,17 @@
     },
     {
       "from": "bo.inv.rcvAllocApply",
-      "to": "bo.receiving.apply.alloc",
+      "to": "bo.inventory.apply.rcvAlloc",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvAllocCheck",
-      "to": "bo.receiving.list.allocFacts",
+      "to": "bo.inventory.list.rcvAllocFacts",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvAllocLogs",
-      "to": "bo.receiving.list.allocLogs",
+      "to": "bo.inventory.list.rcvAllocLogs",
       "until": "2027-02-28"
     },
     {
@@ -5145,87 +5145,87 @@
     },
     {
       "from": "bo.inv.rcvAllocOptions",
-      "to": "bo.receiving.list.allocOptions",
+      "to": "bo.inventory.list.rcvAllocOptions",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvAssetRegApply",
-      "to": "bo.receiving.apply.assetReg",
+      "to": "bo.inventory.apply.rcvAssetReg",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvAssetRegCheck",
-      "to": "bo.receiving.list.assetRegFacts",
+      "to": "bo.inventory.list.rcvAssetRegFacts",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvAssetRegLines",
-      "to": "bo.receiving.list.assetRegLines",
+      "to": "bo.inventory.list.rcvAssetRegLines",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvAssetRegLogs",
-      "to": "bo.receiving.list.assetRegLogs",
+      "to": "bo.inventory.list.rcvAssetRegLogs",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvAssetRegOptions",
-      "to": "bo.receiving.list.assetRegOptions",
+      "to": "bo.inventory.list.rcvAssetRegOptions",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvEntries",
-      "to": "bo.receiving.list.entry",
+      "to": "bo.inventory.list.rcvEntries",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvEntry",
-      "to": "bo.receiving.get.entryDetail",
+      "to": "bo.inventory.get.rcvEntry",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvEntryDelete",
-      "to": "bo.receiving.delete.entry",
+      "to": "bo.inventory.delete.rcvEntry",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvEntryHeader",
-      "to": "bo.receiving.save.entryHeader",
+      "to": "bo.inventory.save.rcvEntryHeader",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvEntryItems",
-      "to": "bo.receiving.list.entryItems",
+      "to": "bo.inventory.list.rcvEntryItems",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvEntrySave",
-      "to": "bo.receiving.save.entry",
+      "to": "bo.inventory.save.rcvEntry",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvPostCheck",
-      "to": "bo.receiving.list.postFacts",
+      "to": "bo.inventory.list.rcvPostFacts",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvPostList",
-      "to": "bo.receiving.list.postReceipts",
+      "to": "bo.inventory.list.rcvPostReceipts",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvPostLoadBack",
-      "to": "bo.receiving.unpost.receipt",
+      "to": "bo.inventory.unpost.rcvReceipt",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvPostLogs",
-      "to": "bo.receiving.list.postLogs",
+      "to": "bo.inventory.list.rcvPostLogs",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvPostRun",
-      "to": "bo.receiving.post",
+      "to": "bo.inventory.post.rcvReceipt",
       "until": "2027-02-28"
     },
     {
@@ -43719,14 +43719,15 @@
           }
         }
       ]
-    }
-  ],
-  "retired": [
+    },
     {
+      "name": "bo.inventory.apply.rcvAlloc",
       "manifest_name": "bo.inv.rcvAllocApply",
       "manifest_index": 115,
-      "status": "duplicate",
-      "into": "bo.receiving.apply.alloc",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "apply",
+      "sub": "rcvAlloc",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -43845,10 +43846,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvAllocFacts",
       "manifest_name": "bo.inv.rcvAllocCheck",
       "manifest_index": 116,
-      "status": "duplicate",
-      "into": "bo.receiving.list.allocFacts",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvAllocFacts",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -43889,10 +43893,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvAllocLogs",
       "manifest_name": "bo.inv.rcvAllocLogs",
       "manifest_index": 117,
-      "status": "duplicate",
-      "into": "bo.receiving.list.allocLogs",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvAllocLogs",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -43932,10 +43939,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvAllocOptions",
       "manifest_name": "bo.inv.rcvAllocOptions",
       "manifest_index": 119,
-      "status": "duplicate",
-      "into": "bo.receiving.list.allocOptions",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvAllocOptions",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -43950,10 +43960,13 @@
       ]
     },
     {
+      "name": "bo.inventory.apply.rcvAssetReg",
       "manifest_name": "bo.inv.rcvAssetRegApply",
       "manifest_index": 120,
-      "status": "duplicate",
-      "into": "bo.receiving.apply.assetReg",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "apply",
+      "sub": "rcvAssetReg",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -44070,10 +44083,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvAssetRegFacts",
       "manifest_name": "bo.inv.rcvAssetRegCheck",
       "manifest_index": 121,
-      "status": "duplicate",
-      "into": "bo.receiving.list.assetRegFacts",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvAssetRegFacts",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -44106,10 +44122,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvAssetRegLines",
       "manifest_name": "bo.inv.rcvAssetRegLines",
       "manifest_index": 122,
-      "status": "duplicate",
-      "into": "bo.receiving.list.assetRegLines",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvAssetRegLines",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -44149,10 +44168,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvAssetRegLogs",
       "manifest_name": "bo.inv.rcvAssetRegLogs",
       "manifest_index": 123,
-      "status": "duplicate",
-      "into": "bo.receiving.list.assetRegLogs",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvAssetRegLogs",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -44192,10 +44214,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvAssetRegOptions",
       "manifest_name": "bo.inv.rcvAssetRegOptions",
       "manifest_index": 124,
-      "status": "duplicate",
-      "into": "bo.receiving.list.assetRegOptions",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvAssetRegOptions",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -44210,10 +44235,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvEntries",
       "manifest_name": "bo.inv.rcvEntries",
       "manifest_index": 125,
-      "status": "duplicate",
-      "into": "bo.receiving.list.entry",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvEntries",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -44240,10 +44268,13 @@
       ]
     },
     {
+      "name": "bo.inventory.get.rcvEntry",
       "manifest_name": "bo.inv.rcvEntry",
       "manifest_index": 126,
-      "status": "duplicate",
-      "into": "bo.receiving.get.entryDetail",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "get",
+      "sub": "rcvEntry",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -44271,10 +44302,13 @@
       ]
     },
     {
+      "name": "bo.inventory.delete.rcvEntry",
       "manifest_name": "bo.inv.rcvEntryDelete",
       "manifest_index": 127,
-      "status": "duplicate",
-      "into": "bo.receiving.delete.entry",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "delete",
+      "sub": "rcvEntry",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -44314,10 +44348,13 @@
       ]
     },
     {
+      "name": "bo.inventory.save.rcvEntryHeader",
       "manifest_name": "bo.inv.rcvEntryHeader",
       "manifest_index": 128,
-      "status": "duplicate",
-      "into": "bo.receiving.save.entryHeader",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "save",
+      "sub": "rcvEntryHeader",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -44380,10 +44417,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvEntryItems",
       "manifest_name": "bo.inv.rcvEntryItems",
       "manifest_index": 129,
-      "status": "duplicate",
-      "into": "bo.receiving.list.entryItems",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvEntryItems",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -44405,10 +44445,13 @@
       ]
     },
     {
+      "name": "bo.inventory.save.rcvEntry",
       "manifest_name": "bo.inv.rcvEntrySave",
       "manifest_index": 130,
-      "status": "duplicate",
-      "into": "bo.receiving.save.entry",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "save",
+      "sub": "rcvEntry",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -44537,10 +44580,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvPostFacts",
       "manifest_name": "bo.inv.rcvPostCheck",
       "manifest_index": 131,
-      "status": "duplicate",
-      "into": "bo.receiving.list.postFacts",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvPostFacts",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -44561,10 +44607,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvPostReceipts",
       "manifest_name": "bo.inv.rcvPostList",
       "manifest_index": 132,
-      "status": "duplicate",
-      "into": "bo.receiving.list.postReceipts",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvPostReceipts",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -44591,10 +44640,13 @@
       ]
     },
     {
+      "name": "bo.inventory.unpost.rcvReceipt",
       "manifest_name": "bo.inv.rcvPostLoadBack",
       "manifest_index": 133,
-      "status": "duplicate",
-      "into": "bo.receiving.unpost.receipt",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "unpost",
+      "sub": "rcvReceipt",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -44639,10 +44691,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvPostLogs",
       "manifest_name": "bo.inv.rcvPostLogs",
       "manifest_index": 134,
-      "status": "duplicate",
-      "into": "bo.receiving.list.postLogs",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvPostLogs",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -44675,10 +44730,13 @@
       ]
     },
     {
+      "name": "bo.inventory.post.rcvReceipt",
       "manifest_name": "bo.inv.rcvPostRun",
       "manifest_index": 135,
-      "status": "duplicate",
-      "into": "bo.receiving.post",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "post",
+      "sub": "rcvReceipt",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -44722,7 +44780,9 @@
           ]
         }
       ]
-    },
+    }
+  ],
+  "retired": [
     {
       "manifest_name": "bo.pur.departments",
       "manifest_index": 150,
