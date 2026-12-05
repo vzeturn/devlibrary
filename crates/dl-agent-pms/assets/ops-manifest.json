@@ -37107,7 +37107,26 @@
               "isHold",
               "HotelID"
             ],
-            "where": [],
+            "where": [
+              {
+                "column": "nSeq",
+                "op": ">=",
+                "param": {
+                  "name": "seqFrom",
+                  "type": "bigint",
+                  "arg": "seqFrom"
+                }
+              },
+              {
+                "column": "nSeq",
+                "op": "<",
+                "param": {
+                  "name": "seqBefore",
+                  "type": "bigint",
+                  "arg": "seqBefore"
+                }
+              }
+            ],
             "order_by": [],
             "max_rows": 10000
           }
@@ -37186,7 +37205,26 @@
               "PendingNotes",
               "HotelID"
             ],
-            "where": [],
+            "where": [
+              {
+                "column": "MaintainSeq",
+                "op": ">=",
+                "param": {
+                  "name": "seqFrom",
+                  "type": "bigint",
+                  "arg": "seqFrom"
+                }
+              },
+              {
+                "column": "MaintainSeq",
+                "op": "<",
+                "param": {
+                  "name": "seqBefore",
+                  "type": "bigint",
+                  "arg": "seqBefore"
+                }
+              }
+            ],
             "order_by": [],
             "max_rows": 10000
           }
