@@ -17,10 +17,11 @@ use crate::agent::executor::{ExecError, Executor};
 use crate::agent::health::Health;
 use crate::agent::journal::Journal;
 use crate::agent::pms_queue::Queued;
-use crate::agent::secrets::TenantKeyStore;
+use crate::agent::secrets::{ImportOutcome, TenantKeyStore};
 use crate::agent::snapshots::{Snapshot, SnapshotStore};
 use crate::agent::vault::LegalVault;
 use crate::contracts::errors::{self, EXPIRED_MESSAGE, LOCK_TIMEOUT};
+use crate::contracts::key_vault::TenantKeyVault;
 use crate::contracts::values::{parse_base64, to_base64};
 use crate::contracts::{
     OperationKind, PmsRequest, PmsResponse, PmsResultSet, PmsRow, Status, catalog, delta, hasher,
@@ -275,6 +276,9 @@ impl Processor {
     /// Wrap/unwrap a data key with the tenant master key; only the escrow export returns the
     /// key itself.
     fn key_op(&self, request: &PmsRequest) -> PmsResponse {
+        if request.operation == key_vault::OP_IMPORT {
+            return self.import_key(request);
+        }
         let output = (|| -> Result<Vec<u8>, String> {
             let vault = self.keys.vault().map_err(|e| e.to_string())?;
             if request.operation == key_vault::OP_EXPORT {
@@ -306,6 +310,65 @@ impl Processor {
                     Status::Rejected,
                     Some("Key operation rejected.".into()),
                 )
+            }
+        }
+    }
+
+    /// `crypto.import-key` (RT-2112): restores an escrowed key. Refused unless the key is 32
+    /// bytes, has the expected fingerprint and unwraps the probe the cloud took from the
+    /// tenant's ring. Answers and logs carry fingerprints and reason codes only, never the key.
+    fn import_key(&self, request: &PmsRequest) -> PmsResponse {
+        let outcome = (|| -> Result<ImportOutcome, &'static str> {
+            let param = |name: &str| -> Result<String, &'static str> {
+                match request.parameters.get(name) {
+                    Some(Some(v)) if !v.trim().is_empty() => Ok(v.trim().to_string()),
+                    _ => Err("missing-parameter"),
+                }
+            };
+            let key = parse_base64(&param(key_vault::KEY_PARAM)?).ok_or("bad-key")?;
+            let candidate = TenantKeyVault::new(&key).map_err(|_| "bad-key")?;
+            if candidate.fingerprint() != param(key_vault::FINGERPRINT_PARAM)?.to_ascii_lowercase()
+            {
+                return Err("fingerprint-mismatch");
+            }
+            let probe = parse_base64(&param(key_vault::PROBE_PARAM)?).ok_or("probe-failed")?;
+            let context = param(key_vault::PROBE_CONTEXT_PARAM)?;
+            candidate
+                .unwrap(&probe, &context)
+                .map_err(|_| "probe-failed")?;
+            self.keys.import(&key).map_err(|r| r.code())
+        })();
+        match outcome {
+            Ok(ImportOutcome::Unchanged { fingerprint }) => {
+                dl_log::info!("Tenant key import: this key is already in place"; fingerprint = %fingerprint);
+                single_value(
+                    request,
+                    key_vault::RESULT_COLUMN,
+                    Some(format!("unchanged:{fingerprint}")),
+                )
+            }
+            Ok(ImportOutcome::Imported {
+                fingerprint,
+                previous,
+                backup,
+            }) => {
+                dl_log::warn!(
+                    "Tenant key imported: the key file was replaced and the agent now uses the restored key";
+                    fingerprint = %fingerprint,
+                    previous = %previous,
+                    backup = %backup.as_ref().map_or("none".to_string(), |p| p.display().to_string())
+                );
+                single_value(
+                    request,
+                    key_vault::RESULT_COLUMN,
+                    Some(format!("imported:{fingerprint};previous:{previous}")),
+                )
+            }
+            Err(reason) => {
+                dl_log::warn!("Key import rejected"; operation = %request.operation, reason = %reason);
+                let detail = format!("Key import rejected: {reason}");
+                self.health.op_refused(&request.operation, &detail);
+                PmsResponse::bare(&request.request_id, Status::Rejected, Some(detail))
             }
         }
     }

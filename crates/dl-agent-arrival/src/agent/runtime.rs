@@ -127,10 +127,13 @@ impl Parts {
             Arc::clone(&wiring.clock),
             &user_agent,
         )?;
-        let keys = Arc::new(TenantKeyStore::new(
-            &settings.tenant_key,
-            layout.resolve(&settings.tenant_key_file),
-        ));
+        let keys = Arc::new(
+            TenantKeyStore::new(
+                &settings.tenant_key,
+                layout.resolve(&settings.tenant_key_file),
+            )
+            .with_enroll_record(layout.install_dir()),
+        );
         let journal = Arc::new(Journal::open(
             &layout.resolve(&settings.idempotency_file),
             Arc::clone(&wiring.clock),
