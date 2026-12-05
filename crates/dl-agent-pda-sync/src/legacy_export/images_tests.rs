@@ -33,3 +33,43 @@ fn a_missing_root_is_an_empty_inventory() {
     let i = inventory(&std::env::temp_dir().join("pda-no-such-site-root"));
     assert_eq!((i.files, i.bytes), (0, 0));
 }
+
+#[test]
+fn an_aspnet_core_site_keeps_its_images_under_wwwroot() {
+    // RT-1930 Awaken 05/12: the item photos of MM-PDA are in <site>\wwwroot\ItemImages, not <site>\ItemImages.
+    let t = tmp();
+    std::fs::create_dir_all(t.join("wwwroot").join("ItemImages")).unwrap();
+    std::fs::create_dir_all(t.join("wwwroot").join("css")).unwrap();
+    std::fs::write(t.join("wwwroot").join("ItemImages").join("A1.jpg"), b"abc").unwrap();
+    std::fs::write(t.join("wwwroot").join("css").join("logo.png"), b"zz").unwrap();
+    let i = inventory(&t);
+    assert_eq!((i.files, i.bytes, i.unreadable), (1, 3, 0));
+    assert!(i.manifest.starts_with("wwwroot/ItemImages/A1.jpg\t3\t"));
+}
+
+#[test]
+fn the_wwwroot_folder_is_matched_without_case_and_a_site_root_that_is_wwwroot_itself_still_works() {
+    let t = tmp();
+    std::fs::create_dir_all(t.join("WWWRoot").join("itemimages")).unwrap();
+    std::fs::write(t.join("WWWRoot").join("itemimages").join("B2.png"), b"de").unwrap();
+    assert_eq!(inventory(&t).files, 1);
+    assert_eq!(inventory(&t.join("WWWRoot")).files, 1);
+}
+
+#[test]
+fn the_counts_say_which_folder_holds_the_files() {
+    let t = tmp();
+    std::fs::create_dir_all(t.join("wwwroot").join("ItemImages")).unwrap();
+    std::fs::create_dir_all(t.join("Images")).unwrap();
+    std::fs::write(t.join("wwwroot").join("ItemImages").join("A1.jpg"), b"abc").unwrap();
+    std::fs::write(t.join("wwwroot").join("ItemImages").join("A2.jpg"), b"abc").unwrap();
+    std::fs::write(t.join("Images").join("x.png"), b"de").unwrap();
+    let i = inventory(&t);
+    assert_eq!(
+        i.by_folder,
+        vec![
+            ("Images".to_owned(), 1),
+            ("wwwroot/ItemImages".to_owned(), 2)
+        ]
+    );
+}
