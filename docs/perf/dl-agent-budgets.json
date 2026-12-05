@@ -1,0 +1,101 @@
+{
+  "_note": "dl-agent speed budgets (RT-2078). Measured on the Intel iMac (20 threads, macOS, release profile). Ratchet: a value may only go down (scripts/perf/check.mjs --ratchet lowers, never raises). Each budget is about 2.5x the worst of 3 quiet runs after the 05/12 fixes.",
+  "metrics": {
+    "command_ack_delay": {
+      "budget": 1,
+      "unit": "s",
+      "group": "core",
+      "what": "simulated seconds from the heartbeat that delivered a module command to the upload of its result"
+    },
+    "heartbeat_cpu": {
+      "budget": 1.5,
+      "unit": "ms",
+      "group": "core",
+      "what": "one heartbeat step against an in-process hub (body, signature, JSON, beat file)"
+    },
+    "idle_step": {
+      "budget": 25,
+      "unit": "us",
+      "group": "core",
+      "what": "one 1 s loop step when nothing is due"
+    },
+    "idle_cpu_per_minute": {
+      "budget": 1.5,
+      "unit": "ms",
+      "group": "core",
+      "what": "idle_step x 60"
+    },
+    "cold_start_to_first_heartbeat": {
+      "budget": 150,
+      "unit": "ms",
+      "group": "core",
+      "what": "Agent::new + boot + first step with one heartbeat (in process)"
+    },
+    "part_put_beat": {
+      "budget": 1000,
+      "unit": "us",
+      "group": "core",
+      "what": "liveness file write (no fsync)"
+    },
+    "part_sign": {
+      "budget": 400,
+      "unit": "us",
+      "group": "core",
+      "what": "Ed25519 request signature"
+    },
+    "part_hub_heartbeat": {
+      "budget": 400,
+      "unit": "us",
+      "group": "core",
+      "what": "HubClient::heartbeat incl. signature, in-process transport"
+    },
+    "part_body": {
+      "budget": 60,
+      "unit": "us",
+      "group": "core",
+      "what": "heartbeat body build"
+    },
+    "part_survey": {
+      "budget": 20,
+      "unit": "us",
+      "group": "core",
+      "what": "survey hash per heartbeat"
+    },
+    "cold_start_process_to_first_heartbeat": {
+      "budget": 100,
+      "unit": "ms",
+      "group": "e2e",
+      "what": "process spawn to first heartbeat at a local fake hub"
+    },
+    "command_ack_median": {
+      "budget": 4500,
+      "unit": "ms",
+      "group": "e2e",
+      "what": "queue sys.ping at a random point of a 5 s heartbeat cycle to its result at the hub (median of 6)"
+    },
+    "command_ack_worst": {
+      "budget": 6500,
+      "unit": "ms",
+      "group": "e2e",
+      "what": "same, worst of 6 (pickup <= 5 s heartbeat + <= 1 s loop tick + 0.5 s module poll)"
+    },
+    "peak_rss_idle": {
+      "budget": 8,
+      "unit": "MiB",
+      "group": "e2e",
+      "what": "resident set after 60 s idle (sys module only)"
+    },
+    "idle_cpu_per_minute_e2e": {
+      "budget": 60,
+      "unit": "ms",
+      "group": "e2e",
+      "what": "CPU time per idle minute of the real process (ps resolution 10 ms)"
+    },
+    "release_binary_size": {
+      "budget": 19,
+      "unit": "MiB",
+      "group": "e2e",
+      "what": "target/release/dl-agent (macOS x86_64, strip, fat LTO; the Windows exe differs)"
+    }
+  }
+}
