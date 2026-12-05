@@ -592,7 +592,10 @@ mod tests {
         assert_eq!(o.upload_batches_per_cycle, 16);
         assert_eq!(o.upload_blobs_per_cycle, 7);
         assert!(o.auto_update);
-        assert!(!o.legacy_auto_migrate, "auto migrate is off unless the hub turns it on");
+        assert!(
+            !o.legacy_auto_migrate,
+            "auto migrate is off unless the hub turns it on"
+        );
         assert!(
             load(&[("Agent:LegacyAutoMigrate", Some("true"))])
                 .unwrap()
