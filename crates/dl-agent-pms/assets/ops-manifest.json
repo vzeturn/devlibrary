@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "da11ae283adaab8c89ea035fd10fcb00df4b6cba5fb8044bd5e2eac2edb24387",
+  "allowlist_hash": "ead77db0e5550b6d9bf8641a9940bc9536cedb8b328f8c9c9fa00d4911ef3e15",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -328,7 +328,11 @@
     "SMILE_Bo_GlTt99Reverse",
     "SMILE_Bo_GlTt99PeriodCheck",
     "SMILE_Bo_GlTt99PeriodSet",
-    "SMILE_Bo_GlTt99BudgetActual"
+    "SMILE_Bo_GlTt99BudgetActual",
+    "SMILE_Pur_SecClerkRights",
+    "SMILE_Pur_SecClerkRightsSet",
+    "SMILE_Pur_SecReportGrants",
+    "SMILE_Pur_SecReportGrantsSet"
   ],
   "tables": [
     {
@@ -36845,6 +36849,160 @@
               "arg": "accNo",
               "size": 20,
               "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purSec.clerkRights",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_SecClerkRights",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "TargetClerkID",
+              "type": "varchar",
+              "arg": "targetClerkId",
+              "size": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purSec.clerkRightsSet",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_SecClerkRightsSet",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "TargetClerkID",
+              "type": "varchar",
+              "arg": "targetClerkId",
+              "size": 10
+            },
+            {
+              "name": "ExpectedJson",
+              "type": "nvarchar",
+              "arg": "expectedJson",
+              "size": "max"
+            },
+            {
+              "name": "GrantJson",
+              "type": "nvarchar",
+              "arg": "grantJson",
+              "size": "max"
+            },
+            {
+              "name": "RevokeJson",
+              "type": "nvarchar",
+              "arg": "revokeJson",
+              "size": "max"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purSec.reportGrants",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_SecReportGrants",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "TargetClerkID",
+              "type": "varchar",
+              "arg": "targetClerkId",
+              "size": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.purSec.reportGrantsSet",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_SecReportGrantsSet",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "TargetClerkID",
+              "type": "varchar",
+              "arg": "targetClerkId",
+              "size": 10
+            },
+            {
+              "name": "Mode",
+              "type": "varchar",
+              "arg": "mode",
+              "size": 10
+            },
+            {
+              "name": "ExpectedJson",
+              "type": "nvarchar",
+              "arg": "expectedJson",
+              "size": "max"
+            },
+            {
+              "name": "GrantJson",
+              "type": "nvarchar",
+              "arg": "grantJson",
+              "size": "max"
+            },
+            {
+              "name": "RevokeJson",
+              "type": "nvarchar",
+              "arg": "revokeJson",
+              "size": "max"
             }
           ]
         }
