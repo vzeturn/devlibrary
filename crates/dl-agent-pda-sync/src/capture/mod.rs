@@ -22,6 +22,7 @@ pub mod plan;
 pub mod report;
 pub mod runner;
 pub mod scheduler;
+mod schema_health;
 pub mod shadow_manifest;
 pub mod sinks;
 pub mod sinks_bridge;

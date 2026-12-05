@@ -508,7 +508,7 @@ describe('/rt/v1 audit', () => {
     const body = (await res.json()) as { agents: Record<string, unknown>[] };
     const a = body.agents.find((x) => x.id === agent.id);
     expect(a).toMatchObject({ tenant_id: 'acme-hotel', version: '1.2.3', online: true, products: [], heartbeat: { modules: [{ name: 'pda-sync', state: 'degraded' }] } });
-    expect(Object.keys(a ?? {}).sort()).toEqual(['channel', 'heartbeat', 'id', 'last_seen_at', 'online', 'products', 'site_id', 'tenant_id', 'version']);
+    expect(Object.keys(a ?? {}).sort()).toEqual(['channel', 'heartbeat', 'id', 'last_seen_at', 'online', 'pinned_version', 'products', 'site_id', 'tenant_id', 'version']);
     const text = JSON.stringify(body);
     expect(text).not.toContain('hunter2');
     expect(text).not.toContain('FO-SERVER');
@@ -516,6 +516,19 @@ describe('/rt/v1 audit', () => {
     expect(((await (await rt('GET', '/agents?tenant_id=other')).json()) as { agents: unknown[] }).agents).toEqual([]);
     expect((await rt('GET', '/agents', undefined, { bearer: null })).status).toBe(401);
     expect((await rt('POST', '/agents', {})).status).toBeGreaterThanOrEqual(400);
+  });
+
+  it('GET /agents gives each agent the channel it reports and its local version pin (RT-2099)', async () => {
+    const pinned = await enrollAgent(env, 'acme-hotel');
+    await signed(env, pinned, 'POST', '/v1/heartbeat', heartbeatBody(pinned, '1.4.2', { channel: 'canary', update_pin: '1.4.2', update_blocked: 'pinned' }));
+    const plain = await enrollAgent(env, 'acme-hotel');
+    await signed(env, plain, 'POST', '/v1/heartbeat', heartbeatBody(plain, '1.4.3', { update_pin: 'not a version' }));
+    const silent = await enrollAgent(env, 'acme-hotel');
+    const body = (await (await rt('GET', '/agents')).json()) as { agents: { id: string; channel: unknown; pinned_version: unknown }[] };
+    const lane = (id: string) => body.agents.find((x) => x.id === id);
+    expect(lane(pinned.id)).toMatchObject({ channel: 'canary', pinned_version: '1.4.2' });
+    expect(lane(plain.id)).toMatchObject({ channel: 'stable', pinned_version: null });
+    expect(lane(silent.id)).toMatchObject({ channel: 'stable', pinned_version: null });
   });
 
   it('stores a route template, or /rt/v1/* for any other path, and still audits the call', async () => {

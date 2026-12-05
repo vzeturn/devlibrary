@@ -233,7 +233,22 @@ function rtModules(heartbeat: unknown): { name: string; state: string; detail: s
   });
 }
 
-/** Read-only list of live agents (RT adoption reconcile): ids, version, channel, presence, products, module states. No hostname, os or secrets. */
+/** A plain release version (major.minor.patch, optional pre-release/build), as `dl-agent install x.y.z` pins it. */
+const PIN = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]{1,40})?$/;
+
+/**
+ * What a reinstall on this agent would follow (RT-2099): the channel the agent reported in its last heartbeat
+ * (its local `update-channel` choice, else the hub's assignment; install.ps1 reads the same value from
+ * heartbeat.json), 'stable' when it reported none; and its local version pin (`update_pin`), null when none.
+ */
+export function rtUpdateLane(heartbeat: unknown): { channel: 'stable' | 'canary'; pinned_version: string | null } {
+  const hb = (heartbeat ?? {}) as { channel?: unknown; update_pin?: unknown };
+  const channel = hb.channel === 'canary' ? 'canary' : 'stable';
+  const pin = typeof hb.update_pin === 'string' && PIN.test(hb.update_pin) ? hb.update_pin : null;
+  return { channel, pinned_version: pin };
+}
+
+/** Read-only list of live agents (RT adoption reconcile): ids, version, channel, pinned version, presence, products, module states. No hostname, os or secrets. */
 rtRoutes.get('/agents', async (c) => {
   const tenant = c.req.query('tenant_id');
   if (tenant !== undefined && !ID.test(tenant)) throw new HttpError(400, 'invalid_tenant_id');
@@ -244,7 +259,7 @@ rtRoutes.get('/agents', async (c) => {
       tenant_id: a.tenant_id,
       site_id: a.site_id,
       version: a.version,
-      channel: a.channel,
+      ...rtUpdateLane(a.heartbeat),
       online: a.online,
       last_seen_at: a.last_seen_at,
       products: a.products.map((p) => ({ product: p.product, external_id: p.external_id })),
