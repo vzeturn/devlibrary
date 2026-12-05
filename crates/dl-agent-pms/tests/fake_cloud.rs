@@ -206,7 +206,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
     let reg = dl_agent_pms::registry::Registry::load().unwrap();
     let all = reg.effective(None, &[]).unwrap();
     assert_eq!(ops, reg.hello_ops(&all));
-    assert_eq!(ops.len(), 587 + reg.aliases().len());
+    assert_eq!(ops.len(), 591 + reg.aliases().len());
     assert!(ops.contains(&"fo.hotel.get.date@1") && ops.contains(&"fo.hotelDate.get@1"));
     // An old cloud never sees the extension keys.
     for k in ["profile", "registry_hash", "registry_ver"] {
@@ -236,7 +236,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
     assert_eq!(journal.get("entries").and_then(Value::as_u64), Some(1));
     assert_eq!(journal.get("full").and_then(Value::as_bool), Some(false));
     let ops = status.get("ops").and_then(Value::as_array).expect("ops");
-    assert_eq!(ops.len(), 587 + reg.aliases().len());
+    assert_eq!(ops.len(), 591 + reg.aliases().len());
 
     // An op for a database outside SMILE_FO/POS/BO is a bad frame: the agent closes.
     assert!(r.command("pms.reconnect").ok);

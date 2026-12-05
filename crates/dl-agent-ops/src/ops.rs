@@ -1144,6 +1144,10 @@ mod tests {
                 "bo.gl.periodCheck@1",
                 "bo.gl.periodSet@1",
                 "bo.gl.budgetActual@1",
+                "bo.purSec.clerkRights@1",
+                "bo.purSec.clerkRightsSet@1",
+                "bo.purSec.reportGrants@1",
+                "bo.purSec.reportGrantsSet@1",
             ]
         );
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its
