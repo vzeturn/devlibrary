@@ -428,6 +428,8 @@ fo.lookup.clerkPermissions,fo.clerk.list.permissions,rename: SMILE domain area <
 fo.lookup.clerkPermissionsByClerk,fo.clerk.get.permissionsByClerk,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.clients,fo.profile.list.clients,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.cnfList,fo.reservation.list.cnf,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+fo.lookup.coCheckList,fo.housekeeping.list.coCheckList,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+fo.lookup.coJobConfig,fo.housekeeping.list.coJobs,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.crReports,fo.report.list.crReports,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.crRptGroups,fo.report.list.crRptGroups,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.currencies,fo.transaction.list.currency,merge: select is a subset of the keeper (alias to keeper)
@@ -446,6 +448,8 @@ fo.lookup.houseFolios,fo.folio.list.houseFolios,rename: SMILE domain area <famil
 fo.lookup.houseRooms,fo.room.list,merge: select is a subset of the keeper (alias to keeper)
 fo.lookup.jobDefs,fo.housekeeping.list.jobDefs,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.lostFound,fo.housekeeping.get.lostFound,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+fo.lookup.maintainJob,fo.housekeeping.get.maintainJob,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+fo.lookup.maintainJobs,fo.housekeeping.list.maintainJobs,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.nightAuditStatus,fo.hotel.get.nightAuditStatus,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.nightPackJobs,fo.report.list.nightPackJobs,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.ownerExpCodes,fo.owner.list.expCodes,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
@@ -462,14 +466,18 @@ fo.lookup.residenceFolios,fo.folio.list.residenceFolios,rename: SMILE domain are
 fo.lookup.residenceGuests,fo.folio.list.residenceGuests,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.roomBudget,fo.report.get.roomBudget,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.roomList,fo.room.list,merge: select is a subset of the keeper (alias to keeper)
+fo.lookup.roomMaintainants,fo.housekeeping.list.maintainAssignments,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+fo.lookup.roomMaintainantsOfJob,fo.housekeeping.list.jobAssignments,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.roomOos,fo.housekeeping.list.oos,merge: select is a subset of the keeper (alias to keeper)
 fo.lookup.roomOwners,fo.owner.list.roomOwners,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+fo.lookup.roomPlaces,fo.room.list.places,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.roomSurcharges,fo.rate.list.roomSurcharges,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.salesAccounts,fo.sales.list.accounts,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.serviceBookings,fo.service.list.bookings,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.serviceDefs,fo.service.list.defs,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.serviceUnits,fo.service.list.units,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.taClasses,fo.sales.list.taClasses,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+fo.lookup.voucherFolios,fo.reservation.search.voucherFolios,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.wakeupDatabase,fo.hotel.list.globalParamRows,merge: select is a subset of the keeper (alias to keeper)
 fo.lookup.wakeups,fo.wakeup.list,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 fo.lookup.wakeupsByDay,fo.wakeup.get.wakeupsByDay,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]

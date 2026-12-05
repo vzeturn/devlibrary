@@ -1148,6 +1148,14 @@ mod tests {
                 "bo.purSec.clerkRightsSet@1",
                 "bo.purSec.reportGrants@1",
                 "bo.purSec.reportGrantsSet@1",
+                "fo.lookup.maintainJobs@1",
+                "fo.lookup.maintainJob@1",
+                "fo.lookup.roomMaintainants@1",
+                "fo.lookup.roomMaintainantsOfJob@1",
+                "fo.lookup.roomPlaces@1",
+                "fo.lookup.voucherFolios@1",
+                "fo.lookup.coJobConfig@1",
+                "fo.lookup.coCheckList@1",
             ]
         );
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its

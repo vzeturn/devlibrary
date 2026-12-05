@@ -372,8 +372,8 @@ fn registry_counts_are_the_adr_numbers() {
     );
     assert_eq!(
         arr(&reg, "ops").len(),
-        591,
-        "593 manifest ops + bo.purSec.options - 40 retired + 18 fo.lookup.* reads azolo-pms calls (RT-2055 phase 4) + 16 bo.gl (RT-1991) + 4 bo.security rights / report grants (RT-1856)"
+        599,
+        "593 manifest ops + bo.purSec.options - 40 retired + 18 fo.lookup.* reads azolo-pms calls (RT-2055 phase 4) + 16 bo.gl (RT-1991) + 4 bo.security rights / report grants (RT-1856) + 8 RT-1711 fo.lookup selects"
     );
 }
 

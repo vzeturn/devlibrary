@@ -3493,6 +3493,73 @@
           "Description",
           "UserDefCode"
         ]
+      },
+      {
+        "name": "MaintainJob",
+        "columns": [
+          "CreateBy",
+          "CreateTime",
+          "Description",
+          "HotelID",
+          "IsCancel",
+          "IsFinished",
+          "isHold",
+          "IsWorking",
+          "JobDesc",
+          "JobID",
+          "LastChangeBy",
+          "LastChangeTime",
+          "nSeq",
+          "Prio",
+          "QTy",
+          "Ref",
+          "RoomCode",
+          "RqDept"
+        ]
+      },
+      {
+        "name": "RoomMaintainant",
+        "columns": [
+          "AssignDept",
+          "AssignStaff",
+          "BeginTime",
+          "CompleteTime",
+          "EndTime",
+          "HotelID",
+          "MaintainSeq",
+          "nSeq",
+          "PendingNotes"
+        ]
+      },
+      {
+        "name": "FolioVoucher",
+        "columns": [
+          "FolioNum",
+          "HotelID",
+          "IsCancel",
+          "VoucherNo"
+        ]
+      },
+      {
+        "name": "COJobConfig",
+        "columns": [
+          "HotelID",
+          "Job",
+          "nSeq",
+          "RoomType"
+        ]
+      },
+      {
+        "name": "FolioCOCheckList",
+        "columns": [
+          "ChangedClerkID",
+          "ChangedTime",
+          "COJob",
+          "Comment",
+          "FolioNum",
+          "HotelID",
+          "nSeq"
+        ]
       }
     ],
     "excluded_proc_patterns": [
@@ -3828,7 +3895,15 @@
         "fo.profile.list.userDefine5",
         "fo.profile.list.userDefine6",
         "fo.profile.list.userDefine7",
-        "fo.profile.list.userDefine8"
+        "fo.profile.list.userDefine8",
+        "fo.housekeeping.list.maintainJobs",
+        "fo.housekeeping.get.maintainJob",
+        "fo.housekeeping.list.maintainAssignments",
+        "fo.housekeeping.list.jobAssignments",
+        "fo.room.list.places",
+        "fo.reservation.search.voucherFolios",
+        "fo.housekeeping.list.coJobs",
+        "fo.housekeeping.list.coCheckList"
       ]
     },
     "azolo-pur": {
@@ -7565,6 +7640,46 @@
     {
       "from": "bo.purSec.reportGrantsSet",
       "to": "bo.security.apply.reportGrants",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.maintainJobs",
+      "to": "fo.housekeeping.list.maintainJobs",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.maintainJob",
+      "to": "fo.housekeeping.get.maintainJob",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.roomMaintainants",
+      "to": "fo.housekeeping.list.maintainAssignments",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.roomMaintainantsOfJob",
+      "to": "fo.housekeeping.list.jobAssignments",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.roomPlaces",
+      "to": "fo.room.list.places",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.voucherFolios",
+      "to": "fo.reservation.search.voucherFolios",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.coJobConfig",
+      "to": "fo.housekeeping.list.coJobs",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.coCheckList",
+      "to": "fo.housekeeping.list.coCheckList",
       "until": "2027-02-28"
     }
   ],
@@ -43180,6 +43295,349 @@
               "size": "max"
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "fo.housekeeping.list.maintainJobs",
+      "manifest_name": "fo.lookup.maintainJobs",
+      "manifest_index": 633,
+      "family": "fo",
+      "area": "housekeeping",
+      "verb": "list",
+      "sub": "maintainJobs",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MaintainJob",
+            "columns": [
+              "nSeq",
+              "JobID",
+              "JobDesc",
+              "Description",
+              "Ref",
+              "RoomCode",
+              "CreateTime",
+              "CreateBy",
+              "LastChangeTime",
+              "LastChangeBy",
+              "RqDept",
+              "Prio",
+              "QTy",
+              "IsCancel",
+              "IsFinished",
+              "IsWorking",
+              "isHold",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.housekeeping.get.maintainJob",
+      "manifest_name": "fo.lookup.maintainJob",
+      "manifest_index": 634,
+      "family": "fo",
+      "area": "housekeeping",
+      "verb": "get",
+      "sub": "maintainJob",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MaintainJob",
+            "columns": [
+              "nSeq",
+              "JobID",
+              "JobDesc",
+              "Description",
+              "Ref",
+              "RoomCode",
+              "CreateTime",
+              "CreateBy",
+              "LastChangeTime",
+              "LastChangeBy",
+              "RqDept",
+              "Prio",
+              "QTy",
+              "IsCancel",
+              "IsFinished",
+              "IsWorking",
+              "isHold",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "nSeq",
+                "op": "=",
+                "param": {
+                  "name": "nSeq",
+                  "type": "bigint",
+                  "arg": "nSeq"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.housekeeping.list.maintainAssignments",
+      "manifest_name": "fo.lookup.roomMaintainants",
+      "manifest_index": 635,
+      "family": "fo",
+      "area": "housekeeping",
+      "verb": "list",
+      "sub": "maintainAssignments",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "RoomMaintainant",
+            "columns": [
+              "nSeq",
+              "MaintainSeq",
+              "AssignStaff",
+              "AssignDept",
+              "BeginTime",
+              "EndTime",
+              "CompleteTime",
+              "PendingNotes",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.housekeeping.list.jobAssignments",
+      "manifest_name": "fo.lookup.roomMaintainantsOfJob",
+      "manifest_index": 636,
+      "family": "fo",
+      "area": "housekeeping",
+      "verb": "list",
+      "sub": "jobAssignments",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "RoomMaintainant",
+            "columns": [
+              "nSeq",
+              "MaintainSeq",
+              "AssignStaff",
+              "AssignDept",
+              "BeginTime",
+              "EndTime",
+              "CompleteTime",
+              "PendingNotes",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "MaintainSeq",
+                "op": "=",
+                "param": {
+                  "name": "nSeq",
+                  "type": "bigint",
+                  "arg": "nSeq"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.room.list.places",
+      "manifest_name": "fo.lookup.roomPlaces",
+      "manifest_index": 637,
+      "family": "fo",
+      "area": "room",
+      "verb": "list",
+      "sub": "places",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Room",
+            "columns": [
+              "RoomCode",
+              "BuildingCode",
+              "WingCode",
+              "Floor",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.search.voucherFolios",
+      "manifest_name": "fo.lookup.voucherFolios",
+      "manifest_index": 638,
+      "family": "fo",
+      "area": "reservation",
+      "verb": "search",
+      "sub": "voucherFolios",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FolioVoucher",
+            "columns": [
+              "FolioNum",
+              "VoucherNo",
+              "IsCancel",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "VoucherNo",
+                "op": "=",
+                "param": {
+                  "name": "voucherNo",
+                  "type": "varchar",
+                  "size": 30,
+                  "arg": "voucherNo"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.housekeeping.list.coJobs",
+      "manifest_name": "fo.lookup.coJobConfig",
+      "manifest_index": 639,
+      "family": "fo",
+      "area": "housekeeping",
+      "verb": "list",
+      "sub": "coJobs",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "COJobConfig",
+            "columns": [
+              "nSeq",
+              "Job",
+              "RoomType",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "RoomType",
+                "op": "=",
+                "param": {
+                  "name": "roomType",
+                  "type": "varchar",
+                  "size": 30,
+                  "arg": "roomType"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.housekeeping.list.coCheckList",
+      "manifest_name": "fo.lookup.coCheckList",
+      "manifest_index": 640,
+      "family": "fo",
+      "area": "housekeeping",
+      "verb": "list",
+      "sub": "coCheckList",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FolioCOCheckList",
+            "columns": [
+              "nSeq",
+              "FolioNum",
+              "COJob",
+              "Comment",
+              "ChangedClerkID",
+              "ChangedTime",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": "=",
+                "param": {
+                  "name": "folioNum",
+                  "type": "varchar",
+                  "size": 20,
+                  "arg": "folioNum"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
         }
       ]
     }
