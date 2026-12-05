@@ -31,8 +31,11 @@ const SCRIPT = String.raw`# DevLibrary Agent installer. PowerShell as Administra
 # DL_AGENT_CHANNEL, DL_AGENT_SQL_AUTH (windows|sql), DL_AGENT_SQL_SERVER, DL_AGENT_SQL_USER and
 # DL_AGENT_SQL_PASSWORD. Running it again repairs or updates the agent and keeps its identity.
 # Target (first argument): stable or canary makes this machine follow that channel; a version
-# (1.4.2) holds it there until "dl-agent install stable"; auto drops both and follows the hub.
+# (major.minor.patch) holds it there until "dl-agent install stable"; auto drops both and follows the hub.
 # -Channel only picks the build installed now (the hub keeps assigning the channel).
+# The build is always the latest release of the lane at run time (the hub's /install/info), never a version
+# written into this script. Running it over an older agent upgrades it in place (identity and config kept);
+# over a newer one it stops, unless -AllowDowngrade (or env DL_AGENT_ALLOW_DOWNGRADE=1) says so.
 # Options: -SqlPrompt (SQL Server on another machine), -SqlName/-SqlConnection, -Reenroll (new
 #   identity), -NoDefender, -LinkTimeout <seconds>, -Setup <sub-command> (its secrets through env
 #   DL_AGENT_SETUP_ARGS, removed afterwards), -Replace <service name pattern> (an older per-product
@@ -57,6 +60,7 @@ param(
   [string]$SqlServer = $env:DL_AGENT_SQL_SERVER,
   [string]$SqlUser = $env:DL_AGENT_SQL_USER,
   [switch]$Reenroll,
+  [switch]$AllowDowngrade,
   [switch]$NoDefender,
   [int]$LinkTimeout = 120,
   [string]$Setup = '',
@@ -226,6 +230,36 @@ function Get-InstalledChannel([string]$data) {
   return 'stable'
 }
 
+# The version of the agent installed here: its last heartbeat's, '' when no agent is installed.
+function Get-InstalledVersion([string]$exe, [string]$data) {
+  if (-not (Test-Path $exe)) { return '' }
+  $beat = Join-Path $data 'heartbeat.json'
+  if (-not (Test-Path $beat)) { return '' }
+  $m = [regex]::Match([IO.File]::ReadAllText($beat), '"version"\s*:\s*"(\d+\.\d+\.\d+[-+0-9A-Za-z.]*)"')
+  if ($m.Success) { return $m.Groups[1].Value }
+  return ''
+}
+
+# SemVer precedence of two versions: -1, 0 or 1 (a pre-release is older than its release).
+function Compare-Version([string]$a, [string]$b) {
+  $pa = $a -split '[-+]', 3
+  $pb = $b -split '[-+]', 3
+  $na = $pa[0] -split '\.'
+  $nb = $pb[0] -split '\.'
+  for ($i = 0; $i -lt 3; $i++) {
+    $x = [long]$na[$i]
+    $y = [long]$nb[$i]
+    if ($x -lt $y) { return -1 }
+    if ($x -gt $y) { return 1 }
+  }
+  $ra = ($a -match '^[^-+]+-')
+  $rb = ($b -match '^[^-+]+-')
+  if ($ra -and -not $rb) { return -1 }
+  if ($rb -and -not $ra) { return 1 }
+  if ($ra -and $rb) { return [Math]::Sign([string]::CompareOrdinal($pa[1], $pb[1])) }
+  return 0
+}
+
 # The previous installer, for a build without the installer verbs; same options.
 function Invoke-Legacy([string]$lane) {
   $p = @{ Hub = $Hub; Channel = $lane; Product = $Product; LinkTimeout = $LinkTimeout; Replace = $Replace }
@@ -249,7 +283,7 @@ function Install-Agent {
   $mf = ''
   try {
     if ($DlState.Extra.Count -gt 0) { Stop-Install 78 ('Unknown argument: ' + ($DlState.Extra -join ' ')) 'Options are named (-Code, -Channel, -SqlAuth ...); the only positional one is the target: stable, canary or a version.' }
-    if ($Target -notmatch '^(|stable|latest|canary|auto|\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?)$') { Stop-Install 78 ('Unknown target ' + $Target) 'Use stable, canary, auto or a version such as 1.4.2.' }
+    if ($Target -notmatch '^(|stable|latest|canary|auto|\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?)$') { Stop-Install 78 ('Unknown target ' + $Target) 'Use stable, canary, auto or an exact version (major.minor.patch).' }
     if ($Channel -notmatch '^(|stable|canary)$') { Stop-Install 78 ('Unknown channel ' + $Channel) 'Use -Channel stable or -Channel canary.' }
     if ($SqlAuth -notmatch '^(|windows|sql)$') { Stop-Install 78 ('Unknown SQL login mode ' + $SqlAuth) 'Use -SqlAuth windows or -SqlAuth sql.' }
     if ($DlState.Demo) {
@@ -295,6 +329,15 @@ function Install-Agent {
       $info = Get-Info $lane $os $version
       $skew = (UnixNow) - [long]$info['server_time']
       if ([Math]::Abs($skew) -gt $MaxSkew) { Stop-Install 78 ('The clock is off by ' + $skew + ' s; the hub refuses agents more than 5 min off.') 'Set the date, time and time zone of this PC, then run again.' }
+    }
+    # Latest of the lane over what is installed: upgrade in place, repair on the same version, no silent downgrade.
+    $installed = Get-InstalledVersion $Exe $Data
+    if ($installed) {
+      $cmp = Compare-Version $info['version'] $installed
+      if ($cmp -gt 0) { Say ('Upgrading ' + $Product + ' ' + $installed + ' to ' + $info['version'] + ' (' + $info['channel'] + '); identity and settings are kept.') }
+      elseif ($cmp -eq 0) { Say ($Product + ' ' + $installed + ' is already the latest ' + $info['channel'] + ' build; reinstalling to repair.') }
+      elseif ($AllowDowngrade -or $env:DL_AGENT_ALLOW_DOWNGRADE -eq '1') { Warn ('Downgrading ' + $Product + ' ' + $installed + ' to ' + $info['version'] + ' (' + $info['channel'] + ') as asked.') }
+      else { Stop-Install 78 ($Product + ' ' + $installed + ' is newer than the ' + $info['channel'] + ' build ' + $info['version'] + '; it was not replaced.') 'Run again with -Channel canary for the newer build, or add -AllowDowngrade to go back.' }
     }
     # The download lands in the install folder (Administrators only), not %TEMP%: an unsigned
     # program run from %TEMP% that installs a service is a dropper to behaviour engines (RT-0361).
