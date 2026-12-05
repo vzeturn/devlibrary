@@ -22,7 +22,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup show
-      - run: cargo test --workspace
+      # --no-fail-fast: one failing test binary does not hide the failures of the others.
+      - run: cargo test --workspace --no-fail-fast
       - name: no_std builds of the crates with a `std` feature
         run: |
           cargo test -p dl-time --no-default-features
