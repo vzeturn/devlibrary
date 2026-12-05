@@ -176,6 +176,7 @@ pub mod site_command_contract {
         spec(t::TABLE_TRANSFER, Interactive, 3),
         spec(t::CHECK_MERGE, Interactive, 3),
         spec(t::ITEMS_MOVE, Interactive, 3),
+        spec(t::CHECK_SPLIT, Interactive, 3),
         // ADR 0174 (RT-1297): tenders and close; a cashier waits for them.
         spec(m::TENDER_ADD, Interactive, 3),
         spec(m::TENDER_REMOVE, Interactive, 3),

@@ -21,6 +21,8 @@ pub mod table_command_types {
     /// Write the guest of an open check to the store's `TmpInvoice.PONumber` (RT-1413);
     /// an empty value clears it.
     pub const PO_NUMBER: &str = "order.po_number";
+    /// Open a new check on the source's table and move chosen item lines onto it (RT-2107 S3).
+    pub const CHECK_SPLIT: &str = "order.check_split";
     /// All of them.
     pub const ALL: &[&str] = &[
         TABLE_CHANGE,
@@ -29,6 +31,7 @@ pub mod table_command_types {
         ITEMS_MOVE,
         CHECK_CANCEL_EMPTY,
         PO_NUMBER,
+        CHECK_SPLIT,
     ];
     /// The verbs whose payload carries the expected state of every check they touch.
     pub const MULTI_CHECK: &[&str] = &[CHECK_MERGE, ITEMS_MOVE];
@@ -52,6 +55,8 @@ pub mod table_command_reasons {
     pub const BILL_NOT_STALE: &str = "bill_not_stale";
     /// The check carries at least one line.
     pub const BILL_NOT_EMPTY: &str = "bill_not_empty";
+    /// A split would move every item line, leaving the source empty (RT-2107 S3).
+    pub const SPLIT_TAKES_ALL: &str = "split_takes_all";
 }
 
 fn blank(s: &str) -> bool {

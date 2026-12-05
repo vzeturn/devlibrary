@@ -45,6 +45,7 @@ mod ar_correction;
 mod ar_post_invoice;
 mod cashier;
 mod discount;
+mod check_split;
 mod fo_post_batch;
 mod fo_reads;
 mod line_edit;
@@ -454,6 +455,7 @@ impl SiteCommandExecutor {
             t::TABLE_TRANSFER => self.table_transfer(c, ctx),
             t::CHECK_MERGE => self.check_merge(c, ctx),
             t::ITEMS_MOVE => self.items_move(c, ctx),
+            t::CHECK_SPLIT => self.check_split(c, ctx),
             money_command_types::TENDER_ADD => self.tender_add(c, ctx),
             money_command_types::TENDER_REMOVE => self.tender_remove(c, ctx),
             money_command_types::ROOM_CHARGE => self.room_charge(c, ctx),
@@ -1174,7 +1176,7 @@ impl SiteCommandExecutor {
 
     /// Read-your-writes (ADR 0112 §4): every still-open touched check, read in the
     /// command's transaction.
-    fn applied_checks(
+    pub(super) fn applied_checks(
         &self,
         c: &SyncCommand,
         unit: &mut dyn SiteCommandUnit,

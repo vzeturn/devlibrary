@@ -3,6 +3,7 @@
 
 mod blobs;
 mod discount;
+mod check_split;
 mod envelope;
 mod fingerprint;
 mod fo_ar;
@@ -47,6 +48,7 @@ pub use discount::{
     OrderDiscountApplyPayload, OrderDiscountApplyResult, OrderDiscountRemovePayload,
     OrderDiscountRemoveResult, discount_command_reasons,
 };
+pub use check_split::{OrderCheckSplitPayload, check_split_kinds};
 pub use envelope::{
     CommandStatus, StreamLag, StreamResnapshot, SyncBatch, SyncCommand, SyncCommandResult,
     SyncHeartbeat, SyncMode, SyncRow, SyncTombstone, wire_version,
