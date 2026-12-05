@@ -128,7 +128,7 @@ impl Beat {
 
 /// Writes the beat (atomically).
 pub fn write_beat(dir: &Path, beat: &Beat) -> Result<(), Error> {
-    store::write_json(&dir.join(BEAT_FILE), &beat.to_json())
+    store::write_json_volatile(&dir.join(BEAT_FILE), &beat.to_json())
 }
 
 /// The last beat, `None` when missing or unreadable.

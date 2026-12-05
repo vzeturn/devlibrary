@@ -121,6 +121,8 @@ pub struct Agent {
     heartbeat_seconds: u64,
     next_heartbeat: u64,
     hub_ok: bool,
+    /// Earliest time a between-heartbeat result flush may run again after a failed one.
+    results_retry_at: u64,
     last_update_check: u64,
     update_status: (&'static str, String),
     trial_restarts: Vec<(String, u64)>,
@@ -187,6 +189,7 @@ impl Agent {
             heartbeat_seconds: 60,
             next_heartbeat: 0,
             hub_ok: false,
+            results_retry_at: 0,
             last_update_check: 0,
             update_status,
             trial_restarts: Vec::new(),
@@ -315,7 +318,20 @@ impl Agent {
         if now >= self.next_heartbeat {
             return self.heartbeat(now);
         }
+        self.flush_ready_results(now);
         None
+    }
+
+    /// Sends results that modules finished since the last heartbeat, without waiting for the
+    /// next one (up to `heartbeat_seconds` away). A failed upload waits [`RETRY_SECONDS`], so a
+    /// hub that is down is not hit every second; the results stay queued.
+    fn flush_ready_results(&mut self, now: u64) {
+        if !self.hub_ok || now < self.results_retry_at || self.outbox.is_empty() {
+            return;
+        }
+        if !self.flush_results() {
+            self.results_retry_at = now + RETRY_SECONDS;
+        }
     }
 
     /// Liveness for the external watchdog, once a minute.
@@ -718,7 +734,7 @@ impl Agent {
     }
 
     /// Sends command results; keeps the ones that could not be delivered.
-    fn flush_results(&mut self) {
+    fn flush_results(&mut self) -> bool {
         let mut pending = self.outbox.take().into_iter();
         while let Some(r) = pending.next() {
             match self.hub.command_result(&r) {
@@ -733,10 +749,11 @@ impl Agent {
                     let mut rest = vec![r];
                     rest.extend(pending);
                     self.outbox.requeue(rest);
-                    return;
+                    return false;
                 }
             }
         }
+        true
     }
 }
 
@@ -773,6 +790,9 @@ pub use diag::{diagnostic_file_allowed, diagnostic_folder_allowed, log_tail};
 #[cfg(test)]
 #[path = "agent_lane_tests.rs"]
 mod lane_tests;
+#[cfg(test)]
+#[path = "agent_perf_tests.rs"]
+mod perf_tests;
 #[cfg(test)]
 #[path = "agent_post_install_tests.rs"]
 mod post_install_tests;
