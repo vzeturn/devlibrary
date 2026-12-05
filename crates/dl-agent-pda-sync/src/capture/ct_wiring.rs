@@ -1,5 +1,5 @@
 //! The runner's side of Change Tracking (RT-1318 S10, ADR 0011 D2): what a capture
-//! session needs to run the [`CtReader`] beside its scheduler, and the real
+//! session needs to run the `CtReader` beside its scheduler, and the real
 //! [`CtFallback`].
 
 use std::sync::Arc;

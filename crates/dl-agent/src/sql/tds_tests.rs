@@ -1,7 +1,7 @@
 //! [`TdsConnector`] against the scripted TDS server of `dl_tds::fake`: the rung that
 //! connects, the port a session reached, and what the hub sees in `describe()`.
 
-use dl_tds::fake::{FakeServer, Script};
+use dl_tds::fake::{FakeServer, Script, assert_offers_tls10, tls_client_available};
 
 use super::*;
 
@@ -77,18 +77,31 @@ fn serde_free_null() -> dl_json::Value {
 #[cfg(any(windows, all(unix, not(target_vendor = "apple"))))]
 #[test]
 fn the_ladder_steps_from_tls12_to_tls10_to_unencrypted() {
+    let tls = tls_client_available();
     let srv = FakeServer::start(Script::default()).unwrap();
     let c = TdsConnector::parse(&format!(
         "Server=127.0.0.1,{};User Id=smile;Password=x;TrustServerCertificate=true",
         srv.addr().port()
     ))
     .unwrap();
+    if !tls {
+        // No TLS client on this machine (a static musl build cannot load libssl): that is not
+        // the server's version, so the ladder stops on the first rung (`should_step_down`)
+        // and the login is never sent in clear.
+        let e = c.connect().unwrap_err();
+        assert!(e.to_string().contains("TLS is not available"), "{e}");
+        let seen = srv.attempts();
+        assert_eq!(seen.len(), 1, "{seen:?}");
+        assert!(!seen[0].logged_in, "{seen:?}");
+        assert_eq!(c.rung(), None);
+        return;
+    }
     c.connect().unwrap();
     assert_eq!(c.rung(), Some(transport::Rung::Unencrypted));
     let seen = srv.attempts();
     assert_eq!(seen.len(), 3, "{seen:?}");
     assert!(seen[0].tls_versions.contains(&0x0303) && !seen[0].tls_versions.contains(&0x0301));
-    assert!(seen[1].tls_versions.contains(&0x0301), "{:?}", seen[1]);
+    assert_offers_tls10(&seen[1]);
     assert_eq!(seen[2].client_encryption, 2, "NOT_SUP on the last rung");
     assert!(seen[2].logged_in);
     // Settled: a reconnect stays on the rung that worked.
@@ -102,6 +115,7 @@ fn the_ladder_steps_from_tls12_to_tls10_to_unencrypted() {
 #[cfg(any(windows, all(unix, not(target_vendor = "apple"))))]
 #[test]
 fn a_remote_sql_login_stops_at_tls10_with_sql_tls_unavailable() {
+    let tls = tls_client_available();
     let srv = FakeServer::start(Script::default()).unwrap();
     let mut c = TdsConnector::parse(&format!(
         "Server=127.0.0.1,{};User Id=smile;Password=x;TrustServerCertificate=true",
@@ -111,6 +125,20 @@ fn a_remote_sql_login_stops_at_tls10_with_sql_tls_unavailable() {
     c.rungs = transport::ladder(&c.config, None, false);
     c.guarded = true;
     let e = c.connect().unwrap_err();
+    if !tls {
+        // No TLS client here: the first rung fails on this machine, not at the server, so the
+        // failure stays `sql_unreachable` and still nothing is sent in clear.
+        assert_eq!(
+            problem_code(&e, "sql_unreachable"),
+            "sql_unreachable",
+            "{e}"
+        );
+        let seen = srv.attempts();
+        assert_eq!(seen.len(), 1, "{seen:?}");
+        assert!(!seen[0].logged_in, "{seen:?}");
+        assert_eq!(c.rung(), None);
+        return;
+    }
     assert_eq!(
         problem_code(&e, "sql_unreachable"),
         "sql_tls_unavailable",

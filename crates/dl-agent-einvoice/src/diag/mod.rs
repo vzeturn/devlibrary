@@ -142,7 +142,7 @@ pub struct Report {
     pub collected_at: String,
     /// How long collecting took.
     pub duration_ms: u64,
-    /// The machine (a JSON object, see [`os::host`]).
+    /// The machine (a JSON object, see `os::host`).
     pub host: Value,
     /// Windows services that match a sender pattern.
     pub services: Section,

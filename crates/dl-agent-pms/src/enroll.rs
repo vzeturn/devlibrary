@@ -114,7 +114,7 @@ pub struct Token {
 const MAX_HTTP_BODY: usize = 1 << 20;
 
 /// The shared HTTP client: HTTP/1.1, OS TLS, `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY`,
-/// 30 s per request, bodies up to [`MAX_HTTP_BODY`].
+/// 30 s per request, bodies up to `MAX_HTTP_BODY`.
 pub fn new_http_client() -> Arc<dl_http::Client> {
     Arc::new(dl_http::Client::with_options(dl_http::ClientOptions {
         timeout: Some(Duration::from_secs(30)),

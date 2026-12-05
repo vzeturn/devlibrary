@@ -368,6 +368,12 @@ fn sql_server_2008_answers_tds_73a() {
 #[cfg(any(windows, all(unix, not(target_vendor = "apple"))))]
 #[test]
 fn tls10_only_sql_2008_r2_errors_are_tls_errors_until_unencrypted() {
+    if !crate::fake::tls_client_available() {
+        eprintln!(
+            "note: skipping, no TLS client here (tls_rungs_offer_their_minimum_version checks that path)"
+        );
+        return;
+    }
     let srv = FakeServer::start(Script {
         tls: TlsPeer::Tls10Only,
         tds_version: TDS_73B,
@@ -405,7 +411,7 @@ fn tls10_only_sql_2008_r2_errors_are_tls_errors_until_unencrypted() {
         "protocol_version alert: {:?}",
         seen[0]
     );
-    assert!(seen[1].tls_versions.contains(&0x0301), "{:?}", seen[1]);
+    crate::fake::assert_offers_tls10(&seen[1]);
     assert!(!seen[0].logged_in && !seen[1].logged_in && seen[2].logged_in);
 }
 
@@ -414,6 +420,12 @@ fn tls10_only_sql_2008_r2_errors_are_tls_errors_until_unencrypted() {
 #[cfg(any(windows, all(unix, not(target_vendor = "apple"))))]
 #[test]
 fn a_reset_during_the_handshake_is_a_tls_io_error() {
+    if !crate::fake::tls_client_available() {
+        eprintln!(
+            "note: skipping, no TLS client here (tls_rungs_offer_their_minimum_version checks that path)"
+        );
+        return;
+    }
     let srv = FakeServer::start(Script {
         tls: TlsPeer::ResetOnHello,
         ..Script::default()

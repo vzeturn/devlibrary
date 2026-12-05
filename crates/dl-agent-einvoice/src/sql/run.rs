@@ -482,7 +482,7 @@ impl Sql {
     /// `source` unless its marker is current.
     ///
     /// # Errors
-    /// As [`Sql::provision`].
+    /// As `Sql::provision`.
     pub fn install_collector(&self, source: &str, timeout: Duration) -> Result<(), String> {
         let mut all: Vec<(&str, &str)> = SCRIPTS.to_vec();
         all.push(WRITEBACK_SCRIPT);

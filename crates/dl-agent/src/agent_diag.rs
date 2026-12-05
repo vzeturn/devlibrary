@@ -29,7 +29,9 @@ pub const STATE_FILES: [&str; 9] = [
     "reports.json",
     "sql-installs.jsonl",
     "sql-setup.last.json",
-    crate::selftest::LAST_RUN_FILE,
+    // `crate::selftest::LAST_RUN_FILE`, spelled out: the self-test is not built for
+    // wasm32-unknown-unknown (a test keeps the two equal).
+    "selftest.last.json",
 ];
 
 /// Most bytes taken from one module's rolling log folder

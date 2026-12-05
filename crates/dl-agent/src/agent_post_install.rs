@@ -3,9 +3,11 @@
 //! so the hub holds the evidence (version, signature, service, SQL, heartbeat, permissions)
 //! that the hotel's IT would otherwise confirm by hand.
 
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use dl_json::json;
 
 use super::Agent;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use crate::selftest::post_install;
 
 impl Agent {
@@ -17,6 +19,13 @@ impl Agent {
             return;
         }
         self.post_selftest = true;
+        // The self-test is not built for wasm32-unknown-unknown (no service, no SQL there).
+        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+        self.start_post_install_selftest();
+    }
+
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+    fn start_post_install_selftest(&self) {
         let Some(hook) = self.opts.selftest.clone() else {
             return;
         };

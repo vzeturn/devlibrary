@@ -51,8 +51,12 @@ fn sites_carry_host_path_pool_state_and_product_signature() {
         iis: true,
         ..Fake::default()
     };
+    // The survey joins `bin` with the platform separator (`\` on Windows, `/` elsewhere).
     f.files.insert(
-        "C:\\inetpub\\arrival/bin".into(),
+        Path::new("C:\\inetpub\\arrival")
+            .join("bin")
+            .to_string_lossy()
+            .into_owned(),
         vec!["MM.Arrival.Web.dll".into(), "Newtonsoft.Json.dll".into()],
     );
     f.config.insert(

@@ -2,7 +2,7 @@
 //! `capture.change_tracking` (default off) the grants service probes the captured tables as
 //! `pda_sync` after its grants check and, while Change Tracking is not on for all of them,
 //! runs a round as the bootstrap identities of ADR 0010
-//! ([`run_round`](super::change_tracking_round::run_round)), again every
+//! ([`run_round`]), again every
 //! [`RECHECK_INTERVAL`] while work is left. With the flag off nothing is probed and no
 //! statement is issued.
 

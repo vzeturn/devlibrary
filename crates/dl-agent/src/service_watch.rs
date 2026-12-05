@@ -142,7 +142,7 @@ pub(crate) fn recovery_is_expected(
     actions == want && reset == want_reset && non_crash
 }
 
-/// Windows service recovery ([`expected_recovery`]); exit codes other than 0 (a failed
+/// Windows service recovery (`expected_recovery`); exit codes other than 0 (a failed
 /// boot, or a planned restart whose relaunch helper could not start = 75) count as failures.
 pub fn set_recovery(service: &dl_winsvc::scm::Service) -> Result<(), Error> {
     let (restart, reset) = expected_recovery();

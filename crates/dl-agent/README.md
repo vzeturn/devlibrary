@@ -133,7 +133,7 @@ password; in place, renamed `.bench-old-*` by the bench, or where a bench record
 DPAPI LocalMachine; a secret sealed for one Windows user (DPAPI CurrentUser) is skipped with a
 warning, since the service could never open it), then Windows sign-in to the local SQL Server. The first that signs in to
 every SMILE database is saved with `login_source` (shown by `selftest` and sent in the survey).
-Only when none works does it show the menu ([1] Windows, [2] SQL; server, user and a hidden
+Only when none works does it show the menu (\[1\] Windows, \[2\] SQL; server, user and a hidden
 password); an unattended run then installs and enrols without SQL, files one
 `sql_login_not_found` report listing each login tried and why it failed, and exits 1. SRBackup
 keeps no SQL login on the machine (the hub hands it one), so it has nothing to reuse.

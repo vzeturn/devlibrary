@@ -1,7 +1,7 @@
 //! The JSON-lines log format (port of `Reporting/JsonLogFormatter.cs`): one JSON object
 //! per line with `ts`, `level`, `source`, `run_id`, `agent_id`, `tenant`, `code`, `msg`,
 //! `exception`, then every other property in snake_case, written with the relaxed encoder.
-//! Every string passes through [`scrub`](super::scrubber::scrub) first.
+//! Every string passes through [`scrub`] first.
 //!
 //! Also the Serilog value rendering the message uses (`LogEventPropertyValue.Render` with
 //! the invariant culture).

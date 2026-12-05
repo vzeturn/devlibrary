@@ -473,10 +473,12 @@ impl CheckoutScanner {
                     self.seen.mark(group.confirm_num, group.checked_out_at);
                     self.tally.reported(day, &key);
                     reported += 1;
+                    let folio = group.folio_ref();
+                    let revenue = revenue.to_string();
                     let attrs = [
-                        ("folio", V::S(&group.folio_ref())),
+                        ("folio", V::S(&folio)),
                         ("outcome", V::S(result.outcome.name())),
-                        ("revenue", V::S(&revenue.to_string())),
+                        ("revenue", V::S(&revenue)),
                         ("points", V::I(result.points_awarded)),
                     ];
                     if result.outcome == WalkInOutcome::Awarded {

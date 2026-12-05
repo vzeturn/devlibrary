@@ -10,7 +10,7 @@
 //! with exit code 0, which the SCM neither logs as a failure nor counts. The helper waits for
 //! the service to reach Stopped and starts it at once. When the helper cannot be started, or
 //! dies at once (a rolled-back binary without the command), the agent falls back to exit
-//! code 75 and the recovery actions ([`crate::service_watch::expected_recovery`]: 1 s, 2 s,
+//! code 75 and the recovery actions (`crate::service_watch::expected_recovery`: 1 s, 2 s,
 //! 30 s). A failed boot ([`Exit::Retry`]) and crashes still go through the recovery
 //! actions, so a loop backs off.
 
@@ -30,29 +30,8 @@ pub const GIVE_UP: Duration = Duration::from_secs(120);
 /// How long the service watches a new helper before trusting it to restart the service.
 pub const HELPER_CHECK: Duration = Duration::from_millis(500);
 
-/// Why the run loop ended.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Exit {
-    /// Asked to stop (service stop, Ctrl-C).
-    Stopped,
-    /// Planned restart: an update was installed or rolled back, or a `restart` command came.
-    Restart,
-    /// Restart after a failure (the boot failed): left to the service manager's recovery
-    /// actions, which back off.
-    Retry,
-    /// The hub revoked this agent; the identity is wiped.
-    Revoked,
-}
-
-impl Exit {
-    /// Process / service exit code: 75 makes the service manager restart the agent.
-    pub fn code(self) -> u32 {
-        match self {
-            Exit::Restart | Exit::Retry => crate::update::RESTART_EXIT_CODE as u32,
-            Exit::Stopped | Exit::Revoked => 0,
-        }
-    }
-}
+/// Why the run loop ended (defined beside the run loop, which exists on every target).
+pub use crate::agent::Exit;
 
 /// The service exit code for the run loop's `code`: a planned restart (75) of a service
 /// becomes a clean stop (0) once `spawn_helper` has a helper running that starts the

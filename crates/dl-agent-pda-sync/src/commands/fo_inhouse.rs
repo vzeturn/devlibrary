@@ -180,7 +180,7 @@ pub const SEARCH_SQL: &str = concat!(
 
 /// A name query (`SqlFoInHouseSource.SqlInHouse`): names are TCVN3 bytes and the user types
 /// Unicode, so SQL cannot match them; every in-house folio is read (at most
-/// [`IN_HOUSE_CAP`]) and [`fo_inhouse_match::filter`](super::fo_inhouse_match::filter)
+/// [`IN_HOUSE_CAP`]) and [`fo_inhouse_match::filter`]
 /// ranks the decoded names.
 pub const IN_HOUSE_SQL: &str = concat!(
     "SELECT TOP (@Limit) ",

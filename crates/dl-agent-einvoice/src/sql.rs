@@ -2,7 +2,7 @@
 //! `driftcheck.go` and `installsql*.go`, over dl-tds.
 //!
 //! One connection per source, opened lazily and reopened after a broken session, down the
-//! transport ladder when the server resets the handshake (see [`conn`]).
+//! transport ladder when the server resets the handshake (see `conn`).
 //! Parameters are sent through `sp_executesql` with the same names as the Go agent.
 
 use std::sync::Arc;

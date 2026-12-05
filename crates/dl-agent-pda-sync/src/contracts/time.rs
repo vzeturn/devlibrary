@@ -1,6 +1,6 @@
 //! .NET date and time values the wire and the mapper use: [`DateTimeOffset`] (an instant
 //! with the offset it was written at), [`DateTime`] (a wall clock with a kind),
-//! [`TimeSpan`] text, and [`TimeZone`] (the part of `TimeZoneInfo` the agent needs: base
+//! `TimeSpan` text, and [`TimeZone`] (the part of `TimeZoneInfo` the agent needs: base
 //! offset plus yearly daylight-saving rules, `IsInvalidTime`, `IsAmbiguousTime`,
 //! `ConvertTimeToUtc`, `ConvertTime`).
 //!

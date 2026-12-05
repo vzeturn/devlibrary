@@ -253,7 +253,7 @@ fn raw_open(b: &[char], i: usize) -> Option<(usize, usize)> {
 /// Whether a string reads as SQL. Conservative on prose: a statement start needs another
 /// upper-case word, a parameter or a bracket after it (so \`CREATE booking written\` is a
 /// log line); text without a start needs three words and an upper-case clause word or a
-/// parameter, a \`dbo.\`/\`sys.\` name or a \`[dbo]\` bracket.
+/// parameter, a \`dbo.\`/\`sys.\` name or a \`\[dbo\]\` bracket.
 pub fn looks_like_sql(s: &str) -> bool {
     const STARTS: [&str; 22] = [
         "SELECT", "INSERT", "UPDATE", "DELETE", "EXEC", "EXECUTE", "IF", "DECLARE", "SET", "WITH",

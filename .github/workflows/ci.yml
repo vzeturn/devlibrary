@@ -52,7 +52,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo build --workspace --exclude dl-bench --target wasm32-unknown-unknown --profile min-size
+      # `cargo wasm` (.cargo/config.toml): every library, without the Windows site-agent product
+      # crates (SQL Server, IIS, services; they keep `dl_agent` and `dl_http` native-only parts).
+      - run: cargo wasm
       - run: cargo build -p dl-time -p dl-uuid -p dl-otp -p dl-jwt --no-default-features --target wasm32-unknown-unknown
 
   musl:
@@ -60,4 +62,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup target add x86_64-unknown-linux-musl
-      - run: cargo test --workspace --target x86_64-unknown-linux-musl
+      # dl-agent-pda-sync keeps its local store in the system SQLite, loaded with dlopen, which a
+      # static musl binary cannot do; it is tested on glibc, macOS and Windows above.
+      - run: cargo test --workspace --exclude dl-agent-pda-sync --target x86_64-unknown-linux-musl

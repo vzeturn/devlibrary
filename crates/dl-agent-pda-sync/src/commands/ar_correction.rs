@@ -29,7 +29,7 @@ pub const KIND_TRANSFER: &str = "transfer";
 pub struct ArCorrectionLogged {
     /// [`KIND_UNAPPLY`] or [`KIND_TRANSFER`].
     pub kind: String,
-    /// [`outcomes`].
+    /// `outcomes`.
     pub outcome: String,
     /// The account (a transfer: the account it moves from).
     pub account_no: i64,
