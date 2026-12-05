@@ -241,8 +241,14 @@ fn pms_failures_carry_only_the_error_number() {
     let pms = FakeExecutor::new(vec![
         Err(ExecError::Sql {
             number: errors::LOCK_TIMEOUT,
+            proc: "srCI_X".into(),
+            state: 1,
         }),
-        Err(ExecError::Sql { number: 547 }),
+        Err(ExecError::Sql {
+            number: 547,
+            proc: "srCI_X".into(),
+            state: 1,
+        }),
         Err(ExecError::Unavailable("the connection was lost".into())),
         Err(ExecError::Other("row 'Nguyen' did not convert".into())),
     ]);
@@ -255,6 +261,15 @@ fn pms_failures_carry_only_the_error_number() {
     assert_eq!(
         rig.processor.handle(&read(None)).error.as_deref(),
         Some("PMS error 547")
+    );
+    assert_eq!(
+        errors::describe_sql(50000, "srCI_PostFolioPayment", 8),
+        "PMS error 50000 [srCI_PostFolioPayment#8]"
+    );
+    assert_eq!(errors::describe_sql(50000, "", 8), "PMS error 50000");
+    assert_eq!(
+        errors::describe_sql(50000, "x y; drop", 1),
+        "PMS error 50000 [xydrop#1]"
     );
     assert_eq!(
         rig.processor.handle(&read(None)).error.as_deref(),

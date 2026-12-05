@@ -243,7 +243,7 @@ impl Processor {
         call: Instant,
     ) -> PmsResponse {
         let error = match e {
-            ExecError::Sql { number } if *number == LOCK_TIMEOUT => {
+            ExecError::Sql { number, .. } if *number == LOCK_TIMEOUT => {
                 self.health.pms_ok(call.elapsed());
                 let holders = self.executor.describe_lock_holders();
                 dl_log::error!(
@@ -254,10 +254,14 @@ impl Processor {
                 );
                 errors::describe(*number)
             }
-            ExecError::Sql { number } => {
+            ExecError::Sql {
+                number,
+                proc,
+                state,
+            } => {
                 self.health.pms_ok(call.elapsed());
                 dl_log::error!("PMS call failed."; operation = %operation, number = *number);
-                errors::describe(*number)
+                errors::describe_sql(*number, proc, *state)
             }
             ExecError::Unavailable(m) => {
                 dl_log::error!("PMS call failed: the PMS is unavailable."; operation = %operation, error = %m);
