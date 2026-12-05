@@ -47,6 +47,9 @@ pub mod order_command_reasons {
     pub const SQL_GRANTS_MISSING: &str = "SQL_GRANTS_MISSING";
     /// A void on a check whose `tmpInvoice.Status` is not open.
     pub const BILL_NOT_OPEN: &str = "bill_not_open";
+    /// A void of an item line a discount line names (`DscRef`): POS WIN's "Please void Discount on this item first!"
+    /// (RT-2107); remove the discount first (`order.discount_remove`).
+    pub const DISCOUNT_ON_LINE: &str = "discount_on_line";
 }
 
 fn blank(s: &str) -> bool {

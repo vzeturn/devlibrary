@@ -24,8 +24,8 @@ fn the_six_menu_entities_are_allow_listed() {
     }
     // 15 before RT-1557; 16 with rvc_link_code, 17 with trn_link, 18 with discount_detail_link (S021); 21 with the tax, special
     // tax and service charge FO links (S022); 23 with item class and currency links, 24 with card types (S023); 25 with the
-    // payment mode FO fields (S018).
-    assert_eq!(ENTITIES.len(), 25);
+    // payment mode FO fields (S018); 26 with the outlet item price (RT-2108).
+    assert_eq!(ENTITIES.len(), 26);
 }
 
 #[test]

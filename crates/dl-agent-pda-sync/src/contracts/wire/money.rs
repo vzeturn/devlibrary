@@ -24,6 +24,10 @@ pub mod money_command_types {
     /// Reopen a closed check (RT-1766 S085): Invoice/Trn/Payment/... rows back to the open-check
     /// tables, with the reversal of the close's Front Office post (POS WIN reopen).
     pub const CHECK_REOPEN: &str = "order.check_reopen";
+    /// Apply a store discount code to a line or the whole open check (RT-2107, POS WIN DiscountByCode).
+    pub const DISCOUNT_APPLY: &str = "order.discount_apply";
+    /// Remove one discount line of an open check (RT-2107).
+    pub const DISCOUNT_REMOVE: &str = "order.discount_remove";
     /// All money verbs.
     pub const ALL: &[&str] = &[
         TENDER_ADD,
@@ -31,6 +35,8 @@ pub mod money_command_types {
         CHECK_CLOSE,
         ROOM_CHARGE,
         CHECK_REOPEN,
+        DISCOUNT_APPLY,
+        DISCOUNT_REMOVE,
     ];
 }
 

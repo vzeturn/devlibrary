@@ -2,6 +2,7 @@
 //! snake_case contexts implements [`WireJson`](crate::contracts::WireJson).
 
 mod blobs;
+mod discount;
 mod envelope;
 mod fingerprint;
 mod fo_ar;
@@ -41,6 +42,10 @@ mod txn_stock_issue;
 mod txn_stock_receipt;
 
 pub use blobs::{SyncBlobRef, SyncBlobRefBatch, SyncBlobRefsAck, blob_contract};
+pub use discount::{
+    OrderDiscountApplyPayload, OrderDiscountApplyResult, OrderDiscountRemovePayload,
+    OrderDiscountRemoveResult, discount_command_reasons,
+};
 pub use envelope::{
     CommandStatus, StreamLag, StreamResnapshot, SyncBatch, SyncCommand, SyncCommandResult,
     SyncHeartbeat, SyncMode, SyncRow, SyncTombstone, wire_version,

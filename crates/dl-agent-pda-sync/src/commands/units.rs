@@ -10,7 +10,7 @@ use dl_decimal::Decimal;
 
 use super::ar_correction::ArCorrectionUnit;
 use super::ar_post_invoice::ArPostUnit;
-use super::error::Result;
+use super::error::{CommandError, Result};
 use super::fo_post_batch::FoPostBatchUnit;
 use super::master::{MasterEntity, MasterKey};
 use super::meal_check::MealCheckUnit;
@@ -25,9 +25,10 @@ use crate::contracts::wire::StaffClerk;
 use crate::contracts::wire::{
     OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckCloseResult, OrderCheckLine,
     OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckReopenPayload, OrderCheckResult,
-    OrderComboPostPayload, OrderCoversPayload, OrderItemPostPayload, OrderItemVoidPayload,
-    OrderItemsMovePayload, OrderPoNumberPayload, OrderRoomChargePayload, OrderSendPayload,
-    OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload,
+    OrderComboPostPayload, OrderCoversPayload, OrderDiscountApplyPayload, OrderDiscountApplyResult,
+    OrderDiscountRemovePayload, OrderDiscountRemoveResult, OrderItemPostPayload,
+    OrderItemVoidPayload, OrderItemsMovePayload, OrderPoNumberPayload, OrderRoomChargePayload,
+    OrderSendPayload, OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload,
     OrderTenderRemovePayload, ReservationSavePayload, SyncCommandResult,
 };
 use crate::util::ctx::Ctx;
@@ -307,6 +308,40 @@ pub trait OrderCommandUnit {
         payload: &OrderCheckReopenPayload,
         ctx: &Ctx,
     ) -> Result<OrderReopenOutcome>;
+
+    /// `order.discount_apply` (RT-2107): the discount line(s) POS WIN would write, or the
+    /// `discount_command_reasons` refusal (nothing written). A unit without SQL Server refuses to run it.
+    fn apply_discount(
+        &mut self,
+        payload: &OrderDiscountApplyPayload,
+        ctx: &Ctx,
+    ) -> Result<DiscountOutcome<OrderDiscountApplyResult>> {
+        let _ = (payload, ctx);
+        Err(CommandError::invalid(
+            "This order unit does not run order.discount_apply.",
+        ))
+    }
+
+    /// `order.discount_remove` (RT-2107): one discount line off the check, or the refusal.
+    fn remove_discount(
+        &mut self,
+        payload: &OrderDiscountRemovePayload,
+        ctx: &Ctx,
+    ) -> Result<DiscountOutcome<OrderDiscountRemoveResult>> {
+        let _ = (payload, ctx);
+        Err(CommandError::invalid(
+            "This order unit does not run order.discount_remove.",
+        ))
+    }
+}
+
+/// What a discount verb did: its result, or the refusal reason (nothing written).
+#[derive(Debug, Clone, PartialEq)]
+pub enum DiscountOutcome<T> {
+    /// Applied.
+    Done(T),
+    /// Refused with a `discount_command_reasons` value.
+    Refused(String),
 }
 
 /// The SMILE_POS writes and reads of the table and multi-check verbs (OW1e, ADR 0112).
@@ -368,6 +403,9 @@ pub struct OrderLineFacts {
     pub transaction_code: Option<String>,
     /// Whether the kitchen has the line.
     pub sent: bool,
+    /// Whether a discount line names it (`DscRef`, RT-2107): POS WIN refuses its void
+    /// ("Please void Discount on this item first!").
+    pub discounted: bool,
 }
 
 impl OrderLineFacts {

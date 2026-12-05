@@ -647,6 +647,8 @@ fn master_grants_script_grants_only_the_master_columns() {
                 "IQty, IPrice, UseItemPrice, DisplayOrder"
             ),
             ("UPDATE", "ItemMenu", "MenuName, MenuActive, MenuOrder"),
+            ("UPDATE", "RVCItem", "Price"),
+            ("UPDATE", "RVCItem", "WPrice"),
             ("UPDATE", "RVCItemMenu", "ItemShow"),
             ("UPDATE", "MealPeriod", "MealName, FromTime, ToTime, Status"),
             (
@@ -656,7 +658,8 @@ fn master_grants_script_grants_only_the_master_columns() {
             ),
         ])
     );
-    assert_eq!(sql.matches("GRANT ").count(), 35);
+    // 35 before RT-2108; 37 with the two RVCItem price grants.
+    assert_eq!(sql.matches("GRANT ").count(), 37);
 }
 
 #[test]
