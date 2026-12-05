@@ -267,7 +267,10 @@ fn pms_failures_carry_only_the_error_number() {
         "PMS error 50000 [srCI_PostFolioPayment#8]"
     );
     assert_eq!(errors::describe_sql(50000, "", 8), "PMS error 50000");
-    assert_eq!(errors::describe_sql(50000, "x y; drop", 1), "PMS error 50000 [xydrop#1]");
+    assert_eq!(
+        errors::describe_sql(50000, "x y; drop", 1),
+        "PMS error 50000 [xydrop#1]"
+    );
     assert_eq!(
         rig.processor.handle(&read(None)).error.as_deref(),
         Some("PMS error -1")
