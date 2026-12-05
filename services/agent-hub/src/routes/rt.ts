@@ -41,11 +41,19 @@ const bundleBody = z
 
 const attachBody = remoteAttachBody.pick({ module: true, external_id: true, secret: true, options: true, binding: true, ops: true, profile: true }).strict();
 
+/** Kinds that may carry a secret (ADR 0014: the product's one-time migration token). */
+export const RT_SECRET_COMMANDS = ['migrate.run'] as const;
+/** A secret is `DL_AGENT_*` process variables for the agent, one line each (ADR 0014, PROTOCOL §4.2). */
+const commandSecret = z
+  .record(z.string().regex(/^DL_AGENT_[A-Z0-9_]{1,60}$/, 'DL_AGENT_ followed by A-Z, 0-9, _'), z.string().min(1).max(4096).regex(/^[^\r\n\0]+$/, 'one line'))
+  .refine((s) => Object.keys(s).length >= 1 && Object.keys(s).length <= 8, '1 to 8 variables');
+
 const commandBody = z
   .object({
     kind: z.string().max(64),
     module: z.string().min(1).max(100).optional(),
     args: z.record(z.string(), z.unknown()).default({}),
+    secret: commandSecret.optional(),
   })
   .strict();
 
@@ -195,9 +203,20 @@ rtRoutes.post('/agents/:id/commands', async (c) => {
   if (!(RT_COMMANDS as readonly string[]).includes(body.kind)) {
     throw new HttpError(400, 'command_not_allowed', { allowed: [...RT_COMMANDS] });
   }
+  if (body.secret && !(RT_SECRET_COMMANDS as readonly string[]).includes(body.kind)) {
+    throw new HttpError(400, 'secret_not_allowed', { allowed: [...RT_SECRET_COMMANDS] });
+  }
+  // The secret rides only in commands.secret: delivered once as args.env, cleared on delivery or expiry, never shown.
   const queued = await enqueueCommand(
     c.env,
-    { agent_id: agent.id, kind: body.kind, ...(body.module ? { module: body.module } : {}), args: body.args, ttl_seconds: 3600 },
+    {
+      agent_id: agent.id,
+      kind: body.kind,
+      ...(body.module ? { module: body.module } : {}),
+      args: body.args,
+      ...(body.secret ? { secret: body.secret } : {}),
+      ttl_seconds: 3600,
+    },
     nowSeconds(),
   );
   return c.json({ ...queued, kind: body.kind }, 201);

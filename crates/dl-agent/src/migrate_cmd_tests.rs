@@ -44,6 +44,13 @@ fn cmd(args: Value) -> Command {
     }
 }
 
+/// A machine where every IIS site name is the folder `D:\iis\<name>`.
+fn run_at(dir: &Path, c: &Command, r: &FakeRunner) -> (bool, String) {
+    handle_run(dir, c, r, &|n: &str| Some(format!("D:\\iis\\{n}")))
+}
+
+const URL: &str = "https://hotel1.azolo.vn";
+
 fn with_tool(name: &str) -> TestDir {
     let d = TestDir::new(name);
     std::fs::create_dir_all(d.0.join("tools")).unwrap();
@@ -54,11 +61,16 @@ fn with_tool(name: &str) -> TestDir {
 #[test]
 fn arguments_are_checked() {
     assert!(parse(&json!({"module": "nope", "site_ref": "a"})).is_err());
-    assert!(parse(&json!({"module": "arrival", "site_ref": ""})).is_err());
-    assert!(parse(&json!({"module": "arrival", "site_ref": "-Evil"})).is_err());
-    assert!(parse(&json!({"module": "arrival", "site_ref": "a\nb"})).is_err());
-    assert!(parse(&json!({"module": "arrival", "site_ref": "a", "env": {"PATH": "x"}})).is_err());
-    let ok = parse(&json!({"module": "arrival", "site_ref": "Arrival"})).unwrap();
+    assert!(parse(&json!({"module": "arrival", "site_ref": "", "cloud_url": URL})).is_err());
+    assert!(parse(&json!({"module": "arrival", "site_ref": "-Evil", "cloud_url": URL})).is_err());
+    assert!(parse(&json!({"module": "arrival", "site_ref": "a\nb", "cloud_url": URL})).is_err());
+    assert!(
+        parse(
+            &json!({"module": "arrival", "site_ref": "a", "cloud_url": URL, "env": {"PATH": "x"}})
+        )
+        .is_err()
+    );
+    let ok = parse(&json!({"module": "arrival", "site_ref": "Arrival", "cloud_url": URL})).unwrap();
     assert!(ok.dry_run, "a missing dry_run is a dry run");
 }
 
@@ -70,12 +82,22 @@ fn dry_run_passes_the_flag_and_reports_counts_only() {
         "reading rows for Alice Nguyen, card 4111111111111111\n{\"state\":\"dry_run_ok\",\"counts\":{\"guests\":12,\"bad key!\":3,\"name\":\"Alice\"},\"rows\":[1,2]}",
     );
     let c = cmd(
-        json!({"module": "arrival", "site_ref": "Arrival", "dry_run": true, "env": {"DL_AGENT_ARRIVAL_CODE": "one-time-xyz"}}),
+        json!({"module": "arrival", "site_ref": "Arrival", "cloud_url": URL, "dry_run": true, "env": {"DL_AGENT_ARRIVAL_CODE": "one-time-xyz"}}),
     );
-    let (ok, out) = handle_run(&d.0, &c, &r);
+    let (ok, out) = run_at(&d.0, &c, &r);
     assert!(ok);
     let seen = r.seen.borrow();
-    assert_eq!(seen[0].0, ["-Site", "Arrival", "-DryRun"]);
+    assert_eq!(
+        seen[0].0,
+        [
+            "-NonInteractive",
+            "-CloudUrl",
+            URL,
+            "-SitePath",
+            "D:\\iis\\Arrival",
+            "-DryRun"
+        ]
+    );
     assert_eq!(seen[0].1["DL_AGENT_ARRIVAL_CODE"], "one-time-xyz");
     for leak in ["Alice", "4111", "one-time-xyz", "rows"] {
         assert!(!out.contains(leak), "leaked {leak}");
@@ -88,23 +110,34 @@ fn dry_run_passes_the_flag_and_reports_counts_only() {
 fn a_real_run_has_no_dry_run_flag_and_a_failure_is_reported() {
     let d = with_tool("migrate-real");
     let r = FakeRunner::new(Some(0), "");
-    let c = cmd(json!({"module": "arrival", "site_ref": "Arrival", "dry_run": false}));
-    let (ok, out) = handle_run(&d.0, &c, &r);
+    let c = cmd(
+        json!({"module": "arrival", "site_ref": "Arrival", "cloud_url": URL, "dry_run": false}),
+    );
+    let (ok, out) = run_at(&d.0, &c, &r);
     assert!(ok && out.contains("\"state\":\"done\""));
-    assert_eq!(r.seen.borrow()[0].0, ["-Site", "Arrival"]);
+    assert_eq!(
+        r.seen.borrow()[0].0,
+        [
+            "-NonInteractive",
+            "-CloudUrl",
+            URL,
+            "-SitePath",
+            "D:\\iis\\Arrival"
+        ]
+    );
     let bad = FakeRunner::new(Some(3), "");
-    let (ok, out) = handle_run(&d.0, &c, &bad);
+    let (ok, out) = run_at(&d.0, &c, &bad);
     assert!(!ok && out.contains("failed"));
     let none = FakeRunner::new(None, "");
-    assert!(!handle_run(&d.0, &c, &none).0);
+    assert!(!run_at(&d.0, &c, &none).0);
 }
 
 #[test]
 fn a_missing_tool_fails_without_running_anything() {
     let d = TestDir::new("migrate-notool");
     let r = FakeRunner::new(Some(0), "");
-    let c = cmd(json!({"module": "arrival", "site_ref": "Arrival"}));
-    let (ok, out) = handle_run(&d.0, &c, &r);
+    let c = cmd(json!({"module": "arrival", "site_ref": "Arrival", "cloud_url": URL}));
+    let (ok, out) = run_at(&d.0, &c, &r);
     assert!(!ok && out.contains("not installed"));
     assert!(r.seen.borrow().is_empty());
 }
@@ -119,9 +152,9 @@ fn status_returns_state_and_counts_per_module() {
         Some(0),
         "{\"state\":\"done\",\"counts\":{\"guests\":7,\"bills\":2}}",
     );
-    handle_run(
+    run_at(
         &d.0,
-        &cmd(json!({"module": "arrival", "site_ref": "A", "dry_run": false})),
+        &cmd(json!({"module": "arrival", "site_ref": "A", "cloud_url": URL, "dry_run": false})),
         &r,
     );
     let s = status(&d.0);
@@ -146,14 +179,19 @@ fn pda_sync_dry_run_becomes_a_legacy_export_that_commits_nothing() {
     assert!(e.args.get("env").is_none() && e.args.get("take_offline").is_none());
     let real = cmd(json!({"module": "pda-sync", "site_ref": "D:\\apps\\pda", "dry_run": false}));
     assert_eq!(rewrite(&real).unwrap().args["commit"], true);
-    assert!(rewrite(&cmd(json!({"module": "arrival", "site_ref": "a"}))).is_none());
+    assert!(
+        rewrite(&cmd(
+            json!({"module": "arrival", "site_ref": "a", "cloud_url": URL})
+        ))
+        .is_none()
+    );
 }
 
 #[test]
 fn sys_refuses_a_pda_sync_run_that_reaches_it() {
     let d = with_tool("migrate-pda");
     let r = FakeRunner::new(Some(0), "");
-    let (ok, _) = handle_run(
+    let (ok, _) = run_at(
         &d.0,
         &cmd(json!({"module": "pda-sync", "site_ref": "x"})),
         &r,
@@ -165,8 +203,8 @@ fn sys_refuses_a_pda_sync_run_that_reaches_it() {
 fn a_dry_run_cannot_end_done_whatever_the_tool_says() {
     let d = with_tool("migrate-force");
     let r = FakeRunner::new(Some(0), "{\"state\":\"done\",\"counts\":{\"guests\":1}}");
-    let c = cmd(json!({"module": "arrival", "site_ref": "A", "dry_run": true}));
-    let (_, out) = handle_run(&d.0, &c, &r);
+    let c = cmd(json!({"module": "arrival", "site_ref": "A", "cloud_url": URL, "dry_run": true}));
+    let (_, out) = run_at(&d.0, &c, &r);
     assert!(
         out.contains("dry_run_ok") && !out.contains("\"done\""),
         "{out}"
@@ -178,10 +216,133 @@ fn a_failed_status_write_is_reported() {
     let d = with_tool("migrate-nosave");
     std::fs::create_dir(d.0.join("migrate-status.json")).unwrap();
     let r = FakeRunner::new(Some(0), "");
-    let (ok, out) = handle_run(
+    let (ok, out) = run_at(
         &d.0,
-        &cmd(json!({"module": "arrival", "site_ref": "A"})),
+        &cmd(json!({"module": "arrival", "site_ref": "A", "cloud_url": URL})),
         &r,
     );
     assert!(ok && out.contains("\"status_saved\":false"));
+}
+
+/// The shared contract fixture (ADR 0014): what the hub delivers is what the tool gets.
+#[test]
+fn contract_fixture_hub_command_runs_the_tool_with_the_cloud_url_the_site_folder_and_the_token() {
+    let fx = dl_json::parse(include_str!("../../../docs/contracts/migrate-run.json")).unwrap();
+    let wire = &fx["hub_to_agent"];
+    let d = with_tool("migrate-contract");
+    let r = FakeRunner::new(Some(0), fx["tool_stdout"].as_str().unwrap());
+    let mut c = cmd(wire["args"].clone());
+    c.kind = wire["kind"].as_str().unwrap().to_string();
+    assert!(
+        wire.get("module").is_none(),
+        "no command-level module: the agent routes it to sys"
+    );
+    let site = fx["agent_to_tool"]["site_path"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let site_ref = wire["args"]["site_ref"].as_str().unwrap().to_string();
+    let (ok, out) = handle_run(&d.0, &c, &r, &|n: &str| {
+        (n == site_ref).then(|| site.clone())
+    });
+    assert!(ok, "{out}");
+    let seen = r.seen.borrow();
+    let want_args: Vec<String> = fx["agent_to_tool"]["args"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(seen[0].0, want_args);
+    let want_env: BTreeMap<String, String> = fx["agent_to_tool"]["env"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.as_str().unwrap().to_string()))
+        .collect();
+    assert_eq!(seen[0].1, want_env);
+    let result = dl_json::parse(&out).unwrap();
+    assert_eq!(result["result"]["state"], fx["agent_result"]["state"]);
+    assert_eq!(result["result"]["counts"], fx["agent_result"]["counts"]);
+    let token = want_env["MM_MIGRATION_TOKEN"].as_str();
+    assert!(!out.contains(token), "the token never comes back");
+}
+
+#[test]
+fn arrival_needs_a_cloud_url_the_tool_accepts() {
+    assert!(parse(&json!({"module": "arrival", "site_ref": "a"})).is_err());
+    for bad in [
+        "http://evil.example",
+        "ftp://x",
+        "https://a b",
+        "https://a\nb",
+        "-CloudUrl",
+    ] {
+        assert!(
+            parse(&json!({"module": "arrival", "site_ref": "a", "cloud_url": bad})).is_err(),
+            "{bad}"
+        );
+    }
+    assert!(
+        parse(&json!({"module": "arrival", "site_ref": "a", "cloud_url": "http://localhost:5000"}))
+            .is_ok()
+    );
+    assert!(parse(&json!({"module": "pda-sync", "site_ref": "D:\\pda"})).is_ok());
+}
+
+#[test]
+fn a_site_name_not_on_this_machine_fails_without_running_and_a_folder_passes_as_it_is() {
+    let d = with_tool("migrate-site");
+    let r = FakeRunner::new(Some(0), "");
+    let c = cmd(json!({"module": "arrival", "site_ref": "Gone", "cloud_url": URL}));
+    let (ok, out) = handle_run(&d.0, &c, &r, &|_: &str| None);
+    assert!(!ok && out.contains("not an IIS site"), "{out}");
+    assert!(r.seen.borrow().is_empty());
+    let c = cmd(json!({"module": "arrival", "site_ref": "D:\\old\\arrival", "cloud_url": URL}));
+    let (ok, _) = handle_run(&d.0, &c, &r, &|_: &str| None);
+    assert!(ok);
+    assert_eq!(r.seen.borrow()[0].0[4], "D:\\old\\arrival");
+}
+
+#[test]
+fn hub_variables_map_to_the_names_the_tool_reads() {
+    let mut v = BTreeMap::new();
+    v.insert("DL_AGENT_MIGRATION_TOKEN".to_string(), "t".to_string());
+    v.insert(
+        "DL_AGENT_MIGRATION_CONNECTION_STRING".to_string(),
+        "c".to_string(),
+    );
+    v.insert("DL_AGENT_OTHER".to_string(), "o".to_string());
+    let m = tool_vars(&v);
+    assert_eq!(m["MM_MIGRATION_TOKEN"], "t");
+    assert_eq!(m["MM_MIGRATION_CONNECTION_STRING"], "c");
+    assert_eq!(m["DL_AGENT_OTHER"], "o");
+    assert!(!m.contains_key("DL_AGENT_MIGRATION_TOKEN"));
+}
+
+#[test]
+fn the_migrate_iis_result_line_is_read_and_its_status_mapped() {
+    let (s, c) = summarize(
+        "x\nMM_MIGRATION_RESULT={\"status\":\"ok\",\"counts\":{\"filesSent\":4,\"email\":false}}\n",
+    );
+    assert_eq!(s.as_deref(), Some("done"));
+    assert_eq!((c["filesSent"], c["email"]), (4, 0));
+    assert_eq!(
+        summarize("MM_MIGRATION_RESULT={\"status\":\"failed\"}")
+            .0
+            .as_deref(),
+        Some("failed")
+    );
+    assert_eq!(summarize("MM_MIGRATION_RESULT=not json").0, None);
+}
+
+#[test]
+fn percent_variables_of_an_iis_folder_are_expanded() {
+    let home = std::env::var("PATH").unwrap_or_default();
+    assert_eq!(expand_vars("%PATH%\\x"), format!("{home}\\x"));
+    assert_eq!(
+        expand_vars("%DL_AGENT_NO_SUCH_VAR%\\x"),
+        "%DL_AGENT_NO_SUCH_VAR%\\x"
+    );
+    assert_eq!(expand_vars("50% off"), "50% off");
 }
