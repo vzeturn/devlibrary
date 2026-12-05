@@ -31,6 +31,9 @@ pub struct ParentPendingEpisode {
     pub escalated_at: Option<DateTimeOffset>,
     /// The episode's one site event was written (at escalation, or when it resolved first).
     pub reported: bool,
+    /// Since when the parent stream has been delivered and idle (nothing of it queued), seen
+    /// at the refusals; `None` while it is not.
+    pub parent_idle_since: Option<DateTimeOffset>,
 }
 
 impl ParentPendingEpisode {
@@ -120,6 +123,7 @@ impl ParentPendingTracker {
                     next_attempt: DateTimeOffset::MIN,
                     escalated_at: None,
                     reported: false,
+                    parent_idle_since: None,
                 });
         parent_stream.clone_into(&mut episode.parent_stream);
         episode.attempts = episode.attempts.saturating_add(1);
@@ -170,6 +174,40 @@ impl ParentPendingTracker {
         } else {
             None
         }
+    }
+
+    /// How long a stream waits for a parent stream that has already delivered and has nothing
+    /// queued (its rows are not on their way) before the orphans are left out.
+    pub const IDLE_PARENT_WAIT: Duration = Duration::from_secs(5 * 60);
+
+    /// Records at a refusal whether the parent stream is delivered and idle.
+    pub fn note_parent_idle(&mut self, stream: &str, idle: bool, now: DateTimeOffset) {
+        if let Some(e) = self.episodes.get_mut(stream) {
+            e.parent_idle_since = if idle {
+                e.parent_idle_since.or(Some(now))
+            } else {
+                None
+            };
+        }
+    }
+
+    /// The parent rows cannot come any more, so the orphans are left out without the
+    /// escalation's resend: the parent is the stream itself (its earlier batches were
+    /// applied before this one, ADR 0138), or it is another stream that has been delivered
+    /// and idle for [`ParentPendingTracker::IDLE_PARENT_WAIT`] before any escalation (after
+    /// it the resend decides, as before).
+    pub fn parent_cannot_arrive(
+        &self,
+        episode: &ParentPendingEpisode,
+        now: DateTimeOffset,
+    ) -> bool {
+        if episode.parent_stream == episode.stream {
+            return episode.waited_ticks(now) >= ticks(Self::MAX_BACKOFF);
+        }
+        episode.escalated_at.is_none()
+            && episode
+                .parent_idle_since
+                .is_some_and(|since| now.ticks_since(since) >= ticks(Self::IDLE_PARENT_WAIT))
     }
 
     /// The cloud left out the stream's orphan rows (ADR 0109): remembered for
@@ -254,6 +292,32 @@ mod tests {
         assert!(!t.parent_gone(&e, Some(at(70)), at(129)));
         assert!(t.parent_gone(&e, Some(at(70)), at(130)));
         assert!(!t.parent_gone(&e, None, at(130)));
+    }
+
+    #[test]
+    fn a_parent_that_cannot_arrive_is_the_own_stream_or_a_delivered_idle_stream() {
+        let mut t = ParentPendingTracker::new(Duration::from_secs(900));
+        t.park("Trn", "Trn", at(0));
+        let own = t.find("Trn").unwrap().clone();
+        assert!(!t.parent_cannot_arrive(&own, at(119)));
+        assert!(t.parent_cannot_arrive(&own, at(120)));
+
+        t.park("Para", "Invoice", at(0));
+        t.note_parent_idle("Para", false, at(0));
+        assert!(!t.parent_cannot_arrive(&t.find("Para").unwrap().clone(), at(800)));
+        t.note_parent_idle("Para", true, at(100));
+        t.note_parent_idle("Para", true, at(200)); // keeps the first sighting
+        let idle = t.find("Para").unwrap().clone();
+        assert!(!t.parent_cannot_arrive(&idle, at(399)));
+        assert!(t.parent_cannot_arrive(&idle, at(400)));
+        t.note_parent_idle("Para", false, at(401)); // parent queued again
+        assert!(!t.parent_cannot_arrive(&t.find("Para").unwrap().clone(), at(900)));
+        t.note_parent_idle("Para", true, at(402));
+        t.find_mut("Para").unwrap().escalated_at = Some(at(403));
+        assert!(
+            !t.parent_cannot_arrive(&t.find("Para").unwrap().clone(), at(900)),
+            "escalated"
+        );
     }
 
     #[test]
