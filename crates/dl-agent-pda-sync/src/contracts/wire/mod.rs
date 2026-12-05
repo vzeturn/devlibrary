@@ -4,6 +4,7 @@
 mod blobs;
 mod check_split;
 mod discount;
+mod foc;
 mod envelope;
 mod fingerprint;
 mod fo_ar;
@@ -45,6 +46,7 @@ mod txn_stock_receipt;
 
 pub use blobs::{SyncBlobRef, SyncBlobRefBatch, SyncBlobRefsAck, blob_contract};
 pub use check_split::{OrderCheckSplitPayload, check_split_kinds};
+pub use foc::{OrderFocSettlePayload, foc_command_reasons};
 pub use discount::{
     OrderDiscountApplyPayload, OrderDiscountApplyResult, OrderDiscountRemovePayload,
     OrderDiscountRemoveResult, discount_command_reasons,

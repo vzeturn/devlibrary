@@ -11,6 +11,7 @@ mod mapper;
 mod wire;
 mod wire_check_split;
 mod wire_discount;
+mod wire_foc;
 mod wire_fo_ar;
 mod wire_fo_guest_picture;
 mod wire_fo_hotel_date;

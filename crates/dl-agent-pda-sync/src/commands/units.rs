@@ -28,7 +28,7 @@ use crate::contracts::wire::{
     OrderComboPostPayload, OrderCoversPayload, OrderDiscountApplyPayload, OrderDiscountApplyResult,
     OrderDiscountRemovePayload, OrderDiscountRemoveResult, OrderItemPostPayload,
     OrderItemVoidPayload, OrderItemsMovePayload, OrderPoNumberPayload, OrderRoomChargePayload,
-    OrderSendPayload, OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload,
+    OrderSendPayload, OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload, OrderFocSettlePayload,
     OrderTenderRemovePayload, ReservationSavePayload, SyncCommandResult,
 };
 use crate::util::ctx::Ctx;
@@ -278,6 +278,15 @@ pub trait OrderCommandUnit {
         payload: &OrderTenderAddPayload,
         ctx: &Ctx,
     ) -> Result<OrderPostOutcome>;
+
+    /// `order.foc_settle` (RT-2107 S6): the FOC tender line, or the refusal (nothing written). A unit without SQL Server
+    /// refuses to run it.
+    fn add_foc(&mut self, payload: &OrderFocSettlePayload, ctx: &Ctx) -> Result<OrderPostOutcome> {
+        let _ = (payload, ctx);
+        Err(CommandError::invalid(
+            "This order unit does not run order.foc_settle.",
+        ))
+    }
 
     /// Charges the check to the folio of an in-house room (`AddRoomChargeAsync`, ADR 0179):
     /// the tender line and the header only; the folio is posted at the close.

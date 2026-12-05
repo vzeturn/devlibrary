@@ -3,6 +3,7 @@
 
 mod ar_post_invoice;
 mod discount;
+mod foc;
 mod fo_ar;
 mod fo_guest_picture;
 mod fo_hotel_date;

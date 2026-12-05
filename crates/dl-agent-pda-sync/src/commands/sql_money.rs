@@ -4,6 +4,7 @@
 
 use dl_tds::{Param, ParamValue, Results, Value};
 
+use super::batches_foc::FOC_SETTLE;
 use super::batches_folio::CHECK_REOPEN;
 use super::batches_money as b;
 use super::error::{CommandError, Result};
@@ -11,8 +12,8 @@ use super::sql;
 use super::sql_store::SqlSiteCommandUnit;
 use super::units::{FolioReversal, OrderCloseOutcome, OrderPostOutcome, OrderReopenOutcome};
 use crate::contracts::wire::{
-    OrderCheckClosePayload, OrderCheckCloseResult, OrderCheckReopenPayload, OrderRoomChargePayload,
-    OrderTenderAddPayload, OrderTenderRemovePayload,
+    OrderCheckClosePayload, OrderCheckCloseResult, OrderCheckReopenPayload, OrderFocSettlePayload,
+    OrderRoomChargePayload, OrderTenderAddPayload, OrderTenderRemovePayload,
 };
 use crate::util::ctx::Ctx;
 
@@ -44,6 +45,20 @@ pub fn tender_add_parameters(p: &OrderTenderAddPayload) -> Vec<Param> {
         Param::new("BillNo", ParamValue::VarChar(bill_no)),
         Param::new("CfgTrnCode", p.trn_code),
         Param::new("CfgTrnSub", p.trn_sub),
+    ]
+}
+
+/// The parameters of [`FOC_SETTLE`] (RT-2107 S6): amount in the base currency, the note as given ('' when none).
+pub fn foc_settle_parameters(p: &OrderFocSettlePayload) -> Vec<Param> {
+    vec![
+        rvc(p.rvc_no),
+        check(p.check_no),
+        sql::text_param("Cashier", Some(&p.cashier)),
+        Param::new("TrnCode", p.trn_code),
+        Param::new("TrnSub", p.trn_sub),
+        sql::money_param("Amount", p.amount),
+        sql::text_param("Label", Some(p.label.trim())),
+        sql::text_param("Note", Some(p.note.as_deref().map_or("", str::trim))),
     ]
 }
 
@@ -156,6 +171,30 @@ pub(super) fn add_tender(
     } else {
         Err(CommandError::invalid(
             "The tender batch reported success without a line number.",
+        ))
+    }
+}
+
+pub(super) fn add_foc(
+    u: &mut SqlSiteCommandUnit<'_>,
+    p: &OrderFocSettlePayload,
+    ctx: &Ctx,
+) -> Result<OrderPostOutcome> {
+    let r = sql::query(u.c, FOC_SETTLE, &foc_settle_parameters(p), ctx)?;
+    let Some(row) = status_row(&r, 3)? else {
+        return Err(CommandError::invalid(
+            "The FOC batch returned no status row.",
+        ));
+    };
+    if row.is_out != 0 {
+        return Ok(OrderPostOutcome::refused(&row.reason));
+    }
+    let trn_seq = sql::int64(row.values, 2)?;
+    if trn_seq > 0 {
+        Ok(OrderPostOutcome::posted(trn_seq))
+    } else {
+        Err(CommandError::invalid(
+            "The FOC batch reported success without a line number.",
         ))
     }
 }

@@ -28,6 +28,8 @@ pub mod money_command_types {
     pub const DISCOUNT_APPLY: &str = "order.discount_apply";
     /// Remove one discount line of an open check (RT-2107).
     pub const DISCOUNT_REMOVE: &str = "order.discount_remove";
+    /// Settle part or all of an open check as a FOC (complimentary) tender (RT-2107 S6, POS WIN FOC payment).
+    pub const FOC_SETTLE: &str = "order.foc_settle";
     /// All money verbs.
     pub const ALL: &[&str] = &[
         TENDER_ADD,
@@ -37,6 +39,7 @@ pub mod money_command_types {
         CHECK_REOPEN,
         DISCOUNT_APPLY,
         DISCOUNT_REMOVE,
+        FOC_SETTLE,
     ];
 }
 
