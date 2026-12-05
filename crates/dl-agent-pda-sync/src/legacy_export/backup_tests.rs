@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
-use super::backup::{KEEP_BACKUPS, sha256_file, take_verified};
+use super::backup::{KEEP_BACKUPS, native_step, sha256_file, take_verified};
+use super::sources::{ExportError, LegacySqlSource, Result};
 use crate::config::codes;
 
 fn tmp() -> PathBuf {
@@ -76,4 +77,59 @@ fn only_the_newest_backups_are_kept() {
             .join(format!("run-{}", KEEP_BACKUPS + 1))
             .is_dir()
     );
+}
+
+struct Sql(std::sync::Mutex<Vec<String>>, bool);
+
+impl LegacySqlSource for Sql {
+    fn database(&self) -> String {
+        "SMILE_POS".into()
+    }
+    fn rvc_list(&self) -> Result<Vec<(i32, String)>> {
+        Ok(vec![])
+    }
+    fn pda_tables(&self) -> Result<Vec<(String, i64)>> {
+        Ok(vec![])
+    }
+    fn columns(&self, _q: &str) -> Result<Vec<String>> {
+        Ok(vec![])
+    }
+    fn for_each_row(
+        &self,
+        _q: &str,
+        _c: &[String],
+        _s: &mut dyn FnMut(Vec<dl_tds::Value>) -> Result<()>,
+    ) -> Result<()> {
+        Ok(())
+    }
+    fn native_backup(&self, file: &str) -> Result<Option<u64>> {
+        self.0.lock().unwrap().push(file.to_owned());
+        if self.1 {
+            Ok(Some(7))
+        } else {
+            Err(ExportError::new(
+                "zip",
+                codes::LEGACY_BACKUP_FAILED,
+                "BACKUP DATABASE is denied",
+            ))
+        }
+    }
+}
+
+#[test]
+fn the_native_backup_goes_to_db_bak_in_the_backup_folder() {
+    let t = tmp();
+    let sql = Sql(Default::default(), true);
+    assert_eq!(native_step(Some(&sql), &t).unwrap(), Some(7));
+    assert!(sql.0.lock().unwrap()[0].ends_with("db.bak"));
+}
+
+#[test]
+fn a_refused_native_backup_refuses_the_run_and_a_non_sql_source_needs_none() {
+    let t = tmp();
+    let sql = Sql(Default::default(), false);
+    let e = native_step(Some(&sql), &t).unwrap_err();
+    assert_eq!(e.code, codes::LEGACY_BACKUP_FAILED);
+    assert!(e.message.contains("BACKUP DATABASE is denied"));
+    assert_eq!(native_step(None, &t).unwrap(), None);
 }

@@ -17,6 +17,7 @@ use dl_json::Map;
 
 use super::events::RunEvents;
 use super::images::ImageInventory;
+use super::sources::LegacySqlSource;
 use super::upload::BundleZip;
 use crate::contracts::wire::site_event_levels;
 
@@ -116,6 +117,18 @@ pub fn take_verified(
     Ok(BackupReceipt { dir, files, bytes })
 }
 
+/// The native SQL backup of the legacy database into `dir/db.bak`, verified; a failure refuses the run.
+pub fn native_step(sql: Option<&dyn LegacySqlSource>, dir: &Path) -> Result<Option<u64>> {
+    let Some(s) = sql else { return Ok(None) };
+    let file = dir.join("db.bak");
+    s.native_backup(&file.to_string_lossy()).map_err(|e| {
+        failed(&format!(
+            "native SQL backup of the legacy database: {}",
+            e.message
+        ))
+    })
+}
+
 /// The gate of a committing run: a verified backup first, its counts as a site event. An error stops
 /// the run before any commit (the caller returns it; the handler puts the old site back online).
 pub fn before_commit(
@@ -124,6 +137,7 @@ pub fn before_commit(
     pda_db: Option<&Path>,
     zip: &BundleZip,
     images: Option<&ImageInventory>,
+    sql: Option<&dyn LegacySqlSource>,
     events: &RunEvents,
 ) -> Result<()> {
     if images.is_some_and(|i| i.unreadable > 0) {
@@ -139,6 +153,7 @@ pub fn before_commit(
         &zip.path,
         &zip.sha256,
     )?;
+    let native = native_step(sql, &r.dir)?;
     if let Some(i) = images {
         std::fs::write(r.dir.join("images.manifest"), &i.manifest).map_err(|e| {
             failed(&format!(
@@ -150,6 +165,11 @@ pub fn before_commit(
     let mut d = Map::new();
     d.insert("files", i64::from(r.files));
     d.insert("bytes", i64::try_from(r.bytes).unwrap_or(i64::MAX));
+    d.insert(
+        "sql_backup_bytes",
+        i64::try_from(native.unwrap_or(0)).unwrap_or(i64::MAX),
+    );
+    d.insert("sql_backup_verified", native.is_some());
     events.export(
         site_event_levels::INFO,
         "LEGACY_BACKUP_VERIFIED",

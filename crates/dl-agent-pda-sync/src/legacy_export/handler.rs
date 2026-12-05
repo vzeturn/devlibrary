@@ -647,7 +647,18 @@ fn run_stages(
     if p.commit {
         // RT-1930: no commit without a verified backup; a refusal here puts the old site back online.
         let db = (prep.store == Store::PdaDb).then_some(env.pda_db.as_path());
-        super::backup::before_commit(&env.work_dir, run_dir, db, &zip, images.as_ref(), events)?;
+        let sql = (prep.store == Store::FromSql)
+            .then(|| prep.sql.as_deref())
+            .flatten();
+        super::backup::before_commit(
+            &env.work_dir,
+            run_dir,
+            db,
+            &zip,
+            images.as_ref(),
+            sql,
+            events,
+        )?;
     }
     let ctx = Ctx::background().with_timeout(RUN_DEADLINE);
     let plan = UploadPlan {

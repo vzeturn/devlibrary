@@ -29,6 +29,9 @@ use crate::util::stj::eq_ignore_case;
 /// Per-statement timeout of the export's reads.
 const STATEMENT_TIMEOUT: Duration = Duration::from_secs(120);
 /// `SET`s of every read: it gives up on a lock and never wins a deadlock against POS Win.
+/// A native backup of the legacy database, with its verify.
+const BACKUP_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+
 const PREAMBLE: &str = "SET LOCK_TIMEOUT 15000; SET DEADLOCK_PRIORITY LOW; ";
 
 /// Whether a refused connection is worth the integrated-authentication retry: the login
@@ -157,10 +160,21 @@ impl TdsSqlSource {
         sql: &str,
         params: &[Param],
     ) -> Result<Option<dl_tds::ResultSet>> {
+        self.attempt_within(config, sql, params, STATEMENT_TIMEOUT)
+    }
+
+    /// [`attempt`](Self::attempt) with its own statement timeout (a backup outlasts a read).
+    fn attempt_within(
+        &self,
+        config: &dl_tds::Config,
+        sql: &str,
+        params: &[Param],
+        timeout: Duration,
+    ) -> Result<Option<dl_tds::ResultSet>> {
         let mut client = Client::connect(config).map_err(|e| self.failure(&e, None))?;
         client.take_messages();
         client
-            .set_timeout(Some(STATEMENT_TIMEOUT))
+            .set_timeout(Some(timeout))
             .map_err(|e| self.failure(&e, Some(&mut client)))?;
         let results = client
             .query(&format!("{PREAMBLE}{sql}"), params)
@@ -218,6 +232,32 @@ fn bracket(name: &str) -> String {
 impl LegacySqlSource for TdsSqlSource {
     fn database(&self) -> String {
         self.database.clone()
+    }
+
+    fn native_backup(&self, file: &str) -> Result<Option<u64>> {
+        // COPY_ONLY: the customer's own backup chain is not disturbed. The statement ends with a SELECT so the client
+        // gets a result set; BACKUP / RESTORE VERIFYONLY raise an error (and no SELECT) when they fail.
+        let sql = "BACKUP DATABASE @db TO DISK = @file WITH COPY_ONLY, CHECKSUM, INIT; \
+                   RESTORE VERIFYONLY FROM DISK = @file WITH CHECKSUM; SELECT CAST(1 AS int) AS ok;";
+        let params = [
+            Param::new("@db", self.database.as_str()),
+            Param::new("@file", file),
+        ];
+        let set = self.failover.run(&self.instance, |integrated| {
+            let config = match (&self.fallback, integrated) {
+                (Some(fallback), true) => fallback,
+                _ => &self.config,
+            };
+            self.attempt_within(config, sql, &params, BACKUP_TIMEOUT)
+        })?;
+        match set {
+            Some(_) => Ok(Some(std::fs::metadata(file).map(|m| m.len()).unwrap_or(0))),
+            None => Err(ExportError::new(
+                stages::ZIP,
+                codes::LEGACY_BACKUP_FAILED,
+                "SQL Server did not confirm the backup.",
+            )),
+        }
     }
 
     fn rvc_list(&self) -> Result<Vec<(i32, String)>> {
