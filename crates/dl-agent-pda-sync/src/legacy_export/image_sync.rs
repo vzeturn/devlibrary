@@ -138,11 +138,12 @@ pub fn candidates(inv: &ImageInventory) -> (Vec<ImageItem>, Skipped) {
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();
     for e in &inv.entries {
-        let in_item_dir = e
-            .rel
-            .split('/')
-            .next()
-            .is_some_and(|d| d.eq_ignore_ascii_case(ITEM_DIR));
+        let mut dirs = e.rel.split('/');
+        let mut first = dirs.next();
+        if first.is_some_and(|d| d.eq_ignore_ascii_case("wwwroot")) {
+            first = dirs.next();
+        }
+        let in_item_dir = first.is_some_and(|d| d.eq_ignore_ascii_case(ITEM_DIR));
         if !in_item_dir {
             skipped.other_folders += 1;
             continue;
