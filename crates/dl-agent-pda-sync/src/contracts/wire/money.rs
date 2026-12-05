@@ -28,6 +28,10 @@ pub mod money_command_types {
     pub const DISCOUNT_APPLY: &str = "order.discount_apply";
     /// Remove one discount line of an open check (RT-2107).
     pub const DISCOUNT_REMOVE: &str = "order.discount_remove";
+    /// Add one tip line (TrnCode 800) to an open check (RT-2107 S5).
+    pub const TIP_ADD: &str = "order.tip_add";
+    /// Set or clear the rounding adjustment line (TrnCode 810) of an open check (RT-2107 S5).
+    pub const ROUNDING_SET: &str = "order.rounding_set";
     /// All money verbs.
     pub const ALL: &[&str] = &[
         TENDER_ADD,
@@ -37,6 +41,8 @@ pub mod money_command_types {
         CHECK_REOPEN,
         DISCOUNT_APPLY,
         DISCOUNT_REMOVE,
+        TIP_ADD,
+        ROUNDING_SET,
     ];
 }
 
@@ -89,6 +95,8 @@ pub mod money_command_reasons {
     /// Reopen: the close's folio rows carry no single meal period, so the reversal cannot hit
     /// the close's own revenue links: nothing was written, the bill stays closed.
     pub const MEAL_PERIOD_UNKNOWN: &str = "meal_period_unknown";
+    /// Tip or rounding: the amount rounds to zero in the store's base currency (RT-2107 S5).
+    pub const INVALID_AMOUNT: &str = "invalid_amount";
     /// The agent does not know the command type (both agents use this reason).
     pub const UNKNOWN_COMMAND_TYPE: &str = "unknown_command_type";
 }

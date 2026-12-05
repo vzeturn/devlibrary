@@ -26,6 +26,7 @@ pub mod batches;
 pub mod batches_discount;
 pub mod batches_folio;
 pub mod batches_money;
+pub mod batches_other_pay;
 mod cashier;
 pub mod change_tracking;
 #[cfg(test)]
@@ -73,6 +74,7 @@ mod sql_money;
 mod sql_money_card;
 mod sql_order;
 mod sql_order_residue;
+mod sql_other_pay;
 mod sql_po_number_read;
 mod sql_stock;
 mod sql_stock_post;
@@ -216,6 +218,7 @@ pub mod params {
         OPEN_PRICE_REQUIRED_ERROR, combo_parameters, covers_parameters, open_parameters,
         post_parameters, send_parameters, void_parameters, void_unsent_parameters,
     };
+    pub use super::sql_other_pay::{rounding_set_parameters, tip_add_parameters};
     pub use super::sql_store::reservation_parameters;
     pub use super::sql_table::{
         cancel_empty_parameters, cancel_parameters, empty_bill_facts_parameters, lock_parameters,

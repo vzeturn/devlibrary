@@ -10,6 +10,7 @@ mod fo_inhouse;
 mod fo_post_batch;
 mod money_card;
 mod order_residue;
+mod other_pay;
 mod po_number;
 mod po_number_read;
 mod sql;

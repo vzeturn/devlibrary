@@ -28,8 +28,9 @@ use crate::contracts::wire::{
     OrderComboPostPayload, OrderCoversPayload, OrderDiscountApplyPayload, OrderDiscountApplyResult,
     OrderDiscountRemovePayload, OrderDiscountRemoveResult, OrderItemPostPayload,
     OrderItemVoidPayload, OrderItemsMovePayload, OrderPoNumberPayload, OrderRoomChargePayload,
-    OrderSendPayload, OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload,
-    OrderTenderRemovePayload, ReservationSavePayload, SyncCommandResult,
+    OrderRoundingSetPayload, OrderSendPayload, OrderTableChangePayload, OrderTableTransferPayload,
+    OrderTenderAddPayload, OrderTenderRemovePayload, OrderTipAddPayload, ReservationSavePayload,
+    SyncCommandResult,
 };
 use crate::util::ctx::Ctx;
 
@@ -308,6 +309,26 @@ pub trait OrderCommandUnit {
         payload: &OrderCheckReopenPayload,
         ctx: &Ctx,
     ) -> Result<OrderReopenOutcome>;
+
+    /// `order.tip_add` (RT-2107 S5): the tip line, or the refusal. A unit without SQL Server refuses to run it.
+    fn add_tip(&mut self, payload: &OrderTipAddPayload, ctx: &Ctx) -> Result<OrderPostOutcome> {
+        let _ = (payload, ctx);
+        Err(CommandError::invalid(
+            "This order unit does not run order.tip_add.",
+        ))
+    }
+
+    /// `order.rounding_set` (RT-2107 S5): the new 810 line (`trn_seq` > 0) or the cleared one (0), or the refusal.
+    fn set_rounding(
+        &mut self,
+        payload: &OrderRoundingSetPayload,
+        ctx: &Ctx,
+    ) -> Result<OrderPostOutcome> {
+        let _ = (payload, ctx);
+        Err(CommandError::invalid(
+            "This order unit does not run order.rounding_set.",
+        ))
+    }
 
     /// `order.discount_apply` (RT-2107): the discount line(s) POS WIN would write, or the
     /// `discount_command_reasons` refusal (nothing written). A unit without SQL Server refuses to run it.
