@@ -624,7 +624,10 @@ fn only_glob_para_currency_def_and_discount_code_opt_in_to_rvc_0_for_a_null_outl
         .map(|t| t.table.as_str())
         .collect();
     with.sort();
-    assert_eq!(with, ["CurrencyDef", "DiscountCode", "DiscountDtl", "GlobPara"]);
+    assert_eq!(
+        with,
+        ["CurrencyDef", "DiscountCode", "DiscountDtl", "GlobPara"]
+    );
     let d = catalog()
         .find("GlobPara")
         .unwrap()

@@ -25,6 +25,7 @@ use super::pass_stats::PassStats;
 use super::plan::CapturePlan;
 use super::report::{CaptureReport, RejectedRow};
 use super::scheduler::CaptureScheduler;
+use super::schema_health::degrades_module;
 use super::sinks::NoEchoSuppressor;
 use super::sinks_bridge::{
     BatchStore, BlobStore, OutboxBatchSink, QueueBlobSink, RuntimeConfigSource,
@@ -625,15 +626,26 @@ impl Shared {
             } else {
                 p.skipped_tables.push((key, now));
             }
-            self.log.error_ex(
-                fault.error.to_exception(),
-                "Capture {Job}: table {Table} skipped ({Code}) after a schema error; the other tables keep capturing and it is retried on the next run",
-                &[
-                    Value::from(job),
-                    Value::from(&fault.table),
-                    Value::from(codes::CAPTURE_TABLE_SKIPPED),
-                ],
-            );
+            let args = [
+                Value::from(job),
+                Value::from(&fault.table),
+                Value::from(codes::CAPTURE_TABLE_SKIPPED),
+            ];
+            if degrades_module(&self.deps.catalog, &fault.table) {
+                self.log.error_ex(
+                    fault.error.to_exception(),
+                    "Capture {Job}: table {Table} skipped ({Code}) after a schema error; the other tables keep capturing and it is retried on the next run",
+                    &args,
+                );
+            } else {
+                // RT-2119: an optional table's skip is a warning, so it reaches no error-level
+                // problem report and the release gate sees no new error fingerprint.
+                self.log.warn_ex(
+                    fault.error.to_exception(),
+                    "Capture {Job}: optional table {Table} skipped ({Code}) after a schema error; the module stays healthy and it is retried on the next run",
+                    &args,
+                );
+            }
         }
         // A run cut short by its deadline may not have reached a skipped table: no recovery claimed then.
         if !report.deadline_hit {
@@ -656,8 +668,17 @@ impl Shared {
                 }
             }
         }
-        if !p.skipped_tables.is_empty() {
-            let mut keys: Vec<&str> = p.skipped_tables.iter().map(|(k, _)| k.as_str()).collect();
+        // An optional table (catalog `optional_on_site`) is skipped and logged above; only the
+        // others mark the module (RT-2119: Awaken pda-sync degraded on 1.4.10 and 1.4.11).
+        let mut keys: Vec<&str> = p
+            .skipped_tables
+            .iter()
+            .map(|(k, _)| k.as_str())
+            .filter(|k| {
+                degrades_module(&self.deps.catalog, k.split_once('/').map_or(*k, |(_, t)| t))
+            })
+            .collect();
+        if !keys.is_empty() {
             keys.sort_by_key(|k| k.to_uppercase());
             let mut detail = dl_json::Map::new();
             detail.insert("skipped_tables", keys.join(", "));
