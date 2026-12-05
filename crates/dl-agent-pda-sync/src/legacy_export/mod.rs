@@ -14,9 +14,12 @@
 //! The bundle layout, file names and hashes are fixed by `contracts::legacy`; the cloud
 //! importer validates them.
 
+pub mod auto;
+pub mod backup;
 pub mod bundle;
 pub mod events;
 pub mod handler;
+pub mod images;
 pub mod offline;
 pub mod payload;
 pub mod sources;
@@ -24,6 +27,12 @@ pub mod sql_source;
 pub mod sqlite_source;
 pub mod upload;
 
+#[cfg(test)]
+mod auto_tests;
+#[cfg(test)]
+mod backup_tests;
+#[cfg(test)]
+mod images_tests;
 #[cfg(test)]
 mod offline_tests;
 #[cfg(test)]

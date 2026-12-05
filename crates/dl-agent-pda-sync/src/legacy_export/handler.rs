@@ -103,8 +103,8 @@ struct State {
 
 /// The `legacy.export` handler.
 pub struct LegacyExportCommandHandler {
-    env: Arc<LegacyExportEnv>,
-    log: Logger,
+    pub(super) env: Arc<LegacyExportEnv>,
+    pub(super) log: Logger,
     state: Arc<Mutex<State>>,
 }
 
@@ -560,6 +560,14 @@ fn run(
             let mut detail = done.detail(deleted);
             detail.insert("manifest_sha256", done.manifest_sha.as_str());
             events.uploaded(detail);
+            if done.committed
+                && let Err(e) = super::auto::mark_done(&env.work_dir)
+            {
+                log.warn(
+                    "The auto-migrate marker could not be written ({Kind})",
+                    &[Value::from(format!("{:?}", e.kind()))],
+                );
+            }
             log.info(
                 "legacy.export run {RunId} finished (committed {Committed})",
                 &[Value::from(run_id), Value::from(done.committed)],
@@ -628,6 +636,19 @@ fn run_stages(
     export_bundle(env, p, prep, &bundle_dir, events)?;
 
     let zip = BundleZip::create(&bundle_dir, run_dir, env.max_bytes)?;
+    let root = p
+        .site_root
+        .clone()
+        .or_else(|| prep.offline.as_ref().map(|o| o.root.clone()));
+    let images = root.map(|r| super::images::inventory(Path::new(&r)));
+    if let Some(i) = &images {
+        super::images::report(events, i);
+    }
+    if p.commit {
+        // RT-1930: no commit without a verified backup; a refusal here puts the old site back online.
+        let db = (prep.store == Store::PdaDb).then_some(env.pda_db.as_path());
+        super::backup::before_commit(&env.work_dir, run_dir, db, &zip, images.as_ref(), events)?;
+    }
     let ctx = Ctx::background().with_timeout(RUN_DEADLINE);
     let plan = UploadPlan {
         commit: p.commit,
