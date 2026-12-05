@@ -4162,11 +4162,17 @@
    "class": "A",
    "rows": 12319,
    "used_by_pda": true,
-   "pg_target": null,
-   "note": "master/config; no PG home yet",
+   "pg_target": "sync.raw_rows",
+   "pg_raw": true,
+   "pg_raw_reason": "no typed recipe table in the cloud; the recipe usage and item list reports read the vendor row from sync.raw_rows (RT-2008)",
+   "note": "recipe lines, read-only mirror",
    "source_keys": [
     "rID"
    ],
+   "pg_keys": [
+    "rID"
+   ],
+   "unmapped_vendor_columns": [],
    "capture": "scan-diff",
    "watermark_candidates": [
     "rID",
