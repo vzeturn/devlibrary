@@ -23,7 +23,8 @@ fn audit_columns_only_in_guarded_dynamic_sql() {
     // The only mentions of the columns are inside N'...' literals or the COL_LENGTH checks.
     for (i, line) in p.lines().enumerate() {
         let t = line.trim_start();
-        if t.starts_with("--") || !(t.contains("LastChangeClerkID") || t.contains("LastChangeTime")) {
+        if t.starts_with("--") || !(t.contains("LastChangeClerkID") || t.contains("LastChangeTime"))
+        {
             continue;
         }
         assert!(

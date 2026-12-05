@@ -84,11 +84,7 @@ fn issue_items_takes_the_optional_depts_between_hotel_id_and_top() {
     let args = |s: &str| json::parse(s.as_bytes()).unwrap();
     let base = r#""fromRvc":1,"vPeriod":202612,"top":50"#;
     let without = bind_args(op, &args(&format!("{{{base}}}"))).unwrap();
-    let with = bind_args(
-        op,
-        &args(&format!(r#"{{{base},"depts":"[\"A\",\"B\"]"}}"#)),
-    )
-    .unwrap();
+    let with = bind_args(op, &args(&format!(r#"{{{base},"depts":"[\"A\",\"B\"]"}}"#))).unwrap();
     assert_eq!(without[0].params.len(), names.len());
     assert_eq!(with[0].params.len(), names.len());
 }
