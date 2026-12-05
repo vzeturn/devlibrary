@@ -119,6 +119,17 @@ fn count_attempt(work_dir: &Path) -> std::io::Result<()> {
     std::fs::write(dir.join("attempts"), (attempts(&dir) + 1).to_string())
 }
 
+/// The order the agent gives itself: the normal committing `legacy.export`, so the gates, the verified backup and the cloud's
+/// import path are the ones of every other run (never a second upload path). `keep_tenant`: this agent belongs to a tenant that
+/// already syncs (site_sync, ADR 0085/0099), whose menu, tables and staff stay on the hotel SQL Server (the agent's capture);
+/// the cloud takes only what it owns (the PDA config of `pda.db`, the item photos) and keeps its tenant.
+pub fn auto_payload(site_root: &str) -> String {
+    format!(
+        r#"{{"source":"auto","site_root":{},"allow_live":false,"commit":true,"prefer_legacy":false,"viet_qr_only":false,"take_offline":true,"keep_tenant":true,"reason":"auto migrate: old IIS found by the agent"}}"#,
+        stj::quote(site_root)
+    )
+}
+
 impl LegacyExportCommandHandler {
     /// Runs the image step again for a site whose commit succeeded (the first run stopped early or the cloud was not ready).
     fn finish_images(&self, site_root: &str, ctx: &Ctx) {
@@ -160,11 +171,7 @@ impl LegacyExportCommandHandler {
             self.log.warn("legacy auto migrate: the attempt counter could not be written ({Kind}); not started", &[Value::from(format!("{:?}", e.kind()))]);
             return AutoDecision::Busy;
         }
-        let payload = format!(
-            r#"{{"source":"auto","site_root":{},"allow_live":false,"commit":true,"prefer_legacy":false,"viet_qr_only":false,"take_offline":true,"reason":"auto migrate: old IIS found by the agent"}}"#,
-            stj::quote(site_root)
-        );
-        let Ok(payload) = stj::parse(&payload) else {
+        let Ok(payload) = stj::parse(&auto_payload(site_root)) else {
             return AutoDecision::Busy;
         };
         let cmd = SyncCommand {
@@ -232,6 +239,26 @@ impl LoopService for AutoMigrateService {
             if !ctx.sleep(INTERVAL) {
                 return Ok(());
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod payload_tests {
+    use super::*;
+
+    #[test]
+    fn the_self_order_is_the_normal_committing_export_that_keeps_the_tenant() {
+        let raw = auto_payload(r"C:\inetpub\pda");
+        assert!(stj::parse(&raw).is_ok());
+        for needle in [
+            r#""commit":true"#,
+            r#""keep_tenant":true"#,
+            r#""take_offline":true"#,
+            r#""allow_live":false"#,
+            r#""source":"auto""#,
+        ] {
+            assert!(raw.contains(needle), "{needle}");
         }
     }
 }

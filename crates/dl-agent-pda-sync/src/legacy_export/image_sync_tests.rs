@@ -212,3 +212,16 @@ fn a_site_without_images_reports_nothing_to_do() {
     assert_eq!((r.total, r.uploaded), (0, 0));
     assert!(r.complete() && ticks.is_empty());
 }
+
+#[test]
+fn item_photos_under_wwwroot_are_candidates_like_the_ones_beside_it() {
+    let root = site();
+    put(&root, "wwwroot/ItemImages/W1.jpg", b"one");
+    put(&root, "wwwroot/css/logo.png", b"nope");
+    let (items, skipped) = candidates(&inventory(&root));
+    assert_eq!(
+        items.iter().map(|i| i.code.as_str()).collect::<Vec<_>>(),
+        vec!["W1"]
+    );
+    assert_eq!(skipped.other_folders, 0);
+}

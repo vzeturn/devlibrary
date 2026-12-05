@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "da11ae283adaab8c89ea035fd10fcb00df4b6cba5fb8044bd5e2eac2edb24387",
+    "allowlist_hash": "ead77db0e5550b6d9bf8641a9940bc9536cedb8b328f8c9c9fa00d4911ef3e15",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -449,7 +449,11 @@
       "SMILE_Bo_GlTt99Reverse",
       "SMILE_Bo_GlTt99PeriodCheck",
       "SMILE_Bo_GlTt99PeriodSet",
-      "SMILE_Bo_GlTt99BudgetActual"
+      "SMILE_Bo_GlTt99BudgetActual",
+      "SMILE_Pur_SecClerkRights",
+      "SMILE_Pur_SecClerkRightsSet",
+      "SMILE_Pur_SecReportGrants",
+      "SMILE_Pur_SecReportGrantsSet"
     ],
     "tables": [
       {
@@ -3489,6 +3493,73 @@
           "Description",
           "UserDefCode"
         ]
+      },
+      {
+        "name": "MaintainJob",
+        "columns": [
+          "CreateBy",
+          "CreateTime",
+          "Description",
+          "HotelID",
+          "IsCancel",
+          "IsFinished",
+          "isHold",
+          "IsWorking",
+          "JobDesc",
+          "JobID",
+          "LastChangeBy",
+          "LastChangeTime",
+          "nSeq",
+          "Prio",
+          "QTy",
+          "Ref",
+          "RoomCode",
+          "RqDept"
+        ]
+      },
+      {
+        "name": "RoomMaintainant",
+        "columns": [
+          "AssignDept",
+          "AssignStaff",
+          "BeginTime",
+          "CompleteTime",
+          "EndTime",
+          "HotelID",
+          "MaintainSeq",
+          "nSeq",
+          "PendingNotes"
+        ]
+      },
+      {
+        "name": "FolioVoucher",
+        "columns": [
+          "FolioNum",
+          "HotelID",
+          "IsCancel",
+          "VoucherNo"
+        ]
+      },
+      {
+        "name": "COJobConfig",
+        "columns": [
+          "HotelID",
+          "Job",
+          "nSeq",
+          "RoomType"
+        ]
+      },
+      {
+        "name": "FolioCOCheckList",
+        "columns": [
+          "ChangedClerkID",
+          "ChangedTime",
+          "COJob",
+          "Comment",
+          "FolioNum",
+          "HotelID",
+          "nSeq"
+        ]
       }
     ],
     "excluded_proc_patterns": [
@@ -3637,6 +3708,7 @@
         "fo.housekeeping.get.duty",
         "fo.housekeeping.list.oos",
         "fo.housekeeping.list.rooms",
+        "fo.housekeeping.list.discrepancyRooms",
         "fo.housekeeping.get.staff",
         "fo.stay.get.foliosArriving",
         "fo.stay.get.foliosInHouse",
@@ -3824,7 +3896,15 @@
         "fo.profile.list.userDefine5",
         "fo.profile.list.userDefine6",
         "fo.profile.list.userDefine7",
-        "fo.profile.list.userDefine8"
+        "fo.profile.list.userDefine8",
+        "fo.housekeeping.list.maintainJobs",
+        "fo.housekeeping.get.maintainJob",
+        "fo.housekeeping.list.maintainAssignments",
+        "fo.housekeeping.list.jobAssignments",
+        "fo.room.list.places",
+        "fo.reservation.search.voucherFolios",
+        "fo.housekeeping.list.coJobs",
+        "fo.housekeeping.list.coCheckList"
       ]
     },
     "azolo-pur": {
@@ -4047,7 +4127,11 @@
         "fo.service.get.minibar",
         "fo.service.list.minibarStockLinks",
         "pos.recipe.get",
-        "pos.recipe.list"
+        "pos.recipe.list",
+        "bo.security.list.clerkRights",
+        "bo.security.apply.clerkRights",
+        "bo.security.list.reportGrants",
+        "bo.security.apply.reportGrants"
       ]
     },
     "azolo-bo": {
@@ -4203,26 +4287,26 @@
         "bo.vendorContract.list.vendorContracts",
         "bo.pr.list.vendorPrices",
         "bo.vendor.list",
-        "bo.receiving.apply.alloc",
-        "bo.receiving.list.allocFacts",
-        "bo.receiving.list.allocLogs",
-        "bo.receiving.list.allocOptions",
-        "bo.receiving.apply.assetReg",
-        "bo.receiving.list.assetRegFacts",
-        "bo.receiving.list.assetRegLines",
-        "bo.receiving.list.assetRegLogs",
-        "bo.receiving.list.assetRegOptions",
-        "bo.receiving.delete.entry",
-        "bo.receiving.get.entryDetail",
-        "bo.receiving.save.entryHeader",
-        "bo.receiving.list.entryItems",
-        "bo.receiving.list.entry",
-        "bo.receiving.save.entry",
-        "bo.receiving.post",
-        "bo.receiving.list.postFacts",
-        "bo.receiving.unpost.receipt",
-        "bo.receiving.list.postLogs",
-        "bo.receiving.list.postReceipts",
+        "bo.inventory.apply.rcvAlloc",
+        "bo.inventory.list.rcvAllocFacts",
+        "bo.inventory.list.rcvAllocLogs",
+        "bo.inventory.list.rcvAllocOptions",
+        "bo.inventory.apply.rcvAssetReg",
+        "bo.inventory.list.rcvAssetRegFacts",
+        "bo.inventory.list.rcvAssetRegLines",
+        "bo.inventory.list.rcvAssetRegLogs",
+        "bo.inventory.list.rcvAssetRegOptions",
+        "bo.inventory.delete.rcvEntry",
+        "bo.inventory.get.rcvEntry",
+        "bo.inventory.save.rcvEntryHeader",
+        "bo.inventory.list.rcvEntryItems",
+        "bo.inventory.list.rcvEntries",
+        "bo.inventory.save.rcvEntry",
+        "bo.inventory.post.rcvReceipt",
+        "bo.inventory.list.rcvPostFacts",
+        "bo.inventory.unpost.rcvReceipt",
+        "bo.inventory.list.rcvPostLogs",
+        "bo.inventory.list.rcvPostReceipts",
         "fo.stay.get.arrivalsExpected",
         "fo.availability.get.chart",
         "fo.availability.get.contractStatus",
@@ -5041,17 +5125,17 @@
     },
     {
       "from": "bo.inv.rcvAllocApply",
-      "to": "bo.receiving.apply.alloc",
+      "to": "bo.inventory.apply.rcvAlloc",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvAllocCheck",
-      "to": "bo.receiving.list.allocFacts",
+      "to": "bo.inventory.list.rcvAllocFacts",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvAllocLogs",
-      "to": "bo.receiving.list.allocLogs",
+      "to": "bo.inventory.list.rcvAllocLogs",
       "until": "2027-02-28"
     },
     {
@@ -5061,87 +5145,87 @@
     },
     {
       "from": "bo.inv.rcvAllocOptions",
-      "to": "bo.receiving.list.allocOptions",
+      "to": "bo.inventory.list.rcvAllocOptions",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvAssetRegApply",
-      "to": "bo.receiving.apply.assetReg",
+      "to": "bo.inventory.apply.rcvAssetReg",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvAssetRegCheck",
-      "to": "bo.receiving.list.assetRegFacts",
+      "to": "bo.inventory.list.rcvAssetRegFacts",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvAssetRegLines",
-      "to": "bo.receiving.list.assetRegLines",
+      "to": "bo.inventory.list.rcvAssetRegLines",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvAssetRegLogs",
-      "to": "bo.receiving.list.assetRegLogs",
+      "to": "bo.inventory.list.rcvAssetRegLogs",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvAssetRegOptions",
-      "to": "bo.receiving.list.assetRegOptions",
+      "to": "bo.inventory.list.rcvAssetRegOptions",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvEntries",
-      "to": "bo.receiving.list.entry",
+      "to": "bo.inventory.list.rcvEntries",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvEntry",
-      "to": "bo.receiving.get.entryDetail",
+      "to": "bo.inventory.get.rcvEntry",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvEntryDelete",
-      "to": "bo.receiving.delete.entry",
+      "to": "bo.inventory.delete.rcvEntry",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvEntryHeader",
-      "to": "bo.receiving.save.entryHeader",
+      "to": "bo.inventory.save.rcvEntryHeader",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvEntryItems",
-      "to": "bo.receiving.list.entryItems",
+      "to": "bo.inventory.list.rcvEntryItems",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvEntrySave",
-      "to": "bo.receiving.save.entry",
+      "to": "bo.inventory.save.rcvEntry",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvPostCheck",
-      "to": "bo.receiving.list.postFacts",
+      "to": "bo.inventory.list.rcvPostFacts",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvPostList",
-      "to": "bo.receiving.list.postReceipts",
+      "to": "bo.inventory.list.rcvPostReceipts",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvPostLoadBack",
-      "to": "bo.receiving.unpost.receipt",
+      "to": "bo.inventory.unpost.rcvReceipt",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvPostLogs",
-      "to": "bo.receiving.list.postLogs",
+      "to": "bo.inventory.list.rcvPostLogs",
       "until": "2027-02-28"
     },
     {
       "from": "bo.inv.rcvPostRun",
-      "to": "bo.receiving.post",
+      "to": "bo.inventory.post.rcvReceipt",
       "until": "2027-02-28"
     },
     {
@@ -6381,7 +6465,7 @@
     },
     {
       "from": "fo.discrepancy.rooms",
-      "to": "fo.housekeeping.list.rooms",
+      "to": "fo.housekeeping.list.discrepancyRooms",
       "until": "2027-02-28"
     },
     {
@@ -7537,6 +7621,66 @@
     {
       "from": "bo.gl.budgetActual",
       "to": "bo.gl.get.budgetActual",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purSec.clerkRights",
+      "to": "bo.security.list.clerkRights",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purSec.clerkRightsSet",
+      "to": "bo.security.apply.clerkRights",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purSec.reportGrants",
+      "to": "bo.security.list.reportGrants",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purSec.reportGrantsSet",
+      "to": "bo.security.apply.reportGrants",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.maintainJobs",
+      "to": "fo.housekeeping.list.maintainJobs",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.maintainJob",
+      "to": "fo.housekeeping.get.maintainJob",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.roomMaintainants",
+      "to": "fo.housekeeping.list.maintainAssignments",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.roomMaintainantsOfJob",
+      "to": "fo.housekeeping.list.jobAssignments",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.roomPlaces",
+      "to": "fo.room.list.places",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.voucherFolios",
+      "to": "fo.reservation.search.voucherFolios",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.coJobConfig",
+      "to": "fo.housekeeping.list.coJobs",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.lookup.coCheckList",
+      "to": "fo.housekeeping.list.coCheckList",
       "until": "2027-02-28"
     }
   ],
@@ -30284,6 +30428,46 @@
       ]
     },
     {
+      "name": "fo.housekeeping.list.discrepancyRooms",
+      "manifest_name": "fo.discrepancy.rooms",
+      "manifest_index": 384,
+      "family": "fo",
+      "area": "housekeeping",
+      "verb": "list",
+      "sub": "discrepancyRooms",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Room",
+            "columns": [
+              "RoomCode",
+              "HSKPOccupied"
+            ],
+            "where": [
+              {
+                "column": "RoomTypeCode",
+                "op": "<>",
+                "param": {
+                  "name": "pseudo",
+                  "type": "varchar",
+                  "size": 10,
+                  "value": "**"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.folio.get.detail",
       "manifest_name": "fo.folio.detail",
       "manifest_index": 385,
@@ -42983,14 +43167,574 @@
           ]
         }
       ]
-    }
-  ],
-  "retired": [
+    },
     {
+      "name": "bo.security.list.clerkRights",
+      "manifest_name": "bo.purSec.clerkRights",
+      "manifest_index": 629,
+      "family": "bo",
+      "area": "security",
+      "verb": "list",
+      "sub": "clerkRights",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_SecClerkRights",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "TargetClerkID",
+              "type": "varchar",
+              "arg": "targetClerkId",
+              "size": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.security.apply.clerkRights",
+      "manifest_name": "bo.purSec.clerkRightsSet",
+      "manifest_index": 630,
+      "family": "bo",
+      "area": "security",
+      "verb": "apply",
+      "sub": "clerkRights",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_SecClerkRightsSet",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "TargetClerkID",
+              "type": "varchar",
+              "arg": "targetClerkId",
+              "size": 10
+            },
+            {
+              "name": "ExpectedJson",
+              "type": "nvarchar",
+              "arg": "expectedJson",
+              "size": "max"
+            },
+            {
+              "name": "GrantJson",
+              "type": "nvarchar",
+              "arg": "grantJson",
+              "size": "max"
+            },
+            {
+              "name": "RevokeJson",
+              "type": "nvarchar",
+              "arg": "revokeJson",
+              "size": "max"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.security.list.reportGrants",
+      "manifest_name": "bo.purSec.reportGrants",
+      "manifest_index": 631,
+      "family": "bo",
+      "area": "security",
+      "verb": "list",
+      "sub": "reportGrants",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_SecReportGrants",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "TargetClerkID",
+              "type": "varchar",
+              "arg": "targetClerkId",
+              "size": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.security.apply.reportGrants",
+      "manifest_name": "bo.purSec.reportGrantsSet",
+      "manifest_index": 632,
+      "family": "bo",
+      "area": "security",
+      "verb": "apply",
+      "sub": "reportGrants",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_SecReportGrantsSet",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "TargetClerkID",
+              "type": "varchar",
+              "arg": "targetClerkId",
+              "size": 10
+            },
+            {
+              "name": "Mode",
+              "type": "varchar",
+              "arg": "mode",
+              "size": 10
+            },
+            {
+              "name": "ExpectedJson",
+              "type": "nvarchar",
+              "arg": "expectedJson",
+              "size": "max"
+            },
+            {
+              "name": "GrantJson",
+              "type": "nvarchar",
+              "arg": "grantJson",
+              "size": "max"
+            },
+            {
+              "name": "RevokeJson",
+              "type": "nvarchar",
+              "arg": "revokeJson",
+              "size": "max"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.housekeeping.list.maintainJobs",
+      "manifest_name": "fo.lookup.maintainJobs",
+      "manifest_index": 633,
+      "family": "fo",
+      "area": "housekeeping",
+      "verb": "list",
+      "sub": "maintainJobs",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MaintainJob",
+            "columns": [
+              "nSeq",
+              "JobID",
+              "JobDesc",
+              "Description",
+              "Ref",
+              "RoomCode",
+              "CreateTime",
+              "CreateBy",
+              "LastChangeTime",
+              "LastChangeBy",
+              "RqDept",
+              "Prio",
+              "QTy",
+              "IsCancel",
+              "IsFinished",
+              "IsWorking",
+              "isHold",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "nSeq",
+                "op": ">=",
+                "param": {
+                  "name": "seqFrom",
+                  "type": "bigint",
+                  "arg": "seqFrom"
+                }
+              },
+              {
+                "column": "nSeq",
+                "op": "<",
+                "param": {
+                  "name": "seqBefore",
+                  "type": "bigint",
+                  "arg": "seqBefore"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.housekeeping.get.maintainJob",
+      "manifest_name": "fo.lookup.maintainJob",
+      "manifest_index": 634,
+      "family": "fo",
+      "area": "housekeeping",
+      "verb": "get",
+      "sub": "maintainJob",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MaintainJob",
+            "columns": [
+              "nSeq",
+              "JobID",
+              "JobDesc",
+              "Description",
+              "Ref",
+              "RoomCode",
+              "CreateTime",
+              "CreateBy",
+              "LastChangeTime",
+              "LastChangeBy",
+              "RqDept",
+              "Prio",
+              "QTy",
+              "IsCancel",
+              "IsFinished",
+              "IsWorking",
+              "isHold",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "nSeq",
+                "op": "=",
+                "param": {
+                  "name": "nSeq",
+                  "type": "bigint",
+                  "arg": "nSeq"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.housekeeping.list.maintainAssignments",
+      "manifest_name": "fo.lookup.roomMaintainants",
+      "manifest_index": 635,
+      "family": "fo",
+      "area": "housekeeping",
+      "verb": "list",
+      "sub": "maintainAssignments",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "RoomMaintainant",
+            "columns": [
+              "nSeq",
+              "MaintainSeq",
+              "AssignStaff",
+              "AssignDept",
+              "BeginTime",
+              "EndTime",
+              "CompleteTime",
+              "PendingNotes",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "MaintainSeq",
+                "op": ">=",
+                "param": {
+                  "name": "seqFrom",
+                  "type": "bigint",
+                  "arg": "seqFrom"
+                }
+              },
+              {
+                "column": "MaintainSeq",
+                "op": "<",
+                "param": {
+                  "name": "seqBefore",
+                  "type": "bigint",
+                  "arg": "seqBefore"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.housekeeping.list.jobAssignments",
+      "manifest_name": "fo.lookup.roomMaintainantsOfJob",
+      "manifest_index": 636,
+      "family": "fo",
+      "area": "housekeeping",
+      "verb": "list",
+      "sub": "jobAssignments",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "RoomMaintainant",
+            "columns": [
+              "nSeq",
+              "MaintainSeq",
+              "AssignStaff",
+              "AssignDept",
+              "BeginTime",
+              "EndTime",
+              "CompleteTime",
+              "PendingNotes",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "MaintainSeq",
+                "op": "=",
+                "param": {
+                  "name": "nSeq",
+                  "type": "bigint",
+                  "arg": "nSeq"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.room.list.places",
+      "manifest_name": "fo.lookup.roomPlaces",
+      "manifest_index": 637,
+      "family": "fo",
+      "area": "room",
+      "verb": "list",
+      "sub": "places",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Room",
+            "columns": [
+              "RoomCode",
+              "BuildingCode",
+              "WingCode",
+              "Floor",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.search.voucherFolios",
+      "manifest_name": "fo.lookup.voucherFolios",
+      "manifest_index": 638,
+      "family": "fo",
+      "area": "reservation",
+      "verb": "search",
+      "sub": "voucherFolios",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FolioVoucher",
+            "columns": [
+              "FolioNum",
+              "VoucherNo",
+              "IsCancel",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "VoucherNo",
+                "op": "=",
+                "param": {
+                  "name": "voucherNo",
+                  "type": "varchar",
+                  "size": 30,
+                  "arg": "voucherNo"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.housekeeping.list.coJobs",
+      "manifest_name": "fo.lookup.coJobConfig",
+      "manifest_index": 639,
+      "family": "fo",
+      "area": "housekeeping",
+      "verb": "list",
+      "sub": "coJobs",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "COJobConfig",
+            "columns": [
+              "nSeq",
+              "Job",
+              "RoomType",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "RoomType",
+                "op": "=",
+                "param": {
+                  "name": "roomType",
+                  "type": "varchar",
+                  "size": 30,
+                  "arg": "roomType"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.housekeeping.list.coCheckList",
+      "manifest_name": "fo.lookup.coCheckList",
+      "manifest_index": 640,
+      "family": "fo",
+      "area": "housekeeping",
+      "verb": "list",
+      "sub": "coCheckList",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FolioCOCheckList",
+            "columns": [
+              "nSeq",
+              "FolioNum",
+              "COJob",
+              "Comment",
+              "ChangedClerkID",
+              "ChangedTime",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": "=",
+                "param": {
+                  "name": "folioNum",
+                  "type": "varchar",
+                  "size": 20,
+                  "arg": "folioNum"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.apply.rcvAlloc",
       "manifest_name": "bo.inv.rcvAllocApply",
       "manifest_index": 115,
-      "status": "duplicate",
-      "into": "bo.receiving.apply.alloc",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "apply",
+      "sub": "rcvAlloc",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -43109,10 +43853,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvAllocFacts",
       "manifest_name": "bo.inv.rcvAllocCheck",
       "manifest_index": 116,
-      "status": "duplicate",
-      "into": "bo.receiving.list.allocFacts",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvAllocFacts",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -43153,10 +43900,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvAllocLogs",
       "manifest_name": "bo.inv.rcvAllocLogs",
       "manifest_index": 117,
-      "status": "duplicate",
-      "into": "bo.receiving.list.allocLogs",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvAllocLogs",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -43196,10 +43946,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvAllocOptions",
       "manifest_name": "bo.inv.rcvAllocOptions",
       "manifest_index": 119,
-      "status": "duplicate",
-      "into": "bo.receiving.list.allocOptions",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvAllocOptions",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -43214,10 +43967,13 @@
       ]
     },
     {
+      "name": "bo.inventory.apply.rcvAssetReg",
       "manifest_name": "bo.inv.rcvAssetRegApply",
       "manifest_index": 120,
-      "status": "duplicate",
-      "into": "bo.receiving.apply.assetReg",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "apply",
+      "sub": "rcvAssetReg",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -43334,10 +44090,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvAssetRegFacts",
       "manifest_name": "bo.inv.rcvAssetRegCheck",
       "manifest_index": 121,
-      "status": "duplicate",
-      "into": "bo.receiving.list.assetRegFacts",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvAssetRegFacts",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -43370,10 +44129,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvAssetRegLines",
       "manifest_name": "bo.inv.rcvAssetRegLines",
       "manifest_index": 122,
-      "status": "duplicate",
-      "into": "bo.receiving.list.assetRegLines",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvAssetRegLines",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -43413,10 +44175,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvAssetRegLogs",
       "manifest_name": "bo.inv.rcvAssetRegLogs",
       "manifest_index": 123,
-      "status": "duplicate",
-      "into": "bo.receiving.list.assetRegLogs",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvAssetRegLogs",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -43456,10 +44221,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvAssetRegOptions",
       "manifest_name": "bo.inv.rcvAssetRegOptions",
       "manifest_index": 124,
-      "status": "duplicate",
-      "into": "bo.receiving.list.assetRegOptions",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvAssetRegOptions",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -43474,10 +44242,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvEntries",
       "manifest_name": "bo.inv.rcvEntries",
       "manifest_index": 125,
-      "status": "duplicate",
-      "into": "bo.receiving.list.entry",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvEntries",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -43504,10 +44275,13 @@
       ]
     },
     {
+      "name": "bo.inventory.get.rcvEntry",
       "manifest_name": "bo.inv.rcvEntry",
       "manifest_index": 126,
-      "status": "duplicate",
-      "into": "bo.receiving.get.entryDetail",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "get",
+      "sub": "rcvEntry",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -43535,10 +44309,13 @@
       ]
     },
     {
+      "name": "bo.inventory.delete.rcvEntry",
       "manifest_name": "bo.inv.rcvEntryDelete",
       "manifest_index": 127,
-      "status": "duplicate",
-      "into": "bo.receiving.delete.entry",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "delete",
+      "sub": "rcvEntry",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -43578,10 +44355,13 @@
       ]
     },
     {
+      "name": "bo.inventory.save.rcvEntryHeader",
       "manifest_name": "bo.inv.rcvEntryHeader",
       "manifest_index": 128,
-      "status": "duplicate",
-      "into": "bo.receiving.save.entryHeader",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "save",
+      "sub": "rcvEntryHeader",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -43644,10 +44424,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvEntryItems",
       "manifest_name": "bo.inv.rcvEntryItems",
       "manifest_index": 129,
-      "status": "duplicate",
-      "into": "bo.receiving.list.entryItems",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvEntryItems",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -43669,10 +44452,13 @@
       ]
     },
     {
+      "name": "bo.inventory.save.rcvEntry",
       "manifest_name": "bo.inv.rcvEntrySave",
       "manifest_index": 130,
-      "status": "duplicate",
-      "into": "bo.receiving.save.entry",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "save",
+      "sub": "rcvEntry",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -43801,10 +44587,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvPostFacts",
       "manifest_name": "bo.inv.rcvPostCheck",
       "manifest_index": 131,
-      "status": "duplicate",
-      "into": "bo.receiving.list.postFacts",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvPostFacts",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -43825,10 +44614,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvPostReceipts",
       "manifest_name": "bo.inv.rcvPostList",
       "manifest_index": 132,
-      "status": "duplicate",
-      "into": "bo.receiving.list.postReceipts",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvPostReceipts",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -43855,10 +44647,13 @@
       ]
     },
     {
+      "name": "bo.inventory.unpost.rcvReceipt",
       "manifest_name": "bo.inv.rcvPostLoadBack",
       "manifest_index": 133,
-      "status": "duplicate",
-      "into": "bo.receiving.unpost.receipt",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "unpost",
+      "sub": "rcvReceipt",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -43903,10 +44698,13 @@
       ]
     },
     {
+      "name": "bo.inventory.list.rcvPostLogs",
       "manifest_name": "bo.inv.rcvPostLogs",
       "manifest_index": 134,
-      "status": "duplicate",
-      "into": "bo.receiving.list.postLogs",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "rcvPostLogs",
       "contract_ver": 1,
       "kind": "read",
       "target": "BO",
@@ -43939,10 +44737,13 @@
       ]
     },
     {
+      "name": "bo.inventory.post.rcvReceipt",
       "manifest_name": "bo.inv.rcvPostRun",
       "manifest_index": 135,
-      "status": "duplicate",
-      "into": "bo.receiving.post",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "post",
+      "sub": "rcvReceipt",
       "contract_ver": 1,
       "kind": "write",
       "target": "BO",
@@ -43986,7 +44787,9 @@
           ]
         }
       ]
-    },
+    }
+  ],
+  "retired": [
     {
       "manifest_name": "bo.pur.departments",
       "manifest_index": 150,
@@ -44129,43 +44932,6 @@
                   "name": "departFrom",
                   "type": "date",
                   "arg": "departFrom"
-                }
-              }
-            ],
-            "order_by": [],
-            "max_rows": 10000
-          }
-        }
-      ]
-    },
-    {
-      "manifest_name": "fo.discrepancy.rooms",
-      "manifest_index": 384,
-      "status": "merged",
-      "into": "fo.housekeeping.list.rooms",
-      "contract_ver": 1,
-      "kind": "read",
-      "target": "FO",
-      "target_db": "SMILE_FO",
-      "timeout_ms": 20000,
-      "idempotent": true,
-      "calls": [
-        {
-          "select": {
-            "table": "Room",
-            "columns": [
-              "RoomCode",
-              "HSKPOccupied"
-            ],
-            "where": [
-              {
-                "column": "RoomTypeCode",
-                "op": "<>",
-                "param": {
-                  "name": "pseudo",
-                  "type": "varchar",
-                  "size": 10,
-                  "value": "**"
                 }
               }
             ],

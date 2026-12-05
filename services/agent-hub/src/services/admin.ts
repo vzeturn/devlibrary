@@ -123,7 +123,7 @@ export async function revoke(env: Env, agentId: string, now: number): Promise<vo
 
 export async function enqueueCommand(
   env: Env,
-  req: { agent_id: string; kind: string; module?: string; args: Record<string, unknown>; ttl_seconds: number },
+  req: { agent_id: string; kind: string; module?: string; args: Record<string, unknown>; secret?: Record<string, string>; ttl_seconds: number },
   now: number,
 ): Promise<{ id: string; expires_at: number }> {
   const agent = await getAgent(env.DB, req.agent_id);
@@ -139,6 +139,7 @@ export async function enqueueCommand(
     args: JSON.stringify(req.args),
     created_at: now,
     expires_at,
+    ...(req.secret ? { secret: JSON.stringify(req.secret) } : {}),
   });
   return { id, expires_at };
 }

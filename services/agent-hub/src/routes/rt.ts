@@ -41,11 +41,19 @@ const bundleBody = z
 
 const attachBody = remoteAttachBody.pick({ module: true, external_id: true, secret: true, options: true, binding: true, ops: true, profile: true }).strict();
 
+/** Kinds that may carry a secret (ADR 0014: the product's one-time migration token). */
+export const RT_SECRET_COMMANDS = ['migrate.run'] as const;
+/** A secret is `DL_AGENT_*` process variables for the agent, one line each (ADR 0014, PROTOCOL §4.2). */
+const commandSecret = z
+  .record(z.string().regex(/^DL_AGENT_[A-Z0-9_]{1,60}$/, 'DL_AGENT_ followed by A-Z, 0-9, _'), z.string().min(1).max(4096).regex(/^[^\r\n\0]+$/, 'one line'))
+  .refine((s) => Object.keys(s).length >= 1 && Object.keys(s).length <= 8, '1 to 8 variables');
+
 const commandBody = z
   .object({
     kind: z.string().max(64),
     module: z.string().min(1).max(100).optional(),
     args: z.record(z.string(), z.unknown()).default({}),
+    secret: commandSecret.optional(),
   })
   .strict();
 
@@ -195,9 +203,20 @@ rtRoutes.post('/agents/:id/commands', async (c) => {
   if (!(RT_COMMANDS as readonly string[]).includes(body.kind)) {
     throw new HttpError(400, 'command_not_allowed', { allowed: [...RT_COMMANDS] });
   }
+  if (body.secret && !(RT_SECRET_COMMANDS as readonly string[]).includes(body.kind)) {
+    throw new HttpError(400, 'secret_not_allowed', { allowed: [...RT_SECRET_COMMANDS] });
+  }
+  // The secret rides only in commands.secret: delivered once as args.env, cleared on delivery or expiry, never shown.
   const queued = await enqueueCommand(
     c.env,
-    { agent_id: agent.id, kind: body.kind, ...(body.module ? { module: body.module } : {}), args: body.args, ttl_seconds: 3600 },
+    {
+      agent_id: agent.id,
+      kind: body.kind,
+      ...(body.module ? { module: body.module } : {}),
+      args: body.args,
+      ...(body.secret ? { secret: body.secret } : {}),
+      ttl_seconds: 3600,
+    },
     nowSeconds(),
   );
   return c.json({ ...queued, kind: body.kind }, 201);
@@ -214,7 +233,22 @@ function rtModules(heartbeat: unknown): { name: string; state: string; detail: s
   });
 }
 
-/** Read-only list of live agents (RT adoption reconcile): ids, version, channel, presence, products, module states. No hostname, os or secrets. */
+/** A plain release version (major.minor.patch, optional pre-release/build), as `dl-agent install x.y.z` pins it. */
+const PIN = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]{1,40})?$/;
+
+/**
+ * What a reinstall on this agent would follow (RT-2099): the channel the agent reported in its last heartbeat
+ * (its local `update-channel` choice, else the hub's assignment; install.ps1 reads the same value from
+ * heartbeat.json), 'stable' when it reported none; and its local version pin (`update_pin`), null when none.
+ */
+export function rtUpdateLane(heartbeat: unknown): { channel: 'stable' | 'canary'; pinned_version: string | null } {
+  const hb = (heartbeat ?? {}) as { channel?: unknown; update_pin?: unknown };
+  const channel = hb.channel === 'canary' ? 'canary' : 'stable';
+  const pin = typeof hb.update_pin === 'string' && PIN.test(hb.update_pin) ? hb.update_pin : null;
+  return { channel, pinned_version: pin };
+}
+
+/** Read-only list of live agents (RT adoption reconcile): ids, version, channel, pinned version, presence, products, module states. No hostname, os or secrets. */
 rtRoutes.get('/agents', async (c) => {
   const tenant = c.req.query('tenant_id');
   if (tenant !== undefined && !ID.test(tenant)) throw new HttpError(400, 'invalid_tenant_id');
@@ -225,7 +259,7 @@ rtRoutes.get('/agents', async (c) => {
       tenant_id: a.tenant_id,
       site_id: a.site_id,
       version: a.version,
-      channel: a.channel,
+      ...rtUpdateLane(a.heartbeat),
       online: a.online,
       last_seen_at: a.last_seen_at,
       products: a.products.map((p) => ({ product: p.product, external_id: p.external_id })),

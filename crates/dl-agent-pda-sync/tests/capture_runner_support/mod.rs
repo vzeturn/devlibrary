@@ -35,6 +35,8 @@ pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 pub struct FakeVendorSource {
     tables: Mutex<Vec<(String, Vec<VendorRow>)>>,
     pub fail: Mutex<Option<CaptureError>>,
+    /// Reads of these tables fail with a marked schema error (a column the site lacks).
+    pub schema_broken: Mutex<Vec<String>>,
     queries: Mutex<usize>,
 }
 
@@ -151,6 +153,17 @@ impl CaptureSource for FakeVendorSource {
         }
         self.check()?;
         *lock(&self.queries) += 1;
+        if lock(&self.schema_broken)
+            .iter()
+            .any(|t| eq_ignore_case(t, &q.table))
+        {
+            let mut e = CaptureError::invalid_operation(format!(
+                "Invalid column name 'rID' in dbo.{}.",
+                q.table
+            ));
+            e.mark_schema_fault(&q.table);
+            return Err(e);
+        }
         let tables = lock(&self.tables);
         let key = |r: &VendorRow| -> Vec<RawValue> {
             q.order_by.iter().map(|c| value_or_null(r, c)).collect()
@@ -453,6 +466,17 @@ pub fn runner_with(
     blobs: Arc<dyn BlobStore>,
     zone: Option<ZoneFactory>,
 ) -> SqlCaptureRunner {
+    runner_logged(source, state, blobs, zone, &Logger::none())
+}
+
+/// `runner_with` writing to `log`.
+pub fn runner_logged(
+    source: Arc<dyn Fn() -> Result<Arc<dyn CaptureSource>> + Send + Sync>,
+    state: StateFactory,
+    blobs: Arc<dyn BlobStore>,
+    zone: Option<ZoneFactory>,
+    log: &Logger,
+) -> SqlCaptureRunner {
     SqlCaptureRunner::new(
         CaptureRunnerDependencies {
             source,
@@ -468,7 +492,7 @@ pub fn runner_with(
         },
         fast_retry(),
         SystemClock::shared(),
-        &Logger::none(),
+        log,
     )
     .unwrap()
 }

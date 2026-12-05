@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../src/index';
 import { clearAccessKeyCache } from '../src/lib/accessJwt';
@@ -370,6 +371,44 @@ describe('/rt/v1/agents/:id', () => {
   });
 });
 
+/** The shared migrate.run contract (ADR 0014), the same file the agent and RT test against. */
+const CONTRACT = JSON.parse(readFileSync(decodeURIComponent(new URL('../../../docs/contracts/migrate-run.json', import.meta.url).pathname), 'utf8')) as {
+  rt_to_hub: { body: { kind: string; args: Record<string, unknown>; secret: Record<string, string> } };
+  hub_to_agent: { kind: string; args: Record<string, unknown> };
+};
+
+describe('/rt/v1 migrate.run contract (ADR 0014)', () => {
+  it('takes the fixture body from RT and delivers the fixture command to the agent: secret only as args.env, once', async () => {
+    const { agent } = await bundleAgent();
+    const token = CONTRACT.rt_to_hub.body.secret.DL_AGENT_MIGRATION_TOKEN!;
+    const res = await rt('POST', `/agents/${agent.id}/commands`, CONTRACT.rt_to_hub.body);
+    expect(res.status).toBe(201);
+    const answer = await res.text();
+
+    const beat = await signed(env, agent, 'POST', '/v1/heartbeat', heartbeatBody(agent, '1.4.0'));
+    const wire = (await beat.json()) as { commands: { id: string; kind: string; module?: string; args: unknown }[] };
+    const cmd = wire.commands.find((c) => c.kind === 'migrate.run')!;
+    expect({ kind: cmd.kind, args: cmd.args }).toEqual(CONTRACT.hub_to_agent);
+    expect(cmd.module).toBeUndefined();
+
+    setNow(T0 + 5);
+    const again = (await (await signed(env, agent, 'POST', '/v1/heartbeat', heartbeatBody(agent, '1.4.0'))).json()) as { commands: unknown[] };
+    const later = [answer, JSON.stringify(again), JSON.stringify(rtAudit()), await (await admin(env, 'GET', `/admin/commands?agent_id=${agent.id}`)).text()].join('\n');
+    expect(later).not.toContain(token);
+  });
+
+  it('refuses a secret on another kind, a name outside DL_AGENT_ and a value of two lines', async () => {
+    const { agent } = await bundleAgent();
+    const post = (body: unknown) => rt('POST', `/agents/${agent.id}/commands`, body);
+    const r1 = await post({ kind: 'update_now', args: {}, secret: { DL_AGENT_MIGRATION_TOKEN: 'x' } });
+    expect([r1.status, ((await r1.json()) as { error: string }).error]).toEqual([400, 'secret_not_allowed']);
+    expect((await post({ kind: 'migrate.run', args: {}, secret: { PATH: 'x' } })).status).toBe(400);
+    expect((await post({ kind: 'migrate.run', args: {}, secret: { DL_AGENT_MIGRATION_TOKEN: 'a\nb' } })).status).toBe(400);
+    expect((await post({ kind: 'migrate.run', args: {}, secret: {} })).status).toBe(400);
+    expect((await post({ kind: 'migrate.run', args: {}, secret: 'bare-token' })).status).toBe(400);
+  });
+});
+
 describe('/rt/v1 audit', () => {
   it('writes one row per authenticated call, successes and refusals, with actor rt:<user>', async () => {
     const bundle = await mint();
@@ -469,7 +508,7 @@ describe('/rt/v1 audit', () => {
     const body = (await res.json()) as { agents: Record<string, unknown>[] };
     const a = body.agents.find((x) => x.id === agent.id);
     expect(a).toMatchObject({ tenant_id: 'acme-hotel', version: '1.2.3', online: true, products: [], heartbeat: { modules: [{ name: 'pda-sync', state: 'degraded' }] } });
-    expect(Object.keys(a ?? {}).sort()).toEqual(['channel', 'heartbeat', 'id', 'last_seen_at', 'online', 'products', 'site_id', 'tenant_id', 'version']);
+    expect(Object.keys(a ?? {}).sort()).toEqual(['channel', 'heartbeat', 'id', 'last_seen_at', 'online', 'pinned_version', 'products', 'site_id', 'tenant_id', 'version']);
     const text = JSON.stringify(body);
     expect(text).not.toContain('hunter2');
     expect(text).not.toContain('FO-SERVER');
@@ -477,6 +516,19 @@ describe('/rt/v1 audit', () => {
     expect(((await (await rt('GET', '/agents?tenant_id=other')).json()) as { agents: unknown[] }).agents).toEqual([]);
     expect((await rt('GET', '/agents', undefined, { bearer: null })).status).toBe(401);
     expect((await rt('POST', '/agents', {})).status).toBeGreaterThanOrEqual(400);
+  });
+
+  it('GET /agents gives each agent the channel it reports and its local version pin (RT-2099)', async () => {
+    const pinned = await enrollAgent(env, 'acme-hotel');
+    await signed(env, pinned, 'POST', '/v1/heartbeat', heartbeatBody(pinned, '1.4.2', { channel: 'canary', update_pin: '1.4.2', update_blocked: 'pinned' }));
+    const plain = await enrollAgent(env, 'acme-hotel');
+    await signed(env, plain, 'POST', '/v1/heartbeat', heartbeatBody(plain, '1.4.3', { update_pin: 'not a version' }));
+    const silent = await enrollAgent(env, 'acme-hotel');
+    const body = (await (await rt('GET', '/agents')).json()) as { agents: { id: string; channel: unknown; pinned_version: unknown }[] };
+    const lane = (id: string) => body.agents.find((x) => x.id === id);
+    expect(lane(pinned.id)).toMatchObject({ channel: 'canary', pinned_version: '1.4.2' });
+    expect(lane(plain.id)).toMatchObject({ channel: 'stable', pinned_version: null });
+    expect(lane(silent.id)).toMatchObject({ channel: 'stable', pinned_version: null });
   });
 
   it('stores a route template, or /rt/v1/* for any other path, and still audits the call', async () => {
