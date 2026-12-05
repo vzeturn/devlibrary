@@ -154,3 +154,79 @@ fn a_path_with_parentheses_keeps_its_path_and_product() {
     assert_eq!(s[0].physical_path, "C:\\Program Files (x86)\\app");
     assert_eq!(s[0].products, ["inventory"]);
 }
+
+#[test]
+fn the_database_name_comes_from_a_connection_string_and_nothing_else() {
+    let cfg = r#"<connectionStrings><add name="x" connectionString="Server=10.0.0.5;Initial Catalog=PDA_Wyndham;User Id=sa;Password=Secr3t!" /></connectionStrings>"#;
+    assert_eq!(database_of(cfg).as_deref(), Some("PDA_Wyndham"));
+    assert_eq!(
+        database_of("connectionString='Data Source=.;Database=Arrival;Integrated Security=true'")
+            .as_deref(),
+        Some("Arrival")
+    );
+    assert_eq!(database_of("<add key=\"Password\" value=\"x\"/>"), None);
+}
+
+#[test]
+fn a_checkin_folder_name_marks_a_site_and_old_signatures_match() {
+    assert!(checkin_path("D:\\web\\OnlineCheckin"));
+    assert!(!checkin_path("D:\\web\\checkinx"));
+    let files = vec!["SmileCheckin.dll".to_string()];
+    assert_eq!(products_of(&files, None), ["checkin"]);
+    assert_eq!(
+        products_of(&["MM.CheckIn.Core.dll".to_string()], None),
+        ["checkin"]
+    );
+}
+
+#[test]
+fn the_answer_walks_sub_applications_and_names_database_log_and_agent() {
+    struct H;
+    impl IisHost for H {
+        fn appcmd(&self, what: &str) -> Option<String> {
+            Some(
+                match what {
+                    "site" => "SITE \"S\" (id:7,bindings:http/*:80:a.vn,state:Started)",
+                    "app" => "APP \"S/\" (applicationPool:P1)\nAPP \"S/api\" (applicationPool:P2)",
+                    _ => {
+                        "VDIR \"S/\" (physicalPath:C:\\r)\nVDIR \"S/api\" (physicalPath:C:\\r\\api)"
+                    }
+                }
+                .to_string(),
+            )
+        }
+        fn file_names(&self, dir: &Path) -> Vec<String> {
+            if dir.to_string_lossy() == "C:\\r\\api" {
+                vec!["MM.PdaOrder.Api.dll".into()]
+            } else {
+                vec![]
+            }
+        }
+        fn web_config(&self, dir: &Path) -> Option<String> {
+            (dir.to_string_lossy() == "C:\\r\\api")
+                .then(|| "Initial Catalog=Db1;Password=zz".to_string())
+        }
+        fn newest_log(&self, id: &str) -> Option<String> {
+            (id == "7").then(|| "2026-11-30".into())
+        }
+        fn database_mb(&self, d: &str) -> Option<u64> {
+            (d == "Db1").then_some(512)
+        }
+        fn legacy_checkin_agent(&self) -> Option<String> {
+            Some("service running".into())
+        }
+    }
+    let v = answer(&H);
+    let s = &v["sites"][0];
+    assert_eq!(s["last_log"], "2026-11-30");
+    assert_eq!(s["apps"].as_array().map(Vec::len), Some(2));
+    assert_eq!(s["apps"][1]["path"], "/api");
+    assert_eq!(s["apps"][1]["database"], "Db1");
+    assert_eq!(s["apps"][1]["database_mb"], 512);
+    assert_eq!(s["products"][0], "pda-order");
+    assert_eq!(v["legacy_checkin_agent"], "service running");
+    assert!(
+        !v.to_string().contains("zz"),
+        "no credential leaves the machine"
+    );
+}
