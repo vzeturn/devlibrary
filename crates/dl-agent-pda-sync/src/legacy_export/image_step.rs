@@ -1,4 +1,4 @@
-//! The image step of a legacy migration (RT-1930): runs [`image_sync::migrate`] after the cloud commit, reports counts as a
+//! The image step of a legacy migration (RT-1930): runs `image_sync::migrate` after the cloud commit, reports counts as a
 //! site event and as progress (n/N in the heartbeat), and leaves the marker `images_done` only when every reference verified.
 //! A run that stopped early is finished by the auto loop; the steps are idempotent.
 

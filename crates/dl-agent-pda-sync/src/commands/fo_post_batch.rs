@@ -53,7 +53,7 @@ pub struct FoFolioFacts {
 /// A `dbo.Pda_FoPostLog` row as read back.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FoPostLogged {
-    /// [`txn_fo_post_outcomes`].
+    /// `txn_fo_post_outcomes`.
     pub outcome: String,
     /// The folio the batch went to.
     pub folio_num: i64,

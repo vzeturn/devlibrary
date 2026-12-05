@@ -12,13 +12,92 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::cli_install_sql::Secret;
 use crate::sql::secret::AuthMode;
 
 /// The suffix the bench gives a renamed folder (`<dir>.bench-old-<stamp>`).
 pub const RENAMED_MARK: &str = ".bench-old-";
 /// The bench's record of what it removed, under `%ProgramData%\dl-agent`.
 pub const BENCH_RECORD_PREFIX: &str = "bench-removed-";
+
+/// A password in memory: its bytes are overwritten when it is dropped.
+#[derive(Default)]
+pub struct Secret(String);
+
+impl Secret {
+    /// Wraps `s`.
+    pub fn new(s: String) -> Secret {
+        Secret(s)
+    }
+
+    /// The text.
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+
+    /// Nothing typed or given.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl Drop for Secret {
+    fn drop(&mut self) {
+        let mut bytes = std::mem::take(&mut self.0).into_bytes();
+        bytes.fill(0);
+        std::hint::black_box(&bytes);
+    }
+}
+
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Secret(..)")
+    }
+}
+
+/// What this machine saved, else what the old Check-In agent used.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Saved {
+    /// `windows`, `sql` or empty.
+    pub auth: String,
+    /// SQL Server.
+    pub server: String,
+    /// SQL login name.
+    pub user: String,
+    /// Databases, comma separated.
+    pub databases: String,
+    /// Set when this came from the old agent: where from.
+    pub from: String,
+    /// The old agent's password (only then).
+    pub password: Option<String>,
+}
+
+/// Parses the old agent's ADO connection into a saved answer; `None` when it is not one.
+pub fn legacy_saved(conn: &str, from: &str) -> Option<Saved> {
+    let c: dl_tds::Config = conn.parse().ok()?;
+    let mut server = c.host().to_string();
+    if let Some(i) = c.instance().filter(|i| !i.is_empty()) {
+        server = format!("{server}\\{i}");
+    } else if let Some(p) = c.port() {
+        server = format!("{server},{p}");
+    }
+    let windows = c.integrated_auth();
+    Some(Saved {
+        auth: if windows { "windows" } else { "sql" }.into(),
+        server,
+        user: if windows {
+            String::new()
+        } else {
+            c.user().to_string()
+        },
+        databases: String::new(),
+        from: if from.is_empty() {
+            "The old Check-In agent".into()
+        } else {
+            from.into()
+        },
+        password: (!windows && !c.password().is_empty()).then(|| c.password().to_string()),
+    })
+}
 
 /// One SQL login an old agent used.
 pub struct Candidate {
@@ -87,7 +166,7 @@ pub type Source = fn() -> Vec<Candidate>;
 
 /// A candidate from an ADO.NET connection string (`Server=…;User ID=…;Password=…`).
 pub fn from_connection_string(conn: &str, source: &str) -> Option<Candidate> {
-    let s = crate::cli_install_sql::legacy_saved(conn, source)?;
+    let s = legacy_saved(conn, source)?;
     let auth = AuthMode::parse(&s.auth).ok()?;
     if auth == AuthMode::Sql && s.user.trim().is_empty() {
         return None;

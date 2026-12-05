@@ -141,22 +141,24 @@ impl SyncWorker {
             Err(HubError::TokenRejected { retry_in }) => {
                 self.failures = 0;
                 let first = !self.shared.health().auth_rejected;
-                self.shared.update_health(|h| {
-                    h.auth_rejected = true;
-                    h.hub_failures = 0;
-                });
                 if first {
                     log::error(
                         "hub rejected the agent token; pausing until the next probe",
                         &[("retry_minutes", V::I((retry_in.as_secs() / 60) as i64))],
                     );
                 }
+                // Report before the health changes (here and below): a status that shows
+                // the problem then always has its report queued (`Shared::report`).
                 self.shared.report(
                     Severity::Error,
                     codes::AUTH_FAILED,
                     "hub rejected the agent token (401); run membership-enroll on this machine",
                     Vec::new(),
                 );
+                self.shared.update_health(|h| {
+                    h.auth_rejected = true;
+                    h.hub_failures = 0;
+                });
                 retry_in.max(IDLE)
             }
             Err(e) => {
@@ -170,11 +172,6 @@ impl SyncWorker {
                     ],
                 );
                 let failures = self.failures;
-                self.shared.update_health(|h| {
-                    h.hub_failures = failures;
-                    h.hub_error = Some(msg.clone());
-                    h.auth_rejected = false;
-                });
                 if failures >= 2 {
                     self.shared.report(
                         Severity::Error,
@@ -183,6 +180,11 @@ impl SyncWorker {
                         vec![("failures", failures.to_string())],
                     );
                 }
+                self.shared.update_health(|h| {
+                    h.hub_failures = failures;
+                    h.hub_error = Some(msg);
+                    h.auth_rejected = false;
+                });
                 backoff_for(failures)
             }
         }
@@ -316,14 +318,13 @@ impl SyncWorker {
             Err(e) => {
                 let msg = e.to_string();
                 log::warn("SMILE probe failed", &[("error", V::S(&msg))]);
-                self.shared
-                    .update_health(|h| h.smile_error = Some(msg.clone()));
                 self.shared.report(
                     Severity::Warning,
                     codes::SMILE_FAILED,
                     format!("SMILE probe failed: {msg}"),
                     Vec::new(),
                 );
+                self.shared.update_health(|h| h.smile_error = Some(msg));
                 false
             }
         }
@@ -354,14 +355,14 @@ impl SyncWorker {
         if !self.shared.scans_paused() {
             log::error(&why, &[("pinned", V::S(&pinned)), ("seen", V::S(&seen))]);
         }
-        self.shared
-            .update_health(|h| h.identity_changed = Some(why.clone()));
         self.shared.report(
             Severity::Critical,
             codes::DB_IDENTITY_CHANGED,
             format!("{why}; scans stopped until it matches again"),
             vec![("pinned", pinned), ("seen", seen)],
         );
+        self.shared
+            .update_health(|h| h.identity_changed = Some(why));
     }
 
     fn build_heartbeat(&self, smile_ok: bool) -> Heartbeat {

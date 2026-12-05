@@ -34,7 +34,7 @@ pub struct TxnAppliedState {
 
 /// The store reads and writes of `txn.snapshot` inside the transaction of
 /// [`super::SiteCommandStore::run_once`] (`ITxnCommandUnit`). Table names come only from
-/// [`txn_scopes`]; every value is a parameter.
+/// `txn_scopes`; every value is a parameter.
 pub trait TxnCommandUnit {
     /// The live columns of `dbo.<table>` in column order; an error when the table does
     /// not exist.

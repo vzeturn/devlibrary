@@ -28,7 +28,7 @@ pub enum ColumnKind {
         max: i32,
     },
     /// An FO link number held in a text column (`CCardDef` / `CurrencyDef.MidAccLink`, RT-1557
-    /// ADR 0199): blank (not linked) or integer text from [`LINK_MIN`] to [`LINK_MAX`]
+    /// ADR 0199): blank (not linked) or integer text from `LINK_MIN` to `LINK_MAX`
     /// (`PostToSmile` refuses a link below 100), bound as text.
     Link,
     /// Text `dbo.Unicode2TCVN` stores unchanged, bound as `nvarchar` and written as

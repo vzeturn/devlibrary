@@ -1,7 +1,7 @@
 //! The Change Tracking step of `grants` (RT-1318, ADR 0011 D2). With the flag
 //! `capture.change_tracking` on, once the order grants are verified, `grants` probes the
 //! captured tables as `pda_sync` and runs one enable round
-//! ([`run_round`](crate::commands::change_tracking_round::run_round)) as the operator's
+//! ([`run_round`]) as the operator's
 //! identity: `--sql-admin-user` alone, else the operator's Windows login and then the SMILE
 //! default login (ADR 0010). Its stages are `CAPTURE_CT_ENABLED` and `CAPTURE_CT_PARTIAL`;
 //! `CAPTURE_CT_FAILED` fails the run. With the flag off `grants` issues no Change Tracking

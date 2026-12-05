@@ -4,7 +4,7 @@
 //! the cloud sends each command as one chan-2 data frame (the UTF-8 JSON of the command,
 //! as the command socket's text message).
 //!
-//! Execution is the command channel's own ([`CommandChannel::run_job`]: the redelivery
+//! Execution is the command channel's own (`CommandChannel::run_job`: the redelivery
 //! cache, the panic guard and the hop stamps) on a [`keyed_pool`] beside the uploader
 //! thread, with the socket path's ordering ([`runs_alone`]). A result is kept in the
 //! result outbox before it goes up as one chan-3 data frame (exactly

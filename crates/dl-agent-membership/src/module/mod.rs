@@ -414,6 +414,25 @@ fn supervise(
     loop {
         shared.set_pinned_identity(tracker.pinned());
         let h = shared.health();
+        // Metrics first, from the same reading as the detail: a status that shows this
+        // detail never carries the metrics of an older pass (smile.ok true beside
+        // "SMILE unreachable").
+        for (k, v) in shared.metrics_for(&h).iter() {
+            ctx.set_metric(k, v.clone());
+        }
+        // Then the reports: the workers queue a report before they change the health, so
+        // every report behind `h` is in the spool before the detail shows its problem.
+        let now = Instant::now();
+        for r in shared.take_reports() {
+            if limit.allow(r.code, now) {
+                let mut m = Map::new();
+                m.insert("hotel_id", hotel.as_str());
+                for (k, v) in r.context {
+                    m.insert(k, v);
+                }
+                ctx.report(r.severity, r.code, &r.message, m);
+            }
+        }
         let detail = match h.problem() {
             Some(p) => {
                 ctx.set_degraded(&p);
@@ -426,20 +445,6 @@ fn supervise(
             }
             None => "waiting for the first heartbeat".to_owned(),
         };
-        let now = Instant::now();
-        for r in shared.take_reports() {
-            if limit.allow(r.code, now) {
-                let mut m = Map::new();
-                m.insert("hotel_id", hotel.as_str());
-                for (k, v) in r.context {
-                    m.insert(k, v);
-                }
-                ctx.report(r.severity, r.code, &r.message, m);
-            }
-        }
-        for (k, v) in shared.metrics().iter() {
-            ctx.set_metric(k, v.clone());
-        }
         while let Some(cmd) = ctx.next_command() {
             answer(ctx, &cmd, Some(shared), &detail);
         }

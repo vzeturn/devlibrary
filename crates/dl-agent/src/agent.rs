@@ -104,7 +104,9 @@ impl Options {
     }
 }
 
-pub use crate::relaunch::Exit;
+#[path = "agent_exit.rs"]
+mod exit;
+pub use exit::Exit;
 
 /// One running agent.
 pub struct Agent {

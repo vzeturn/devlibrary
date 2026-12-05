@@ -2,7 +2,7 @@
 //! only needs to check whether the old IIS version of that project exists and migrate by itself").
 //!
 //! A loop looks at the machine's IIS applications. When exactly one of them is the legacy PDA web
-//! app ([`offline::looks_like_pda`]) and nothing marks it migrated or held, it orders itself a
+//! app (`offline::looks_like_pda`) and nothing marks it migrated or held, it orders itself a
 //! committing `legacy.export` with `take_offline`: the normal run, so the same gates apply (the
 //! verified backup of [`super::backup`], then the cloud commit and count check). The old site is
 //! only put in maintenance (`app_offline.htm`), never deleted, and it goes back online by itself

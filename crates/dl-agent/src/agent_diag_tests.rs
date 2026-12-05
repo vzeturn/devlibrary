@@ -444,3 +444,8 @@ fn module_folders_take_the_newest_files_within_their_share() {
     );
     assert!(index.contains("modules/pda-sync/gone") && index.contains("not there"));
 }
+
+#[test]
+fn state_files_carry_the_last_selftest_run() {
+    assert!(STATE_FILES.contains(&crate::selftest::LAST_RUN_FILE));
+}

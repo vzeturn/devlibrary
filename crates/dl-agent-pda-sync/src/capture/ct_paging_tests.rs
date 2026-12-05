@@ -205,6 +205,8 @@ fn a_resync_is_not_asked_for_once_the_session_is_cancelled() {
         .unwrap_err();
     assert!(err.is_cancelled());
     assert!(outbox.pending_stream_resnapshot().unwrap().is_empty());
+    // The resync holds a clone of the outbox; Windows keeps an open file from being removed.
+    drop(resync);
     drop(outbox);
     std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
 }

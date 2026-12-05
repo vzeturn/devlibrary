@@ -97,6 +97,7 @@ fn sspi_challenge_without_a_context_is_refused() {
 #[cfg(any(windows, all(unix, not(target_vendor = "apple"))))]
 #[test]
 fn tls_rungs_offer_their_minimum_version() {
+    let tls = crate::fake::tls_client_available();
     let srv = FakeServer::start(Script::default()).unwrap();
     let base: Config = format!(
         "Server=127.0.0.1,{};User Id=sa;Password=x;TrustServerCertificate=true;Connect Timeout=5",
@@ -109,7 +110,12 @@ fn tls_rungs_offer_their_minimum_version() {
     assert!(matches!(Client::connect(&legacy), Err(Error::Tls(_))));
     let seen = srv.attempts();
     assert_eq!(seen.len(), 2);
+    if !tls {
+        // No TLS client here: both transports fail with `Error::Tls` before a ClientHello.
+        assert!(seen.iter().all(|a| a.tls_versions.is_empty()), "{seen:?}");
+        return;
+    }
     assert!(seen[0].tls_versions.contains(&0x0303), "{:?}", seen[0]);
     assert!(!seen[0].tls_versions.contains(&0x0301), "{:?}", seen[0]);
-    assert!(seen[1].tls_versions.contains(&0x0301), "{:?}", seen[1]);
+    crate::fake::assert_offers_tls10(&seen[1]);
 }

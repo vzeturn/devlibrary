@@ -236,6 +236,8 @@ struct Conn {
     io: Transport,
     buf: Vec<u8>,
     idle_since: Instant,
+    /// The cancel handle of the exchange in flight: reads wake up to check it.
+    cancel: Option<Cancel>,
 }
 
 impl Conn {
@@ -244,6 +246,7 @@ impl Conn {
             io,
             buf: Vec::new(),
             idle_since: Instant::now(),
+            cancel: None,
         }
     }
 
@@ -269,14 +272,36 @@ impl Conn {
 
     /// Reads more bytes into `buf`; returns how many (0 at end of stream).
     fn fill(&mut self, deadline: Option<Instant>) -> Result<usize, Error> {
-        let t = remaining(deadline)?;
-        self.io.tcp().set_read_timeout(t).map_err(Error::Io)?;
         let old = self.buf.len();
         self.buf.resize(old + READ_CHUNK, 0);
         let result = loop {
+            let t = match remaining(deadline) {
+                Ok(t) => t,
+                Err(e) => break Err(e),
+            };
+            // A watched read wakes up to see a cancel: Windows does not end a blocking read
+            // when another thread shuts the socket down.
+            let slice = match self.cancel {
+                Some(_) => min_timeout(t, Some(crate::cancel::POLL)),
+                None => t,
+            };
+            if let Err(e) = self.io.tcp().set_read_timeout(slice) {
+                break Err(Error::Io(e));
+            }
             match self.io.read(&mut self.buf[old..]) {
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                r => break r,
+                Err(e)
+                    if slice != t
+                        && matches!(
+                            e.kind(),
+                            io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+                        ) =>
+                {
+                    if self.cancel.as_ref().is_some_and(Cancel::is_cancelled) {
+                        break Err(Error::Cancelled);
+                    }
+                }
+                r => break r.map_err(io_error),
             }
         };
         match result {
@@ -286,7 +311,7 @@ impl Conn {
             }
             Err(e) => {
                 self.buf.truncate(old);
-                Err(io_error(e))
+                Err(e)
             }
         }
     }
@@ -656,6 +681,7 @@ impl Client {
                 Some(c) => Some(c.watch(conn.io.tcp())?),
                 None => None,
             };
+            conn.cancel = cancel.cloned();
             let mut progress = Progress::default();
             let result = self.exchange(
                 &mut conn,
@@ -666,6 +692,7 @@ impl Client {
                 &mut progress,
             );
             drop(watch);
+            conn.cancel = None;
             let cancelled = cancel.is_some_and(Cancel::is_cancelled);
             match result {
                 Ok((mut response, reusable)) => {

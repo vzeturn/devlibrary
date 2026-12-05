@@ -54,6 +54,14 @@ pub(crate) fn serve(shared: &Shared, tcp: TcpStream, peer: SocketAddr) {
         Some(tls) => {
             // The handshake blocks in dl-tls with only per-read timeouts, so a client dripping
             // a byte at a time would hold the connection thread for ever: bound it as a whole.
+            // Windows does not wake a blocked read when the deadline shuts the socket down, so
+            // no single handshake read may wait longer than the deadline either: the thread
+            // (and its connection slot) is free by twice `request_timeout` on every OS.
+            let read_limit = cfg.io_timeout.min(cfg.request_timeout);
+            if let Err(e) = tcp.set_read_timeout(Some(read_limit)) {
+                report(shared, peer, &e);
+                return;
+            }
             let deadline = match HandshakeDeadline::start(&tcp, cfg.request_timeout) {
                 Ok(d) => d,
                 Err(e) => {
@@ -64,7 +72,13 @@ pub(crate) fn serve(shared: &Shared, tcp: TcpStream, peer: SocketAddr) {
             let accepted = TlsStream::accept(tls, tcp);
             drop(deadline);
             match accepted {
-                Ok(t) => EdgeStream::tls(t, peer),
+                Ok(t) => {
+                    if let Err(e) = t.get_ref().set_read_timeout(Some(cfg.io_timeout)) {
+                        report(shared, peer, &e);
+                        return;
+                    }
+                    EdgeStream::tls(t, peer)
+                }
                 Err(e) => {
                     shared.emit(Event::HandshakeFailed {
                         peer,

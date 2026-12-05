@@ -14,6 +14,9 @@ use crate::cli_install::Failure;
 use crate::cli_sql::PASSWORD_ENV;
 use crate::sql::secret::AuthMode;
 
+// Shared with `crate::legacy_sql`, which every target builds (the installer is native only).
+pub use crate::legacy_sql::{Saved, Secret, legacy_saved};
+
 /// The old Check-In agent's connection string, from the installer script (`Get-ArrivalLegacySql`).
 pub const LEGACY_ENV: &str = "DL_AGENT_SQL_LEGACY";
 /// Where [`LEGACY_ENV`] came from, in words.
@@ -46,41 +49,6 @@ pub struct SqlOpts {
     pub skip: bool,
 }
 
-/// A password in memory: its bytes are overwritten when it is dropped.
-#[derive(Default)]
-pub struct Secret(String);
-
-impl Secret {
-    /// Wraps `s`.
-    pub fn new(s: String) -> Secret {
-        Secret(s)
-    }
-
-    /// The text.
-    pub fn expose(&self) -> &str {
-        &self.0
-    }
-
-    /// Nothing typed or given.
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-}
-
-impl Drop for Secret {
-    fn drop(&mut self) {
-        let mut bytes = std::mem::take(&mut self.0).into_bytes();
-        bytes.fill(0);
-        std::hint::black_box(&bytes);
-    }
-}
-
-impl std::fmt::Debug for Secret {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Secret(..)")
-    }
-}
-
 /// How the SQL step ended.
 #[derive(Debug, Default)]
 pub struct SqlDone {
@@ -92,51 +60,6 @@ pub struct SqlDone {
     pub auth: Option<String>,
     /// The SQL login name reused from an old agent, for `arrival-enroll`.
     pub user: Option<String>,
-}
-
-/// What this machine saved, else what the old Check-In agent used.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub struct Saved {
-    /// `windows`, `sql` or empty.
-    pub auth: String,
-    /// SQL Server.
-    pub server: String,
-    /// SQL login name.
-    pub user: String,
-    /// Databases, comma separated.
-    pub databases: String,
-    /// Set when this came from the old agent: where from.
-    pub from: String,
-    /// The old agent's password (only then).
-    pub password: Option<String>,
-}
-
-/// Parses the old agent's ADO connection into a saved answer; `None` when it is not one.
-pub fn legacy_saved(conn: &str, from: &str) -> Option<Saved> {
-    let c: dl_tds::Config = conn.parse().ok()?;
-    let mut server = c.host().to_string();
-    if let Some(i) = c.instance().filter(|i| !i.is_empty()) {
-        server = format!("{server}\\{i}");
-    } else if let Some(p) = c.port() {
-        server = format!("{server},{p}");
-    }
-    let windows = c.integrated_auth();
-    Some(Saved {
-        auth: if windows { "windows" } else { "sql" }.into(),
-        server,
-        user: if windows {
-            String::new()
-        } else {
-            c.user().to_string()
-        },
-        databases: String::new(),
-        from: if from.is_empty() {
-            "The old Check-In agent".into()
-        } else {
-            from.into()
-        },
-        password: (!windows && !c.password().is_empty()).then(|| c.password().to_string()),
-    })
 }
 
 fn saved(dir: &Path) -> Saved {

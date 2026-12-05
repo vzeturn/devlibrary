@@ -20,7 +20,7 @@ use crate::util::ctx::Ctx;
 /// A `dbo.Pda_ArPostLog` row as read back.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArPostLogged {
-    /// [`outcomes`].
+    /// `outcomes`.
     pub outcome: String,
     /// The A/R account (`CLIENT.ClientFolioNum`).
     pub account_no: i64,

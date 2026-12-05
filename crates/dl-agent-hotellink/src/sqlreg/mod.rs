@@ -8,7 +8,7 @@
 //! and its pool (login, transport ladder); the executor only borrows sessions. The setting is
 //! `modules.hotellink.sql_mode` (`legacy` default | `registry`).
 //!
-//! The text is still produced by the module's own constants and builders ([`crate::pms::sql`]) in
+//! The text is still produced by the module's own constants and builders (`crate::pms::sql`) in
 //! both modes, so the sha256 pins stay valid for both; the registry checks it, it does not generate it.
 
 use std::collections::{BTreeMap, HashMap};

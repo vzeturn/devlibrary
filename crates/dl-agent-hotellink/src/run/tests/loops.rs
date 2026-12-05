@@ -76,7 +76,11 @@ fn availability_respects_hl_inventory_sync_flag() {
     wait_until(|| !hub2.st().availability.is_empty(), "flag 1 pushes");
     assert_eq!(hub2.st().availability[0][0].available, 5);
     assert_eq!(hub2.st().inv_sync_headers[0], "");
-    assert!(run2.r.stats.availability_pushes.load(Ordering::SeqCst) >= 1);
+    // The hub records the push before the runner counts it: wait for the count, not race it.
+    wait_until(
+        || run2.r.stats.availability_pushes.load(Ordering::SeqCst) >= 1,
+        "the push is counted",
+    );
 }
 
 #[test]

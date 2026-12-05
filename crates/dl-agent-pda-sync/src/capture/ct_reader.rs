@@ -3,7 +3,7 @@
 //! each tracked table into the same row and tombstone batches the polling capture writes.
 //!
 //! The logic is pure over two ports: [`CtPort`] (the SQL side, [`ct_sql`](super::ct_sql))
-//! and [`CtFallback`] (the existing full resync, [`ct_resync`](super::ct_resync)). Rules:
+//! and [`CtFallback`] (the existing full resync, `ct_resync`). Rules:
 //! - With the flag off the reader issues no statement at all.
 //! - A cycle reads the current version first and every table's changes up to it
 //!   (`SYS_CHANGE_VERSION <= current`), so a change committed after the version was read is
