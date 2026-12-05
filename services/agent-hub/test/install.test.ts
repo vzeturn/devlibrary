@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../src/index';
 import { ARRIVAL_LEGACY_SQL_BODY } from '../src/install/arrival';
@@ -239,6 +243,58 @@ describe('install script', () => {
   });
 });
 
+describe('install picks the latest build and never downgrades silently (RT-2099)', () => {
+  const pwsh = '/Users/imac/.local/share/mise/installs/powershell-core/latest/pwsh';
+  const havePwsh = existsSync(pwsh);
+
+  it('writes no version into the script: the build comes from the hub at run time', async () => {
+    const text = await installScript(BASE);
+    const code = text.split('\n').filter((l) => !l.trimStart().startsWith('#')).join('\n');
+    expect(code).not.toMatch(/\b\d+\.\d+\.\d+\b/);
+    expect(code).toContain("Get-Info $lane $os $version");
+  });
+
+  it('upgrades over an older agent, repairs on the same version and refuses a downgrade without -AllowDowngrade', async () => {
+    const text = await installScript(BASE);
+    expect(text).toContain('[switch]$AllowDowngrade');
+    const at = text.indexOf('$installed = Get-InstalledVersion $Exe $Data');
+    expect(at).toBeGreaterThan(text.indexOf('$info = Get-Info $lane $os $version'));
+    expect(at).toBeLessThan(text.indexOf('$tmp = Join-Path $InstallDir'));
+    const block = text.slice(at, text.indexOf('# The download lands'));
+    expect(block).toContain("if ($cmp -gt 0) { Say ('Upgrading '");
+    expect(block).toContain("elseif ($cmp -eq 0)");
+    expect(block).toContain('elseif ($AllowDowngrade -or $env:DL_AGENT_ALLOW_DOWNGRADE');
+    expect(block).toContain('else { Stop-Install 78');
+  });
+
+  it.skipIf(!havePwsh)('Compare-Version orders versions by SemVer and Get-InstalledVersion reads the heartbeat', async () => {
+    const text = await installScript(BASE);
+    const grab = (name: string): string => {
+      const s = text.indexOf('function ' + name);
+      return text.slice(s, text.indexOf('\n}\n', s) + 3);
+    };
+    const dir = mkdtempSync(join(tmpdir(), 'dl-ver-'));
+    writeFileSync(join(dir, 'heartbeat.json'), '{"at":1,"version":"1.4.7","channel":"stable"}');
+    writeFileSync(join(dir, 'x.exe'), '');
+    const script = [
+      grab('Get-InstalledVersion'),
+      grab('Compare-Version'),
+      "$r = @()",
+      "$r += Compare-Version '1.4.8' '1.4.7'",
+      "$r += Compare-Version '1.4.7' '1.4.8'",
+      "$r += Compare-Version '1.4.7' '1.4.7'",
+      "$r += Compare-Version '1.10.0' '1.9.9'",
+      "$r += Compare-Version '1.4.8-canary.1' '1.4.8'",
+      "$r += Compare-Version '1.4.8' '1.4.7-canary.3'",
+      "$r -join ','",
+      "Get-InstalledVersion '" + join(dir, 'x.exe') + "' '" + dir + "'",
+      "'[' + (Get-InstalledVersion '" + join(dir, 'missing.exe') + "' '" + dir + "') + ']'",
+    ].join('\n');
+    const out = execFileSync(pwsh, ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim().split(/\r?\n/);
+    expect(out).toEqual(['1,-1,0,1,-1,1', '1.4.7', '[]']);
+  });
+});
+
 describe('install info and download', () => {
   it('describes the latest build for a target as key=value lines with the hub clock', async () => {
     expect((await admin(env, 'PUT', '/admin/releases/dl-agent/1.2.0', manifestText('1.2.0', 'canary', T0))).status).toBe(200);
@@ -254,6 +310,16 @@ describe('install info and download', () => {
       server_time: String(T0),
       download: '/install/download/dl-agent/canary/1.2.0/windows-x86_64',
     });
+  });
+
+  it('picks the latest release of the channel, not the other channel (RT-2099)', async () => {
+    await admin(env, 'PUT', '/admin/releases/dl-agent/1.4.7', manifestText('1.4.7', 'canary', T0 - 20));
+    expect((await admin(env, 'POST', '/admin/releases/dl-agent/1.4.7/promote', { manifest: manifestText('1.4.7', 'stable', T0), force: true, reason: 'bootstrap' })).status).toBe(200);
+    setNow(T0 + 10);
+    await admin(env, 'PUT', '/admin/releases/dl-agent/1.4.8', manifestText('1.4.8', 'canary', T0 + 10));
+    const ver = async (lane: string): Promise<string> => /version=(\S+)/.exec(await (await get('/install/info/dl-agent/' + lane + '/windows-x86_64')).text())![1]!;
+    expect(await ver('stable')).toBe('1.4.7');
+    expect(await ver('canary')).toBe('1.4.8');
   });
 
   it('names the available targets when the machine needs a build the release lacks', async () => {
