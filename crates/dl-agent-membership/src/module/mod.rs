@@ -420,6 +420,19 @@ fn supervise(
         for (k, v) in shared.metrics_for(&h).iter() {
             ctx.set_metric(k, v.clone());
         }
+        // Then the reports: the workers queue a report before they change the health, so
+        // every report behind `h` is in the spool before the detail shows its problem.
+        let now = Instant::now();
+        for r in shared.take_reports() {
+            if limit.allow(r.code, now) {
+                let mut m = Map::new();
+                m.insert("hotel_id", hotel.as_str());
+                for (k, v) in r.context {
+                    m.insert(k, v);
+                }
+                ctx.report(r.severity, r.code, &r.message, m);
+            }
+        }
         let detail = match h.problem() {
             Some(p) => {
                 ctx.set_degraded(&p);
@@ -432,17 +445,6 @@ fn supervise(
             }
             None => "waiting for the first heartbeat".to_owned(),
         };
-        let now = Instant::now();
-        for r in shared.take_reports() {
-            if limit.allow(r.code, now) {
-                let mut m = Map::new();
-                m.insert("hotel_id", hotel.as_str());
-                for (k, v) in r.context {
-                    m.insert(k, v);
-                }
-                ctx.report(r.severity, r.code, &r.message, m);
-            }
-        }
         while let Some(cmd) = ctx.next_command() {
             answer(ctx, &cmd, Some(shared), &detail);
         }

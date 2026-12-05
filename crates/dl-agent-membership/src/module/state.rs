@@ -212,7 +212,8 @@ impl Shared {
         *lock(&self.pinned_identity) = fp;
     }
 
-    /// Queues a report.
+    /// Queues a report. Call it before the matching health change: the module thread reads
+    /// the health, then drains the reports, then shows the health's problem.
     pub fn report(
         &self,
         severity: Severity,
