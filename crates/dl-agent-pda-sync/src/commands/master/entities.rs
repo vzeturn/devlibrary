@@ -9,7 +9,9 @@ use super::linkcode::{
     CARD_TYPE_LINK, CURRENCY_LINK, DISCOUNT_DETAIL_LINK, ITEM_CLASS_LINK, PAYMENT_MODE_LINK,
     RVC_LINK_CODE, SPECIAL_TAX_LINK, SURCHARGE_LINK, TAX_CLASS_LINK, TRN_LINK,
 };
-use super::menu::{DISCOUNT_CODE, ITEM, ITEM_GROUP, MEAL_PERIOD, MENU_CATEGORY, MENU_ITEM};
+use super::menu::{
+    DISCOUNT_CODE, ITEM, ITEM_GROUP, MEAL_PERIOD, MENU_CATEGORY, MENU_ITEM, RVC_ITEM_PRICE,
+};
 use super::{MasterEntity, outlet_params};
 
 /// `item_class` -> `dbo.IClassDef` (key `ClsCode`, writable `ClsName`).
@@ -171,4 +173,5 @@ pub const ENTITIES: &[&MasterEntity] = &[
     &CURRENCY_LINK,
     &CARD_TYPE_LINK,
     &PAYMENT_MODE_LINK,
+    &RVC_ITEM_PRICE,
 ];

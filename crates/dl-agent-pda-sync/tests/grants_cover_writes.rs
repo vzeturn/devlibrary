@@ -68,6 +68,7 @@ const WRITES: &[(&str, &str, &str)] = &[
     ("master.upsert combo", "UPDATE", "PkgDef"),
     ("master.upsert group", "INSERT", "IGroupDef"),
     ("master.upsert group", "UPDATE", "IGroupDef"),
+    ("master.upsert rvc_item_price", "UPDATE", "RVCItem"),
     ("master.upsert menu", "INSERT", "ItemMenu"),
     ("master.upsert menu", "UPDATE", "ItemMenu"),
     ("master.upsert menu", "INSERT", "RVCItemMenu"),

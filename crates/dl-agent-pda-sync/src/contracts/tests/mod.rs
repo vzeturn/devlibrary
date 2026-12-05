@@ -21,6 +21,7 @@ mod wire_pos_order_residue;
 mod wire_pos_po_number_read;
 mod wire_pos_reads;
 mod wire_pos_stock;
+mod wire_rvc_item_price;
 mod wire_txn;
 mod wire_txn_counters;
 mod wire_txn_fo_post;
