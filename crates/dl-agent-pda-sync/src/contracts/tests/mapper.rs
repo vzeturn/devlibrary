@@ -584,6 +584,23 @@ fn the_catalog_targets_no_table_or_column_renamed_by_0230() {
     );
 }
 
+#[test]
+fn recipe_dtl_lands_raw_keyed_on_rid_with_vendor_column_names() {
+    // RT-2008, pinned to the C# MapperTests case of the same name.
+    let line = row([
+        ("rID", RawValue::I32(11)),
+        ("RecipeCode", "R1".into()),
+        ("ICode", "BEEF".into()),
+        ("IQty", dec("0.15")),
+        ("StkUnitIdx", RawValue::I32(1)),
+    ]);
+    let m = mapper().map("RecipeDtl", &line).unwrap();
+    assert_eq!(m.pg_target, "sync.raw_rows");
+    assert_eq!(sorted(&m.key), sorted(&smap([("rID", Some("11"))])));
+    assert_eq!(col(&m.columns, "IQty"), Some("0.15"));
+    assert_eq!(col(&m.columns, "RecipeCode"), Some("R1"));
+}
+
 // ---- NullKeyDefaultsTests --------------------------------------------------------------
 
 fn glob_para(rvc: RawValue) -> VendorRow {
