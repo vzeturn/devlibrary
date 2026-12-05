@@ -1,10 +1,13 @@
 //! `migrate.run` and `migrate.status` (RT-1932): the hub moves a legacy on-prem site to the
 //! cloud one module at a time and follows the progress.
 //!
-//! - `migrate.run {module, site_ref, dry_run}`: for `arrival` the agent runs the module's own
-//!   tool `<data dir>/tools/Migrate-Iis.ps1` (PowerShell, no shell string, one-line
-//!   arguments) with the product's one-time code in the process variables (it travels in
-//!   `commands.secret` and arrives as `args.env`, like `attach`, never in argv). For
+//! - `migrate.run {module, site_ref, dry_run, cloud_url}` (contract `migrate-run/1`, ADR 0014,
+//!   fixture `docs/contracts/migrate-run.json`): for `arrival` the agent runs the module's own
+//!   tool `<data dir>/tools/Migrate-Iis.ps1 -NonInteractive -CloudUrl <url> -SitePath <folder>
+//!   [-DryRun]` (PowerShell, no shell string, one-line arguments). `site_ref` is an IIS site
+//!   name (resolved to its folder on this machine) or the folder itself. The product's one-time
+//!   token travels in `commands.secret` and arrives as `args.env` (`DL_AGENT_MIGRATION_TOKEN`),
+//!   like `attach`, never in argv; the tool reads it as `MM_MIGRATION_TOKEN` ([`TOOL_VARS`]). For
 //!   `pda-sync` the command is rewritten to the module's own `legacy.export` ([`rewrite`]),
 //!   whose dry run is `commit = false`.
 //! - A missing `dry_run` means a dry run: a real run must be asked for.
@@ -31,6 +34,16 @@ pub const MODULES: &[&str] = &["arrival", "pda-sync"];
 pub const TOOL_TIMEOUT: Duration = Duration::from_secs(1800);
 /// Prefix every variable the hub may set must carry.
 pub const VAR_PREFIX: &str = "DL_AGENT_";
+/// Hub variable -> the name the product tool reads (ADR 0014). Other `DL_AGENT_*` pass as they are.
+pub const TOOL_VARS: &[(&str, &str)] = &[
+    ("DL_AGENT_MIGRATION_TOKEN", "MM_MIGRATION_TOKEN"),
+    (
+        "DL_AGENT_MIGRATION_CONNECTION_STRING",
+        "MM_MIGRATION_CONNECTION_STRING",
+    ),
+];
+/// Prefix of the result line `Migrate-Iis.ps1 -NonInteractive` prints last.
+pub const RESULT_PREFIX: &str = "MM_MIGRATION_RESULT=";
 const MAX_COUNTS: usize = 32;
 const STATES: &[&str] = &["dry_run_ok", "running", "done", "failed", "partial"];
 
@@ -43,6 +56,8 @@ pub struct Request {
     pub site_ref: String,
     /// Whether nothing may be written or sent.
     pub dry_run: bool,
+    /// The product cloud the tool sends to (`https://`, or `http://localhost`); required for `arrival`.
+    pub cloud_url: Option<String>,
     /// Process variables for the tool (the one-time code).
     pub vars: BTreeMap<String, String>,
 }
@@ -67,6 +82,18 @@ pub fn parse(args: &Value) -> Result<Request, String> {
         ));
     }
     let dry_run = args.get("dry_run").and_then(Value::as_bool).unwrap_or(true);
+    let cloud_url = args
+        .get("cloud_url")
+        .and_then(Value::as_str)
+        .map(str::to_string);
+    if cloud_url.as_deref().is_some_and(|u| !cloud_url_ok(u)) {
+        return Err(format!(
+            "{RUN}: cloud_url must be one https:// address (or http://localhost)"
+        ));
+    }
+    if module == "arrival" && cloud_url.is_none() {
+        return Err(format!("{RUN}: cloud_url is missing"));
+    }
     let mut vars = BTreeMap::new();
     if let Some(map) = args.get("env").and_then(Value::as_object) {
         for (k, v) in map.iter() {
@@ -84,8 +111,81 @@ pub fn parse(args: &Value) -> Result<Request, String> {
         module: module.to_string(),
         site_ref: site_ref.to_string(),
         dry_run,
+        cloud_url,
         vars,
     })
+}
+
+/// The address check of `Migrate-Iis.ps1 -CloudUrl`, plus one line, no spaces, at most 300.
+fn cloud_url_ok(u: &str) -> bool {
+    let scheme = u.starts_with("https://")
+        || u.starts_with("http://localhost")
+        || u.starts_with("http://127.0.0.1");
+    scheme && u.len() <= 300 && !u.chars().any(|c| c.is_control() || c.is_whitespace())
+}
+
+/// Whether `site_ref` is a folder (`D:\iis\x`, `\\srv\share`) rather than an IIS site name.
+pub fn is_path(site_ref: &str) -> bool {
+    site_ref.contains('\\') || site_ref.contains('/') || site_ref.chars().nth(1) == Some(':')
+}
+
+/// The variables the tool gets: hub names mapped by [`TOOL_VARS`], others unchanged.
+pub fn tool_vars(vars: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    vars.iter()
+        .map(|(k, v)| {
+            let to = TOOL_VARS
+                .iter()
+                .find(|(from, _)| from == k)
+                .map_or(k.as_str(), |(_, to)| to);
+            (to.to_string(), v.clone())
+        })
+        .collect()
+}
+
+/// The arguments of `Migrate-Iis.ps1` for a checked request and the site's folder.
+pub fn tool_args(req: &Request, site_path: &str) -> Vec<String> {
+    let mut args = vec!["-NonInteractive".to_string()];
+    if let Some(u) = &req.cloud_url {
+        args.extend(["-CloudUrl".to_string(), u.clone()]);
+    }
+    args.extend(["-SitePath".to_string(), site_path.to_string()]);
+    if req.dry_run {
+        args.push("-DryRun".into());
+    }
+    args
+}
+
+/// The folder of an IIS site on this machine (`%VAR%` expanded); `None` when no site has
+/// that name (case-insensitive) or IIS is not there.
+pub fn iis_site_path(name: &str) -> Option<String> {
+    let iis = crate::iis_survey::SystemIis;
+    crate::iis_survey::survey(&iis)
+        .into_iter()
+        .find(|s| s.name.eq_ignore_ascii_case(name) && !s.physical_path.is_empty())
+        .map(|s| expand_vars(&s.physical_path))
+}
+
+/// `%NAME%` replaced by the variable's value; an unknown name is left as written.
+pub fn expand_vars(s: &str) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(start) = rest.find('%') {
+        let after = &rest[start + 1..];
+        let Some(end) = after.find('%') else { break };
+        out.push_str(&rest[..start]);
+        let name = &after[..end];
+        match std::env::var(name) {
+            Ok(v) if !name.is_empty() => out.push_str(&v),
+            _ => {
+                out.push('%');
+                out.push_str(name);
+                out.push('%');
+            }
+        }
+        rest = &after[end + 1..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// Sends `migrate.run`/`migrate.status` without a module to the `sys` module.
@@ -206,28 +306,40 @@ fn now() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
-/// What the tool printed: its last JSON line `{"state": ..., "counts": {...}}`, reduced to a
-/// known state and numeric counts. Everything else it printed is dropped.
+/// What the tool printed: its last result line, `MM_MIGRATION_RESULT={"status": ..., "counts":
+/// {...}}` (Migrate-Iis.ps1) or a bare `{"state": ..., "counts": {...}}`, reduced to a known
+/// state and numeric counts (a yes/no count is 1/0). Everything else it printed is dropped.
 pub fn summarize(stdout: &str) -> (Option<String>, BTreeMap<String, u64>) {
     let Some(v) = stdout
         .lines()
         .rev()
         .map(str::trim)
-        .find(|l| l.starts_with('{'))
+        .find_map(|l| {
+            l.strip_prefix(RESULT_PREFIX)
+                .or_else(|| l.starts_with('{').then_some(l))
+        })
         .and_then(|l| dl_json::parse(l).ok())
     else {
         return (None, BTreeMap::new());
     };
+    // Migrate-Iis.ps1 says `status`: dry_run, ok, failed.
+    let status = v.get("status").and_then(Value::as_str).map(|s| match s {
+        "dry_run" => "dry_run_ok",
+        "ok" => "done",
+        other => other,
+    });
     let state = v
         .get("state")
         .and_then(Value::as_str)
+        .or(status)
         .filter(|s| STATES.contains(s))
         .map(str::to_string);
     let mut counts = BTreeMap::new();
     if let Some(map) = v.get("counts").and_then(Value::as_object) {
         for (k, n) in map.iter().take(MAX_COUNTS) {
             let clean = k.len() <= 64 && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-            if let (true, Some(n)) = (clean, n.as_u64()) {
+            let n = n.as_u64().or_else(|| n.as_bool().map(u64::from));
+            if let (true, Some(n)) = (clean, n) {
                 counts.insert(k.to_string(), n);
             }
         }
@@ -235,15 +347,31 @@ pub fn summarize(stdout: &str) -> (Option<String>, BTreeMap<String, u64>) {
     (state, counts)
 }
 
-/// Runs the `arrival` migration (`Migrate-Iis.ps1 -Site <ref> [-DryRun]`) and keeps the status.
-pub fn run_arrival(data_dir: &Path, req: &Request, runner: &dyn ToolRunner) -> Outcome {
+/// Finds the folder of an IIS site by name; tests fake it ([`iis_site_path`] on a machine).
+pub type SiteResolver<'a> = &'a dyn Fn(&str) -> Option<String>;
+
+/// Runs the `arrival` migration ([`tool_args`]) and keeps the status.
+pub fn run_arrival(
+    data_dir: &Path,
+    req: &Request,
+    runner: &dyn ToolRunner,
+    resolve: SiteResolver<'_>,
+) -> Outcome {
     let script = data_dir.join("tools").join("Migrate-Iis.ps1");
-    let (state, counts, message) = if script.is_file() {
-        let mut args = vec!["-Site".to_string(), req.site_ref.clone()];
-        if req.dry_run {
-            args.push("-DryRun".into());
-        }
-        let (code, out) = runner.run(&script, &args, &req.vars);
+    let site_path = if is_path(&req.site_ref) {
+        Some(req.site_ref.clone())
+    } else {
+        resolve(&req.site_ref)
+    };
+    let (state, counts, message) = if !script.is_file() {
+        (
+            "failed".to_string(),
+            BTreeMap::new(),
+            "the migration tool Migrate-Iis.ps1 is not installed",
+        )
+    } else if let Some(site_path) = site_path {
+        let args = tool_args(req, &site_path);
+        let (code, out) = runner.run(&script, &args, &tool_vars(&req.vars));
         let (state, counts) = summarize(&out);
         match code {
             None => (
@@ -273,7 +401,7 @@ pub fn run_arrival(data_dir: &Path, req: &Request, runner: &dyn ToolRunner) -> O
         (
             "failed".to_string(),
             BTreeMap::new(),
-            "the migration tool Migrate-Iis.ps1 is not installed",
+            "the site is not an IIS site on this machine",
         )
     };
     let mut outcome = Outcome {
@@ -333,7 +461,12 @@ pub fn status(data_dir: &Path) -> Value {
 }
 
 /// The `sys` handler of `migrate.run`: `(ok, answer)`.
-pub fn handle_run(data_dir: &Path, cmd: &Command, runner: &dyn ToolRunner) -> (bool, String) {
+pub fn handle_run(
+    data_dir: &Path,
+    cmd: &Command,
+    runner: &dyn ToolRunner,
+    resolve: SiteResolver<'_>,
+) -> (bool, String) {
     let req = match parse(&cmd.args) {
         Ok(r) => r,
         Err(e) => return (false, e),
@@ -347,7 +480,7 @@ pub fn handle_run(data_dir: &Path, cmd: &Command, runner: &dyn ToolRunner) -> (b
             ),
         );
     }
-    let o = run_arrival(data_dir, &req, runner);
+    let o = run_arrival(data_dir, &req, runner, resolve);
     (
         o.state != "failed",
         json!({"module": req.module, "result": to_value(&o)}).to_string(),

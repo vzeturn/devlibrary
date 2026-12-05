@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../src/index';
 import { clearAccessKeyCache } from '../src/lib/accessJwt';
@@ -367,6 +368,44 @@ describe('/rt/v1/agents/:id', () => {
       JSON.stringify(rtAudit()),
     ].join('\n');
     for (const needle of [code, 'hunter2', 'Password=', 'ARR-ONE-TIME-9911']) expect(later).not.toContain(needle);
+  });
+});
+
+/** The shared migrate.run contract (ADR 0014), the same file the agent and RT test against. */
+const CONTRACT = JSON.parse(readFileSync(decodeURIComponent(new URL('../../../docs/contracts/migrate-run.json', import.meta.url).pathname), 'utf8')) as {
+  rt_to_hub: { body: { kind: string; args: Record<string, unknown>; secret: Record<string, string> } };
+  hub_to_agent: { kind: string; args: Record<string, unknown> };
+};
+
+describe('/rt/v1 migrate.run contract (ADR 0014)', () => {
+  it('takes the fixture body from RT and delivers the fixture command to the agent: secret only as args.env, once', async () => {
+    const { agent } = await bundleAgent();
+    const token = CONTRACT.rt_to_hub.body.secret.DL_AGENT_MIGRATION_TOKEN!;
+    const res = await rt('POST', `/agents/${agent.id}/commands`, CONTRACT.rt_to_hub.body);
+    expect(res.status).toBe(201);
+    const answer = await res.text();
+
+    const beat = await signed(env, agent, 'POST', '/v1/heartbeat', heartbeatBody(agent, '1.4.0'));
+    const wire = (await beat.json()) as { commands: { id: string; kind: string; module?: string; args: unknown }[] };
+    const cmd = wire.commands.find((c) => c.kind === 'migrate.run')!;
+    expect({ kind: cmd.kind, args: cmd.args }).toEqual(CONTRACT.hub_to_agent);
+    expect(cmd.module).toBeUndefined();
+
+    setNow(T0 + 5);
+    const again = (await (await signed(env, agent, 'POST', '/v1/heartbeat', heartbeatBody(agent, '1.4.0'))).json()) as { commands: unknown[] };
+    const later = [answer, JSON.stringify(again), JSON.stringify(rtAudit()), await (await admin(env, 'GET', `/admin/commands?agent_id=${agent.id}`)).text()].join('\n');
+    expect(later).not.toContain(token);
+  });
+
+  it('refuses a secret on another kind, a name outside DL_AGENT_ and a value of two lines', async () => {
+    const { agent } = await bundleAgent();
+    const post = (body: unknown) => rt('POST', `/agents/${agent.id}/commands`, body);
+    const r1 = await post({ kind: 'update_now', args: {}, secret: { DL_AGENT_MIGRATION_TOKEN: 'x' } });
+    expect([r1.status, ((await r1.json()) as { error: string }).error]).toEqual([400, 'secret_not_allowed']);
+    expect((await post({ kind: 'migrate.run', args: {}, secret: { PATH: 'x' } })).status).toBe(400);
+    expect((await post({ kind: 'migrate.run', args: {}, secret: { DL_AGENT_MIGRATION_TOKEN: 'a\nb' } })).status).toBe(400);
+    expect((await post({ kind: 'migrate.run', args: {}, secret: {} })).status).toBe(400);
+    expect((await post({ kind: 'migrate.run', args: {}, secret: 'bare-token' })).status).toBe(400);
   });
 });
 
