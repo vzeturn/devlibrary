@@ -12,8 +12,9 @@ mod live_support;
 use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
     CommandStatus, OrderCheckOpenPayload, OrderCheckResult, OrderDiscountApplyPayload,
-    OrderDiscountApplyResult, OrderDiscountRemovePayload, OrderDiscountRemoveResult, SyncCommand,
-    check_aggregate, discount_command_reasons as reason, money_command_types as m, order_aggregate,
+    OrderDiscountApplyResult, OrderDiscountRemovePayload, OrderDiscountRemoveResult,
+    OrderItemVoidPayload, SyncCommand, check_aggregate, discount_command_reasons as reason,
+    money_command_types as m, order_aggregate, order_command_reasons as order,
     order_command_types as o,
 };
 use dl_decimal::Decimal;
@@ -207,6 +208,28 @@ fn remove_cmd(live: &Live, check: i64, seq: i64) -> SyncCommand {
     )
 }
 
+fn void_cmd(live: &Live, check: i64, seq: i64) -> SyncCommand {
+    let p = OrderItemVoidPayload {
+        rvc_no: RVC,
+        check_no: check,
+        trn_seq: seq,
+        cashier: CLERK.into(),
+        sent: false,
+        reason: None,
+        author_cashier: None,
+    };
+    command(
+        o::ITEM_VOID,
+        p.to_element(),
+        &check_aggregate::key(RVC, check),
+        Some(&live.seen(check)),
+    )
+}
+
+fn count(live: &Live, sql: &str, check: i64) -> String {
+    live.one(sql, &[Param::new("c", check)])
+}
+
 fn applied(live: &Live, c: &SyncCommand) -> OrderDiscountApplyResult {
     let r = live.once(c);
     assert_eq!(r.status, CommandStatus::Applied, "{:?}", r.reason);
@@ -245,6 +268,10 @@ fn line_then_bill_discount_then_remove_match_pos_win() {
         header(&live, check),
         "180000|-10000|8500|17850|178500|196350"
     );
+    // POS WIN refuses the void of a discounted item ("Please void Discount on this item first!"); nothing written.
+    live.refused(&void_cmd(&live, check, A), order::DISCOUNT_ON_LINE);
+    assert_eq!(total(&live, check), "196350");
+    assert_eq!(dsc_ref(&live, A), line.trn_seq.to_string());
 
     // Whole bill with the code's own rates (food 10 %, bev 20 %): A is already discounted, so B and C only.
     let bill = applied(&live, &apply_cmd(&live, check, |_| {}));
@@ -260,7 +287,23 @@ fn line_then_bill_discount_then_remove_match_pos_win() {
         ]
     );
     assert_eq!(dsc_ref(&live, B), bill.trn_seq.to_string());
-    assert_ne!(dsc_ref(&live, C), "0");
+    let bev_line: i64 = dsc_ref(&live, C).parse().unwrap();
+    assert_ne!(bev_line, 0);
+    // The bev line of the whole-bill discount names the first line in Rsv1; the first names nothing.
+    assert_eq!(
+        live.one(
+            "SELECT ISNULL(Rsv1, '-') FROM dbo.tmpTrn WHERE TrnSeq = @s",
+            &[Param::new("s", bev_line)]
+        ),
+        bill.trn_seq.to_string()
+    );
+    assert_eq!(
+        live.one(
+            "SELECT ISNULL(Rsv1, '-') FROM dbo.tmpTrn WHERE TrnSeq = @s",
+            &[Param::new("s", bill.trn_seq)]
+        ),
+        "-"
+    );
     assert_eq!(dsc_ref(&live, A), line.trn_seq.to_string());
 
     // Nothing left to discount.
@@ -291,6 +334,38 @@ fn line_then_bill_discount_then_remove_match_pos_win() {
         "1"
     );
     assert_eq!(total(&live, check), "195195");
+
+    // Remove the whole-bill discount by its second line: both class lines go, each archived with a VOID activity.
+    let r = live.once(&remove_cmd(&live, check, bev_line));
+    assert_eq!(r.status, CommandStatus::Applied, "{:?}", r.reason);
+    let removed = OrderDiscountRemoveResult::from_element(r.result.as_ref().unwrap()).unwrap();
+    assert_eq!(removed.check_total, dec("207900"));
+    assert!(discount_lines(&live, check).is_empty());
+    assert_eq!(
+        (dsc_ref(&live, B), dsc_ref(&live, C)),
+        ("0".into(), "0".into())
+    );
+    assert_eq!(
+        count(
+            &live,
+            "SELECT COUNT(*) FROM dbo.VoidTrn WHERE CheckNo = @c",
+            check
+        ),
+        "3"
+    );
+    assert_eq!(
+        count(
+            &live,
+            "SELECT COUNT(*) FROM dbo.TrnActivities WHERE CheckNo = @c AND ActCode = 9",
+            check
+        ),
+        "3"
+    );
+    assert_eq!(header(&live, check), "180000|0|9000|18900|189000|207900");
+
+    // A voided item without a discount still voids.
+    let r = live.once(&void_cmd(&live, check, C));
+    assert_eq!(r.status, CommandStatus::Applied, "{:?}", r.reason);
 }
 
 #[test]
@@ -314,6 +389,34 @@ fn an_amount_spreads_over_the_classes_with_its_residue_on_the_first() {
             "110|AMT|2|-1443|-152|-72|0|-1667|-1667",
         ]
     );
+}
+
+#[test]
+fn under_discount_no_tax_an_amount_comes_off_the_subtotals_with_its_residue_there() {
+    let Some(live) = Live::start() else { return };
+    let check = check(&live);
+    live.admin(
+        "DELETE FROM dbo.GlobPara WHERE ParaName = 'DiscountNoTax';          INSERT dbo.GlobPara (RVC, ParaName, ParaStr) VALUES (25, 'DiscountNoTax', '1')",
+        &[],
+    );
+    // 3 / 180 000 of the subtotals: food 2.5 -> 3, bev 0.5 -> 1, residue -1 on the food subtotal (never on service).
+    let bill = applied(
+        &live,
+        &apply_cmd(&live, check, |p| {
+            p.dsc_code = "AMT".into();
+            p.amount = Some(Decimal::from(3));
+        }),
+    );
+    live.admin(
+        "DELETE FROM dbo.GlobPara WHERE ParaName = 'DiscountNoTax'",
+        &[],
+    );
+    assert_eq!(bill.amount, dec("-3"));
+    assert_eq!(
+        discount_lines(&live, check),
+        ["110|AMT|1|-2|0|0|0|-2|-2", "110|AMT|2|-1|0|0|0|-1|-1"]
+    );
+    assert_eq!(bill.check_total, dec("207897"));
 }
 
 #[test]
@@ -368,6 +471,18 @@ fn every_refusal_writes_nothing() {
         reason::DISCOUNT_EXCEEDS_LINE,
     );
     refused(remove_cmd(&live, check, A), reason::LINE_NOT_FOUND);
+    // A line in the discount TrnCode range whose ItemCode is no DiscountCode is not a discount line.
+    live.admin(
+        "INSERT dbo.tmpTrn (TrnSeq, CheckNo, TrnCode, TrnSub, ItemCode, BaseSub, BaseTTL, TrnBase, TrnQty, RVC, ClassCode)          VALUES (@s, @c, 150, 0, 'XTRA', 0, 0, 0, 1, 25, 1)",
+        &[Param::new("s", SEQ + 6), Param::new("c", check)],
+    );
+    let with_extra = lines();
+    live.refused(&remove_cmd(&live, check, SEQ + 6), reason::LINE_NOT_FOUND);
+    assert_eq!(lines(), with_extra);
+    live.admin(
+        "DELETE FROM dbo.tmpTrn WHERE TrnSeq = @s",
+        &[Param::new("s", SEQ + 6)],
+    );
 
     // A void row against A (POS WIN's refund line): A is no longer discountable and the void row itself is voided.
     live.admin(

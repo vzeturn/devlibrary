@@ -403,6 +403,9 @@ pub struct OrderLineFacts {
     pub transaction_code: Option<String>,
     /// Whether the kitchen has the line.
     pub sent: bool,
+    /// Whether a discount line names it (`DscRef`, RT-2107): POS WIN refuses its void
+    /// ("Please void Discount on this item first!").
+    pub discounted: bool,
 }
 
 impl OrderLineFacts {

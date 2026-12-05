@@ -220,9 +220,21 @@ impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
         let Some(row) = r.rows().first() else {
             return Ok(None);
         };
+        let (transaction_code, sent) = (sql::text(row, 0), sql::int32(row, 1)? == 1);
+        let d = sql::query(
+            self.c,
+            super::batches_discount::LINE_DISCOUNTED,
+            &[rvc(rvc_no), check(check_no), Param::new("TrnSeq", trn_seq)],
+            ctx,
+        )?;
+        let discounted = match d.rows().first() {
+            Some(row) => sql::int32(row, 0)? == 1,
+            None => false,
+        };
         Ok(Some(OrderLineFacts {
-            transaction_code: sql::text(row, 0),
-            sent: sql::int32(row, 1)? == 1,
+            transaction_code,
+            sent,
+            discounted,
         }))
     }
 

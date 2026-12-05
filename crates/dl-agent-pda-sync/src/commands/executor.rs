@@ -754,6 +754,10 @@ impl SiteCommandExecutor {
                 if !line.is_item() {
                     return Ok(self.reject(c, order::NOT_AN_ITEM_LINE));
                 }
+                // frmCheck.cmdVoid_Click: "Please void Discount on this item first!" (RT-2107).
+                if line.discounted {
+                    return Ok(self.reject(c, order::DISCOUNT_ON_LINE));
+                }
                 // ADR 0104 §5: the unsent removal never deletes a line the kitchen has.
                 if !p.sent && line.sent {
                     return Ok(self.reject(c, order::ITEM_ALREADY_SENT));

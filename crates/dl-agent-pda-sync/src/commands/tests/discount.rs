@@ -136,8 +136,21 @@ fn the_discount_line_is_posted_as_the_close_reads_it() {
     assert!(sql.contains("LEFT(@DscCode, 30), @DA_Class"));
     assert!(sql.contains("EXEC dbo.UpdateTmpInvoice @CheckNo;"));
     assert!(b::DISCOUNT_REMOVE.contains(
-        "UPDATE dbo.tmpTrn SET DscRef = NULL WHERE CheckNo = @CheckNo AND DscRef = @TrnSeq;"
+        "UPDATE dbo.tmpTrn SET DscRef = NULL WHERE CheckNo = @CheckNo AND DscRef IN (SELECT TrnSeq FROM @DR_Lines);"
     ));
+    // A whole-bill discount is one line per class: the later lines name the first in Rsv1 and a removal takes them all,
+    // and only a line whose ItemCode is a DiscountCode is removed.
+    assert!(
+        sql.contains(
+            "CASE WHEN @DA_First IS NULL THEN NULL ELSE CAST(@DA_First AS VARCHAR(50)) END"
+        )
+    );
+    assert!(b::DISCOUNT_REMOVE.contains("OR RTRIM(ISNULL(Rsv1, '')) = @DR_RootText"));
+    assert!(
+        b::DISCOUNT_REMOVE.contains(
+            "EXISTS (SELECT 1 FROM dbo.DiscountCode d WHERE d.DscCode = RTRIM(t.ItemCode))"
+        )
+    );
     assert!(b::DISCOUNT_REMOVE.contains("EXEC dbo.UpdateTmpInvoice @CheckNo;"));
 }
 

@@ -7,13 +7,19 @@
 //!   with the `IClassDef` tax links;
 //! - per class: `ROUND(sum * rate, 0)` of BaseSub, BaseTax, BaseSrc, BaseSTax (tax, service and special tax 0 when
 //!   `GlobPara DiscountNoTax` = 1); an amount gives the blended rate amount / class totals and its rounding residue goes to
-//!   the first class's service column (frmCheck custom amount); a class above its own total is refused
+//!   the first class's service column (frmCheck custom amount; on its subtotal under DiscountNoTax, where the amount is
+//!   spread over the subtotals, or when the service discount would go below 0); a class above its own total is refused
 //!   ("Discount Amount > Class Amount!");
 //! - one negative line per class (`TrnCode` from `TransactionCode`, 110 preferred: the close's PostToSmile reads discounts
-//!   as `TrnCode` 110 with `ItemCode` = the code), `DscRef` of the class's lines set to it, then `UpdateTmpInvoice`.
+//!   as `TrnCode` 110 with `ItemCode` = the code), `DscRef` of the class's lines set to it, the lines after the first
+//!   naming it in `Rsv1` (POS WIN's child-of-line link), then `UpdateTmpInvoice`.
 //!
 //! Every guard runs before the first write, so a refusal writes nothing. The tests in `commands::tests::discount` pin the
 //! guards; `tests/commands_discount_sql.rs` runs both batches on SQL Server.
+
+/// Whether a discount line names the line (`DscRef`): POS WIN refuses its void ("Please void Discount on this item
+/// first!"), so `order.item_void` reads it beside the C# `FindLine` text (kept byte for byte).
+pub const LINE_DISCOUNTED: &str = "SELECT CASE WHEN ISNULL(DscRef, 0) <> 0 THEN 1 ELSE 0 END FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnSeq = @TrnSeq AND RVC = @RVCNo;";
 
 /// `order.discount_apply`. Status row: `IsOut`, `Reason`, `TrnSeq` (first line written), `Amount` (sum written,
 /// negative, `BaseTTL` units), `CheckTotal` (`tmpInvoice.TotalBase`).
@@ -112,10 +118,12 @@ BEGIN
 END
 ELSE
 BEGIN
-    DECLARE @DA_Base MONEY = (SELECT SUM(TTL) FROM @DA_Cls);
+    -- DiscountNoTax: the discount comes off the subtotal only, so an amount is spread over the class subtotals.
+    DECLARE @DA_Base MONEY = (SELECT SUM(CASE WHEN @DA_NoTax = 1 THEN Sub ELSE TTL END) FROM @DA_Cls);
     IF @DA_AmountUnits > ISNULL(@DA_Base, 0)
     BEGIN SELECT 1 AS IsOut, 'discount_exceeds_line' AS Reason, CAST(0 AS BIGINT) AS TrnSeq, CAST(0 AS DECIMAL(18,2)) AS Amount, CAST(0 AS DECIMAL(18,2)) AS CheckTotal; RETURN; END;
-    UPDATE @DA_Cls SET Rate = CAST(@DA_AmountUnits AS DECIMAL(38,10)) / @DA_Base;
+    -- DECIMAL(19,4) on both sides keeps the quotient's scale (a DECIMAL(38,10) / MONEY division is cut to 6 places).
+    UPDATE @DA_Cls SET Rate = CAST(@DA_AmountUnits AS DECIMAL(19,4)) / CAST(@DA_Base AS DECIMAL(19,4));
 END;
 
 UPDATE @DA_Cls SET
@@ -124,11 +132,18 @@ UPDATE @DA_Cls SET
     DSrc  = CASE WHEN @DA_NoTax = 1 THEN 0 ELSE ROUND(Src * Rate, 0) END,
     DSTax = CASE WHEN @DA_NoTax = 1 THEN 0 ELSE ROUND(STax * Rate, 0) END;
 
+-- frmCheck custom amount: the rounding residue goes on the first class's service column; on its subtotal when the
+-- discount is subtotal only (DiscountNoTax) or when the service discount would turn below 0.
 IF @DA_AmountUnits IS NOT NULL
-    UPDATE @DA_Cls SET DSrc = DSrc + (@DA_AmountUnits - (SELECT SUM(DSub + DTax + DSrc + DSTax) FROM @DA_Cls))
+BEGIN
+    DECLARE @DA_Gap MONEY = @DA_AmountUnits - (SELECT SUM(DSub + DTax + DSrc + DSTax) FROM @DA_Cls);
+    UPDATE @DA_Cls SET
+        DSrc = CASE WHEN @DA_NoTax = 0 AND DSrc + @DA_Gap >= 0 THEN DSrc + @DA_Gap ELSE DSrc END,
+        DSub = CASE WHEN @DA_NoTax = 0 AND DSrc + @DA_Gap >= 0 THEN DSub ELSE DSub + @DA_Gap END
     WHERE Ord = (SELECT MIN(Ord) FROM @DA_Cls);
+END;
 
-IF EXISTS (SELECT 1 FROM @DA_Cls WHERE DSub + DTax + DSrc + DSTax > TTL)
+IF EXISTS (SELECT 1 FROM @DA_Cls WHERE DSub > Sub OR DSub + DTax + DSrc + DSTax > TTL)
 BEGIN SELECT 1 AS IsOut, 'discount_exceeds_line' AS Reason, CAST(0 AS BIGINT) AS TrnSeq, CAST(0 AS DECIMAL(18,2)) AS Amount, CAST(0 AS DECIMAL(18,2)) AS CheckTotal; RETURN; END;
 IF NOT EXISTS (SELECT 1 FROM @DA_Cls WHERE DSub + DTax + DSrc + DSTax > 0)
 BEGIN SELECT 1 AS IsOut, 'discount_not_allowed' AS Reason, CAST(0 AS BIGINT) AS TrnSeq, CAST(0 AS DECIMAL(18,2)) AS Amount, CAST(0 AS DECIMAL(18,2)) AS CheckTotal; RETURN; END;
@@ -163,11 +178,14 @@ BEGIN
     INSERT INTO dbo.tmpTrn
         (TrnSeq, CheckNo, OrgCheck, NewTrn, TrnTime, Cashier, TrnCode, TrnSub, ItemCode, ClassCode, GroupCode,
          ItemPrice, TrnDesc, OrgCrCode, TaxNo, SrcNo, STaxNo, TrnQty, TrnOrg, TrnBase, BaseSub, BaseTax, BaseSTax, BaseSrc, BaseTTL,
-         NDay, NMonth, NYear, Refund, RVC, Status, OrderNo, TrnPref, OrgPrice, AuthorCashier)
+         NDay, NMonth, NYear, Refund, RVC, Status, OrderNo, TrnPref, OrgPrice, AuthorCashier, Rsv1)
     VALUES
         (@DA_TrnSeq, @CheckNo, @CheckNo, 1, GETDATE(), @Cashier, @DA_TrnCode, 0, LEFT(@DscCode, 30), @DA_Class, 0,
          0, @DA_Desc, 1, @DA_TaxNo, @DA_SrcNo, @DA_STaxNo, 1, 0, -@DA_Total, -@DA_DSub, -@DA_DTax, -@DA_DSTax, -@DA_DSrc, -@DA_Total,
-         @DA_IDay, @DA_IMonth, @DA_IYear, 0, @RVCNo, 0, 0, 0, 0, @Cashier);
+         @DA_IDay, @DA_IMonth, @DA_IYear, 0, @RVCNo, 0, 0, 0, 0, @Cashier,
+         -- A whole-bill discount is one line per class: the later lines name the first in Rsv1, POS WIN's
+         -- child-of-line link (cmdVoid_Click voids the lines whose Rsv1 is the voided TrnSeq with it).
+         CASE WHEN @DA_First IS NULL THEN NULL ELSE CAST(@DA_First AS VARCHAR(50)) END);
 
     UPDATE dbo.tmpTrn SET DscRef = @DA_TrnSeq
     WHERE CheckNo = @CheckNo AND TrnCode = 100 AND TrnSeq IN (SELECT TrnSeq FROM @DA_Lines WHERE ClassCode = @DA_Class);
@@ -181,9 +199,10 @@ EXEC dbo.UpdateTmpInvoice @CheckNo;
 SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@DA_First AS BIGINT) AS TrnSeq, CAST(@DA_Written AS DECIMAL(18,2)) AS Amount,
        CAST(ISNULL((SELECT TotalBase FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo), 0) AS DECIMAL(18,2)) AS CheckTotal;"#;
 
-/// `order.discount_remove` (frmCheck.cmdVoid_Click on a discount line): the line archived to `VoidTrn`, a `VOID`
-/// activity when the build has `TrnActivities`, `DscRef` cleared on the lines it discounted, the line deleted, then
-/// `UpdateTmpInvoice`. Status row: `IsOut`, `Reason`, `CheckTotal`.
+/// `order.discount_remove` (frmCheck.cmdVoid_Click on a discount line): the whole discount (the named line, the first
+/// line it names in `Rsv1` and every line naming that one) archived to `VoidTrn`, a `VOID` activity per line when the
+/// build has `TrnActivities`, `DscRef` cleared on the lines they discounted, the lines deleted, then `UpdateTmpInvoice`.
+/// Only a line whose `ItemCode` is a `DiscountCode` is a discount line. Status row: `IsOut`, `Reason`, `CheckTotal`.
 pub const DISCOUNT_REMOVE: &str = r#"SET NOCOUNT ON;
 
 DECLARE @DR_Status INT;
@@ -191,8 +210,15 @@ SELECT @DR_Status = Status FROM dbo.tmpInvoice WITH (UPDLOCK, HOLDLOCK) WHERE Ch
 IF ISNULL(@DR_Status, 0) <> 1
 BEGIN SELECT 1 AS IsOut, 'check_not_open' AS Reason, CAST(0 AS DECIMAL(18,2)) AS CheckTotal; RETURN; END;
 
-IF NOT EXISTS (SELECT 1 FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnSeq = @TrnSeq AND TrnCode > 100 AND TrnCode < 190)
+DECLARE @DR_Root NUMERIC(18,0);
+SELECT @DR_Root = CASE WHEN ISNULL(LTRIM(RTRIM(t.Rsv1)), '') = '' THEN t.TrnSeq
+                       ELSE ISNULL(TRY_CAST(LTRIM(RTRIM(t.Rsv1)) AS NUMERIC(18,0)), t.TrnSeq) END
+FROM dbo.tmpTrn t
+WHERE t.CheckNo = @CheckNo AND t.TrnSeq = @TrnSeq AND t.TrnCode > 100 AND t.TrnCode < 190
+  AND EXISTS (SELECT 1 FROM dbo.DiscountCode d WHERE d.DscCode = RTRIM(t.ItemCode));
+IF @DR_Root IS NULL
 BEGIN SELECT 1 AS IsOut, 'line_not_found' AS Reason, CAST(0 AS DECIMAL(18,2)) AS CheckTotal; RETURN; END;
+DECLARE @DR_RootText VARCHAR(50) = CAST(@DR_Root AS VARCHAR(50));
 
 -- frmCheck.cmdVoid_Click: 'Please void Payments first!'.
 IF EXISTS (SELECT 1 FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnCode >= 200)
@@ -210,18 +236,27 @@ SELECT
      RVC, OrgCrCode, NewTrn, Refund, RefundRef, LEFT(@Cashier, 5), Status, ClassCode, GroupCode,
      '', StsCode2, CONVERT(VARCHAR(50), GETDATE()), StsCode4, BaseSrc, SrcNo, MealPeriod, ShiftPeriod,
      Split, FromRVC, BaseSTax, STaxNo, OrderNo, OrgCheck, OrgPrice, DscRef, Rsv1, Rsv2, Rsv3, Rsv4
-FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnSeq = @TrnSeq;
+FROM dbo.tmpTrn
+WHERE CheckNo = @CheckNo AND TrnCode > 100 AND TrnCode < 190
+  AND (TrnSeq IN (@TrnSeq, @DR_Root) OR RTRIM(ISNULL(Rsv1, '')) = @DR_RootText);
 
 IF OBJECT_ID(N'dbo.TrnActivities', N'U') IS NOT NULL
     EXEC sys.sp_executesql
         N'INSERT INTO dbo.TrnActivities (tTime, RVC, Cashier, CheckNo, ToCheckNo, TrnNo, ActCode, ActName, TrnAmount)
           SELECT GETDATE(), @RVCNo, @Cashier, CheckNo, CheckNo, TrnSeq, 9, ''VOID'', BaseTTL
-          FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnSeq = @TrnSeq;',
-        N'@RVCNo INT, @Cashier NVARCHAR(10), @CheckNo NUMERIC(11,0), @TrnSeq NUMERIC(18,0)',
-        @RVCNo = @RVCNo, @Cashier = @Cashier, @CheckNo = @CheckNo, @TrnSeq = @TrnSeq;
+          FROM dbo.tmpTrn
+          WHERE CheckNo = @CheckNo AND TrnCode > 100 AND TrnCode < 190
+            AND (TrnSeq IN (@TrnSeq, @DR_Root) OR RTRIM(ISNULL(Rsv1, '''')) = @DR_RootText);',
+        N'@RVCNo INT, @Cashier NVARCHAR(10), @CheckNo NUMERIC(11,0), @TrnSeq NUMERIC(18,0), @DR_Root NUMERIC(18,0), @DR_RootText VARCHAR(50)',
+        @RVCNo = @RVCNo, @Cashier = @Cashier, @CheckNo = @CheckNo, @TrnSeq = @TrnSeq, @DR_Root = @DR_Root, @DR_RootText = @DR_RootText;
 
-UPDATE dbo.tmpTrn SET DscRef = NULL WHERE CheckNo = @CheckNo AND DscRef = @TrnSeq;
-DELETE FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnSeq = @TrnSeq;
+DECLARE @DR_Lines TABLE (TrnSeq NUMERIC(18,0) PRIMARY KEY);
+INSERT INTO @DR_Lines (TrnSeq)
+SELECT TrnSeq FROM dbo.tmpTrn
+WHERE CheckNo = @CheckNo AND TrnCode > 100 AND TrnCode < 190
+  AND (TrnSeq IN (@TrnSeq, @DR_Root) OR RTRIM(ISNULL(Rsv1, '')) = @DR_RootText);
+UPDATE dbo.tmpTrn SET DscRef = NULL WHERE CheckNo = @CheckNo AND DscRef IN (SELECT TrnSeq FROM @DR_Lines);
+DELETE FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnSeq IN (SELECT TrnSeq FROM @DR_Lines);
 
 EXEC dbo.UpdateTmpInvoice @CheckNo;
 
