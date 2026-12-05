@@ -100,6 +100,10 @@ Rule and background: [ADR 0004](../../docs/decisions/0004-customers-on-stable.md
 5. After a test round, `POST /admin/agents/:id/revoke` the offline test agents so `GET /admin/agents`
    shows only live machines (`include_revoked=1` lists the rest).
 
+## Key rotation (RT-2129)
+
+Release signing key and product keys: [runbook](../../docs/runbooks/key-rotation.md). Its "Subagent briefs" section forbids opening, listing or searching the hub config folder, seed/key/pem files and `deploy/secrets`; secrets go through env or a pipe.
+
 ## Demo bench (one command, RT-0261)
 
 `POST /admin/demo-bench` `{tenant_id, site_id, modules?, expires_hours? (1–72, default 24), settings?}`
