@@ -434,6 +434,7 @@ pub fn fast_config() -> RuntimeConfig {
         closed_rescan_days: 3,
         history_months: 24,
         open_check_duty_pct: 20,
+        open_slow_min_reuse_ms: None,
         table_allowlist: None,
     }
 }

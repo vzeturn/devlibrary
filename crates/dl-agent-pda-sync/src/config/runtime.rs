@@ -31,6 +31,10 @@ pub struct RuntimeConfig {
     /// the gap after a pass is at least 4x its duration). Raised per site to cut the
     /// detection gap (RT-1318); clamped to 1..=90.
     pub open_check_duty_pct: i32,
+    /// Per-site override, in ms, of how long a slow open-check signature may be reused
+    /// before a re-read (RT-1318 S24). `None` keeps the agent default (1 s); 0 re-reads
+    /// every pass. Clamped to 0..=60000. Omitted from the JSON while unset.
+    pub open_slow_min_reuse_ms: Option<i32>,
     /// Tables to capture, `None` for all. A JSON `null` entry is kept as `None`, as the C#
     /// list keeps it.
     pub table_allowlist: Option<Vec<Option<String>>>,
@@ -44,6 +48,7 @@ impl Default for RuntimeConfig {
             closed_rescan_days: 3,
             history_months: 24,
             open_check_duty_pct: 20,
+            open_slow_min_reuse_ms: None,
             table_allowlist: None,
         }
     }
@@ -58,6 +63,7 @@ impl PartialEq for RuntimeConfig {
             && self.closed_rescan_days == other.closed_rescan_days
             && self.history_months == other.history_months
             && self.open_check_duty_pct == other.open_check_duty_pct
+            && self.open_slow_min_reuse_ms == other.open_slow_min_reuse_ms
             && self.table_allowlist.is_none()
             && other.table_allowlist.is_none()
     }
@@ -84,6 +90,9 @@ impl RuntimeConfig {
         w.key("historyMonths").int(i64::from(self.history_months));
         w.key("openCheckDutyPct")
             .int(i64::from(self.open_check_duty_pct));
+        if let Some(ms) = self.open_slow_min_reuse_ms {
+            w.key("openSlowMinReuseMs").int(i64::from(ms));
+        }
         w.key("tableAllowlist");
         match &self.table_allowlist {
             None => {
@@ -121,6 +130,10 @@ impl RuntimeConfig {
         int("closedRescanDays", &mut c.closed_rescan_days)?;
         int("historyMonths", &mut c.history_months)?;
         int("openCheckDutyPct", &mut c.open_check_duty_pct)?;
+        c.open_slow_min_reuse_ms = match stj_read::get_ci(m, "openSlowMinReuseMs") {
+            None | Some(Value::Null) => None,
+            Some(v) => Some(stj_read::int32(v, "openSlowMinReuseMs")?),
+        };
         c.table_allowlist = match stj_read::get_ci(m, "tableAllowlist") {
             None | Some(Value::Null) => None,
             Some(Value::Array(items)) => Some(
@@ -274,7 +287,10 @@ mod tests {
             store.apply(&parse(bad)).unwrap();
             assert_eq!(store.current().open_check_poll_ms, 500, "{bad}");
         }
+        store.apply(&parse(r#"{"openSlowMinReuseMs":0}"#)).unwrap();
+        assert_eq!(store.current().open_slow_min_reuse_ms, Some(0));
         store.apply(&parse(r#"{"historyMonths":"5"}"#)).unwrap();
+        assert_eq!(store.current().open_slow_min_reuse_ms, None);
         assert_eq!(store.current().history_months, 5);
         assert_eq!(store.current().open_check_poll_ms, 2000);
         assert_eq!(

@@ -180,6 +180,7 @@ struct ConfigKey {
     rescan_days: i32,
     history_months: i32,
     open_duty_pct: i32,
+    open_slow_min_reuse_ms: Option<i32>,
     allowlist: String,
 }
 
@@ -207,6 +208,7 @@ impl ConfigKey {
             rescan_days: c.closed_rescan_days,
             history_months: c.history_months,
             open_duty_pct: c.open_check_duty_pct,
+            open_slow_min_reuse_ms: c.open_slow_min_reuse_ms,
             allowlist: names.join("\n"),
         })
     }
@@ -273,7 +275,11 @@ pub fn options_for(
     o.ledger_tail_interval = timings.ledger_tail_interval;
     o.ledger_rescan_interval = timings.ledger_rescan_interval;
     o.open_slow_signature = timings.open_slow_signature;
-    o.open_slow_min_reuse = timings.open_slow_min_reuse;
+    // Per-site override from the hub config; unset keeps the agent default.
+    o.open_slow_min_reuse = match runtime.open_slow_min_reuse_ms {
+        Some(ms) => Duration::from_millis(u64::try_from(ms.clamp(0, 60_000)).unwrap_or(0)),
+        None => timings.open_slow_min_reuse,
+    };
     o.open_full_read_min_interval = timings.open_full_read_min_interval;
     o.open_vanish_min_window = timings.open_vanish_min_window;
     o
