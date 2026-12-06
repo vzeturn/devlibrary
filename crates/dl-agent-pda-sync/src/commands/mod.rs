@@ -67,6 +67,7 @@ mod sql_fo_ar;
 mod sql_fo_guest_picture;
 mod sql_fo_hotel_date;
 mod sql_fo_post_batch;
+mod sql_line_edit;
 mod sql_meal_check;
 mod sql_meal_groups;
 mod sql_money;
@@ -161,8 +162,8 @@ pub use txn_value::{
 };
 pub use units::{
     CashierApply, CashierCommandUnit, CheckMoneyFacts, CommandWork, EmptyBillFacts, FolioReversal,
-    OrderCloseOutcome, OrderCommandUnit, OrderLineFacts, OrderPostOutcome, OrderReopenOutcome,
-    SiteCommandStore, SiteCommandUnit, StoreColumn, TableCommandUnit,
+    LineEditFacts, OrderCloseOutcome, OrderCommandUnit, OrderLineFacts, OrderPostOutcome,
+    OrderReopenOutcome, SiteCommandStore, SiteCommandUnit, StoreColumn, TableCommandUnit,
 };
 pub use verify::{VerifyCommandHandler, VerifyParts};
 pub use verify_manifest::{
@@ -199,6 +200,10 @@ pub mod params {
         INTERFACE_SQL as FO_POST_INTERFACE_SQL, LOCK_LOG_SQL as FO_POST_LOCK_LOG_SQL,
         POST_SQL as FO_POST_SQL, SAVE_LOG_SQL as FO_POST_SAVE_LOG_SQL,
         post_parameters as fo_post_parameters,
+    };
+    pub use super::sql_line_edit::{
+        LINE_EDIT_FACTS, LINE_NOTE as LINE_EDIT_NOTE, SET_NOTE as LINE_EDIT_SET_NOTE,
+        set_note_parameters,
     };
     pub use super::sql_money::{
         check_close_parameters, check_reopen_parameters, room_charge_parameters,

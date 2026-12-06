@@ -2,6 +2,7 @@
 //! snake_case contexts implements [`WireJson`](crate::contracts::WireJson).
 
 mod blobs;
+mod check_split;
 mod discount;
 mod envelope;
 mod fingerprint;
@@ -11,6 +12,7 @@ mod fo_hotel_date;
 mod fo_inhouse;
 mod hops;
 mod legacy_import;
+mod line_edit;
 mod meal_check;
 mod meal_groups;
 mod money;
@@ -42,6 +44,7 @@ mod txn_stock_issue;
 mod txn_stock_receipt;
 
 pub use blobs::{SyncBlobRef, SyncBlobRefBatch, SyncBlobRefsAck, blob_contract};
+pub use check_split::{OrderCheckSplitPayload, check_split_kinds};
 pub use discount::{
     OrderDiscountApplyPayload, OrderDiscountApplyResult, OrderDiscountRemovePayload,
     OrderDiscountRemoveResult, discount_command_reasons,
@@ -60,6 +63,7 @@ pub use legacy_import::{
     LegacyImportAck, LegacyImportBranchAck, LegacyImportHostPrinterAck, LegacyImportTableAck,
     legacy_import_wire,
 };
+pub use line_edit::{OrderItemNotePayload, OrderItemQtyPayload};
 pub use meal_check::{
     FoMealPackage, FoMealPackagePayload, FoMealPackageResult, PosMealCheckPostPayload,
     PosMealCheckPostResult, meal_check_outcomes, meal_check_reasons,

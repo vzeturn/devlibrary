@@ -169,10 +169,14 @@ pub mod site_command_contract {
         spec(o::ITEM_VOID, Interactive, 3),
         spec(o::COVERS, Interactive, 3),
         spec(o::COMBO_POST, Interactive, 3),
+        // RT-2107 slice 2: the clerk waits for a note or quantity edit like an item post.
+        spec(o::ITEM_NOTE, Interactive, 3),
+        spec(o::ITEM_QTY, Interactive, 3),
         spec(t::TABLE_CHANGE, Interactive, 3),
         spec(t::TABLE_TRANSFER, Interactive, 3),
         spec(t::CHECK_MERGE, Interactive, 3),
         spec(t::ITEMS_MOVE, Interactive, 3),
+        spec(t::CHECK_SPLIT, Interactive, 3),
         // ADR 0174 (RT-1297): tenders and close; a cashier waits for them.
         spec(m::TENDER_ADD, Interactive, 3),
         spec(m::TENDER_REMOVE, Interactive, 3),

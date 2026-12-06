@@ -102,7 +102,8 @@ pub fn columns(verb: &str) -> Option<&'static [StoreColumn]> {
         t::TABLE_CHANGE => Some(TABLE_CHANGE),
         t::TABLE_TRANSFER => Some(TABLE_TRANSFER),
         t::CHECK_MERGE => Some(CHECK_MERGE),
-        t::ITEMS_MOVE => Some(ITEMS_MOVE),
+        // RT-2107 S3: the split opens with the order verbs' own batch and moves with the move batches.
+        t::ITEMS_MOVE | t::CHECK_SPLIT => Some(ITEMS_MOVE),
         t::CHECK_CANCEL_EMPTY => Some(CHECK_CANCEL_EMPTY),
         t::PO_NUMBER => Some(PO_NUMBER),
         _ => None,
