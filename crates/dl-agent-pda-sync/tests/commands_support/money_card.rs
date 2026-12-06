@@ -135,10 +135,10 @@ impl MoneyCardUnit for Unit<'_> {
         if account.status != 0 || account.account_id.is_empty() {
             return Ok(MoneyCardOutcome::Refused(mc::NOT_ACTIVE.to_owned()));
         }
-        if let Some(check) = p.check_no {
-            if !book.open_checks.contains(&(p.rvc_no, check)) {
-                return Ok(MoneyCardOutcome::Refused(mc::CHECK_NOT_OPEN.to_owned()));
-            }
+        if let Some(check) = p.check_no
+            && !book.open_checks.contains(&(p.rvc_no, check))
+        {
+            return Ok(MoneyCardOutcome::Refused(mc::CHECK_NOT_OPEN.to_owned()));
         }
         let trn_type = if book.trns.iter().any(|t| t.account_id == account.account_id) {
             102
