@@ -10,6 +10,7 @@ import { CONNECTION_STRING_NAME } from '../middleware/rtAuth';
  */
 export const SITE_SURVEY_KIND = 'site.survey';
 export const SQL_BACKUP_KIND = 'sql.backup';
+export const SQL_RESTORE_TEST_KIND = 'sql.restore_test';
 export const IIS_MAINTENANCE_KIND = 'iis.maintenance';
 export const LOGS_TAIL_KIND = 'module.logs_tail';
 export const COLLECT_DIAGNOSTICS_KIND = 'collect_diagnostics';
@@ -20,6 +21,7 @@ export const RESTART_MODULE_KIND = 'restart_module';
 export const RT_VERB_KINDS = [
   SITE_SURVEY_KIND,
   SQL_BACKUP_KIND,
+  SQL_RESTORE_TEST_KIND,
   IIS_MAINTENANCE_KIND,
   COLLECT_DIAGNOSTICS_KIND,
   SELFTEST_KIND,
@@ -29,6 +31,40 @@ export const RT_VERB_KINDS = [
 
 const moduleName = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, 'letters, digits, . _ - only');
 const empty = z.object({}).strict();
+// RT-2205: the same checks RT makes in src/onboarding/app/agentVerbs.ts (SCRATCH_NAME, TABLE_NAME, BAK, PROTECTED_DATABASES).
+const PROTECTED_DATABASES = ['smile', 'smilepms'];
+const isProtectedDb = (n: string): boolean => PROTECTED_DATABASES.includes(n.toLowerCase());
+const hasDotDot = (p: string): boolean => p.split(/[\\/]/).includes('..');
+const restoreTestArgs = z
+  .object({
+    backup_path: z
+      .string()
+      .max(260)
+      .regex(/^[A-Za-z]:[\\/][^\u0000-\u001f"'<>|*?]*\.bak$/i, 'a local .bak file path')
+      .refine((p) => !hasDotDot(p), 'no ..'),
+    database: z
+      .string()
+      .regex(/^[A-Za-z0-9_]{1,64}$/, 'letters, digits, _ only')
+      .refine((d) => !isProtectedDb(d), 'protected database'),
+    scratch_db: z
+      .string()
+      .regex(/^rt_restore_[A-Za-z0-9_]{1,50}$/, 'rt_restore_<letters, digits, _>')
+      .refine((s) => !isProtectedDb(s), 'protected database')
+      .optional(),
+    drop_scratch: z.literal(true).optional(),
+    tables: z
+      .string()
+      .refine((t) => {
+        const names = t.split(',').map((x) => x.trim());
+        return names.length <= 10 && names.every((x) => /^[A-Za-z0-9_.]{1,64}$/.test(x));
+      }, 'at most 10 plain table names, comma separated')
+      .optional(),
+  })
+  .strict()
+  .refine((a) => a.scratch_db === undefined || a.scratch_db.toLowerCase() !== a.database.toLowerCase(), {
+    message: 'scratch_db cannot be the source database',
+    path: ['scratch_db'],
+  });
 
 const ARGS: Record<string, z.ZodType<Record<string, unknown>>> = {
   [SITE_SURVEY_KIND]: empty,
@@ -46,6 +82,7 @@ const ARGS: Record<string, z.ZodType<Record<string, unknown>>> = {
         .optional(),
     })
     .strict(),
+  [SQL_RESTORE_TEST_KIND]: restoreTestArgs,
   [IIS_MAINTENANCE_KIND]: z
     .object({
       mode: z.enum(['on', 'off']),
