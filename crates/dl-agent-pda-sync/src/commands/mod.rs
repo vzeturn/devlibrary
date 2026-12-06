@@ -214,10 +214,12 @@ pub mod params {
     };
     pub use super::sql_money_card::{
         BALANCE_SQL as MONEY_CARD_BALANCE_SQL, GATES_SQL as MONEY_CARD_GATES_SQL,
-        ISSUE_SQL as MONEY_CARD_ISSUE_SQL, TOPUP_SQL as MONEY_CARD_TOPUP_SQL,
-        balance_parameters as money_card_balance_parameters, balance_sql as money_card_balance_sql,
-        issue_parameters as money_card_issue_parameters, issue_sql as money_card_issue_sql,
-        top_up_parameters as money_card_top_up_parameters, top_up_sql as money_card_top_up_sql,
+        ISSUE_SQL as MONEY_CARD_ISSUE_SQL, PAY_SQL as MONEY_CARD_PAY_SQL,
+        TOPUP_SQL as MONEY_CARD_TOPUP_SQL, balance_parameters as money_card_balance_parameters,
+        balance_sql as money_card_balance_sql, issue_parameters as money_card_issue_parameters,
+        issue_sql as money_card_issue_sql, pay_parameters as money_card_pay_parameters,
+        pay_sql as money_card_pay_sql, top_up_parameters as money_card_top_up_parameters,
+        top_up_sql as money_card_top_up_sql,
     };
     pub use super::sql_order::{
         COMBO_CHECK_NOT_FOUND, COMBO_ITEM_NOT_FOUND, COMBO_POSTED, OPEN_NAME_REQUIRED_ERROR,

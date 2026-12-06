@@ -436,6 +436,8 @@ impl SiteCommandExecutor {
             s::POS_TIP_GROUP_SYNC => self.pos_tip_group_sync(c, ctx),
             money_card_types::ISSUE => self.money_card_issue(c, ctx),
             money_card_types::TOPUP => self.money_card_top_up(c, ctx),
+            money_card_types::PAY => self.money_card_pay(c, false, ctx),
+            money_card_types::PAYVOID => self.money_card_pay(c, true, ctx),
             money_card_types::BALANCE => self.money_card_balance(c, ctx),
             s::POS_REVENUE_SUMMARY => self.pos_revenue(c, ctx),
             s::POS_BILL_LIST => self.pos_bills(c, ctx),

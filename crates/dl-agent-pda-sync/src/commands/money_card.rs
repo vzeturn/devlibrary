@@ -49,6 +49,15 @@ pub trait MoneyCardUnit {
         p: &MoneyCardTopUpPayload,
         ctx: &Ctx,
     ) -> Result<MoneyCardOutcome<MoneyCardTopUpResult>>;
+
+    /// Books the money card tender of an open check (RT-1959): type 301, a debit; `reverse`
+    /// gives it back (a credit, at most what the check paid).
+    fn pay(
+        &mut self,
+        p: &MoneyCardTopUpPayload,
+        reverse: bool,
+        ctx: &Ctx,
+    ) -> Result<MoneyCardOutcome<MoneyCardTopUpResult>>;
 }
 
 /// What a [`MoneyCardSource`] read: the card, or the reason that refused the read.
@@ -143,6 +152,35 @@ impl SiteCommandExecutor {
             c,
             &mut |unit, t| {
                 Ok(match unit.money_cards().top_up(&p, t)? {
+                    MoneyCardOutcome::Done(booked) => self.applied(c, Some(booked.to_element())),
+                    MoneyCardOutcome::Refused(reason) => self.reject(c, &reason),
+                })
+            },
+            ctx,
+        )?;
+        self.log_write(c, &r);
+        Ok(r)
+    }
+
+    /// Runs `moneycard.pay` (`reverse` false) or `moneycard.payvoid`: Applied with a [`MoneyCardTopUpResult`] (type 301),
+    /// or a rejection. A payment needs a check.
+    pub(super) fn money_card_pay(
+        &self,
+        c: &SyncCommand,
+        reverse: bool,
+        ctx: &Ctx,
+    ) -> Result<SyncCommandResult> {
+        let p = match self.payload(c, "a moneycard.pay", MoneyCardTopUpPayload::problem) {
+            Ok(p) => p,
+            Err(r) => return Ok(*r),
+        };
+        if p.check_no.is_none() {
+            return Ok(self.reject(c, money_card_reasons::CHECK_REQUIRED));
+        }
+        let r = self.run_guarded(
+            c,
+            &mut |unit, t| {
+                Ok(match unit.money_cards().pay(&p, reverse, t)? {
                     MoneyCardOutcome::Done(booked) => self.applied(c, Some(booked.to_element())),
                     MoneyCardOutcome::Refused(reason) => self.reject(c, &reason),
                 })
