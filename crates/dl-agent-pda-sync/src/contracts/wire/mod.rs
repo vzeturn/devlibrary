@@ -19,6 +19,7 @@ mod meal_groups;
 mod money;
 mod money_card;
 mod order;
+mod other_pay;
 mod pos_bills;
 mod pos_order_residue;
 mod pos_po_number_read;
@@ -86,6 +87,7 @@ pub use order::{
     OrderCoversPayload, OrderItemPostPayload, OrderItemVoidPayload, OrderSendPayload,
     order_aggregate, order_command_reasons, order_command_types,
 };
+pub use other_pay::{OrderRoundingSetPayload, OrderTipAddPayload};
 pub use pos_bills::{
     PosBill, PosBillListPayload, PosBillListResult, PosBillPayment, pos_bill_statuses,
 };

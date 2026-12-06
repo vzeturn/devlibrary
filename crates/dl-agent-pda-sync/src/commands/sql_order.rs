@@ -8,6 +8,7 @@ use super::error::{CommandError, Result};
 use super::sql;
 use super::sql_discount;
 use super::sql_money;
+use super::sql_other_pay;
 use super::sql_store::SqlSiteCommandUnit;
 use super::sql_text as q;
 use super::units::{
@@ -20,8 +21,8 @@ use crate::contracts::wire::{
     OrderCheckReopenPayload, OrderCheckResult, OrderComboPostPayload, OrderCoversPayload,
     OrderDiscountApplyPayload, OrderDiscountApplyResult, OrderDiscountRemovePayload,
     OrderDiscountRemoveResult, OrderFocSettlePayload, OrderItemPostPayload, OrderItemVoidPayload,
-    OrderRoomChargePayload, OrderSendPayload, OrderTenderAddPayload, OrderTenderRemovePayload,
-    order_command_reasons as reasons,
+    OrderRoomChargePayload, OrderRoundingSetPayload, OrderSendPayload, OrderTenderAddPayload,
+    OrderTenderRemovePayload, OrderTipAddPayload, order_command_reasons as reasons,
 };
 use crate::util::ctx::Ctx;
 use crate::util::store_text;
@@ -440,6 +441,18 @@ impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
         ctx: &Ctx,
     ) -> Result<Option<String>> {
         sql_money::remove_tender(self, payload, ctx)
+    }
+
+    fn add_tip(&mut self, payload: &OrderTipAddPayload, ctx: &Ctx) -> Result<OrderPostOutcome> {
+        sql_other_pay::tip_add(self, payload, ctx)
+    }
+
+    fn set_rounding(
+        &mut self,
+        payload: &OrderRoundingSetPayload,
+        ctx: &Ctx,
+    ) -> Result<OrderPostOutcome> {
+        sql_other_pay::rounding_set(self, payload, ctx)
     }
 
     fn close_check(

@@ -52,6 +52,7 @@ mod line_edit;
 mod master;
 mod meal_check_post;
 mod money;
+mod other_pay;
 mod pos_reads;
 mod stock_bill;
 mod stock_count;
@@ -464,6 +465,8 @@ impl SiteCommandExecutor {
             money_command_types::FOC_SETTLE => self.foc_settle(c, ctx),
             money_command_types::DISCOUNT_APPLY => self.discount_apply(c, ctx),
             money_command_types::DISCOUNT_REMOVE => self.discount_remove(c, ctx),
+            money_command_types::TIP_ADD => self.tip_add(c, ctx),
+            money_command_types::ROUNDING_SET => self.rounding_set(c, ctx),
             t::CHECK_CANCEL_EMPTY => self.check_cancel_empty(c, ctx),
             t::PO_NUMBER => self.po_number(c, ctx),
             txn_command_types::SNAPSHOT => self.txn_snapshot(c, ctx),

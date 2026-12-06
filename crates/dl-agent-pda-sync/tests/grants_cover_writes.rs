@@ -18,6 +18,9 @@ const WRITES: &[(&str, &str, &str)] = &[
     ),
     ("order.discount_remove", "DELETE", "tmpTrn"),
     ("order.discount_remove", "INSERT", "VoidTrn"),
+    // RT-2107 S5: the tip line and the rounding line (replaced on every call) are plain tmpTrn writes.
+    ("order.tip_add, order.rounding_set", "INSERT", "tmpTrn"),
+    ("order.rounding_set", "DELETE", "tmpTrn"),
     ("order.discount_remove", "INSERT", "TrnActivities"),
     // RT-2107 slice 2: the note of a sent line in place (a re-post is the void and the post above).
     ("order.item_note", "DELETE", "CGTrn"),

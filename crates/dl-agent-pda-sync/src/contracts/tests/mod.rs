@@ -19,6 +19,7 @@ mod wire_line_edit;
 mod wire_meal_check;
 mod wire_meal_groups;
 mod wire_money_card;
+mod wire_other_pay;
 mod wire_po_number;
 mod wire_pos_order_residue;
 mod wire_pos_po_number_read;

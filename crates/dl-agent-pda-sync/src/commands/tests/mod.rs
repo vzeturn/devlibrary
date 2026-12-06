@@ -12,6 +12,7 @@ mod foc;
 mod line_edit;
 mod money_card;
 mod order_residue;
+mod other_pay;
 mod po_number;
 mod po_number_read;
 mod sql;
