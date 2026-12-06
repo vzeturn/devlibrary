@@ -47,6 +47,9 @@ pub mod codes {
     pub const LOCAL_STORE_FAILED: &str = "LOCAL_STORE_FAILED";
     /// `Agent:SiteTimeZone` names no known zone.
     pub const SITE_TIME_ZONE_INVALID: &str = "SITE_TIME_ZONE_INVALID";
+    /// Capture: a statement ran past its timeout on a slow POS (not an outage): the first
+    /// pass keeps its place and tries again; the detail carries the progress.
+    pub const CAPTURE_SLOW: &str = "CAPTURE_SLOW";
     /// Capture failed for another reason.
     pub const CAPTURE_FAILED: &str = "CAPTURE_FAILED";
 

@@ -21,6 +21,12 @@ pub trait CaptureSource: Send + Sync {
     /// columns up ignoring case).
     fn query(&self, query: &SourceQuery, ctx: &Ctx) -> Result<Vec<VendorRow>>;
 
+    /// Tells the source the initial load is running (`true`) or over (`false`), so it can
+    /// allow its statements more time for the big first-pass scans. Default: no change.
+    fn set_snapshot_mode(&self, on: bool) {
+        let _ = on;
+    }
+
     /// A cheap change signature per check of an open-check table (one small row per
     /// check, not the check's rows), keyed by the invariant string of the check value, or
     /// `None` when the source cannot compute one: the caller then reads every row

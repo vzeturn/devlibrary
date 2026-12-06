@@ -42,6 +42,9 @@ pub fn classify(error: &CaptureError) -> CaptureFailureInfo {
     match &error.kind {
         ErrorKind::Backpressure(code) => CaptureFailureInfo::new(code, Some(true)),
         ErrorKind::Agent(code) => CaptureFailureInfo::new(code, Some(false)),
+        ErrorKind::Busy if timed_out(error) => {
+            CaptureFailureInfo::new(codes::CAPTURE_SLOW, Some(true))
+        }
         ErrorKind::Busy => CaptureFailureInfo::new(codes::SQL_BUSY, Some(true)),
         ErrorKind::Sql => {
             let (number, class) = error
@@ -59,6 +62,17 @@ pub fn classify(error: &CaptureError) -> CaptureFailureInfo {
         ErrorKind::TimeZone => CaptureFailureInfo::new(codes::SITE_TIME_ZONE_INVALID, None),
         _ => CaptureFailureInfo::new(codes::CAPTURE_FAILED, None),
     }
+}
+
+/// SqlClient's timeout error number.
+const TIMEOUT_ERROR: i32 = -2;
+
+/// Whether a busy failure is a statement that ran out of time (not a lock timeout or a
+/// deadlock): the POS answers, only slowly.
+fn timed_out(error: &CaptureError) -> bool {
+    error
+        .chain()
+        .any(|e| e.sql.as_ref().is_some_and(|s| s.number() == TIMEOUT_ERROR))
 }
 
 /// `CaptureFailure.CodeFor`: the stable code of a SQL Server error by its number and

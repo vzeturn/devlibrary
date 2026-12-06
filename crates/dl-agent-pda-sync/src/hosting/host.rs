@@ -306,9 +306,25 @@ pub fn site_time_zone(configured: Option<&str>) -> crate::capture::Result<Arc<Ti
 /// upload wake for read-your-writes.
 pub fn sql_capture(s: &AgentServices) -> Result<CapturePlugin, Unhandled> {
     let (identity, secrets) = (s.identity.clone(), s.secrets.clone());
+    let (steady, snapshot) = (
+        s.options.capture.command_timeout_seconds,
+        s.options.capture.snapshot_command_timeout_seconds,
+    );
     let sql: SqlOptionsFactory = Arc::new(move || {
         let cfg = crate::config::sql::agent_connection_for(&identity, &*secrets)?;
-        Ok(SqlServerSourceOptions::new(cfg))
+        let mut o = SqlServerSourceOptions::new(cfg);
+        // Hub-set timeouts (RT: Victory SG first pass); below 1 keeps the default.
+        if let Ok(n) = u32::try_from(steady)
+            && n > 0
+        {
+            o.command_timeout_seconds = n;
+        }
+        if let Ok(n) = u32::try_from(snapshot)
+            && n > 0
+        {
+            o.snapshot_command_timeout_seconds = n;
+        }
+        Ok(o)
     });
     let options = sql.clone();
     let source: SourceFactory = Arc::new(move || {

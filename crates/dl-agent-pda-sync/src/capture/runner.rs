@@ -14,6 +14,7 @@ use std::sync::atomic::AtomicI32;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use super::context::SnapshotProgress;
 use super::ct_wiring::ChangeTrackingDependencies;
 use super::engine::CaptureEngine;
 use super::error::{CaptureError, ErrorKind, Result};
@@ -515,7 +516,7 @@ impl Shared {
             let mut busy = false;
             match engine.run_initial_snapshot(ctx) {
                 Ok(result) => {
-                    self.on_job_completed(status::SNAPSHOT_JOB, Some(&result.report), None);
+                    self.on_job_completed(status::SNAPSHOT_JOB, Some(&result.report), None, None);
                     if result.complete {
                         if pass > 1 {
                             self.log.info(
@@ -528,7 +529,12 @@ impl Shared {
                 }
                 Err(e) if e.is_busy() => {
                     busy = true;
-                    self.on_job_completed(status::SNAPSHOT_JOB, None, Some(&e));
+                    self.on_job_completed(
+                        status::SNAPSHOT_JOB,
+                        None,
+                        Some(&e),
+                        engine.snapshot_progress(),
+                    );
                 }
                 Err(e) => return Err(e),
             }
@@ -552,13 +558,27 @@ impl Shared {
         job: &str,
         report: Option<&CaptureReport>,
         busy: Option<&CaptureError>,
+        progress: Option<SnapshotProgress>,
     ) {
         if let Some(b) = busy {
-            self.status
-                .failed(&CaptureFailureInfo::new(codes::SQL_BUSY, Some(true)), None);
+            // A statement that timed out is CAPTURE_SLOW (the POS answers, slowly), not
+            // an outage; the detail carries how far the first pass got.
+            let failure = classify(b);
+            let mut detail = failure_detail(b);
+            if let Some(p) = &progress {
+                detail.insert("snapshot_phase", p.phase.as_str());
+                detail.insert("tables_done", p.done);
+                detail.insert("tables_total", p.total);
+                detail.insert("progress_pct", p.percent());
+            }
+            self.status.failed(&failure, Some(&detail));
             self.log.info(
-                "Capture {Job} backed off, SMILE_POS is busy: {Reason}",
-                &[Value::from(job), Value::from(&b.message)],
+                "Capture {Job} backed off, SMILE_POS is busy or slow ({Code}): {Reason}",
+                &[
+                    Value::from(job),
+                    Value::from(&failure.code),
+                    Value::from(&b.message),
+                ],
             );
             return;
         }
