@@ -16,6 +16,7 @@ use crate::supervisor::ModuleContext;
 pub const KINDS: &[&str] = &[
     crate::site_survey::KIND,
     crate::sql_backup::KIND,
+    crate::sql_restore_test::KIND,
     crate::iis_maint::KIND,
     crate::logs_tail::KIND,
 ];
@@ -25,6 +26,7 @@ pub const KINDS: &[&str] = &[
 pub struct VerbBusy {
     survey: Arc<AtomicBool>,
     backup: Arc<AtomicBool>,
+    restore_test: Arc<AtomicBool>,
     maintenance: Arc<AtomicBool>,
 }
 
@@ -123,6 +125,26 @@ pub fn run(ctx: &ModuleContext, cmd: Command, busy: &VerbBusy) {
                 crate::sql_backup::handle_no_sql()
             })
         }),
+        crate::sql_restore_test::KIND => {
+            spawn(ctx, cmd, &busy.restore_test, "a restore test", |c, args| {
+                let req = args.get("database").and_then(Value::as_str).unwrap_or("");
+                let Some(pool) = private_pool(c, req) else {
+                    return crate::sql_restore_test::handle_no_sql();
+                };
+                let ran = pool.with(|conn| {
+                    use crate::sql::pool::Connection;
+                    conn.set_query_timeout(Some(crate::sql_backup::STATEMENT_TIMEOUT))?;
+                    let out =
+                        crate::sql_restore_test::handle(args, conn, &crate::sql_backup::SystemHost);
+                    conn.set_query_timeout(Some(Duration::from_secs(30)))?;
+                    Ok(out)
+                });
+                ran.unwrap_or_else(|e| {
+                    dl_log::warn!("sql.restore_test: no SQL session"; error = %e);
+                    crate::sql_restore_test::handle_no_sql()
+                })
+            })
+        }
         crate::iis_maint::KIND => spawn(
             ctx,
             cmd,

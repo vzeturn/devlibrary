@@ -175,7 +175,7 @@ fn fail(code: &str, extra: Value) -> (bool, Value) {
     (false, v)
 }
 
-fn first_string(rows: &[Value], key: &str) -> Option<String> {
+pub(crate) fn first_string(rows: &[Value], key: &str) -> Option<String> {
     rows.first()
         .and_then(|r| r.get(key))
         .and_then(Value::as_str)
@@ -183,7 +183,7 @@ fn first_string(rows: &[Value], key: &str) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
-fn number(v: Option<&Value>) -> Option<u64> {
+pub(crate) fn number(v: Option<&Value>) -> Option<u64> {
     let v = v?;
     v.as_u64()
         .or_else(|| v.as_i64().and_then(|n| u64::try_from(n).ok()))
