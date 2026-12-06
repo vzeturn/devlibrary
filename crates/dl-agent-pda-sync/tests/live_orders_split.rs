@@ -3,7 +3,8 @@
 //! posted and sent by the order verbs themselves; POS WIN's payments and discounts are admin
 //! writes. Each command is delivered twice: one new check, one `Pda_SyncCommandLog` row, the
 //! same answer; a paid, discounted or changed check, a line it does not hold and a split of every
-//! line are logged refusals that write nothing.
+//! line are logged refusals that write nothing. Every split kind (items, seats, guests, amount) reaches the store as the
+//! lines to move and runs the same batch.
 //!
 //! Gated on `PDA_SYNC_TEST_SQL`; run with `--test-threads=1`.
 
@@ -12,9 +13,9 @@ mod live_support;
 use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
     OrderCheckOpenPayload, OrderCheckSplitPayload, OrderItemPostPayload, OrderSendPayload,
-    SyncCommand, check_aggregate, order_aggregate, order_command_reasons as order,
-    order_command_types as o, site_command_reasons, table_command_reasons as table,
-    table_command_types as tt,
+    SyncCommand, check_aggregate, check_split_kinds, order_aggregate,
+    order_command_reasons as order, order_command_types as o, site_command_reasons,
+    table_command_reasons as table, table_command_types as tt,
 };
 use dl_tds::Param;
 use live_support::orders::{CLERK, Live, command, dec};
@@ -67,10 +68,14 @@ fn seed(t: &Live, table: &str, prices: &[&str]) -> (i64, Vec<i64>) {
 }
 
 fn split(t: &Live, check: i64, seqs: &[i64], seen: Option<&str>) -> SyncCommand {
+    split_as(t, check, seqs, seen, check_split_kinds::ITEMS)
+}
+
+fn split_as(t: &Live, check: i64, seqs: &[i64], seen: Option<&str>, kind: &str) -> SyncCommand {
     let p = OrderCheckSplitPayload {
         rvc_no: RVC,
         check_no: check,
-        kind: "items".to_owned(),
+        kind: kind.to_owned(),
         trn_seqs: seqs.to_vec(),
         cashier: CLERK.to_owned(),
         state_fingerprint: seen.map_or_else(|| t.seen(check), str::to_owned),
@@ -151,6 +156,36 @@ fn split_opens_a_check_on_the_same_table_and_moves_the_lines_exactly_once() {
         ],
         "the redelivery wrote no second audit"
     );
+}
+
+/// The cloud resolves seats, guests and amount splits to the lines that move (RT-2107 test POS run): on the store every
+/// kind is the same move, so each one opens one new check holding exactly the lines it names.
+#[test]
+fn every_split_kind_moves_the_lines_it_names() {
+    let Some(t) = Live::start() else { return };
+    for (table, kind) in [
+        ("T21", check_split_kinds::SEATS),
+        ("T22", check_split_kinds::GUESTS),
+        ("T23", check_split_kinds::AMOUNT),
+    ] {
+        let (from, seqs) = seed(&t, table, &["10000", "30000"]);
+        let r = t.applied_multi(&split_as(&t, from, &[seqs[1]], None, kind));
+        assert_eq!(r.checks.len(), 2, "{kind}");
+        let new_check = r.checks[1].check_no;
+        assert_eq!(lines_of(&t, from), texts(&[seqs[0]]), "{kind}");
+        assert_eq!(lines_of(&t, new_check), texts(&[seqs[1]]), "{kind}");
+        assert_eq!(r.check(from).unwrap().sub_total, dec("10000"), "{kind}");
+        assert_eq!(
+            r.check(new_check).unwrap().sub_total,
+            dec("30000"),
+            "{kind}"
+        );
+        assert_eq!(
+            r.check(new_check).unwrap().fingerprint_after,
+            t.seen(new_check),
+            "{kind}"
+        );
+    }
 }
 
 #[test]
