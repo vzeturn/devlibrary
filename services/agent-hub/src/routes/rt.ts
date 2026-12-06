@@ -8,6 +8,7 @@ import { deployUrl } from '../install/deployPage';
 import { auditRt, CONNECTION_STRING_NAME, requireRtAccess, requireRtToken, rtActor } from '../middleware/rtAuth';
 import { isSecretName, REDACTED, scrubText } from '../middleware/adminAudit';
 import { getAgent } from '../repo/agents';
+import { adoptAgent, isAdopted } from '../repo/rtAdopted';
 import { getCommand, listCommands } from '../repo/commands';
 import { findCodeById, listCodes, revokeCode } from '../repo/enrollCodes';
 import { getTenant, upsertTenant } from '../repo/tenants';
@@ -63,10 +64,15 @@ async function jsonBody(req: { text(): Promise<string> }): Promise<unknown> {
   return parseJson(await req.text());
 }
 
-/** The agent when it lives in an `rt-` tenant; 404 otherwise, as for an unknown one. */
+/** RT may drive an agent of an `rt-` tenant, or one RT adopted (RT-2172: installed by hand, other tenant). */
+async function isRtAgent(env: Env, agent: AgentRow): Promise<boolean> {
+  return agent.tenant_id.startsWith(RT_TENANT_PREFIX) || (await isAdopted(env.DB, agent.id));
+}
+
+/** The agent when RT may drive it; 404 otherwise, as for an unknown one. */
 async function rtAgent(env: Env, agentId: string): Promise<AgentRow> {
   const agent = ID.test(agentId) ? await getAgent(env.DB, agentId) : null;
-  if (!agent || !agent.tenant_id.startsWith(RT_TENANT_PREFIX)) throw new HttpError(404, 'agent_not_found');
+  if (!agent || !(await isRtAgent(env, agent))) throw new HttpError(404, 'agent_not_found');
   return agent;
 }
 
@@ -197,6 +203,15 @@ rtRoutes.post('/agents/:id/attach', async (c) => {
   const agent = await rtAgent(c.env, c.req.param('id'));
   const body = validate(attachBody, await jsonBody(c.req));
   return c.json(await remoteAttach(c.env, agent.id, validate(remoteAttachBody, body), nowSeconds()), 202);
+});
+
+/** RT-2172: RT marks a live agent it adopted so it may queue commands for it. Idempotent; a revoked or unknown agent is 404. */
+rtRoutes.post('/agents/:id/adopt', async (c) => {
+  const id = c.req.param('id');
+  const agent = ID.test(id) ? await getAgent(c.env.DB, id) : null;
+  if (!agent || agent.revoked_at !== null) throw new HttpError(404, 'agent_not_found');
+  await adoptAgent(c.env.DB, agent.id, rtActor(c.req.header('X-RT-User')), nowSeconds());
+  return c.json({ agent_id: agent.id, adopted: true });
 });
 
 rtRoutes.post('/agents/:id/commands', async (c) => {
@@ -333,7 +348,7 @@ rtRoutes.get('/commands/:id', async (c) => {
   const id = c.req.param('id');
   const cmd = ID.test(id) ? await getCommand(c.env.DB, id) : null;
   const agent = cmd ? await getAgent(c.env.DB, cmd.agent_id) : null;
-  if (!cmd || !agent || !agent.tenant_id.startsWith(RT_TENANT_PREFIX)) throw new HttpError(404, 'command_not_found');
+  if (!cmd || !agent || !(await isRtAgent(c.env, agent))) throw new HttpError(404, 'command_not_found');
   let status: RtCommandStatus;
   if (cmd.result_at !== null) status = cmd.result_ok === 1 ? 'succeeded' : 'failed';
   else if (cmd.delivered_at !== null) status = 'leased';

@@ -305,6 +305,24 @@ describe('/rt/v1/agents/:id', () => {
     expect(queued.commands.map((c) => c.kind).sort()).toEqual(['collect_diagnostics', 'iis.survey', 'migrate.run', 'migrate.status', 'update_now']);
   });
 
+  it('RT-2172: an adopted non-rt agent is reachable; an unadopted or revoked one is not', async () => {
+    const other = await enrollAgent(env, 'acme');
+    const cmd = (id: string) => rt('POST', `/agents/${id}/commands`, { kind: 'update_now', args: {} });
+    expect((await cmd(other.id)).status).toBe(404);
+    expect((await rt('POST', '/agents/nope/adopt')).status).toBe(404);
+    const adopt = await rt('POST', `/agents/${other.id}/adopt`);
+    expect(adopt.status).toBe(200);
+    expect((await rt('POST', `/agents/${other.id}/adopt`)).status).toBe(200);
+    const res = await cmd(other.id);
+    expect(res.status).toBe(201);
+    const { id } = (await res.json()) as { id: string };
+    expect((await rt('GET', `/commands/${id}`)).status).toBe(200);
+    expect((await rt('GET', `/agents/${other.id}/survey/iis`)).status).toBe(200);
+    const stranger = await enrollAgent(env, 'acme');
+    expect((await cmd(stranger.id)).status).toBe(404);
+    expect((await rt('GET', `/commands/${id}`, undefined, { bearer: null })).status).toBeGreaterThanOrEqual(401);
+  });
+
   it('refuses agents outside rt- tenants (404) as if unknown', async () => {
     const other = await enrollAgent(env, 'acme');
     expect((await rt('POST', `/agents/${other.id}/commands`, { kind: 'update_now', args: {} })).status).toBe(404);
