@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../src/index';
+import { DEMO_MODULES } from '../src/domain/demo';
 import { clearAccessKeyCache } from '../src/lib/accessJwt';
 import { sanitizeSurvey } from '../src/routes/rt';
 import { REDACTED } from '../src/middleware/adminAudit';
@@ -463,6 +464,27 @@ describe('GET /rt/v1/commands/:id (RT-2153)', () => {
     expect(
       sanitizeMigrateResult('migrate.status', JSON.stringify({ modules: { arrival: { state: 'never_run', counts: {} }, pda: { state: 'done', counts: { rows: 4, s: 'x' }, message: 'm' } } })),
     ).toEqual({ modules: { pda: { state: 'done', counts: { rows: 4 } } } });
+  });
+});
+
+describe('GET /rt/v1/modules (RT-2176)', () => {
+  it('refuses without the Access token or the Bearer', async () => {
+    expect((await rt('GET', '/modules', undefined, { access: null })).status).toBe(403);
+    expect((await rt('GET', '/modules', undefined, { bearer: null })).status).toBe(401);
+    expect((await rt('GET', '/modules', undefined, { bearer: ADMIN })).status).toBe(401);
+  });
+
+  it('lists every DEMO_MODULES entry with names only, and audits the call', async () => {
+    const res = await rt('GET', '/modules');
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    const body = JSON.parse(text) as { modules: Array<Record<string, unknown>> };
+    expect(body.modules.map((m) => m.module)).toEqual(DEMO_MODULES.map((m) => m.module));
+    expect(Object.keys(body.modules[0]!)).toEqual(['module', 'product', 'setup', 'secrets', 'options', 'flags', 'reenroll', 'dirs', 'note']);
+    const einvoice = body.modules.find((m) => m.module === 'einvoice') as { secrets: Array<Record<string, unknown>> };
+    expect(einvoice.secrets[0]).toEqual({ from: 'DL_AGENT_DEMO_EINVOICE_TOKEN', required: true, what: expect.any(String) });
+    expect(text).not.toContain('"to"');
+    expect(rtAudit().slice(-1).map((r) => [r.method, r.path, r.status])).toEqual([['GET', '/rt/v1/modules', 200]]);
   });
 });
 

@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { nowSeconds, type AgentRow, type Env, type AppEnv } from '../env';
-import { DEMO_MODULE_NAMES } from '../domain/demo';
+import { DEMO_MODULE_NAMES, DEMO_MODULES } from '../domain/demo';
 import { HttpError, logError, parseJson, validate } from '../lib/http';
 import { installCommand } from '../install/script';
 import { deployUrl } from '../install/deployPage';
@@ -347,6 +347,26 @@ rtRoutes.get('/commands/:id', async (c) => {
     ...(result ? { result } : {}),
   });
 });
+
+/**
+ * `GET /modules` (RT-2176): the module catalog RT can bundle or attach, read from DEMO_MODULES (the single source). Names of the
+ * variables the operator supplies only (`from`), never a value, and not the variable the tool reads (`to`).
+ */
+rtRoutes.get('/modules', (c) =>
+  c.json({
+    modules: DEMO_MODULES.map((m) => ({
+      module: m.module,
+      product: m.product,
+      setup: m.setup,
+      secrets: m.secrets.map(({ from, required, what }) => ({ from, required, what })),
+      options: m.options.map(({ from, flag, required, what }) => ({ from, flag, required, what })),
+      flags: m.flags,
+      reenroll: m.reenroll,
+      dirs: m.dirs,
+      note: m.note,
+    })),
+  }),
+);
 
 /** The newest successful `iis.survey` answer of the agent, sanitized; `{survey: null}` when none. */
 rtRoutes.get('/agents/:id/survey/iis', async (c) => {
