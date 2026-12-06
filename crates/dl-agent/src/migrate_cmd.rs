@@ -232,8 +232,69 @@ pub trait ToolRunner {
     ) -> (Option<i32>, String);
 }
 
-/// PowerShell on the machine, no console input, killed after [`TOOL_TIMEOUT`].
+/// Longest a dry run may take (RT-2191): a dry run writes nothing, so a longer one is stuck.
+pub const DRY_RUN_TIMEOUT: Duration = Duration::from_secs(300);
+/// Most tool output kept (the tail: the result line is printed last); the rest is dropped.
+pub const OUTPUT_CAP: usize = 4 * 1024 * 1024;
+
+/// PowerShell on the machine, no console input, killed after [`TOOL_TIMEOUT`]
+/// ([`DRY_RUN_TIMEOUT`] for a `-DryRun`).
 pub struct PowerShell;
+
+/// Runs `p` with its stdout drained on a reader thread (a full pipe would block the child
+/// forever while the parent only polls `try_wait`), keeping the last `cap` bytes. `(exit
+/// code, stdout)`; `None` code on a start failure or after `timeout` (the child is killed).
+pub fn run_capped(mut p: Process, timeout: Duration, cap: usize) -> (Option<i32>, String) {
+    p.stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    let Ok(mut child) = p.spawn() else {
+        return (None, String::new());
+    };
+    let reader = child.stdout.take().map(|mut out| {
+        std::thread::spawn(move || {
+            use std::io::Read;
+            let mut kept: Vec<u8> = Vec::new();
+            let mut buf = [0u8; 65536];
+            while let Ok(n) = out.read(&mut buf) {
+                if n == 0 {
+                    break;
+                }
+                kept.extend_from_slice(&buf[..n]);
+                if kept.len() > cap * 2 {
+                    kept.drain(..kept.len() - cap);
+                }
+            }
+            if kept.len() > cap {
+                kept.drain(..kept.len() - cap);
+            }
+            kept
+        })
+    });
+    let start = Instant::now();
+    let code = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break Some(status.code()),
+            Ok(None) if start.elapsed() < timeout => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break None;
+            }
+        }
+    };
+    // After a kill a grandchild may hold the pipe open: do not wait for the reader then.
+    let out = match (code, reader) {
+        (Some(_), Some(r)) => r.join().map(|b| String::from_utf8_lossy(&b).into_owned()),
+        _ => Ok(String::new()),
+    };
+    match code {
+        Some(c) => (c, out.unwrap_or_default()),
+        None => (None, String::new()),
+    }
+}
 
 impl ToolRunner for PowerShell {
     fn run(
@@ -252,34 +313,13 @@ impl ToolRunner for PowerShell {
         ])
         .arg(script)
         .args(args)
-        .envs(vars)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-        let Ok(mut child) = p.spawn() else {
-            return (None, String::new());
-        };
-        let start = Instant::now();
-        loop {
-            match child.try_wait() {
-                Ok(Some(_)) => break,
-                Ok(None) if start.elapsed() < TOOL_TIMEOUT => {
-                    std::thread::sleep(Duration::from_millis(200));
-                }
-                _ => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return (None, String::new());
-                }
-            }
-        }
-        match child.wait_with_output() {
-            Ok(o) => (
-                o.status.code(),
-                String::from_utf8_lossy(&o.stdout).into_owned(),
-            ),
-            Err(_) => (None, String::new()),
-        }
+        .envs(vars);
+        let dry = args.iter().any(|a| a == "-DryRun");
+        run_capped(
+            p,
+            if dry { DRY_RUN_TIMEOUT } else { TOOL_TIMEOUT },
+            OUTPUT_CAP,
+        )
     }
 }
 
@@ -374,6 +414,11 @@ pub fn run_arrival(
         let (code, out) = runner.run(&script, &args, &tool_vars(&req.vars));
         let (state, counts) = summarize(&out);
         match code {
+            None if req.dry_run => (
+                "failed".to_string(),
+                counts,
+                "dry_run_timeout: no result from the migration tool (did not start, or ran past the 300 s dry-run limit)",
+            ),
             None => (
                 "failed".to_string(),
                 counts,

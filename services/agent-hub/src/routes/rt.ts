@@ -341,6 +341,30 @@ export function sanitizeMigrateResult(kind: string, output: string): Record<stri
   return null;
 }
 
+/**
+ * RT-2191: what RT sees of a `collect_diagnostics` answer, beside the redacted `result_output`: whether the bundle
+ * was stored and its id, size and sha256 (no object key, path, log or diagnostics text).
+ */
+export function sanitizeDiagnosticsResult(output: string, ok: boolean): { status: 'uploaded' | 'upload_failed'; bundle?: { id: string | null; size: number | null; sha256: string | null } } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(output);
+  } catch {
+    return { status: 'upload_failed' };
+  }
+  const up = parsed && typeof parsed === 'object' ? (parsed as { uploaded?: unknown }).uploaded : undefined;
+  if (!ok || !up || typeof up !== 'object') return { status: 'upload_failed' };
+  const u = up as { id?: unknown; size?: unknown; sha256?: unknown };
+  return {
+    status: 'uploaded',
+    bundle: {
+      id: typeof u.id === 'string' && ID.test(u.id) ? u.id : null,
+      size: typeof u.size === 'number' && Number.isFinite(u.size) ? u.size : null,
+      sha256: typeof u.sha256 === 'string' && /^[0-9a-f]{64}$/i.test(u.sha256) ? u.sha256 : null,
+    },
+  };
+}
+
 export type RtCommandStatus = 'queued' | 'leased' | 'running' | 'succeeded' | 'failed' | 'expired';
 
 /** `GET /commands/:id`: queued (not yet taken), leased (handed to the agent, no answer yet), succeeded/failed (answered), expired (never taken in time). */
@@ -367,6 +391,7 @@ rtRoutes.get('/commands/:id', async (c) => {
     finished_at: cmd.result_at,
     ...(result ? { result } : {}),
     ...(verb ?? {}),
+    ...(verb && output !== null && cmd.kind === 'collect_diagnostics' ? { diagnostics: sanitizeDiagnosticsResult(output, cmd.result_ok === 1) } : {}),
   });
 });
 

@@ -346,3 +346,45 @@ fn percent_variables_of_an_iis_folder_are_expanded() {
     );
     assert_eq!(expand_vars("50% off"), "50% off");
 }
+
+#[cfg(unix)]
+fn sh(script: &str) -> Process {
+    let mut p = Process::new("sh");
+    p.args(["-c", script]);
+    p
+}
+
+#[cfg(unix)]
+#[test]
+fn a_tool_printing_more_than_a_pipe_holds_does_not_hang_and_keeps_the_tail() {
+    // 3 MB of output (a pipe holds 64 KB) then the result line; capped at 1 MB.
+    let (code, out) = run_capped(
+        sh("head -c 3000000 /dev/zero | tr '\\0' x; echo; echo MM_MIGRATION_RESULT={}"),
+        Duration::from_secs(60),
+        1 << 20,
+    );
+    assert_eq!(code, Some(0));
+    assert!(out.len() <= 1 << 20);
+    assert!(out.trim_end().ends_with("MM_MIGRATION_RESULT={}"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_tool_past_its_timeout_is_killed_and_reports_no_code() {
+    let t = Instant::now();
+    let (code, _) = run_capped(sh("sleep 30"), Duration::from_millis(300), OUTPUT_CAP);
+    assert_eq!(code, None);
+    assert!(t.elapsed() < Duration::from_secs(10));
+}
+
+#[test]
+fn a_dry_run_that_times_out_ends_failed_with_dry_run_timeout() {
+    let d = with_tool("migrate-dry-timeout");
+    let c =
+        cmd(json!({"module": "arrival", "site_ref": "Arrival", "cloud_url": URL, "dry_run": true}));
+    let (ok, out) = run_at(&d.0, &c, &FakeRunner::new(None, ""));
+    assert!(
+        !ok && out.contains("dry_run_timeout") && out.contains("failed"),
+        "{out}"
+    );
+}
