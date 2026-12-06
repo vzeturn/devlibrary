@@ -61,6 +61,9 @@ pub struct CaptureOptions {
     /// pass as long as the pass, so a multiple of the cost alone has run out by the next
     /// pass (zero: the multiple alone decides).
     pub open_slow_min_reuse: Duration,
+    /// Sign with the cheaper statement (checksum computed once per row; same signature
+    /// text). Per-site hub flag, default off (RT-1318 S25).
+    pub open_cheap_signature: bool,
     /// Least time between two full open-check reads, on top of
     /// [`Self::open_full_read_every`] (zero: cycles alone decide).
     pub open_full_read_min_interval: Duration,
@@ -107,6 +110,7 @@ impl CaptureOptions {
             open_slow_signature: None,
             open_slow_reuse: 4,
             open_slow_min_reuse: Duration::ZERO,
+            open_cheap_signature: false,
             open_full_read_min_interval: Duration::ZERO,
             snapshot_window_months: 24,
             log_snapshot_window_months: 6,

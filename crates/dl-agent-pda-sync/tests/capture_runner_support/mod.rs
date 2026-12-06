@@ -435,6 +435,7 @@ pub fn fast_config() -> RuntimeConfig {
         history_months: 24,
         open_check_duty_pct: 20,
         open_slow_min_reuse_ms: None,
+        open_cheap_signature: false,
         table_allowlist: None,
     }
 }

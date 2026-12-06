@@ -35,6 +35,10 @@ pub struct RuntimeConfig {
     /// before a re-read (RT-1318 S24). `None` keeps the agent default (1 s); 0 re-reads
     /// every pass. Clamped to 0..=60000. Omitted from the JSON while unset.
     pub open_slow_min_reuse_ms: Option<i32>,
+    /// Per-site flag (RT-1318 S25): sign open checks with the cheaper statement that
+    /// computes each row's checksum once. Same signature text, so it is safe to flip
+    /// live. Default off; omitted from the JSON while off.
+    pub open_cheap_signature: bool,
     /// Tables to capture, `None` for all. A JSON `null` entry is kept as `None`, as the C#
     /// list keeps it.
     pub table_allowlist: Option<Vec<Option<String>>>,
@@ -49,6 +53,7 @@ impl Default for RuntimeConfig {
             history_months: 24,
             open_check_duty_pct: 20,
             open_slow_min_reuse_ms: None,
+            open_cheap_signature: false,
             table_allowlist: None,
         }
     }
@@ -64,6 +69,7 @@ impl PartialEq for RuntimeConfig {
             && self.history_months == other.history_months
             && self.open_check_duty_pct == other.open_check_duty_pct
             && self.open_slow_min_reuse_ms == other.open_slow_min_reuse_ms
+            && self.open_cheap_signature == other.open_cheap_signature
             && self.table_allowlist.is_none()
             && other.table_allowlist.is_none()
     }
@@ -92,6 +98,9 @@ impl RuntimeConfig {
             .int(i64::from(self.open_check_duty_pct));
         if let Some(ms) = self.open_slow_min_reuse_ms {
             w.key("openSlowMinReuseMs").int(i64::from(ms));
+        }
+        if self.open_cheap_signature {
+            w.key("openCheapSignature").bool(true);
         }
         w.key("tableAllowlist");
         match &self.table_allowlist {
@@ -133,6 +142,10 @@ impl RuntimeConfig {
         c.open_slow_min_reuse_ms = match stj_read::get_ci(m, "openSlowMinReuseMs") {
             None | Some(Value::Null) => None,
             Some(v) => Some(stj_read::int32(v, "openSlowMinReuseMs")?),
+        };
+        c.open_cheap_signature = match stj_read::get_ci(m, "openCheapSignature") {
+            Some(Value::Bool(b)) => *b,
+            _ => false,
         };
         c.table_allowlist = match stj_read::get_ci(m, "tableAllowlist") {
             None | Some(Value::Null) => None,
@@ -289,8 +302,20 @@ mod tests {
         }
         store.apply(&parse(r#"{"openSlowMinReuseMs":0}"#)).unwrap();
         assert_eq!(store.current().open_slow_min_reuse_ms, Some(0));
+        assert!(!store.current().open_cheap_signature);
+        store
+            .apply(&parse(r#"{"openCheapSignature":true}"#))
+            .unwrap();
+        assert!(store.current().open_cheap_signature);
+        assert!(
+            store
+                .current()
+                .to_json()
+                .contains("\"openCheapSignature\": true")
+        );
         store.apply(&parse(r#"{"historyMonths":"5"}"#)).unwrap();
         assert_eq!(store.current().open_slow_min_reuse_ms, None);
+        assert!(!store.current().open_cheap_signature);
         assert_eq!(store.current().history_months, 5);
         assert_eq!(store.current().open_check_poll_ms, 2000);
         assert_eq!(

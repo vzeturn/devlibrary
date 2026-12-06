@@ -27,6 +27,12 @@ pub trait CaptureSource: Send + Sync {
         let _ = on;
     }
 
+    /// Selects the cheaper signature statement (RT-1318 S25). The signature text must not
+    /// change. Default: no change.
+    fn set_cheap_signature(&self, on: bool) {
+        let _ = on;
+    }
+
     /// A cheap change signature per check of an open-check table (one small row per
     /// check, not the check's rows), keyed by the invariant string of the check value, or
     /// `None` when the source cannot compute one: the caller then reads every row
