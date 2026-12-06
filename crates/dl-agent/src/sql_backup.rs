@@ -254,11 +254,15 @@ fn run(req: &Request, db: &mut dyn SqlRun, host: &dyn BackupHost) -> (bool, Valu
     if !state.eq_ignore_ascii_case("ONLINE") {
         return fail("DB_NOT_ONLINE", json!({"db_state": state}));
     }
-    let size = db
+    // A size that cannot be read is never taken as zero: the space check would pass blind.
+    let Some(size) = db
         .query(sql::SIZE, &p_db)
         .ok()
         .and_then(|r| number(r.first().and_then(|r| r.get("bytes"))))
-        .unwrap_or(0);
+        .filter(|n| *n > 0)
+    else {
+        return fail("SPACE_UNKNOWN", Value::Null);
+    };
     let Some(dir) = req.dir.clone().or_else(|| default_dir(db)) else {
         return fail("NO_BACKUP_DIR", Value::Null);
     };

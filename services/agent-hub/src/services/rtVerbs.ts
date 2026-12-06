@@ -74,6 +74,31 @@ export function rtVerbCommand(body: { kind: string; module?: string; args: Recor
 
 export const MAX_RESULT_OUTPUT = 60_000;
 
+/** The first `max` UTF-16 units of `text`, never ending inside a surrogate pair. */
+function safePrefix(text: string, max: number): string {
+  let end = max;
+  const last = text.charCodeAt(end - 1);
+  if (last >= 0xd800 && last <= 0xdbff) end -= 1;
+  return text.slice(0, end);
+}
+
+/**
+ * At most MAX_RESULT_OUTPUT characters. A JSON answer that is too long is not cut mid-token (RT would get invalid JSON):
+ * it becomes a valid object `{truncated: true, original_length, head}` with the head cut on a character boundary.
+ */
+export function capOutput(text: string, json: boolean): string {
+  if (text.length <= MAX_RESULT_OUTPUT) return text;
+  if (!json) return safePrefix(text, MAX_RESULT_OUTPUT);
+  const wrap = (head: string) => JSON.stringify({ truncated: true, original_length: text.length, head });
+  let head = safePrefix(text, MAX_RESULT_OUTPUT - 1000);
+  let out = wrap(head);
+  while (out.length > MAX_RESULT_OUTPUT && head.length > 0) {
+    head = safePrefix(head, Math.max(1, head.length - (out.length - MAX_RESULT_OUTPUT) - 16));
+    out = wrap(head);
+  }
+  return out;
+}
+
 function redact(value: unknown, depth = 0): unknown {
   if (depth > 32) return REDACTED;
   if (typeof value === 'string') return scrubText(value);
@@ -107,5 +132,5 @@ export function verbResult(output: string, ok: boolean): { exit_code: number; re
     const m = /^[^\n]*: exit (-?\d{1,5})\b/.exec(output);
     if (m?.[1]) code = Number(m[1]);
   }
-  return { exit_code: code ?? (ok ? 0 : 1), result_output: text.length > MAX_RESULT_OUTPUT ? text.slice(0, MAX_RESULT_OUTPUT) : text };
+  return { exit_code: code ?? (ok ? 0 : 1), result_output: capOutput(text, parsed !== undefined) };
 }

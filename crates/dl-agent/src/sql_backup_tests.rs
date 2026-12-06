@@ -31,6 +31,7 @@ struct Db {
     free_mb: Option<u64>,
     fail_backup: bool,
     fail_verify: bool,
+    size_error: bool,
 }
 
 impl Db {
@@ -41,6 +42,7 @@ impl Db {
             size: 2_000_000_000,
             default_dir: Some("D:\\SQL\\Backup"),
             free_mb: Some(50_000),
+            size_error: false,
             fail_backup: false,
             fail_verify: false,
         }
@@ -50,6 +52,9 @@ impl Db {
 impl SqlRun for Db {
     fn query(&mut self, q: &str, p: &[(&str, &str)]) -> Result<Vec<Value>, String> {
         self.log.push(format!("{q} {p:?}"));
+        if q == sql::SIZE && self.size_error {
+            return Err("permission denied on sys.master_files".into());
+        }
         Ok(match q {
             sql::DATABASE => self
                 .state
@@ -229,6 +234,22 @@ fn not_enough_free_space_refuses_before_any_backup() {
     assert_eq!(v["code"].as_str(), Some("NO_SPACE"));
     assert!(v["free_bytes"].as_u64().unwrap() < v["needed_bytes"].as_u64().unwrap());
     assert!(!db.log.iter().any(|l| l.starts_with(sql::BACKUP)));
+}
+
+#[test]
+fn a_size_that_cannot_be_read_refuses_instead_of_counting_zero() {
+    let mut db = Db::new();
+    db.size_error = true;
+    let (ok, v) = call(&mut db, json!({"database": "SMILE_POS"}));
+    assert!(!ok);
+    assert_eq!(v["code"].as_str(), Some("SPACE_UNKNOWN"));
+    assert!(!db.log.iter().any(|l| l.starts_with(sql::BACKUP)));
+    let mut db = Db::new();
+    db.size = 0;
+    assert_eq!(
+        call(&mut db, json!({"database": "SMILE_POS"})).1["code"].as_str(),
+        Some("SPACE_UNKNOWN")
+    );
 }
 
 #[test]

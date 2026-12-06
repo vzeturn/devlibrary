@@ -209,4 +209,19 @@ describe('verbResult', () => {
     expect(verbResult(JSON.stringify({ token: 'abc', n: 1 }), true).result_output).toBe('{"token":"[redacted]","n":1}');
     expect(verbResult('x'.repeat(70000), true).result_output.length).toBe(60000);
   });
+  it('cuts a long text on a character boundary and a long JSON answer into valid JSON', () => {
+    const emoji = '\u{1F600}'; // two UTF-16 units
+    const cut = verbResult('a' + emoji.repeat(40000), true).result_output;
+    expect(cut.length).toBeLessThanOrEqual(60000);
+    expect(cut.charCodeAt(cut.length - 1) >= 0xd800 && cut.charCodeAt(cut.length - 1) <= 0xdbff).toBe(false);
+    const big = JSON.stringify({ lines: Array.from({ length: 5000 }, (_, i) => `line ${i} ${emoji}`.repeat(2)) });
+    const out = verbResult(big, true).result_output;
+    expect(out.length).toBeLessThanOrEqual(60000);
+    const parsed = JSON.parse(out) as { truncated: boolean; original_length: number; head: string };
+    expect(parsed.truncated).toBe(true);
+    expect(parsed.original_length).toBe(big.length);
+    expect(parsed.head.length).toBeGreaterThan(50000);
+    const last = parsed.head.charCodeAt(parsed.head.length - 1);
+    expect(last >= 0xd800 && last <= 0xdbff).toBe(false);
+  });
 });

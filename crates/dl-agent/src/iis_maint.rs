@@ -36,6 +36,8 @@ pub struct SiteRef {
     pub physical_path: String,
     /// Its application pool.
     pub app_pool: String,
+    /// Whether another site (or an application of another site) runs in the same pool.
+    pub pool_shared: bool,
 }
 
 /// What the verb needs from the machine; tests fake it.
@@ -197,6 +199,9 @@ fn run(req: &Request, ctl: &dyn IisControl, guard: &dyn Guard) -> (bool, Value) 
     if site.physical_path.is_empty() || site.app_pool.is_empty() {
         return refused(req, "SITE_NOT_FOUND", Value::Null);
     }
+    if req.on && site.pool_shared {
+        return refused(req, "POOL_SHARED", Value::Null);
+    }
     let file = offline_path(&site);
     let existing = ctl.read_file(&file);
     let ours = existing.as_deref().is_some_and(|t| t.contains(MARKER));
@@ -224,10 +229,12 @@ fn run(req: &Request, ctl: &dyn IisControl, guard: &dyn Guard) -> (bool, Value) 
         }
         return (true, answer(req, "on", true, None, seen));
     }
-    if !ours && !pool_stopped {
+    // Only our own marked page shows that we stopped the pool: without it a stopped pool is someone else's
+    // doing and stays as it is.
+    if !ours {
         return (true, answer(req, "off", false, None, Value::Null));
     }
-    if ours && let Err(e) = ctl.remove_file(&file) {
+    if let Err(e) = ctl.remove_file(&file) {
         dl_log::warn!("iis.maintenance: cannot remove app_offline.htm"; error = e.as_str());
         return refused(req, "REMOVE_FAILED", Value::Null);
     }
@@ -267,13 +274,20 @@ fn appcmd(args: &[&str]) -> Result<String, String> {
 
 impl IisControl for SystemIisControl {
     fn site(&self, name: &str) -> Option<SiteRef> {
-        crate::iis_survey::survey(&crate::iis_survey::SystemIis)
-            .into_iter()
-            .find(|s| s.name.eq_ignore_ascii_case(name))
-            .map(|s| SiteRef {
-                physical_path: s.physical_path,
-                app_pool: s.app_pool,
-            })
+        let sites = crate::iis_survey::survey(&crate::iis_survey::SystemIis);
+        let s = sites.iter().find(|s| s.name.eq_ignore_ascii_case(name))?;
+        let pool_shared = sites.iter().any(|o| {
+            !o.name.eq_ignore_ascii_case(&s.name)
+                && (o.app_pool.eq_ignore_ascii_case(&s.app_pool)
+                    || o.apps
+                        .iter()
+                        .any(|a| a.app_pool.eq_ignore_ascii_case(&s.app_pool)))
+        });
+        Some(SiteRef {
+            physical_path: s.physical_path.clone(),
+            app_pool: s.app_pool.clone(),
+            pool_shared,
+        })
     }
     fn read_file(&self, path: &Path) -> Option<String> {
         std::fs::read_to_string(path).ok()

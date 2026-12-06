@@ -34,6 +34,7 @@ struct Iis {
     pool: RefCell<String>,
     log: RefCell<Vec<String>>,
     fail_stop: bool,
+    shared: bool,
 }
 
 impl Iis {
@@ -56,6 +57,7 @@ impl IisControl for Iis {
         name.eq_ignore_ascii_case(SITE).then(|| SiteRef {
             physical_path: DIR.into(),
             app_pool: "PdaPool".into(),
+            pool_shared: self.shared,
         })
     }
     fn read_file(&self, path: &Path) -> Option<String> {
@@ -244,11 +246,41 @@ fn a_page_someone_else_put_there_is_never_overwritten_or_removed() {
 }
 
 #[test]
-fn off_after_a_half_done_on_starts_the_pool_even_without_the_page() {
+fn off_never_starts_a_pool_it_did_not_stop() {
+    // Stopped by someone else: no marked page, so we leave it alone.
     let iis = Iis::new("Stopped");
     let (ok, v, _) = call("off", &iis, &Counts::new(0, 0));
     assert!(ok, "{v}");
-    assert_eq!(*iis.log.borrow(), ["start"]);
+    assert_eq!(v["changed"].as_bool(), Some(false));
+    assert!(iis.log.borrow().is_empty());
+}
+
+#[test]
+fn off_after_a_half_done_on_removes_our_page_and_starts_the_pool_it_stopped() {
+    let iis = Iis::new("Stopped");
+    iis.files.borrow_mut().insert(iis.file(), PAGE.into());
+    let (ok, v, _) = call("off", &iis, &Counts::new(0, 0));
+    assert!(ok, "{v}");
+    assert_eq!(*iis.log.borrow(), ["remove", "start"]);
+    // Our page but the pool is still running (the stop never happened): only the page goes.
+    let iis = Iis::new("Started");
+    iis.files.borrow_mut().insert(iis.file(), PAGE.into());
+    assert!(call("off", &iis, &Counts::new(0, 0)).0);
+    assert_eq!(*iis.log.borrow(), ["remove"]);
+}
+
+#[test]
+fn on_is_refused_when_another_site_shares_the_pool() {
+    let mut iis = Iis::new("Started");
+    iis.shared = true;
+    let g = Counts::new(0, 0);
+    let (ok, v, _) = call("on", &iis, &g);
+    assert!(!ok);
+    assert_eq!(v["code"].as_str(), Some("POOL_SHARED"));
+    assert!(iis.log.borrow().is_empty());
+    assert_eq!(*g.asked.borrow(), 0);
+    // Taking a shared pool's site out of maintenance is never blocked.
+    assert!(call("off", &iis, &g).0);
 }
 
 #[test]
