@@ -473,6 +473,7 @@ impl SiteCommandExecutor {
             money_command_types::CHECK_CLOSE => self.check_close(c, ctx),
             money_command_types::CHECK_REOPEN => self.check_reopen(c, ctx),
             money_command_types::FOC_SETTLE => self.foc_settle(c, ctx),
+            money_command_types::CHECK_VOID_CLOSED => self.check_void_closed(c, ctx),
             money_command_types::DISCOUNT_APPLY => self.discount_apply(c, ctx),
             money_command_types::DISCOUNT_REMOVE => self.discount_remove(c, ctx),
             money_command_types::TIP_ADD => self.tip_add(c, ctx),

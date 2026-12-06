@@ -28,6 +28,7 @@ pub mod batches_foc;
 pub mod batches_folio;
 pub mod batches_money;
 pub mod batches_other_pay;
+pub mod batches_void_closed;
 mod cashier;
 pub mod change_tracking;
 #[cfg(test)]
@@ -167,9 +168,9 @@ pub use txn_value::{
 };
 pub use units::{
     CashierApply, CashierCommandUnit, CheckLockOutcome, CheckMoneyFacts, CheckOwnerOutcome,
-    CommandWork, EmptyBillFacts, FolioReversal, LineEditFacts, OrderCloseOutcome, OrderCommandUnit,
-    OrderLineFacts, OrderPostOutcome, OrderReopenOutcome, SiteCommandStore, SiteCommandUnit,
-    StoreColumn, TableCommandUnit,
+    CommandWork, EmptyBillFacts, FolioReversal, LineEditFacts, OrderCloseOutcome,
+    OrderCommandUnit, OrderLineFacts, OrderPostOutcome, OrderReopenOutcome,
+    OrderVoidClosedOutcome, SiteCommandStore, SiteCommandUnit, StoreColumn, TableCommandUnit,
 };
 pub use verify::{VerifyCommandHandler, VerifyParts};
 pub use verify_manifest::{
@@ -215,8 +216,9 @@ pub mod params {
         set_note_parameters,
     };
     pub use super::sql_money::{
-        check_close_parameters, check_reopen_parameters, foc_settle_parameters,
-        room_charge_parameters, tender_add_parameters, tender_remove_parameters,
+        check_close_parameters, check_reopen_parameters, check_void_closed_parameters,
+        foc_settle_parameters, room_charge_parameters, tender_add_parameters,
+        tender_remove_parameters,
     };
     pub use super::sql_money_card::{
         BALANCE_SQL as MONEY_CARD_BALANCE_SQL, GATES_SQL as MONEY_CARD_GATES_SQL,

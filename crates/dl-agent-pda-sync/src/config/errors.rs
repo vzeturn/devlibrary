@@ -139,6 +139,11 @@ pub mod codes {
     /// A closed bill was reopened by `order.check_reopen` and its SMILE_FO posting was
     /// reversed (negated) in the same transaction (RT-1766 S085).
     pub const CHECK_REOPEN_FO_REVERSE: &str = "CHECK_REOPEN_FO_REVERSE";
+    /// A closed bill was voided by `order.check_void_closed` (RT-2107): re-opened, every line voided, the header archived to
+    /// `InvoiceCxl` as `Z_CANCEL`, with no folio posting to reverse.
+    pub const CHECK_VOID_CLOSED: &str = "CHECK_VOID_CLOSED";
+    /// A closed bill was voided by `order.check_void_closed` and its SMILE_FO posting reversed in the same transaction.
+    pub const CHECK_VOID_CLOSED_FO_REVERSE: &str = "CHECK_VOID_CLOSED_FO_REVERSE";
     /// A targeted resnapshot was scheduled (ADR 0102).
     pub const SYNC_STREAM_RESNAPSHOT: &str = "SYNC_STREAM_RESNAPSHOT";
     /// One capture table fails with a schema error and is skipped (AD1).

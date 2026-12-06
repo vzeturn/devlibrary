@@ -164,17 +164,42 @@ fn the_reopen_reverses_only_the_close_post_the_folio_holds_with_its_meal_period(
 }
 
 #[test]
-fn the_reopen_takes_back_the_close_member_award_under_the_close_gate() {
-    let gate =
-        "ISNULL((SELECT ParaStr FROM dbo.GlobPara WHERE ParaName = 'MemberControl'), '0') = '1'";
-    assert!(b::CHECK_CLOSE.contains(gate));
-    assert!(CHECK_REOPEN.contains(gate));
-    assert!(CHECK_REOPEN.contains("-m.Amount, -m.Point, @ReopenBy"));
-    assert!(CHECK_REOPEN.contains("WHERE m.Amount <> 0 OR m.Point <> 0;"));
-    // Only once the folio reversal stood: a refused reopen takes nothing back.
-    let award = CHECK_REOPEN.find("INSERT INTO dbo.MemberPoint").unwrap();
+fn the_reopen_deletes_the_member_award_rows_as_pos_win_under_both_gates() {
+    // POS WIN (mdlMain.cs:2148) deletes the award rows of the bill in gMemberData under CardMember; the PDA close's own
+    // award (MemberControl) goes from this database. No negating rows are written any more (spec Risk 2).
+    let pda_gate = "ParaName = 'MemberControl'), '0') = '1'";
+    assert!(CHECK_REOPEN.contains(pda_gate));
+    assert!(CHECK_REOPEN.contains("WHERE ParaName = 'CardMember'"));
+    assert!(CHECK_REOPEN.contains("WHERE ParaName = 'MBRDatabase'"));
+    assert!(CHECK_REOPEN.contains("'member_db_unreachable'"));
+    assert!(CHECK_REOPEN.contains("PApp = ''POS'' AND PType = 0 AND RefNo = @MP_Ref"));
+    assert!(CHECK_REOPEN.contains(
+        "DELETE FROM dbo.MemberPoint WHERE PApp = 'POS' AND PType = 0 AND RefNo = @MP_Ref;"
+    ));
+    assert!(!CHECK_REOPEN.contains("-m.Amount, -m.Point"));
+    assert!(!CHECK_REOPEN.contains("INSERT INTO dbo.MemberPoint"));
+    // The member database is resolved before the savepoint (a refusal writes nothing) and the rows go only once the
+    // folio reversal stood.
+    let gate = CHECK_REOPEN.find("'member_db_unreachable'").unwrap();
+    let save = CHECK_REOPEN.find("SAVE TRANSACTION RO_Reopen;").unwrap();
+    assert!(gate < save);
+    let delete = CHECK_REOPEN.find("DELETE FROM dbo.MemberPoint").unwrap();
     let rollback = CHECK_REOPEN
         .find("ROLLBACK TRANSACTION RO_Reopen;")
         .unwrap();
-    assert!(rollback < award);
+    assert!(rollback < delete);
+}
+
+#[test]
+fn the_reopen_writes_the_reopen_log_and_reverses_with_the_pos_win_fo_switch() {
+    // ReOpenCheck R3: one ReOpenLog row of the closed header, written after the savepoint.
+    let log = CHECK_REOPEN.find("INSERT INTO dbo.ReOpenLog (").unwrap();
+    let save = CHECK_REOPEN.find("SAVE TRANSACTION RO_Reopen;").unwrap();
+    assert!(save < log);
+    assert!(CHECK_REOPEN.contains("ReOpenBy"));
+    // The reversal follows RVC Para InterfaceDB (default SMILE_FO), not InterfaceType, and the guest count alternates
+    // per revenue row as POS WIN's ChkVoid post does.
+    assert!(CHECK_REOPEN.contains("SET @PS_FODB = 'SMILE_FO';"));
+    assert!(CHECK_REOPEN.contains("(ISNULL(@PS_IfType, 0) = 1 OR @PS_Sign = -1)"));
+    assert!(CHECK_REOPEN.contains("SET @PS_CntSign = -@PS_CntSign;"));
 }

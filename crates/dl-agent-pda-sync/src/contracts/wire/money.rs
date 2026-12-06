@@ -35,6 +35,8 @@ pub mod money_command_types {
     pub const ROUNDING_SET: &str = "order.rounding_set";
     /// Settle part or all of an open check as a FOC (complimentary) tender (RT-2107 S6, POS WIN FOC payment).
     pub const FOC_SETTLE: &str = "order.foc_settle";
+    /// Void a closed check as POS WIN does (RT-2107): re-open, void every line, archive the header to `InvoiceCxl` as `Z_CANCEL`.
+    pub const CHECK_VOID_CLOSED: &str = "order.check_void_closed";
     /// All money verbs.
     pub const ALL: &[&str] = &[
         TENDER_ADD,
@@ -47,6 +49,7 @@ pub mod money_command_types {
         TIP_ADD,
         ROUNDING_SET,
         FOC_SETTLE,
+        CHECK_VOID_CLOSED,
     ];
 }
 

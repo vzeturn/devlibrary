@@ -24,13 +24,15 @@ use crate::contracts::mapping::VendorRow;
 use crate::contracts::wire::StaffClerk;
 use crate::contracts::wire::{
     OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckCloseResult, OrderCheckLine,
-    OrderCheckLockPayload, OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckOwnerPayload,
-    OrderCheckReopenPayload, OrderCheckResult, OrderComboPostPayload, OrderCoversPayload,
-    OrderDiscountApplyPayload, OrderDiscountApplyResult, OrderDiscountRemovePayload,
-    OrderDiscountRemoveResult, OrderFocSettlePayload, OrderItemPostPayload, OrderItemVoidPayload,
-    OrderItemsMovePayload, OrderPoNumberPayload, OrderRoomChargePayload, OrderRoundingSetPayload,
-    OrderSendPayload, OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload,
-    OrderTenderRemovePayload, OrderTipAddPayload, ReservationSavePayload, SyncCommandResult,
+    OrderCheckLockPayload, OrderCheckMergePayload, OrderCheckOpenPayload,
+    OrderCheckOwnerPayload, OrderCheckReopenPayload, OrderCheckResult,
+    OrderCheckVoidClosedPayload, OrderCheckVoidClosedResult, OrderComboPostPayload,
+    OrderCoversPayload, OrderDiscountApplyPayload, OrderDiscountApplyResult,
+    OrderDiscountRemovePayload, OrderDiscountRemoveResult, OrderFocSettlePayload,
+    OrderItemPostPayload, OrderItemsMovePayload, OrderItemVoidPayload, OrderPoNumberPayload,
+    OrderRoomChargePayload, OrderRoundingSetPayload, OrderSendPayload, OrderTableChangePayload,
+    OrderTableTransferPayload, OrderTenderAddPayload, OrderTenderRemovePayload,
+    OrderTipAddPayload, ReservationSavePayload, SyncCommandResult,
 };
 use crate::util::ctx::Ctx;
 
@@ -360,6 +362,20 @@ pub trait OrderCommandUnit {
         ctx: &Ctx,
     ) -> Result<OrderReopenOutcome>;
 
+    /// `order.check_void_closed` (RT-2107): POS WIN's void of a closed check (re-open, every line voided, the header archived
+    /// to `InvoiceCxl` as `Z_CANCEL`) in the command's transaction, or the refusal (which wrote nothing). A unit without SQL
+    /// Server refuses to run it.
+    fn void_closed_check(
+        &mut self,
+        payload: &OrderCheckVoidClosedPayload,
+        ctx: &Ctx,
+    ) -> Result<OrderVoidClosedOutcome> {
+        let _ = (payload, ctx);
+        Err(CommandError::invalid(
+            "This order unit does not run order.check_void_closed.",
+        ))
+    }
+
     /// `order.tip_add` (RT-2107 S5): the tip line, or the refusal. A unit without SQL Server refuses to run it.
     fn add_tip(&mut self, payload: &OrderTipAddPayload, ctx: &Ctx) -> Result<OrderPostOutcome> {
         let _ = (payload, ctx);
@@ -583,6 +599,33 @@ impl OrderPostOutcome {
     pub fn refused(reason: &str) -> OrderPostOutcome {
         OrderPostOutcome {
             trn_seq: 0,
+            reason: Some(reason.to_owned()),
+        }
+    }
+}
+
+/// What a closed-bill void wrote (`order.check_void_closed`), or the reason the batch refused it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OrderVoidClosedOutcome {
+    /// The applied void.
+    pub result: Option<OrderCheckVoidClosedResult>,
+    /// The refusal.
+    pub reason: Option<String>,
+}
+
+impl OrderVoidClosedOutcome {
+    /// A voided bill.
+    pub fn done(result: OrderCheckVoidClosedResult) -> OrderVoidClosedOutcome {
+        OrderVoidClosedOutcome {
+            result: Some(result),
+            reason: None,
+        }
+    }
+
+    /// A refusal.
+    pub fn refused(reason: &str) -> OrderVoidClosedOutcome {
+        OrderVoidClosedOutcome {
+            result: None,
             reason: Some(reason.to_owned()),
         }
     }

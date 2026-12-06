@@ -14,12 +14,14 @@ use super::sql_text as q;
 use super::units::{
     CheckLockOutcome, CheckOwnerOutcome, DiscountOutcome, LineEditFacts, OrderCloseOutcome,
     OrderCommandUnit, OrderLineFacts, OrderPostOutcome, OrderReopenOutcome,
+    OrderVoidClosedOutcome,
 };
 use crate::contracts::mapping::tcvn3;
 use crate::contracts::wire::{
     CheckStateHeader, OrderCheckClosePayload, OrderCheckLine, OrderCheckLockPayload,
     OrderCheckOpenPayload, OrderCheckOwnerPayload, OrderCheckReopenPayload, OrderCheckResult,
-    OrderComboPostPayload, OrderCoversPayload, OrderDiscountApplyPayload, OrderDiscountApplyResult,
+    OrderCheckVoidClosedPayload, OrderComboPostPayload, OrderCoversPayload,
+    OrderDiscountApplyPayload, OrderDiscountApplyResult,
     OrderDiscountRemovePayload, OrderDiscountRemoveResult, OrderFocSettlePayload,
     OrderItemPostPayload, OrderItemVoidPayload, OrderRoomChargePayload, OrderRoundingSetPayload,
     OrderSendPayload, OrderTenderAddPayload, OrderTenderRemovePayload, OrderTipAddPayload,
@@ -474,6 +476,14 @@ impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
 
     fn add_foc(&mut self, payload: &OrderFocSettlePayload, ctx: &Ctx) -> Result<OrderPostOutcome> {
         sql_money::add_foc(self, payload, ctx)
+    }
+
+    fn void_closed_check(
+        &mut self,
+        payload: &OrderCheckVoidClosedPayload,
+        ctx: &Ctx,
+    ) -> Result<OrderVoidClosedOutcome> {
+        sql_money::void_closed_check(self, payload, ctx)
     }
 
     fn add_room_charge(

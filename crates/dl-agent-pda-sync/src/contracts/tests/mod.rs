@@ -34,6 +34,7 @@ mod wire_txn_room_charge;
 mod wire_txn_shift;
 mod wire_txn_stock;
 mod wire_txn_stock_issue;
+mod wire_void_closed;
 
 use super::catalog::SyncCatalog;
 use super::map::{OrderedMap, StrMap};

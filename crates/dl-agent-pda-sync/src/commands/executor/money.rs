@@ -12,8 +12,9 @@ use crate::config::codes;
 use crate::contracts::WireJson;
 use crate::contracts::wire::{
     CommandStatus, OrderCheckClosePayload, OrderCheckReopenPayload, OrderCheckReopenResult,
-    OrderFocSettlePayload, OrderRoomChargePayload, OrderTenderAddPayload, OrderTenderRemovePayload,
-    SyncCommand, SyncCommandResult, site_event_levels,
+    OrderCheckVoidClosedPayload, OrderCheckVoidClosedResult, OrderFocSettlePayload,
+    OrderRoomChargePayload, OrderTenderAddPayload, OrderTenderRemovePayload, SyncCommand,
+    SyncCommandResult, site_event_levels,
 };
 use crate::util::ctx::Ctx;
 
@@ -162,6 +163,77 @@ impl SiteCommandExecutor {
             self.report_reopen(c, &p, &r);
         }
         Ok(result)
+    }
+
+    /// `order.check_void_closed` (RT-2107): POS WIN's void of a closed check in one store transaction. No fingerprint guard
+    /// applies (the check is closed); the batch refuses an open or unknown bill, a cashier without `PT_ReOpen`/`PT_CanVoid`,
+    /// a side effect it cannot replay and a folio it cannot reverse, with nothing written. The site event is reported once,
+    /// by the run that applied it (a replay answers from the log).
+    pub(super) fn check_void_closed(
+        &self,
+        c: &SyncCommand,
+        ctx: &Ctx,
+    ) -> Result<SyncCommandResult> {
+        let p = match self.payload(
+            c,
+            "an order.check_void_closed",
+            OrderCheckVoidClosedPayload::problem,
+        ) {
+            Ok(p) => p,
+            Err(r) => return Ok(*r),
+        };
+        let mut done: Option<OrderCheckVoidClosedResult> = None;
+        let result = self.run_guarded(
+            c,
+            &mut |unit, t| {
+                let outcome = unit.orders().void_closed_check(&p, t)?;
+                if let Some(reason) = &outcome.reason {
+                    return Ok(self.reject(c, reason));
+                }
+                let Some(answer) = outcome.result else {
+                    return Err(CommandError::invalid(
+                        "The closed-bill void outcome has neither a result nor a reason.",
+                    ));
+                };
+                let applied = self.applied(c, Some(answer.to_element()));
+                done = Some(answer);
+                Ok(applied)
+            },
+            ctx,
+        )?;
+        if let Some(r) = done.filter(|_| result.status == CommandStatus::Applied) {
+            self.report_void_closed(c, &r);
+        }
+        Ok(result)
+    }
+
+    /// One site event per applied closed-bill void: ids and counts only (the amounts stay in the cloud audit row).
+    fn report_void_closed(&self, c: &SyncCommand, r: &OrderCheckVoidClosedResult) {
+        let mut detail = Map::new();
+        detail.insert(
+            "command_id".to_owned(),
+            Json::from(c.command_id.to_string()),
+        );
+        detail.insert("rvc_no".to_owned(), Json::from(i64::from(r.rvc_no)));
+        detail.insert("check_no".to_owned(), Json::from(r.check_no));
+        detail.insert(
+            "voided_lines".to_owned(),
+            Json::from(i64::from(r.voided_lines)),
+        );
+        detail.insert("folio_reversed".to_owned(), Json::from(r.folio_reversed));
+        let (code, message) = if r.folio_reversed {
+            (
+                codes::CHECK_VOID_CLOSED_FO_REVERSE,
+                "A closed bill was voided and its front-office posting reversed",
+            )
+        } else {
+            (
+                codes::CHECK_VOID_CLOSED,
+                "A closed bill was voided (no front-office posting)",
+            )
+        };
+        self.events
+            .report(site_event_levels::INFO, code, message, Some(detail));
     }
 
     /// One site event per applied reopen: ids and counts only, never an amount, a room or

@@ -45,6 +45,7 @@ mod txn_stock;
 mod txn_stock_count;
 mod txn_stock_issue;
 mod txn_stock_receipt;
+mod void_closed;
 
 pub use blobs::{SyncBlobRef, SyncBlobRefBatch, SyncBlobRefsAck, blob_contract};
 pub use check_admin::{OrderCheckLockPayload, OrderCheckOwnerPayload, check_lock_modes};
@@ -177,4 +178,7 @@ pub use txn_stock_issue::{
 pub use txn_stock_receipt::{
     TxnStockReceiptLine, TxnStockReceiptPayload, TxnStockReceiptResult, stock_receipt_hash_line,
     txn_stock_receipt_scope, txn_stock_receipt_types,
+};
+pub use void_closed::{
+    OrderCheckVoidClosedPayload, OrderCheckVoidClosedResult, void_closed_command_reasons,
 };
