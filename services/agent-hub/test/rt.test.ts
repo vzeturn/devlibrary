@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../src/index';
 import { DEMO_MODULES } from '../src/domain/demo';
 import { clearAccessKeyCache } from '../src/lib/accessJwt';
-import { sanitizeSurvey } from '../src/routes/rt';
+import { RT_SECRET_COMMANDS, sanitizeDiagnosticsResult, sanitizeSurvey } from '../src/routes/rt';
 import { REDACTED } from '../src/middleware/adminAudit';
 import { rtAuditBody } from '../src/middleware/rtAuth';
 import { accessSigner, type Signer } from './accessSigner';
@@ -292,17 +292,20 @@ describe('GET /rt/v1/bundles/:id', () => {
 describe('/rt/v1/agents/:id', () => {
   it('queues only the allow-listed commands; anything else is 400 command_not_allowed', async () => {
     const { agent } = await bundleAgent();
-    for (const kind of ['iis.survey', 'migrate.run', 'migrate.status', 'update_now', 'collect_diagnostics']) {
+    for (const kind of ['iis.survey', 'migrate.run', 'migrate.status', 'update_now', 'collect_diagnostics', 'selftest']) {
       const res = await rt('POST', `/agents/${agent.id}/commands`, { kind, args: {} });
       expect(res.status).toBe(201);
     }
+    // restart_module needs the module (RT-2191).
+    expect((await rt('POST', `/agents/${agent.id}/commands`, { kind: 'restart_module', args: {} })).status).toBe(400);
+    expect((await rt('POST', `/agents/${agent.id}/commands`, { kind: 'restart_module', module: 'arrival', args: {} })).status).toBe(201);
     for (const kind of ['attach', 'sys.ping', 'IIS.SURVEY', '']) {
       const res = await rt('POST', `/agents/${agent.id}/commands`, { kind, args: {} });
       expect(res.status).toBe(400);
       expect(await res.json()).toMatchObject({ error: 'command_not_allowed' });
     }
     const queued = (await (await admin(env, 'GET', `/admin/commands?agent_id=${agent.id}`)).json()) as { commands: { kind: string }[] };
-    expect(queued.commands.map((c) => c.kind).sort()).toEqual(['collect_diagnostics', 'iis.survey', 'migrate.run', 'migrate.status', 'update_now']);
+    expect(queued.commands.map((c) => c.kind).sort()).toEqual(['collect_diagnostics', 'iis.survey', 'migrate.run', 'migrate.status', 'restart_module', 'selftest', 'update_now']);
   });
 
   it('RT-2172: an adopted non-rt agent is reachable; an unadopted or revoked one is not', async () => {
@@ -696,5 +699,15 @@ describe('/rt/v1 audit', () => {
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: 'audit_unavailable' });
     expect(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM enroll_codes').get()).toEqual({ n: 0 });
+  });
+});
+
+describe('RT-2191 diagnostics', () => {
+  it('collect_diagnostics shows the bundle id, size and sha256 only; secret commands are unchanged', () => {
+    const sha = 'a'.repeat(64);
+    const out = JSON.stringify({ uploaded: { id: 'b1', r2_key: 'diag/secret/path', size: 1234, sha256: sha }, diagnostics: { token: 'x' } });
+    expect(sanitizeDiagnosticsResult(out, true)).toEqual({ status: 'uploaded', bundle: { id: 'b1', size: 1234, sha256: sha } });
+    expect(sanitizeDiagnosticsResult(JSON.stringify({ upload_error: 'boom', diagnostics: {} }), false)).toEqual({ status: 'upload_failed' });
+    expect([...RT_SECRET_COMMANDS]).toEqual(['migrate.run', 'pda.enroll']);
   });
 });
