@@ -8,7 +8,7 @@ import { deployUrl } from '../install/deployPage';
 import { auditRt, CONNECTION_STRING_NAME, requireRtAccess, requireRtToken, rtActor } from '../middleware/rtAuth';
 import { isSecretName, REDACTED, scrubText } from '../middleware/adminAudit';
 import { getAgent } from '../repo/agents';
-import { listCommands } from '../repo/commands';
+import { getCommand, listCommands } from '../repo/commands';
 import { findCodeById, listCodes, revokeCode } from '../repo/enrollCodes';
 import { getTenant, upsertTenant } from '../repo/tenants';
 import { agentsView, agentView, createEnrollCode, enqueueCommand } from '../services/admin';
@@ -265,6 +265,82 @@ rtRoutes.get('/agents', async (c) => {
       products: a.products.map((p) => ({ product: p.product, external_id: p.external_id })),
       heartbeat: { modules: rtModules(a.heartbeat) },
     })),
+  });
+});
+
+const MIGRATE_STATES = ['dry_run_ok', 'running', 'done', 'failed', 'partial'];
+const COUNT_NAME = /^[A-Za-z0-9_]{1,64}$/;
+
+/** One module's outcome reduced to a known state word and numeric counts; null when it carries neither. */
+function migrateOutcome(v: unknown): Record<string, unknown> | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as { state?: unknown; dry_run?: unknown; counts?: unknown; at?: unknown };
+  const out: Record<string, unknown> = {};
+  if (typeof o.state === 'string' && MIGRATE_STATES.includes(o.state)) out.state = o.state;
+  if (typeof o.dry_run === 'boolean') out.dry_run = o.dry_run;
+  if (typeof o.at === 'number' && Number.isFinite(o.at)) out.at = o.at;
+  const counts: Record<string, number> = {};
+  if (o.counts && typeof o.counts === 'object' && !Array.isArray(o.counts)) {
+    for (const [k, n] of Object.entries(o.counts as Record<string, unknown>).slice(0, 32)) {
+      if (COUNT_NAME.test(k) && typeof n === 'number' && Number.isFinite(n)) counts[k] = n;
+    }
+  }
+  out.counts = counts;
+  return out.state === undefined && Object.keys(counts).length === 0 ? null : out;
+}
+
+/**
+ * The answer of a migrate command as RT sees it (RT-2153): state words and numeric counts only (no message,
+ * env, tool output or any other text). `migrate.run` stores `{module, result}`, `migrate.status` `{modules}`.
+ */
+export function sanitizeMigrateResult(kind: string, output: string): Record<string, unknown> | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(output);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object') return null;
+  const p = parsed as { module?: unknown; result?: unknown; modules?: unknown };
+  if (kind === 'migrate.run') {
+    const o = migrateOutcome(p.result);
+    if (!o) return null;
+    return typeof p.module === 'string' && COUNT_NAME.test(p.module) ? { module: p.module, ...o } : o;
+  }
+  if (kind === 'migrate.status' && p.modules && typeof p.modules === 'object' && !Array.isArray(p.modules)) {
+    const modules: Record<string, unknown> = {};
+    for (const [name, v] of Object.entries(p.modules as Record<string, unknown>).slice(0, 16)) {
+      const o = COUNT_NAME.test(name) ? migrateOutcome(v) : null;
+      if (o) modules[name] = o;
+    }
+    return { modules };
+  }
+  return null;
+}
+
+export type RtCommandStatus = 'queued' | 'leased' | 'running' | 'succeeded' | 'failed' | 'expired';
+
+/** `GET /commands/:id`: queued (not yet taken), leased (handed to the agent, no answer yet), succeeded/failed (answered), expired (never taken in time). */
+rtRoutes.get('/commands/:id', async (c) => {
+  const id = c.req.param('id');
+  const cmd = ID.test(id) ? await getCommand(c.env.DB, id) : null;
+  const agent = cmd ? await getAgent(c.env.DB, cmd.agent_id) : null;
+  if (!cmd || !agent || !agent.tenant_id.startsWith(RT_TENANT_PREFIX)) throw new HttpError(404, 'command_not_found');
+  let status: RtCommandStatus;
+  if (cmd.result_at !== null) status = cmd.result_ok === 1 ? 'succeeded' : 'failed';
+  else if (cmd.delivered_at !== null) status = 'leased';
+  else status = cmd.expires_at <= nowSeconds() ? 'expired' : 'queued';
+  const result = cmd.result_at !== null && cmd.result_output !== null ? sanitizeMigrateResult(cmd.kind, cmd.result_output) : null;
+  return c.json({
+    id: cmd.id,
+    agent_id: cmd.agent_id,
+    kind: cmd.kind,
+    status,
+    created_at: cmd.created_at,
+    expires_at: cmd.expires_at,
+    delivered_at: cmd.delivered_at,
+    finished_at: cmd.result_at,
+    ...(result ? { result } : {}),
   });
 });
 

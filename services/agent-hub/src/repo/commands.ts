@@ -74,6 +74,11 @@ export async function agentCommand(db: D1Database, agentId: string, id: string):
   return db.prepare('SELECT * FROM commands WHERE id = ?1 AND agent_id = ?2').bind(id, agentId).first<CommandRow>();
 }
 
+/** One command by id (RT status read), or null. */
+export async function getCommand(db: D1Database, id: string): Promise<CommandRow | null> {
+  return db.prepare('SELECT * FROM commands WHERE id = ?1').bind(id).first<CommandRow>();
+}
+
 /** Clears the secret of every expired command (a command never delivered keeps none past its life). */
 export async function clearExpiredSecrets(db: D1Database, now: number): Promise<void> {
   await db.prepare('UPDATE commands SET secret = NULL WHERE secret IS NOT NULL AND expires_at <= ?1').bind(now).run();

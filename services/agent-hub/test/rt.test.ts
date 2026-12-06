@@ -409,6 +409,63 @@ describe('/rt/v1 migrate.run contract (ADR 0014)', () => {
   });
 });
 
+describe('GET /rt/v1/commands/:id (RT-2153)', () => {
+  it('follows a migrate.run from queued to leased to succeeded, with state and numeric counts only', async () => {
+    const { agent } = await bundleAgent();
+    const token = CONTRACT.rt_to_hub.body.secret.DL_AGENT_MIGRATION_TOKEN!;
+    const { id } = (await (await rt('POST', `/agents/${agent.id}/commands`, CONTRACT.rt_to_hub.body)).json()) as { id: string };
+    expect(await (await rt('GET', `/commands/${id}`)).json()).toMatchObject({ id, agent_id: agent.id, kind: 'migrate.run', status: 'queued' });
+    await signed(env, agent, 'POST', '/v1/heartbeat', heartbeatBody(agent, '1.4.0'));
+    expect(await (await rt('GET', `/commands/${id}`)).json()).toMatchObject({ status: 'leased' });
+    const output = JSON.stringify({
+      module: 'arrival',
+      result: { state: 'dry_run_ok', dry_run: true, counts: { settings: 8, email: 1, 'bad key': 3, note: 'Password=hunter2' }, message: 'Password=hunter2', at: T0 + 5, status_saved: true },
+      leak: token,
+    });
+    setNow(T0 + 5);
+    expect((await signed(env, agent, 'POST', `/v1/commands/${id}/result`, { ok: true, output, finished_at: T0 + 5 })).status).toBe(200);
+    const res = await rt('GET', `/commands/${id}`);
+    const text = await res.text();
+    expect(JSON.parse(text)).toMatchObject({ id, status: 'succeeded', finished_at: T0 + 5, result: { module: 'arrival', state: 'dry_run_ok', dry_run: true, counts: { settings: 8, email: 1 }, at: T0 + 5 } });
+    for (const needle of [token, 'hunter2', 'bad key', 'leak', 'message', 'env']) expect(text).not.toContain(needle);
+  });
+
+  it('a failed answer is failed with no result; a delivered command without an answer stays leased', async () => {
+    const { agent } = await bundleAgent();
+    const failed = (await (await rt('POST', `/agents/${agent.id}/commands`, { kind: 'migrate.run', args: {} })).json()) as { id: string };
+    const stale = (await (await rt('POST', `/agents/${agent.id}/commands`, { kind: 'update_now', args: {} })).json()) as { id: string };
+    await signed(env, agent, 'POST', '/v1/heartbeat', heartbeatBody(agent, '1.4.0'));
+    setNow(T0 + 5);
+    await signed(env, agent, 'POST', `/v1/commands/${failed.id}/result`, { ok: false, output: 'boom Password=hunter2', finished_at: T0 + 5 });
+    const res = await rt('GET', `/commands/${failed.id}`);
+    const text = await res.text();
+    expect(JSON.parse(text)).toMatchObject({ status: 'failed' });
+    expect(JSON.parse(text)).not.toHaveProperty('result');
+    expect(text).not.toContain('hunter2');
+    expect(await (await rt('GET', `/commands/${stale.id}`)).json()).toMatchObject({ status: 'leased' });
+  });
+
+  it('answers 404 for an unknown id and for a command of a tenant that is not rt-', async () => {
+    const other = await enrollAgent(env, 'acme');
+    const { id } = (await (await admin(env, 'POST', '/admin/commands', { agent_id: other.id, kind: 'update_now', args: {} })).json()) as { id: string };
+    const res = await rt('GET', `/commands/${id}`);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ error: 'command_not_found' });
+    expect((await rt('GET', '/commands/nope')).status).toBe(404);
+    expect((await rt('GET', `/commands/${id}`, undefined, { bearer: null })).status).toBe(401);
+  });
+
+  it('sanitizeMigrateResult keeps state words and numbers, drops everything else', async () => {
+    const { sanitizeMigrateResult } = await import('../src/routes/rt');
+    expect(sanitizeMigrateResult('migrate.run', 'not json')).toBeNull();
+    expect(sanitizeMigrateResult('migrate.run', JSON.stringify({ result: { state: 'hacked', counts: {} } }))).toBeNull();
+    expect(sanitizeMigrateResult('update_now', JSON.stringify({ result: { state: 'done' } }))).toBeNull();
+    expect(
+      sanitizeMigrateResult('migrate.status', JSON.stringify({ modules: { arrival: { state: 'never_run', counts: {} }, pda: { state: 'done', counts: { rows: 4, s: 'x' }, message: 'm' } } })),
+    ).toEqual({ modules: { pda: { state: 'done', counts: { rows: 4 } } } });
+  });
+});
+
 describe('/rt/v1 audit', () => {
   it('writes one row per authenticated call, successes and refusals, with actor rt:<user>', async () => {
     const bundle = await mint();
@@ -544,6 +601,8 @@ describe('/rt/v1 audit', () => {
       ['/rt/v1/*', 404],
       ['/rt/v1/*', 404],
     ]);
+    await rt('GET', '/commands/nope');
+    expect(rtAudit().slice(-1).map((r) => [r.path, r.status])).toEqual([['/rt/v1/commands/:id', 404]]);
     const text = JSON.stringify(rows);
     for (const needle of ['postgres', 'Server=db', 's3', agent.id]) expect(text).not.toContain(needle);
   });
