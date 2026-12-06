@@ -292,17 +292,17 @@ describe('GET /rt/v1/bundles/:id', () => {
 describe('/rt/v1/agents/:id', () => {
   it('queues only the allow-listed commands; anything else is 400 command_not_allowed', async () => {
     const { agent } = await bundleAgent();
-    for (const kind of ['iis.survey', 'migrate.run', 'migrate.status', 'update_now']) {
+    for (const kind of ['iis.survey', 'migrate.run', 'migrate.status', 'update_now', 'collect_diagnostics']) {
       const res = await rt('POST', `/agents/${agent.id}/commands`, { kind, args: {} });
       expect(res.status).toBe(201);
     }
-    for (const kind of ['attach', 'restart_module', 'sys.ping', 'collect_diagnostics', 'IIS.SURVEY', '']) {
+    for (const kind of ['attach', 'sys.ping', 'IIS.SURVEY', '']) {
       const res = await rt('POST', `/agents/${agent.id}/commands`, { kind, args: {} });
       expect(res.status).toBe(400);
       expect(await res.json()).toMatchObject({ error: 'command_not_allowed' });
     }
     const queued = (await (await admin(env, 'GET', `/admin/commands?agent_id=${agent.id}`)).json()) as { commands: { kind: string }[] };
-    expect(queued.commands.map((c) => c.kind).sort()).toEqual(['iis.survey', 'migrate.run', 'migrate.status', 'update_now']);
+    expect(queued.commands.map((c) => c.kind).sort()).toEqual(['collect_diagnostics', 'iis.survey', 'migrate.run', 'migrate.status', 'update_now']);
   });
 
   it('refuses agents outside rt- tenants (404) as if unknown', async () => {

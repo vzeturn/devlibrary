@@ -14,11 +14,12 @@ import { getTenant, upsertTenant } from '../repo/tenants';
 import { agentsView, agentView, createEnrollCode, enqueueCommand } from '../services/admin';
 import { remoteAttach, remoteAttachBody } from '../services/remoteAttach';
 import { PDA_ENROLL_KIND, pdaEnrollCommand, sanitizePdaEnrollResult } from '../services/pdaEnroll';
+import { RT_VERB_KINDS, rtVerbCommand, verbResult } from '../services/rtVerbs';
 
 /** Tenants the RT hub mints for: `rt-<customer>`. RT reads and drives only agents of these tenants. */
 export const RT_TENANT_PREFIX = 'rt-';
 /** The only command kinds RT may queue. */
-export const RT_COMMANDS = ['iis.survey', 'migrate.run', 'migrate.status', 'pda.enroll', 'update_now'] as const;
+export const RT_COMMANDS = ['iis.survey', 'migrate.run', 'migrate.status', 'pda.enroll', 'update_now', ...RT_VERB_KINDS] as const;
 export const IIS_SURVEY_KIND = 'iis.survey';
 
 const DAY = 86400;
@@ -40,7 +41,7 @@ const bundleBody = z
   })
   .strict();
 
-const attachBody = remoteAttachBody.pick({ module: true, external_id: true, secret: true, options: true, binding: true, ops: true, profile: true }).strict();
+const attachBody = remoteAttachBody.pick({ module: true, external_id: true, secret: true, options: true, flags: true, reenroll: true, binding: true, ops: true, profile: true }).strict();
 
 /** Kinds that may carry a secret (ADR 0014: the product's one-time migration token; RT-2172: the PDA enrol code). */
 export const RT_SECRET_COMMANDS = ['migrate.run', 'pda.enroll'] as const;
@@ -208,14 +209,18 @@ rtRoutes.post('/agents/:id/commands', async (c) => {
     throw new HttpError(400, 'secret_not_allowed', { allowed: [...RT_SECRET_COMMANDS] });
   }
   // pda.enroll (RT-2172): checked args; the code is kept only for a real run.
-  const { args, secret } = body.kind === PDA_ENROLL_KIND ? pdaEnrollCommand(body) : { args: body.args, secret: body.secret };
+  // The cutover verbs (RT-2172) have their own strict args and no secret.
+  const isVerb = (RT_VERB_KINDS as readonly string[]).includes(body.kind);
+  const verb = isVerb ? rtVerbCommand(body) : null;
+  const { args, secret } = verb ? { args: verb.args, secret: undefined } : body.kind === PDA_ENROLL_KIND ? pdaEnrollCommand(body) : { args: body.args, secret: body.secret };
+  const module = verb ? verb.module : body.module;
   // The secret rides only in commands.secret: delivered once as args.env, cleared on delivery or expiry, never shown.
   const queued = await enqueueCommand(
     c.env,
     {
       agent_id: agent.id,
       kind: body.kind,
-      ...(body.module ? { module: body.module } : {}),
+      ...(module ? { module } : {}),
       args,
       ...(secret ? { secret } : {}),
       ttl_seconds: 3600,
@@ -334,7 +339,8 @@ rtRoutes.get('/commands/:id', async (c) => {
   else if (cmd.delivered_at !== null) status = 'leased';
   else status = cmd.expires_at <= nowSeconds() ? 'expired' : 'queued';
   const output = cmd.result_at !== null ? cmd.result_output : null;
-  const result = output === null ? null : cmd.kind === PDA_ENROLL_KIND ? sanitizePdaEnrollResult(output) : sanitizeMigrateResult(cmd.kind, output);
+  const verb = output !== null && (RT_VERB_KINDS as readonly string[]).includes(cmd.kind) ? verbResult(output, cmd.result_ok === 1) : null;
+  const result = output === null || verb ? null : cmd.kind === PDA_ENROLL_KIND ? sanitizePdaEnrollResult(output) : sanitizeMigrateResult(cmd.kind, output);
   return c.json({
     id: cmd.id,
     agent_id: cmd.agent_id,
@@ -345,6 +351,7 @@ rtRoutes.get('/commands/:id', async (c) => {
     delivered_at: cmd.delivered_at,
     finished_at: cmd.result_at,
     ...(result ? { result } : {}),
+    ...(verb ?? {}),
   });
 });
 
