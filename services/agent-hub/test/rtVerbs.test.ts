@@ -151,6 +151,34 @@ describe('cutover verbs refusals (RT-2172)', () => {
     expect(stored).toEqual([{ args: JSON.stringify({ module: 'pda-sync', lines: 100 }) }]);
   });
 
+  it('sql.restore_test is accepted with and without scratch_db (RT-2205)', async () => {
+    const agent = await rtAgent();
+    const bak = 'D:\\Backups\\SMILE_POS_x_copyonly.bak';
+    const post = async (body: unknown) => (await rt('POST', `/agents/${agent.id}/commands`, body)).status;
+    expect(await post({ kind: 'sql.restore_test', args: { backup_path: bak, database: 'SMILE_POS' } })).toBe(201);
+    expect(await post({ kind: 'sql.restore_test', args: { backup_path: bak, database: 'SMILE_POS', scratch_db: 'rt_restore_a1', tables: 'orders, dbo.lines' } })).toBe(201);
+  });
+
+  it('sql.restore_test refuses what RT would refuse (RT-2205)', async () => {
+    const agent = await rtAgent();
+    const bak = 'D:\\Backups\\x.bak';
+    const post = async (body: unknown) => {
+      const res = await rt('POST', `/agents/${agent.id}/commands`, body);
+      return [res.status, ((await res.json()) as { error?: string }).error ?? 'ok'];
+    };
+    const bad = (args: Record<string, unknown>) => post({ kind: 'sql.restore_test', args: { backup_path: bak, database: 'SMILE_POS', ...args } });
+    expect(await bad({ database: 'SmilePMS' })).toEqual([400, 'invalid_body']);
+    expect(await bad({ scratch_db: 'SMILE_POS' })).toEqual([400, 'invalid_body']);
+    expect(await bad({ scratch_db: 'restore_x' })).toEqual([400, 'invalid_body']);
+    expect(await bad({ database: 'rt_restore_a', scratch_db: 'RT_RESTORE_A' })).toEqual([400, 'invalid_body']);
+    expect(await bad({ backup_path: 'D:\\a\\..\\x.bak' })).toEqual([400, 'invalid_body']);
+    expect(await bad({ backup_path: 'D:\\Backups\\x.mdf' })).toEqual([400, 'invalid_body']);
+    expect(await bad({ tables: 'a,b,c,d,e,f,g,h,i,j,k' })).toEqual([400, 'invalid_body']);
+    expect(await bad({ tables: 'a;drop' })).toEqual([400, 'invalid_body']);
+    expect(await bad({ extra: 1 })).toEqual([400, 'invalid_body']);
+    expect(await post({ kind: 'sql.restore_test', module: 'pda-sync', args: { backup_path: bak, database: 'SMILE_POS' } })).toEqual([400, 'module_not_allowed']);
+  });
+
   it('an agent of another tenant is not reachable', async () => {
     const res = await rt('POST', '/agents/nope/commands', CONTRACT.kinds['site.survey']!.rt_body);
     expect(res.status).toBe(404);

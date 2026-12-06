@@ -66,6 +66,46 @@
         "duration_ms": 61000
       }
     },
+    "sql.restore_test": {
+      "rt_body": {
+        "kind": "sql.restore_test",
+        "args": {
+          "backup_path": "D:\\Backups\\SMILE_POS_20251206_054640_copyonly.bak",
+          "database": "SMILE_POS",
+          "scratch_db": "rt_restore_SMILE_POS",
+          "drop_scratch": true,
+          "tables": "orders,order_lines"
+        }
+      },
+      "hub_to_agent": {
+        "kind": "sql.restore_test",
+        "args": {
+          "backup_path": "D:\\Backups\\SMILE_POS_20251206_054640_copyonly.bak",
+          "database": "SMILE_POS",
+          "scratch_db": "rt_restore_SMILE_POS",
+          "drop_scratch": true,
+          "tables": "orders,order_lines"
+        }
+      },
+      "agent_result": {
+        "verb": "sql.restore_test",
+        "state": "restored",
+        "database": "SMILE_POS",
+        "scratch_db": "rt_restore_SMILE_POS",
+        "scratch_dropped": true,
+        "tables": [
+          {
+            "name": "orders",
+            "rows": 120
+          },
+          {
+            "name": "order_lines",
+            "rows": 480
+          }
+        ],
+        "duration_ms": 42000
+      }
+    },
     "iis.maintenance": {
       "rt_body": {
         "kind": "iis.maintenance",
