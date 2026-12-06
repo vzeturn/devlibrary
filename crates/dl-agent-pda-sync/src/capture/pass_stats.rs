@@ -25,6 +25,10 @@ pub const OPEN_GAP_METRIC: &str = "capture_open_gap_ms";
 /// `{phase: {p50, p95, max, count}}` in ms.
 pub const OPEN_PHASE_METRIC: &str = "capture_open_phase_ms";
 
+/// Metric key of the initial load's progress while a first pass is slow: the finished
+/// share (0..=100) of the ledger phase being loaded. Absent when no load is running late.
+pub const SNAPSHOT_PROGRESS_METRIC: &str = "capture_snapshot_progress_pct";
+
 /// The timing of one scheduler pass.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PassTiming {
@@ -98,6 +102,7 @@ struct Inner {
     passes: BTreeMap<String, Window>,
     open_gap: Window,
     open_phases: BTreeMap<String, Window>,
+    snapshot_progress_pct: Option<i32>,
 }
 
 /// Thread-safe pass timings of every scheduler job.
@@ -124,6 +129,11 @@ impl PassStats {
         {
             inner.open_gap.push(gap);
         }
+    }
+
+    /// Sets (or, with `None`, clears) the initial load's progress metric.
+    pub fn set_snapshot_progress(&self, pct: Option<i32>) {
+        self.lock().snapshot_progress_pct = pct;
     }
 
     /// Records the phase times of one open-check pass.
@@ -163,6 +173,9 @@ impl PassStats {
         let phases = series(&inner.open_phases);
         if !phases.is_empty() {
             out.push((OPEN_PHASE_METRIC.to_owned(), Value::from(phases)));
+        }
+        if let Some(pct) = inner.snapshot_progress_pct {
+            out.push((SNAPSHOT_PROGRESS_METRIC.to_owned(), Value::from(pct)));
         }
         out
     }
@@ -227,6 +240,18 @@ mod tests {
             dl_json::to_string(&m[0].1),
             r#"{"read":{"p50":7,"p95":7,"max":7,"count":1}}"#
         );
+    }
+
+    #[test]
+    fn the_snapshot_progress_is_a_metric_only_while_set() {
+        let stats = PassStats::default();
+        stats.set_snapshot_progress(Some(40));
+        let m = stats.metrics();
+        assert_eq!(m.len(), 1);
+        assert_eq!(m[0].0, SNAPSHOT_PROGRESS_METRIC);
+        assert_eq!(dl_json::to_string(&m[0].1), "40");
+        stats.set_snapshot_progress(None);
+        assert!(stats.metrics().is_empty());
     }
 
     #[test]

@@ -71,6 +71,7 @@ fn capture_hint(code: &str) -> String {
         codes::SQL_LOGIN_FAILED => "pda_sync cannot sign in to SQL Server; see the agent log, then run the install script again.".to_owned(),
         codes::SQL_UNREACHABLE => "SQL Server cannot be reached from the service: check the instance name and that SQL Server is running.".to_owned(),
         codes::SQL_SCHEMA_MISMATCH => "SMILE_POS does not match the expected schema; run PdaSyncAgent diag and send the zip to support.".to_owned(),
+        codes::CAPTURE_SLOW => "The first capture pass is still running on a large SMILE_POS database (a statement ran past its time limit and is retried from where it stopped); no action needed; the progress percent is the heartbeat metric capture_snapshot_progress_pct.".to_owned(),
         codes::OUTBOX_FULL | codes::BLOB_QUEUE_FULL => "The local queue is full because uploads are not getting through; check the cloud connection.".to_owned(),
         _ => format!("Capture reports {code}; see the agent log (logs/agent-*.log)."),
     }
@@ -264,6 +265,19 @@ mod tests {
                 AgentStatus::new(HEALTHY, None, None, at())
             );
         }
+    }
+
+    #[test]
+    fn a_slow_first_pass_gets_a_plain_hint_not_the_generic_one() {
+        let st = AgentHealth::evaluate(Some(200), None, true, Some(codes::CAPTURE_SLOW), at());
+        assert_eq!(st.state, DEGRADED);
+        assert_eq!(st.error_code.as_deref(), Some(codes::CAPTURE_SLOW));
+        let hint = st.hint.unwrap();
+        assert!(
+            hint.contains("first capture pass is still running"),
+            "{hint}"
+        );
+        assert!(hint.contains("capture_snapshot_progress_pct"));
     }
 
     #[test]

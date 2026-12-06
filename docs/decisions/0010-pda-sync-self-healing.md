@@ -47,3 +47,15 @@
 - Capture rows that already reached the cloud are not resent for this change
   (`TEXT_REVISION` unchanged): a row with a NUL never ingested, and padded codes were
   already trimmed (ADR 0123 of the C# agent).
+
+## Addendum: first pass on a large POS database (RT-2165 follow-up)
+
+The 15 s statement cap is right for steady-state polling but not for the first pass on a POS
+with millions of rows (Victory SG: 1-2M page reads per statement). While the initial load
+runs, statements get `Agent:Capture:SnapshotCommandTimeoutSeconds` (default 300; steady state
+`Agent:Capture:CommandTimeoutSeconds`, 15; both clamped to 1..3600). The load was already
+batched by keyset (5000-row chunks, position saved after each chunk), so a timed-out statement
+resumes from the last key and never rereads sent rows. A statement timeout is reported as
+`CAPTURE_SLOW` (POS reachable, warning only, progress in the health detail and the heartbeat
+metric `capture_snapshot_progress_pct`), not `SQL_UNREACHABLE`; lock timeouts and deadlocks stay
+`SQL_BUSY`. Reads stay SELECT-only with the same NOLOCK/READ UNCOMMITTED policy.

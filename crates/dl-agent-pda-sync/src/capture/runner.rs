@@ -518,6 +518,7 @@ impl Shared {
                 Ok(result) => {
                     self.on_job_completed(status::SNAPSHOT_JOB, Some(&result.report), None, None);
                     if result.complete {
+                        self.deps.pass_stats.set_snapshot_progress(None);
                         if pass > 1 {
                             self.log.info(
                                 "Initial load complete after {Passes} passes",
@@ -572,6 +573,9 @@ impl Shared {
                 detail.insert("progress_pct", p.percent());
             }
             self.status.failed(&failure, Some(&detail));
+            self.deps
+                .pass_stats
+                .set_snapshot_progress(progress.as_ref().map(SnapshotProgress::percent));
             self.log.info(
                 "Capture {Job} backed off, SMILE_POS is busy or slow ({Code}): {Reason}",
                 &[
