@@ -279,6 +279,14 @@ impl Runner {
             }
             let inv = match self.fetch_collected(&ck, timeout) {
                 Ok(inv) => inv,
+                Err(e) if e == crate::fo::NO_HEADER => {
+                    // RT-2198: skip, never send an empty header (not an item error).
+                    log::warn(
+                        "read: bill skipped, empty header",
+                        &[("key", V::S(&ck.source_ref())), ("reason", V::S(&e))],
+                    );
+                    continue;
+                }
                 Err(e) => {
                     log::error(
                         "read: fetch collected failed",
