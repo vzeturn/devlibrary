@@ -51,6 +51,7 @@ pub mod service_watch;
 pub mod site_survey;
 pub mod sql;
 pub mod sql_backup;
+pub mod sql_restore_test;
 pub mod store;
 pub mod supervisor;
 pub mod sys_module;
