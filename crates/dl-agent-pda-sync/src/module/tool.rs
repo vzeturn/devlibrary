@@ -81,10 +81,12 @@ fn enroll_grammar(cmd: Command) -> Command {
              tables in SMILE_POS and writes the identity of the pda-sync module",
         )
         .arg(
-            Arg::option("code")
-                .required()
-                .env(CODE_ENV)
-                .help("The one-time enrol code from the PDA admin (default: DL_AGENT_PDA_CODE)"),
+            // Not required here: a dry run (the hub's remote preflight, RT-2172) needs no code,
+            // and the verb refuses a real run without one (BAD_ARGUMENTS).
+            Arg::option("code").env(CODE_ENV).help(
+                "The one-time enrol code from the PDA admin (default: DL_AGENT_PDA_CODE); \
+                 needed for a real run, not for --dry-run",
+            ),
         )
         .arg(
             Arg::option("url")

@@ -1,0 +1,103 @@
+{
+  "contract": "pda-enroll/1",
+  "request": "RT-2172",
+  "note": "One fixture for the hub and the agent (and RT when it wraps the command). Fake values only. The one-time code rides only in the command secret: delivered once as args.env, never in args, results, logs or audit.",
+  "rt_to_hub": {
+    "path": "/rt/v1/agents/:id/commands",
+    "body": {
+      "kind": "pda.enroll",
+      "args": {
+        "url": "https://site1.pda.example",
+        "dry_run": false
+      },
+      "secret": {
+        "DL_AGENT_PDA_CODE": "FIXTURE-PDA-CODE-0123"
+      }
+    }
+  },
+  "hub_to_agent": {
+    "kind": "pda.enroll",
+    "args": {
+      "url": "https://site1.pda.example",
+      "dry_run": false,
+      "sql_admin_saved": false,
+      "env": {
+        "DL_AGENT_PDA_CODE": "FIXTURE-PDA-CODE-0123"
+      }
+    }
+  },
+  "agent_to_tool": {
+    "module": "pda-sync",
+    "tool": "pda-enroll",
+    "argv": [
+      "--url",
+      "https://site1.pda.example"
+    ],
+    "env": {
+      "DL_AGENT_PDA_CODE": "FIXTURE-PDA-CODE-0123"
+    }
+  },
+  "cases": [
+    {
+      "name": "enrolled",
+      "dry_run": false,
+      "tool_ok": true,
+      "tool_output": "pda-sync pda-enroll: exit 0\n  [CLOCK_SKEW_UNKNOWN] The cloud sent no Date header.\n  sql step 010_login: applied\nEnrolled as agent 6c1f0b9e-2d7a-4f1e-9a51-3c0d8e7b2a14. dl-agent runs it once modules.pda-sync is on for this machine in the hub config.",
+      "agent_result": {
+        "state": "enrolled",
+        "dry_run": false,
+        "codes": []
+      }
+    },
+    {
+      "name": "windows authentication only",
+      "dry_run": false,
+      "tool_ok": false,
+      "tool_output": "pda-sync pda-enroll: exit 1\n  [SQL_WINDOWS_AUTH_ONLY] SQL Server '.\\SQLEXPRESS' accepts Windows logins only, but the agent signs in to the POS database as the SQL login pda_sync.\n[SQL_WINDOWS_AUTH_ONLY] SQL Server '.\\SQLEXPRESS' accepts Windows logins only, but the agent signs in to the POS database as the SQL login pda_sync.\nerror: pda-enroll failed (exit 1)",
+      "agent_result": {
+        "state": "failed",
+        "dry_run": false,
+        "codes": [
+          "SQL_WINDOWS_AUTH_ONLY"
+        ]
+      }
+    },
+    {
+      "name": "dry run on a server older than 2012",
+      "dry_run": true,
+      "tool_ok": false,
+      "tool_output": "pda-sync pda-enroll: exit 1\n  [SQL_SERVER_TOO_OLD] SQL Server '.\\SQLEXPRESS' is version 10.50.6000.34 (Express); the agent setup needs SQL Server 2012 (11.x) or newer.\nDry run complete; nothing was changed.\nPREFLIGHT FAILED: SQL_SERVER_TOO_OLD",
+      "agent_result": {
+        "state": "preflight_failed",
+        "dry_run": true,
+        "codes": [
+          "SQL_SERVER_TOO_OLD"
+        ]
+      }
+    },
+    {
+      "name": "dry run that passes",
+      "dry_run": true,
+      "tool_ok": true,
+      "tool_output": "pda-sync pda-enroll: exit 0\n  sql step 010_login: would apply (dry-run)\nDry run complete; nothing was changed.\nPREFLIGHT OK",
+      "agent_result": {
+        "state": "preflight_ok",
+        "dry_run": true,
+        "codes": []
+      }
+    },
+    {
+      "name": "a tool output that echoes the code",
+      "dry_run": false,
+      "tool_ok": false,
+      "tool_output": "pda-sync pda-enroll: exit 1\n[FIXTURE-PDA-CODE-0123] echoed\n[REDEEM_FAILED] The cloud refused the code FIXTURE-PDA-CODE-0123.",
+      "agent_result": {
+        "state": "failed",
+        "dry_run": false,
+        "codes": [
+          "REDEEM_FAILED"
+        ]
+      }
+    }
+  ]
+}

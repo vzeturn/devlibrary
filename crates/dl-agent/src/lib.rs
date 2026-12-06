@@ -33,6 +33,7 @@ pub mod legacy_sql;
 pub mod manifest;
 pub mod migrate_cmd;
 pub mod optout;
+pub mod pda_enroll_cmd;
 pub mod proxy;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod relaunch;
