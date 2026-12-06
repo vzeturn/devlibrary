@@ -315,7 +315,11 @@ impl ToolRunner for PowerShell {
         .args(args)
         .envs(vars);
         let dry = args.iter().any(|a| a == "-DryRun");
-        run_capped(p, if dry { DRY_RUN_TIMEOUT } else { TOOL_TIMEOUT }, OUTPUT_CAP)
+        run_capped(
+            p,
+            if dry { DRY_RUN_TIMEOUT } else { TOOL_TIMEOUT },
+            OUTPUT_CAP,
+        )
     }
 }
 

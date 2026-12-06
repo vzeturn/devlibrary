@@ -380,7 +380,11 @@ fn a_tool_past_its_timeout_is_killed_and_reports_no_code() {
 #[test]
 fn a_dry_run_that_times_out_ends_failed_with_dry_run_timeout() {
     let d = with_tool("migrate-dry-timeout");
-    let c = cmd(json!({"module": "arrival", "site_ref": "Arrival", "cloud_url": URL, "dry_run": true}));
+    let c =
+        cmd(json!({"module": "arrival", "site_ref": "Arrival", "cloud_url": URL, "dry_run": true}));
     let (ok, out) = run_at(&d.0, &c, &FakeRunner::new(None, ""));
-    assert!(!ok && out.contains("dry_run_timeout") && out.contains("failed"), "{out}");
+    assert!(
+        !ok && out.contains("dry_run_timeout") && out.contains("failed"),
+        "{out}"
+    );
 }
