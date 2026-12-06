@@ -103,6 +103,8 @@ pub struct SqlServerCaptureSource {
     conn: Mutex<Option<Client>>,
     /// True while the initial load runs: statements get the longer snapshot timeout.
     snapshot_mode: AtomicBool,
+    /// RT-1318 S25: use [`Self::signature_sql`]'s cheaper form.
+    cheap_signature: AtomicBool,
 }
 
 impl std::fmt::Debug for SqlServerCaptureSource {
@@ -235,6 +237,7 @@ impl SqlServerCaptureSource {
             rcsi: Mutex::new(None),
             conn: Mutex::new(None),
             snapshot_mode: AtomicBool::new(false),
+            cheap_signature: AtomicBool::new(false),
         }
     }
 
@@ -451,6 +454,23 @@ impl SqlServerCaptureSource {
         }
     }
 
+    /// The signature statement. The cheap form computes each row's checksum once in a
+    /// derived table instead of twice; both give the same `count:checksum:sum` text.
+    fn signature_sql(col: &str, tbl: &str, cheap: bool) -> String {
+        if cheap {
+            format!(
+                "SELECT {col}, COUNT_BIG(*), CHECKSUM_AGG(cs), SUM(CAST(cs AS bigint)) FROM \
+                 (SELECT {col}, BINARY_CHECKSUM(*) AS cs FROM dbo.{tbl} WHERE {col} IS NOT NULL) AS s \
+                 GROUP BY {col}"
+            )
+        } else {
+            format!(
+                "SELECT {col}, COUNT_BIG(*), CHECKSUM_AGG(BINARY_CHECKSUM(*)), \
+                 SUM(CAST(BINARY_CHECKSUM(*) AS bigint)) FROM dbo.{tbl} WHERE {col} IS NOT NULL GROUP BY {col}"
+            )
+        }
+    }
+
     /// `CheckSignaturesAsync` before the per-table error marking.
     fn signatures_core(
         &self,
@@ -462,10 +482,7 @@ impl SqlServerCaptureSource {
         let tbl = sql_builder::quote(table)?;
         let no_lock = self.use_no_lock(ctx)?;
         let sql = self.preamble(no_lock)
-            + &format!(
-                "SELECT {col}, COUNT_BIG(*), CHECKSUM_AGG(BINARY_CHECKSUM(*)), \
-                 SUM(CAST(BINARY_CHECKSUM(*) AS bigint)) FROM dbo.{tbl} WHERE {col} IS NOT NULL GROUP BY {col}"
-            );
+            + &Self::signature_sql(&col, &tbl, self.cheap_signature.load(Ordering::Relaxed));
         let set = match self.run_phased(&sql, &[], ctx) {
             Ok(set) => set,
             Err((e, true)) => return Err(e),
@@ -527,6 +544,10 @@ impl CaptureSource for SqlServerCaptureSource {
     fn query(&self, query: &SourceQuery, ctx: &Ctx) -> Result<Vec<VendorRow>> {
         self.query_core(query, ctx)
             .map_err(|e| mark_table(e, &query.table))
+    }
+
+    fn set_cheap_signature(&self, on: bool) {
+        self.cheap_signature.store(on, Ordering::Relaxed);
     }
 
     fn check_signatures(
@@ -655,6 +676,25 @@ mod tests {
         );
         s.set_snapshot_mode(false);
         assert_eq!(s.statement_timeout(), Duration::from_secs(1));
+    }
+
+    #[test]
+    fn the_cheap_signature_statement_is_opt_in_and_the_default_is_unchanged() {
+        let old = "SELECT [C], COUNT_BIG(*), CHECKSUM_AGG(BINARY_CHECKSUM(*)), \
+                   SUM(CAST(BINARY_CHECKSUM(*) AS bigint)) FROM dbo.[T] WHERE [C] IS NOT NULL GROUP BY [C]";
+        assert_eq!(
+            SqlServerCaptureSource::signature_sql("[C]", "[T]", false),
+            old
+        );
+        let cheap = SqlServerCaptureSource::signature_sql("[C]", "[T]", true);
+        assert_eq!(cheap.matches("BINARY_CHECKSUM(*)").count(), 1);
+        assert!(cheap.contains("WHERE [C] IS NOT NULL") && cheap.ends_with("GROUP BY [C]"));
+        let s = SqlServerCaptureSource::new(SqlServerSourceOptions::new(dl_tds::Config::new(
+            "localhost",
+        )));
+        assert!(!s.cheap_signature.load(Ordering::Relaxed));
+        s.set_cheap_signature(true);
+        assert!(s.cheap_signature.load(Ordering::Relaxed));
     }
 
     #[test]

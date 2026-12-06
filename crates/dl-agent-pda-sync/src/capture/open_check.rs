@@ -297,6 +297,9 @@ impl<'a> OpenCheckCapture<'a> {
             return Ok(None);
         }
         let mut merged: DotNetDict<CheckSignature> = DotNetDict::new();
+        self.cx
+            .source
+            .set_cheap_signature(self.cx.options.open_cheap_signature);
         for p in tables {
             let col = p.check_column.as_deref().unwrap_or("CheckNo");
             // A slow table is taken out of the cache while its result is merged.
