@@ -87,6 +87,10 @@ pub struct FakeCaptureSource {
     pub queries: Mutex<Vec<SourceQuery>>,
     /// Fails every query with a busy error once this many have run.
     pub busy_after: Mutex<Option<usize>>,
+    /// The query with this 1-based number times out (once): busy with SQL error -2 inside.
+    pub timeout_at: Mutex<Option<usize>>,
+    /// Every snapshot-mode change the engine made, in order.
+    pub snapshot_modes: Mutex<Vec<bool>>,
     /// Reads of these tables fail with a marked schema error.
     pub schema_broken: Mutex<Vec<String>>,
     /// Set to model a source that cannot compute signatures (another engine).
@@ -277,6 +281,10 @@ fn schema_fault(table: &str, message: String) -> CaptureError {
 }
 
 impl CaptureSource for FakeCaptureSource {
+    fn set_snapshot_mode(&self, on: bool) {
+        lock(&self.snapshot_modes).push(on);
+    }
+
     fn check_signatures(
         &self,
         table: &str,
@@ -316,6 +324,18 @@ impl CaptureSource for FakeCaptureSource {
             qs.push(q.clone());
             qs.len()
         };
+        if lock(&self.timeout_at).is_some_and(|t| t == n) {
+            *lock(&self.timeout_at) = None;
+            let timeout = crate::reporting::sql_error::SqlFailure::single(
+                -2,
+                11,
+                "Execution Timeout Expired.",
+            );
+            return Err(CaptureError::busy(
+                "Read abandoned (SQL error -2).",
+                Some(CaptureError::sql(timeout)),
+            ));
+        }
         if lock(&self.busy_after).is_some_and(|b| n > b) {
             return Err(CaptureError::busy("busy", None));
         }

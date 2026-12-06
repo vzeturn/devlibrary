@@ -61,6 +61,19 @@ fn failures_map_to_stable_status_codes() {
             None,
         ),
     ];
+    let slow = CaptureError::busy(
+        "Read abandoned (SQL error -2).",
+        Some(CaptureError::sql(SqlFailure::single(
+            -2,
+            11,
+            "Timeout expired",
+        ))),
+    );
+    assert_eq!(
+        classify_failure(&slow),
+        info(codes::CAPTURE_SLOW, Some(true)),
+        "a statement timeout is slow, not unreachable"
+    );
     for (e, code, reachable) in cases {
         assert_eq!(classify_failure(&e), info(code, reachable), "{e:?}");
     }

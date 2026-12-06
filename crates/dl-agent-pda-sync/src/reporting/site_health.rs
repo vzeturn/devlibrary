@@ -26,7 +26,12 @@ pub const UPLOAD_BACKLOG: &str = "UPLOAD_BACKLOG";
 /// The upload backlog drained.
 pub const UPLOAD_BACKLOG_DRAINED: &str = "UPLOAD_BACKLOG_DRAINED";
 
-const WARN_ONLY: [&str; 3] = [codes::SQL_BUSY, codes::OUTBOX_FULL, codes::BLOB_QUEUE_FULL];
+const WARN_ONLY: [&str; 4] = [
+    codes::SQL_BUSY,
+    codes::CAPTURE_SLOW,
+    codes::OUTBOX_FULL,
+    codes::BLOB_QUEUE_FULL,
+];
 
 /// [`CaptureStatus`] plus the safe facts of the current capture error (the C#
 /// `ICaptureStatus.CaptureErrorDetail`, default `null`).

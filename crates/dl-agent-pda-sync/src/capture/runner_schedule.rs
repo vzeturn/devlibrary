@@ -79,7 +79,7 @@ impl Shared {
                 if let Some(r) = report {
                     me.deps.pass_stats.record_phases(&r.open_phases);
                 }
-                me.on_job_completed(job, report, busy);
+                me.on_job_completed(job, report, busy, None);
                 // RT-1309: an open run that queued batches wakes the uploader too (`|`: the
                 // nudge is always taken).
                 if job == scheduler::OPEN_JOB
@@ -270,7 +270,7 @@ impl Shared {
                     );
                 }
                 if cycle.moved {
-                    self.on_job_completed(CHANGE_TRACKING_JOB, Some(&cycle.report), None);
+                    self.on_job_completed(CHANGE_TRACKING_JOB, Some(&cycle.report), None, None);
                 }
             }
         }

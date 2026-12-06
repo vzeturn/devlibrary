@@ -44,6 +44,8 @@ mod ct_reader_tests;
 #[cfg(test)]
 mod ct_test_support;
 #[cfg(test)]
+mod first_pass_timeout_tests;
+#[cfg(test)]
 mod hop_stamp_tests;
 #[cfg(test)]
 mod modes_tests;

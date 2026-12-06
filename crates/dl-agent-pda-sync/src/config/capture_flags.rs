@@ -23,6 +23,13 @@ pub struct CaptureFlags {
     /// Change Tracking read failed stays on polling before the reader tries it again
     /// (default 60; below 1 counts as 1).
     pub change_tracking_retry_seconds: i32,
+    /// `Agent:Capture:CommandTimeoutSeconds`: hard cap of one SELECT in steady state
+    /// (default 15; clamped to 1..3600 where used).
+    pub command_timeout_seconds: i32,
+    /// `Agent:Capture:SnapshotCommandTimeoutSeconds`: the cap while the initial load runs
+    /// (default 300; clamped to 1..3600 where used). Big POS databases need minutes per
+    /// first-pass statement.
+    pub snapshot_command_timeout_seconds: i32,
 }
 
 impl Default for CaptureFlags {
@@ -31,6 +38,8 @@ impl Default for CaptureFlags {
             change_tracking: false,
             change_tracking_tables: Vec::new(),
             change_tracking_retry_seconds: DEFAULT_CHANGE_TRACKING_RETRY_SECONDS,
+            command_timeout_seconds: 15,
+            snapshot_command_timeout_seconds: 300,
         }
     }
 }
@@ -52,6 +61,14 @@ pub(super) fn bind(b: &Binder<'_>, section: &str, o: &mut CaptureFlags) -> Resul
     b.int(
         &format!("{c}:ChangeTrackingRetrySeconds"),
         &mut o.change_tracking_retry_seconds,
+    )?;
+    b.int(
+        &format!("{c}:CommandTimeoutSeconds"),
+        &mut o.command_timeout_seconds,
+    )?;
+    b.int(
+        &format!("{c}:SnapshotCommandTimeoutSeconds"),
+        &mut o.snapshot_command_timeout_seconds,
     )
 }
 
@@ -92,6 +109,21 @@ mod tests {
                 .capture
                 .change_tracking
         );
+    }
+
+    #[test]
+    fn statement_timeouts_default_to_15_and_300_and_can_be_set() {
+        let o = load(&[]).unwrap().capture;
+        assert_eq!(o.command_timeout_seconds, 15);
+        assert_eq!(o.snapshot_command_timeout_seconds, 300);
+        let o = load(&[
+            ("Agent:Capture:CommandTimeoutSeconds", Some("20")),
+            ("agent:capture:snapshotcommandtimeoutseconds", Some("900")),
+        ])
+        .unwrap()
+        .capture;
+        assert_eq!(o.command_timeout_seconds, 20);
+        assert_eq!(o.snapshot_command_timeout_seconds, 900);
     }
 
     #[test]

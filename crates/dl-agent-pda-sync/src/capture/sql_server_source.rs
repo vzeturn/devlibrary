@@ -17,6 +17,7 @@
 //!   timeout; a statement in flight is not interrupted early.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
@@ -40,6 +41,13 @@ const LOCK_TIMEOUT_ERROR: i32 = 1222;
 /// Chosen as deadlock victim.
 const DEADLOCK_VICTIM_ERROR: i32 = 1205;
 
+/// Default [`SqlServerSourceOptions::command_timeout_seconds`].
+pub const DEFAULT_COMMAND_TIMEOUT_SECONDS: u32 = 15;
+/// Default [`SqlServerSourceOptions::snapshot_command_timeout_seconds`].
+pub const DEFAULT_SNAPSHOT_COMMAND_TIMEOUT_SECONDS: u32 = 300;
+/// Upper bound of a configured statement timeout (one hour).
+pub const MAX_COMMAND_TIMEOUT_SECONDS: u32 = 3600;
+
 /// `SqlServerCaptureSource.CaptureTableDataKey` (= `SourceSchemaFault.TableKey`).
 pub const CAPTURE_TABLE_DATA_KEY: &str = "pda.capture_table";
 
@@ -51,6 +59,10 @@ pub struct SqlServerSourceOptions {
     /// Hard cap per statement (15 s). A slow read is abandoned (and the governor backs
     /// off) rather than queued behind POS Win.
     pub command_timeout_seconds: u32,
+    /// Hard cap per statement while the initial load runs (300 s): on a POS with millions
+    /// of rows one first-pass statement scans 1-2M pages and never fits in 15 s. Reads stay
+    /// read-only with the same hints; only the wait is longer.
+    pub snapshot_command_timeout_seconds: u32,
     /// `SET LOCK_TIMEOUT` for each read (2000 ms), so a blocked read gives up quickly.
     pub lock_timeout_ms: i32,
     /// NOLOCK policy.
@@ -62,7 +74,8 @@ impl SqlServerSourceOptions {
     pub fn new(connection: dl_tds::Config) -> SqlServerSourceOptions {
         SqlServerSourceOptions {
             connection,
-            command_timeout_seconds: 15,
+            command_timeout_seconds: DEFAULT_COMMAND_TIMEOUT_SECONDS,
+            snapshot_command_timeout_seconds: DEFAULT_SNAPSHOT_COMMAND_TIMEOUT_SECONDS,
             lock_timeout_ms: 2000,
             hint_policy: ReadHintPolicy::Auto,
         }
@@ -88,6 +101,8 @@ pub struct SqlServerCaptureSource {
     schemas: Mutex<HashMap<String, Vec<ColumnInfo>>>,
     rcsi: Mutex<Option<bool>>,
     conn: Mutex<Option<Client>>,
+    /// True while the initial load runs: statements get the longer snapshot timeout.
+    snapshot_mode: AtomicBool,
 }
 
 impl std::fmt::Debug for SqlServerCaptureSource {
@@ -219,7 +234,19 @@ impl SqlServerCaptureSource {
             schemas: Mutex::new(HashMap::new()),
             rcsi: Mutex::new(None),
             conn: Mutex::new(None),
+            snapshot_mode: AtomicBool::new(false),
         }
+    }
+
+    /// The statement timeout now in force (steady state or initial load), clamped to
+    /// 1 s .. [`MAX_COMMAND_TIMEOUT_SECONDS`].
+    fn statement_timeout(&self) -> Duration {
+        let secs = if self.snapshot_mode.load(Ordering::Relaxed) {
+            self.options.snapshot_command_timeout_seconds
+        } else {
+            self.options.command_timeout_seconds
+        };
+        Duration::from_secs(u64::from(secs.clamp(1, MAX_COMMAND_TIMEOUT_SECONDS)))
     }
 
     /// `SET LOCK_TIMEOUT n; `: metadata probes get the same lock timeout as row reads.
@@ -239,7 +266,15 @@ impl SqlServerCaptureSource {
     /// Runs one statement on the cached connection (opened on demand) and returns its
     /// first result set.
     fn run(&self, sql: &str, params: &[Param], ctx: &Ctx) -> Result<Option<dl_tds::ResultSet>> {
-        self.run_phased(sql, params, ctx).map_err(|(e, _)| e)
+        // A statement that ran out of time is the POS being slow, not unreachable: busy
+        // (a failed connect keeps its own error).
+        self.run_phased(sql, params, ctx).map_err(|(e, opening)| {
+            if opening {
+                e
+            } else {
+                Self::busy_or(e, "Metadata read")
+            }
+        })
     }
 
     /// [`Self::run`], telling whether a failure happened while opening the connection
@@ -253,7 +288,7 @@ impl SqlServerCaptureSource {
         if ctx.is_done() {
             return Err((CaptureError::cancelled(), false));
         }
-        let mut timeout = Duration::from_secs(u64::from(self.options.command_timeout_seconds));
+        let mut timeout = self.statement_timeout();
         if let Some(r) = ctx.remaining() {
             timeout = timeout.min(r.max(Duration::from_millis(1)));
         }
@@ -475,6 +510,10 @@ impl SqlServerCaptureSource {
 }
 
 impl CaptureSource for SqlServerCaptureSource {
+    fn set_snapshot_mode(&self, on: bool) {
+        self.snapshot_mode.store(on, Ordering::Relaxed);
+    }
+
     fn table_exists(&self, table: &str, ctx: &Ctx) -> Result<bool> {
         sql_builder::quote(table)?;
         let n = self.scalar_i32(
@@ -597,6 +636,25 @@ mod tests {
             to_param("@x", &RawValue::U64(1)).unwrap_err().kind,
             ErrorKind::Argument
         );
+    }
+
+    #[test]
+    fn the_statement_timeout_is_15_s_and_300_s_during_the_initial_load() {
+        let mut o = SqlServerSourceOptions::new(dl_tds::Config::new("localhost"));
+        assert_eq!(o.command_timeout_seconds, 15);
+        assert_eq!(o.snapshot_command_timeout_seconds, 300);
+        o.command_timeout_seconds = 0;
+        o.snapshot_command_timeout_seconds = 99_999;
+        let s = SqlServerCaptureSource::new(o);
+        assert_eq!(s.statement_timeout(), Duration::from_secs(1), "clamped up");
+        s.set_snapshot_mode(true);
+        assert_eq!(
+            s.statement_timeout(),
+            Duration::from_secs(u64::from(MAX_COMMAND_TIMEOUT_SECONDS)),
+            "clamped down"
+        );
+        s.set_snapshot_mode(false);
+        assert_eq!(s.statement_timeout(), Duration::from_secs(1));
     }
 
     #[test]

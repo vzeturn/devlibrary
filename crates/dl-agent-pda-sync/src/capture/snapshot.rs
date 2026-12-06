@@ -107,7 +107,10 @@ impl<'a> InitialSnapshotRunner<'a> {
         report: &mut CaptureReport,
         ctx: &Ctx,
     ) -> Result<bool> {
-        for p in tables {
+        let total = i32::try_from(tables.len()).unwrap_or(i32::MAX);
+        for (i, p) in tables.iter().enumerate() {
+            self.cx
+                .set_progress(phase, i32::try_from(i).unwrap_or(0), total);
             if !self.cx.exists(p.name(), ctx)? {
                 report.table_missing(p.name(), p.table.optional_on_site);
                 continue;
@@ -131,6 +134,7 @@ impl<'a> InitialSnapshotRunner<'a> {
                 return Ok(false);
             }
         }
+        self.cx.set_progress(phase, total, total);
         Ok(true)
     }
 

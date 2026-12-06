@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use super::context::CaptureContext;
+use super::context::{CaptureContext, SnapshotProgress};
 use super::ct_reader::{CtCycle, CtReader};
 use super::error::Result;
 use super::governor::CycleDeadline;
@@ -25,6 +25,22 @@ use crate::config::time::{SharedClock, SystemClock};
 use crate::contracts::catalog::SyncCatalog;
 use crate::contracts::mapping::{CatalogRowMapper, MapperOptions};
 use crate::util::ctx::Ctx;
+
+/// Keeps the source in snapshot mode (longer statement timeout) while the initial load runs.
+struct SnapshotMode(Arc<dyn CaptureSource>);
+
+impl SnapshotMode {
+    fn on(source: &Arc<dyn CaptureSource>) -> SnapshotMode {
+        source.set_snapshot_mode(true);
+        SnapshotMode(Arc::clone(source))
+    }
+}
+
+impl Drop for SnapshotMode {
+    fn drop(&mut self) {
+        self.0.set_snapshot_mode(false);
+    }
+}
 
 /// Wire stream shared by every open-check table, so one check's changes stay in order.
 pub const OPEN_STREAM: &str = open_check::STREAM;
@@ -212,13 +228,24 @@ impl CaptureEngine {
 
     /// Finishes the initial load of ledger tables that were skipped after a schema error (AD1).
     pub fn run_ledger_load_resume(&self, ctx: &Ctx) -> Result<CaptureReport> {
+        let _snapshot = SnapshotMode::on(&self.cx.source);
         let _gate = self.modes.as_ref().map(|m| m.gate());
         InitialSnapshotRunner::new(&self.cx).resume_ledger(&self.plan, &self.deadline(), ctx)
     }
 
     /// Runs (or resumes) the initial load until it completes or the cycle budget is spent.
     pub fn run_initial_snapshot(&self, ctx: &Ctx) -> Result<SnapshotResult> {
+        let _snapshot = SnapshotMode::on(&self.cx.source);
         InitialSnapshotRunner::new(&self.cx).run(&self.plan, &self.deadline(), ctx)
+    }
+
+    /// Where the initial load stands (`None` before its ledger phase started).
+    pub fn snapshot_progress(&self) -> Option<SnapshotProgress> {
+        self.cx
+            .snapshot_progress
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
     }
 
     /// Drops the remembered open-check signatures so the next cycle reads everything.
