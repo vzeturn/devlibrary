@@ -54,6 +54,7 @@ pub struct SysModule {
     service: Option<ServiceHook>,
     service_busy: Arc<AtomicBool>,
     migrate_busy: Arc<AtomicBool>,
+    verbs: crate::sys_verbs::VerbBusy,
 }
 
 /// What the `service` command needs: the keys its signature is checked against and the
@@ -112,7 +113,11 @@ pub fn route(cmd: Command) -> Command {
         return export;
     }
     let mut cmd = crate::migrate_cmd::route(cmd);
-    if cmd.module.is_none() && (cmd.kind == IIS_SURVEY || cmd.kind == crate::pda_enroll_cmd::KIND) {
+    if cmd.module.is_none()
+        && (cmd.kind == IIS_SURVEY
+            || cmd.kind == crate::pda_enroll_cmd::KIND
+            || crate::sys_verbs::KINDS.contains(&cmd.kind.as_str()))
+    {
         cmd.module = Some("sys".into());
     }
     if cmd.module.is_none()
@@ -159,6 +164,9 @@ impl SysModule {
                 ATTACH => self.start_attach(ctx, cmd),
                 crate::pda_enroll_cmd::KIND => self.start_pda_enroll(ctx, cmd),
                 service_cmd::KIND => self.start_service(ctx, cmd),
+                k if crate::sys_verbs::KINDS.contains(&k) => {
+                    crate::sys_verbs::run(ctx, cmd, &self.verbs);
+                }
                 IIS_SURVEY => {
                     let v = crate::iis_survey::answer(&crate::iis_survey::SystemIis);
                     ctx.complete(&cmd.id, true, &v.to_string());
@@ -364,6 +372,13 @@ mod tests {
             Some("backup")
         );
         assert_eq!(route(command("other", None)).module, None);
+        for kind in crate::sys_verbs::KINDS {
+            assert_eq!(
+                route(command(kind, None)).module.as_deref(),
+                Some("sys"),
+                "{kind}"
+            );
+        }
         assert_eq!(route(command(ATTACH, None)).module.as_deref(), Some("sys"));
         assert_eq!(
             route(command(crate::pda_enroll_cmd::KIND, None))
@@ -393,6 +408,20 @@ mod tests {
         assert_eq!(r.kind, "legacy.export");
         assert_eq!(r.module.as_deref(), Some("pda-sync"));
         assert_eq!(r.args["commit"], false);
+    }
+
+    #[test]
+    fn every_contract_kind_reaches_a_handler() {
+        let fx = dl_json::parse(include_str!("../../../docs/contracts/rt-verbs.json")).unwrap();
+        for (kind, k) in fx["kinds"].as_object().unwrap().iter() {
+            let module = k["hub_to_agent"]["module"].as_str();
+            let routed = route(command(kind, module));
+            let built_in = routed.is_built_in();
+            let on_sys = routed.module.as_deref() == Some("sys");
+            // Built-in kinds (restart_module, collect_diagnostics) are the runtime's, the rest are sys verbs
+            // or the selftest.
+            assert!(built_in || on_sys, "{kind} has no handler");
+        }
     }
 
     #[test]

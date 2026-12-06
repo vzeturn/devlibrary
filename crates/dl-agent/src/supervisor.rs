@@ -214,6 +214,23 @@ impl ModuleContext {
         &self.data_dir
     }
 
+    /// The agent's own data directory (`<data>`, where `logs` and `sql.json` live): the parent of
+    /// `modules` for a supervised module, else the module directory itself (tests, tools).
+    pub fn agent_data_dir(&self) -> &std::path::Path {
+        let modules = self
+            .data_dir
+            .parent()
+            .filter(|m| m.file_name().is_some_and(|n| n == "modules"));
+        modules
+            .and_then(std::path::Path::parent)
+            .unwrap_or(&self.data_dir)
+    }
+
+    /// The names of the databases the site declares in `sql.json`.
+    pub fn sql_databases(&self) -> Vec<String> {
+        self.sql.names()
+    }
+
     /// Marks the module ready.
     pub fn set_running(&self, detail: &str) {
         let mut s = lock(&self.status);

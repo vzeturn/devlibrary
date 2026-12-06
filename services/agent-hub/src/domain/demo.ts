@@ -161,6 +161,7 @@ export const DEMO_MODULES: readonly DemoModule[] = [
     options: [
       o('DL_AGENT_DEMO_PDA_URL', '--url', 'the demo tenant PDA cloud address'),
       o('DL_AGENT_DEMO_PDA_SQL_ADMIN_USER', '--sql-admin-user', 'SQL administrator login (default: the Windows account)', false),
+      o('DL_AGENT_DEMO_PDA_SQL_INSTANCE', '--sql-instance', 'SQL Server data source, host\\instance or host,port (default: discovered on the machine)', false),
     ],
     flags: [{ flag: '--sql-admin-saved', what: 'use the SQL login dl-agent saved in sql.json as the SQL administrator' }],
     reenroll: null,

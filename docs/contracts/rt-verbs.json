@@ -1,0 +1,182 @@
+{
+  "contract": "rt-verbs/1",
+  "request": "RT-2172",
+  "note": "One fixture for the hub and the agent (and RT when it wraps the verbs). Fake values only. Each verb: what RT posts, what the hub delivers to the agent, and a sample answer the agent sends back. No verb carries a secret.",
+  "kinds": {
+    "site.survey": {
+      "rt_body": {
+        "kind": "site.survey",
+        "args": {}
+      },
+      "hub_to_agent": {
+        "kind": "site.survey",
+        "args": {}
+      },
+      "agent_result": {
+        "verb": "site.survey",
+        "iis": {
+          "iis_present": true,
+          "sites": [],
+          "legacy_checkin_agent": null
+        },
+        "pda": {
+          "apps": [],
+          "pda_tables": [],
+          "pda_tables_present": false,
+          "legacy_1x": false,
+          "legacy_reason": "none"
+        },
+        "sql": {
+          "instances": [],
+          "iis_present": true,
+          "shares_host_with_iis": false
+        },
+        "printers": {
+          "spooler": "running",
+          "list": []
+        }
+      }
+    },
+    "sql.backup": {
+      "rt_body": {
+        "kind": "sql.backup",
+        "args": {
+          "database": "SMILE_POS",
+          "dir": "D:\\Backups"
+        }
+      },
+      "hub_to_agent": {
+        "kind": "sql.backup",
+        "args": {
+          "database": "SMILE_POS",
+          "dir": "D:\\Backups"
+        }
+      },
+      "agent_result": {
+        "verb": "sql.backup",
+        "state": "verified",
+        "database": "SMILE_POS",
+        "path": "D:\\Backups\\SMILE_POS_20251206_054640_copyonly.bak",
+        "size_bytes": 1950000000,
+        "sha256": "abababababababababababababababababababababababababababababababab",
+        "page_checksums": true,
+        "copy_only": true,
+        "verified": true,
+        "free_bytes_before": 50000000000,
+        "duration_ms": 61000
+      }
+    },
+    "iis.maintenance": {
+      "rt_body": {
+        "kind": "iis.maintenance",
+        "args": {
+          "mode": "on",
+          "site": "MM-PDA"
+        }
+      },
+      "hub_to_agent": {
+        "kind": "iis.maintenance",
+        "args": {
+          "mode": "on",
+          "site": "MM-PDA"
+        }
+      },
+      "agent_result": {
+        "verb": "iis.maintenance",
+        "mode": "on",
+        "site": "MM-PDA",
+        "state": "on",
+        "changed": true,
+        "guard": {
+          "open_checks": 0,
+          "kds_tickets": 0
+        }
+      }
+    },
+    "module.logs_tail": {
+      "rt_body": {
+        "kind": "module.logs_tail",
+        "args": {
+          "module": "pda-sync",
+          "lines": 50
+        }
+      },
+      "hub_to_agent": {
+        "kind": "module.logs_tail",
+        "args": {
+          "module": "pda-sync",
+          "lines": 50
+        }
+      },
+      "agent_result": {
+        "verb": "module.logs_tail",
+        "module": "pda-sync",
+        "lines": [
+          "module=pda-sync capture pass done"
+        ],
+        "count": 1
+      }
+    },
+    "collect_diagnostics": {
+      "rt_body": {
+        "kind": "collect_diagnostics",
+        "args": {}
+      },
+      "hub_to_agent": {
+        "kind": "collect_diagnostics",
+        "args": {}
+      },
+      "agent_result": null
+    },
+    "selftest": {
+      "rt_body": {
+        "kind": "selftest",
+        "args": {
+          "module": "pda-sync"
+        }
+      },
+      "hub_to_agent": {
+        "kind": "selftest",
+        "args": {
+          "module": "pda-sync"
+        }
+      },
+      "agent_result": null
+    },
+    "restart_module": {
+      "rt_body": {
+        "kind": "restart_module",
+        "module": "pda-sync",
+        "args": {}
+      },
+      "hub_to_agent": {
+        "kind": "restart_module",
+        "module": "pda-sync",
+        "args": {}
+      },
+      "agent_result": null
+    }
+  },
+  "attach": {
+    "rt_body": {
+      "module": "pda-sync",
+      "secret": {
+        "DL_AGENT_PDA_CODE": "FIXTURE-PDA-CODE-0123"
+      },
+      "options": {
+        "--url": "https://site1.pda.example",
+        "--sql-instance": ".\\SQLEXPRESS"
+      },
+      "flags": [
+        "--sql-admin-saved"
+      ]
+    },
+    "agent_argv": [
+      "--url",
+      "https://site1.pda.example",
+      "--sql-instance",
+      ".\\SQLEXPRESS",
+      "--sql-admin-saved"
+    ]
+  }
+}

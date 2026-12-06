@@ -28,8 +28,11 @@ pub mod host;
 pub mod hub;
 pub mod hub_urls;
 pub mod identity;
+pub mod iis_maint;
+pub mod iis_maint_queries;
 pub mod iis_survey;
 pub mod legacy_sql;
+pub mod logs_tail;
 pub mod manifest;
 pub mod migrate_cmd;
 pub mod optout;
@@ -45,10 +48,13 @@ pub mod selftest;
 pub mod service_cmd;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod service_watch;
+pub mod site_survey;
 pub mod sql;
+pub mod sql_backup;
 pub mod store;
 pub mod supervisor;
 pub mod sys_module;
+pub mod sys_verbs;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod tool;
 pub mod update;
