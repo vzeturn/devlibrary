@@ -112,7 +112,7 @@ pub fn route(cmd: Command) -> Command {
         return export;
     }
     let mut cmd = crate::migrate_cmd::route(cmd);
-    if cmd.module.is_none() && cmd.kind == IIS_SURVEY {
+    if cmd.module.is_none() && (cmd.kind == IIS_SURVEY || cmd.kind == crate::pda_enroll_cmd::KIND) {
         cmd.module = Some("sys".into());
     }
     if cmd.module.is_none()
@@ -157,6 +157,7 @@ impl SysModule {
                 "sys.ping" => ctx.complete(&cmd.id, true, "pong"),
                 SELFTEST => self.start_selftest(ctx, cmd),
                 ATTACH => self.start_attach(ctx, cmd),
+                crate::pda_enroll_cmd::KIND => self.start_pda_enroll(ctx, cmd),
                 service_cmd::KIND => self.start_service(ctx, cmd),
                 IIS_SURVEY => {
                     let v = crate::iis_survey::answer(&crate::iis_survey::SystemIis);
@@ -252,6 +253,26 @@ impl SysModule {
         };
         spawn_hook(ctx, cmd, hook, &self.attach_busy, "attach", "an attach");
     }
+
+    /// Runs `pda.enroll` (RT-2172) through the attach hook on its own thread, never beside an
+    /// attach; the answer is a state and codes only (`crate::pda_enroll_cmd`).
+    fn start_pda_enroll(&self, ctx: &ModuleContext, cmd: Command) {
+        let attach = self.attach.clone();
+        let hook = SelfTestHook(Arc::new(move |args: &Value| {
+            crate::pda_enroll_cmd::handle(args, &|a: &Value| match &attach {
+                Some(h) => (h.0)(a),
+                None => (false, "sys: this build cannot attach a product".to_string()),
+            })
+        }));
+        spawn_hook(
+            ctx,
+            cmd,
+            hook,
+            &self.attach_busy,
+            "pda.enroll",
+            "an enrolment",
+        );
+    }
 }
 
 /// Runs `hook` for `cmd` on a thread named `name`, one at a time per `busy` flag.
@@ -345,6 +366,12 @@ mod tests {
         assert_eq!(route(command("other", None)).module, None);
         assert_eq!(route(command(ATTACH, None)).module.as_deref(), Some("sys"));
         assert_eq!(
+            route(command(crate::pda_enroll_cmd::KIND, None))
+                .module
+                .as_deref(),
+            Some("sys")
+        );
+        assert_eq!(
             route(command(service_cmd::KIND, None)).module.as_deref(),
             Some("sys")
         );
@@ -420,6 +447,46 @@ mod tests {
         assert!(!m.busy.load(Ordering::SeqCst));
         let none = SysModule::default();
         none.start_attach(&ctx, command(ATTACH, None));
+        assert!(!none.attach_busy.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn pda_enroll_runs_through_the_attach_hook_and_shares_its_busy_flag() {
+        let d = TestDir::new("sys-pda-enroll");
+        let ctx = ModuleContext::standalone("sys", dl_json::Value::Null, d.0.clone());
+        let seen = Arc::new(std::sync::Mutex::new(Vec::<Value>::new()));
+        let record = seen.clone();
+        let hook = SelfTestHook(Arc::new(move |args: &Value| {
+            record.lock().unwrap().push(args.clone());
+            (
+                true,
+                "pda-sync pda-enroll: exit 0\nPREFLIGHT OK".to_string(),
+            )
+        }));
+        let m = SysModule {
+            attach: Some(hook),
+            ..SysModule::default()
+        };
+        let mut cmd = command(crate::pda_enroll_cmd::KIND, None);
+        cmd.args = dl_json::json!({"url": "https://pda.example", "dry_run": true});
+        m.start_pda_enroll(&ctx, cmd);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while m.attach_busy.load(Ordering::SeqCst) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(!m.attach_busy.load(Ordering::SeqCst));
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.len(), 1);
+        assert_eq!(seen[0]["tool"].as_str(), Some(crate::pda_enroll_cmd::TOOL));
+        // Without a hook it answers and leaves the flag free.
+        let none = SysModule::default();
+        let mut cmd = command(crate::pda_enroll_cmd::KIND, None);
+        cmd.args = dl_json::json!({"url": "https://pda.example"});
+        none.start_pda_enroll(&ctx, cmd);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while none.attach_busy.load(Ordering::SeqCst) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
         assert!(!none.attach_busy.load(Ordering::SeqCst));
     }
 }

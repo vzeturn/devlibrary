@@ -13,11 +13,12 @@ import { findCodeById, listCodes, revokeCode } from '../repo/enrollCodes';
 import { getTenant, upsertTenant } from '../repo/tenants';
 import { agentsView, agentView, createEnrollCode, enqueueCommand } from '../services/admin';
 import { remoteAttach, remoteAttachBody } from '../services/remoteAttach';
+import { PDA_ENROLL_KIND, pdaEnrollCommand, sanitizePdaEnrollResult } from '../services/pdaEnroll';
 
 /** Tenants the RT hub mints for: `rt-<customer>`. RT reads and drives only agents of these tenants. */
 export const RT_TENANT_PREFIX = 'rt-';
 /** The only command kinds RT may queue. */
-export const RT_COMMANDS = ['iis.survey', 'migrate.run', 'migrate.status', 'update_now'] as const;
+export const RT_COMMANDS = ['iis.survey', 'migrate.run', 'migrate.status', 'pda.enroll', 'update_now'] as const;
 export const IIS_SURVEY_KIND = 'iis.survey';
 
 const DAY = 86400;
@@ -41,8 +42,8 @@ const bundleBody = z
 
 const attachBody = remoteAttachBody.pick({ module: true, external_id: true, secret: true, options: true, binding: true, ops: true, profile: true }).strict();
 
-/** Kinds that may carry a secret (ADR 0014: the product's one-time migration token). */
-export const RT_SECRET_COMMANDS = ['migrate.run'] as const;
+/** Kinds that may carry a secret (ADR 0014: the product's one-time migration token; RT-2172: the PDA enrol code). */
+export const RT_SECRET_COMMANDS = ['migrate.run', 'pda.enroll'] as const;
 /** A secret is `DL_AGENT_*` process variables for the agent, one line each (ADR 0014, PROTOCOL §4.2). */
 const commandSecret = z
   .record(z.string().regex(/^DL_AGENT_[A-Z0-9_]{1,60}$/, 'DL_AGENT_ followed by A-Z, 0-9, _'), z.string().min(1).max(4096).regex(/^[^\r\n\0]+$/, 'one line'))
@@ -206,6 +207,8 @@ rtRoutes.post('/agents/:id/commands', async (c) => {
   if (body.secret && !(RT_SECRET_COMMANDS as readonly string[]).includes(body.kind)) {
     throw new HttpError(400, 'secret_not_allowed', { allowed: [...RT_SECRET_COMMANDS] });
   }
+  // pda.enroll (RT-2172): checked args; the code is kept only for a real run.
+  const { args, secret } = body.kind === PDA_ENROLL_KIND ? pdaEnrollCommand(body) : { args: body.args, secret: body.secret };
   // The secret rides only in commands.secret: delivered once as args.env, cleared on delivery or expiry, never shown.
   const queued = await enqueueCommand(
     c.env,
@@ -213,8 +216,8 @@ rtRoutes.post('/agents/:id/commands', async (c) => {
       agent_id: agent.id,
       kind: body.kind,
       ...(body.module ? { module: body.module } : {}),
-      args: body.args,
-      ...(body.secret ? { secret: body.secret } : {}),
+      args,
+      ...(secret ? { secret } : {}),
       ttl_seconds: 3600,
     },
     nowSeconds(),
@@ -330,7 +333,8 @@ rtRoutes.get('/commands/:id', async (c) => {
   if (cmd.result_at !== null) status = cmd.result_ok === 1 ? 'succeeded' : 'failed';
   else if (cmd.delivered_at !== null) status = 'leased';
   else status = cmd.expires_at <= nowSeconds() ? 'expired' : 'queued';
-  const result = cmd.result_at !== null && cmd.result_output !== null ? sanitizeMigrateResult(cmd.kind, cmd.result_output) : null;
+  const output = cmd.result_at !== null ? cmd.result_output : null;
+  const result = output === null ? null : cmd.kind === PDA_ENROLL_KIND ? sanitizePdaEnrollResult(output) : sanitizeMigrateResult(cmd.kind, output);
   return c.json({
     id: cmd.id,
     agent_id: cmd.agent_id,

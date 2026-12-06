@@ -71,6 +71,8 @@ export function rtActor(header: string | undefined): string {
 
 /** Field names that hold a connection string, anywhere in the name (`connectionString`, `conn_str`, `connectionStringPos`). */
 export const CONNECTION_STRING_NAME = /conn(ection)?[_-]?str(ing)?/i;
+/** Field names that may hold a one-time code (`code`, `enroll_code`, `pda-code`): never stored, wherever they are sent (RT-2172). */
+export const ONE_TIME_CODE_NAME = /(^|[_-])code$/i;
 /** A value that looks like an ADO/ODBC/Npgsql connection string (names a server, database or login). */
 const CONNECTION_STRING_KEYWORDS =
   /\b(server|data\s+source|initial\s+catalog|databasename|database|user\s+id|uid|host|username|address|addr|network\s+address|provider|trusted_connection)\s*=|\bjdbc:/i;
@@ -118,7 +120,7 @@ function redactConnections(value: unknown, depth = 0): unknown {
         // A key that is itself a connection string is replaced, and its value with it.
         hidesConnectionString(k)
           ? [`${REDACTED}#${i}`, REDACTED]
-          : [k, v !== null && CONNECTION_STRING_NAME.test(k) ? REDACTED : redactConnections(v, depth + 1)],
+          : [k, v !== null && (CONNECTION_STRING_NAME.test(k) || ONE_TIME_CODE_NAME.test(k)) ? REDACTED : redactConnections(v, depth + 1)],
       ),
     );
   }
@@ -127,7 +129,7 @@ function redactConnections(value: unknown, depth = 0): unknown {
 
 /**
  * The request body as an RT audit row keeps it: connection strings (by field name or by content,
- * anywhere in the JSON) replaced by {@link REDACTED}, then the admin scrub (secret names, passwords,
+ * anywhere in the JSON) and fields named like a one-time code ({@link ONE_TIME_CODE_NAME}) replaced by {@link REDACTED}, then the admin scrub (secret names, passwords,
  * Bearer) and its length cap; a key that is a connection string is replaced too. A body that is not
  * JSON is stored as {@link REDACTED} when it, or its URL-decoded form, holds a connection string (or
  * does not decode), else with the admin scrub.

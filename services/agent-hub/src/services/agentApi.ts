@@ -13,6 +13,7 @@ import type { ConfigView } from './config';
 import { withHubUrls } from './enroll';
 import { agentHeld } from './holds';
 import { heartbeatSeconds, stableOffered } from './lanes';
+import { afterPdaEnroll } from './pdaEnroll';
 import { afterAttach } from './remoteAttach';
 
 export interface WireCommand {
@@ -89,6 +90,9 @@ export async function commandResult(
   const outcome = await saveResult(env.DB, agent.id, id, r, now);
   if (outcome === 'not_found') throw new HttpError(404, 'command_not_found');
   if (outcome === 'duplicate') throw new HttpError(409, 'result_already_recorded');
-  if (r.ok) await afterAttach(env, agent, id, now);
+  if (r.ok) {
+    await afterAttach(env, agent, id, now);
+    await afterPdaEnroll(env, agent, id, now);
+  }
   return {};
 }
