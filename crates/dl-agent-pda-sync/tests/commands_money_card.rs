@@ -108,9 +108,25 @@ fn top_up(card: &str, amount: i64) -> SyncCommand {
         card_no: card.into(),
         amount: Decimal::from(amount),
         clerk: "C07".into(),
+        check_no: None,
     };
     command(
         t::TOPUP,
+        p.to_json(),
+        MoneyCardTopUpPayload::aggregate_key(card),
+    )
+}
+
+fn pay_cmd(type_: &str, card: &str, amount: i64, check: Option<i64>) -> SyncCommand {
+    let p = MoneyCardTopUpPayload {
+        rvc_no: 3,
+        card_no: card.into(),
+        amount: Decimal::from(amount),
+        clerk: "C07".into(),
+        check_no: check,
+    };
+    command(
+        type_,
         p.to_json(),
         MoneyCardTopUpPayload::aggregate_key(card),
     )
@@ -348,4 +364,73 @@ fn the_log_carries_the_command_never_the_card_the_holder_or_the_amount() {
             || l.contains("GCARD")),
         "{lines:?}"
     );
+}
+
+#[test]
+fn a_top_up_on_a_check_needs_an_open_check_and_books_its_number() {
+    let store = FakeStore::new();
+    exec(&store, &issue(CARD, None));
+    refused(
+        &exec(&store, &pay_cmd(t::TOPUP, CARD, 100_000, Some(77))),
+        mc::CHECK_NOT_OPEN,
+    );
+    store.state().money_cards.open_checks.push((3, 77));
+    let r = exec(&store, &pay_cmd(t::TOPUP, CARD, 100_000, Some(77)));
+    assert_eq!(r.status, CommandStatus::Applied, "{:?}", r.reason);
+    assert_eq!(store.state().money_cards.trns[0].check_no, 77);
+}
+
+#[test]
+fn a_payment_debits_the_card_on_the_check_and_a_give_back_returns_at_most_what_was_paid() {
+    let store = FakeStore::new();
+    exec(&store, &issue(CARD, None));
+    exec(&store, &top_up(CARD, 500_000));
+    store.state().money_cards.open_checks.push((3, 77));
+
+    let paid = exec(&store, &pay_cmd(t::PAY, CARD, 200_000, Some(77)));
+    let a = MoneyCardTopUpResult::from_value(paid.result.as_ref().unwrap()).unwrap();
+    assert_eq!((a.trn_type, a.balance), (301, Decimal::from(300_000i64)));
+    let last = store.state().money_cards.trns.last().cloned().unwrap();
+    assert_eq!(
+        (last.check_no, last.amount),
+        (77, Decimal::from(-200_000i64))
+    );
+
+    refused(
+        &exec(&store, &pay_cmd(t::PAYVOID, CARD, 250_000, Some(77))),
+        mc::NOTHING_TO_REVERSE,
+    );
+    let back = exec(&store, &pay_cmd(t::PAYVOID, CARD, 200_000, Some(77)));
+    let b = MoneyCardTopUpResult::from_value(back.result.as_ref().unwrap()).unwrap();
+    assert_eq!(b.balance, Decimal::from(500_000i64));
+    refused(
+        &exec(&store, &pay_cmd(t::PAYVOID, CARD, 1, Some(77))),
+        mc::NOTHING_TO_REVERSE,
+    );
+}
+
+#[test]
+fn a_payment_is_refused_without_a_check_an_open_check_or_enough_balance_and_writes_nothing() {
+    let store = FakeStore::new();
+    exec(&store, &issue(CARD, None));
+    exec(&store, &top_up(CARD, 100_000));
+    let before = store.state().money_cards.trns.len();
+    refused(
+        &exec(&store, &pay_cmd(t::PAY, CARD, 1, None)),
+        mc::CHECK_REQUIRED,
+    );
+    refused(
+        &exec(&store, &pay_cmd(t::PAY, CARD, 1, Some(77))),
+        mc::CHECK_NOT_OPEN,
+    );
+    store.state().money_cards.open_checks.push((3, 77));
+    refused(
+        &exec(&store, &pay_cmd(t::PAY, CARD, 100_001, Some(77))),
+        mc::INSUFFICIENT,
+    );
+    refused(
+        &exec(&store, &pay_cmd(t::PAY, "NOPE", 1, Some(77))),
+        mc::NOT_FOUND,
+    );
+    assert_eq!(store.state().money_cards.trns.len(), before);
 }

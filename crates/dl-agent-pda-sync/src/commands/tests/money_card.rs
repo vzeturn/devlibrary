@@ -40,8 +40,12 @@ fn each_batch_is_bound_exactly_its_free_parameters() {
         card_no: "MC0001".into(),
         amount: Decimal::from(500_000i64),
         clerk: "C07".into(),
+        check_no: Some(77),
     };
     assert_eq!(free(&top_up_sql(), true), bound(&top_up_parameters(&t)));
+    for reverse in [false, true] {
+        assert_eq!(free(&pay_sql(), true), bound(&pay_parameters(&t, reverse)));
+    }
     let b = MoneyCardBalancePayload {
         card_no: "MC0001".into(),
         limit: 20,
@@ -56,7 +60,7 @@ fn each_batch_is_bound_exactly_its_free_parameters() {
 
 #[test]
 fn every_batch_starts_with_the_table_and_globpara_gates() {
-    for sql in [issue_sql(), top_up_sql(), balance_sql()] {
+    for sql in [issue_sql(), top_up_sql(), pay_sql(), balance_sql()] {
         assert!(sql.starts_with(GATES_SQL));
     }
     for has in [
@@ -95,14 +99,33 @@ fn the_batches_keep_the_vendor_shape_and_never_read_the_credit_card_columns() {
     for has in [
         "WITH (UPDLOCK, HOLDLOCK)",
         "THEN 102 ELSE 101 END",
-        "VALUES (@MC_TrnType, @RVCNo, 0, '0', @Amount, @MC_Now, @MC_TrnDate, @Clerk, @MC_Shift, @MC_AccountID)",
+        "VALUES (@MC_TrnType, @RVCNo, @CheckNo, '0', @Amount, @MC_Now, @MC_TrnDate, @Clerk, @MC_Shift, @MC_AccountID)",
         "ParaName IN ('CurYear', 'CurMonth', 'CurDay')",
         "FROM dbo.MealPeriod mp",
         "CAST(SCOPE_IDENTITY() AS BIGINT)",
         "'moneycard_not_found'",
         "'moneycard_not_active'",
+        "FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo AND RVC = @RVCNo AND Status = 1",
+        "'moneycard_check_not_open'",
     ] {
         assert!(TOPUP_SQL.contains(has), "top-up: {has}");
+    }
+    for has in [
+        "WITH (UPDLOCK, HOLDLOCK)",
+        "FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo AND RVC = @RVCNo AND Status = 1",
+        "VALUES (301, @RVCNo, @CheckNo, '0', CASE WHEN @Reverse = 1 THEN @Amount ELSE -@Amount END",
+        "TrnType = 301",
+        "ParaName IN ('CurYear', 'CurMonth', 'CurDay')",
+        "FROM dbo.MealPeriod mp",
+        "CAST(SCOPE_IDENTITY() AS BIGINT)",
+        "'moneycard_check_required'",
+        "'moneycard_check_not_open'",
+        "'moneycard_not_found'",
+        "'moneycard_not_active'",
+        "'moneycard_insufficient'",
+        "'moneycard_nothing_to_reverse'",
+    ] {
+        assert!(PAY_SQL.contains(has), "pay: {has}");
     }
     assert!(BALANCE_SQL.contains("TOP (@Limit)"));
     assert!(BALANCE_SQL.contains("@Before IS NULL OR e.TrnSeq < @Before"));
@@ -110,7 +133,7 @@ fn the_batches_keep_the_vendor_shape_and_never_read_the_credit_card_columns() {
     for never in ["INSERT", "UPDATE", "DELETE", "UPDLOCK"] {
         assert!(!BALANCE_SQL.contains(never), "balance: {never}");
     }
-    for sql in [issue_sql(), top_up_sql(), balance_sql()] {
+    for sql in [issue_sql(), top_up_sql(), pay_sql(), balance_sql()] {
         for never in [
             "CCardNo",
             "CCardHolder",

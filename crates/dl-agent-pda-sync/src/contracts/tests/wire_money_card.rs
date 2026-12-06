@@ -44,6 +44,7 @@ fn top_up(rvc: i32, card: &str, amount: &str, clerk: &str) -> MoneyCardTopUpPayl
         card_no: card.to_owned(),
         amount: dec(amount),
         clerk: clerk.to_owned(),
+        check_no: None,
     }
 }
 
@@ -59,10 +60,14 @@ fn balance(card: &str, limit: i32, before: Option<i64>) -> MoneyCardBalancePaylo
 fn the_types_are_interactive_and_the_writes_share_the_card_aggregate() {
     assert_eq!(money_card_types::ISSUE, "moneycard.issue");
     assert_eq!(money_card_types::TOPUP, "moneycard.topup");
+    assert_eq!(money_card_types::PAY, "moneycard.pay");
+    assert_eq!(money_card_types::PAYVOID, "moneycard.payvoid");
     assert_eq!(money_card_types::BALANCE, "moneycard.balance");
     for (t, attempts) in [
         (money_card_types::ISSUE, 3),
         (money_card_types::TOPUP, 3),
+        (money_card_types::PAY, 3),
+        (money_card_types::PAYVOID, 3),
         (money_card_types::BALANCE, 1),
     ] {
         let spec = site_command_contract::find(Some(t)).unwrap();
@@ -84,7 +89,12 @@ fn the_types_are_interactive_and_the_writes_share_the_card_aggregate() {
     );
     assert_eq!(
         money_card_types::WRITES,
-        &[money_card_types::ISSUE, money_card_types::TOPUP]
+        &[
+            money_card_types::ISSUE,
+            money_card_types::TOPUP,
+            money_card_types::PAY,
+            money_card_types::PAYVOID
+        ]
     );
 }
 
@@ -181,6 +191,15 @@ fn problems_use_the_dotnet_messages() {
     );
     assert_eq!(top_up(3, "MC0001", "1000000000000", "C07").problem(), None);
     assert_eq!(top_up(3, "MC0001", "1", "").problem(), Some(clerk));
+    let mut on_check = top_up(3, "MC0001", "1", "C07");
+    on_check.check_no = Some(0);
+    assert_eq!(on_check.problem(), Some("check_no must be positive"));
+    on_check.check_no = Some(9);
+    assert_eq!(on_check.problem(), None);
+    assert_eq!(
+        on_check.to_json(),
+        r#"{"rvc_no":3,"card_no":"MC0001","amount":1,"clerk":"C07","check_no":9}"#
+    );
 
     assert_eq!(balance("MC0001", 1, None).problem(), None);
     assert_eq!(balance("MC0001", 200, Some(1)).problem(), None);

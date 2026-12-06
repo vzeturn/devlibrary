@@ -193,6 +193,8 @@ pub mod site_command_contract {
         // ADR 0208: the money card verbs; the command log dedupes a write, a read is tried once.
         spec(money_card_types::ISSUE, Interactive, 3),
         spec(money_card_types::TOPUP, Interactive, 3),
+        spec(money_card_types::PAY, Interactive, 3), // RT-1959, log dedupes
+        spec(money_card_types::PAYVOID, Interactive, 3),
         spec(money_card_types::BALANCE, Interactive, 1),
         spec(t::CHECK_CANCEL_EMPTY, Durable, 8),
         // RT-1413: the guest of a check; waits for the store like the empty-bill cleanup.

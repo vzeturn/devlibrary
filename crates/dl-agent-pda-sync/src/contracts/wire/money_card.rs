@@ -17,12 +17,16 @@ pub mod money_card_types {
     pub const ISSUE: &str = "moneycard.issue";
     /// Top a card up: one `MoneyCardTrn` row of type 101 / 102 (POS WIN `Add_Trn`).
     pub const TOPUP: &str = "moneycard.topup";
+    /// Pay a check with the card (RT-1959): one `MoneyCardTrn` row of type 301, a debit, on the check.
+    pub const PAY: &str = "moneycard.pay";
+    /// Give a payment back (RT-1959): the positive 301 row, up to what the check paid.
+    pub const PAYVOID: &str = "moneycard.payvoid";
     /// Read-only: the card, its balance and its latest ledger rows.
     pub const BALANCE: &str = "moneycard.balance";
     /// Every money card type.
-    pub const ALL: &[&str] = &[ISSUE, TOPUP, BALANCE];
+    pub const ALL: &[&str] = &[ISSUE, TOPUP, PAY, PAYVOID, BALANCE];
     /// The types that write (one SQL transaction with their `Pda_SyncCommandLog` row).
-    pub const WRITES: &[&str] = &[ISSUE, TOPUP];
+    pub const WRITES: &[&str] = &[ISSUE, TOPUP, PAY, PAYVOID];
 }
 
 /// The rejection reasons of the money card verbs (`MoneyCardReasons`).
@@ -44,6 +48,14 @@ pub mod money_card_reasons {
     pub const NOT_ACTIVE: &str = "moneycard_not_active";
     /// The holder name has a character the store's TCVN3 text cannot hold.
     pub const TEXT_UNSUPPORTED: &str = "moneycard_text_unsupported";
+    /// The check of a top-up or payment is not an open check of the outlet (RT-1959).
+    pub const CHECK_NOT_OPEN: &str = "moneycard_check_not_open";
+    /// A payment came without a check.
+    pub const CHECK_REQUIRED: &str = "moneycard_check_required";
+    /// The card's balance is below the payment.
+    pub const INSUFFICIENT: &str = "moneycard_insufficient";
+    /// A payment reversal is above what the check paid with this card.
+    pub const NOTHING_TO_REVERSE: &str = "moneycard_nothing_to_reverse";
 }
 
 /// Most UTF-16 units of a card number (`MaxCardNo`).
@@ -144,6 +156,8 @@ pub struct MoneyCardTopUpPayload {
     pub amount: Decimal,
     /// `MoneyCardTrn.Cashier`.
     pub clerk: String,
+    /// `MoneyCardTrn.CheckNo` when the top-up is rung on a check (RT-1959); `None` = 0 (POS WIN's manual add).
+    pub check_no: Option<i64>,
 }
 
 impl MoneyCardTopUpPayload {
@@ -167,6 +181,9 @@ impl MoneyCardTopUpPayload {
         if self.amount.trunc(4) != self.amount {
             return Some("amount must have at most 4 decimal places");
         }
+        if self.check_no.is_some_and(|c| c <= 0) {
+            return Some("check_no must be positive");
+        }
         clerk_problem(&self.clerk)
     }
 }
@@ -178,6 +195,7 @@ impl WireJson for MoneyCardTopUpPayload {
         w.key("card_no").string(&self.card_no);
         w.key("amount").decimal(&self.amount);
         w.key("clerk").string(&self.clerk);
+        json::opt_int(w, "check_no", self.check_no);
         w.end_object();
     }
 
@@ -187,6 +205,7 @@ impl WireJson for MoneyCardTopUpPayload {
             card_no: o.string("card_no")?,
             amount: o.decimal("amount")?,
             clerk: o.string("clerk")?,
+            check_no: o.opt_int("check_no")?,
         })
     }
 }

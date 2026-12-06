@@ -137,6 +137,7 @@ fn all() -> Vec<Found> {
         "money_card.top_up_sql",
         &sql_money_card::top_up_sql(),
     ));
+    v.push(variant("money_card.pay_sql", &sql_money_card::pay_sql()));
     v.push(variant(
         "money_card.balance_sql",
         &sql_money_card::balance_sql(),

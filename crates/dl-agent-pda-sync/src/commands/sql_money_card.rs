@@ -22,6 +22,26 @@ use crate::contracts::wire::{
 };
 use crate::util::ctx::Ctx;
 
+/// The booking context shared by the top-up and the payment rows: the store's clock, the outlet's business date
+/// (`Para` `CurYear`, `CurMonth`, `CurDay`, else today) and the current meal period (else 1).
+macro_rules! mc_booking_context {
+    () => {
+        r"DECLARE @MC_Now DATETIME = GETDATE();
+DECLARE @MC_IYear INT, @MC_IMonth INT, @MC_IDay INT;
+SELECT @MC_IYear  = MAX(CASE WHEN ParaName = 'CurYear'  THEN TRY_CAST(ParaStr AS INT) END),
+       @MC_IMonth = MAX(CASE WHEN ParaName = 'CurMonth' THEN TRY_CAST(ParaStr AS INT) END),
+       @MC_IDay   = MAX(CASE WHEN ParaName = 'CurDay'   THEN TRY_CAST(ParaStr AS INT) END)
+  FROM dbo.Para
+ WHERE RVC = @RVCNo AND ParaName IN ('CurYear', 'CurMonth', 'CurDay');
+DECLARE @MC_TrnDate DATETIME = ISNULL(TRY_CAST(
+    RIGHT('0000' + CAST(@MC_IYear AS VARCHAR(4)), 4) + RIGHT('00' + CAST(@MC_IMonth AS VARCHAR(2)), 2)
+    + RIGHT('00' + CAST(@MC_IDay AS VARCHAR(2)), 2) AS DATETIME), CAST(CAST(@MC_Now AS DATE) AS DATETIME));
+DECLARE @MC_Shift INT = ISNULL(NULLIF((SELECT TOP 1 mp.MealNo FROM dbo.MealPeriod mp WHERE mp.RVCNo = @RVCNo AND ((DATEPART(HOUR,GETDATE())*100+DATEPART(MINUTE,GETDATE())) BETWEEN mp.FromTime AND mp.ToTime OR (mp.ToTime < mp.FromTime AND (DATEPART(HOUR,GETDATE())*100+DATEPART(MINUTE,GETDATE())) < mp.ToTime) OR (mp.ToTime < mp.FromTime AND (DATEPART(HOUR,GETDATE())*100+DATEPART(MINUTE,GETDATE())) > mp.FromTime)) ORDER BY mp.MealNo), 0), 1);
+IF @MC_Shift IS NULL OR @MC_Shift <= 0 SET @MC_Shift = 1;
+"
+    };
+}
+
 /// The vendor's default `AccNotes` (no holder name).
 pub const DEFAULT_NOTES: &str = "Gift Card Auto Created";
 
@@ -99,10 +119,11 @@ SELECT 0 AS IsOut, '' AS Reason, @MC_AccountID AS AccountID, 0 AS AccountStatus,
 ";
 
 /// `moneycard.topup` after [`GATES_SQL`]: the card's newest open account (locked), then the
-/// vendor `Add_Trn` row: type 101 for the account's first row, 102 after, `CheckNo` 0 and
+/// vendor `Add_Trn` row: type 101 for the account's first row, 102 after, `CheckNo` the check it is rung on (RT-1959, else 0) and
 /// `Notes` '0' like `ManualAdd`, `TrnDate` the outlet's business date (`Para` `CurYear`,
 /// `CurMonth`, `CurDay`, else today) and `ShiftNo` the current `MealPeriod` (else 1).
-pub const TOPUP_SQL: &str = r"DECLARE @MC_AccountNo BIGINT, @MC_AccountID VARCHAR(30), @MC_Status INT;
+pub const TOPUP_SQL: &str = concat!(
+    r"DECLARE @MC_AccountNo BIGINT, @MC_AccountID VARCHAR(30), @MC_Status INT;
 SELECT TOP 1 @MC_AccountNo = CAST(AccountNo AS BIGINT),
        @MC_AccountID = LTRIM(RTRIM(ISNULL(AccountID, ''))), @MC_Status = ISNULL(AccountStatus, 0)
   FROM dbo.MoneyCardAccount WITH (UPDLOCK, HOLDLOCK)
@@ -118,29 +139,86 @@ BEGIN
     SELECT 1 AS IsOut, 'moneycard_not_active' AS Reason;
     RETURN;
 END;
+IF @CheckNo <> 0 AND NOT EXISTS (SELECT 1 FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo AND RVC = @RVCNo AND Status = 1)
+BEGIN
+    SELECT 1 AS IsOut, 'moneycard_check_not_open' AS Reason;
+    RETURN;
+END;
 DECLARE @MC_TrnType INT = CASE WHEN EXISTS (SELECT 1 FROM dbo.MoneyCardTrn WITH (UPDLOCK, HOLDLOCK)
                                              WHERE AccountID = @MC_AccountID) THEN 102 ELSE 101 END;
-DECLARE @MC_Now DATETIME = GETDATE();
-DECLARE @MC_IYear INT, @MC_IMonth INT, @MC_IDay INT;
-SELECT @MC_IYear  = MAX(CASE WHEN ParaName = 'CurYear'  THEN TRY_CAST(ParaStr AS INT) END),
-       @MC_IMonth = MAX(CASE WHEN ParaName = 'CurMonth' THEN TRY_CAST(ParaStr AS INT) END),
-       @MC_IDay   = MAX(CASE WHEN ParaName = 'CurDay'   THEN TRY_CAST(ParaStr AS INT) END)
-  FROM dbo.Para
- WHERE RVC = @RVCNo AND ParaName IN ('CurYear', 'CurMonth', 'CurDay');
-DECLARE @MC_TrnDate DATETIME = ISNULL(TRY_CAST(
-    RIGHT('0000' + CAST(@MC_IYear AS VARCHAR(4)), 4) + RIGHT('00' + CAST(@MC_IMonth AS VARCHAR(2)), 2)
-    + RIGHT('00' + CAST(@MC_IDay AS VARCHAR(2)), 2) AS DATETIME), CAST(CAST(@MC_Now AS DATE) AS DATETIME));
-DECLARE @MC_Shift INT = ISNULL(NULLIF((SELECT TOP 1 mp.MealNo FROM dbo.MealPeriod mp WHERE mp.RVCNo = @RVCNo AND ((DATEPART(HOUR,GETDATE())*100+DATEPART(MINUTE,GETDATE())) BETWEEN mp.FromTime AND mp.ToTime OR (mp.ToTime < mp.FromTime AND (DATEPART(HOUR,GETDATE())*100+DATEPART(MINUTE,GETDATE())) < mp.ToTime) OR (mp.ToTime < mp.FromTime AND (DATEPART(HOUR,GETDATE())*100+DATEPART(MINUTE,GETDATE())) > mp.FromTime)) ORDER BY mp.MealNo), 0), 1);
-IF @MC_Shift IS NULL OR @MC_Shift <= 0 SET @MC_Shift = 1;
-INSERT INTO dbo.MoneyCardTrn (TrnType, RVC, CheckNo, Notes, TrnAmount, TrnTime, TrnDate, Cashier, ShiftNo, AccountID)
-VALUES (@MC_TrnType, @RVCNo, 0, '0', @Amount, @MC_Now, @MC_TrnDate, @Clerk, @MC_Shift, @MC_AccountID);
+",
+    mc_booking_context!(),
+    r"INSERT INTO dbo.MoneyCardTrn (TrnType, RVC, CheckNo, Notes, TrnAmount, TrnTime, TrnDate, Cashier, ShiftNo, AccountID)
+VALUES (@MC_TrnType, @RVCNo, @CheckNo, '0', @Amount, @MC_Now, @MC_TrnDate, @Clerk, @MC_Shift, @MC_AccountID);
 DECLARE @MC_TrnSeq BIGINT = CAST(SCOPE_IDENTITY() AS BIGINT);
 IF @MC_TrnSeq IS NULL THROW 51332, 'The MoneyCardTrn insert returned no identity.', 1;
 SELECT 0 AS IsOut, '' AS Reason, @MC_AccountID AS AccountID, @MC_TrnSeq AS TrnSeq, @MC_TrnType AS TrnType,
        CAST(ISNULL((SELECT SUM(TrnAmount) FROM dbo.MoneyCardTrn WHERE AccountID = @MC_AccountID), 0)
             AS DECIMAL(19, 4)) AS Balance,
        CONVERT(VARCHAR(19), @MC_Now, 126) AS TrnTime;
-";
+"
+);
+
+/// `moneycard.pay` / `moneycard.payvoid` after [`GATES_SQL`] (RT-1959 S033d, ADR 0208 addendum): the money card tender of an
+/// OPEN check (POS WIN `PayMoneyCard`): one `MoneyCardTrn` row of type 301 on the card's open account, the amount NEGATIVE
+/// (a debit) with the check number, refused when the card cannot cover it (`@Reverse = 0`); `@Reverse = 1` books the same
+/// type with a POSITIVE amount, only up to what the check's own 301 rows net (the tender was removed or the check voided).
+/// The tender line itself is the separate `order.tender_add` command. The 301 type and sign are decompiled, not verified.
+pub const PAY_SQL: &str = concat!(
+    r"DECLARE @MC_AccountNo BIGINT, @MC_AccountID VARCHAR(30), @MC_Status INT;
+IF ISNULL(@CheckNo, 0) <= 0
+BEGIN
+    SELECT 1 AS IsOut, 'moneycard_check_required' AS Reason;
+    RETURN;
+END;
+IF NOT EXISTS (SELECT 1 FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo AND RVC = @RVCNo AND Status = 1)
+BEGIN
+    SELECT 1 AS IsOut, 'moneycard_check_not_open' AS Reason;
+    RETURN;
+END;
+SELECT TOP 1 @MC_AccountNo = CAST(AccountNo AS BIGINT),
+       @MC_AccountID = LTRIM(RTRIM(ISNULL(AccountID, ''))), @MC_Status = ISNULL(AccountStatus, 0)
+  FROM dbo.MoneyCardAccount WITH (UPDLOCK, HOLDLOCK)
+ WHERE CardID = @CardID AND AccountStatus < 9
+ ORDER BY AccountNo DESC;
+IF @MC_AccountNo IS NULL
+BEGIN
+    SELECT 1 AS IsOut, 'moneycard_not_found' AS Reason;
+    RETURN;
+END;
+IF @MC_Status <> 0 OR @MC_AccountID = ''
+BEGIN
+    SELECT 1 AS IsOut, 'moneycard_not_active' AS Reason;
+    RETURN;
+END;
+DECLARE @MC_Balance DECIMAL(19, 4) = ISNULL((SELECT SUM(TrnAmount) FROM dbo.MoneyCardTrn WITH (UPDLOCK, HOLDLOCK)
+                                              WHERE AccountID = @MC_AccountID), 0);
+DECLARE @MC_Paid DECIMAL(19, 4) = -ISNULL((SELECT SUM(TrnAmount) FROM dbo.MoneyCardTrn
+                                            WHERE AccountID = @MC_AccountID AND TrnType = 301
+                                              AND RVC = @RVCNo AND CheckNo = @CheckNo), 0);
+IF @Reverse = 0 AND @MC_Balance < @Amount
+BEGIN
+    SELECT 1 AS IsOut, 'moneycard_insufficient' AS Reason;
+    RETURN;
+END;
+IF @Reverse = 1 AND @MC_Paid < @Amount
+BEGIN
+    SELECT 1 AS IsOut, 'moneycard_nothing_to_reverse' AS Reason;
+    RETURN;
+END;
+",
+    mc_booking_context!(),
+    r"INSERT INTO dbo.MoneyCardTrn (TrnType, RVC, CheckNo, Notes, TrnAmount, TrnTime, TrnDate, Cashier, ShiftNo, AccountID)
+VALUES (301, @RVCNo, @CheckNo, '0', CASE WHEN @Reverse = 1 THEN @Amount ELSE -@Amount END, @MC_Now, @MC_TrnDate, @Clerk,
+        @MC_Shift, @MC_AccountID);
+DECLARE @MC_TrnSeq BIGINT = CAST(SCOPE_IDENTITY() AS BIGINT);
+IF @MC_TrnSeq IS NULL THROW 51333, 'The MoneyCardTrn payment insert returned no identity.', 1;
+SELECT 0 AS IsOut, '' AS Reason, @MC_AccountID AS AccountID, @MC_TrnSeq AS TrnSeq, 301 AS TrnType,
+       CAST(ISNULL((SELECT SUM(TrnAmount) FROM dbo.MoneyCardTrn WHERE AccountID = @MC_AccountID), 0)
+            AS DECIMAL(19, 4)) AS Balance,
+       CONVERT(VARCHAR(19), @MC_Now, 126) AS TrnTime;
+"
+);
 
 /// `moneycard.balance` after [`GATES_SQL`]: the card's newest open account (status row), then
 /// its ledger rows newest first with the running balance after each (`@Before`: rows below
@@ -186,6 +264,11 @@ pub fn top_up_sql() -> String {
     [GATES_SQL, TOPUP_SQL].concat()
 }
 
+/// The full payment batch (`moneycard.pay`, `moneycard.payvoid`).
+pub fn pay_sql() -> String {
+    [GATES_SQL, PAY_SQL].concat()
+}
+
 /// The full balance batch.
 pub fn balance_sql() -> String {
     [GATES_SQL, BALANCE_SQL].concat()
@@ -218,7 +301,15 @@ pub fn top_up_parameters(p: &MoneyCardTopUpPayload) -> Vec<Param> {
         card(&p.card_no),
         sql::text_param("Clerk", Some(p.clerk.trim())),
         sql::money_param("Amount", p.amount),
+        Param::new("CheckNo", p.check_no.unwrap_or(0)),
     ]
+}
+
+/// The parameters of [`pay_sql`]: the top-up's, then `@Reverse` (1 = give the amount back).
+pub fn pay_parameters(p: &MoneyCardTopUpPayload, reverse: bool) -> Vec<Param> {
+    let mut v = top_up_parameters(p);
+    v.push(Param::new("Reverse", i32::from(reverse)));
+    v
 }
 
 /// The parameters of [`balance_sql`].
@@ -282,6 +373,30 @@ pub fn entry(row: &Row) -> Result<MoneyCardStoreEntry> {
     })
 }
 
+/// The booked row of a top-up or payment batch, or its refusal.
+fn booked(
+    r: &Results,
+    p: &MoneyCardTopUpPayload,
+    what: &str,
+) -> Result<MoneyCardOutcome<MoneyCardTopUpResult>> {
+    let Some((is_out, reason, row)) = status_row(r, 2)? else {
+        return Err(no_status(what));
+    };
+    if is_out != 0 {
+        return Ok(MoneyCardOutcome::Refused(reason));
+    }
+    Ok(MoneyCardOutcome::Done(MoneyCardTopUpResult {
+        rvc_no: p.rvc_no,
+        card_no: p.card_no.trim().to_owned(),
+        account_id: sql::text(row, 2).unwrap_or_default(),
+        trn_seq: sql::int64(row, 3)?,
+        trn_type: sql::int32(row, 4)?,
+        amount: p.amount,
+        balance: sql::number(row, 5)?,
+        trn_time: sql::text(row, 6).unwrap_or_default(),
+    }))
+}
+
 impl MoneyCardUnit for SqlSiteCommandUnit<'_> {
     fn issue(
         &mut self,
@@ -312,22 +427,17 @@ impl MoneyCardUnit for SqlSiteCommandUnit<'_> {
         ctx: &Ctx,
     ) -> Result<MoneyCardOutcome<MoneyCardTopUpResult>> {
         let r = sql::query(self.c, &top_up_sql(), &top_up_parameters(p), ctx)?;
-        let Some((is_out, reason, row)) = status_row(&r, 2)? else {
-            return Err(no_status("top-up"));
-        };
-        if is_out != 0 {
-            return Ok(MoneyCardOutcome::Refused(reason));
-        }
-        Ok(MoneyCardOutcome::Done(MoneyCardTopUpResult {
-            rvc_no: p.rvc_no,
-            card_no: p.card_no.trim().to_owned(),
-            account_id: sql::text(row, 2).unwrap_or_default(),
-            trn_seq: sql::int64(row, 3)?,
-            trn_type: sql::int32(row, 4)?,
-            amount: p.amount,
-            balance: sql::number(row, 5)?,
-            trn_time: sql::text(row, 6).unwrap_or_default(),
-        }))
+        booked(&r, p, "top-up")
+    }
+
+    fn pay(
+        &mut self,
+        p: &MoneyCardTopUpPayload,
+        reverse: bool,
+        ctx: &Ctx,
+    ) -> Result<MoneyCardOutcome<MoneyCardTopUpResult>> {
+        let r = sql::query(self.c, &pay_sql(), &pay_parameters(p, reverse), ctx)?;
+        booked(&r, p, "payment")
     }
 }
 
