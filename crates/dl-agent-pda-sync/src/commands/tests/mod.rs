@@ -8,6 +8,8 @@ mod fo_guest_picture;
 mod fo_hotel_date;
 mod fo_inhouse;
 mod fo_post_batch;
+mod foc;
+mod line_edit;
 mod money_card;
 mod order_residue;
 mod other_pay;

@@ -65,9 +65,9 @@ use dl_agent_pda_sync::contracts::mapping::VendorRow;
 use dl_agent_pda_sync::contracts::wire::{
     CheckStateHeader, OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckLine,
     OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckReopenPayload, OrderCheckResult,
-    OrderComboPostPayload, OrderCoversPayload, OrderItemPostPayload, OrderItemVoidPayload,
-    OrderItemsMovePayload, OrderPoNumberPayload, OrderRoomChargePayload, OrderSendPayload,
-    OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload,
+    OrderComboPostPayload, OrderCoversPayload, OrderFocSettlePayload, OrderItemPostPayload,
+    OrderItemVoidPayload, OrderItemsMovePayload, OrderPoNumberPayload, OrderRoomChargePayload,
+    OrderSendPayload, OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload,
     OrderTenderRemovePayload, ReservationSavePayload, SyncCommandResult, kds_line_actions,
     order_command_reasons as reasons,
 };
@@ -720,6 +720,10 @@ impl OrderCommandUnit for Unit<'_> {
 
     fn add_tender(&mut self, p: &OrderTenderAddPayload, _: &Ctx) -> Result<OrderPostOutcome> {
         Ok(self.fake_add_tender(p))
+    }
+
+    fn add_foc(&mut self, p: &OrderFocSettlePayload, _: &Ctx) -> Result<OrderPostOutcome> {
+        Ok(self.fake_add_foc(p))
     }
 
     fn add_room_charge(&mut self, p: &OrderRoomChargePayload, _: &Ctx) -> Result<OrderPostOutcome> {

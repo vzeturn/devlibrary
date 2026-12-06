@@ -12,17 +12,17 @@ use super::sql_other_pay;
 use super::sql_store::SqlSiteCommandUnit;
 use super::sql_text as q;
 use super::units::{
-    DiscountOutcome, OrderCloseOutcome, OrderCommandUnit, OrderLineFacts, OrderPostOutcome,
-    OrderReopenOutcome,
+    DiscountOutcome, LineEditFacts, OrderCloseOutcome, OrderCommandUnit, OrderLineFacts,
+    OrderPostOutcome, OrderReopenOutcome,
 };
 use crate::contracts::mapping::tcvn3;
 use crate::contracts::wire::{
     CheckStateHeader, OrderCheckClosePayload, OrderCheckLine, OrderCheckOpenPayload,
     OrderCheckReopenPayload, OrderCheckResult, OrderComboPostPayload, OrderCoversPayload,
     OrderDiscountApplyPayload, OrderDiscountApplyResult, OrderDiscountRemovePayload,
-    OrderDiscountRemoveResult, OrderItemPostPayload, OrderItemVoidPayload, OrderRoomChargePayload,
-    OrderRoundingSetPayload, OrderSendPayload, OrderTenderAddPayload, OrderTenderRemovePayload,
-    OrderTipAddPayload, order_command_reasons as reasons,
+    OrderDiscountRemoveResult, OrderFocSettlePayload, OrderItemPostPayload, OrderItemVoidPayload,
+    OrderRoomChargePayload, OrderRoundingSetPayload, OrderSendPayload, OrderTenderAddPayload,
+    OrderTenderRemovePayload, OrderTipAddPayload, order_command_reasons as reasons,
 };
 use crate::util::ctx::Ctx;
 use crate::util::store_text;
@@ -239,6 +239,26 @@ impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
         }))
     }
 
+    fn line_edit_facts(
+        &mut self,
+        rvc_no: i32,
+        check_no: i64,
+        trn_seq: i64,
+        ctx: &Ctx,
+    ) -> Result<Option<LineEditFacts>> {
+        super::sql_line_edit::line_edit_facts(self, rvc_no, check_no, trn_seq, ctx)
+    }
+
+    fn set_line_note(
+        &mut self,
+        trn_seq: i64,
+        item_code: &str,
+        note: &str,
+        ctx: &Ctx,
+    ) -> Result<bool> {
+        super::sql_line_edit::set_line_note(self, trn_seq, item_code, note, ctx)
+    }
+
     fn post_item(&mut self, payload: &OrderItemPostPayload, ctx: &Ctx) -> Result<OrderPostOutcome> {
         let r = match sql::query(self.c, b::POST_ITEM, &post_parameters(payload), ctx) {
             Ok(r) => r,
@@ -401,6 +421,10 @@ impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
         ctx: &Ctx,
     ) -> Result<OrderPostOutcome> {
         sql_money::add_tender(self, payload, ctx)
+    }
+
+    fn add_foc(&mut self, payload: &OrderFocSettlePayload, ctx: &Ctx) -> Result<OrderPostOutcome> {
+        sql_money::add_foc(self, payload, ctx)
     }
 
     fn add_room_charge(

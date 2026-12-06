@@ -24,6 +24,7 @@ pub mod ar_correction;
 pub mod ar_post_invoice;
 pub mod batches;
 pub mod batches_discount;
+pub mod batches_foc;
 pub mod batches_folio;
 pub mod batches_money;
 pub mod batches_other_pay;
@@ -68,6 +69,7 @@ mod sql_fo_ar;
 mod sql_fo_guest_picture;
 mod sql_fo_hotel_date;
 mod sql_fo_post_batch;
+mod sql_line_edit;
 mod sql_meal_check;
 mod sql_meal_groups;
 mod sql_money;
@@ -163,8 +165,8 @@ pub use txn_value::{
 };
 pub use units::{
     CashierApply, CashierCommandUnit, CheckMoneyFacts, CommandWork, EmptyBillFacts, FolioReversal,
-    OrderCloseOutcome, OrderCommandUnit, OrderLineFacts, OrderPostOutcome, OrderReopenOutcome,
-    SiteCommandStore, SiteCommandUnit, StoreColumn, TableCommandUnit,
+    LineEditFacts, OrderCloseOutcome, OrderCommandUnit, OrderLineFacts, OrderPostOutcome,
+    OrderReopenOutcome, SiteCommandStore, SiteCommandUnit, StoreColumn, TableCommandUnit,
 };
 pub use verify::{VerifyCommandHandler, VerifyParts};
 pub use verify_manifest::{
@@ -202,9 +204,13 @@ pub mod params {
         POST_SQL as FO_POST_SQL, SAVE_LOG_SQL as FO_POST_SAVE_LOG_SQL,
         post_parameters as fo_post_parameters,
     };
+    pub use super::sql_line_edit::{
+        LINE_EDIT_FACTS, LINE_NOTE as LINE_EDIT_NOTE, SET_NOTE as LINE_EDIT_SET_NOTE,
+        set_note_parameters,
+    };
     pub use super::sql_money::{
-        check_close_parameters, check_reopen_parameters, room_charge_parameters,
-        tender_add_parameters, tender_remove_parameters,
+        check_close_parameters, check_reopen_parameters, foc_settle_parameters,
+        room_charge_parameters, tender_add_parameters, tender_remove_parameters,
     };
     pub use super::sql_money_card::{
         BALANCE_SQL as MONEY_CARD_BALANCE_SQL, GATES_SQL as MONEY_CARD_GATES_SQL,

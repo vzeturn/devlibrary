@@ -32,6 +32,8 @@ pub mod money_command_types {
     pub const TIP_ADD: &str = "order.tip_add";
     /// Set or clear the rounding adjustment line (TrnCode 810) of an open check (RT-2107 S5).
     pub const ROUNDING_SET: &str = "order.rounding_set";
+    /// Settle part or all of an open check as a FOC (complimentary) tender (RT-2107 S6, POS WIN FOC payment).
+    pub const FOC_SETTLE: &str = "order.foc_settle";
     /// All money verbs.
     pub const ALL: &[&str] = &[
         TENDER_ADD,
@@ -43,6 +45,7 @@ pub mod money_command_types {
         DISCOUNT_REMOVE,
         TIP_ADD,
         ROUNDING_SET,
+        FOC_SETTLE,
     ];
 }
 
