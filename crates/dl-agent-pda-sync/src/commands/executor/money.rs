@@ -12,8 +12,8 @@ use crate::config::codes;
 use crate::contracts::WireJson;
 use crate::contracts::wire::{
     CommandStatus, OrderCheckClosePayload, OrderCheckReopenPayload, OrderCheckReopenResult,
-    OrderRoomChargePayload, OrderTenderAddPayload, OrderTenderRemovePayload, SyncCommand,
-    SyncCommandResult, site_event_levels,
+    OrderFocSettlePayload, OrderRoomChargePayload, OrderTenderAddPayload, OrderTenderRemovePayload,
+    SyncCommand, SyncCommandResult, site_event_levels,
 };
 use crate::util::ctx::Ctx;
 
@@ -27,6 +27,26 @@ impl SiteCommandExecutor {
             c,
             &mut |unit, t| {
                 let posted = unit.orders().add_tender(&p, t)?;
+                if let Some(reason) = &posted.reason {
+                    return Ok(self.reject(c, reason));
+                }
+                self.applied_check(c, unit, p.rvc_no, p.check_no, t, Some(posted.trn_seq), None)
+            },
+            ctx,
+        )
+    }
+
+    /// `order.foc_settle` (RT-2107 S6): one FOC tender line; the store refuses a code that is not a FOC code, an
+    /// amount above what the check owes and a locked tender, with nothing written.
+    pub(super) fn foc_settle(&self, c: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
+        let p = match self.payload(c, "an order.foc_settle", OrderFocSettlePayload::problem) {
+            Ok(p) => p,
+            Err(r) => return Ok(*r),
+        };
+        self.run_guarded(
+            c,
+            &mut |unit, t| {
+                let posted = unit.orders().add_foc(&p, t)?;
                 if let Some(reason) = &posted.reason {
                     return Ok(self.reject(c, reason));
                 }

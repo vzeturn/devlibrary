@@ -186,6 +186,7 @@ pub mod site_command_contract {
         // RT-2107: a cashier waits for the discount like a tender.
         spec(m::DISCOUNT_APPLY, Interactive, 3),
         spec(m::DISCOUNT_REMOVE, Interactive, 3),
+        spec(m::FOC_SETTLE, Interactive, 3), // RT-2107 S6
         // ADR 0208: the money card verbs; the command log dedupes a write, a read is tried once.
         spec(money_card_types::ISSUE, Interactive, 3),
         spec(money_card_types::TOPUP, Interactive, 3),

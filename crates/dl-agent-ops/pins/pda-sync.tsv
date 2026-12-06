@@ -206,6 +206,7 @@ lit	src/outbox/resnapshots.rs:169	53285cc85d393b88ed109462f995531f0e22c99e2ee98b
 lit	src/commands/master/menu.rs:102	53500b26d755af15ef6169b62dd862cd89e88f1a6be0d036211f0fdb186439ab	106
 lit	src/commands/sql_table.rs:157	5359d7b88171d75881d98e94bafa97a3849e62792ab0c4e7202a92ef06cfa9b4	24
 lit	src/commands/master/store.rs:26 CREATE_LOCK_SQL	53759b6a73ee915367c25d41eafaeedfe45881dd61cad1f920d4986a77b40457	151
+lit	src/commands/batches_foc.rs:8 FOC_SETTLE	53897754907a62b8f4fcd54fcc8b21372f09f62c363ef389d71f2c70678fce45	3824
 lit	src/commands/sql_store.rs:361	549a1ffb99238f3fd17f47b6fa1246a3e5228dab5781aca5146348fda3d5614e	49
 lit	src/commands/batches.rs:1100 LOCK_CHECK	557526aa15415249ca45878d8612a8eecf65c68088b759f02532fb865264898a	109
 lit	src/commands/sql_store.rs:297	55baf61c992267c5bbcc6cd2923181c9452c97b3ad4557685e4e1a19956cac35	59

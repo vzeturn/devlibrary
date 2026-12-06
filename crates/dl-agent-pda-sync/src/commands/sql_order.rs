@@ -19,8 +19,8 @@ use crate::contracts::wire::{
     CheckStateHeader, OrderCheckClosePayload, OrderCheckLine, OrderCheckOpenPayload,
     OrderCheckReopenPayload, OrderCheckResult, OrderComboPostPayload, OrderCoversPayload,
     OrderDiscountApplyPayload, OrderDiscountApplyResult, OrderDiscountRemovePayload,
-    OrderDiscountRemoveResult, OrderItemPostPayload, OrderItemVoidPayload, OrderRoomChargePayload,
-    OrderSendPayload, OrderTenderAddPayload, OrderTenderRemovePayload,
+    OrderDiscountRemoveResult, OrderFocSettlePayload, OrderItemPostPayload, OrderItemVoidPayload,
+    OrderRoomChargePayload, OrderSendPayload, OrderTenderAddPayload, OrderTenderRemovePayload,
     order_command_reasons as reasons,
 };
 use crate::util::ctx::Ctx;
@@ -420,6 +420,10 @@ impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
         ctx: &Ctx,
     ) -> Result<OrderPostOutcome> {
         sql_money::add_tender(self, payload, ctx)
+    }
+
+    fn add_foc(&mut self, payload: &OrderFocSettlePayload, ctx: &Ctx) -> Result<OrderPostOutcome> {
+        sql_money::add_foc(self, payload, ctx)
     }
 
     fn add_room_charge(
