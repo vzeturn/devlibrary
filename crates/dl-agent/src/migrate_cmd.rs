@@ -413,7 +413,7 @@ pub fn run_arrival(
             None if req.dry_run => (
                 "failed".to_string(),
                 counts,
-                "dry_run_timeout: the migration tool did not start or ran past the dry-run limit",
+                "dry_run_timeout: no result from the migration tool (did not start, or ran past the 300 s dry-run limit)",
             ),
             None => (
                 "failed".to_string(),

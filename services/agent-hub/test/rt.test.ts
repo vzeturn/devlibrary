@@ -708,6 +708,8 @@ describe('RT-2191 diagnostics', () => {
     const out = JSON.stringify({ uploaded: { id: 'b1', r2_key: 'diag/secret/path', size: 1234, sha256: sha }, diagnostics: { token: 'x' } });
     expect(sanitizeDiagnosticsResult(out, true)).toEqual({ status: 'uploaded', bundle: { id: 'b1', size: 1234, sha256: sha } });
     expect(sanitizeDiagnosticsResult(JSON.stringify({ upload_error: 'boom', diagnostics: {} }), false)).toEqual({ status: 'upload_failed' });
+    expect(sanitizeDiagnosticsResult('not json', true)).toEqual({ status: 'upload_failed' });
+    expect(sanitizeDiagnosticsResult('{"diagnostics":{}}', true)).toEqual({ status: 'upload_failed' });
     expect([...RT_SECRET_COMMANDS]).toEqual(['migrate.run', 'pda.enroll']);
   });
 });

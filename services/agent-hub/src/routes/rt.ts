@@ -350,7 +350,7 @@ export function sanitizeDiagnosticsResult(output: string, ok: boolean): { status
   try {
     parsed = JSON.parse(output);
   } catch {
-    return { status: ok ? 'uploaded' : 'upload_failed' };
+    return { status: 'upload_failed' };
   }
   const up = parsed && typeof parsed === 'object' ? (parsed as { uploaded?: unknown }).uploaded : undefined;
   if (!ok || !up || typeof up !== 'object') return { status: 'upload_failed' };
