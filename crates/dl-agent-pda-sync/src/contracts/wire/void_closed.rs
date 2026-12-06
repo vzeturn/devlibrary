@@ -19,10 +19,8 @@ pub mod void_closed_command_reasons {
     pub const PERMISSION_DENIED: &str = "permission_denied";
     /// The bill is not of the outlet's current POS business date (POS WIN lists only those for a re-open).
     pub const CHECK_NOT_CURRENT_DAY: &str = "check_not_current_day";
-    /// A card line carries a Shift4 invoice: its void is a gateway call (`CCVoidInvoice`) the agent cannot make.
-    pub const SHIFT4_CARD_VOID: &str = "shift4_card_void";
-    /// A money-card line on a store whose money cards live remotely (`GlobPara MCardURL`, web command M07).
-    pub const MONEY_CARD_REMOTE: &str = "money_card_remote";
+    /// RT-2184: the bill holds an A/R tender off the Front Office interface, a money card, a card-interface charge or a voucher.
+    pub const TENDER_UNSUPPORTED: &str = "tender_unsupported";
     /// Food court mode: the card deposit release (POS WIN form state) is not replayed.
     pub const FOOD_COURT_UNSUPPORTED: &str = "food_court_unsupported";
     /// An A/R tender whose A/R database (`GlobPara ARDatabase`) the agent cannot reach.

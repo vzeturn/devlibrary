@@ -51,8 +51,7 @@ fn every_refusal_comes_before_the_savepoint_and_the_first_write() {
         v::PERMISSION_DENIED,
         v::CHECK_NOT_CURRENT_DAY,
         v::FOOD_COURT_UNSUPPORTED,
-        v::SHIFT4_CARD_VOID,
-        v::MONEY_CARD_REMOTE,
+        v::TENDER_UNSUPPORTED,
         v::AR_DB_UNREACHABLE,
         v::MEMBER_DB_UNREACHABLE,
     ] {
@@ -67,10 +66,10 @@ fn every_refusal_comes_before_the_savepoint_and_the_first_write() {
         .min()
         .unwrap();
     assert!(save < first_write, "the savepoint comes before every write");
-    // The only dynamic statement before the savepoint reads WSPara (Shift4), it writes nothing.
+    // The only dynamic statement before the savepoint reads VoucherDtl (RT-2184 voucher refusal), it writes nothing.
     let first_exec = SQL.find("EXEC ").unwrap();
     if first_exec < save {
-        assert!(SQL[first_exec..save].contains("SELECT @VC_Hit = COUNT(*) FROM dbo.WSPara"));
+        assert!(SQL[first_exec..save].contains("SELECT @VC_Hit = COUNT(*) FROM dbo.VoucherDtl"));
     }
 }
 
@@ -80,8 +79,8 @@ fn the_void_checks_pos_win_permissions_and_switches() {
         "'PT_ReOpen'",
         "'PT_CanVoid'",
         "'AllowReOpenChk'",
-        "'MCardURL'",
-        "'CCInterface'",
+        "VoucherDtl",
+        "StsCode4",
         "'FoodCourtMode'",
         "'ARNotPostToDB'",
     ] {

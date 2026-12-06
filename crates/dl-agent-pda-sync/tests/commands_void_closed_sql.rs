@@ -668,7 +668,7 @@ INSERT dbo.ARTransactionDetail (InvoicePaymentNum, InvoicePaymentFlag, FolioBala
 }
 
 #[test]
-fn a_remote_money_card_or_a_shift4_card_is_refused_with_nothing_written() {
+fn a_money_card_card_interface_ar_or_voucher_bill_is_refused_with_nothing_written() {
     let Some(url) = skip() else { return };
     let site = Site::create(&url);
     site.seed("VISA", 0, &[(400, "2", 150_000)]);
@@ -677,16 +677,28 @@ fn a_remote_money_card_or_a_shift4_card_is_refused_with_nothing_written() {
 
     site.exec(&format!(
         "UPDATE dbo.Trn SET Rsv3 = '12' WHERE CheckNo = {CHECK} AND TrnCode = 400;
-INSERT dbo.GlobPara VALUES ('MCardURL', 'https://mcard.invalid/api');"
+"
     ));
-    refused(&site.run(&void_by(MANAGER)), v::MONEY_CARD_REMOTE);
+    refused(&site.run(&void_by(MANAGER)), v::TENDER_UNSUPPORTED);
     site.assert_untouched(3, 0);
 
     site.exec(&format!(
         "UPDATE dbo.Trn SET Rsv3 = NULL, StsCode4 = '5501' WHERE CheckNo = {CHECK} AND TrnCode = 400;
-UPDATE dbo.WSPara SET ParaStr = 'Shift4' WHERE ParaName = 'CCInterface';"
+"
     ));
-    refused(&site.run(&void_by(MANAGER)), v::SHIFT4_CARD_VOID);
+    refused(&site.run(&void_by(MANAGER)), v::TENDER_UNSUPPORTED);
+    site.assert_untouched(3, 0);
+
+    // RT-2184: an A/R tender on a bill whose payment mode is not a Front Office interface mode, then a voucher tender.
+    site.exec(&format!(
+        "UPDATE dbo.Trn SET StsCode4 = NULL, TrnCode = 300 WHERE CheckNo = {CHECK} AND TrnCode = 400;"
+    ));
+    refused(&site.run(&void_by(MANAGER)), v::TENDER_UNSUPPORTED);
+    site.assert_untouched(3, 0);
+    site.exec(&format!(
+        "UPDATE dbo.Trn SET TrnCode = 720 WHERE CheckNo = {CHECK} AND TrnCode = 300;"
+    ));
+    refused(&site.run(&void_by(MANAGER)), v::TENDER_UNSUPPORTED);
     site.assert_untouched(3, 0);
     site.dump("money card / Shift4: after both refusals");
 }
