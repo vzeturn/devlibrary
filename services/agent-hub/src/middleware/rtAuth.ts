@@ -155,8 +155,9 @@ const RT_ROUTES: readonly RegExp[] = [
   /^\/rt\/v1\/agents\/[A-Za-z0-9._-]{1,64}\/commands$/,
   /^\/rt\/v1\/agents\/[A-Za-z0-9._-]{1,64}\/survey\/iis$/,
   /^\/rt\/v1\/commands\/[A-Za-z0-9._-]{1,64}$/,
+  /^\/rt\/v1\/modules$/,
 ];
-const RT_TEMPLATES = ['/rt/v1/agents', '/rt/v1/bundles', '/rt/v1/bundles/:id', '/rt/v1/agents/:id/attach', '/rt/v1/agents/:id/commands', '/rt/v1/agents/:id/survey/iis', '/rt/v1/commands/:id'];
+const RT_TEMPLATES = ['/rt/v1/agents', '/rt/v1/bundles', '/rt/v1/bundles/:id', '/rt/v1/agents/:id/attach', '/rt/v1/agents/:id/commands', '/rt/v1/agents/:id/survey/iis', '/rt/v1/commands/:id', '/rt/v1/modules'];
 
 /**
  * The path an audit row stores: the route template (`/rt/v1/bundles/:id`) of a known route with a
