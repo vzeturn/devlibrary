@@ -5,9 +5,6 @@ mod commands_support;
 
 use std::sync::Arc;
 
-use dl_decimal::Decimal;
-use dl_json::Value as Json;
-use dl_uuid::Uuid;
 use dl_agent_pda_sync::commands::SiteCommandExecutor;
 use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
@@ -17,6 +14,9 @@ use dl_agent_pda_sync::contracts::wire::{
 };
 use dl_agent_pda_sync::reporting::Logger;
 use dl_agent_pda_sync::util::ctx::Ctx;
+use dl_decimal::Decimal;
+use dl_json::Value as Json;
+use dl_uuid::Uuid;
 
 use commands_support::{FakeStore, clock};
 

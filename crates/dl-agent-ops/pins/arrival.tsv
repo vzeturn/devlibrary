@@ -1,6 +1,6 @@
 lit	src/agent/installer.rs:272	0932e349900e2546c59735fae764ea97fa5c40d2893bc4c6c9485960c56571e3	96
 lit	src/agent/tds.rs:25 LOCK_HOLDERS_SQL	245cb2926f0c63af6bb81a3244e5c012d10b11e539f9f3b397aee66ce7eb7ca6	388
-lit	src/agent/tds.rs:360	2bc75ae4ab4c8c5639f7025fa625aca0dda5e215deeb0ad471b7be36abe44ef5	26
+lit	src/agent/tds.rs:371	2bc75ae4ab4c8c5639f7025fa625aca0dda5e215deeb0ad471b7be36abe44ef5	26
 lit	src/agent/tds.rs:217	41ffbbc3cf527c490e84c5bb88933eecf4d097661cda5515c9255a49a84f392a	72
 lit	src/agent/eventlog.rs:82	4626b85bf6dbbecf6ff2fd0e5364bce79223d061f2f5a15f9357bedfe24f98a4	85
 lit	src/agent/installer.rs:287	4a6818e0144a7c013b7e1d73bc814c05f18ddcc5630dc1d7d075aa101268e2e4	226
@@ -12,7 +12,7 @@ lit	src/module/picture.rs:184	7ebeaa1d9e517a6c3bcc2ac788da262b7f24cd5cb251209a3d
 lit	src/agent/installer.rs:237	829ee7cc9568f5fdf5da845b076277876f1b7d97b7405460d83f119541d0685b	246
 lit	src/module/picture.rs:80	8791a0202b18ab47b5bbbb4859e4e4e54f3d9766ca02f1cc84208ccf370424b9	109
 lit	src/agent/installer.rs:235	87c0989e87f47fe34665fd75b2196c5a7055eb337438ceb33d87128dd83f4e10	215
-lit	src/agent/tds.rs:379	ad6b1f6b5786d11f2e403e45f6c835abd51546c62b11add27f4015f6c1402968	193
+lit	src/agent/tds.rs:390	ad6b1f6b5786d11f2e403e45f6c835abd51546c62b11add27f4015f6c1402968	193
 lit	src/module/sweep.rs:401	d8d15e7a0077398b99e3595dc20abaee9e3f0330a1da0c5c2bd8ffb5b12aa8c3	38
 lit	src/module/sweep.rs:393	da726e9d559320f4c5a8c86ba58e1aacf14aa8ae07ba22e8f4f8f7e6310de51d	113
 lit	src/module/picture.rs:101	f9a6fe3265de0414733cc3c8748a40352d656c2d5c5d3ed5d00992b2031a2aa6	130

@@ -26,10 +26,10 @@ use crate::contracts::wire::{
     OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckCloseResult, OrderCheckLine,
     OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckReopenPayload, OrderCheckResult,
     OrderComboPostPayload, OrderCoversPayload, OrderDiscountApplyPayload, OrderDiscountApplyResult,
-    OrderDiscountRemovePayload, OrderDiscountRemoveResult, OrderItemPostPayload,
-    OrderItemVoidPayload, OrderItemsMovePayload, OrderPoNumberPayload, OrderRoomChargePayload,
-    OrderSendPayload, OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload, OrderFocSettlePayload,
-    OrderTenderRemovePayload, ReservationSavePayload, SyncCommandResult,
+    OrderDiscountRemovePayload, OrderDiscountRemoveResult, OrderFocSettlePayload,
+    OrderItemPostPayload, OrderItemVoidPayload, OrderItemsMovePayload, OrderPoNumberPayload,
+    OrderRoomChargePayload, OrderSendPayload, OrderTableChangePayload, OrderTableTransferPayload,
+    OrderTenderAddPayload, OrderTenderRemovePayload, ReservationSavePayload, SyncCommandResult,
 };
 use crate::util::ctx::Ctx;
 

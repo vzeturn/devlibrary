@@ -19,8 +19,8 @@ use crate::contracts::wire::{
     CheckStateHeader, OrderCheckClosePayload, OrderCheckLine, OrderCheckOpenPayload,
     OrderCheckReopenPayload, OrderCheckResult, OrderComboPostPayload, OrderCoversPayload,
     OrderDiscountApplyPayload, OrderDiscountApplyResult, OrderDiscountRemovePayload,
-    OrderDiscountRemoveResult, OrderItemPostPayload, OrderItemVoidPayload, OrderRoomChargePayload,
-    OrderFocSettlePayload, OrderSendPayload, OrderTenderAddPayload, OrderTenderRemovePayload,
+    OrderDiscountRemoveResult, OrderFocSettlePayload, OrderItemPostPayload, OrderItemVoidPayload,
+    OrderRoomChargePayload, OrderSendPayload, OrderTenderAddPayload, OrderTenderRemovePayload,
     order_command_reasons as reasons,
 };
 use crate::util::ctx::Ctx;

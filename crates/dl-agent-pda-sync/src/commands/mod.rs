@@ -207,8 +207,8 @@ pub mod params {
         set_note_parameters,
     };
     pub use super::sql_money::{
-        check_close_parameters, check_reopen_parameters, room_charge_parameters,
-        foc_settle_parameters, tender_add_parameters, tender_remove_parameters,
+        check_close_parameters, check_reopen_parameters, foc_settle_parameters,
+        room_charge_parameters, tender_add_parameters, tender_remove_parameters,
     };
     pub use super::sql_money_card::{
         BALANCE_SQL as MONEY_CARD_BALANCE_SQL, GATES_SQL as MONEY_CARD_GATES_SQL,

@@ -4,13 +4,13 @@
 mod blobs;
 mod check_split;
 mod discount;
-mod foc;
 mod envelope;
 mod fingerprint;
 mod fo_ar;
 mod fo_guest_picture;
 mod fo_hotel_date;
 mod fo_inhouse;
+mod foc;
 mod hops;
 mod legacy_import;
 mod line_edit;
@@ -46,7 +46,6 @@ mod txn_stock_receipt;
 
 pub use blobs::{SyncBlobRef, SyncBlobRefBatch, SyncBlobRefsAck, blob_contract};
 pub use check_split::{OrderCheckSplitPayload, check_split_kinds};
-pub use foc::{OrderFocSettlePayload, foc_command_reasons};
 pub use discount::{
     OrderDiscountApplyPayload, OrderDiscountApplyResult, OrderDiscountRemovePayload,
     OrderDiscountRemoveResult, discount_command_reasons,
@@ -60,6 +59,7 @@ pub use fo_ar::{FoArAccount, FoArSearchPayload, FoArSearchResult};
 pub use fo_guest_picture::{FoGuestPicturePayload, FoGuestPictureResult, fo_guest_picture_reasons};
 pub use fo_hotel_date::{FoHotelDatePayload, FoHotelDateResult, fo_hotel_date_reasons};
 pub use fo_inhouse::{FoInHouseGuest, FoInHouseSearchPayload, FoInHouseSearchResult};
+pub use foc::{OrderFocSettlePayload, foc_command_reasons};
 pub use hops::{BatchHops, ResultHops, with_t_sent};
 pub use legacy_import::{
     LegacyImportAck, LegacyImportBranchAck, LegacyImportHostPrinterAck, LegacyImportTableAck,

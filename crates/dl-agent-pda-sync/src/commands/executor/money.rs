@@ -12,8 +12,8 @@ use crate::config::codes;
 use crate::contracts::WireJson;
 use crate::contracts::wire::{
     CommandStatus, OrderCheckClosePayload, OrderCheckReopenPayload, OrderCheckReopenResult,
-    OrderFocSettlePayload, OrderRoomChargePayload, OrderTenderAddPayload, OrderTenderRemovePayload, SyncCommand,
-    SyncCommandResult, site_event_levels,
+    OrderFocSettlePayload, OrderRoomChargePayload, OrderTenderAddPayload, OrderTenderRemovePayload,
+    SyncCommand, SyncCommandResult, site_event_levels,
 };
 use crate::util::ctx::Ctx;
 
