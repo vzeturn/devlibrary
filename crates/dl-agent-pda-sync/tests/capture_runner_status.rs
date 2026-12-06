@@ -293,6 +293,27 @@ fn a_new_plan_drops_streams_that_left_it_and_keeps_the_lag_of_the_rest() {
 }
 
 #[test]
+fn open_slow_min_reuse_is_per_site_and_defaults_unchanged() {
+    let build = |ms: Option<i32>| {
+        options_for(
+            &RuntimeConfig {
+                open_slow_min_reuse_ms: ms,
+                ..RuntimeConfig::default()
+            },
+            Arc::new(TimeZone::utc()),
+            "agent-test",
+            &CaptureTimings::default(),
+        )
+        .open_slow_min_reuse
+    };
+    assert_eq!(build(None), Duration::from_secs(1));
+    assert_eq!(build(Some(0)), Duration::ZERO);
+    assert_eq!(build(Some(200)), Duration::from_millis(200));
+    assert_eq!(build(Some(-5)), Duration::ZERO);
+    assert_eq!(build(Some(9_999_999)), Duration::from_secs(60));
+}
+
+#[test]
 fn runtime_config_is_clamped_to_safe_capture_options() {
     let options = options_for(
         &RuntimeConfig {
@@ -301,6 +322,7 @@ fn runtime_config_is_clamped_to_safe_capture_options() {
             closed_rescan_days: 900,
             history_months: 3,
             open_check_duty_pct: 95,
+            open_slow_min_reuse_ms: None,
             table_allowlist: None,
         },
         Arc::new(TimeZone::utc()),
