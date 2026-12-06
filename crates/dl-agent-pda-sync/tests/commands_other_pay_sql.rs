@@ -19,14 +19,15 @@ use dl_decimal::Decimal;
 use dl_tds::Param;
 use live_support::orders::{CLERK, Live, command};
 
-const RVC: i32 = 26;
+const RVC: i32 = 25;
 const SEQ: i64 = RVC as i64 * 100_000_000 + 600_000;
 
 const SETUP: &str = r#"
 IF OBJECT_ID(N'dbo.TransactionCode', N'U') IS NULL CREATE TABLE dbo.TransactionCode (TrnCode int NULL);
 DECLARE @cols TABLE (t sysname, c sysname, ty nvarchar(40));
+-- tmpPayment.CheckNo: the catalog-shaped fixture lists no tmpPayment column; the test reads it to prove no payment.
 INSERT @cols VALUES ('TransactionCode','TrnSubCode','int'), ('TransactionCode','TrnType','int'),
- ('TransactionCode','TrnName','nvarchar(50)');
+ ('TransactionCode','TrnName','nvarchar(50)'), ('tmpPayment','CheckNo','bigint');
 DECLARE @sql nvarchar(max) = N'';
 SELECT @sql = @sql + N'ALTER TABLE dbo.' + QUOTENAME(t) + N' ADD ' + QUOTENAME(c) + N' ' + ty + N' NULL;'
 FROM @cols WHERE COL_LENGTH(N'dbo.' + t, c) IS NULL;
@@ -48,11 +49,11 @@ INSERT dbo.TransactionCode (TrnCode, TrnSubCode, TrnType, TrnName) VALUES (100, 
 INSERT dbo.tmpTrn (NYear, NMonth, NDay, TrnSeq, CheckNo, TrnTime, Cashier, TrnCode, TrnSub, ItemCode, TrnDesc, ItemPrice,
     BaseSub, BaseTax, BaseSrc, BaseSTax, BaseTTL, TrnBase, TrnQty, RVC, Status, ClassCode, OrderNo, OrgCrCode)
 VALUES (2026, 11, 14, @a, @check, GETDATE(), 'clerk', 100, 0, 'CF01', 'Coffee', 100000, 100000, 10500, 5000, 0, 115500,
-    115500, 1, 26, 0, 1, 2, 1);
+    115500, 1, 25, 0, 1, 2, 1);
 EXEC dbo.UpdateTmpInvoice @check;
 "#;
 
-/// An open check of RVC 26 holding one sale line of 115 500 in order round 2.
+/// An open check of RVC 25 (the fixture seeds its `Para` counters) holding one sale line of 115 500 in order round 2.
 fn check(live: &Live) -> i64 {
     live.admin(SETUP, &[]);
     live.admin(UPDATE_TMP_INVOICE, &[]);
