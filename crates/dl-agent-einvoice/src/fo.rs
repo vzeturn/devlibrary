@@ -461,6 +461,10 @@ fn enrich_pos_charges(
     (out, true)
 }
 
+/// `collect` error for a bill whose header result set is empty (RT-2198). The runner
+/// skips and logs such a bill; it is never sent with an empty header.
+pub const NO_HEADER: &str = "fo bill has no header row";
+
 /// The FO branch of `FetchCollected`, from scanned rows to the collected invoice.
 pub fn collect(
     id: &str,
@@ -468,6 +472,9 @@ pub fn collect(
     rules: &Rules,
     fetch: &mut CheckFetcher<'_>,
 ) -> Result<CollectedInvoice, String> {
+    if rows.header.is_empty() {
+        return Err(NO_HEADER.to_owned());
+    }
     let source_ref = format!("FO:{id}");
     let mut inv = CollectedInvoice {
         source: "FO".into(),
