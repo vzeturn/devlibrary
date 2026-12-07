@@ -1,6 +1,7 @@
 # 0011. Realtime store <-> cloud: LAN-first edge, event-driven capture, one duplex session
 
-- Status: proposed (design + spike; nothing in production changes with this ADR)
+- Status: proposed (design + spike; nothing in production changes with this ADR); D1 superseded for PDA Order staff
+  traffic by [0015](0015-lan-first-pda-order-on-site.md)
 - Date: 2026-11-26
 - Scope: `crates/dl-agent-pda-sync` (capture, outbox, transport, commands), the PMS module,
   the PDAOrder cloud (.NET 10 on Fly `sin`) and the azolo-pms cloud; RT-1318
