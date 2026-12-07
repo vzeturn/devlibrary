@@ -312,9 +312,16 @@ impl BatchUploader {
             }
             409 => self.handle_seq_conflict(item, resp),
             403 => {
+                // The cloud's code and message say why (SYNC_NOT_ACCEPTING: tenant not in
+                // site_sync mode, agent unknown, sync fenced); the heartbeat stays 200 then.
+                let (reject_code, reason) = rejection_of(resp);
                 self.log.error(
-                    "Cloud forbids batch uploads for this agent (HTTP 403); backing off",
-                    &[],
+                    "Cloud forbids batch uploads for this agent (HTTP {Status} {RejectCode}): {Reason}; backing off",
+                    &[
+                        Value::from(i32::from(resp.status)),
+                        Value::from(reject_code.as_deref().unwrap_or("-")),
+                        Value::from(reason.as_deref().unwrap_or("no reason given")),
+                    ],
                 );
                 Ok(Outcome::Retry)
             }
