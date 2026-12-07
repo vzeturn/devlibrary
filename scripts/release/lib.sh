@@ -8,7 +8,7 @@ HUB=${DL_AGENT_HUB:-https://agent.pms.id.vn}
 R2_BUCKET=${R2_BUCKET:-agent-hub-artifacts}
 # The artifacts bucket lives in the account the hub Worker deploys to.
 R2_ACCOUNT_ID=${R2_ACCOUNT_ID:-$(sed -n 's/.*"account_id": *"\([0-9a-f]*\)".*/\1/p' "$root/services/agent-hub/wrangler.jsonc" | head -1)}
-read -r -a TARGETS <<<"${REL_TARGETS:-linux-x86_64 windows-x86_64 windows-x86 windows7-x86_64 windows7-x86}"
+read -r -a TARGETS <<<"${REL_TARGETS:-windows-x86_64}"  # owner 2026-12-07: dl-agent ships for Windows x64 only
 
 die() { echo "$*" >&2; exit 1; }
 # rel.sh sign runs cargo; a bare non-login shell (an AI session, a routine) has no ~/.cargo/bin on PATH
