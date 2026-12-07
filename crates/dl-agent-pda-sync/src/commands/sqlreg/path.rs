@@ -19,12 +19,17 @@ use super::super::error::{CommandError, Result};
 use super::super::sql::COMMAND_TIMEOUT;
 use super::super::sql_store::ConfigSource;
 use super::table::FAMILIES;
-use super::{Key, Names, resolver, statements};
+use super::{Key, Names, WireCall, WireLog, resolver, statements};
 use crate::util::ctx::Ctx;
 
 /// Sessions a family's pool keeps open at most: one per command worker is the legacy bound of
 /// the store pool; reads are short, so a few suffice.
 const MAX_OPEN: usize = 4;
+
+/// The time a registry read may spend on top of its statement timeout to wait for a pooled
+/// session or open a new one (the legacy timeout covers the statement only; the connection's own
+/// connect timeout is 15 s), so a cold call does not time out only in registry mode.
+const SESSION_HEADROOM: Duration = Duration::from_secs(15);
 
 /// The executor over the store's login.
 pub(crate) struct RegistryPath {
@@ -35,9 +40,9 @@ pub(crate) struct RegistryPath {
 /// says (its number survives for the permission and missing-object checks), a cancelled context
 /// is a cancellation, a session that cannot be opened is a connection error, and a refusal of
 /// the registry names itself.
-pub(crate) fn to_command(e: TxError) -> CommandError {
+pub(crate) fn to_command(e: TxError, messages: Vec<dl_tds::Message>) -> CommandError {
     match e {
-        TxError::Db(DbError::Tds(e)) => CommandError::Sql(e, Vec::new()),
+        TxError::Db(DbError::Tds(e)) => CommandError::Sql(e, messages),
         TxError::Db(DbError::Done(_)) => CommandError::Cancelled,
         TxError::Db(DbError::Unavailable(m)) | TxError::NoConnection(m) => {
             CommandError::from(dl_tds::Error::Io(io::Error::other(m)))
@@ -90,10 +95,12 @@ impl RegistryPath {
     }
 
     /// Runs the registered statement `key` as `text` with `params` in its own read transaction on
-    /// the pool of its family; `names` are the database names the text carries.
+    /// the pool of its family; `names` are the database names the text carries. `wire` records the
+    /// statement once it has gone to the server (a refusal sends and records nothing).
     ///
     /// # Errors
     /// The registry refused the text or a parameter, or the database failed.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn read(
         &self,
         key: &Key,
@@ -101,6 +108,7 @@ impl RegistryPath {
         text: &str,
         params: &[Param],
         timeout: Duration,
+        wire: Option<&WireLog>,
         ctx: &Ctx,
     ) -> Result<Results> {
         let st = resolver().stmt(key).ok_or_else(|| {
@@ -108,11 +116,12 @@ impl RegistryPath {
         })?;
         let ids = [key.0.as_str()];
         let mut spec = TxSpec::new(&key.0, &st.family, TxKind::Read, &ids);
-        spec.timeout = timeout;
+        spec.timeout = timeout + SESSION_HEADROOM;
         let base = match ctx.remaining() {
             Some(left) => OpsCtx::background().with_timeout(left),
             None => OpsCtx::background(),
         };
+        let mut messages = Vec::new();
         let out = self
             .exec
             .tx(&base, statements(), &spec, None, |tx| {
@@ -121,9 +130,19 @@ impl RegistryPath {
                 for (ph, name) in names {
                     tx.set_db_name(ph, name);
                 }
-                tx.stmt_checked(&key.0, key.1.as_deref(), text, params)
+                tx.take_messages();
+                let r = tx.stmt_checked(&key.0, key.1.as_deref(), text, params);
+                if matches!(&r, Ok(_) | Err(TxError::Db(_)))
+                    && let Some(log) = wire
+                {
+                    super::push(log, WireCall::of(text, params));
+                }
+                if r.is_err() {
+                    messages = tx.take_messages();
+                }
+                r
             })
-            .map_err(to_command)?;
+            .map_err(|e| to_command(e, std::mem::take(&mut messages)))?;
         match out {
             TxOutcome::Done(r) => Ok(r),
             _ => Err(CommandError::invalid(

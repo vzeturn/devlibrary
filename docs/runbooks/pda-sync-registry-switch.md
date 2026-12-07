@@ -19,9 +19,15 @@ RT-2017 R5. Audience: the person who changes a customer's dl-agent config. Same 
   `recorded_wire_legacy_equals_registry`). A text or parameter the registry does not know is refused before
   it reaches SQL Server (`registry: not a registered statement`).
 - Differences to know: in registry mode each statement runs in its own read transaction (`BEGIN`, statement,
-  `ROLLBACK`) on sessions of the same `pda_sync` login (the module's own connection settings; one pool per
-  SMILE family, at most 4 sessions each) under the executor's lock timeout and limits. The legacy path
-  sent the statements with no transaction on the pooled store connection. A Front Office database name is
+  `ROLLBACK`) on sessions of the same `pda_sync` login (the module's own connection settings). The module has
+  ONE registry executor shared by the command store and the in-house search: one pool per SMILE family
+  (POS, FO, BO), at most 4 sessions each, so up to 12 sessions on top of the legacy store pool (one per
+  command worker). Locks are waited for as in legacy (`SET LOCK_TIMEOUT -1`: until the 15 s statement
+  timeout); no row or byte cap applies (the module reads the driver's results untouched). The transaction
+  may take the statement timeout plus 15 s, so waiting for a session or opening one does not eat into the
+  statement's own time. A server error keeps every message of the batch (a permission error that is not
+  the last message is still recognised). The legacy path sent the statements with no transaction on the
+  pooled store connection. A Front Office database name is
   accepted only as a bracketed `[A-Za-z0-9_]+` name (the module already refused anything else).
 
 ## The setting

@@ -85,10 +85,14 @@ pub fn build(
     });
     // fo.inhouse_search (RT-1296) reads the RVC's Front Office database on its own
     // connection; it never writes and keeps no command-log row.
+    // One registry executor for the module (RT-2017 R5 review L4): the store and the in-house
+    // search share its pools, at most 4 sessions per SMILE family.
+    let registry = super::sqlreg::RegistryCell::default();
     let fo_inhouse = Arc::new(super::fo_inhouse::FoInHouseSearchCommandHandler::new(
         Arc::new(
             super::fo_inhouse::SqlFoInHouseSource::new(config.clone())
-                .with_sql_mode(s.options.sql_mode),
+                .with_sql_mode(s.options.sql_mode)
+                .with_registry(registry.clone()),
         ),
         s.clock.clone(),
         log,
@@ -99,7 +103,8 @@ pub fn build(
     let store = Arc::new(
         SqlSiteCommandStore::new(config)
             .with_max_idle(workers)
-            .with_sql_mode(s.options.sql_mode),
+            .with_sql_mode(s.options.sql_mode)
+            .with_registry(registry),
     );
     // The read-only POS verbs (RT-1427) share the keyed store pool; they keep no log row.
     let revenue = super::pos_revenue::source_of(&store);

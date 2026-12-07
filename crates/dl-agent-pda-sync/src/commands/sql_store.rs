@@ -71,6 +71,14 @@ impl SqlSiteCommandStore {
         self
     }
 
+    /// The store using `cell` for its registry executor, shared with the module's other sources
+    /// (RT-2017 R5 review L4: one pool per SMILE family for the whole module).
+    #[must_use]
+    pub fn with_registry(mut self, cell: RegistryCell) -> SqlSiteCommandStore {
+        self.registry = cell;
+        self
+    }
+
     /// The SQL mode of the read-only verbs.
     pub fn sql_mode(&self) -> SqlMode {
         self.mode

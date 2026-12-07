@@ -82,6 +82,20 @@ pub struct WireCall {
 /// Where a test collects the wire.
 pub type WireLog = Arc<Mutex<Vec<WireCall>>>;
 
+impl WireCall {
+    /// The call as recorded: the text and each parameter's name, declaration and value.
+    pub fn of(text: &str, params: &[Param]) -> WireCall {
+        wire_of(text, params)
+    }
+}
+
+/// Appends one call to a wire log.
+pub(crate) fn push(log: &WireLog, call: WireCall) {
+    log.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push(call);
+}
+
 fn wire_of(text: &str, params: &[Param]) -> WireCall {
     WireCall {
         text: text.to_owned(),
@@ -282,9 +296,7 @@ impl<'a> Db<'a> {
 
     fn push(&self, call: WireCall) {
         if let Some(log) = self.wire {
-            log.lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push(call);
+            push(log, call);
         }
     }
 }
@@ -294,19 +306,28 @@ fn refused(why: &str) -> CommandError {
 }
 
 impl Reader for Db<'_> {
+    /// The wire is recorded where each mode sends: legacy right before the statement goes on the
+    /// store connection, registry inside the executor's transaction once the statement has passed
+    /// the registry and gone to the server, so a refused statement is never recorded as sent.
     fn read(&mut self, text: &str, params: &[Param], ctx: &Ctx) -> Result<Results> {
-        if self.wire.is_some() {
-            self.push(wire_of(text, params));
-        }
         match &mut self.be {
-            Be::Client(c) => sql::query(c, text, params, ctx),
+            Be::Client(c) => {
+                check_ctx(ctx)?;
+                if let Some(log) = self.wire {
+                    push(log, wire_of(text, params));
+                }
+                sql::query(c, text, params, ctx)
+            }
             Be::Registry(p) => {
                 check_ctx(ctx)?;
                 let (key, names) = resolver().find(text, params).map_err(|m| refused(&m))?;
-                p.read(&key, &names, text, params, self.timeout, ctx)
+                p.read(&key, &names, text, params, self.timeout, self.wire, ctx)
             }
             Be::Check => match resolver().find(text, params) {
-                Ok(_) => Ok(Results::default()),
+                Ok(_) => {
+                    self.push(wire_of(text, params));
+                    Ok(Results::default())
+                }
                 Err(m) => {
                     self.push(WireCall {
                         text: format!(
@@ -334,8 +355,11 @@ impl Reader for Db<'_> {
 
 /// The executor of a source, built on its first registry read (the connection settings may not
 /// be readable yet when the module starts); a failed build is tried again on the next read.
-#[derive(Default)]
-pub(crate) struct RegistryCell(Mutex<Option<Arc<RegistryPath>>>);
+///
+/// Clones share the executor: the module builds one cell and hands it to every source, so the
+/// store sees at most one pool per SMILE family (3 x 4 sessions), not one per source.
+#[derive(Default, Clone)]
+pub struct RegistryCell(Arc<Mutex<Option<Arc<RegistryPath>>>>);
 
 impl RegistryCell {
     pub(crate) fn get(&self, config: &ConfigSource) -> Result<Arc<RegistryPath>> {

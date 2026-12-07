@@ -48,6 +48,8 @@ fn fake() -> Fake {
 struct Outcome {
     wire: Vec<WireCall>,
     results: Vec<String>,
+    /// Requests the scripted server received after login, over every connection: the real wire.
+    requests: usize,
 }
 
 fn shown<T, E: std::fmt::Display>(r: Result<T, E>) -> String {
@@ -77,7 +79,12 @@ fn run(mode: SqlMode, f: &dyn Fn(&Parts, &Ctx) -> Vec<String>) -> Outcome {
         .with_wire_recorder(Arc::clone(&wire));
     let results = f(&Parts { store, inhouse }, &Ctx::background());
     let wire = wire.lock().unwrap().clone();
-    Outcome { wire, results }
+    let requests = fake._srv.attempts().iter().map(|a| a.requests).sum();
+    Outcome {
+        wire,
+        results,
+        requests,
+    }
 }
 
 /// Runs the scenario in both modes and checks the wires and the outcomes are equal.
@@ -105,6 +112,20 @@ fn same(name: &str, f: impl Fn(&Parts, &Ctx) -> Vec<String>) -> Vec<WireCall> {
     for (i, (l, r)) in legacy.wire.iter().zip(&registry.wire).enumerate() {
         assert_eq!(l, r, "{name}: statement {i} differs");
     }
+    // The server side (R5 review M1): legacy sends each statement as one request; registry wraps it
+    // in its read transaction (BEGIN with SET LOCK_TIMEOUT, SET LOCK_TIMEOUT -1, the statement,
+    // ROLLBACK), four requests. The recorder sits where each mode sends, so these counts prove
+    // the recorded statements are the ones the server received.
+    assert_eq!(
+        legacy.requests,
+        legacy.wire.len(),
+        "{name}: legacy requests at the server"
+    );
+    assert_eq!(
+        registry.requests,
+        4 * registry.wire.len(),
+        "{name}: registry requests at the server"
+    );
     legacy.wire
 }
 
@@ -169,5 +190,11 @@ fn the_registry_refuses_a_text_it_does_not_know_before_sql_server() {
         registry.results[0].contains("not a registered statement"),
         "{:?}",
         registry.results
+    );
+    assert_eq!(legacy.requests, 1, "legacy sent it");
+    assert_eq!(registry.requests, 0, "nothing reached the server");
+    assert!(
+        registry.wire.is_empty(),
+        "a refused text is never recorded as sent"
     );
 }

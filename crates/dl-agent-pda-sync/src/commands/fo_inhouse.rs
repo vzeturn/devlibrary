@@ -281,6 +281,13 @@ impl SqlFoInHouseSource {
         self
     }
 
+    /// The source using `cell` for its registry executor, shared with the command store.
+    #[must_use]
+    pub fn with_registry(mut self, cell: RegistryCell) -> SqlFoInHouseSource {
+        self.registry = cell;
+        self
+    }
+
     /// Records every statement the search sends (the recorded-wire test).
     #[doc(hidden)]
     #[must_use]
