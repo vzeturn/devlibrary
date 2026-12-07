@@ -2,7 +2,8 @@
  "_comment": "Logical keys for classified tables whose vendor schema has no PK/identity usable as key (S0 report section 3). Uniqueness verified against dev smile-sql 2026-10-24; tables in duplicate_rows_tolerated contain exact duplicate rows on dev, so the apply side must treat the key as non-unique (row multiset by hash).",
  "duplicate_rows_tolerated": [
   "CashierRVC",
-  "tmpInvoiceInfo"
+  "tmpInvoiceInfo",
+  "UserMenu"
  ],
  "logical_keys": {
   "AutoClientNumber": [
@@ -310,6 +311,12 @@
    "RVC",
    "TrnCode",
    "TrnSubCode"
+  ],
+  "UserMenu": [
+   "UserID",
+   "MenuID",
+   "MenuType",
+   "RVC"
   ],
   "VATBillInfor": [
    "nSeq"

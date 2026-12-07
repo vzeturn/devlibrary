@@ -10,7 +10,7 @@ fn embedded_catalog_loads_with_expected_shape() {
     let c = catalog();
     assert_eq!(c.catalog_version, 1);
     assert_eq!(c.tables.len(), 426);
-    assert_eq!(c.classified().count(), 132);
+    assert_eq!(c.classified().count(), 133);
     assert_eq!(c.sqlite_tables.len(), 79);
 }
 
@@ -91,7 +91,33 @@ fn overlay_keys_are_only_used_where_the_vendor_schema_has_none() {
         .map(|t| t.table.as_str())
         .collect();
     dup.sort();
-    assert_eq!(dup, ["CashierRVC", "tmpInvoiceInfo"]);
+    assert_eq!(dup, ["CashierRVC", "UserMenu", "tmpInvoiceInfo"]);
+}
+
+#[test]
+fn user_menu_is_captured_raw_and_optional_on_site() {
+    // RT-2325: mirrors pda-order's UserMenu entry (RT-1556 S007, ADR 0191) so the store rows land in sync.raw_rows.
+    let c = catalog();
+    let t = c.find("UserMenu").unwrap();
+    assert!(t.is_classified());
+    assert_eq!(t.class, "A");
+    assert!(t.used_by_pda);
+    assert!(t.pg_raw);
+    assert!(!t.is_typed());
+    assert_eq!(t.pg_target.as_deref(), Some("app.staff_menus"));
+    assert_eq!(t.capture.as_deref(), Some("scan-diff"));
+    assert_eq!(t.hash_columns.as_deref(), Some("all-columns"));
+    assert!(t.optional_on_site);
+    assert!(
+        t.optional_reason
+            .as_deref()
+            .is_some_and(|r| !r.trim().is_empty())
+    );
+    assert!(t.keys_from_overlay);
+    assert!(t.duplicate_rows_tolerated);
+    assert_eq!(t.keys(), ["UserID", "MenuID", "MenuType", "RVC"]);
+    let m = mapper();
+    assert!(m.mappable_tables().any(|x| x.table == "UserMenu"));
 }
 
 #[test]
@@ -154,7 +180,7 @@ fn loader_refuses_optional_on_site_without_a_reason() {
 #[test]
 fn unclassified_tables_are_allowed_but_listed() {
     // The S0 probe found 118; a new one means the catalog was regenerated.
-    assert_eq!(catalog().unclassified().count(), 118);
+    assert_eq!(catalog().unclassified().count(), 117);
     assert!(catalog().unclassified().all(|t| t.rows > 0));
 }
 
