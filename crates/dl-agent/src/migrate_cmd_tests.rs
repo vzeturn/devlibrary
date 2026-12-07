@@ -132,13 +132,64 @@ fn a_real_run_has_no_dry_run_flag_and_a_failure_is_reported() {
     assert!(!run_at(&d.0, &c, &none).0);
 }
 
+fn installed(dir: &Path) -> Vec<u8> {
+    std::fs::read(dir.join("tools").join(MIGRATE_IIS_NAME)).unwrap()
+}
+
 #[test]
-fn a_missing_tool_fails_without_running_anything() {
+fn the_embedded_tool_is_the_product_script() {
+    let text = String::from_utf8_lossy(MIGRATE_IIS);
+    assert!(text.contains("MM_MIGRATION_RESULT=") && text.contains("Find-ArrivalSites"));
+}
+
+#[test]
+fn a_missing_tool_is_installed_from_the_embedded_copy_and_run() {
     let d = TestDir::new("migrate-notool");
     let r = FakeRunner::new(Some(0), "");
     let c = cmd(json!({"module": "arrival", "site_ref": "Arrival", "cloud_url": URL}));
     let (ok, out) = run_at(&d.0, &c, &r);
-    assert!(!ok && out.contains("not installed"));
+    assert!(ok, "{out}");
+    assert_eq!(installed(&d.0), MIGRATE_IIS);
+    assert_eq!(r.seen.borrow().len(), 1);
+    assert!(!d.0.join("tools/Migrate-Iis.ps1.tmp").exists());
+}
+
+#[test]
+fn a_different_tool_is_rewritten() {
+    let d = with_tool("migrate-oldtool");
+    assert!(install_tool(&d.0, MIGRATE_IIS).unwrap());
+    assert_eq!(installed(&d.0), MIGRATE_IIS);
+}
+
+#[test]
+fn an_equal_tool_is_left_alone() {
+    let d = TestDir::new("migrate-sametool");
+    assert!(install_tool(&d.0, MIGRATE_IIS).unwrap());
+    let path = d.0.join("tools").join(MIGRATE_IIS_NAME);
+    let before = std::fs::metadata(&path).unwrap().modified().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    assert!(
+        !install_tool(&d.0, MIGRATE_IIS).unwrap(),
+        "equal bytes are not written"
+    );
+    assert_eq!(
+        std::fs::metadata(&path).unwrap().modified().unwrap(),
+        before
+    );
+    assert_eq!(installed(&d.0), MIGRATE_IIS);
+}
+
+#[test]
+fn a_tool_that_cannot_be_installed_fails_without_running_anything() {
+    let d = TestDir::new("migrate-noinstall");
+    std::fs::write(d.0.join("tools"), "not a folder").unwrap();
+    let r = FakeRunner::new(Some(0), "");
+    let c = cmd(json!({"module": "arrival", "site_ref": "Arrival", "cloud_url": URL}));
+    let (ok, out) = run_at(&d.0, &c, &r);
+    assert!(
+        !ok && out.contains("not installed: could not install it: "),
+        "{out}"
+    );
     assert!(r.seen.borrow().is_empty());
 }
 
@@ -291,17 +342,70 @@ fn arrival_needs_a_cloud_url_the_tool_accepts() {
 }
 
 #[test]
-fn a_site_name_not_on_this_machine_fails_without_running_and_a_folder_passes_as_it_is() {
+fn a_site_name_not_on_this_machine_runs_the_tool_without_site_path_and_a_folder_passes_as_it_is() {
     let d = with_tool("migrate-site");
     let r = FakeRunner::new(Some(0), "");
-    let c = cmd(json!({"module": "arrival", "site_ref": "Gone", "cloud_url": URL}));
+    let c = cmd(json!({"module": "arrival", "site_ref": "MM-Arrival", "cloud_url": URL}));
     let (ok, out) = handle_run(&d.0, &c, &r, &|_: &str| None);
-    assert!(!ok && out.contains("not an IIS site"), "{out}");
-    assert!(r.seen.borrow().is_empty());
+    assert!(ok, "{out}");
+    assert_eq!(
+        r.seen.borrow()[0].0,
+        ["-NonInteractive", "-CloudUrl", URL, "-DryRun"],
+        "the tool finds the site itself"
+    );
     let c = cmd(json!({"module": "arrival", "site_ref": "D:\\old\\arrival", "cloud_url": URL}));
     let (ok, _) = handle_run(&d.0, &c, &r, &|_: &str| None);
     assert!(ok);
-    assert_eq!(r.seen.borrow()[0].0[4], "D:\\old\\arrival");
+    assert_eq!(r.seen.borrow()[1].0[4], "D:\\old\\arrival");
+}
+
+#[test]
+fn a_known_site_name_passes_its_folder_as_site_path() {
+    let d = with_tool("migrate-known");
+    let r = FakeRunner::new(Some(0), "");
+    let c = cmd(json!({"module": "arrival", "site_ref": "CheckInOnline", "cloud_url": URL}));
+    let resolve = |n: &str| {
+        n.eq_ignore_ascii_case("CheckInOnline")
+            .then(|| "C:\\DataSystem\\IIS\\CheckInOnline".to_string())
+    };
+    let (ok, _) = handle_run(&d.0, &c, &r, &resolve);
+    assert!(ok);
+    assert_eq!(
+        r.seen.borrow()[0].0,
+        [
+            "-NonInteractive",
+            "-CloudUrl",
+            URL,
+            "-SitePath",
+            "C:\\DataSystem\\IIS\\CheckInOnline",
+            "-DryRun"
+        ]
+    );
+}
+
+#[test]
+fn the_tools_own_failure_reaches_the_answer_scrubbed() {
+    let d = with_tool("migrate-toolfail");
+    let line = r#"MM_MIGRATION_RESULT={"schema":1,"status":"failed","exitCode":3,"counts":{},"error":"Old site not found. Folder of the old IIS site (the one holding wwwroot) (no answer: -NonInteractive)"}"#;
+    let r = FakeRunner::new(
+        Some(3),
+        &format!("==> Looking for the old IIS site\n{line}"),
+    );
+    let c = cmd(json!({"module": "arrival", "site_ref": "MM-Arrival", "cloud_url": URL}));
+    let (ok, out) = handle_run(&d.0, &c, &r, &|_: &str| None);
+    assert!(!ok && out.contains("\"state\":\"failed\""), "{out}");
+    assert!(out.contains("exit 3: old site folder not found"), "{out}");
+    assert!(out.contains("Old site not found"), "{out}");
+    // Exit 1 is any exception: its text is not passed on.
+    let any = r#"MM_MIGRATION_RESULT={"status":"failed","exitCode":1,"error":"row Alice Nguyen"}"#;
+    let r = FakeRunner::new(Some(1), any);
+    let (ok, out) = handle_run(&d.0, &c, &r, &|_: &str| None);
+    assert!(!ok && !out.contains("Alice"), "{out}");
+    let long = format!(
+        r#"MM_MIGRATION_RESULT={{"status":"failed","error":"{}"}}"#,
+        "x".repeat(1000)
+    );
+    assert_eq!(tool_error(4, &long).unwrap().len(), 300);
 }
 
 #[test]

@@ -35,9 +35,10 @@ One contract, `migrate-run/1`:
    characters. It is stored in `commands.secret` (as for remote attach), never shown in an answer, the admin view
    or the audit row, delivered once inside the heartbeat as `args.env`, and cleared on delivery or expiry.
 3. **hub -> agent**: `{kind: 'migrate.run', args: {module, site_ref, dry_run, cloud_url, env: {DL_AGENT_MIGRATION_TOKEN}}}`.
-4. **agent -> tool**: `<data dir>/tools/Migrate-Iis.ps1 -NonInteractive -CloudUrl <cloud_url> -SitePath <folder> [-DryRun]`,
+4. **agent -> tool**: `<data dir>/tools/Migrate-Iis.ps1 -NonInteractive -CloudUrl <cloud_url> [-SitePath <folder>] [-DryRun]`,
    where `<folder>` is the site's physical path from the machine's IIS (by name, case-insensitive, `%VAR%`
-   expanded) or `site_ref` itself when it is a folder. A name that is no IIS site fails before anything runs.
+   expanded) or `site_ref` itself when it is a folder. A name that is no IIS site leaves `-SitePath` out (RT-2153):
+   the tool's own `Find-ArrivalSites` picks the site and, with `-NonInteractive`, exits 3 when it finds none or several.
    Variables: `DL_AGENT_MIGRATION_TOKEN` -> `MM_MIGRATION_TOKEN`, `DL_AGENT_MIGRATION_CONNECTION_STRING` ->
    `MM_MIGRATION_CONNECTION_STRING`; the token is never in argv. `cloud_url` must be `https://` (or
    `http://localhost` / `http://127.0.0.1`), the tool's own check, and is required for `arrival`.
@@ -53,5 +54,14 @@ One contract, `migrate-run/1`:
   writes the same values again). The tenant is bound by the token.
 - The three ship together: hub first (accepts the new body; RT's old body was already refused), then dl-agent 1.4.9,
   then RT. An agent before 1.4.9 still runs `-Site <name>` without `-NonInteractive` and fails.
-- Not covered here: nothing installs `<data dir>/tools/Migrate-Iis.ps1` on an agent yet; until a module or the
-  installer ships it, `migrate.run` answers `the migration tool Migrate-Iis.ps1 is not installed`.
+- RT-2153: the agent installs the tool itself. `crates/dl-agent/assets/Migrate-Iis.ps1` is a byte-for-byte copy of
+  azolo-checkinonline `deploy/migrate/Migrate-Iis.ps1` at commit c4961082 (CRLF, kept by `.gitattributes -text`),
+  embedded in the signed agent binary (`include_bytes!`, no download). Before each arrival run the agent writes it to
+  `<data dir>/tools/Migrate-Iis.ps1` when missing or different (temp file, then rename); only a failed write answers
+  `the migration tool Migrate-Iis.ps1 is not installed: could not install it: <io error kind>`. A new product
+  version of the tool reaches agents by copying it again and releasing the agent.
+- RT-2153: an unknown site name (RT sends `MM-Arrival`, a machine may call the site `CheckInOnline`) no longer
+  fails before the tool runs; the tool auto-detects the site. A tool failure (exit 2 to 6) answers `failed` with
+  `the migration tool reported a failure (exit <n>: <meaning>)` and the tool's own `error` text (already
+  secret-masked by the tool, scrubbed again, one line, at most 300 characters); exit 1 (any exception) keeps the
+  fixed sentence only. Contract `migrate-run/1` and its fixture are unchanged.
