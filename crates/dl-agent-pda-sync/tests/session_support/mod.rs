@@ -368,6 +368,7 @@ pub fn batch(agent_id: &str, table: &str, seq: i64) -> SyncBatch {
         tombstones: vec![],
         watermark: None,
         hops: BatchHops {
+            t_seen: None,
             t_detected: Some(T_DETECTED),
             t_read: Some(T_READ),
             t_sent: None,

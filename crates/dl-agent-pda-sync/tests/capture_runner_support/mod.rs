@@ -436,6 +436,7 @@ pub fn fast_config() -> RuntimeConfig {
         open_check_duty_pct: 20,
         open_slow_min_reuse_ms: None,
         open_cheap_signature: false,
+        open_ct_wake: false,
         table_allowlist: None,
     }
 }

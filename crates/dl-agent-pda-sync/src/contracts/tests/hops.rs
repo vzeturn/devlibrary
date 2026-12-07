@@ -37,6 +37,7 @@ fn result(hops: ResultHops) -> SyncCommandResult {
 }
 
 const STAMPED: BatchHops = BatchHops {
+    t_seen: None,
     t_detected: Some(1_764_144_000_000_001),
     t_read: Some(1_764_144_000_003_000),
     t_sent: Some(1_764_144_000_004_500),
@@ -56,13 +57,28 @@ fn a_batch_writes_its_stamps_after_the_other_members_and_reads_them_back() {
 #[test]
 fn a_batch_without_stamps_writes_none_so_an_older_cloud_never_sees_them() {
     let json = batch(BatchHops::default()).to_json();
-    for name in ["t_detected", "t_read", "t_sent"] {
+    for name in ["t_seen", "t_detected", "t_read", "t_sent"] {
         assert!(!json.contains(name), "{json}");
     }
     assert_eq!(
         SyncBatch::from_json(&json).unwrap().hops,
         BatchHops::default()
     );
+}
+
+#[test]
+fn an_open_batch_writes_t_seen_before_t_detected_and_reads_it_back() {
+    // RT-1318 S28: the wait before the pass is a hop (t_seen -> t_detected).
+    let b = batch(BatchHops {
+        t_seen: Some(1_764_143_999_800_000),
+        ..STAMPED
+    });
+    let json = b.to_json();
+    assert!(
+        json.ends_with(r#""tombstones":[],"t_seen":1764143999800000,"t_detected":1764144000000001,"t_read":1764144000003000,"t_sent":1764144000004500}"#),
+        "{json}"
+    );
+    assert_eq!(SyncBatch::from_json(&json).unwrap(), b);
 }
 
 #[test]

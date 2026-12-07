@@ -13,8 +13,9 @@ use crate::capture::engine::CaptureEngine;
 use crate::capture::error::{CaptureError, Result};
 use crate::capture::failure::classify;
 use crate::capture::modes::{CaptureModeSettings, CaptureModes};
+use crate::capture::open_ct_wake::{OpenCtWake, WakeEvent, WakeTable};
 use crate::capture::options::CaptureOptions;
-use crate::capture::scheduler::{self, CaptureScheduler};
+use crate::capture::scheduler::{self, CaptureScheduler, OPEN_WAKE_JOB};
 use crate::capture::sinks_bridge::{BatchStore, RuntimeConfigSource};
 use crate::reporting::log::{Logger, Value};
 use crate::util::ctx::Ctx;
@@ -29,6 +30,8 @@ const CYCLE_FAILURE_LOG_EVERY: u32 = 100;
 struct ReaderThread {
     ctx: Ctx,
     handle: JoinHandle<()>,
+    /// Logged when the thread panicked.
+    panicked: &'static str,
 }
 
 impl ReaderThread {
@@ -36,10 +39,7 @@ impl ReaderThread {
     fn stop(self, log: &Logger) {
         self.ctx.cancel();
         if self.handle.join().is_err() {
-            log.error(
-                "Change Tracking reader panicked; its tables were polled from then on",
-                &[],
-            );
+            log.error(self.panicked, &[]);
         }
     }
 }
@@ -81,9 +81,10 @@ impl Shared {
                 }
                 me.on_job_completed(job, report, busy, None);
                 // RT-1309: an open run that queued batches wakes the uploader too (`|`: the
-                // nudge is always taken).
-                if job == scheduler::OPEN_JOB
-                    && (me.take_open_nudge() | report.is_some_and(|r| r.batches > 0))
+                // nudge is always taken); so does a pass Change Tracking woke (RT-1318 S28).
+                let queued = report.is_some_and(|r| r.batches > 0);
+                if ((job == scheduler::OPEN_JOB && (me.take_open_nudge() | queued))
+                    || (job == OPEN_WAKE_JOB && queued))
                     && let Some(w) = &me.deps.upload_wake
                 {
                     w.pulse();
@@ -112,7 +113,12 @@ impl Shared {
         *lock(&self.scheduler) = Some(scheduler.clone());
         // RT-1318 S10: the Change Tracking reader runs on its own thread beside the scheduler.
         let reader = self.start_change_tracking(engine, queue, &session);
+        // RT-1318 S28: with `openCtWake`, Change Tracking wakes passes over changed checks.
+        let wake = self.start_open_wake(engine, options, &scheduler, &session);
         let result = scheduler.run(&session);
+        if let Some(w) = wake {
+            w.stop(&self.log);
+        }
         if let Some(r) = reader {
             r.stop(&self.log);
         }
@@ -214,7 +220,11 @@ impl Shared {
                 reader.run(&engine, &run_ctx, &mut |event| me.on_ct_event(event));
             });
         match spawned {
-            Ok(handle) => Some(ReaderThread { ctx, handle }),
+            Ok(handle) => Some(ReaderThread {
+                ctx,
+                handle,
+                panicked: "Change Tracking reader panicked; its tables were polled from then on",
+            }),
             Err(e) => {
                 modes.stop();
                 self.log.error(
@@ -222,6 +232,109 @@ impl Shared {
                     &[Value::from(e.to_string())],
                 );
                 None
+            }
+        }
+    }
+
+    /// Starts the open-check wake (RT-1318 S28) when the site's `openCtWake` is on. It needs
+    /// Change Tracking (`Agent:Capture:ChangeTracking`) for its port; without it, or when the
+    /// port or the thread cannot start, the open checks stay polled only, as before.
+    fn start_open_wake(
+        self: &Arc<Self>,
+        engine: &Arc<CaptureEngine>,
+        options: &CaptureOptions,
+        scheduler: &Arc<CaptureScheduler>,
+        session: &Ctx,
+    ) -> Option<ReaderThread> {
+        if !options.open_ct_wake {
+            return None;
+        }
+        let tables = WakeTable::of(&engine.plan().open);
+        let Some(deps) = self.deps.change_tracking.as_ref() else {
+            self.log.warn(
+                "openCtWake is on but Agent:Capture:ChangeTracking is off; open checks stay polled only",
+                &[],
+            );
+            return None;
+        };
+        if tables.is_empty() {
+            return None;
+        }
+        let port = match (deps.port)() {
+            Ok(p) => p,
+            Err(e) => {
+                self.log.error_ex(
+                    e.to_exception(),
+                    "Change Tracking cannot wake the open checks ({Code}); they stay polled only",
+                    &[Value::from(&classify(&e).code)],
+                );
+                return None;
+            }
+        };
+        let wake = OpenCtWake::new(port, tables, deps.settings.retry_after);
+        let ctx = session.child();
+        let (me, scheduler, run_ctx) = (self.clone(), scheduler.clone(), ctx.clone());
+        let spawned = std::thread::Builder::new()
+            .name("capture-open-wake".to_owned())
+            .spawn(move || {
+                wake.run(&*scheduler, &run_ctx, &mut |event| me.on_wake_event(event));
+            });
+        match spawned {
+            Ok(handle) => Some(ReaderThread {
+                ctx,
+                handle,
+                panicked: "Open-check wake panicked; open checks were polled only from then on",
+            }),
+            Err(e) => {
+                self.log.error(
+                    "Open-check wake thread did not start; open checks stay polled only: {Error}",
+                    &[Value::from(e.to_string())],
+                );
+                None
+            }
+        }
+    }
+
+    /// Logs what the open-check wake reports: which tables it watches, which stay polled
+    /// only and why, and failures (a cycle failure in a row is logged again only now and
+    /// then).
+    fn on_wake_event(&self, event: WakeEvent<'_>) {
+        match event {
+            WakeEvent::CycleFailed { error, failures } => {
+                if failures == 1 || failures % CYCLE_FAILURE_LOG_EVERY == 0 {
+                    self.log.warn(
+                        "Open-check wake cycle failed with {Code} ({Failures} in a row); open checks are polled only meanwhile: {Error}",
+                        &[
+                            Value::from(&classify(error).code),
+                            Value::from(failures),
+                            Value::from(&error.message),
+                        ],
+                    );
+                }
+            }
+            WakeEvent::Cycle(cycle) => {
+                for table in &cycle.watched {
+                    self.log.info(
+                        "Change Tracking wakes the open checks of {Table}",
+                        &[Value::from(table)],
+                    );
+                }
+                for (table, error) in &cycle.failed {
+                    self.log.warn(
+                        "Open-check wake read of {Table} failed with {Code}; it is polled only until its retry: {Error}",
+                        &[
+                            Value::from(table),
+                            Value::from(&classify(error).code),
+                            Value::from(&error.message),
+                        ],
+                    );
+                }
+                for (table, reason) in &cycle.polled {
+                    self.log.info(
+                        "Open-check table {Table} is polled only: {Reason}",
+                        &[Value::from(table), Value::from(*reason)],
+                    );
+                }
             }
         }
     }

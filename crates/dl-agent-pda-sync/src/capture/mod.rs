@@ -15,6 +15,7 @@ pub mod master;
 pub mod modes;
 pub mod nudge;
 pub mod open_check;
+pub mod open_ct_wake;
 pub mod options;
 pub mod pass_stats;
 pub mod pipeline;
@@ -51,6 +52,8 @@ mod hop_stamp_tests;
 mod modes_tests;
 #[cfg(test)]
 mod open_check_two_phase_tests;
+#[cfg(test)]
+mod open_ct_wake_tests;
 #[cfg(test)]
 mod state_tests;
 #[cfg(test)]

@@ -284,6 +284,65 @@ impl<'a> OpenCheckCapture<'a> {
         Ok(report)
     }
 
+    /// A pass over just `checks` (their `CheckNo` values), which Change Tracking saw change
+    /// (RT-1318 S28): phase 2 only, without signatures and without vanish counting, so the
+    /// regular pass stays the source of truth for what disappeared. A check read empty
+    /// (closed, or written in part) is left to the regular pass. The remembered signatures
+    /// are kept: the next regular pass re-reads a woken check, finds its hash in the shadow
+    /// and sends nothing again.
+    pub fn run_woken(
+        &self,
+        plans: &[PlanTable],
+        checks: &[RawValue],
+        ctx: &Ctx,
+    ) -> Result<CaptureReport> {
+        let mut report = CaptureReport::new();
+        let mut tables: Vec<&PlanTable> = Vec::new();
+        for p in plans {
+            if self.cx.exists(p.name(), ctx)? {
+                tables.push(p);
+            } else {
+                report.table_missing(p.name(), p.table.optional_on_site);
+            }
+        }
+        if tables.is_empty() || checks.is_empty() {
+            return Ok(report);
+        }
+        let mut clock = Instant::now();
+        let mut candidates: Vec<CheckState> = Vec::new();
+        let mut done: HashSet<String> = HashSet::new();
+        for value in checks {
+            let Some(key) = invariant_string(value) else {
+                continue;
+            };
+            if !done.insert(key.clone()) {
+                continue;
+            }
+            let mut one = self.read(&tables, Some(value), &mut report, ctx)?;
+            let Some(check) = one.take(&key) else {
+                continue;
+            };
+            let known = self.cx.state.get_shadow(OPEN_TABLE, Some(&key), ctx)?;
+            if known.get(&key) != Some(check.hash.as_str()) {
+                candidates.push(check);
+            }
+        }
+        lap(&mut report, "read", &mut clock);
+        let mut accepted: Vec<CheckState> = Vec::new();
+        for check in &candidates {
+            match self.stabilize(&tables, check, &mut report, ctx)? {
+                Some(stable) => accepted.push(stable),
+                None => report.unstable_checks_deferred += 1,
+            }
+        }
+        lap(&mut report, "stabilize", &mut clock);
+        if !accepted.is_empty() {
+            self.emit(&tables, &accepted, &[], &mut report, ctx)?;
+            lap(&mut report, "emit", &mut clock);
+        }
+        Ok(report)
+    }
+
     /// Phase 1: one aggregate row per check and table, merged per check as
     /// `{table}={signature};` in plan order. `None` (so a full read) when two-phase
     /// detection is disabled or any table's source cannot produce signatures.

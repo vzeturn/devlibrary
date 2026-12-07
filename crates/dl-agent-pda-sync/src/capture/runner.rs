@@ -182,6 +182,7 @@ struct ConfigKey {
     open_duty_pct: i32,
     open_slow_min_reuse_ms: Option<i32>,
     open_cheap_signature: bool,
+    open_ct_wake: bool,
     allowlist: String,
 }
 
@@ -211,6 +212,7 @@ impl ConfigKey {
             open_duty_pct: c.open_check_duty_pct,
             open_slow_min_reuse_ms: c.open_slow_min_reuse_ms,
             open_cheap_signature: c.open_cheap_signature,
+            open_ct_wake: c.open_ct_wake,
             allowlist: names.join("\n"),
         })
     }
@@ -283,6 +285,7 @@ pub fn options_for(
         None => timings.open_slow_min_reuse,
     };
     o.open_cheap_signature = runtime.open_cheap_signature;
+    o.open_ct_wake = runtime.open_ct_wake;
     o.open_full_read_min_interval = timings.open_full_read_min_interval;
     o.open_vanish_min_window = timings.open_vanish_min_window;
     o

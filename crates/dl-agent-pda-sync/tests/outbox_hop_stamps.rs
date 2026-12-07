@@ -34,6 +34,7 @@ fn an_uploaded_batch_carries_its_stamps_and_when_it_was_sent() {
     let read = hop_clock::now_micros();
     for hops in [
         BatchHops {
+            t_seen: None,
             t_detected: Some(detected),
             t_read: Some(read),
             t_sent: None,
