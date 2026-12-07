@@ -37414,6 +37414,64 @@
           }
         }
       ]
+    },
+    {
+      "name": "bo.pur.itemsAfter",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ItemDef",
+            "columns": [
+              "ICode",
+              "IBarCode",
+              "IName",
+              "IName1",
+              "PrintName",
+              "IGroup",
+              "ISGroup",
+              "IClass",
+              "IUnit",
+              "IUnit1",
+              "IUnit1Cnv",
+              "IUnit2",
+              "IUnit2Cnv",
+              "Price",
+              "WPrice",
+              "ICost",
+              "IActive",
+              "PRLevel",
+              "AllLoc",
+              "isPOSItem",
+              "InTaxCode",
+              "HotelID",
+              "LastChangeBy",
+              "LastChangeTime"
+            ],
+            "where": [
+              {
+                "column": "ICode",
+                "op": ">",
+                "param": {
+                  "name": "after",
+                  "type": "varchar",
+                  "arg": "after",
+                  "size": 20
+                }
+              }
+            ],
+            "order_by": [
+              "ICode"
+            ],
+            "max_rows": 5000
+          }
+        }
+      ]
     }
   ]
 }

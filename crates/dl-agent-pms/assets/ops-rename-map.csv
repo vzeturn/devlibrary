@@ -154,6 +154,7 @@ bo.pur.departmentsec,bo.security.get.departmentSec,rename: SMILE domain area <fa
 bo.pur.itemclasses,bo.inventory.list.itemClasses,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.pur.itemgroups,bo.inventory.list.itemGroups,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.pur.items,bo.inventory.list.itemDefs,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+bo.pur.itemsAfter,bo.inventory.list.itemDefsAfter,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.pur.itemsubgroups,bo.inventory.list.itemSubGroups,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.pur.locations,bo.inventory.list.locations,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.pur.number.create,bo.config.create.number,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]

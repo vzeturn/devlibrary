@@ -1156,6 +1156,7 @@ mod tests {
                 "fo.lookup.voucherFolios@1",
                 "fo.lookup.coJobConfig@1",
                 "fo.lookup.coCheckList@1",
+                "bo.pur.itemsAfter@1",
             ]
         );
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its
