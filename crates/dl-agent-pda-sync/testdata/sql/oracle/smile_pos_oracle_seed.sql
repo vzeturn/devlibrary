@@ -72,8 +72,8 @@ IF DB_ID(N'SMILE_SVR') IS NOT NULL
 BEGIN
     EXEC (N'USE SMILE_SVR;
 IF OBJECT_ID(N''dbo.GlobPara'') IS NULL CREATE TABLE dbo.GlobPara (ParaName varchar(50) NOT NULL PRIMARY KEY, ParaStr varchar(255) NULL);
-IF OBJECT_ID(N''dbo.ListData'') IS NULL CREATE TABLE dbo.ListData (DataName varchar(50) NOT NULL PRIMARY KEY, DataActive bit NOT NULL, Version varchar(20) NULL);
+IF OBJECT_ID(N''dbo.ListData'') IS NULL CREATE TABLE dbo.ListData (DataName varchar(50) NOT NULL PRIMARY KEY, DataActive bit NOT NULL, Version varchar(20) NULL, DataDescription varchar(100) NULL);
 IF NOT EXISTS (SELECT 1 FROM dbo.GlobPara WHERE ParaName = ''UseCmdShell'') INSERT dbo.GlobPara (ParaName, ParaStr) VALUES (''UseCmdShell'', ''0'');
-IF NOT EXISTS (SELECT 1 FROM dbo.ListData WHERE DataName = ''SMILE_POS'') INSERT dbo.ListData (DataName, DataActive, Version) VALUES (''SMILE_POS'', 1, NULL);');
+IF NOT EXISTS (SELECT 1 FROM dbo.ListData WHERE DataName = ''SMILE_POS'') INSERT dbo.ListData (DataName, DataActive, Version, DataDescription) VALUES (''SMILE_POS'', 1, ''6.091'', ''Oracle test'');');
 END
 GO
