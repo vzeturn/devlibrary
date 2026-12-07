@@ -118,6 +118,19 @@ mod tests {
         let dir = temp_dir("bad");
         let err = host_context(&json!({"HeartbeatSeconds": "often"}), &dir).unwrap_err();
         assert!(err.contains("HeartbeatSeconds"), "{err}");
+        // RT-2017 R5: `sql_mode` is `legacy` (default) or `registry`; anything else names it.
+        let err = host_context(&json!({"sql_mode": "fast"}), &dir).unwrap_err();
+        assert!(err.contains("sql_mode"), "{err}");
+        let host = host_context(&json!({"sql_mode": "registry"}), &dir).unwrap();
+        assert_eq!(
+            host.options.sql_mode,
+            crate::commands::sqlreg::SqlMode::Registry
+        );
+        let host = host_context(&Value::Null, &dir).unwrap();
+        assert_eq!(
+            host.options.sql_mode,
+            crate::commands::sqlreg::SqlMode::Legacy
+        );
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

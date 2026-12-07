@@ -15,6 +15,7 @@ use dl_tds::Param;
 use super::error::Result;
 use super::sql;
 use super::sql_store::SqlSiteCommandStore;
+use super::sqlreg::Reader;
 use crate::contracts::wire::{PosBill, PosBillPayment};
 use crate::util::ctx::Ctx;
 
@@ -87,16 +88,13 @@ impl PosBillSource for SqlSiteCommandStore {
         cap: usize,
         ctx: &Ctx,
     ) -> Result<Vec<PosBill>> {
-        let mut c = self.open(ctx)?;
-        let r = (|| {
-            let heads = sql::query(
-                &mut c,
+        self.reading(ctx, |db| {
+            let heads = db.read(
                 POS_BILLS,
                 &pos_bill_parameters(rvc_no, business_date, Some(cap)),
                 ctx,
             )?;
-            let tenders = sql::query(
-                &mut c,
+            let tenders = db.read(
                 POS_BILL_TENDERS,
                 &pos_bill_parameters(rvc_no, business_date, None),
                 ctx,
@@ -128,10 +126,7 @@ impl PosBillSource for SqlSiteCommandStore {
                 });
             }
             Ok(bills)
-        })();
-        // A read leaves no transaction behind, so the connection is kept unless it broke.
-        self.release(c);
-        r
+        })
     }
 }
 

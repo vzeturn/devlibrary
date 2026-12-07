@@ -17,6 +17,7 @@ use super::sql;
 use super::sql_fo_post_batch::{HOTEL_DATE_SQL, read_interface};
 use super::sql_store::SqlSiteCommandStore;
 use super::sql_txn_room_charge::fo;
+use super::sqlreg::Reader;
 use crate::contracts::wire::fo_hotel_date_reasons as why;
 use crate::util::ctx::Ctx;
 
@@ -47,9 +48,8 @@ pub fn hotel_day(value: Option<&Value>) -> Result<Option<String>> {
 
 impl FoHotelDateSource for SqlSiteCommandStore {
     fn read(&self, rvc: i32, ctx: &Ctx) -> Result<FoHotelDateRead> {
-        let mut c = self.open(ctx)?;
-        let r = (|| {
-            let pos = sql::query(&mut c, POS_DATE_SQL, &[Param::new("Rvc", rvc)], ctx)?;
+        self.reading(ctx, |db| {
+            let pos = db.read(POS_DATE_SQL, &[Param::new("Rvc", rvc)], ctx)?;
             let pos_date = match pos.rows().first() {
                 Some(row) => pos_day(part(row, 0)?, part(row, 1)?, part(row, 2)?),
                 None => None,
@@ -59,19 +59,16 @@ impl FoHotelDateSource for SqlSiteCommandStore {
                 hotel_date,
                 reason: reason.map(str::to_owned),
             };
-            let database = match read_interface(&mut c, rvc, ctx)? {
+            let database = match read_interface(db, rvc, ctx)? {
                 FoInterface::Off => return Ok(read(None, Some(why::INTERFACE_OFF))),
                 FoInterface::Unreachable => return Ok(read(None, Some(why::DATABASE_INVALID))),
                 FoInterface::On(db) => db,
             };
-            let hotel = sql::query(&mut c, &fo(HOTEL_DATE_SQL, &database), &[], ctx)?;
+            let hotel = db.read(&fo(HOTEL_DATE_SQL, &database), &[], ctx)?;
             Ok(match hotel_day(sql::scalar(&hotel))? {
                 Some(d) => read(Some(d), None),
                 None => read(None, Some(why::HOTEL_DATE_MISSING)),
             })
-        })();
-        // A read leaves no transaction behind, so the connection is kept unless it broke.
-        self.release(c);
-        r
+        })
     }
 }

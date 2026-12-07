@@ -17,6 +17,7 @@ use super::sql;
 use super::sql_meal_groups;
 use super::sql_store::{SqlSiteCommandStore, SqlSiteCommandUnit};
 use super::sql_txn_room_charge::fo;
+use super::sqlreg::Reader;
 use crate::contracts::mapping::tcvn3;
 use crate::contracts::wire::{FoMealPackage, PosMealCheckPostPayload, meal_check_reasons as why};
 use crate::util::ctx::Ctx;
@@ -159,16 +160,14 @@ impl FoMealSource for SqlSiteCommandStore {
         meal_date: &str,
         ctx: &Ctx,
     ) -> Result<FoMealRead> {
-        let mut c = self.open(ctx)?;
-        let r = (|| {
-            let Some(database) = resolve_database(&mut c, rvc, ctx)? else {
+        self.reading(ctx, |db| {
+            let Some(database) = resolve_database(db, rvc, ctx)? else {
                 return Ok(FoMealRead {
                     packages: Vec::new(),
                     reason: Some(why::DATABASE_INVALID.to_owned()),
                 });
             };
-            let rows = sql::query(
-                &mut c,
+            let rows = db.read(
                 &read_statement(&database),
                 &read_parameters(room, meal_date),
                 ctx,
@@ -182,10 +181,7 @@ impl FoMealSource for SqlSiteCommandStore {
                 packages,
                 reason: None,
             })
-        })();
-        // A read leaves no transaction behind, so the connection is kept unless it broke.
-        self.release(c);
-        r
+        })
     }
 
     fn meal_groups(
@@ -195,19 +191,16 @@ impl FoMealSource for SqlSiteCommandStore {
         group_code: Option<&str>,
         ctx: &Ctx,
     ) -> Result<FoMealGroupsRead> {
-        let mut c = self.open(ctx)?;
-        let r = (|| {
-            let Some(database) = resolve_database(&mut c, rvc, ctx)? else {
+        // SELECT only, like the room read: the connection is kept unless it broke.
+        self.reading(ctx, |db| {
+            let Some(database) = resolve_database(db, rvc, ctx)? else {
                 return Ok(FoMealGroupsRead {
                     reason: Some(why::DATABASE_INVALID.to_owned()),
                     ..FoMealGroupsRead::default()
                 });
             };
-            sql_meal_groups::read(&mut c, &database, meal_date, group_code, ctx)
-        })();
-        // SELECT only, like the room read: the connection is kept unless it broke.
-        self.release(c);
-        r
+            sql_meal_groups::read(db, &database, meal_date, group_code, ctx)
+        })
     }
 }
 

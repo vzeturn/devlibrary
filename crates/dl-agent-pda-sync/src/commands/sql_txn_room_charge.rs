@@ -87,7 +87,12 @@ pub fn post_parameters(line: &FoPostLine) -> Result<Vec<Param>> {
 
 impl TxnRoomChargeUnit for SqlSiteCommandUnit<'_> {
     fn resolve_database(&mut self, rvc: i32, ctx: &Ctx) -> Result<Option<String>> {
-        fo_inhouse::resolve_database(self.c, rvc, ctx)
+        let db = fo_inhouse::resolve_database(self.c, rvc, ctx)?;
+        // Registry mode admits the reversal's `{fo}` hole with this database only.
+        if let Some(name) = &db {
+            super::sqlreg::guard::choose_db("fo", name);
+        }
+        Ok(db)
     }
 
     fn link_code(

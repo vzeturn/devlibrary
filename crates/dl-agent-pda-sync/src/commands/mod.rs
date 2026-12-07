@@ -88,6 +88,7 @@ mod sql_tip_group;
 mod sql_txn;
 mod sql_txn_counters;
 mod sql_txn_room_charge;
+pub mod sqlreg;
 pub mod stock_unit;
 pub mod tip_group;
 mod txn;

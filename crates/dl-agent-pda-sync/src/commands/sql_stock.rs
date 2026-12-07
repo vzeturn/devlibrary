@@ -216,7 +216,12 @@ impl TxnStockUnit for SqlSiteCommandUnit<'_> {
             return Ok(None);
         }
         let r = self.stock_query(q::DATABASE_ACCESS_SQL, &[Param::new("Name", name)], ctx)?;
-        Ok(is_one(&r).then(|| name.to_owned()))
+        if !is_one(&r) {
+            return Ok(None);
+        }
+        // Registry mode admits the `{bo}` hole of the store and balance reads with this one only.
+        super::sqlreg::guard::choose_db("bo", name);
+        Ok(Some(name.to_owned()))
     }
 
     fn stores_exist(&mut self, database: &str, rvcs: &[i32], ctx: &Ctx) -> Result<bool> {
