@@ -1158,6 +1158,8 @@ mod tests {
                 "fo.lookup.coCheckList@1",
                 "bo.pur.itemsAfter@1",
                 "bo.pur.poAfter@1",
+                "bo.purStr.handoff@1",
+                "bo.purStr.reopen@1",
             ]
         );
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its
