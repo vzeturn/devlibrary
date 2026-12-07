@@ -64,6 +64,10 @@ pub struct CaptureOptions {
     /// Sign with the cheaper statement (checksum computed once per row; same signature
     /// text). Per-site hub flag, default off (RT-1318 S25).
     pub open_cheap_signature: bool,
+    /// Change Tracking on the open-check tables wakes an immediate pass over just the
+    /// changed check (per-site hub flag `openCtWake`, default off, RT-1318 S28). Polling
+    /// stays the source of truth.
+    pub open_ct_wake: bool,
     /// Least time between two full open-check reads, on top of
     /// [`Self::open_full_read_every`] (zero: cycles alone decide).
     pub open_full_read_min_interval: Duration,
@@ -111,6 +115,7 @@ impl CaptureOptions {
             open_slow_reuse: 4,
             open_slow_min_reuse: Duration::ZERO,
             open_cheap_signature: false,
+            open_ct_wake: false,
             open_full_read_min_interval: Duration::ZERO,
             snapshot_window_months: 24,
             log_snapshot_window_months: 6,

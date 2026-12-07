@@ -74,6 +74,7 @@ static START: OnceLock<Instant> = OnceLock::new();
 
 thread_local! {
     static PASS: Cell<i64> = const { Cell::new(0) };
+    static SEEN: Cell<i64> = const { Cell::new(0) };
 }
 
 /// The wall clock in epoch microseconds; 0 when it reads before 1970.
@@ -115,21 +116,38 @@ pub fn now_field() -> Option<i64> {
 #[must_use = "the pass ends when the stamp is dropped"]
 pub struct PassStamp {
     outer: i64,
+    outer_seen: i64,
 }
 
 impl PassStamp {
     /// Starts a pass now.
     pub fn begin() -> PassStamp {
+        PassStamp::begin_seen(None)
+    }
+
+    /// Starts a pass now whose batches also carry `seen` as `t_seen` (RT-1318 S28): the
+    /// earliest moment the agent knew the source may have changed. For an open polling
+    /// pass that is when the previous open pass ended (so `t_detected - t_seen` is the
+    /// pass's `capture_open_gap`); for a pass Change Tracking woke, when its version moved.
+    pub fn begin_seen(seen: Option<i64>) -> PassStamp {
         let now = now_micros();
         let outer = PASS.try_with(|p| p.replace(now)).unwrap_or(0);
-        PassStamp { outer }
+        let outer_seen = SEEN.try_with(|s| s.replace(seen.unwrap_or(0))).unwrap_or(0);
+        PassStamp { outer, outer_seen }
     }
 }
 
 impl Drop for PassStamp {
     fn drop(&mut self) {
         let _ = PASS.try_with(|p| p.set(self.outer));
+        let _ = SEEN.try_with(|s| s.set(self.outer_seen));
     }
+}
+
+/// The `t_seen` of the capture pass running on this thread ([`PassStamp::begin_seen`]);
+/// `None` outside a pass or when the pass has none.
+pub fn pass_seen() -> Option<i64> {
+    field(SEEN.try_with(Cell::get).unwrap_or(0))
 }
 
 /// The start of the capture pass running on this thread; `None` outside a pass.

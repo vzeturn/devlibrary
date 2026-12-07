@@ -125,6 +125,7 @@ impl BatchWriter<'_> {
                 tombstones: tombs.iter().map(|t| t.tombstone.clone()).collect(),
                 watermark: watermark.map(str::to_owned),
                 hops: BatchHops {
+                    t_seen: hop_clock::pass_seen(),
                     t_detected: hop_clock::pass_started(),
                     t_read,
                     t_sent: None,

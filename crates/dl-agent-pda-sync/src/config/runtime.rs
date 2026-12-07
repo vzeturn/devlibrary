@@ -39,6 +39,12 @@ pub struct RuntimeConfig {
     /// computes each row's checksum once. Same signature text, so it is safe to flip
     /// live. Default off; omitted from the JSON while off.
     pub open_cheap_signature: bool,
+    /// Per-site flag (RT-1318 S28): Change Tracking on the open-check (Tmp*) tables wakes an
+    /// immediate open pass for just the changed check. The `$open` shadow and the polling
+    /// job stay the source of truth; a table that is not tracked or has no primary key stays
+    /// polled only. Needs `Agent:Capture:ChangeTracking`. Default off; omitted from the JSON
+    /// while off.
+    pub open_ct_wake: bool,
     /// Tables to capture, `None` for all. A JSON `null` entry is kept as `None`, as the C#
     /// list keeps it.
     pub table_allowlist: Option<Vec<Option<String>>>,
@@ -54,6 +60,7 @@ impl Default for RuntimeConfig {
             open_check_duty_pct: 20,
             open_slow_min_reuse_ms: None,
             open_cheap_signature: false,
+            open_ct_wake: false,
             table_allowlist: None,
         }
     }
@@ -70,6 +77,7 @@ impl PartialEq for RuntimeConfig {
             && self.open_check_duty_pct == other.open_check_duty_pct
             && self.open_slow_min_reuse_ms == other.open_slow_min_reuse_ms
             && self.open_cheap_signature == other.open_cheap_signature
+            && self.open_ct_wake == other.open_ct_wake
             && self.table_allowlist.is_none()
             && other.table_allowlist.is_none()
     }
@@ -101,6 +109,9 @@ impl RuntimeConfig {
         }
         if self.open_cheap_signature {
             w.key("openCheapSignature").bool(true);
+        }
+        if self.open_ct_wake {
+            w.key("openCtWake").bool(true);
         }
         w.key("tableAllowlist");
         match &self.table_allowlist {
@@ -147,6 +158,7 @@ impl RuntimeConfig {
             Some(Value::Bool(b)) => *b,
             _ => false,
         };
+        c.open_ct_wake = matches!(stj_read::get_ci(m, "openCtWake"), Some(Value::Bool(true)));
         c.table_allowlist = match stj_read::get_ci(m, "tableAllowlist") {
             None | Some(Value::Null) => None,
             Some(Value::Array(items)) => Some(
@@ -313,9 +325,17 @@ mod tests {
                 .to_json()
                 .contains("\"openCheapSignature\": true")
         );
+        assert!(!store.current().to_json().contains("openCtWake"));
+        store.apply(&parse(r#"{"openCtWake":true}"#)).unwrap();
+        assert!(store.current().open_ct_wake);
+        assert!(store.current().to_json().contains("\"openCtWake\": true"));
         store.apply(&parse(r#"{"historyMonths":"5"}"#)).unwrap();
         assert_eq!(store.current().open_slow_min_reuse_ms, None);
         assert!(!store.current().open_cheap_signature);
+        assert!(
+            !store.current().open_ct_wake,
+            "off unless the cloud says so"
+        );
         assert_eq!(store.current().history_months, 5);
         assert_eq!(store.current().open_check_poll_ms, 2000);
         assert_eq!(

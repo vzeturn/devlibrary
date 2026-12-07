@@ -12,6 +12,11 @@ use crate::util::stj::{Obj, ReadError, Writer};
 /// The stamps of a capture batch, written after `watermark`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct BatchHops {
+    /// `t_seen` (RT-1318 S28, open-check batches only): the earliest moment the agent
+    /// knew the source may have changed. On a polling pass the end of the previous open
+    /// pass, so `t_detected - t_seen` is the wait before the pass (`capture_open_gap`); on
+    /// a pass Change Tracking woke, when the version moved (within 20 ms of the commit).
+    pub t_seen: Option<i64>,
     /// `t_detected`: the capture pass that found the change started.
     pub t_detected: Option<i64>,
     /// `t_read`: the changed rows were read and mapped (the batch writer got them).
@@ -23,6 +28,7 @@ pub struct BatchHops {
 
 impl BatchHops {
     pub(super) fn write(&self, w: &mut Writer) {
+        json::opt_int(w, "t_seen", self.t_seen);
         json::opt_int(w, "t_detected", self.t_detected);
         json::opt_int(w, "t_read", self.t_read);
         json::opt_int(w, "t_sent", self.t_sent);
@@ -30,6 +36,7 @@ impl BatchHops {
 
     pub(super) fn read(o: &Obj<'_>) -> Result<BatchHops, ReadError> {
         Ok(BatchHops {
+            t_seen: o.opt_int("t_seen")?,
             t_detected: o.opt_int("t_detected")?,
             t_read: o.opt_int("t_read")?,
             t_sent: o.opt_int("t_sent")?,

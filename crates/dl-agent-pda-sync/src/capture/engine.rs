@@ -23,6 +23,7 @@ use super::source::CaptureSource;
 use super::state::{CaptureState, StateCommit};
 use crate::config::time::{SharedClock, SystemClock};
 use crate::contracts::catalog::SyncCatalog;
+use crate::contracts::mapping::RawValue;
 use crate::contracts::mapping::{CatalogRowMapper, MapperOptions};
 use crate::util::ctx::Ctx;
 
@@ -151,6 +152,14 @@ impl CaptureEngine {
     /// One open-check cycle.
     pub fn run_open_checks(&self, ctx: &Ctx) -> Result<CaptureReport> {
         OpenCheckCapture::new(&self.cx).run(&self.plan.open, ctx)
+    }
+
+    /// One pass over just the open checks Change Tracking woke (RT-1318 S28), by their
+    /// `CheckNo` values. It runs on the scheduler's thread like the open-check job, so the
+    /// two never diff `$open` at the same time (the open-check tables are never Change
+    /// Tracking candidates, so no gate is involved).
+    pub fn run_open_wake(&self, checks: &[RawValue], ctx: &Ctx) -> Result<CaptureReport> {
+        OpenCheckCapture::new(&self.cx).run_woken(&self.plan.open, checks, ctx)
     }
 
     /// The ledger tail pass; a table Change Tracking reads is skipped (RT-1318 S10).

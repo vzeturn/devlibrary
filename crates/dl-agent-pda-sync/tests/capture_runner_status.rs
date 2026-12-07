@@ -324,6 +324,7 @@ fn runtime_config_is_clamped_to_safe_capture_options() {
             open_check_duty_pct: 95,
             open_slow_min_reuse_ms: None,
             open_cheap_signature: false,
+            open_ct_wake: false,
             table_allowlist: None,
         },
         Arc::new(TimeZone::utc()),
