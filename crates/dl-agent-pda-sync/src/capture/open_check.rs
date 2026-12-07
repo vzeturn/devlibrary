@@ -32,6 +32,9 @@ use crate::contracts::wire::SyncTombstone;
 use crate::util::ctx::Ctx;
 use crate::util::stj::{self, Style, Writer, eq_ignore_case};
 
+#[path = "open_check_wake.rs"]
+mod wake;
+
 /// The stream every open-check table writes to.
 pub const STREAM: &str = "open";
 /// Shadow table of the per-check hashes.
@@ -268,6 +271,7 @@ impl<'a> OpenCheckCapture<'a> {
         let vanished = self.vanished(&missing, &present, &mut memory.first_miss, ctx)?;
         lap(&mut report, "vanished", &mut clock);
         self.emit(&tables, &accepted, &vanished, &mut report, ctx)?;
+        report.open_checks_emitted = i32::try_from(accepted.len()).unwrap_or(i32::MAX);
         lap(&mut report, "emit", &mut clock);
 
         // Remembered only after the cycle committed; a deferred check keeps no signature so

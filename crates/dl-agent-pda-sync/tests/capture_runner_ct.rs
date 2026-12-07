@@ -26,7 +26,7 @@ const CT_JOB: &str = "change-tracking";
 #[derive(Default)]
 struct FakeCt {
     current: Mutex<i64>,
-    changes: Mutex<Vec<CtChange>>,
+    changes: Mutex<Vec<(String, CtChange)>>,
     calls: Mutex<usize>,
 }
 
@@ -48,15 +48,15 @@ impl CtPort for FakeCt {
 
     fn min_valid_version(&self, table: &str, _ctx: &Ctx) -> Result<Option<i64>> {
         self.called();
-        Ok((table == "CGGroup").then_some(0))
+        Ok((table == "CGGroup" || table == "TmpTrn").then_some(0))
     }
 
     fn primary_key(&self, table: &str, _ctx: &Ctx) -> Result<Vec<String>> {
         self.called();
-        Ok(if table == "CGGroup" {
-            vec!["CGGroupCode".to_owned()]
-        } else {
-            Vec::new()
+        Ok(match table {
+            "CGGroup" => vec!["CGGroupCode".to_owned()],
+            "TmpTrn" => vec!["TrnSeq".to_owned()],
+            _ => Vec::new(),
         })
     }
 
@@ -64,8 +64,8 @@ impl CtPort for FakeCt {
         self.called();
         let mut found: Vec<CtChange> = lock(&self.changes)
             .iter()
-            .filter(|c| q.table == "CGGroup" && c.version > q.after && c.version <= q.upto)
-            .cloned()
+            .filter(|(t, c)| *t == q.table && c.version > q.after && c.version <= q.upto)
+            .map(|(_, c)| c.clone())
             .collect();
         found.sort_by_key(|c| c.version);
         if let Some(n) = q.limit {
@@ -81,6 +81,16 @@ fn group(code: &str) -> VendorRow {
 
 /// A runner over `site` and `state` with Change Tracking on for `CGGroup`.
 fn runner(site: &Arc<FakeVendorSource>, state: StateFactory, ct: &Arc<FakeCt>) -> SqlCaptureRunner {
+    runner_with(site, state, ct, false)
+}
+
+/// [`runner`] with `Agent:Capture:OpenCtWake` as `open_ct_wake`.
+fn runner_with(
+    site: &Arc<FakeVendorSource>,
+    state: StateFactory,
+    ct: &Arc<FakeCt>,
+    open_ct_wake: bool,
+) -> SqlCaptureRunner {
     let site = site.clone();
     let ct = ct.clone();
     SqlCaptureRunner::new(
@@ -98,6 +108,7 @@ fn runner(site: &Arc<FakeVendorSource>, state: StateFactory, ct: &Arc<FakeCt>) -
                     change_tracking: true,
                     tables: vec!["CGGroup".to_owned()],
                     retry_after: Duration::from_millis(50),
+                    open_ct_wake,
                 },
                 port: Arc::new(move || Ok(ct.clone() as Arc<dyn CtPort>)),
             }),
@@ -137,12 +148,15 @@ fn a_tracked_master_is_read_on_the_reader_thread_which_stops_with_the_runner() {
     run.until(|| ct.calls() > 0, "the reader thread asks Change Tracking");
 
     // G2 exists only in Change Tracking: only the reader can send it.
-    lock(&ct.changes).push(CtChange {
-        version: 6,
-        op: CtOp::Insert,
-        key: group("G2"),
-        row: Some(group("G2")),
-    });
+    lock(&ct.changes).push((
+        "CGGroup".to_owned(),
+        CtChange {
+            version: 6,
+            op: CtOp::Insert,
+            key: group("G2"),
+            row: Some(group("G2")),
+        },
+    ));
     *lock(&ct.current) = 6;
     run.until(
         || {
@@ -166,4 +180,57 @@ fn a_tracked_master_is_read_on_the_reader_thread_which_stops_with_the_runner() {
         after_stop,
         "the reader thread stopped with the runner"
     );
+}
+
+#[test]
+fn with_open_ct_wake_a_tmp_change_runs_the_open_wake_pass_and_reports_the_metric() {
+    let site = site();
+    site.add("CGGroup", vec![group("G1")]);
+    let line = |price: &str| {
+        row(&[
+            ("TrnSeq", RawValue::I32(701)),
+            ("CheckNo", RawValue::I32(7)),
+            ("ItemPrice", RawValue::from(price)),
+        ])
+    };
+    site.add("TmpInvoice", vec![row(&[("CheckNo", RawValue::I32(7))])]);
+    site.add("TmpTrn", vec![line("1000")]);
+    let state: Arc<dyn CaptureState> = Arc::new(InMemoryCaptureState::new());
+    let ct = Arc::new(FakeCt::default());
+    *lock(&ct.current) = 5;
+    let runner = runner_with(&site, Arc::new(move || Ok(state.clone())), &ct, true);
+    let queue = Arc::new(MemoryBatchStore::default());
+    let run = RunningCapture::start(
+        &runner,
+        queue.clone() as Arc<dyn BatchStore>,
+        Arc::new(FakeRuntimeConfig::new(fast_config())),
+    );
+    run.until(|| !queue.rows("TmpTrn").is_empty(), "check 7 polled");
+    run.until(|| ct.calls() > 0, "the reader thread asks Change Tracking");
+
+    lock(&ct.changes).push((
+        "TmpTrn".to_owned(),
+        CtChange {
+            version: 6,
+            op: CtOp::Update,
+            key: row(&[("TrnSeq", RawValue::I32(701))]),
+            row: Some(line("2000")),
+        },
+    ));
+    *lock(&ct.current) = 6;
+    run.until(
+        || runner.status().runs("open-wake") > 0,
+        "the wake ran the open-wake pass",
+    );
+    run.until(
+        || {
+            runner
+                .pass_stats()
+                .metrics()
+                .iter()
+                .any(|(k, _)| k == "capture_open_wake")
+        },
+        "the wake metric",
+    );
+    run.stop();
 }

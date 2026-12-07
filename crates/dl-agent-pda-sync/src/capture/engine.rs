@@ -13,6 +13,7 @@ use super::ledger::{LedgerCapture, reopen_exclude, watermark_cursor};
 use super::master::MasterScanCapture;
 use super::modes::{CaptureModeSettings, CaptureModes};
 use super::open_check::{self, OpenCheckCapture};
+use super::open_ct_wake::WokenCheck;
 use super::options::CaptureOptions;
 use super::pipeline::blob_table;
 use super::plan::{CapturePlan, PlanTable};
@@ -146,6 +147,33 @@ impl CaptureEngine {
         if !forced.iter().any(|k| k == check_key) {
             forced.push(check_key.to_owned());
         }
+    }
+
+    /// Queues checks a Change Tracking wake named for the next open-wake pass (RT-1318 L1).
+    pub fn wake_open_checks(&self, checks: Vec<WokenCheck>) {
+        let mut woken = self
+            .cx
+            .open_woken
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for c in checks {
+            if !woken.iter().any(|w| w.key == c.key) {
+                woken.push(c);
+            }
+        }
+    }
+
+    /// The open-wake pass (RT-1318 L1): re-reads only the woken checks, no phase-1
+    /// signatures; an empty report when none is queued.
+    pub fn run_open_wake(&self, ctx: &Ctx) -> Result<CaptureReport> {
+        let woken = std::mem::take(
+            &mut *self
+                .cx
+                .open_woken
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
+        OpenCheckCapture::new(&self.cx).run_woken(&self.plan.open, &woken, ctx)
     }
 
     /// One open-check cycle.

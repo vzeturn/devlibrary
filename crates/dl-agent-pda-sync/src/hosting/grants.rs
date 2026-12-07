@@ -92,6 +92,7 @@ pub fn run_with(
             let secrets = crate::security::create(&paths);
             let change_tracking = real_step(
                 host.options.capture.change_tracking,
+                host.options.capture.open_ct_wake,
                 &credential,
                 tool.logger(),
             )?;

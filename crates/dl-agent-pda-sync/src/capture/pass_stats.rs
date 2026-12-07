@@ -10,7 +10,8 @@ use std::time::Duration;
 
 use dl_json::{Map, Value};
 
-use super::scheduler::OPEN_JOB;
+use super::report::CaptureReport;
+use super::scheduler::{OPEN_JOB, OPEN_WAKE_JOB};
 
 /// Samples kept per series.
 pub const WINDOW: usize = 64;
@@ -28,6 +29,11 @@ pub const OPEN_PHASE_METRIC: &str = "capture_open_phase_ms";
 /// Metric key of the initial load's progress while a first pass is slow: the finished
 /// share (0..=100) of the ledger phase being loaded. Absent when no load is running late.
 pub const SNAPSHOT_PROGRESS_METRIC: &str = "capture_snapshot_progress_pct";
+
+/// Metric key of the open-check Change Tracking wake (RT-1318 L1): `{wakes, woken_emits,
+/// polled_detections, p50, p95, max, count}`, the percentiles over the wake-to-emit time in
+/// ms of the woken checks emitted. Absent until a first wake (`Agent:Capture:OpenCtWake`).
+pub const OPEN_WAKE_METRIC: &str = "capture_open_wake";
 
 /// The timing of one scheduler pass.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -103,6 +109,12 @@ struct Inner {
     open_gap: Window,
     open_phases: BTreeMap<String, Window>,
     snapshot_progress_pct: Option<i32>,
+    /// Checks Change Tracking woke.
+    open_wakes: u64,
+    /// Checks the open job's polling emitted.
+    open_polled: u64,
+    /// Wake-to-emit of each woken check emitted.
+    open_wake_emit: Window,
 }
 
 /// Thread-safe pass timings of every scheduler job.
@@ -128,6 +140,24 @@ impl PassStats {
             && let Some(gap) = timing.gap
         {
             inner.open_gap.push(gap);
+        }
+    }
+
+    /// Counts `checks` woken by Change Tracking (RT-1318 L1).
+    pub fn record_wakes(&self, checks: usize) {
+        self.lock().open_wakes += u64::try_from(checks).unwrap_or(u64::MAX);
+    }
+
+    /// Records which open checks a pass emitted: polled ones for the open job, woken ones
+    /// (with their wake-to-emit time) for the open-wake job.
+    pub fn record_open(&self, job: &str, report: &CaptureReport) {
+        let mut inner = self.lock();
+        if job == OPEN_JOB {
+            inner.open_polled += u64::try_from(report.open_checks_emitted.max(0)).unwrap_or(0);
+        } else if job == OPEN_WAKE_JOB {
+            for d in &report.open_wake_emits {
+                inner.open_wake_emit.push(*d);
+            }
         }
     }
 
@@ -173,6 +203,19 @@ impl PassStats {
         let phases = series(&inner.open_phases);
         if !phases.is_empty() {
             out.push((OPEN_PHASE_METRIC.to_owned(), Value::from(phases)));
+        }
+        if inner.open_wakes > 0 {
+            let mut m = Map::new();
+            m.insert("wakes", inner.open_wakes);
+            m.insert("woken_emits", inner.open_wake_emit.count);
+            m.insert("polled_detections", inner.open_polled);
+            if let Some(s) = inner.open_wake_emit.summary() {
+                m.insert("p50", s.p50);
+                m.insert("p95", s.p95);
+                m.insert("max", s.max);
+                m.insert("count", s.count);
+            }
+            out.push((OPEN_WAKE_METRIC.to_owned(), Value::from(m)));
         }
         if let Some(pct) = inner.snapshot_progress_pct {
             out.push((SNAPSHOT_PROGRESS_METRIC.to_owned(), Value::from(pct)));
@@ -239,6 +282,31 @@ mod tests {
         assert_eq!(
             dl_json::to_string(&m[0].1),
             r#"{"read":{"p50":7,"p95":7,"max":7,"count":1}}"#
+        );
+    }
+
+    #[test]
+    fn the_open_wake_metric_appears_with_the_first_wake_and_counts_both_paths() {
+        let stats = PassStats::default();
+        let polled = CaptureReport {
+            open_checks_emitted: 2,
+            ..CaptureReport::default()
+        };
+        stats.record_open(OPEN_JOB, &polled);
+        assert!(stats.metrics().is_empty(), "flag off: no wake, no metric");
+        stats.record_wakes(3);
+        let woken = CaptureReport {
+            open_checks_emitted: 1,
+            open_wake_emits: vec![ms_d(25)],
+            ..CaptureReport::default()
+        };
+        stats.record_open(OPEN_WAKE_JOB, &woken);
+        let m = stats.metrics();
+        assert_eq!(m.len(), 1);
+        assert_eq!(m[0].0, OPEN_WAKE_METRIC);
+        assert_eq!(
+            dl_json::to_string(&m[0].1),
+            r#"{"wakes":3,"woken_emits":1,"polled_detections":2,"p50":25,"p95":25,"max":25,"count":1}"#
         );
     }
 

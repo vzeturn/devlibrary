@@ -53,6 +53,12 @@ pub struct CaptureReport {
     pub open_rows_read: i32,
     /// The open-check pass read everything instead of only the changed checks.
     pub open_full_read: bool,
+    /// Open checks whose rows this pass emitted (RT-1318 L1: polled detections in the
+    /// open job, woken ones in the open-wake job).
+    pub open_checks_emitted: i32,
+    /// For each check a Change Tracking wake had re-read and emitted: the time from the
+    /// wake to the end of the emit (RT-1318 L1).
+    pub open_wake_emits: Vec<Duration>,
     /// Time the open-check pass spent per phase (RT-1318): `sig:<table>`, `shadow`,
     /// `read`, `stabilize`, `vanished`, `emit`.
     pub open_phases: BTreeMap<String, Duration>,
@@ -115,6 +121,8 @@ impl CaptureReport {
         self.duplicate_keys += other.duplicate_keys;
         self.open_rows_read += other.open_rows_read;
         self.open_full_read |= other.open_full_read;
+        self.open_checks_emitted += other.open_checks_emitted;
+        self.open_wake_emits.extend(other.open_wake_emits);
         for (name, d) in other.open_phases {
             *self.open_phases.entry(name).or_default() += d;
         }

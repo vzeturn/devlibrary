@@ -162,10 +162,11 @@ pub fn build(
         repair,
     ));
     // Change Tracking (RT-1318) is probed and enabled beside the grants only with the flag
-    // capture.change_tracking on; off, it issues no statement.
+    // capture.change_tracking on; off, it issues no statement. The open-check tables are
+    // enabled only with Agent:Capture:OpenCtWake (RT-1318 L1).
     let change_tracking = Arc::new(ChangeTrackingMonitor::real(
         s.options.capture.change_tracking,
-        crate::capture::plan::captured_tables(catalog),
+        crate::capture::plan::ct_tables(catalog, s.options.capture.open_ct_wake),
         events.clone(),
         s.identity.clone(),
         s.secrets.clone(),

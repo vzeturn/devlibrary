@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use super::engine::CaptureEngine;
 use super::error::{CaptureError, Result};
 use super::governor::{PollBudget, PollGovernor};
+use super::open_ct_wake::OpenWake;
 use super::options::CaptureOptions;
 use super::pass_stats::PassTiming;
 use super::report::{CaptureReport, TableFault};
@@ -17,6 +18,10 @@ use crate::util::ctx::Ctx;
 
 /// Name of the open-check job ([`CaptureScheduler::nudge_open_checks`]).
 pub const OPEN_JOB: &str = "open";
+
+/// Name of the open-wake pass (RT-1318 L1): the checks a Change Tracking wake named, run
+/// at once between jobs; it does not move the open-check job's due time.
+pub const OPEN_WAKE_JOB: &str = "open-wake";
 
 /// Name of the safety-net scan of the masters Change Tracking reads (RT-1318 S10); the
 /// job exists only when some table may be read by Change Tracking.
@@ -57,6 +62,7 @@ pub struct CaptureScheduler {
     engine: Arc<CaptureEngine>,
     options: CaptureOptions,
     open_nudged: AtomicBool,
+    open_woken: AtomicBool,
     wake: Arc<Wake>,
     completed: Option<Completed>,
 }
@@ -78,6 +84,7 @@ impl CaptureScheduler {
             engine,
             options,
             open_nudged: AtomicBool::new(false),
+            open_woken: AtomicBool::new(false),
             wake: Arc::new(Wake::default()),
             completed,
         }
@@ -95,6 +102,20 @@ impl CaptureScheduler {
     pub fn nudge_open_check(&self, check_key: &str) {
         self.engine.force_open_check(check_key);
         self.nudge_open_checks();
+    }
+
+    /// Queues the checks a Change Tracking wake named for the open-wake pass, which runs
+    /// on the scheduler's thread after the job in flight (RT-1318 L1); a wake that named
+    /// no check (`all`) makes the open-check job due now too.
+    pub fn wake_open_checks(&self, wake: OpenWake) {
+        if wake.all {
+            self.open_nudged.store(true, Ordering::SeqCst);
+        }
+        if !wake.checks.is_empty() {
+            self.engine.wake_open_checks(wake.checks);
+            self.open_woken.store(true, Ordering::SeqCst);
+        }
+        self.wake.notify();
     }
 
     fn emit(
@@ -178,6 +199,10 @@ impl CaptureScheduler {
             if self.open_nudged.swap(false, Ordering::SeqCst) {
                 jobs[0].due = Instant::now();
             }
+            if self.open_woken.swap(false, Ordering::SeqCst) {
+                self.run_wake(ctx)?;
+                continue;
+            }
             // OrderBy(Due).First(): the earliest, first in list order on ties.
             let mut next = 0;
             for (i, j) in jobs.iter().enumerate() {
@@ -207,7 +232,7 @@ impl CaptureScheduler {
             if ctx.is_done() {
                 return Err(CaptureError::cancelled());
             }
-            if self.open_nudged.load(Ordering::SeqCst) {
+            if self.open_nudged.load(Ordering::SeqCst) || self.open_woken.load(Ordering::SeqCst) {
                 return Ok(true);
             }
             let now = Instant::now();
@@ -234,36 +259,64 @@ impl CaptureScheduler {
         } else {
             None
         };
-        let mut failed = false;
         let outcome = (job.run)(&self.engine, ctx);
         job.last_end = Some(Instant::now());
         let timing = PassTiming {
             elapsed: started.elapsed(),
             gap,
         };
-        match outcome {
-            Ok(report) => self.emit(job.name, Some(&report), None, &timing),
-            Err(e) if e.is_busy() => {
-                failed = true;
-                self.emit(job.name, None, Some(&e), &timing);
-            }
-            Err(e) if !ctx.is_done() && e.is_schema_fault() => {
-                // A schema failure outside a per-table guard: this job is skipped and
-                // backs off, the other jobs keep running (AD1).
-                failed = true;
-                let mut report = CaptureReport::new();
-                report.table_faults.push(TableFault {
-                    table: e.table_of().unwrap_or(job.name).to_owned(),
-                    error: e,
-                });
-                self.emit(job.name, Some(&report), None, &timing);
-            }
-            Err(e) => return Err(e),
-        }
+        let failed = self.finish(job.name, outcome, &timing, ctx)?;
         job.due = Instant::now()
             + job
                 .governor
                 .next_delay(job.interval, started.elapsed(), failed);
         Ok(())
+    }
+
+    /// One open-wake pass (RT-1318 L1), reported like a job; its failures are handled
+    /// like the open job's, without a back-off (the open job keeps its own).
+    fn run_wake(&self, ctx: &Ctx) -> Result<()> {
+        let started = Instant::now();
+        let _pass = crate::util::hop_clock::PassStamp::begin();
+        let outcome = self.engine.run_open_wake(ctx);
+        let timing = PassTiming {
+            elapsed: started.elapsed(),
+            gap: None,
+        };
+        self.finish(OPEN_WAKE_JOB, outcome, &timing, ctx)
+            .map(|_| ())
+    }
+
+    /// Reports a pass; true when it failed (busy or a schema fault), an error when the
+    /// loop must end.
+    fn finish(
+        &self,
+        name: &str,
+        outcome: Result<CaptureReport>,
+        timing: &PassTiming,
+        ctx: &Ctx,
+    ) -> Result<bool> {
+        match outcome {
+            Ok(report) => {
+                self.emit(name, Some(&report), None, timing);
+                Ok(false)
+            }
+            Err(e) if e.is_busy() => {
+                self.emit(name, None, Some(&e), timing);
+                Ok(true)
+            }
+            Err(e) if !ctx.is_done() && e.is_schema_fault() => {
+                // A schema failure outside a per-table guard: this job is skipped and
+                // backs off, the other jobs keep running (AD1).
+                let mut report = CaptureReport::new();
+                report.table_faults.push(TableFault {
+                    table: e.table_of().unwrap_or(name).to_owned(),
+                    error: e,
+                });
+                self.emit(name, Some(&report), None, timing);
+                Ok(true)
+            }
+            Err(e) => Err(e),
+        }
     }
 }

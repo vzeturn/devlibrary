@@ -52,11 +52,13 @@ pub fn verb_attempts(credential: &SqlAdminCredential, login: &DefaultLogin) -> V
 }
 
 /// The real step when `enabled` (the flag `capture.change_tracking`), `None` when off.
+/// The open-check tables are probed and enabled only with `open_ct_wake` (RT-1318 L1).
 ///
 /// # Errors
 /// The embedded catalog does not load.
 pub fn real_step(
     enabled: bool,
+    open_ct_wake: bool,
     credential: &SqlAdminCredential,
     log: &Logger,
 ) -> Result<Option<ChangeTrackingStep<'static>>, Box<Exception>> {
@@ -72,7 +74,7 @@ pub fn real_step(
         probe: &SqlChangeTrackingProbe,
         exec: &SqlCtExecutor,
         attempts: verb_attempts(credential, &DefaultLogin::from_process()),
-        tables: crate::capture::plan::captured_tables(catalog),
+        tables: crate::capture::plan::ct_tables(catalog, open_ct_wake),
         log: log.clone(),
     }))
 }

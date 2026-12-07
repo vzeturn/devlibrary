@@ -23,6 +23,12 @@ pub struct CaptureFlags {
     /// Change Tracking read failed stays on polling before the reader tries it again
     /// (default 60; below 1 counts as 1).
     pub change_tracking_retry_seconds: i32,
+    /// `Agent:Capture:OpenCtWake` (RT-1318 L1): Change Tracking on the open-check (`Tmp*`)
+    /// tables that have a primary key, read only as a wake signal: a change there has the
+    /// open-check pass re-read that check at once (no phase-1 signatures). The `$open`
+    /// shadow and the polling job stay authoritative. Default off; needs
+    /// `capture.change_tracking`.
+    pub open_ct_wake: bool,
     /// `Agent:Capture:CommandTimeoutSeconds`: hard cap of one SELECT in steady state
     /// (default 15; clamped to 1..3600 where used).
     pub command_timeout_seconds: i32,
@@ -38,6 +44,7 @@ impl Default for CaptureFlags {
             change_tracking: false,
             change_tracking_tables: Vec::new(),
             change_tracking_retry_seconds: DEFAULT_CHANGE_TRACKING_RETRY_SECONDS,
+            open_ct_wake: false,
             command_timeout_seconds: 15,
             snapshot_command_timeout_seconds: 300,
         }
@@ -62,6 +69,7 @@ pub(super) fn bind(b: &Binder<'_>, section: &str, o: &mut CaptureFlags) -> Resul
         &format!("{c}:ChangeTrackingRetrySeconds"),
         &mut o.change_tracking_retry_seconds,
     )?;
+    b.bool(&format!("{c}:OpenCtWake"), &mut o.open_ct_wake)?;
     b.int(
         &format!("{c}:CommandTimeoutSeconds"),
         &mut o.command_timeout_seconds,
@@ -109,6 +117,19 @@ mod tests {
                 .capture
                 .change_tracking
         );
+    }
+
+    #[test]
+    fn the_open_ct_wake_is_off_unless_configured() {
+        // RT-1318 L1: Agent:Capture:OpenCtWake defaults to false.
+        assert!(!load(&[]).unwrap().capture.open_ct_wake);
+        for key in ["Agent:Capture:OpenCtWake", "agent:capture:openctwake"] {
+            assert!(
+                load(&[(key, Some("true"))]).unwrap().capture.open_ct_wake,
+                "{key}"
+            );
+        }
+        assert!(load(&[("Agent:Capture:OpenCtWake", Some("x"))]).is_err());
     }
 
     #[test]

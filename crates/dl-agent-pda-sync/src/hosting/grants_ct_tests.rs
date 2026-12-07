@@ -111,7 +111,13 @@ fn the_operator_windows_login_comes_before_the_smile_login() {
 
 #[test]
 fn the_flag_off_builds_no_step() {
-    let step = real_step(false, &SqlAdminCredential::windows(), &Logger::none()).unwrap();
+    let step = real_step(
+        false,
+        false,
+        &SqlAdminCredential::windows(),
+        &Logger::none(),
+    )
+    .unwrap();
 
     assert!(step.is_none(), "flag off: no Change Tracking statement");
 }

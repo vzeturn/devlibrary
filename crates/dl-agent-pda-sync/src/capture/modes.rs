@@ -55,6 +55,9 @@ pub struct CaptureModeSettings {
     pub tables: Vec<String>,
     /// How long a failed table stays on polling before Change Tracking retries it.
     pub retry_after: Duration,
+    /// `Agent:Capture:OpenCtWake` (RT-1318 L1): Change Tracking on the open-check tables
+    /// only wakes their polling pass; they never become candidates.
+    pub open_ct_wake: bool,
 }
 
 impl Default for CaptureModeSettings {
@@ -63,6 +66,7 @@ impl Default for CaptureModeSettings {
             change_tracking: false,
             tables: Vec::new(),
             retry_after: DEFAULT_RETRY_AFTER,
+            open_ct_wake: false,
         }
     }
 }
@@ -75,6 +79,7 @@ impl CaptureModeSettings {
             change_tracking: flags.change_tracking,
             tables: flags.change_tracking_tables.clone(),
             retry_after: Duration::from_secs(seconds),
+            open_ct_wake: flags.change_tracking && flags.open_ct_wake,
         }
     }
 

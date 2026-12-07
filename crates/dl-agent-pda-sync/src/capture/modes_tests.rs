@@ -64,6 +64,7 @@ fn with_the_flag_off_capture_is_exactly_as_before() {
         change_tracking: false,
         tables: vec!["Invoice".to_owned(), "CGGroup".to_owned()],
         retry_after: Duration::from_secs(1),
+        open_ct_wake: false,
     };
     let (before, after) = (polled_site(), polled_site());
     let plain = before.h.engine();

@@ -13,6 +13,7 @@ use crate::capture::engine::CaptureEngine;
 use crate::capture::error::{CaptureError, Result};
 use crate::capture::failure::classify;
 use crate::capture::modes::{CaptureModeSettings, CaptureModes};
+use crate::capture::open_ct_wake::{OpenCtWake, OpenWake};
 use crate::capture::options::CaptureOptions;
 use crate::capture::scheduler::{self, CaptureScheduler};
 use crate::capture::sinks_bridge::{BatchStore, RuntimeConfigSource};
@@ -78,12 +79,14 @@ impl Shared {
                 me.deps.pass_stats.record(job, timing);
                 if let Some(r) = report {
                     me.deps.pass_stats.record_phases(&r.open_phases);
+                    me.deps.pass_stats.record_open(job, r);
                 }
                 me.on_job_completed(job, report, busy, None);
                 // RT-1309: an open run that queued batches wakes the uploader too (`|`: the
                 // nudge is always taken).
-                if job == scheduler::OPEN_JOB
-                    && (me.take_open_nudge() | report.is_some_and(|r| r.batches > 0))
+                let queued = report.is_some_and(|r| r.batches > 0);
+                if ((job == scheduler::OPEN_JOB && (me.take_open_nudge() | queued))
+                    || (job == scheduler::OPEN_WAKE_JOB && queued))
                     && let Some(w) = &me.deps.upload_wake
                 {
                     w.pulse();
@@ -204,6 +207,21 @@ impl Shared {
             modes.tables().to_vec(),
         )
         .with_idle_wait(deps.settings.retry_after);
+        let reader = if deps.settings.open_ct_wake {
+            self.log.info(
+                "Change Tracking wakes the open-check pass (Agent:Capture:OpenCtWake)",
+                &[],
+            );
+            let me = self.clone();
+            reader.with_open_wake(OpenCtWake::new(Arc::new(move |wake: OpenWake| {
+                me.deps.pass_stats.record_wakes(wake.checks.len());
+                if let Some(s) = lock(&me.scheduler).clone() {
+                    s.wake_open_checks(wake);
+                }
+            })))
+        } else {
+            reader
+        };
         let ctx = session.child();
         let (me, engine, run_ctx) = (self.clone(), engine.clone(), ctx.clone());
         let guard = PollOnExit(modes.clone());
@@ -255,6 +273,12 @@ impl Shared {
                     self.log.info(
                         "Capture mode of {Table}: {Mode}",
                         &[Value::from(table), Value::from(mode.as_str())],
+                    );
+                }
+                for table in &cycle.wake_skipped {
+                    self.log.info(
+                        "Change Tracking does not wake the open checks of {Table} (no primary key or not tracked); it stays polled",
+                        &[Value::from(table)],
                     );
                 }
                 for table in &cycle.baselined {

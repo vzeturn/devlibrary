@@ -189,6 +189,20 @@ pub fn captured_tables(catalog: &SyncCatalog) -> Vec<String> {
         .collect()
 }
 
+/// The captured tables the Change Tracking bootstrap enables (RT-1318 L1): every captured
+/// table except the open-check (`snapshot-diff`) ones, which are added only with
+/// `Agent:Capture:OpenCtWake` on (Change Tracking only wakes their polling). A table
+/// without a primary key is still skipped by the bootstrap plan and stays polled.
+pub fn ct_tables(catalog: &SyncCatalog, open_ct_wake: bool) -> Vec<String> {
+    catalog
+        .tables
+        .iter()
+        .filter(|t| rejection(t).is_none())
+        .filter(|t| open_ct_wake || t.capture.as_deref() != Some("snapshot-diff"))
+        .map(|t| t.table.clone())
+        .collect()
+}
+
 /// Fail closed: anything not explicitly classified, keyed and mappable is never read.
 fn rejection(t: &CatalogTable) -> Option<&'static str> {
     if t.class == catalog_class::SKIP {
@@ -349,6 +363,28 @@ mod tests {
         // ADR 0011: the open checks (TmpInvoice) and closed lines (Trn) are captured.
         assert!(captured.iter().any(|t| t == "TmpInvoice"));
         assert!(captured.iter().any(|t| t == "Trn"));
+    }
+
+    #[test]
+    fn change_tracking_enables_the_open_check_tables_only_with_the_wake_flag() {
+        let open: Vec<String> = the_plan()
+            .open
+            .iter()
+            .map(|p| p.name().to_owned())
+            .collect();
+        assert!(open.iter().any(|t| t == "TmpInvoice"));
+        let off = ct_tables(catalog(), false);
+        let on = ct_tables(catalog(), true);
+        assert!(
+            open.iter().all(|t| !off.contains(t)),
+            "flag off: no Tmp* table"
+        );
+        assert!(off.iter().any(|t| t == "Invoice"));
+        let mut on_sorted = on.clone();
+        let mut captured = captured_tables(catalog());
+        on_sorted.sort();
+        captured.sort();
+        assert_eq!(on_sorted, captured, "flag on: every captured table");
     }
 
     #[test]

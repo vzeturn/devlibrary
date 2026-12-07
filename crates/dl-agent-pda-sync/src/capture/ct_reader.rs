@@ -36,6 +36,7 @@ use super::engine::CaptureEngine;
 use super::error::{CaptureError, ErrorKind, Result};
 use super::governor::CycleDeadline;
 use super::modes::{CaptureMode, CaptureModes, DEFAULT_RETRY_AFTER};
+use super::open_ct_wake::OpenCtWake;
 use super::plan::{CapturePlan, PlanTable};
 use super::report::CaptureReport;
 use super::source::VendorRow;
@@ -166,6 +167,11 @@ pub struct CtCycle {
     pub failed: Vec<(String, CaptureError)>,
     /// Tables whose capture mode changed in this cycle.
     pub mode_changes: Vec<(String, CaptureMode)>,
+    /// Open checks the open-check wake named in this cycle (RT-1318 L1).
+    pub woken: usize,
+    /// Open-check tables the wake leaves out for the session: no primary key, or not
+    /// tracked by the database (they stay polled only).
+    pub wake_skipped: Vec<String>,
     /// Batches, rejected rows, table faults and notes.
     pub report: CaptureReport,
 }
@@ -224,6 +230,7 @@ pub struct CtReader {
     tables: Vec<String>,
     idle_wait: Duration,
     memory: Mutex<Memory>,
+    wake: Option<OpenCtWake>,
 }
 
 impl std::fmt::Debug for CtReader {
@@ -273,7 +280,16 @@ impl CtReader {
             tables,
             idle_wait: DEFAULT_RETRY_AFTER,
             memory: Mutex::new(Memory::default()),
+            wake: None,
         }
+    }
+
+    /// Also wakes the open-check pass for the checks the open-check tables' changes name
+    /// (`Agent:Capture:OpenCtWake`, RT-1318 L1); without it those tables are never asked.
+    #[must_use]
+    pub fn with_open_wake(mut self, wake: OpenCtWake) -> CtReader {
+        self.wake = Some(wake);
+        self
     }
 
     /// How long [`Self::run`] waits before it asks again a database that does not track
@@ -387,6 +403,14 @@ impl CtReader {
             return Ok(());
         };
         out.current_version = Some(current);
+        if let Some(w) = &self.wake {
+            // First: the wake is the latency path, the tables below can wait their turn.
+            let o = w.poll(&*self.port, plan, current, ctx);
+            out.woken = o.woken;
+            out.wake_skipped.extend(o.no_pk);
+            out.wake_skipped.extend(o.not_tracked);
+            out.failed.extend(o.failed);
+        }
         let now = cx.clock.now();
         let retry = modes.is_some_and(|m| m.retry_due(now));
         if self.memory().last_seen == Some(current) && !retry {

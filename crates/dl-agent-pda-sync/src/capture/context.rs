@@ -52,6 +52,9 @@ pub struct CaptureContext {
     /// Checks the next open-check run re-reads whatever their signature says (RT-1309):
     /// pushed by a nudge after an order command committed, drained by that run.
     pub open_forced: Mutex<Vec<String>>,
+    /// Checks a Change Tracking wake named (RT-1318 L1): the open-wake pass re-reads them
+    /// at once and drains them.
+    pub open_woken: Mutex<Vec<crate::capture::open_ct_wake::WokenCheck>>,
     /// Where the initial load stands (ledger phase, tables done of total), for the health
     /// detail of a slow first pass.
     pub snapshot_progress: Mutex<Option<SnapshotProgress>>,
@@ -125,6 +128,7 @@ impl CaptureContext {
             exists: Mutex::new(HashMap::new()),
             open_signatures: Mutex::new(SignatureMemory::default()),
             open_forced: Mutex::new(Vec::new()),
+            open_woken: Mutex::new(Vec::new()),
             snapshot_progress: Mutex::new(None),
         }
     }
