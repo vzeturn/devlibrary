@@ -377,6 +377,46 @@ fn a_tool_past_its_timeout_is_killed_and_reports_no_code() {
     assert!(t.elapsed() < Duration::from_secs(10));
 }
 
+#[cfg(unix)]
+#[test]
+fn a_tool_past_its_timeout_still_returns_what_it_printed() {
+    let (code, out) = run_capped(
+        sh("echo '==> Connecting to the database of the old installation'; sleep 30"),
+        Duration::from_millis(500),
+        OUTPUT_CAP,
+    );
+    assert_eq!(code, None);
+    assert!(out.contains("Connecting to the database"), "{out:?}");
+}
+
+#[test]
+fn a_timed_out_dry_run_names_the_last_step_the_tool_reached() {
+    let d = with_tool("migrate-dry-timeout-step");
+    let c =
+        cmd(json!({"module": "arrival", "site_ref": "Arrival", "cloud_url": URL, "dry_run": true}));
+    let r = FakeRunner::new(
+        None,
+        "==> Looking for the old IIS site\n    Site folder: D:\\x\n==> Connecting to the database of the old installation\n    secret row data",
+    );
+    let (ok, out) = run_at(&d.0, &c, &r);
+    assert!(!ok && out.contains("dry_run_timeout"), "{out}");
+    assert!(out.contains("last step: connecting_database"), "{out}");
+    assert!(
+        !out.contains("secret row data") && !out.contains("D:"),
+        "{out}"
+    );
+}
+
+#[test]
+fn step_names_are_fixed_words() {
+    assert_eq!(
+        last_step("==> Reading the old configuration\n"),
+        Some("reading_configuration")
+    );
+    assert_eq!(last_step("==> Something new\n"), Some("unknown"));
+    assert_eq!(last_step("nothing\n"), None);
+}
+
 #[test]
 fn a_dry_run_that_times_out_ends_failed_with_dry_run_timeout() {
     let d = with_tool("migrate-dry-timeout");
