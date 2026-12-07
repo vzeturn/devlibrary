@@ -8,13 +8,14 @@
 
 use std::time::Duration;
 
-use dl_tds::{Client, Param, ParamValue, Row, Value};
+use dl_tds::{Param, ParamValue, Row, Value};
 
 use super::error::Result;
 use super::fo_ar::{AR_DATABASE_INVALID, FoArRead, FoArSource, filter, is_number};
 use super::fo_common::{DATABASE_ACCESS_SQL, is_database_name};
 use super::sql::{self, COMMAND_TIMEOUT};
 use super::sql_store::SqlSiteCommandStore;
+use super::sqlreg::Reader;
 use crate::contracts::mapping::tcvn3;
 use crate::contracts::wire::FoArAccount;
 use crate::util::ctx::Ctx;
@@ -74,14 +75,17 @@ pub const AR_DATABASE_SQL: &str = concat!(
 
 /// The AR database: `None` when `ARDatabase` is unset, not a plain identifier or the login has
 /// no access to it (no default is guessed).
-pub fn resolve_database(c: &mut Client, rvc: i32, ctx: &Ctx) -> Result<Option<String>> {
-    let r = sql::query(c, AR_DATABASE_SQL, &[Param::new("Rvc", rvc)], ctx)?;
+pub fn resolve_database<R: Reader + ?Sized>(
+    c: &mut R,
+    rvc: i32,
+    ctx: &Ctx,
+) -> Result<Option<String>> {
+    let r = c.read(AR_DATABASE_SQL, &[Param::new("Rvc", rvc)], ctx)?;
     let configured = match sql::scalar(&r) {
         Some(Value::String(s)) if is_database_name(s.trim()) => s.trim().to_owned(),
         _ => return Ok(None),
     };
-    let access = sql::query(
-        c,
+    let access = c.read(
         DATABASE_ACCESS_SQL,
         &[sql::text_param("Name", Some(&configured))],
         ctx,
@@ -110,20 +114,18 @@ pub fn parameters(query: &str, limit: i32) -> Vec<Param> {
 
 impl FoArSource for SqlSiteCommandStore {
     fn search(&self, rvc: i32, query: &str, limit: i32, ctx: &Ctx) -> Result<FoArRead> {
-        let mut c = self.open(ctx)?;
-        let r = (|| {
-            let Some(database) = resolve_database(&mut c, rvc, ctx)? else {
+        self.reading(ctx, |db| {
+            let Some(database) = resolve_database(db, rvc, ctx)? else {
                 return Ok(FoArRead::refused(AR_DATABASE_INVALID));
             };
             let by_number = is_number(query);
-            c.set_timeout(Some(TIMEOUT))?;
-            let read = sql::query(
-                &mut c,
+            db.set_read_timeout(TIMEOUT)?;
+            let read = db.read(
                 &statement(by_number, &database),
                 &parameters(query, limit),
                 ctx,
             );
-            c.set_timeout(Some(COMMAND_TIMEOUT))?;
+            db.set_read_timeout(COMMAND_TIMEOUT)?;
             let accounts = read?
                 .rows()
                 .iter()
@@ -137,10 +139,7 @@ impl FoArSource for SqlSiteCommandStore {
                     filter(&accounts, query, limit)
                 },
             })
-        })();
-        // A read leaves no transaction behind, so the connection is kept unless it broke.
-        self.release(c);
-        r
+        })
     }
 }
 

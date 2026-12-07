@@ -1,0 +1,350 @@
+//! The two ways the module's read SQL runs (RT-2017 R5, ADR 0013 appendix E). `legacy` sends each
+//! statement straight on the store connection, as before. `registry` runs the same statements
+//! through the dl-agent-ops executor ([`dl_agent_ops::exec::SqlExecutor`]): every statement is one
+//! read transaction (rolled back) on sessions of the store's own `pda_sync` login, and it must be a
+//! registered one ([`table`]): the registered text, or the registered text with its database
+//! placeholder filled by a bracketed `[A-Za-z0-9_]+` name, with parameters of the registered names
+//! and types. Anything else is refused before it reaches SQL Server. The setting is
+//! `modules.pda-sync.sql_mode` (`legacy` default | `registry`).
+//!
+//! The covered reads are the read-only verbs: `pos.revenue_summary`, `pos.bills`, the PO number
+//! read, `fo.hotel_date`, `fo.inhouse_search`, `fo.ar_search`, `fo.guest_picture` and the meal
+//! package and group reads. Everything else (the command units' writes, capture, bootstrap, staff,
+//! the legacy export) runs as before in both modes. The text is still produced by the module's
+//! constants and builders, so the sha256 pins stay valid for both; the registry checks it, it does
+//! not generate it.
+
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::time::Duration;
+
+use dl_agent_ops::stmt::{Stmt, StmtRegistry};
+use dl_tds::{Client, Param, Results};
+
+use super::error::{CommandError, Result, check_ctx};
+use super::sql::{self, COMMAND_TIMEOUT};
+use super::sql_store::ConfigSource;
+use crate::util::ctx::Ctx;
+
+pub mod export;
+pub(crate) mod path;
+pub mod samples;
+pub mod table;
+
+#[cfg(test)]
+mod tests;
+
+use path::RegistryPath;
+
+/// `modules.pda-sync.sql_mode`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SqlMode {
+    /// Each statement goes straight to the store connection (default).
+    #[default]
+    Legacy,
+    /// Each covered read runs through the registry executor.
+    Registry,
+}
+
+impl SqlMode {
+    /// `legacy` or `registry`; anything else is `None`.
+    pub fn parse(s: &str) -> Option<SqlMode> {
+        match s.trim() {
+            "legacy" => Some(SqlMode::Legacy),
+            "registry" => Some(SqlMode::Registry),
+            _ => None,
+        }
+    }
+
+    /// The setting as bound: absent is `legacy`, otherwise as [`SqlMode::parse`].
+    pub fn setting(value: Option<&str>) -> Option<SqlMode> {
+        value.map_or(Some(SqlMode::Legacy), SqlMode::parse)
+    }
+
+    /// The setting value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SqlMode::Legacy => "legacy",
+            SqlMode::Registry => "registry",
+        }
+    }
+}
+
+/// What one statement sent: its text and each parameter as (name, declaration, value).
+#[derive(Debug, Clone, PartialEq)]
+pub struct WireCall {
+    /// The statement text.
+    pub text: String,
+    /// The parameters in order.
+    pub params: Vec<(String, String, String)>,
+}
+
+/// Where a test collects the wire.
+pub type WireLog = Arc<Mutex<Vec<WireCall>>>;
+
+fn wire_of(text: &str, params: &[Param]) -> WireCall {
+    WireCall {
+        text: text.to_owned(),
+        params: params
+            .iter()
+            .map(|p| {
+                (
+                    p.name().to_owned(),
+                    p.declaration(),
+                    format!("{:?}", p.value()),
+                )
+            })
+            .collect(),
+    }
+}
+
+/// The module's registered statements, built once.
+pub fn statements() -> &'static StmtRegistry {
+    &resolver().reg
+}
+
+pub(crate) fn resolver() -> &'static Resolver {
+    static RES: OnceLock<Resolver> = OnceLock::new();
+    RES.get_or_init(|| Resolver::new(table::registry()))
+}
+
+/// A registered statement: id and variant.
+pub(crate) type Key = (String, Option<String>);
+
+/// The database names a text fills its placeholders with.
+pub(crate) type Names = BTreeMap<String, String>;
+
+/// Finds the registered statement of a runtime text and its parameters.
+pub(crate) struct Resolver {
+    reg: StmtRegistry,
+    exact: HashMap<String, Vec<Key>>,
+    templates: Vec<Key>,
+}
+
+impl Resolver {
+    fn new(reg: StmtRegistry) -> Resolver {
+        let mut exact: HashMap<String, Vec<Key>> = HashMap::new();
+        let mut templates = Vec::new();
+        for st in reg.iter() {
+            let key = (st.id.clone(), st.variant.clone());
+            if st.dynamic_dbs.is_empty() {
+                exact.entry(st.text.clone()).or_default().push(key);
+            } else {
+                templates.push(key);
+            }
+        }
+        Resolver {
+            reg,
+            exact,
+            templates,
+        }
+    }
+
+    pub(crate) fn stmt(&self, key: &Key) -> Option<&Stmt> {
+        match &key.1 {
+            Some(v) => self.reg.variant(&key.0, v),
+            None => self.reg.get(&key.0),
+        }
+    }
+
+    /// The statement of a text whose parameters fit, and the database names it carries.
+    ///
+    /// # Errors
+    /// Nothing registered fits; what the closest candidate objected to.
+    pub(crate) fn find(
+        &self,
+        text: &str,
+        params: &[Param],
+    ) -> std::result::Result<(Key, Names), String> {
+        let mut why = "not a registered statement".to_owned();
+        let mut candidates: Vec<(Key, Names)> = self
+            .exact
+            .get(text)
+            .into_iter()
+            .flatten()
+            .map(|k| (k.clone(), Names::new()))
+            .collect();
+        for key in &self.templates {
+            let Some(st) = self.stmt(key) else { continue };
+            if let Some(names) = db_names(&st.text, &st.dynamic_dbs, text)
+                && st.conforms(text, &names).is_ok()
+            {
+                candidates.push((key.clone(), names));
+            }
+        }
+        for (key, names) in candidates {
+            let Some(st) = self.stmt(&key) else { continue };
+            match st.check_params(params) {
+                Ok(()) => return Ok((key, names)),
+                Err(e) => why = e.message,
+            }
+        }
+        Err(why)
+    }
+}
+
+/// The names a runtime text puts where `template` has its `{placeholder}` tokens: each token
+/// must stand as `[name]` and the literal text around it must be the template's. `None` when
+/// the text does not have the template's shape; the name itself is validated by
+/// [`Stmt::conforms`] (it re-renders the template and compares).
+fn db_names(template: &str, placeholders: &[String], text: &str) -> Option<Names> {
+    let mut names = Names::new();
+    let (mut t, mut r) = (template, text);
+    loop {
+        let next = placeholders
+            .iter()
+            .filter_map(|ph| t.find(&format!("{{{ph}}}")).map(|i| (i, ph)))
+            .min_by_key(|(i, _)| *i);
+        let Some((i, ph)) = next else {
+            return (t == r).then_some(names);
+        };
+        r = r.strip_prefix(&t[..i])?.strip_prefix('[')?;
+        let end = r.find(']')?;
+        let name = &r[..end];
+        if names.get(ph).is_some_and(|n| n != name) {
+            return None;
+        }
+        names.insert(ph.clone(), name.to_owned());
+        r = &r[end + 1..];
+        t = &t[i + ph.len() + 2..];
+    }
+}
+
+/// What a read sends its statements on: the store connection or a [`Db`].
+pub trait Reader {
+    /// Runs `sql` with `params` and reads every result set ([`sql::query`]).
+    ///
+    /// # Errors
+    /// The server or the driver; on a registry session also a statement or parameter that is
+    /// not registered (nothing is sent).
+    fn read(&mut self, sql: &str, params: &[Param], ctx: &Ctx) -> Result<Results>;
+
+    /// The time each following statement may take.
+    ///
+    /// # Errors
+    /// The driver refused the setting (legacy connection).
+    fn set_read_timeout(&mut self, timeout: Duration) -> Result<()>;
+}
+
+impl Reader for Client {
+    fn read(&mut self, text: &str, params: &[Param], ctx: &Ctx) -> Result<Results> {
+        sql::query(self, text, params, ctx)
+    }
+
+    fn set_read_timeout(&mut self, timeout: Duration) -> Result<()> {
+        Ok(self.set_timeout(Some(timeout))?)
+    }
+}
+
+enum Be<'a> {
+    Client(&'a mut Client),
+    Registry(&'a RegistryPath),
+    /// Resolves every statement and answers nothing (the resolve tests).
+    Check,
+}
+
+/// One read session of the module: the store connection (legacy), the registry executor or
+/// nothing but the check (tests). It speaks [`Reader`], so the read code does not change with
+/// the mode.
+pub struct Db<'a> {
+    be: Be<'a>,
+    wire: Option<&'a WireLog>,
+    timeout: Duration,
+}
+
+impl<'a> Db<'a> {
+    /// A session on the store connection `c` (legacy).
+    pub(crate) fn client(c: &'a mut Client, wire: Option<&'a WireLog>) -> Db<'a> {
+        Db {
+            be: Be::Client(c),
+            wire,
+            timeout: COMMAND_TIMEOUT,
+        }
+    }
+
+    pub(crate) fn registry(p: &'a RegistryPath, wire: Option<&'a WireLog>) -> Db<'a> {
+        Db {
+            be: Be::Registry(p),
+            wire,
+            timeout: COMMAND_TIMEOUT,
+        }
+    }
+
+    /// A session that only checks (statements must be registered; every answer is empty).
+    #[doc(hidden)]
+    pub fn check(wire: Option<&'a WireLog>) -> Db<'a> {
+        Db {
+            be: Be::Check,
+            wire,
+            timeout: COMMAND_TIMEOUT,
+        }
+    }
+
+    fn push(&self, call: WireCall) {
+        if let Some(log) = self.wire {
+            log.lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(call);
+        }
+    }
+}
+
+fn refused(why: &str) -> CommandError {
+    CommandError::invalid(format!("registry: {why}"))
+}
+
+impl Reader for Db<'_> {
+    fn read(&mut self, text: &str, params: &[Param], ctx: &Ctx) -> Result<Results> {
+        if self.wire.is_some() {
+            self.push(wire_of(text, params));
+        }
+        match &mut self.be {
+            Be::Client(c) => sql::query(c, text, params, ctx),
+            Be::Registry(p) => {
+                check_ctx(ctx)?;
+                let (key, names) = resolver().find(text, params).map_err(|m| refused(&m))?;
+                p.read(&key, &names, text, params, self.timeout, ctx)
+            }
+            Be::Check => match resolver().find(text, params) {
+                Ok(_) => Ok(Results::default()),
+                Err(m) => {
+                    self.push(WireCall {
+                        text: format!(
+                            "refused: {m}: {}",
+                            text.chars().take(120).collect::<String>()
+                        ),
+                        params: Vec::new(),
+                    });
+                    Err(refused(&m))
+                }
+            },
+        }
+    }
+
+    fn set_read_timeout(&mut self, timeout: Duration) -> Result<()> {
+        match &mut self.be {
+            Be::Client(c) => Ok(c.set_timeout(Some(timeout))?),
+            _ => {
+                self.timeout = timeout;
+                Ok(())
+            }
+        }
+    }
+}
+
+/// The executor of a source, built on its first registry read (the connection settings may not
+/// be readable yet when the module starts); a failed build is tried again on the next read.
+#[derive(Default)]
+pub(crate) struct RegistryCell(Mutex<Option<Arc<RegistryPath>>>);
+
+impl RegistryCell {
+    pub(crate) fn get(&self, config: &ConfigSource) -> Result<Arc<RegistryPath>> {
+        let mut slot = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(p) = slot.as_ref() {
+            return Ok(Arc::clone(p));
+        }
+        let p = Arc::new(RegistryPath::new(config)?);
+        *slot = Some(Arc::clone(&p));
+        Ok(p)
+    }
+}

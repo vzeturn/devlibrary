@@ -14,6 +14,7 @@ use dl_tds::Param;
 use super::error::Result;
 use super::sql;
 use super::sql_store::SqlSiteCommandStore;
+use super::sqlreg::Reader;
 use crate::contracts::wire::PosRevenueDay;
 use crate::util::ctx::Ctx;
 
@@ -71,10 +72,8 @@ impl PosRevenueSource for SqlSiteCommandStore {
         date_to: &str,
         ctx: &Ctx,
     ) -> Result<Vec<PosRevenueDay>> {
-        let mut c = self.open(ctx)?;
-        let r = (|| {
-            let results = sql::query(
-                &mut c,
+        self.reading(ctx, |db| {
+            let results = db.read(
                 DAILY_REVENUE,
                 &daily_revenue_parameters(rvc_no, date_from, date_to),
                 ctx,
@@ -90,10 +89,7 @@ impl PosRevenueSource for SqlSiteCommandStore {
                 });
             }
             Ok(days)
-        })();
-        // A read leaves no transaction behind, so the connection is kept unless it broke.
-        self.release(c);
-        r
+        })
     }
 }
 

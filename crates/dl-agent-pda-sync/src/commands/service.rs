@@ -86,13 +86,21 @@ pub fn build(
     // fo.inhouse_search (RT-1296) reads the RVC's Front Office database on its own
     // connection; it never writes and keeps no command-log row.
     let fo_inhouse = Arc::new(super::fo_inhouse::FoInHouseSearchCommandHandler::new(
-        Arc::new(super::fo_inhouse::SqlFoInHouseSource::new(config.clone())),
+        Arc::new(
+            super::fo_inhouse::SqlFoInHouseSource::new(config.clone())
+                .with_sql_mode(s.options.sql_mode),
+        ),
         s.clock.clone(),
         log,
     ));
     // One idle store connection per command worker (RT-1318).
     let workers = usize::try_from(s.options.command_workers).unwrap_or(1);
-    let store = Arc::new(SqlSiteCommandStore::new(config).with_max_idle(workers));
+    // The read-only verbs follow `modules.pda-sync.sql_mode` (RT-2017 R5); the writes do not.
+    let store = Arc::new(
+        SqlSiteCommandStore::new(config)
+            .with_max_idle(workers)
+            .with_sql_mode(s.options.sql_mode),
+    );
     // The read-only POS verbs (RT-1427) share the keyed store pool; they keep no log row.
     let revenue = super::pos_revenue::source_of(&store);
     let bills = super::pos_bills::source_of(&store);

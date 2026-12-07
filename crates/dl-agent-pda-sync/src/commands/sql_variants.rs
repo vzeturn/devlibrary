@@ -58,6 +58,15 @@ fn all() -> Vec<Found> {
                 &sql_fo_ar::statement(by_number, db),
             ));
         }
+        // RT-2017 R5: the in-house search is two `concat!` texts over a macro, so the scanner
+        // pins its parts only; the registry pins the whole text through these variants.
+        for (kind, query) in [("number", "101"), ("name", "nguyen")] {
+            let (text, _) = super::fo_inhouse::search_statement(query, 20);
+            v.push(variant(
+                &format!("fo_inhouse.search_statement({kind},{db})"),
+                &text.replace("{0}", &format!("[{db}]")),
+            ));
+        }
         v.push(variant(
             &format!("guest_picture.guest_statement({db})"),
             &sql_fo_guest_picture::guest_statement(db),

@@ -4,7 +4,9 @@
 //   node scripts/ops-registry/merge-module-ops.mjs /tmp/einvoice-ops.json
 // Writes crates/dl-agent-pms/assets/ops-registry.json: `module_ops` (ops a module runs through the executor, never in
 // a hello and never in registry_hash) and one profile per module `azolo-<module>` ({module, ops}). Entries of other
-// modules stay as they are.
+// modules stay as they are. RT-2017 R5: an optional second argument names the profile when the cloud is not named
+// after the module (pda-sync serves azolo-pda-order):
+//   node scripts/ops-registry/merge-module-ops.mjs /tmp/pda-sync-ops.json azolo-pda-order
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +19,9 @@ const module = ops[0].module;
 if (!ops.every((o) => o.module === module)) throw new Error('one module per dump');
 
 const kept = (reg.module_ops ?? []).filter((o) => o.module !== module);
-const profiles = { ...reg.profiles, ['azolo-' + module]: { module, ops: ops.map((o) => o.name) } };
+const profileName = process.argv[3] ?? 'azolo-' + module;
+if (!/^azolo-[a-z][a-z-]*$/.test(profileName)) throw new Error('profile must be azolo-<name>');
+const profiles = { ...reg.profiles, [profileName]: { module, ops: ops.map((o) => o.name) } };
 const out = {};
 for (const [k, v] of Object.entries(reg)) {
   if (k === 'module_ops') continue;

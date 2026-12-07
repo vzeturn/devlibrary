@@ -7,7 +7,7 @@
 //! `TransactionTime` = `HotelParameter.HotelDate`. Reads need script 195 (Folio,
 //! FolioBalanceCode, FolioTransaction, EXECUTE) and 245 (CurrencyDef, HotelParameter).
 
-use dl_tds::{Client, Param, ParamValue, Value};
+use dl_tds::{Param, ParamValue, Value};
 
 use super::error::{CommandError, Result};
 use super::fo_inhouse::{DATABASE_ACCESS_SQL, is_database_name};
@@ -19,6 +19,7 @@ use super::sql;
 use super::sql_order_residue::wall_clock;
 use super::sql_store::SqlSiteCommandUnit;
 use super::sql_txn_room_charge::fo;
+use super::sqlreg::Reader;
 use crate::contracts::DateTime;
 use crate::util::ctx::Ctx;
 
@@ -116,8 +117,8 @@ fn checked(database: &str) -> Result<&str> {
 /// The RVC's Front Office interface (PostToSmile's gate, ADR 0179): off when `InterfaceType`
 /// is not 1 or `InterfaceDB` is blank, unreachable when the name is not a plain identifier or
 /// the login has no access to it (shared with `fo.hotel_date`, RT-1610).
-pub fn read_interface(c: &mut Client, rvc: i32, ctx: &Ctx) -> Result<FoInterface> {
-    let r = sql::query(c, INTERFACE_SQL, &[Param::new("Rvc", rvc)], ctx)?;
+pub fn read_interface<R: Reader + ?Sized>(c: &mut R, rvc: i32, ctx: &Ctx) -> Result<FoInterface> {
+    let r = c.read(INTERFACE_SQL, &[Param::new("Rvc", rvc)], ctx)?;
     let row = r
         .rows()
         .first()
@@ -133,8 +134,7 @@ pub fn read_interface(c: &mut Client, rvc: i32, ctx: &Ctx) -> Result<FoInterface
     if !is_database_name(&database) {
         return Ok(FoInterface::Unreachable);
     }
-    let access = sql::query(
-        c,
+    let access = c.read(
         DATABASE_ACCESS_SQL,
         &[sql::text_param("Name", Some(&database))],
         ctx,
