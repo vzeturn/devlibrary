@@ -52,8 +52,9 @@ fn the_registry_lists_exactly_the_ops_the_code_registers() {
     assert_eq!(want.len(), OPS, "the pda-sync ops");
 }
 
-/// 18 read ops of R5, 18 of R6a (12 money writes, 6 reads they make or the money card balance).
-const OPS: usize = 36;
+/// 18 read ops of R5, 18 of R6a (12 money writes, 6 reads they make or the money card balance),
+/// 49 of R6b (22 writes, 27 reads of the txn, FO post, A/R and read verbs).
+const OPS: usize = 85;
 
 #[test]
 fn the_azolo_pda_order_profile_lists_every_pda_sync_op() {
@@ -113,7 +114,7 @@ fn names_use_the_closed_lists_and_the_family_is_the_database() {
         if kind == Some("write") {
             assert!(
                 WRITES.contains(&name),
-                "{name}: only the money verbs of R6a write"
+                "{name}: only the money verbs of R6a and R6b write"
             );
         }
         assert_eq!(
@@ -139,8 +140,30 @@ fn the_ops_are_never_wire_ops() {
     }
 }
 
-/// The write ops (RT-2017 R6a): each runs only inside its command's own transaction.
-const WRITES: [&str; 12] = [
+/// The write ops (RT-2017 R6a, R6b): each runs only inside its command's own transaction.
+const WRITES: [&str; 34] = [
+    "pos.check.save.appliedVersion",
+    "pos.check.hold.snapshot",
+    "pos.check.remove.snapshotRows",
+    "pos.check.add.snapshotRow",
+    "pos.shift.add.row",
+    "pos.shift.update.row",
+    "pos.outlet.open.counter",
+    "pos.outlet.change.counter",
+    "fo.transaction.post.roomCharge",
+    "fo.transaction.unpost.roomCharge",
+    "pos.payment.save.folioPostLog",
+    "fo.transaction.post.interfaceLine",
+    "pos.payment.save.arPostLog",
+    "bo.ar.post.invoice",
+    "bo.ar.delete.invoice",
+    "bo.ar.rebalance.account",
+    "pos.payment.save.arCorrectionLog",
+    "bo.ar.remove.application",
+    "bo.ar.change.invoiceAccount",
+    "pos.check.cancel.emptyCheck",
+    "pos.check.remove.orphanInfo",
+    "pos.check.close.openLog",
     "pos.payment.add.tender",
     "pos.payment.add.foc",
     "pos.payment.add.roomCharge",
@@ -158,21 +181,23 @@ const WRITES: [&str; 12] = [
 /// The calls: fixed texts, templates over a database placeholder.
 #[test]
 fn every_call_has_its_sha256_and_typed_parameters() {
-    let (mut fixed, mut on_db) = (0, 0);
+    let (mut fixed, mut on_db, mut holes) = (0, 0, 0);
     for op in mine(&registry()) {
         for call in op["calls"].as_array().unwrap() {
             assert_eq!(call["sha256"].as_str().map(str::len), Some(64));
             assert!(call["params"].as_array().is_some());
             if call.get("dynamic_dbs").is_some() {
                 on_db += 1;
+            } else if call.get("holes").is_some() {
+                holes += 1;
             } else {
                 fixed += 1;
             }
         }
     }
     assert_eq!(
-        (fixed, on_db),
-        (29, 10),
-        "fixed texts, texts over a database"
+        (fixed, on_db, holes),
+        (68, 30, 8),
+        "fixed texts, texts over a database, templates with typed holes (RT-2017 R6b)"
     );
 }

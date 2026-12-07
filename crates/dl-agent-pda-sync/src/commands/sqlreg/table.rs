@@ -14,7 +14,7 @@
 //! The session is the store's `pda_sync` login on the POS database in every family: the FO, AR
 //! and picture texts reach their database by three-part name, as they do in the legacy mode.
 
-use dl_agent_ops::stmt::{Stmt, StmtParam, StmtParamType, StmtRegistry};
+use dl_agent_ops::stmt::{Hole, Stmt, StmtParam, StmtParamType, StmtRegistry};
 use dl_tds::{Param, ParamValue};
 
 use super::super::batches_foc::FOC_SETTLE;
@@ -25,6 +25,9 @@ use super::super::{
     sql_fo_post_batch, sql_meal_check, sql_meal_groups, sql_money, sql_money_card, sql_other_pay,
     sql_po_number_read, sql_text, sql_txn_room_charge,
 };
+
+#[path = "table_txn.rs"]
+mod txn;
 
 /// SMILE_POS: the connection of every legacy read.
 pub const POS: &str = "SMILE_POS";
@@ -47,6 +50,10 @@ struct C {
     /// Parameters taken from the module's own builder (RT-2017 R6a), see [`built`].
     built: Vec<StmtParam>,
     dbs: Vec<&'static str>,
+    /// Typed holes of a template the module fills (RT-2017 R6b).
+    holes: Vec<(&'static str, Hole)>,
+    /// Accepts parameters the text composes (`@p0`...) or one it never reads (RT-2017 R6b).
+    open: bool,
 }
 
 /// The declared type of a parameter the module builds: the dl-tds value it binds.
@@ -106,6 +113,8 @@ fn built(text: impl Into<String>, params: &[Param]) -> C {
             })
             .collect(),
         dbs: Vec::new(),
+        holes: Vec::new(),
+        open: false,
     }
 }
 
@@ -116,12 +125,26 @@ fn c(text: impl Into<String>, params: &'static str) -> C {
         params,
         built: Vec::new(),
         dbs: Vec::new(),
+        holes: Vec::new(),
+        open: false,
     }
 }
 
 impl C {
     fn v(mut self, variant: &'static str) -> C {
         self.variant = Some(variant);
+        self
+    }
+
+    /// Declares a typed hole of the template.
+    fn h(mut self, name: &'static str, hole: Hole) -> C {
+        self.holes.push((name, hole));
+        self
+    }
+
+    /// Accepts parameters the text composes or never reads; the declared ones are still checked.
+    fn open(mut self) -> C {
+        self.open = true;
         self
     }
 }
@@ -139,6 +162,8 @@ fn on_db(built: &str, ph: &'static str) -> C {
         params: "",
         built: Vec::new(),
         dbs: vec![ph],
+        holes: Vec::new(),
+        open: false,
     }
 }
 
@@ -194,6 +219,7 @@ fn fo_db(sql: &str) -> String {
 fn defs() -> Vec<D> {
     let mut v = reads();
     v.extend(writes());
+    v.extend(txn::defs());
     v
 }
 
@@ -508,10 +534,21 @@ fn build(def: &D, call: &C) -> Stmt {
     if def.kind == "write" && call.text.to_ascii_lowercase().contains("sp_executesql") {
         st = st.executesql();
     }
-    for p in parse_params(call.params) {
-        st = st.param(p);
+    for (name, hole) in &call.holes {
+        st = st.hole(name, hole.clone());
+    }
+    if call.open {
+        st = st.open_params();
     }
     let lower = call.text.to_ascii_lowercase();
+    for p in parse_params(call.params) {
+        // A text that never reads a parameter the module sends (the counter read of a table not
+        // filtered by RVC) accepts it undeclared, as for a built one (RT-2017 R6b).
+        let used = p.name.ends_with('#')
+            || !call.holes.is_empty()
+            || lower.contains(&format!("@{}", p.name.to_ascii_lowercase()));
+        st = if used { st.param(p) } else { st.open_params() };
+    }
     for p in &call.built {
         // The legacy builder sends a parameter its text never reads (`order.tender_remove`
         // sends @Cashier): the wire must stay identical, and a declared parameter must be used,
@@ -536,6 +573,12 @@ pub fn registry() -> StmtRegistry {
         }
     }
     reg
+}
+
+/// The R6b templates with typed holes (key, text), pinned as builder variants.
+#[cfg(test)]
+pub(crate) fn txn_templates() -> Vec<(String, String)> {
+    txn::templates()
 }
 
 /// One op of the table, for the registry export: name, database and kind (`read`/`write`).

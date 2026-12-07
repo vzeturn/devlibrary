@@ -180,6 +180,26 @@ fn all() -> Vec<Found> {
         "exists_sql.exists_query",
         &exists_sql::exists_query(),
     ));
+    // The txn texts the registry admits (RT-2017 R6b): the snapshot savepoint, the counter floor
+    // reads over their fixed tables and every template with typed holes.
+    for sql in ["SAVE", "ROLLBACK"] {
+        v.push(variant(
+            &format!("sql_txn.savepoint({sql})"),
+            &format!("{sql} TRANSACTION {};", super::sql_txn::SAVEPOINT),
+        ));
+    }
+    for name in crate::contracts::wire::txn_counter_names::ALL {
+        for (table, column, by_rvc, raw) in super::sql_txn_counters::backing(name) {
+            v.push(variant(
+                &format!("sql_txn_counters.in_use_sql({table})"),
+                &super::sql_txn_counters::in_use_sql(table, column, *by_rvc, *raw)
+                    .expect("a fixed table"),
+            ));
+        }
+    }
+    for (key, text) in super::sqlreg::table::txn_templates() {
+        v.push(variant(&key, &text));
+    }
     for n in [1, 3] {
         v.push(variant(
             &format!("sql_text.missing_columns_sql({n})"),

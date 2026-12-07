@@ -6,6 +6,7 @@
 //! placeholders and parameters of the statements it may run. [`registry_ops_json`] renders that from
 //! the code, and `tests/registry_ops.rs` fails when the committed registry differs.
 
+use dl_agent_ops::stmt::Hole;
 use dl_json::{Map, Value};
 
 use super::statements;
@@ -23,6 +24,20 @@ fn target(db: &str) -> &'static str {
         "SMILE_BO" => "BO",
         _ => "POS",
     }
+}
+
+/// One typed hole as the registry records it (RT-2017 R6b).
+fn hole(name: &str, h: &Hole) -> Value {
+    let mut m = Map::new();
+    m.insert("name", name);
+    m.insert("kind", h.kind());
+    let list = |v: &[String]| Value::Array(v.iter().map(|c| Value::from(c.as_str())).collect());
+    match h {
+        Hole::Choice(v) => m.insert("choices", list(v)),
+        Hole::Items(v) => m.insert("patterns", list(v)),
+        _ => None,
+    };
+    Value::Object(m)
 }
 
 fn ops() -> Vec<Value> {
@@ -47,6 +62,15 @@ fn ops() -> Vec<Value> {
                             .collect(),
                     ),
                 );
+            }
+            if !st.holes.is_empty() {
+                c.insert(
+                    "holes",
+                    Value::Array(st.holes.iter().map(|(n, h)| hole(n, h)).collect()),
+                );
+            }
+            if st.open_params {
+                c.insert("open_params", true);
             }
             let params: Vec<Value> = st
                 .params

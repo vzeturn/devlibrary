@@ -34,6 +34,8 @@ pub mod table;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_r6b;
 
 use path::RegistryPath;
 
@@ -56,9 +58,30 @@ pub const COVERED_VERBS: [&str; 13] = [
     "moneycard.balance",
 ];
 
-/// Whether registry mode admits the statements of `command_type` ([`COVERED_VERBS`]).
+/// The verbs RT-2017 R6b adds the same way: the `txn.*` verbs (snapshot, shift, cash, counters,
+/// room charge), the Front Office batch post, the A/R post and corrections, and the two reads
+/// `pos.stock_balance` and `pos.order_residue` ([`table`], `table_txn.rs`).
+pub const R6B_VERBS: [&str; 14] = [
+    "txn.snapshot",
+    "txn.shift_open",
+    "txn.shift_close",
+    "txn.cash_in",
+    "txn.cash_out",
+    "txn.counters",
+    "txn.room_charge",
+    "txn.room_charge_void",
+    "txn.fo_post_batch",
+    "txn.ar_post_invoice",
+    "txn.ar_unapply",
+    "txn.ar_folio_transfer",
+    "pos.stock_balance",
+    "pos.order_residue",
+];
+
+/// Whether registry mode admits the statements of `command_type` ([`COVERED_VERBS`],
+/// [`R6B_VERBS`]).
 pub fn covered(command_type: &str) -> bool {
-    COVERED_VERBS.contains(&command_type)
+    COVERED_VERBS.contains(&command_type) || R6B_VERBS.contains(&command_type)
 }
 
 /// `modules.pda-sync.sql_mode`.
@@ -166,7 +189,7 @@ impl Resolver {
         let mut templates = Vec::new();
         for st in reg.iter() {
             let key = (st.id.clone(), st.variant.clone());
-            if st.dynamic_dbs.is_empty() {
+            if st.dynamic_dbs.is_empty() && st.holes.is_empty() {
                 exact.entry(st.text.clone()).or_default().push(key);
             } else {
                 templates.push(key);
@@ -205,6 +228,14 @@ impl Resolver {
             .collect();
         for key in &self.templates {
             let Some(st) = self.stmt(key) else { continue };
+            // A template with typed holes (RT-2017 R6b): the module filled them; the text must be
+            // the template with each hole holding what its kind allows.
+            if !st.holes.is_empty() {
+                if st.conforms(text, &Names::new()).is_ok() {
+                    candidates.push((key.clone(), Names::new()));
+                }
+                continue;
+            }
             if let Some(names) = db_names(&st.text, &st.dynamic_dbs, text)
                 && st.conforms(text, &names).is_ok()
             {

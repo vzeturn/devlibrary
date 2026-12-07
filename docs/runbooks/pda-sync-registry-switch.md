@@ -54,9 +54,23 @@ The same setting also covers 13 money verbs: `order.tender_add`, `order.tender_r
   both modes on a scripted TDS server: same statements, same outcome, same request count at the server; a
   failure after the batch was sent reaches the server as BEGIN, log read, batch, ROLLBACK) and the
   `sqlreg` unit tests (`every_money_statement_resolves`, `a_refused_statement_mid_transaction_sends_nothing_and_rolls_back`).
-- Every other write verb (non-money order and table verbs, `txn.*`, stock, master, meal check, tip group,
-  `txn.fo_post_batch`, `txn.ar_post_invoice`, the A/R corrections) and the reads `pos.stock_balance`,
-  `pos.order_residue`, `sync.verify` still run the legacy way in both modes.
+- RT-2017 R6b adds 14 verbs the same way (49 more ops, 22 `kind: write`): `txn.snapshot`, `txn.shift_open`,
+  `txn.shift_close`, `txn.cash_in`, `txn.cash_out`, `txn.counters`, `txn.room_charge`, `txn.room_charge_void`,
+  `txn.fo_post_batch`, `txn.ar_post_invoice`, `txn.ar_unapply`, `txn.ar_folio_transfer` and the reads
+  `pos.stock_balance`, `pos.order_residue`. Same connection, transaction, isolation, savepoint
+  (`SAVE TRANSACTION pda_txn_snapshot`, now an admitted statement), verb log row (`Pda_TxnApplied`,
+  `Pda_FoPostLog`, `Pda_ArPostLog`, `Pda_ArCorrectionLog`) and busy re-run as legacy. The statements the
+  module composes from a live table or a list are registered as templates with typed holes
+  (`dl_agent_ops::stmt::Hole`): table and key columns are a choice of the allow-listed names, the column,
+  value and `SET` lists are `items` of the builder's own forms over bracketed columns and `@p<n>` parameters,
+  an `IN` list is a `param_list`, and a database name next to other holes is a `db` hole (one bracketed
+  `[A-Za-z0-9_]+` name). The `@p<n>` parameters and the uniqueidentifier `CommandId` of a verb log row are
+  accepted undeclared (`open_params`); every declared parameter is still checked.
+- Evidence for R6b: `cargo test -p dl-agent-pda-sync --test registry_txn_wire` and the `sqlreg::tests_r6b`
+  unit tests (every statement built by the module's builders resolves; tables outside the allow-list, an
+  edited list, a linked-server database name and a literal in an `IN` list are refused).
+- Every other write verb (non-money order and table verbs, stock writes, master, meal check, tip group) and
+  `sync.verify` still run the legacy way in both modes (R6c).
 - Canary for the money verbs: on azolo-demo only, after the read canary passed. Take an order end to end in
   registry mode (open, post, tender, discount, close, reopen, close again, money card issue/top-up/balance),
   then check: every command `applied`, no `registry:` in any `last_error`, the bill and the folio post
