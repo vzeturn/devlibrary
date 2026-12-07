@@ -10,7 +10,7 @@ fn embedded_catalog_loads_with_expected_shape() {
     let c = catalog();
     assert_eq!(c.catalog_version, 1);
     assert_eq!(c.tables.len(), 426);
-    assert_eq!(c.classified().count(), 132);
+    assert_eq!(c.classified().count(), 133);
     assert_eq!(c.sqlite_tables.len(), 79);
 }
 
@@ -91,7 +91,7 @@ fn overlay_keys_are_only_used_where_the_vendor_schema_has_none() {
         .map(|t| t.table.as_str())
         .collect();
     dup.sort();
-    assert_eq!(dup, ["CashierRVC", "tmpInvoiceInfo"]);
+    assert_eq!(dup, ["CashierRVC", "UserMenu", "tmpInvoiceInfo"]);
 }
 
 #[test]
@@ -111,6 +111,8 @@ fn schema_gap_tables_are_optional_on_site_with_a_reason() {
         "OrderHold",
         // RT-2008 follow-up: the recipe mirror is read-only and absent or shaped differently on some builds.
         "RecipeDtl",
+        // RT-2314: POS WIN per-clerk menus, absent on SMILE builds without frmUserMenuAssign.
+        "UserMenu",
     ] {
         let t = c.find(name).unwrap();
         assert!(t.optional_on_site, "{name}");
@@ -122,6 +124,19 @@ fn schema_gap_tables_are_optional_on_site_with_a_reason() {
         );
     }
     assert!(!c.find("RVCItem").unwrap().optional_on_site);
+}
+
+#[test]
+fn user_menu_lands_raw_with_its_logical_key_so_the_cloud_can_narrow_menus_per_clerk() {
+    // RT-2314 (pda-order ADR 0245): POS WIN lists a clerk's menus from UserMenu (RVC, UserID); the cloud reads the rows from
+    // sync.raw_rows, so the agent must capture the table. Same entry as the pda-order catalog (ADR 0191).
+    let t = catalog().find("UserMenu").unwrap();
+    assert!(t.is_classified());
+    assert!(t.pg_raw);
+    assert_eq!(t.capture.as_deref(), Some("scan-diff"));
+    assert!(t.keys_from_overlay);
+    assert!(t.duplicate_rows_tolerated);
+    assert_eq!(t.keys(), ["UserID", "MenuID", "MenuType", "RVC"]);
 }
 
 #[test]
@@ -154,7 +169,7 @@ fn loader_refuses_optional_on_site_without_a_reason() {
 #[test]
 fn unclassified_tables_are_allowed_but_listed() {
     // The S0 probe found 118; a new one means the catalog was regenerated.
-    assert_eq!(catalog().unclassified().count(), 118);
+    assert_eq!(catalog().unclassified().count(), 117);
     assert!(catalog().unclassified().all(|t| t.rows > 0));
 }
 
