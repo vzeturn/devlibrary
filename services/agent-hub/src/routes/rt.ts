@@ -16,6 +16,7 @@ import { agentsView, agentView, createEnrollCode, enqueueCommand } from '../serv
 import { remoteAttach, remoteAttachBody } from '../services/remoteAttach';
 import { PDA_ENROLL_KIND, pdaEnrollCommand, sanitizePdaEnrollResult } from '../services/pdaEnroll';
 import { RT_VERB_KINDS, rtVerbCommand, verbResult } from '../services/rtVerbs';
+import { commandError } from '../services/commandError';
 
 /** Tenants the RT hub mints for: `rt-<customer>`. RT reads and drives only agents of these tenants. */
 export const RT_TENANT_PREFIX = 'rt-';
@@ -380,6 +381,9 @@ rtRoutes.get('/commands/:id', async (c) => {
   const output = cmd.result_at !== null ? cmd.result_output : null;
   const verb = output !== null && (RT_VERB_KINDS as readonly string[]).includes(cmd.kind) ? verbResult(output, cmd.result_ok === 1) : null;
   const result = output === null || verb ? null : cmd.kind === PDA_ENROLL_KIND ? sanitizePdaEnrollResult(output) : sanitizeMigrateResult(cmd.kind, output);
+  // RT-2327: a failed attach or pda.enroll says why (scrubbed tail of the output) when no checked result does; a verb already
+  // returns its redacted output, and a pda.enroll answer with state and codes stays codes only (RT-2172 contract).
+  const error = status === 'failed' && output !== null && !verb && !result ? commandError(output) : null;
   return c.json({
     id: cmd.id,
     agent_id: cmd.agent_id,
@@ -390,6 +394,7 @@ rtRoutes.get('/commands/:id', async (c) => {
     delivered_at: cmd.delivered_at,
     finished_at: cmd.result_at,
     ...(result ? { result } : {}),
+    ...(error !== null ? { error } : {}),
     ...(verb ?? {}),
     ...(verb && output !== null && cmd.kind === 'collect_diagnostics' ? { diagnostics: sanitizeDiagnosticsResult(output, cmd.result_ok === 1) } : {}),
   });

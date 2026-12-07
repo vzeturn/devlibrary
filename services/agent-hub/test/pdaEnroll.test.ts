@@ -139,3 +139,54 @@ describe('pda.enroll refusals (RT-2172)', () => {
     ).toEqual({ module: 'pda-sync', state: 'failed', dry_run: false, codes: ['SQL_WINDOWS_AUTH_ONLY'] });
   });
 });
+
+describe('GET /commands/:id error of a failed attach or pda.enroll (RT-2327)', () => {
+  /** A tool's failing output: the real error at the end, secrets and a connection string on the way. */
+  const failing = (lead: string) =>
+    [
+      lead,
+      'x'.repeat(3000),
+      `pda-enroll --url https://site1.pda.example --code ${CODE} code=${CODE}`,
+      'connect Server=SQL01\\SMILE;Database=SMILE;User Id=sa;Password=hunter2;',
+      'postgres://admin:s3cretpw@db.example/pda token=tok-123 Bearer abc.def.ghi',
+      `[${CODE}] echoed`,
+      `[REDEEM_FAILED] The cloud refused the code ${CODE}.`,
+      'error: SQL_LOGIN_FAILED Login failed for user (exit 3)',
+    ].join('\n');
+
+  it('attach: a failed answer carries the scrubbed tail of the output as error, at most 2 KB', async () => {
+    const agent = await rtAgent();
+    const res = await rt('POST', `/agents/${agent.id}/attach`, { module: 'pda-sync', secret: { DL_AGENT_PDA_CODE: CODE }, options: { '--url': 'https://site1.pda.example' } });
+    expect(res.status).toBe(202);
+    const id = ((await res.json()) as { command: { id: string } }).command.id;
+    await beat(agent);
+    setNow(T0 + 16);
+    expect((await signed(env, agent, 'POST', `/v1/commands/${id}/result`, { ok: false, output: failing('HEAD-MARK'), finished_at: T0 + 16 })).status).toBe(200);
+    const text = await (await rt('GET', `/commands/${id}`)).text();
+    const body = JSON.parse(text) as { status: string; kind: string; error?: string };
+    expect(body).toMatchObject({ status: 'failed', kind: 'attach' });
+    expect(body.error).toContain('SQL_LOGIN_FAILED Login failed for user (exit 3)');
+    expect(body.error!.length).toBeLessThanOrEqual(2048);
+    for (const needle of [CODE, 'hunter2', 's3cretpw', 'tok-123', 'abc.def.ghi', 'SQL01', 'HEAD-MARK']) expect(text).not.toContain(needle);
+  });
+
+  it('pda.enroll: a failed answer without a checked result carries error with secret-named fields redacted; a success has none', async () => {
+    const agent = await rtAgent();
+    const { id } = (await (await rt('POST', `/agents/${agent.id}/commands`, CONTRACT.rt_to_hub.body)).json()) as { id: string };
+    await beat(agent);
+    setNow(T0 + 5);
+    const output = JSON.stringify({ module: 'pda-sync', stderr: failing('lead'), enroll_code: CODE, connectionString: 'Data Source=SQL01;Password=hunter2', error_code: 'E42' });
+    await signed(env, agent, 'POST', `/v1/commands/${id}/result`, { ok: false, output, finished_at: T0 + 5 });
+    const text = await (await rt('GET', `/commands/${id}`)).text();
+    const body = JSON.parse(text) as { status: string; error?: string };
+    expect(body.status).toBe('failed');
+    expect(body.error).toContain('E42');
+    expect(body.error).toContain('SQL_LOGIN_FAILED');
+    for (const needle of [CODE, 'hunter2', 's3cretpw', 'tok-123', 'SQL01']) expect(text).not.toContain(needle);
+
+    const ok = (await (await rt('POST', `/agents/${agent.id}/commands`, CONTRACT.rt_to_hub.body)).json()) as { id: string };
+    await beat(agent);
+    await signed(env, agent, 'POST', `/v1/commands/${ok.id}/result`, { ok: true, output: 'fine', finished_at: T0 + 6 });
+    expect(await (await rt('GET', `/commands/${ok.id}`)).json()).not.toHaveProperty('error');
+  });
+});
