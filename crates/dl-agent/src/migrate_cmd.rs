@@ -3,9 +3,11 @@
 //!
 //! - `migrate.run {module, site_ref, dry_run, cloud_url}` (contract `migrate-run/1`, ADR 0014,
 //!   fixture `docs/contracts/migrate-run.json`): for `arrival` the agent runs the module's own
-//!   tool `<data dir>/tools/Migrate-Iis.ps1 -NonInteractive -CloudUrl <url> -SitePath <folder>
+//!   tool `<data dir>/tools/Migrate-Iis.ps1 -NonInteractive -CloudUrl <url> [-SitePath <folder>]
 //!   [-DryRun]` (PowerShell, no shell string, one-line arguments). `site_ref` is an IIS site
-//!   name (resolved to its folder on this machine) or the folder itself. The product's one-time
+//!   name (resolved to its folder on this machine) or the folder itself; a name no IIS site has
+//!   leaves `-SitePath` out, so the tool finds the Arrival site itself (RT-2153). The agent
+//!   installs the tool from its embedded copy ([`MIGRATE_IIS`]) before each run. The product's one-time
 //!   token travels in `commands.secret` and arrives as `args.env` (`DL_AGENT_MIGRATION_TOKEN`),
 //!   like `attach`, never in argv; the tool reads it as `MM_MIGRATION_TOKEN` ([`TOOL_VARS`]). For
 //!   `pda-sync` the command is rewritten to the module's own `legacy.export` ([`rewrite`]),
@@ -42,6 +44,15 @@ pub const TOOL_VARS: &[(&str, &str)] = &[
         "MM_MIGRATION_CONNECTION_STRING",
     ),
 ];
+/// The product tool, vendored byte for byte from azolo-checkinonline
+/// `deploy/migrate/Migrate-Iis.ps1` at commit c4961082 (RT-2153). It ships inside the signed
+/// agent binary, so nothing is downloaded; [`install_tool`] writes it to `<data dir>/tools`.
+pub const MIGRATE_IIS: &[u8] = include_bytes!("../assets/Migrate-Iis.ps1");
+/// File name of the tool under `<data dir>/tools`.
+pub const MIGRATE_IIS_NAME: &str = "Migrate-Iis.ps1";
+/// Most characters of the tool's own error text kept in the answer.
+const MAX_TOOL_ERROR: usize = 300;
+
 /// Prefix of the result line `Migrate-Iis.ps1 -NonInteractive` prints last.
 pub const RESULT_PREFIX: &str = "MM_MIGRATION_RESULT=";
 const MAX_COUNTS: usize = 32;
@@ -142,13 +153,16 @@ pub fn tool_vars(vars: &BTreeMap<String, String>) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// The arguments of `Migrate-Iis.ps1` for a checked request and the site's folder.
-pub fn tool_args(req: &Request, site_path: &str) -> Vec<String> {
+/// The arguments of `Migrate-Iis.ps1` for a checked request and the site's folder; without a
+/// folder `-SitePath` is left out and the tool looks for the Arrival site itself.
+pub fn tool_args(req: &Request, site_path: Option<&str>) -> Vec<String> {
     let mut args = vec!["-NonInteractive".to_string()];
     if let Some(u) = &req.cloud_url {
         args.extend(["-CloudUrl".to_string(), u.clone()]);
     }
-    args.extend(["-SitePath".to_string(), site_path.to_string()]);
+    if let Some(p) = site_path {
+        args.extend(["-SitePath".to_string(), p.to_string()]);
+    }
     if req.dry_run {
         args.push("-DryRun".into());
     }
@@ -340,7 +354,8 @@ pub struct Outcome {
     pub dry_run: bool,
     /// Counts reported by the tool (numbers only).
     pub counts: BTreeMap<String, u64>,
-    /// A fixed sentence, never tool output.
+    /// A fixed sentence; on a tool failure (exit 2 to 6) the tool's own scrubbed error text
+    /// follows it ([`tool_error`]), never other tool output.
     pub message: String,
     /// Unix seconds.
     pub at: u64,
@@ -419,6 +434,58 @@ pub fn last_step(stdout: &str) -> Option<&'static str> {
     )
 }
 
+/// Writes `bytes` to `<data dir>/tools/Migrate-Iis.ps1` when the file is missing or differs
+/// (temp file, then rename); `Ok(true)` when it was written, `Ok(false)` when it was equal.
+pub fn install_tool(data_dir: &Path, bytes: &[u8]) -> std::io::Result<bool> {
+    let tools = data_dir.join("tools");
+    let script = tools.join(MIGRATE_IIS_NAME);
+    if std::fs::read(&script).is_ok_and(|have| have == bytes) {
+        return Ok(false);
+    }
+    std::fs::create_dir_all(&tools)?;
+    let tmp = tools.join(format!("{MIGRATE_IIS_NAME}.tmp"));
+    std::fs::write(&tmp, bytes)?;
+    if let Err(e) = std::fs::rename(&tmp, &script) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    Ok(true)
+}
+
+/// The meaning of a `Migrate-Iis.ps1 -NonInteractive` exit code (its `.NOTES`).
+fn exit_meaning(code: i32) -> &'static str {
+    match code {
+        2 => "token or argument missing",
+        3 => "old site folder not found",
+        4 => "database not reachable",
+        5 => "nothing to migrate",
+        6 => "cloud refused or failed",
+        _ => "failed",
+    }
+}
+
+/// The tool's own `error` of its last result line, secrets scrubbed, one line, at most
+/// 300 characters (`MAX_TOOL_ERROR`). Only for exit codes 2 to 6: those are the tool's own
+/// sentences (`Stop-Migration`); exit 1 is any exception, whose text is not passed on.
+pub fn tool_error(code: i32, stdout: &str) -> Option<String> {
+    if !(2..=6).contains(&code) {
+        return None;
+    }
+    let v = stdout
+        .lines()
+        .rev()
+        .find_map(|l| l.trim().strip_prefix(RESULT_PREFIX))
+        .and_then(|l| dl_json::parse(l).ok())?;
+    let text = v.get("error").and_then(Value::as_str)?;
+    let one_line: String = dl_log::scrub(text)
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .take(MAX_TOOL_ERROR)
+        .collect();
+    let one_line = one_line.trim();
+    (!one_line.is_empty()).then(|| one_line.to_string())
+}
+
 /// Finds the folder of an IIS site by name; tests fake it ([`iis_site_path`] on a machine).
 pub type SiteResolver<'a> = &'a dyn Fn(&str) -> Option<String>;
 
@@ -429,20 +496,27 @@ pub fn run_arrival(
     runner: &dyn ToolRunner,
     resolve: SiteResolver<'_>,
 ) -> Outcome {
-    let script = data_dir.join("tools").join("Migrate-Iis.ps1");
+    let script = data_dir.join("tools").join(MIGRATE_IIS_NAME);
+    // A name no IIS site has (RT sends "MM-Arrival", the machine calls it "CheckInOnline"):
+    // no -SitePath, the tool's Find-ArrivalSites picks the site or fails with exit 3.
     let site_path = if is_path(&req.site_ref) {
         Some(req.site_ref.clone())
     } else {
         resolve(&req.site_ref)
     };
-    let (state, counts, message) = if !script.is_file() {
+    let installed = install_tool(data_dir, MIGRATE_IIS);
+    let (state, counts, message) = if let Err(e) = installed {
+        dl_log::error!("migrate tool not installed"; error = %e);
         (
             "failed".to_string(),
             BTreeMap::new(),
-            "the migration tool Migrate-Iis.ps1 is not installed".to_string(),
+            format!(
+                "the migration tool Migrate-Iis.ps1 is not installed: could not install it: {}",
+                e.kind()
+            ),
         )
-    } else if let Some(site_path) = site_path {
-        let args = tool_args(req, &site_path);
+    } else {
+        let args = tool_args(req, site_path.as_deref());
         let (code, out) = runner.run(&script, &args, &tool_vars(&req.vars));
         let (state, counts) = summarize(&out);
         match code {
@@ -467,18 +541,18 @@ pub fn run_arrival(
                 counts,
                 "the migration tool finished".to_string(),
             ),
-            Some(_) => (
-                "failed".to_string(),
-                counts,
-                "the migration tool reported a failure".to_string(),
-            ),
+            Some(n) => {
+                let mut msg = format!(
+                    "the migration tool reported a failure (exit {n}: {})",
+                    exit_meaning(n)
+                );
+                if let Some(e) = tool_error(n, &out) {
+                    msg.push_str(": ");
+                    msg.push_str(&e);
+                }
+                ("failed".to_string(), counts, msg)
+            }
         }
-    } else {
-        (
-            "failed".to_string(),
-            BTreeMap::new(),
-            "the site is not an IIS site on this machine".to_string(),
-        )
     };
     let mut outcome = Outcome {
         state,
