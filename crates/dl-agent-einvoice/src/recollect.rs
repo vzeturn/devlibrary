@@ -103,10 +103,21 @@ impl Recollect {
         }
         let deadline = Instant::now() + RECOLLECT_TIMEOUT;
         self.apply(refs, |key| {
-            let left = deadline.saturating_duration_since(Instant::now());
+            let left = budget_left(deadline, Instant::now())?;
             sql.mark_collected(key, false, RECOLLECT_MESSAGE, left)
         })
     }
+}
+
+/// Time left before `deadline`, or an error once it is spent: dl-tds reads a zero
+/// timeout as "no timeout", so a spent budget must never reach `mark_collected`. The
+/// error keeps the ref out of `done`, so it is retried on the next refresh.
+fn budget_left(deadline: Instant, now: Instant) -> Result<Duration, String> {
+    let left = deadline.saturating_duration_since(now);
+    if left.is_zero() {
+        return Err("recollect: 30 s budget spent".into());
+    }
+    Ok(left)
 }
 
 #[cfg(test)]
@@ -155,6 +166,25 @@ mod tests {
         let none = dl_json::parse_slice(br#"{"recollect":null}"#).unwrap();
         assert!(parse_list(none.get("recollect")).is_empty());
         assert!(parse_list(none.get("absent")).is_empty());
+    }
+
+    #[test]
+    fn spent_budget_is_an_error_never_a_zero_timeout() {
+        let now = Instant::now();
+        assert_eq!(
+            budget_left(now, now).unwrap_err(),
+            "recollect: 30 s budget spent"
+        );
+        assert!(budget_left(now, now + Duration::from_secs(1)).is_err());
+        assert_eq!(
+            budget_left(now + Duration::from_secs(5), now).unwrap(),
+            Duration::from_secs(5)
+        );
+        // The ref whose clear hit the spent budget stays pending and is retried.
+        let list = refs(&["FO:1"]);
+        let mut r = Recollect::default();
+        assert_eq!(r.apply(&list, |_| budget_left(now, now).map(|_| ())), 0);
+        assert_eq!(r.apply(&list, |_| Ok(())), 1);
     }
 
     #[test]
