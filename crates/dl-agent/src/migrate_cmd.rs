@@ -465,7 +465,7 @@ fn exit_meaning(code: i32) -> &'static str {
 }
 
 /// The tool's own `error` of its last result line, secrets scrubbed, one line, at most
-/// [`MAX_TOOL_ERROR`] characters. Only for exit codes 2 to 6: those are the tool's own
+/// 300 characters (`MAX_TOOL_ERROR`). Only for exit codes 2 to 6: those are the tool's own
 /// sentences (`Stop-Migration`); exit 1 is any exception, whose text is not passed on.
 pub fn tool_error(code: i32, stdout: &str) -> Option<String> {
     if !(2..=6).contains(&code) {
