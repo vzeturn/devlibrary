@@ -6,6 +6,7 @@
 
 use dl_agent_pda_sync::bootstrap::cloud_probe::{CloudProbe, CloudProbeResult};
 use dl_agent_pda_sync::bootstrap::error::Result;
+use dl_agent_pda_sync::bootstrap::grant_columns::DboColumns;
 use dl_agent_pda_sync::bootstrap::workflow::{EnrollParts, EnrollWorkflow, HttpFactory};
 use dl_agent_pda_sync::bootstrap::{
     AgentLoginProbe, BootstrapStep, Error, OrderGrantsProbe, STEPS, SchemaFingerprint, SqlAdmin,
@@ -34,6 +35,8 @@ pub struct SqlState {
     pub deny_login_step: bool,
     /// SQL Server 2022, mixed-mode authentication by default.
     pub server: SqlServerInfo,
+    /// The `dbo` columns as `table<TAB>column` rows (RT-2329); `None`: not known.
+    pub dbo_columns: Option<Vec<String>>,
 }
 
 /// In-memory SQL admin + discovery.
@@ -62,6 +65,7 @@ impl FakeSqlAdmin {
             login_password: None,
             deny_login_step: false,
             server: SqlServerInfo::new("16.0.4135.4", "Developer Edition (64-bit)", "RTM", false),
+            dbo_columns: None,
         })))
     }
 
@@ -231,6 +235,15 @@ impl SqlAdmin for FakeSqlAdmin {
 
     fn signs_in(&self, _i: &SqlInstance, password: &str, _ctx: &Ctx) -> Result<bool> {
         Ok(self.st().login_password.as_deref() == Some(password))
+    }
+
+    fn dbo_columns(
+        &self,
+        _i: &SqlInstance,
+        _database: &str,
+        _ctx: &Ctx,
+    ) -> Result<Option<DboColumns>> {
+        Ok(self.st().dbo_columns.clone().map(DboColumns::from_rows))
     }
 }
 

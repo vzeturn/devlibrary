@@ -42,6 +42,16 @@ pub trait SqlAdmin: Send + Sync {
     /// Whether the runtime login `pda_sync` signs in to `master` with `password`. A
     /// rejected sign-in (error 18456) is `false`; any other failure is an error.
     fn signs_in(&self, instance: &SqlInstance, password: &str, ctx: &Ctx) -> Result<bool>;
+    /// The `dbo` columns of `database` (RT-2329), so a column grant can be fitted to the
+    /// build at hand; `None` when unknown (the scripts then run as written).
+    fn dbo_columns(
+        &self,
+        _instance: &SqlInstance,
+        _database: &str,
+        _ctx: &Ctx,
+    ) -> Result<Option<super::grant_columns::DboColumns>> {
+        Ok(None)
+    }
 }
 
 /// SQL Server's "Login failed for user" error.
@@ -534,6 +544,19 @@ impl SqlAdmin for SqlServerAdmin {
         match run(&mut c, script, &[], SCRIPT_TIMEOUT, ctx) {
             Ok(_) => Ok(()),
             Err(e) => match e.sql() {
+                Some(f) if code_for(f.number(), f.class()) == codes::SQL_SCHEMA_MISMATCH => {
+                    // RT-2329: a missing object or column is the database's shape, not a
+                    // missing right; another administrator would fail the same way.
+                    Err(Error::Agent(AgentError::new(
+                        codes::SQL_SCHEMA_MISMATCH,
+                        format!(
+                            "SQL setup failed on {}/{database} (error {}: {}). The database lacks an object or a column a setup script names; this is not a permission problem.",
+                            instance.server_name,
+                            f.number(),
+                            f.errors.first().map_or("", |x| x.message.as_str())
+                        ),
+                    )))
+                }
                 Some(f) => Err(Error::Agent(AgentError::new(
                     codes::SQL_NO_ACCESS,
                     format!(
@@ -555,6 +578,21 @@ impl SqlAdmin for SqlServerAdmin {
         c.set_timeout(Some(COMMAND_TIMEOUT))
             .map_err(|e| Error::unexpected("System.InvalidOperationException", e.to_string()))?;
         SqlServerInfo::read(&mut c)
+    }
+
+    fn dbo_columns(
+        &self,
+        instance: &SqlInstance,
+        database: &str,
+        ctx: &Ctx,
+    ) -> Result<Option<super::grant_columns::DboColumns>> {
+        let rows = self.names(
+            instance,
+            database,
+            super::grant_columns::DBO_COLUMNS_SQL,
+            ctx,
+        )?;
+        Ok(Some(super::grant_columns::DboColumns::from_rows(rows)))
     }
 
     fn signs_in(&self, instance: &SqlInstance, password: &str, ctx: &Ctx) -> Result<bool> {
