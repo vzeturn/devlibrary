@@ -324,6 +324,32 @@ fn permanently_rejected_batch_reports_the_cloud_code_reason_and_table() {
 }
 
 #[test]
+fn a_forbidden_upload_names_the_cloud_refusal_and_keeps_the_batch_queued() {
+    // An Lâm (2026-12-07): a tenant left in cloud_pg mode answered every batch 403
+    // SYNC_NOT_ACCEPTING while the heartbeat stayed 200; the log said only "HTTP 403".
+    let mut fx = Fx::new();
+    fx.enqueue();
+    fx.cloud.with(|c| {
+        c.fail_next_batches = 100;
+        c.fail_status = 403;
+        c.fail_body = Some(
+            r#"{"result":403,"code":"SYNC_NOT_ACCEPTING","message":"Tenant is not in site_sync mode."}"#.into(),
+        );
+    });
+    assert_eq!(fx.cycle(), UploadCycleResult::Blocked);
+    assert_eq!(fx.outbox.depth().unwrap(), 1);
+    assert_eq!(fx.outbox.quarantined_count().unwrap(), 0);
+    let errors = fx.errors();
+    let e = errors.first().expect("the 403 is logged");
+    assert_eq!(e.property("Status"), Some(&Value::Int(403)));
+    assert_eq!(e.property("RejectCode"), Some(&s("SYNC_NOT_ACCEPTING")));
+    assert_eq!(
+        e.property("Reason"),
+        Some(&s("Tenant is not in site_sync mode."))
+    );
+}
+
+#[test]
 fn a_gap_at_a_quarantined_batch_heals_by_renumbering_the_stream() {
     let mut fx = Fx::new();
     fx.enqueue();
