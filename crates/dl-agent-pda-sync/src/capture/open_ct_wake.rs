@@ -143,6 +143,8 @@ pub struct OpenCtWake {
     tables: Vec<WakeTable>,
     retry_after: Duration,
     states: Mutex<Vec<State>>,
+    /// The watched table whose turn to be read comes first in the next cycle.
+    next: Mutex<usize>,
 }
 
 impl std::fmt::Debug for OpenCtWake {
@@ -163,6 +165,7 @@ impl OpenCtWake {
             tables,
             retry_after,
             states,
+            next: Mutex::new(0),
         }
     }
 
@@ -203,7 +206,8 @@ impl OpenCtWake {
                     failures = 0;
                     Self::wake(&cycle, target);
                     on_event(WakeEvent::Cycle(&cycle));
-                    if cycle.current_version.is_none() {
+                    // Nothing to watch (the database or no table tracks): ask again later.
+                    if cycle.current_version.is_none() || self.watched().is_empty() {
                         wait = Some(self.retry_after);
                     }
                 }
@@ -236,7 +240,9 @@ impl OpenCtWake {
     }
 
     /// One cycle. Fails only when the current version cannot be read or the context ended;
-    /// a table's failure only puts that table on polling.
+    /// a table's failure only puts that table on polling. At most one watched table is read
+    /// per cycle, round-robin, so a moved version costs one `CHANGETABLE` statement per
+    /// poll; a table still behind is read in a later cycle up to the version current then.
     pub fn cycle(&self, ctx: &Ctx) -> Result<WakeCycle> {
         let mut out = WakeCycle::default();
         let now = Instant::now();
@@ -255,11 +261,21 @@ impl OpenCtWake {
         out.current_version = Some(current);
         out.seen = hop_clock::now_field();
         let mut keys: HashSet<String> = HashSet::new();
-        for i in 0..self.tables.len() {
+        let n = self.tables.len();
+        let start = *lock(&self.next) % n.max(1);
+        let mut read = false;
+        for i in (0..n).map(|k| (start + k) % n) {
             if ctx.is_done() {
                 return Err(CaptureError::cancelled());
             }
             let state = self.states()[i].clone();
+            if matches!(state, State::Watched { after, .. } if after < current) {
+                if read {
+                    continue;
+                }
+                read = true;
+                *lock(&self.next) = (i + 1) % n;
+            }
             let next = match self.turn(i, state, current, now, &mut keys, &mut out, ctx) {
                 Ok(next) => next,
                 Err(e) if fails_the_cycle(&e) || ctx.is_done() => return Err(e),
@@ -373,6 +389,10 @@ impl OpenCtWake {
             read_at: now,
         })
     }
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The check a change names: the check column of its key, else of its current row; `None`

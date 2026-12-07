@@ -53,6 +53,14 @@ fn line(seq: i32, check: i32) -> super::source::VendorRow {
     ])
 }
 
+/// Two cycles (one per table, round-robin), their checks and whole-pass flag merged.
+fn both(w: &OpenCtWake) -> (Vec<(String, RawValue)>, bool) {
+    let (a, b) = (w.cycle(&bg()).unwrap(), w.cycle(&bg()).unwrap());
+    let mut checks = a.checks;
+    checks.extend(b.checks);
+    (checks, a.whole_pass || b.whole_pass)
+}
+
 fn changes_read(ct: &FakeCt) -> usize {
     ct.calls()
         .iter()
@@ -87,6 +95,10 @@ fn a_ct_change_on_a_tracked_open_table_wakes_just_that_check() {
         Some(line(704, 7)),
     );
     ct.at(11);
+    // Round-robin: the first watched table (TmpInvoice, unchanged) is read first.
+    let other = w.cycle(&bg()).unwrap();
+    assert!(other.checks.is_empty() && !other.whole_pass);
+    assert_eq!(changes_read(&ct), 1);
     let moved = w.cycle(&bg()).unwrap();
     assert_eq!(moved.current_version, Some(11));
     assert_eq!(
@@ -146,9 +158,9 @@ fn a_change_naming_no_check_or_too_many_changes_wake_the_whole_open_job() {
         None,
     );
     ct.at(11);
-    let c = w.cycle(&bg()).unwrap();
-    assert!(c.whole_pass);
-    assert!(c.checks.is_empty());
+    let (checks, whole) = both(&w);
+    assert!(whole);
+    assert!(checks.is_empty());
 
     for n in 0..=i32::try_from(WAKE_MAX_CHANGES).unwrap() {
         ct.change(
@@ -160,9 +172,9 @@ fn a_change_naming_no_check_or_too_many_changes_wake_the_whole_open_job() {
         );
     }
     ct.at(12);
-    let c = w.cycle(&bg()).unwrap();
-    assert!(c.whole_pass, "a burst is the regular pass's");
-    assert!(c.checks.is_empty());
+    let (checks, whole) = both(&w);
+    assert!(whole, "a burst is the regular pass's");
+    assert!(checks.is_empty());
 }
 
 #[test]
@@ -237,12 +249,14 @@ fn a_failed_read_wakes_the_whole_job_and_polls_only_that_table() {
     assert!(c.whole_pass);
     assert_eq!(c.polled, vec![("TmpInvoice".to_owned(), READ_FAILED)]);
     assert_eq!(c.failed.len(), 1);
+    assert_eq!(w.watched(), vec!["TmpTrn"]);
+    let next = w.cycle(&bg()).unwrap();
     assert_eq!(
-        c.checks,
+        next.checks,
         vec![("3".to_owned(), RawValue::I32(3))],
         "the other table goes on"
     );
-    assert_eq!(w.watched(), vec!["TmpTrn"]);
+    assert!(!next.whole_pass);
 }
 
 #[test]
@@ -285,7 +299,8 @@ fn the_run_loop_wakes_its_target_until_cancelled() {
         cycles += 1;
         if cycles == 1 {
             ct.at(11);
-        } else {
+        } else if cycles == 3 {
+            // One table per cycle: TmpInvoice, then TmpTrn.
             ctx.cancel();
         }
     });
@@ -495,4 +510,113 @@ fn an_open_poll_stamps_the_end_of_the_previous_pass_as_t_seen() {
     assert!(seen.iter().all(Option::is_some), "{seen:?}");
     ctx.cancel();
     run.join().unwrap().unwrap_err();
+}
+
+#[test]
+fn a_moved_version_reads_one_watched_table_per_poll_round_robin() {
+    let ct = tracked();
+    let w = wake(&ct, Duration::from_secs(60));
+    w.cycle(&bg()).unwrap();
+    ct.change(
+        "TmpInvoice",
+        11,
+        CtOp::Update,
+        key("CheckNo", RawValue::I32(1)),
+        None,
+    );
+    ct.change(
+        "TmpTrn",
+        11,
+        CtOp::Insert,
+        key("TrnSeq", RawValue::I32(201)),
+        Some(line(201, 2)),
+    );
+    ct.at(11);
+    let first = w.cycle(&bg()).unwrap();
+    assert_eq!(first.checks, vec![("1".to_owned(), RawValue::I32(1))]);
+    let second = w.cycle(&bg()).unwrap();
+    assert_eq!(second.checks, vec![("2".to_owned(), RawValue::I32(2))]);
+    // Both caught up: nothing read until the version moves again.
+    w.cycle(&bg()).unwrap();
+    ct.change(
+        "TmpInvoice",
+        12,
+        CtOp::Update,
+        key("CheckNo", RawValue::I32(3)),
+        None,
+    );
+    ct.at(12);
+    let third = w.cycle(&bg()).unwrap();
+    assert_eq!(
+        third.checks,
+        vec![("3".to_owned(), RawValue::I32(3))],
+        "wrapped to the first"
+    );
+    let order: Vec<(String, i64, i64)> = ct
+        .queries()
+        .into_iter()
+        .map(|q| (q.table, q.after, q.upto))
+        .collect();
+    assert_eq!(
+        order,
+        vec![
+            ("TmpInvoice".to_owned(), 10, 11),
+            ("TmpTrn".to_owned(), 10, 11),
+            ("TmpInvoice".to_owned(), 11, 12),
+        ],
+        "one CHANGETABLE statement per poll"
+    );
+    // TmpTrn is still behind at 11 and is read up to 12 in the next cycle.
+    assert!(w.cycle(&bg()).unwrap().checks.is_empty());
+    let last = ct.queries().pop().unwrap();
+    assert_eq!(
+        (last.table.as_str(), last.after, last.upto),
+        ("TmpTrn", 11, 12)
+    );
+}
+
+#[test]
+fn with_no_table_watched_the_loop_waits_the_retry_instead_of_polling() {
+    let ct = Arc::new(FakeCt::default());
+    ct.at(10);
+    let w = wake(&ct, Duration::from_secs(3600));
+    let target = Recorder::default();
+    let ctx = bg().child();
+    std::thread::scope(|s| {
+        let run_ctx = ctx.clone();
+        let (w, target) = (&w, &target);
+        let h = s.spawn(move || w.run(target, &run_ctx, &mut |_| {}));
+        std::thread::sleep(Duration::from_millis(200));
+        ctx.cancel();
+        h.join().unwrap();
+    });
+    let polls = ct.calls().iter().filter(|c| *c == "current").count();
+    assert_eq!(polls, 1, "not every 20 ms: {:?}", ct.calls());
+}
+
+#[test]
+fn a_failed_wake_pass_backs_off_from_the_open_interval() {
+    use super::governor::{PollBudget, PollGovernor};
+    use super::scheduler::wake_delay;
+    let mut g = PollGovernor::new(PollBudget {
+        max_duty_cycle: 0.5,
+        max_backoff: Duration::from_secs(10),
+        ..PollBudget::default()
+    });
+    let open = Duration::from_millis(100);
+    let ms = Duration::from_millis;
+    assert_eq!(
+        wake_delay(&mut g, open, ms(10), false),
+        ms(10),
+        "duty cycle only"
+    );
+    let first = wake_delay(&mut g, open, ms(1), true);
+    let second = wake_delay(&mut g, open, ms(1), true);
+    assert!(first >= open, "{first:?}");
+    assert!(second > first, "doubles per failure: {first:?} {second:?}");
+    assert_eq!(
+        wake_delay(&mut g, open, ms(10), false),
+        ms(10),
+        "reset after a good pass"
+    );
 }

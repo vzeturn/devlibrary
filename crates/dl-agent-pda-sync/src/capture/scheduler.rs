@@ -272,7 +272,13 @@ impl CaptureScheduler {
             gap: None,
         };
         let failed = self.finish(OPEN_WAKE_JOB, outcome, &timing, ctx)?;
-        Ok(Instant::now() + governor.next_delay(Duration::ZERO, started.elapsed(), failed))
+        Ok(Instant::now()
+            + wake_delay(
+                governor,
+                self.options.open_interval,
+                started.elapsed(),
+                failed,
+            ))
     }
 
     /// Waits for `wait`; true when a nudge (or, with `watch_wake`, a Change Tracking wake)
@@ -368,6 +374,24 @@ impl CaptureScheduler {
             Err(e) => Err(e),
         }
     }
+}
+
+/// The pause after a woken pass of `elapsed`: the open job's duty cycle after a pass that
+/// worked; after a failed or busy one, the governor's back-off from the open job's interval
+/// (doubling per failure in a row, capped at the budget's `max_backoff`), so a busy source
+/// is never hammered by Change Tracking wakes (RT-1318 S28).
+pub fn wake_delay(
+    governor: &mut PollGovernor,
+    open_interval: Duration,
+    elapsed: Duration,
+    failed: bool,
+) -> Duration {
+    let interval = if failed {
+        open_interval
+    } else {
+        Duration::ZERO
+    };
+    governor.next_delay(interval, elapsed, failed)
 }
 
 impl OpenWakeTarget for CaptureScheduler {
