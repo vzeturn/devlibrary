@@ -58,6 +58,15 @@ fn all() -> Vec<Found> {
                 &sql_fo_ar::statement(by_number, db),
             ));
         }
+        // RT-2017 R5: the in-house search is two `concat!` texts over a macro, so the scanner
+        // pins its parts only; the registry pins the whole text through these variants.
+        for (kind, query) in [("number", "101"), ("name", "nguyen")] {
+            let (text, _) = super::fo_inhouse::search_statement(query, 20);
+            v.push(variant(
+                &format!("fo_inhouse.search_statement({kind},{db})"),
+                &text.replace("{0}", &format!("[{db}]")),
+            ));
+        }
         v.push(variant(
             &format!("guest_picture.guest_statement({db})"),
             &sql_fo_guest_picture::guest_statement(db),
@@ -141,6 +150,20 @@ fn all() -> Vec<Found> {
         "money_card.balance_sql",
         &sql_money_card::balance_sql(),
     ));
+    // The concat!-built money batches and check reads the registry admits (RT-2017 R6a).
+    v.push(variant(
+        "batches_money.CHECK_CLOSE",
+        super::batches_money::CHECK_CLOSE,
+    ));
+    v.push(variant(
+        "batches_folio.CHECK_REOPEN",
+        super::batches_folio::CHECK_REOPEN,
+    ));
+    v.push(variant("sql_text.READ_LINES", sql_text::READ_LINES));
+    v.push(variant(
+        "sql_text.READ_LINES_WITH_NOTES",
+        sql_text::READ_LINES_WITH_NOTES,
+    ));
     v.push(variant(
         "money_card_check.money_card_grants_query",
         &money_card_check::money_card_grants_query(),
@@ -157,6 +180,26 @@ fn all() -> Vec<Found> {
         "exists_sql.exists_query",
         &exists_sql::exists_query(),
     ));
+    // The txn texts the registry admits (RT-2017 R6b): the snapshot savepoint, the counter floor
+    // reads over their fixed tables and every template with typed holes.
+    for sql in ["SAVE", "ROLLBACK"] {
+        v.push(variant(
+            &format!("sql_txn.savepoint({sql})"),
+            &format!("{sql} TRANSACTION {};", super::sql_txn::SAVEPOINT),
+        ));
+    }
+    for name in crate::contracts::wire::txn_counter_names::ALL {
+        for (table, column, by_rvc, raw) in super::sql_txn_counters::backing(name) {
+            v.push(variant(
+                &format!("sql_txn_counters.in_use_sql({table})"),
+                &super::sql_txn_counters::in_use_sql(table, column, *by_rvc, *raw)
+                    .expect("a fixed table"),
+            ));
+        }
+    }
+    for (key, text) in super::sqlreg::table::txn_templates() {
+        v.push(variant(&key, &text));
+    }
     for n in [1, 3] {
         v.push(variant(
             &format!("sql_text.missing_columns_sql({n})"),

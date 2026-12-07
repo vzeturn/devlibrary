@@ -15,6 +15,7 @@ use super::executor::{reasons, utc_now};
 use super::fo_inhouse_match;
 use super::sql::{self, COMMAND_TIMEOUT};
 use super::sql_store::ConfigSource;
+use super::sqlreg::{Db, Reader, RegistryCell, SqlMode, WireLog};
 use crate::config::time::SharedClock;
 use crate::contracts::WireJson;
 use crate::contracts::wire::{
@@ -220,8 +221,12 @@ pub fn is_database_name(name: &str) -> bool {
 
 /// `SqlTxnRoomChargeUnit.ResolveDatabaseAsync`: the RVC's `dbo.Para InterfaceDB` (default
 /// [`DEFAULT_DATABASE`]) when it is a plain name the login may use, else `None`.
-pub fn resolve_database(c: &mut Client, rvc: i32, ctx: &Ctx) -> Result<Option<String>> {
-    let r = sql::query(c, INTERFACE_DB_SQL, &[Param::new("Rvc", rvc)], ctx)?;
+pub fn resolve_database<R: Reader + ?Sized>(
+    c: &mut R,
+    rvc: i32,
+    ctx: &Ctx,
+) -> Result<Option<String>> {
+    let r = c.read(INTERFACE_DB_SQL, &[Param::new("Rvc", rvc)], ctx)?;
     let configured = match sql::scalar(&r) {
         Some(SqlValue::String(s)) if !s.trim().is_empty() => s.trim().to_owned(),
         _ => DEFAULT_DATABASE.to_owned(),
@@ -229,8 +234,7 @@ pub fn resolve_database(c: &mut Client, rvc: i32, ctx: &Ctx) -> Result<Option<St
     if !is_database_name(&configured) {
         return Ok(None);
     }
-    let r = sql::query(
-        c,
+    let r = c.read(
         DATABASE_ACCESS_SQL,
         &[sql::text_param("Name", Some(&configured))],
         ctx,
@@ -253,28 +257,60 @@ fn day(v: Option<&SqlValue>) -> Option<String> {
 /// and writes nothing. Names are legacy varchar, read as bytes and TCVN3-decoded.
 pub struct SqlFoInHouseSource {
     config: ConfigSource,
+    /// `modules.pda-sync.sql_mode` (RT-2017 R5).
+    mode: SqlMode,
+    registry: RegistryCell,
+    wire: Option<WireLog>,
 }
 
 impl SqlFoInHouseSource {
     /// A source connecting with the settings `config` returns.
     pub fn new(config: ConfigSource) -> SqlFoInHouseSource {
-        SqlFoInHouseSource { config }
+        SqlFoInHouseSource {
+            config,
+            mode: SqlMode::Legacy,
+            registry: RegistryCell::default(),
+            wire: None,
+        }
     }
-}
 
-impl FoInHouseSource for SqlFoInHouseSource {
-    fn search(&self, rvc: i32, query: &str, limit: i32, ctx: &Ctx) -> Result<FoInHouseRead> {
-        check_ctx(ctx)?;
-        let cfg = (self.config)()?;
-        let mut c = Client::connect(&cfg)?;
-        c.set_timeout(Some(COMMAND_TIMEOUT))?;
-        let Some(fo) = resolve_database(&mut c, rvc, ctx)? else {
+    /// The source sending its SQL as `mode` says (RT-2017 R5).
+    #[must_use]
+    pub fn with_sql_mode(mut self, mode: SqlMode) -> SqlFoInHouseSource {
+        self.mode = mode;
+        self
+    }
+
+    /// The source using `cell` for its registry executor, shared with the command store.
+    #[must_use]
+    pub fn with_registry(mut self, cell: RegistryCell) -> SqlFoInHouseSource {
+        self.registry = cell;
+        self
+    }
+
+    /// Records every statement the search sends (the recorded-wire test).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_wire_recorder(mut self, wire: WireLog) -> SqlFoInHouseSource {
+        self.wire = Some(wire);
+        self
+    }
+
+    fn search_on(
+        &self,
+        db: &mut Db<'_>,
+        rvc: i32,
+        query: &str,
+        limit: i32,
+        ctx: &Ctx,
+    ) -> Result<FoInHouseRead> {
+        let Some(fo) = resolve_database(db, rvc, ctx)? else {
             return Ok(FoInHouseRead::refused(txn_reasons::FOLIO_DATABASE_INVALID));
         };
-        c.set_timeout(Some(SEARCH_TIMEOUT))?;
+        db.set_read_timeout(SEARCH_TIMEOUT)?;
         let (statement, params) = search_statement(query, limit);
         let text = statement.replace("{0}", &format!("[{fo}]"));
-        let r = sql::query(&mut c, &text, &params, ctx)?;
+        let r = db.read(&text, &params, ctx)?;
         let mut guests = Vec::new();
         for row in r.rows() {
             guests.push(FoInHouseGuest {
@@ -297,5 +333,25 @@ impl FoInHouseSource for SqlFoInHouseSource {
             refusal: None,
             guests,
         })
+    }
+}
+
+impl FoInHouseSource for SqlFoInHouseSource {
+    fn search(&self, rvc: i32, query: &str, limit: i32, ctx: &Ctx) -> Result<FoInHouseRead> {
+        check_ctx(ctx)?;
+        match self.mode {
+            SqlMode::Legacy => {
+                let cfg = (self.config)()?;
+                let mut c = Client::connect(&cfg)?;
+                c.set_timeout(Some(COMMAND_TIMEOUT))?;
+                let mut db = Db::client(&mut c, self.wire.as_ref());
+                self.search_on(&mut db, rvc, query, limit, ctx)
+            }
+            SqlMode::Registry => {
+                let path = self.registry.get(&self.config)?;
+                let mut db = Db::registry(&path, self.wire.as_ref());
+                self.search_on(&mut db, rvc, query, limit, ctx)
+            }
+        }
     }
 }

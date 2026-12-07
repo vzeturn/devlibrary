@@ -13,13 +13,14 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use dl_tds::{Client, Param, ParamValue, Results, Value};
+use dl_tds::{Param, ParamValue, Results, Value};
 
 use super::error::{CommandError, Result};
 use super::fo_common::{DATABASE_ACCESS_SQL, is_database_name, resolve_database};
 use super::fo_guest_picture::{FoPictureRead, FoPictureSource};
 use super::sql::{self, COMMAND_TIMEOUT};
 use super::sql_store::SqlSiteCommandStore;
+use super::sqlreg::{Db, Reader};
 use crate::contracts::wire::{
     FoGuestPicturePayload, fo_guest_picture_reasons as why, txn_reasons::FOLIO_DATABASE_INVALID,
 };
@@ -110,14 +111,13 @@ impl SqlFoPictureSource {
 
     fn read(
         &self,
-        c: &mut Client,
+        c: &mut Db<'_>,
         fo: &str,
         room_no: &str,
         folio_num: i64,
         ctx: &Ctx,
     ) -> Result<FoPictureRead> {
-        let guests = sql::query(
-            c,
+        let guests = c.read(
             &guest_statement(fo),
             &guest_parameters(room_no, folio_num),
             ctx,
@@ -138,8 +138,7 @@ impl SqlFoPictureSource {
         if !self.accessible(c, ctx)? {
             return Ok(FoPictureRead::Missing(why::UNAVAILABLE));
         }
-        let pictures = sql::query(
-            c,
+        let pictures = c.read(
             &picture_statement(&self.database),
             &picture_parameters(id, profile),
             ctx,
@@ -162,12 +161,11 @@ impl SqlFoPictureSource {
     }
 
     /// The picture database is a plain identifier the login may open.
-    fn accessible(&self, c: &mut Client, ctx: &Ctx) -> Result<bool> {
+    fn accessible(&self, c: &mut Db<'_>, ctx: &Ctx) -> Result<bool> {
         if !is_database_name(&self.database) {
             return Ok(false);
         }
-        let r = sql::query(
-            c,
+        let r = c.read(
             DATABASE_ACCESS_SQL,
             &[sql::text_param("Name", Some(&self.database))],
             ctx,
@@ -187,18 +185,14 @@ fn available(r: Result<Results>) -> Result<Option<Results>> {
 
 impl FoPictureSource for SqlFoPictureSource {
     fn picture(&self, rvc: i32, room_no: &str, folio_num: i64, ctx: &Ctx) -> Result<FoPictureRead> {
-        let mut c = self.store.open(ctx)?;
-        let r = (|| {
-            let Some(fo) = resolve_database(&mut c, rvc, ctx)? else {
+        self.store.reading(ctx, |db| {
+            let Some(fo) = resolve_database(db, rvc, ctx)? else {
                 return Ok(FoPictureRead::Refused(FOLIO_DATABASE_INVALID.to_owned()));
             };
-            c.set_timeout(Some(TIMEOUT))?;
-            let read = self.read(&mut c, &fo, room_no, folio_num, ctx);
-            c.set_timeout(Some(COMMAND_TIMEOUT))?;
+            db.set_read_timeout(TIMEOUT)?;
+            let read = self.read(db, &fo, room_no, folio_num, ctx);
+            db.set_read_timeout(COMMAND_TIMEOUT)?;
             read
-        })();
-        // A read leaves no transaction behind, so the connection is kept unless it broke.
-        self.store.release(c);
-        r
+        })
     }
 }

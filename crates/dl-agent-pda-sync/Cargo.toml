@@ -32,12 +32,14 @@ dl-zip.workspace = true
 dl-winsvc.workspace = true
 dl-winos.workspace = true
 dl-vn.workspace = true
+# The op registry and its executor (RT-2017 R5): the registry SQL mode of the read-only verbs runs through it.
+dl-agent-ops.workspace = true
 
 [lints]
 workspace = true
 
 [dev-dependencies]
-# The SQL pin helpers (RT-2055 R1): builder variants are pinned by tests in this crate.
-dl-agent-ops.workspace = true
+# The scripted TDS server behind the recorded-wire diff test (RT-2017 R5).
+dl-tds = { workspace = true, features = ["fake-server"] }
 # The parity oracle's live test (RT-2195, ADR 0244) snapshots and diffs two fixture clones.
 dl-parity-oracle.workspace = true

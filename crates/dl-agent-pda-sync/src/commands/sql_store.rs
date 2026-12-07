@@ -12,6 +12,7 @@ use super::error::{CommandError, Result, check_ctx};
 use super::master::{self, MasterEntity, MasterKey};
 use super::sql::{self, COMMAND_TIMEOUT};
 use super::sql_text as q;
+use super::sqlreg::{Db, RegistryCell, SqlMode, WireLog};
 use super::txn::TxnCommandUnit;
 use super::units::{
     CashierCommandUnit, CommandWork, OrderCommandUnit, SiteCommandStore, SiteCommandUnit,
@@ -43,6 +44,10 @@ pub struct SqlSiteCommandStore {
     config: ConfigSource,
     idle: Mutex<Vec<Client>>,
     max_idle: usize,
+    /// How the read-only verbs send their SQL (`modules.pda-sync.sql_mode`, RT-2017 R5).
+    mode: SqlMode,
+    registry: RegistryCell,
+    wire: Option<WireLog>,
 }
 
 impl SqlSiteCommandStore {
@@ -52,6 +57,81 @@ impl SqlSiteCommandStore {
             config,
             idle: Mutex::new(Vec::new()),
             max_idle: 1,
+            mode: SqlMode::Legacy,
+            registry: RegistryCell::default(),
+            wire: None,
+        }
+    }
+
+    /// The store sending its read-only verbs' SQL as `mode` says (RT-2017 R5); in registry mode
+    /// the money verbs' statements are admitted by the registry on the legacy connection and
+    /// transaction (RT-2017 R6a, [`super::sqlreg::guard`]).
+    #[must_use]
+    pub fn with_sql_mode(mut self, mode: SqlMode) -> SqlSiteCommandStore {
+        self.mode = mode;
+        self
+    }
+
+    /// The store using `cell` for its registry executor, shared with the module's other sources
+    /// (RT-2017 R5 review L4: one pool per SMILE family for the whole module).
+    #[must_use]
+    pub fn with_registry(mut self, cell: RegistryCell) -> SqlSiteCommandStore {
+        self.registry = cell;
+        self
+    }
+
+    /// The SQL mode of the read-only verbs.
+    pub fn sql_mode(&self) -> SqlMode {
+        self.mode
+    }
+
+    /// Records every statement the read-only verbs send (the recorded-wire test).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_wire_recorder(mut self, wire: WireLog) -> SqlSiteCommandStore {
+        self.wire = Some(wire);
+        self
+    }
+
+    /// Runs one statement as a read-only verb would (the recorded-wire test sends the texts that
+    /// need an answer row first through here).
+    ///
+    /// # Errors
+    /// As the verb's own read.
+    #[doc(hidden)]
+    pub fn read_statement(
+        &self,
+        text: &str,
+        params: &[Param],
+        ctx: &Ctx,
+    ) -> Result<dl_tds::Results> {
+        self.reading(ctx, |db| super::sqlreg::Reader::read(db, text, params, ctx))
+    }
+
+    /// Runs one read-only verb's statements: on a pooled connection that goes back afterwards
+    /// (legacy, exactly as before), or through the registry executor.
+    pub(super) fn reading<T>(
+        &self,
+        ctx: &Ctx,
+        f: impl FnOnce(&mut Db<'_>) -> Result<T>,
+    ) -> Result<T> {
+        match self.mode {
+            SqlMode::Legacy => {
+                let mut c = self.open(ctx)?;
+                let r = {
+                    let mut db = Db::client(&mut c, self.wire.as_ref());
+                    f(&mut db)
+                };
+                // A read leaves no transaction behind, so the connection is kept unless it broke.
+                self.release(c);
+                r
+            }
+            SqlMode::Registry => {
+                check_ctx(ctx)?;
+                let path = self.registry.get(&self.config)?;
+                let mut db = Db::registry(&path, self.wire.as_ref());
+                f(&mut db)
+            }
         }
     }
 
@@ -146,7 +226,10 @@ impl SqlSiteCommandStore {
         ctx: &Ctx,
     ) -> Result<SyncCommandResult> {
         sql::begin(c)?;
-        if let Some(recorded) = Self::read_log(c, q::LOCK_LOG, command_id, ctx)? {
+        // The command log row is the store's frame, the same in both modes (RT-2017 R6a).
+        let logged =
+            super::sqlreg::guard::frame(|| Self::read_log(c, q::LOCK_LOG, command_id, ctx));
+        if let Some(recorded) = logged? {
             sql::commit(c)?;
             return Ok(recorded);
         }
@@ -173,23 +256,27 @@ impl SqlSiteCommandStore {
                 result.command_id
             )));
         }
-        sql::execute(
-            c,
-            q::INSERT_LOG,
-            &[
-                Param::new("CommandId", command_id),
-                Param::new("Status", result.status.name()),
-                Param::new("ResultJson", result.to_json()),
-                Param::new("AtUtc", sql::utc_datetime(result.at_utc)?),
-            ],
-            ctx,
-        )?;
+        let log_row = [
+            Param::new("CommandId", command_id),
+            Param::new("Status", result.status.name()),
+            Param::new("ResultJson", result.to_json()),
+            Param::new("AtUtc", sql::utc_datetime(result.at_utc)?),
+        ];
+        super::sqlreg::guard::frame(|| sql::execute(c, q::INSERT_LOG, &log_row, ctx))?;
         sql::commit(c)?;
         Ok(result)
     }
 }
 
 impl SiteCommandStore for SqlSiteCommandStore {
+    fn sql_scope(&self, command_type: &str) -> Option<(bool, Option<WireLog>)> {
+        if !super::sqlreg::covered(command_type) {
+            return None;
+        }
+        let check = self.mode == SqlMode::Registry;
+        (check || self.wire.is_some()).then(|| (check, self.wire.clone()))
+    }
+
     fn find_recorded(&self, command_id: Uuid, ctx: &Ctx) -> Result<Option<SyncCommandResult>> {
         let mut c = self.open(ctx)?;
         let r = Self::read_log(&mut c, q::READ_LOG, command_id, ctx);

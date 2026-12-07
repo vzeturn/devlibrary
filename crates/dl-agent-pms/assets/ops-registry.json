@@ -4547,6 +4547,96 @@
         "fo.reservation.list.auditLog",
         "fo.rate.list.auditRates"
       ]
+    },
+    "azolo-pda-order": {
+      "module": "pda-sync",
+      "ops": [
+        "pos.check.list.dailyRevenue",
+        "pos.check.list.bills",
+        "pos.payment.list.billTenders",
+        "pos.check.get.poNumberColumn",
+        "pos.check.list.poNumbers",
+        "pos.outlet.get.businessDate",
+        "pos.outlet.get.foInterface",
+        "pos.outlet.get.foDatabase",
+        "pos.outlet.get.arDatabase",
+        "pos.outlet.get.databaseAccess",
+        "fo.hotel.get.currentDate",
+        "fo.stay.search.inHouse",
+        "fo.profile.get.guest",
+        "fo.profile.get.picture",
+        "fo.stay.list.mealPackages",
+        "fo.group.list.mealEntitlements",
+        "fo.group.list.mealPackages",
+        "bo.ar.search.accounts",
+        "pos.check.get.state",
+        "pos.check.get.status",
+        "pos.check.get.header",
+        "pos.check.get.noteTable",
+        "pos.check.list.lines",
+        "pos.payment.add.tender",
+        "pos.payment.add.foc",
+        "pos.payment.add.roomCharge",
+        "pos.payment.remove.tender",
+        "pos.payment.add.tip",
+        "pos.check.change.rounding",
+        "pos.check.apply.discount",
+        "pos.check.remove.discount",
+        "pos.check.close.bill",
+        "pos.check.reopen.bill",
+        "pos.payment.create.moneyCard",
+        "pos.payment.add.moneyCardTopUp",
+        "pos.payment.get.moneyCardBalance",
+        "pos.outlet.get.tableColumns",
+        "pos.check.get.appliedVersion",
+        "pos.check.save.appliedVersion",
+        "pos.check.hold.snapshot",
+        "pos.check.remove.snapshotRows",
+        "pos.check.add.snapshotRow",
+        "pos.check.list.snapshotRows",
+        "pos.shift.add.row",
+        "pos.shift.update.row",
+        "pos.outlet.get.counterObject",
+        "pos.outlet.open.counter",
+        "pos.outlet.change.counter",
+        "pos.check.get.counterInUse",
+        "pos.outlet.get.roomChargeLink",
+        "fo.folio.list.postable",
+        "fo.transaction.list.active",
+        "fo.transaction.post.roomCharge",
+        "fo.transaction.unpost.roomCharge",
+        "pos.payment.get.folioPostLog",
+        "pos.payment.save.folioPostLog",
+        "fo.hotel.get.baseDecimals",
+        "fo.folio.get.status",
+        "fo.folio.get.credit",
+        "fo.folio.get.balanceCode",
+        "fo.transaction.post.interfaceLine",
+        "pos.payment.get.arPostLog",
+        "pos.payment.save.arPostLog",
+        "pos.outlet.get.arNotPosted",
+        "bo.ar.get.clientAccount",
+        "bo.ar.get.invoiceSchema",
+        "bo.ar.post.invoice",
+        "bo.ar.delete.invoice",
+        "bo.ar.rebalance.account",
+        "pos.payment.get.arCorrectionLog",
+        "pos.payment.save.arCorrectionLog",
+        "bo.ar.get.correctionSchema",
+        "bo.ar.get.application",
+        "bo.ar.remove.application",
+        "bo.ar.get.invoiceHolding",
+        "bo.ar.change.invoiceAccount",
+        "pos.outlet.get.stockMap",
+        "pos.outlet.get.stockDatabaseAccess",
+        "bo.inventory.get.ledger",
+        "bo.inventory.get.stores",
+        "bo.inventory.list.balances",
+        "pos.check.list.residue",
+        "pos.check.cancel.emptyCheck",
+        "pos.check.remove.orphanInfo",
+        "pos.check.close.openLog"
+      ]
     }
   },
   "aliases": [
@@ -50980,6 +51070,3621 @@
               }
             ]
           }
+        }
+      ]
+    },
+    {
+      "name": "pos.check.list.dailyRevenue",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "list",
+      "sub": "dailyRevenue",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.list.dailyRevenue",
+          "sha256": "ebff881767211780a2e0bcc05e239b7345f0756cc7810b0d902b7b5713310773",
+          "params": [
+            {
+              "name": "Rvc",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "From",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "To",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.list.bills",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "list",
+      "sub": "bills",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.list.bills",
+          "sha256": "4432d186fc654747e81b6b495d8ce217b39de813f085df18d51a4cccdc955305",
+          "params": [
+            {
+              "name": "Rvc",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Year",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Month",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Day",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Cap",
+              "type": "int",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.list.billTenders",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "list",
+      "sub": "billTenders",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.list.billTenders",
+          "sha256": "39863d1b4d99c9931b7236d4ff7aa07e19f8ab0d0e41bf5f93545d5e42662bfa",
+          "params": [
+            {
+              "name": "Rvc",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Year",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Month",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Day",
+              "type": "int",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.get.poNumberColumn",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "get",
+      "sub": "poNumberColumn",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.get.poNumberColumn",
+          "sha256": "44e0a226cfc8246e6f82d935addb05166d8fb636622e58012c50d84f100d501c",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "pos.check.list.poNumbers",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "list",
+      "sub": "poNumbers",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.list.poNumbers",
+          "sha256": "1e54f90e3675dd27251bb628d31ab86b2f9dd7bdbd8e493d0904eea453f424fd",
+          "params": [
+            {
+              "name": "Take",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.outlet.get.businessDate",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "outlet",
+      "verb": "get",
+      "sub": "businessDate",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.outlet.get.businessDate",
+          "sha256": "a841e1427a2e406002afe49e9b68643c8817ac7c86da6b0f95d6551af797b657",
+          "params": [
+            {
+              "name": "Rvc",
+              "type": "int",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.outlet.get.foInterface",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "outlet",
+      "verb": "get",
+      "sub": "foInterface",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.outlet.get.foInterface",
+          "sha256": "5b6b61ffa9a52ce31b72c78e524acfea6634c3138471e574330e4f7a33c94f28",
+          "params": [
+            {
+              "name": "Rvc",
+              "type": "int",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.outlet.get.foDatabase",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "outlet",
+      "verb": "get",
+      "sub": "foDatabase",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.outlet.get.foDatabase",
+          "sha256": "322f555fbef96cf6a8e6971f3e8f11cd184b330b2fc0a0e2cf7231d6fe0ee6c4",
+          "params": [
+            {
+              "name": "Rvc",
+              "type": "int",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.outlet.get.arDatabase",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "outlet",
+      "verb": "get",
+      "sub": "arDatabase",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.outlet.get.arDatabase",
+          "sha256": "6d36046e14a7d0f2eca752605e070bdb0105528ba0ea1dd52d1c48b2bd059976",
+          "params": [
+            {
+              "name": "Rvc",
+              "type": "int",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.outlet.get.databaseAccess",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "outlet",
+      "verb": "get",
+      "sub": "databaseAccess",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.outlet.get.databaseAccess",
+          "sha256": "f1090e8a661c367c58d84175a3f6e1c8078824d6e69509b2fad8e14e930b7e66",
+          "params": [
+            {
+              "name": "Name",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.currentDate",
+      "module": "pda-sync",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "currentDate",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.currentDate",
+          "sha256": "ae1a9ac50449d407886d2ac01664c2940a65eb6233a9eeb45962bfadac8fc286",
+          "dynamic_dbs": [
+            "fo"
+          ],
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.stay.search.inHouse",
+      "module": "pda-sync",
+      "family": "fo",
+      "area": "stay",
+      "verb": "search",
+      "sub": "inHouse",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.stay.search.inHouse",
+          "variant": "all",
+          "sha256": "4d7de38a41662371f4da49b5c9f9f54e26273ad235afe384d64031ac8f1852f8",
+          "dynamic_dbs": [
+            "fo"
+          ],
+          "params": [
+            {
+              "name": "Limit",
+              "type": "int",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "fo.stay.search.inHouse",
+          "variant": "number",
+          "sha256": "7837461e362353449d882f952acb680a65ee9a57df5d4179791140555a97a5f2",
+          "dynamic_dbs": [
+            "fo"
+          ],
+          "params": [
+            {
+              "name": "Limit",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Q",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.get.guest",
+      "module": "pda-sync",
+      "family": "fo",
+      "area": "profile",
+      "verb": "get",
+      "sub": "guest",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.profile.get.guest",
+          "sha256": "4148b31062b24bcde8dd93cc1c6c650e785cb77d352779e18d44eb221f1dccc9",
+          "dynamic_dbs": [
+            "fo"
+          ],
+          "params": [
+            {
+              "name": "Folio",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Room",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.get.picture",
+      "module": "pda-sync",
+      "family": "fo",
+      "area": "profile",
+      "verb": "get",
+      "sub": "picture",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.profile.get.picture",
+          "sha256": "9f40b326eb014e2e9bb65521d02ea0e6f25e6b8bc27300341b328aaf7d099b5b",
+          "dynamic_dbs": [
+            "pic"
+          ],
+          "params": [
+            {
+              "name": "Cap",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Id",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Profile",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.stay.list.mealPackages",
+      "module": "pda-sync",
+      "family": "fo",
+      "area": "stay",
+      "verb": "list",
+      "sub": "mealPackages",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.stay.list.mealPackages",
+          "sha256": "e8266fd6bb949aed602cd026df49454bddbd8715091ec637ea8dda672a4abcf0",
+          "dynamic_dbs": [
+            "fo"
+          ],
+          "params": [
+            {
+              "name": "Room",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "MealDate",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.group.list.mealEntitlements",
+      "module": "pda-sync",
+      "family": "fo",
+      "area": "group",
+      "verb": "list",
+      "sub": "mealEntitlements",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.group.list.mealEntitlements",
+          "sha256": "83ae1b9d780c7e418b453d89717dced375438bea51f2d99974f5b7be22db7bdf",
+          "dynamic_dbs": [
+            "fo"
+          ],
+          "params": [
+            {
+              "name": "MealDate",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Group",
+              "type": "varchar",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.group.list.mealPackages",
+      "module": "pda-sync",
+      "family": "fo",
+      "area": "group",
+      "verb": "list",
+      "sub": "mealPackages",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.group.list.mealPackages",
+          "sha256": "909c3dc41125ade7bf2ce2771f4ae293315f76f23dcf98b2834105f1fd558b8e",
+          "dynamic_dbs": [
+            "fo"
+          ],
+          "params": [
+            {
+              "name": "MealDate",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Group",
+              "type": "varchar",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.search.accounts",
+      "module": "pda-sync",
+      "family": "bo",
+      "area": "ar",
+      "verb": "search",
+      "sub": "accounts",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "bo.ar.search.accounts",
+          "variant": "all",
+          "sha256": "81e4589de515aa29c95eebc32772d4ac716e3786d47e12a5e6bb012470a8c770",
+          "dynamic_dbs": [
+            "ar"
+          ],
+          "params": [
+            {
+              "name": "Limit",
+              "type": "int",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "bo.ar.search.accounts",
+          "variant": "number",
+          "sha256": "10aae2efc01a8d782e3c35507eed4795a8c26f4326e1ca987ccf83fa1fa08347",
+          "dynamic_dbs": [
+            "ar"
+          ],
+          "params": [
+            {
+              "name": "Limit",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "No",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Q",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.get.state",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "get",
+      "sub": "state",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.get.state",
+          "sha256": "5f9f133fc8eb2b8aad4f509ac145237e41244038342bbf2bed45114c1bc620f2",
+          "params": [
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.get.status",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "get",
+      "sub": "status",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.get.status",
+          "sha256": "db4c44486b0bf87ba107a179eb13a99cf7ce09daff9c64d4b88e1346b52bda9f",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.get.header",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "get",
+      "sub": "header",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.get.header",
+          "sha256": "f4e47b99ab476810fc08ba7a3a6fc000b86a99b110e0a66a5d85c8ed414aeaaa",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.get.noteTable",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "get",
+      "sub": "noteTable",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.get.noteTable",
+          "sha256": "7bf0d9951dcbda568c21e970be704b0ba2345a65ce8bf7b51100461dd8414791",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "pos.check.list.lines",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "list",
+      "sub": "lines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.list.lines",
+          "variant": "notes",
+          "sha256": "ce37424a4ad1e809d16988fc010160b8ad025c26c955269d4032b9fb6dcb5c08",
+          "params": [
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "pos.check.list.lines",
+          "variant": "plain",
+          "sha256": "f100882b42c4cfe7865198aa871804024f65ab97103b118ec4ea38b021b6d472",
+          "params": [
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.add.tender",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "add",
+      "sub": "tender",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.add.tender",
+          "sha256": "487f9afe9cdfcb2e3f7af5a33b21e210720b729d75640e9d8186ac7cb51a613a",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Cashier",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "PaymentType",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Amount",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "Tendered",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "Reference",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "CardType",
+              "type": "int",
+              "nullable": true
+            },
+            {
+              "name": "BillNo",
+              "type": "varchar",
+              "nullable": true
+            },
+            {
+              "name": "CfgTrnCode",
+              "type": "int",
+              "nullable": true
+            },
+            {
+              "name": "CfgTrnSub",
+              "type": "int",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.add.foc",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "add",
+      "sub": "foc",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.add.foc",
+          "sha256": "53897754907a62b8f4fcd54fcc8b21372f09f62c363ef389d71f2c70678fce45",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Cashier",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "TrnCode",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "TrnSub",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Amount",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "Label",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Note",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.add.roomCharge",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "add",
+      "sub": "roomCharge",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.add.roomCharge",
+          "sha256": "93a258b10692c646cd9dd54957d27827104cc3da2eab4c6c38a7b9236778699c",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Cashier",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "RoomNo",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "FolioNum",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Amount",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "Reference",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "CfgTrnCode",
+              "type": "int",
+              "nullable": true
+            },
+            {
+              "name": "CfgTrnSub",
+              "type": "int",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.remove.tender",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "remove",
+      "sub": "tender",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.remove.tender",
+          "sha256": "f289b8731782d3e73d911ad344648057a968c90eb5ac01bd82542454efde7493",
+          "open_params": true,
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "TrnSeq",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.add.tip",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "add",
+      "sub": "tip",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.add.tip",
+          "sha256": "61be3cbb130abd5faa6aeb0910dac272e81a0d32ff9cebb3a72482722dea1d4b",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Cashier",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Amount",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.change.rounding",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "change",
+      "sub": "rounding",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.change.rounding",
+          "sha256": "8eba776585a75bfac66fe2b5c9843e0191706cf162ee728c600984ebc74e5544",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Cashier",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Amount",
+              "type": "decimal",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.apply.discount",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "apply",
+      "sub": "discount",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.apply.discount",
+          "sha256": "c08a4e12c4dcb13638860e23dc33478f169947d5986404b6a8da5c6a4d03e0db",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "TargetTrnSeq",
+              "type": "bigint",
+              "nullable": true
+            },
+            {
+              "name": "DscCode",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Percent",
+              "type": "decimal",
+              "nullable": true
+            },
+            {
+              "name": "Amount",
+              "type": "decimal",
+              "nullable": true
+            },
+            {
+              "name": "Reason",
+              "type": "nvarchar",
+              "nullable": true
+            },
+            {
+              "name": "Cashier",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.remove.discount",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "remove",
+      "sub": "discount",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.remove.discount",
+          "sha256": "0f4a6f6ca85386acd190e15466ac476fa131c7bacbdd8b3264885d55b1fe6cce",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "TrnSeq",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Cashier",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.close.bill",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "close",
+      "sub": "bill",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.close.bill",
+          "sha256": "5f02de542ef5fb9c53bb9dedbbed5f98e637356ff9f5b0046606a83832fa7ce9",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "CloseBy",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.reopen.bill",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "reopen",
+      "sub": "bill",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.reopen.bill",
+          "sha256": "726972a0f6786eb64313d8baf9167de02eab4dc75d0877859b761643aa106c4f",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "ReopenBy",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.create.moneyCard",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "create",
+      "sub": "moneyCard",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.create.moneyCard",
+          "sha256": "eb1de816ff999478d2bd109ffa7c3f64f37e20bae9b21fcb5aff19991af21708",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CardID",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Clerk",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "AccNotes",
+              "type": "varbinary",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.add.moneyCardTopUp",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "add",
+      "sub": "moneyCardTopUp",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.add.moneyCardTopUp",
+          "sha256": "1737481d0be846ece83320ea251c52d11929a05c638a3bfcbba2f0a52a8d8dc2",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CardID",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Clerk",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Amount",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.get.moneyCardBalance",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "get",
+      "sub": "moneyCardBalance",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.get.moneyCardBalance",
+          "sha256": "4bef0f3a9869e9a5c4fe3ac589e87d590652aa4b0ac370c6d9915f2f9257918b",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CardID",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Limit",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Before",
+              "type": "bigint",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.outlet.get.tableColumns",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "outlet",
+      "verb": "get",
+      "sub": "tableColumns",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.outlet.get.tableColumns",
+          "sha256": "05221c55288ca49bfa027ad7b6c420d75bf872b065acf9f47ea789488373d105",
+          "params": [
+            {
+              "name": "Table",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.get.appliedVersion",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "get",
+      "sub": "appliedVersion",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.get.appliedVersion",
+          "variant": "state",
+          "sha256": "09fa9968d28e1f7fc2f458e2fa17acc79f9aa5e337fef8ce178dcce2475f0ca3",
+          "params": [
+            {
+              "name": "Key",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "pos.check.get.appliedVersion",
+          "variant": "version",
+          "sha256": "ed616a695b77be61e8ef843100d722ebbac262d93e090997e9e17f1d0e40bdfe",
+          "params": [
+            {
+              "name": "Key",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.save.appliedVersion",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "save",
+      "sub": "appliedVersion",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.save.appliedVersion",
+          "variant": "keyed",
+          "sha256": "a9b368ba9190a1a7ca90514bd846ba9b0b5148e5fe559b2a9e72ed8e5a36a337",
+          "open_params": true,
+          "params": [
+            {
+              "name": "Key",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Version",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Hash",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "StoreKey",
+              "type": "bigint",
+              "nullable": true
+            }
+          ]
+        },
+        {
+          "stmt": "pos.check.save.appliedVersion",
+          "variant": "plain",
+          "sha256": "2a4a7f3a94911c95ac3a6c21c57cc22265b73a273b2be22eff62fafe4f8c347b",
+          "open_params": true,
+          "params": [
+            {
+              "name": "Key",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Version",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Hash",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.hold.snapshot",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "hold",
+      "sub": "snapshot",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.hold.snapshot",
+          "variant": "rollback",
+          "sha256": "225db0db75f5d48382a4158ec761d9fd2939b8d8ceb6b595096e37aaf4a848c2",
+          "params": []
+        },
+        {
+          "stmt": "pos.check.hold.snapshot",
+          "variant": "save",
+          "sha256": "1585250397ec17906d9796625d3bb8c47e459fa6f0cf320b1130a81e9c4d70d7",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "pos.check.remove.snapshotRows",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "remove",
+      "sub": "snapshotRows",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.remove.snapshotRows",
+          "sha256": "d7466eb563d35dd666020d60e712c36e1d0753aa102dbe39630dcc7f40bcbd71",
+          "holes": [
+            {
+              "name": "table",
+              "kind": "choice",
+              "choices": [
+                "[TmpInvoice]",
+                "[TmpTrn]",
+                "[TmpPayment]",
+                "[Invoice]",
+                "[Trn]",
+                "[Payment]",
+                "[ShiftMoney]"
+              ]
+            },
+            {
+              "name": "key",
+              "kind": "choice",
+              "choices": [
+                "[CheckNo]",
+                "[ShiftNo]",
+                "[TrnSeq]"
+              ]
+            }
+          ],
+          "params": [
+            {
+              "name": "Scope",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.add.snapshotRow",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "add",
+      "sub": "snapshotRow",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.add.snapshotRow",
+          "sha256": "3284b5ad91d029f8fe15d9f2b7efe23414abf332f7a3b83b9e2f617533e038b6",
+          "holes": [
+            {
+              "name": "table",
+              "kind": "choice",
+              "choices": [
+                "[TmpInvoice]",
+                "[TmpTrn]",
+                "[TmpPayment]",
+                "[Invoice]",
+                "[Trn]",
+                "[Payment]",
+                "[ShiftMoney]"
+              ]
+            },
+            {
+              "name": "cols",
+              "kind": "items",
+              "patterns": [
+                "{c}"
+              ]
+            },
+            {
+              "name": "vals",
+              "kind": "items",
+              "patterns": [
+                "{p}",
+                "dbo.Unicode2TCVN({p})"
+              ]
+            }
+          ],
+          "open_params": true,
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "pos.check.list.snapshotRows",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "list",
+      "sub": "snapshotRows",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.list.snapshotRows",
+          "sha256": "5a3d5878fa63f8198e5bc9b2ef1eeb193a6676b2b472bb42491f28080fae24bd",
+          "holes": [
+            {
+              "name": "list",
+              "kind": "items",
+              "patterns": [
+                "{c}",
+                "CONVERT(varbinary(max), {c}) AS {c}"
+              ]
+            },
+            {
+              "name": "table",
+              "kind": "choice",
+              "choices": [
+                "[TmpInvoice]",
+                "[TmpTrn]",
+                "[TmpPayment]",
+                "[Invoice]",
+                "[Trn]",
+                "[Payment]",
+                "[CashierShift]",
+                "[ShiftMoney]",
+                "[DailyCashLog]"
+              ]
+            },
+            {
+              "name": "key",
+              "kind": "choice",
+              "choices": [
+                "[CheckNo]",
+                "[ShiftNo]",
+                "[TrnSeq]"
+              ]
+            }
+          ],
+          "params": [
+            {
+              "name": "Scope",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.shift.add.row",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "shift",
+      "verb": "add",
+      "sub": "row",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.shift.add.row",
+          "sha256": "baca10a335c4d26efe8f6ef8939827a949a82c15a2632c43ab227699d89347bd",
+          "holes": [
+            {
+              "name": "table",
+              "kind": "choice",
+              "choices": [
+                "[CashierShift]",
+                "[ShiftMoney]",
+                "[DailyCashLog]"
+              ]
+            },
+            {
+              "name": "cols",
+              "kind": "items",
+              "patterns": [
+                "{c}"
+              ]
+            },
+            {
+              "name": "vals",
+              "kind": "items",
+              "patterns": [
+                "{p}",
+                "dbo.Unicode2TCVN({p})"
+              ]
+            }
+          ],
+          "open_params": true,
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "pos.shift.update.row",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "shift",
+      "verb": "update",
+      "sub": "row",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.shift.update.row",
+          "sha256": "898e0c1d369ad35c36e53cb25350b69a6681642a3ff62655fa5572c3e0f94a71",
+          "holes": [
+            {
+              "name": "table",
+              "kind": "choice",
+              "choices": [
+                "[CashierShift]",
+                "[ShiftMoney]",
+                "[DailyCashLog]"
+              ]
+            },
+            {
+              "name": "set",
+              "kind": "items",
+              "patterns": [
+                "{c} = {p}",
+                "{c} = dbo.Unicode2TCVN({p})"
+              ]
+            },
+            {
+              "name": "key",
+              "kind": "choice",
+              "choices": [
+                "[ShiftNo]"
+              ]
+            }
+          ],
+          "open_params": true,
+          "params": [
+            {
+              "name": "Key",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.outlet.get.counterObject",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "outlet",
+      "verb": "get",
+      "sub": "counterObject",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.outlet.get.counterObject",
+          "sha256": "392b56ffaa1fc2ee2c51ebf5b51bf7b6cfbfe1ef61fb755b681b1619ff04f56b",
+          "params": [
+            {
+              "name": "Object",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.outlet.open.counter",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "outlet",
+      "verb": "open",
+      "sub": "counter",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.outlet.open.counter",
+          "sha256": "e15d01f7db042b509595d0f5eacb1415d0e2d5e4f2b3c8a15366c132371e8e59",
+          "params": [
+            {
+              "name": "Rvc",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Name",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.outlet.change.counter",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "outlet",
+      "verb": "change",
+      "sub": "counter",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.outlet.change.counter",
+          "sha256": "a3c60d9892ffa51a7cc4ce599e9fab81eb3129d9188f982f8704b720e816646f",
+          "params": [
+            {
+              "name": "Rvc",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Name",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Value",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.get.counterInUse",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "get",
+      "sub": "counterInUse",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.get.counterInUse",
+          "variant": "IOrgInvoice",
+          "sha256": "f405bfdd88c7312d542b80f56ecfb4c2000c545bd90605b4ce50e40087dc2131",
+          "open_params": true,
+          "params": [
+            {
+              "name": "Prefix",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "pos.check.get.counterInUse",
+          "variant": "Invoice",
+          "sha256": "bff8f1ed2137263f279dacb500a92d635c5662aa34d0d9413c5317ae2944a9c9",
+          "params": [
+            {
+              "name": "Rvc",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Prefix",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "pos.check.get.counterInUse",
+          "variant": "Payment",
+          "sha256": "a6a55477b153401e091b285f25c73eed5a631c93e1bb56681f0372ae81d5cafe",
+          "params": [
+            {
+              "name": "Rvc",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Prefix",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "pos.check.get.counterInUse",
+          "variant": "TaxTable",
+          "sha256": "f2d04de201e653d561c611ff34e92434c90836612da8ea35ad716e2ce21d10cc",
+          "params": [
+            {
+              "name": "Rvc",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Prefix",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "pos.check.get.counterInUse",
+          "variant": "TmpInvoice",
+          "sha256": "4791cd6c78a62a1a6d8c817834cf3236103a0f3255799959ff7bd917335389de",
+          "params": [
+            {
+              "name": "Rvc",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Prefix",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "pos.check.get.counterInUse",
+          "variant": "TmpPayment",
+          "sha256": "70d83814a9255edf1d98be6c5641c2dd9afe68f96d51b2b736addb3ee1153db8",
+          "params": [
+            {
+              "name": "Rvc",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Prefix",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "pos.check.get.counterInUse",
+          "variant": "TmpTaxTable",
+          "sha256": "dd63a606b7a76d52339aed024f8d05348b6336028a0dda19c818089212317834",
+          "params": [
+            {
+              "name": "Rvc",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Prefix",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "pos.check.get.counterInUse",
+          "variant": "TmpTrn",
+          "sha256": "3d94074ac8826522ac3a55c3670b30a9dbc7c38b0492de7f6875e1dbcbb71a2c",
+          "params": [
+            {
+              "name": "Rvc",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Prefix",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "pos.check.get.counterInUse",
+          "variant": "Trn",
+          "sha256": "122d0620cfdc9eb1c82b1fd8819946ff74fd7eb5118ebe0ae13a94a6107b3656",
+          "params": [
+            {
+              "name": "Rvc",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Prefix",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.outlet.get.roomChargeLink",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "outlet",
+      "verb": "get",
+      "sub": "roomChargeLink",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.outlet.get.roomChargeLink",
+          "sha256": "c2f08417a21ad192bae852dd683c1abc388bd24dd607e999b52082be41acdca6",
+          "params": [
+            {
+              "name": "Rvc",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "TrnCode",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "TrnSub",
+              "type": "int",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.list.postable",
+      "module": "pda-sync",
+      "family": "fo",
+      "area": "folio",
+      "verb": "list",
+      "sub": "postable",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.list.postable",
+          "variant": "number",
+          "sha256": "f6b543ec521fa19fb1779a4613fc4a38a32267dab7d0193a959a008cc8473ab9",
+          "dynamic_dbs": [
+            "fo"
+          ],
+          "params": [
+            {
+              "name": "FolioNum",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "fo.folio.list.postable",
+          "variant": "room",
+          "sha256": "59e2a6a0c08ac96a250fa116f5585815ec2680e466a28d46b184e9a345e5dec5",
+          "dynamic_dbs": [
+            "fo"
+          ],
+          "params": [
+            {
+              "name": "Room",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.transaction.list.active",
+      "module": "pda-sync",
+      "family": "fo",
+      "area": "transaction",
+      "verb": "list",
+      "sub": "active",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.transaction.list.active",
+          "sha256": "f84d9e9fa12ccb8de63a72f4c80a94782a48ee5626c33377689dad31420f9dc2",
+          "dynamic_dbs": [
+            "fo"
+          ],
+          "params": [
+            {
+              "name": "FolioNum",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Ref",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.transaction.post.roomCharge",
+      "module": "pda-sync",
+      "family": "fo",
+      "area": "transaction",
+      "verb": "post",
+      "sub": "roomCharge",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.transaction.post.roomCharge",
+          "sha256": "ad4c75a31bd146404e8bc7b4a50967f502357e641eed75afc51466063f973593",
+          "dynamic_dbs": [
+            "fo"
+          ],
+          "params": [
+            {
+              "name": "FolioNum",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "TrnCode",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "TrnSub",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Ref",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Amount",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "MealPeriod",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Comment",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Clerk",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "At",
+              "type": "datetime2",
+              "nullable": false
+            },
+            {
+              "name": "Sts8",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.transaction.unpost.roomCharge",
+      "module": "pda-sync",
+      "family": "fo",
+      "area": "transaction",
+      "verb": "unpost",
+      "sub": "roomCharge",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.transaction.unpost.roomCharge",
+          "sha256": "c1a40f478b0c368dd2c0e1bc72438f1db361f4425a2e6df850fe91ecae502c08",
+          "holes": [
+            {
+              "name": "fo",
+              "kind": "db"
+            },
+            {
+              "name": "ids",
+              "kind": "param_list"
+            }
+          ],
+          "params": [
+            {
+              "name": "Comment",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Id#",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.get.folioPostLog",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "get",
+      "sub": "folioPostLog",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.get.folioPostLog",
+          "sha256": "021440fab737a6269c9e59911c80b6f81d9f94c320ab4b4c0c8f3e4b7a3d7db4",
+          "params": [
+            {
+              "name": "Key",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.save.folioPostLog",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "save",
+      "sub": "folioPostLog",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.save.folioPostLog",
+          "sha256": "ca3e89d789e5ff78e8d828fd2ecf67522319af43c6f2bbe229f353096093e0d4",
+          "open_params": true,
+          "params": [
+            {
+              "name": "Key",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Outcome",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "FolioNum",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "BalanceCode",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Lines",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Total",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "Reverses",
+              "type": "varchar",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.hotel.get.baseDecimals",
+      "module": "pda-sync",
+      "family": "fo",
+      "area": "hotel",
+      "verb": "get",
+      "sub": "baseDecimals",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.hotel.get.baseDecimals",
+          "sha256": "503e9c4567c6681ace3e8bdc471aaf3016155bb26500cf7093e1db5ae26dcd1b",
+          "dynamic_dbs": [
+            "fo"
+          ],
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.get.status",
+      "module": "pda-sync",
+      "family": "fo",
+      "area": "folio",
+      "verb": "get",
+      "sub": "status",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.get.status",
+          "sha256": "49facc8b916134b7ad7827688682a1ef40b5eef9edf6eff2398a8d8ffe129eeb",
+          "dynamic_dbs": [
+            "fo"
+          ],
+          "params": [
+            {
+              "name": "FolioNum",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.get.credit",
+      "module": "pda-sync",
+      "family": "fo",
+      "area": "folio",
+      "verb": "get",
+      "sub": "credit",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.get.credit",
+          "sha256": "5aae2b3b370c42fd70f5e52f6fc2f753b65b82f95a7c6d38decdecc5ec8888d7",
+          "dynamic_dbs": [
+            "fo"
+          ],
+          "params": [
+            {
+              "name": "FolioNum",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.get.balanceCode",
+      "module": "pda-sync",
+      "family": "fo",
+      "area": "folio",
+      "verb": "get",
+      "sub": "balanceCode",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.folio.get.balanceCode",
+          "sha256": "adf00679da9b79a49496fd4547ee93af1420b683433d1f2df456cd29e3bf67d6",
+          "dynamic_dbs": [
+            "fo"
+          ],
+          "params": [
+            {
+              "name": "Code",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.transaction.post.interfaceLine",
+      "module": "pda-sync",
+      "family": "fo",
+      "area": "transaction",
+      "verb": "post",
+      "sub": "interfaceLine",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "fo.transaction.post.interfaceLine",
+          "sha256": "fa73f9de9c350ff4eb9899acf2d2d7cf6d7f1f09b55fdb310e4bfa2afa1bfef1",
+          "dynamic_dbs": [
+            "fo"
+          ],
+          "params": [
+            {
+              "name": "FolioNum",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Bal",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Major",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Minor",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Ref",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Amount",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "Sub",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "Tax",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "TaxCode",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Srv",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "SrvCode",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Count",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Meal",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "Comment",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Org",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "OrgCur",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "At",
+              "type": "datetime2",
+              "nullable": false
+            },
+            {
+              "name": "ExRate",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "S1",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "S2",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "S3",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "S4",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "S5",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "S6",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "S7",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "S8",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "STax",
+              "type": "decimal",
+              "nullable": true
+            },
+            {
+              "name": "STaxCode",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.get.arPostLog",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "get",
+      "sub": "arPostLog",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.get.arPostLog",
+          "sha256": "55dd5243893cd426a8f39e1dcce995756f3191b913d1c8aeccab7f3c8371ec99",
+          "params": [
+            {
+              "name": "Key",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.save.arPostLog",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "save",
+      "sub": "arPostLog",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.save.arPostLog",
+          "sha256": "b2d7cf1ea6ae82e0879e82aef2c23f6654d4cbb74e9f7466097f7266b9ad0d43",
+          "open_params": true,
+          "params": [
+            {
+              "name": "Key",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Outcome",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "AccountNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Amount",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "Invoice",
+              "type": "bigint",
+              "nullable": true
+            },
+            {
+              "name": "Database",
+              "type": "varchar",
+              "nullable": true
+            },
+            {
+              "name": "Reference",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Reverses",
+              "type": "varchar",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.outlet.get.arNotPosted",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "outlet",
+      "verb": "get",
+      "sub": "arNotPosted",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.outlet.get.arNotPosted",
+          "sha256": "add596dbbb2ad7644d7862db7b82b9ad389e4d672b1e1f0cfe7057681b8bfd76",
+          "params": [
+            {
+              "name": "Rvc",
+              "type": "int",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.get.clientAccount",
+      "module": "pda-sync",
+      "family": "bo",
+      "area": "ar",
+      "verb": "get",
+      "sub": "clientAccount",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "bo.ar.get.clientAccount",
+          "sha256": "f31f81409da31f149cad02f3279ee69487e4ea353b2bdb3a2935e46455716dcd",
+          "dynamic_dbs": [
+            "ar"
+          ],
+          "params": [
+            {
+              "name": "Account",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.get.invoiceSchema",
+      "module": "pda-sync",
+      "family": "bo",
+      "area": "ar",
+      "verb": "get",
+      "sub": "invoiceSchema",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "bo.ar.get.invoiceSchema",
+          "sha256": "1471db97fbe00a17ae5c23bd7fd5e6fab7cc922955790adfc7cd233e08fa88db",
+          "dynamic_dbs": [
+            "ar"
+          ],
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.post.invoice",
+      "module": "pda-sync",
+      "family": "bo",
+      "area": "ar",
+      "verb": "post",
+      "sub": "invoice",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "bo.ar.post.invoice",
+          "sha256": "85190b2afbecffc395145334005e50a457e396afc777ed5dfe8d411f7f0acbe7",
+          "dynamic_dbs": [
+            "ar"
+          ],
+          "params": [
+            {
+              "name": "Account",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Amount",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "Ref",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Clerk",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.delete.invoice",
+      "module": "pda-sync",
+      "family": "bo",
+      "area": "ar",
+      "verb": "delete",
+      "sub": "invoice",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "bo.ar.delete.invoice",
+          "sha256": "a0b1dd856e5bbebe660b23300d273a96cb7424023dd72a8cf41573add81182b3",
+          "dynamic_dbs": [
+            "ar"
+          ],
+          "params": [
+            {
+              "name": "Inv",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Account",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.rebalance.account",
+      "module": "pda-sync",
+      "family": "bo",
+      "area": "ar",
+      "verb": "rebalance",
+      "sub": "account",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "bo.ar.rebalance.account",
+          "sha256": "83e05ac91dad3aaa73866c2e6707a403c35eb853d628fb708dc2130723581589",
+          "dynamic_dbs": [
+            "ar"
+          ],
+          "params": [
+            {
+              "name": "Account",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.get.arCorrectionLog",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "get",
+      "sub": "arCorrectionLog",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.get.arCorrectionLog",
+          "sha256": "d6ebbe16c50a2112e27cd3710a47f9485ba76d2232b2c105ef7c7339c6677d97",
+          "params": [
+            {
+              "name": "Key",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.save.arCorrectionLog",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "save",
+      "sub": "arCorrectionLog",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.save.arCorrectionLog",
+          "sha256": "a14cb438da0875f91de774f52fa1eeffc98a9e72045cf9f65714ca3d5deb4e8d",
+          "open_params": true,
+          "params": [
+            {
+              "name": "Key",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Kind",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Outcome",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "AccountNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "ToAccountNo",
+              "type": "bigint",
+              "nullable": true
+            },
+            {
+              "name": "InvoiceNum",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "PaymentNum",
+              "type": "bigint",
+              "nullable": true
+            },
+            {
+              "name": "Amount",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "Rows",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Database",
+              "type": "varchar",
+              "nullable": true
+            },
+            {
+              "name": "Reverses",
+              "type": "varchar",
+              "nullable": true
+            },
+            {
+              "name": "Reason",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Actor",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Approver",
+              "type": "nvarchar",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.get.correctionSchema",
+      "module": "pda-sync",
+      "family": "bo",
+      "area": "ar",
+      "verb": "get",
+      "sub": "correctionSchema",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "bo.ar.get.correctionSchema",
+          "sha256": "d300627c51a67922056413062bc96c9317cdcbfc197860e6c8f1810f8ad54f97",
+          "dynamic_dbs": [
+            "ar"
+          ],
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.get.application",
+      "module": "pda-sync",
+      "family": "bo",
+      "area": "ar",
+      "verb": "get",
+      "sub": "application",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "bo.ar.get.application",
+          "sha256": "959d9f7a3bf3c06b8f5455017319fa066c6d8d7320e6e3faead626011fe0809e",
+          "dynamic_dbs": [
+            "ar"
+          ],
+          "params": [
+            {
+              "name": "Account",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Invoice",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Payment",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.remove.application",
+      "module": "pda-sync",
+      "family": "bo",
+      "area": "ar",
+      "verb": "remove",
+      "sub": "application",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "bo.ar.remove.application",
+          "sha256": "42fe41610d1e7547553fb35848bba4058616c112498a442da269d96758e4972a",
+          "dynamic_dbs": [
+            "ar"
+          ],
+          "params": [
+            {
+              "name": "Account",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Invoice",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Payment",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.get.invoiceHolding",
+      "module": "pda-sync",
+      "family": "bo",
+      "area": "ar",
+      "verb": "get",
+      "sub": "invoiceHolding",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "bo.ar.get.invoiceHolding",
+          "sha256": "a88b5d63ee66d6ccd8b418ded9cc240dfabfcb084fd159bd7877bba8c115fe7d",
+          "dynamic_dbs": [
+            "ar"
+          ],
+          "params": [
+            {
+              "name": "Invoice",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Account",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.change.invoiceAccount",
+      "module": "pda-sync",
+      "family": "bo",
+      "area": "ar",
+      "verb": "change",
+      "sub": "invoiceAccount",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "bo.ar.change.invoiceAccount",
+          "sha256": "a66374265a01a2e3b734e4d818e0da60ffb9fe3873b8275fac45a6ca9a43383e",
+          "dynamic_dbs": [
+            "ar"
+          ],
+          "params": [
+            {
+              "name": "Invoice",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "From",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "To",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.outlet.get.stockMap",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "outlet",
+      "verb": "get",
+      "sub": "stockMap",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.outlet.get.stockMap",
+          "sha256": "9e14486d8bb0ae86d3c653cb2d6ff9295d284638b9784ac11c018bccc0ddc5c5",
+          "params": [
+            {
+              "name": "StoreCode",
+              "type": "int",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.outlet.get.stockDatabaseAccess",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "outlet",
+      "verb": "get",
+      "sub": "stockDatabaseAccess",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.outlet.get.stockDatabaseAccess",
+          "sha256": "f1090e8a661c367c58d84175a3f6e1c8078824d6e69509b2fad8e14e930b7e66",
+          "params": [
+            {
+              "name": "Name",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.get.ledger",
+      "module": "pda-sync",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "get",
+      "sub": "ledger",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "bo.inventory.get.ledger",
+          "sha256": "cc96e20f889e5221819b4d8a6bb37ebee0534caa369d1942e2dc23f5b7844f6f",
+          "dynamic_dbs": [
+            "bo"
+          ],
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.get.stores",
+      "module": "pda-sync",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "get",
+      "sub": "stores",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "bo.inventory.get.stores",
+          "sha256": "af564159fff73c6bd9614c068d752fca811b5e9c80361fcf956c56203bc418e1",
+          "holes": [
+            {
+              "name": "bo",
+              "kind": "db"
+            },
+            {
+              "name": "ids",
+              "kind": "param_list"
+            }
+          ],
+          "params": [
+            {
+              "name": "R#",
+              "type": "int",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.list.balances",
+      "module": "pda-sync",
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "balances",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "bo.inventory.list.balances",
+          "sha256": "25d6d83e1c5da1d6aa3c32e1997bb67d6e3ad5ed594761c754ab0a25b4ae098d",
+          "holes": [
+            {
+              "name": "bo",
+              "kind": "db"
+            },
+            {
+              "name": "ids",
+              "kind": "param_list"
+            }
+          ],
+          "params": [
+            {
+              "name": "Rvc",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "I#",
+              "type": "varchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.list.residue",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "list",
+      "sub": "residue",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.list.residue",
+          "variant": "applied",
+          "sha256": "2e342b3b960c19eedb4927a4353d2f6deb06593a360a993a1801bd9115f2953d",
+          "params": []
+        },
+        {
+          "stmt": "pos.check.list.residue",
+          "variant": "emptyChecks",
+          "sha256": "000c6707b2708d63f6d996213f994717e36ca63a6aaed39043c5008287f6729e",
+          "params": [
+            {
+              "name": "MinAge",
+              "type": "int",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "pos.check.list.residue",
+          "variant": "orphanInfo",
+          "sha256": "0840feeb61591dd5514aeeed663b426d65e3ef78d485a5b07e5990f617c7f98e",
+          "params": []
+        },
+        {
+          "stmt": "pos.check.list.residue",
+          "variant": "orphanSendAudits",
+          "sha256": "d3018af82d4a1bcd8630911eac6692e91a38d69edcd94234884e58113611eea6",
+          "params": []
+        },
+        {
+          "stmt": "pos.check.list.residue",
+          "variant": "sendOrderTable",
+          "sha256": "73aae26d689b320e5462c5e8703b143267c015ed57946a45fe155a10f68feaf4",
+          "params": []
+        },
+        {
+          "stmt": "pos.check.list.residue",
+          "variant": "staleOpenLogs",
+          "sha256": "1603b64aebd81143b98bc89ad16e8fff13261f56be04a4c0f8b00deb9bb97231",
+          "params": []
+        },
+        {
+          "stmt": "pos.check.list.residue",
+          "variant": "stillEmpty",
+          "sha256": "d3c315a5427931ea9c49eafeb9e6fdb8a237ceb637e8d95bf2677d4b6d1577e2",
+          "params": [
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "MinAge",
+              "type": "int",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.cancel.emptyCheck",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "cancel",
+      "sub": "emptyCheck",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.cancel.emptyCheck",
+          "sha256": "7a6afa2aa8692c545f81742f2ae3f24514d443cd06dc22962ba1a0409e27b51b",
+          "params": [
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CancelBy",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.remove.orphanInfo",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "remove",
+      "sub": "orphanInfo",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.remove.orphanInfo",
+          "sha256": "0fe92ec36e179e2bdc08188f637f3a73aa31245b5b37a3f9a3dc7fbfd36fee89",
+          "params": [
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "TrnNo",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.close.openLog",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "close",
+      "sub": "openLog",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.close.openLog",
+          "sha256": "40bba7939c9807512e6f3007b563788c45a79e82271efd15ec574933243cfb88",
+          "params": [
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            }
+          ]
         }
       ]
     }

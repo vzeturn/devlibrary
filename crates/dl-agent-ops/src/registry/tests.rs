@@ -242,8 +242,9 @@ fn registry_hash_is_the_documented_sha256_of_the_sorted_names() {
     assert_eq!(reg().hash, crate::sha256_hex(names.join("\n").as_bytes()));
 }
 
-/// RT-2055 R2/R3/R4: the ops a module runs through the executor are registered and profiled
-/// (`module_ops`, profiles `azolo-einvoice`, `azolo-membership` and `azolo-hotellink`) but are not wire ops: no
+/// RT-2055 R2/R3/R4 and RT-2017 R5: the ops a module runs through the executor are registered and
+/// profiled (`module_ops`, profiles `azolo-einvoice`, `azolo-membership`, `azolo-hotellink` and
+/// `azolo-pda-order`) but are not wire ops: no
 /// hello, alias or `registry_hash` of any pms profile moves.
 #[test]
 fn module_ops_never_reach_a_hello_or_the_registry_hash() {
@@ -254,7 +255,7 @@ fn module_ops_never_reach_a_hello_or_the_registry_hash() {
         "4937b161af69ebdcd3bf6412b52f451499d03b17753d9b3073408a883427e211"
     );
     assert_eq!(r.ops().len(), 622);
-    assert_eq!(r.module_ops().len(), 32 + 79 + 43);
+    assert_eq!(r.module_ops().len(), 32 + 79 + 43 + 85);
     assert_eq!(r.profile_names(), ["azolo-bo", "azolo-pur", "smile-pms"]);
     let names = r.module_profile("azolo-einvoice").unwrap();
     assert_eq!(names.len(), 32);
@@ -268,11 +269,18 @@ fn module_ops_never_reach_a_hello_or_the_registry_hash() {
     assert_eq!(hotellink.len(), 43);
     assert!(hotellink.iter().all(|n| r.module_op(n).is_some()));
     assert!(r.module_op("fo.reservation.list.liveFolios").is_some());
+    let pda_order = r.module_profile("azolo-pda-order").unwrap();
+    assert_eq!(pda_order.len(), 85);
+    assert!(pda_order.iter().all(|n| r.module_op(n).is_some()));
+    assert!(r.module_op("fo.hotel.get.currentDate").is_some());
+    assert!(r.module_op("pos.check.close.bill").is_some());
+    assert!(r.module_op("bo.ar.post.invoice").is_some());
     // No module op resolves as a wire op or an alias: a frame cannot name one.
     for n in names
         .iter()
         .chain(membership.iter())
         .chain(hotellink.iter())
+        .chain(pda_order.iter())
     {
         assert!(r.resolve(n).is_none(), "{n}");
         assert!(r.op(n).is_none(), "{n}");
@@ -281,7 +289,12 @@ fn module_ops_never_reach_a_hello_or_the_registry_hash() {
     let mut raw = dl_json::parse(EMBEDDED).unwrap();
     let obj = raw.as_object_mut().unwrap();
     assert!(obj.remove("module_ops").is_some());
-    for module_profile in ["azolo-einvoice", "azolo-membership", "azolo-hotellink"] {
+    for module_profile in [
+        "azolo-einvoice",
+        "azolo-membership",
+        "azolo-hotellink",
+        "azolo-pda-order",
+    ] {
         assert!(
             obj.get_mut("profiles")
                 .unwrap()

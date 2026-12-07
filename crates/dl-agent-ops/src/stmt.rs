@@ -395,7 +395,7 @@ impl Stmt {
                 bad("the text is not the registered text".into())
             };
         }
-        holes::match_template(&self.text, &self.holes, text).or_else(bad)
+        holes::match_template(&self.text, &self.holes, text, names).or_else(bad)
     }
 
     /// Checks the parameters a call sends against the declared ones: every name is declared
@@ -432,6 +432,25 @@ impl Stmt {
             }
         }
         Ok(())
+    }
+
+    /// The texts the holes may hold verbatim: choices, item patterns and value literals.
+    fn hole_texts(&self) -> impl Iterator<Item = &String> {
+        self.holes.iter().flat_map(|(_, h)| match h {
+            Hole::Choice(list) | Hole::Items(list) => list.as_slice(),
+            _ => &[],
+        })
+    }
+
+    /// Whether a hole may be filled with any named parameter (`Expr`, `SetList`, `PosSet`,
+    /// `ValueList`), so a declared parameter may stand only in the runtime text.
+    fn has_free_parameter_hole(&self) -> bool {
+        self.holes.iter().any(|(_, h)| {
+            matches!(
+                h,
+                Hole::Expr | Hole::SetList | Hole::PosSet(_) | Hole::ValueList(_)
+            )
+        })
     }
 
     /// Checks the statement; see [`StmtRegistry::add`].
@@ -484,10 +503,18 @@ impl Stmt {
                 return bad(format!("parameter {} is not a unique identifier", p.name));
             }
             seen.push(p.name.to_ascii_lowercase());
+            // A declared parameter the text never reads is a mistake, with holes or without: it
+            // must stand in the template or in a text one of its holes may hold (a choice, an
+            // item pattern). Numbered families `K#` fill a hole; a hole whose fill may name any
+            // parameter (an expression, a SET or VALUES list) cannot be checked here.
+            let at = format!("@{}", base.to_ascii_lowercase());
             if self.kind == StmtKind::Text
-                && self.holes.is_empty()
+                && !self.has_free_parameter_hole()
                 && !p.name.ends_with('#')
-                && !lower.contains(&format!("@{}", base.to_ascii_lowercase()))
+                && !lower.contains(&at)
+                && !self
+                    .hole_texts()
+                    .any(|t| t.to_ascii_lowercase().contains(&at))
             {
                 return bad(format!("parameter {} is not used by the text", p.name));
             }

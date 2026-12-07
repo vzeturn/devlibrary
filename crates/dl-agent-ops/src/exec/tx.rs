@@ -334,6 +334,13 @@ impl<'a> Tx<'a, '_> {
         &self.trace
     }
 
+    /// The server messages the session collected since the last call: a module that maps a
+    /// failure keeps them (an error that is not the last message, such as a permission error
+    /// before a batch's own error, is in this list only).
+    pub fn take_messages(&mut self) -> Vec<dl_tds::Message> {
+        self.conn.take_messages()
+    }
+
     /// The result text the op's log keeps for a replay of this command.
     pub fn set_log_result(&mut self, text: &str) {
         self.log_result = Some(text.to_owned());

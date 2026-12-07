@@ -4,13 +4,14 @@
 //! `GroupFolio.GroupName` (TCVN3 bytes, decoded here; `MM_Pos_GetMealGroups` of the PMS port reads
 //! the same join). SELECT only; grants: script 260 (210 while the temporary full grant stands) (`db_datareader` on the FO database).
 
-use dl_tds::{Client, Param, ParamValue, Row};
+use dl_tds::{Param, ParamValue, Row};
 
 use super::error::Result;
 use super::meal_groups::FoMealGroupsRead;
 use super::sql;
 use super::sql_meal_check::{ENTITLED, FOLIO_FILTER, PACKAGE_COLUMNS, package};
 use super::sql_txn_room_charge::fo;
+use super::sqlreg::Reader;
 use crate::contracts::mapping::tcvn3;
 use crate::contracts::wire::FoMealGroup;
 use crate::util::ctx::Ctx;
@@ -67,19 +68,19 @@ fn group(row: &Row) -> Result<FoMealGroup> {
 }
 
 /// Reads the groups (and with `group_code` that group's folios) from `database`.
-pub fn read(
-    c: &mut Client,
+pub fn read<R: Reader + ?Sized>(
+    c: &mut R,
     database: &str,
     meal_date: &str,
     group_code: Option<&str>,
     ctx: &Ctx,
 ) -> Result<FoMealGroupsRead> {
     let params = parameters(meal_date, group_code);
-    let rows = sql::query(c, &groups_statement(database), &params, ctx)?;
+    let rows = c.read(&groups_statement(database), &params, ctx)?;
     let groups = rows.rows().iter().map(group).collect::<Result<Vec<_>>>()?;
     let packages = match group_code {
         Some(_) if !groups.is_empty() => {
-            let rows = sql::query(c, &group_packages_statement(database), &params, ctx)?;
+            let rows = c.read(&group_packages_statement(database), &params, ctx)?;
             rows.rows()
                 .iter()
                 .map(package)

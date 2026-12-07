@@ -137,6 +137,8 @@ pub struct AgentOptions {
     pub capture: CaptureFlags,
     /// The dl-rt/1 session (off by default).
     pub session: SessionOptions,
+    /// `modules.pda-sync.sql_mode` (RT-2017 R5): how the read-only verbs send their SQL.
+    pub sql_mode: crate::commands::sqlreg::SqlMode,
 }
 
 impl Default for AgentOptions {
@@ -162,6 +164,7 @@ impl Default for AgentOptions {
             print_relay: PrintRelayOptions::default(),
             capture: CaptureFlags::default(),
             session: SessionOptions::default(),
+            sql_mode: crate::commands::sqlreg::SqlMode::Legacy,
         }
     }
 }
@@ -359,6 +362,10 @@ impl AgentOptions {
             &mut o.session.max_frame_bytes,
         )?;
         b.bool(&format!("{n}:Commands"), &mut o.session.commands)?;
+        let (path, mut v) = (format!("{s}:sql_mode"), None);
+        b.string(&path, &mut v);
+        let bad = || convert_error(v.as_deref().unwrap_or_default(), &path, "SqlMode");
+        o.sql_mode = crate::commands::sqlreg::SqlMode::setting(v.as_deref()).ok_or_else(bad)?;
         Ok(o)
     }
 

@@ -4,12 +4,13 @@
 //! decoded like every other SMILE text column; the caller masks it. Nothing is written and no
 //! transaction is begun.
 
-use dl_tds::{Client, Param, ParamValue};
+use dl_tds::{Param, ParamValue};
 
 use super::error::Result;
 use super::po_number_read::{PoNumberRead, PoNumberReadSource, PoNumberRow};
 use super::sql;
 use super::sql_store::SqlSiteCommandStore;
+use super::sqlreg::Reader;
 use crate::contracts::mapping::tcvn3;
 use crate::contracts::wire::table_command_reasons;
 use crate::util::ctx::Ctx;
@@ -34,14 +35,19 @@ pub fn parameters(check_no: Option<i64>, take: i32) -> Vec<Param> {
     ]
 }
 
-fn read_on(c: &mut Client, check_no: Option<i64>, take: i32, ctx: &Ctx) -> Result<PoNumberRead> {
-    let probe = sql::query(c, COLUMN_SQL, &[], ctx)?;
+fn read_on<R: Reader + ?Sized>(
+    c: &mut R,
+    check_no: Option<i64>,
+    take: i32,
+    ctx: &Ctx,
+) -> Result<PoNumberRead> {
+    let probe = c.read(COLUMN_SQL, &[], ctx)?;
     if sql::scalar(&probe).is_none() {
         return Ok(PoNumberRead::refused(
             table_command_reasons::SCHEMA_UNSUPPORTED,
         ));
     }
-    let r = sql::query(c, SQL, &parameters(check_no, take), ctx)?;
+    let r = c.read(SQL, &parameters(check_no, take), ctx)?;
     let rows = r
         .rows()
         .iter()
@@ -61,9 +67,6 @@ fn read_on(c: &mut Client, check_no: Option<i64>, take: i32, ctx: &Ctx) -> Resul
 
 impl PoNumberReadSource for SqlSiteCommandStore {
     fn read(&self, check_no: Option<i64>, take: i32, ctx: &Ctx) -> Result<PoNumberRead> {
-        let mut c = self.open(ctx)?;
-        let r = read_on(&mut c, check_no, take, ctx);
-        self.release(c);
-        r
+        self.reading(ctx, |db| read_on(db, check_no, take, ctx))
     }
 }
