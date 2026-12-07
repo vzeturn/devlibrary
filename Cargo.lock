@@ -166,6 +166,7 @@ dependencies = [
  "dl-hash",
  "dl-http",
  "dl-json",
+ "dl-parity-oracle",
  "dl-rand",
  "dl-signalr",
  "dl-sqlite",
@@ -370,6 +371,17 @@ dependencies = [
  "dl-hash",
  "dl-qr",
  "dl-rand",
+]
+
+[[package]]
+name = "dl-parity-oracle"
+version = "0.2.3"
+dependencies = [
+ "dl-cli",
+ "dl-decimal",
+ "dl-hash",
+ "dl-json",
+ "dl-tds",
 ]
 
 [[package]]

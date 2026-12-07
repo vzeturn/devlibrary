@@ -57,6 +57,7 @@ dl-agent-pda-sync = { path = "crates/dl-agent-pda-sync" }
 dl-agent-rt = { path = "crates/dl-agent-rt" }
 dl-agent-smile-shared = { path = "crates/dl-agent-smile-shared" }
 dl-agent-speaker = { path = "crates/dl-agent-speaker" }
+dl-parity-oracle = { path = "crates/dl-parity-oracle" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
