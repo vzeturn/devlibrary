@@ -37472,6 +37472,80 @@
           }
         }
       ]
+    },
+    {
+      "name": "bo.pur.poAfter",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "tmpPO",
+            "columns": [
+              "POID",
+              "POName",
+              "PODate",
+              "DueDate",
+              "Orderby",
+              "Approvedby",
+              "VendorCode",
+              "VendorName",
+              "StatePO",
+              "DeptCode",
+              "PRNo",
+              "Location",
+              "IsPrinted",
+              "HotelID",
+              "IsTotalPO",
+              "IsSendEmail",
+              "CreateBy",
+              "CreateTime",
+              "IsManual",
+              "ManualBy",
+              "ManualTime",
+              "ChangedBy",
+              "ChangedTime"
+            ],
+            "where": [
+              {
+                "column": "PODate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "POID",
+                "op": ">",
+                "param": {
+                  "name": "after",
+                  "type": "bigint",
+                  "arg": "after"
+                }
+              },
+              {
+                "column": "POID",
+                "op": "<=",
+                "param": {
+                  "name": "toPo",
+                  "type": "bigint",
+                  "arg": "toPo"
+                }
+              }
+            ],
+            "order_by": [
+              "POID"
+            ],
+            "max_rows": 5000
+          }
+        }
+      ]
     }
   ]
 }

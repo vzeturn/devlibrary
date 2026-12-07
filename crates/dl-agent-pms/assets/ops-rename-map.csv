@@ -159,6 +159,7 @@ bo.pur.itemsubgroups,bo.inventory.list.itemSubGroups,rename: SMILE domain area <
 bo.pur.locations,bo.inventory.list.locations,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.pur.number.create,bo.config.create.number,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.pur.po,bo.po.get,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+bo.pur.poAfter,bo.po.list.headersAfter,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.pur.pofinlog,bo.po.get.finLog,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.pur.polines,bo.po.list.lines,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.pur.porcv,bo.po.get.receiving,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]

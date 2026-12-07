@@ -429,8 +429,8 @@ fn registry_counts_are_the_adr_numbers() {
     );
     assert_eq!(
         arr(&reg, "ops").len(),
-        621,
-        "20 bo.inv.rcv* un-merged (RT-2083) on top of: 593 manifest ops + bo.purSec.options - 40 retired + 18 fo.lookup.* reads azolo-pms calls (RT-2055 phase 4) + 16 bo.gl (RT-1991) + 4 bo.security rights / report grants (RT-1856) + 8 RT-1711 fo.lookup selects + fo.discrepancy.rooms un-merged (RT-1711) + bo.pur.itemsAfter (RT-2274)"
+        622,
+        "20 bo.inv.rcv* un-merged (RT-2083) on top of: 593 manifest ops + bo.purSec.options - 40 retired + 18 fo.lookup.* reads azolo-pms calls (RT-2055 phase 4) + 16 bo.gl (RT-1991) + 4 bo.security rights / report grants (RT-1856) + 8 RT-1711 fo.lookup selects + fo.discrepancy.rooms un-merged (RT-1711) + bo.pur.itemsAfter and bo.pur.poAfter (RT-2274)"
     );
 }
 
@@ -486,6 +486,61 @@ fn pur_items_after_is_the_items_read_in_icode_windows() {
             .iter()
             .any(|a| s(a, "from") == "bo.pur.itemsAfter"
                 && s(a, "to") == "bo.inventory.list.itemDefsAfter")
+    );
+}
+
+/// RT-2274: bo.pur.po reads a PODate / POID window capped at 5000 rows with no ORDER BY, so a year of 5000 or more POs is
+/// refused as maybe-truncated. bo.pur.poAfter is the same 23-column read in POID key windows (PODate >= @fromDate,
+/// POID > @after, POID <= @toPo, ORDER BY POID, 5000 a page) for the azolo-pur profile.
+#[test]
+fn pur_po_after_is_the_po_read_in_poid_windows() {
+    let reg = registry();
+    let ops = arr(&reg, "ops");
+    let by_manifest = |m: &str| {
+        ops.iter()
+            .find(|o| s(o, "manifest_name") == m)
+            .unwrap_or_else(|| panic!("{m} is an active op"))
+    };
+    let po = by_manifest("bo.pur.po");
+    let after = by_manifest("bo.pur.poAfter");
+    assert_eq!(s(after, "name"), "bo.po.list.headersAfter");
+    assert_eq!(s(after, "kind"), "read");
+    assert_eq!(s(after, "target_db"), "SMILE_BO");
+    let sel = &arr(after, "calls")[0]["select"];
+    assert_eq!(s(sel, "table"), "tmpPO");
+    assert_eq!(
+        arr(sel, "columns"),
+        arr(&po["calls"][0]["select"], "columns")
+    );
+    let w: Vec<(&str, &str, &str, &str)> = arr(sel, "where")
+        .iter()
+        .map(|f| {
+            (
+                s(f, "column"),
+                s(f, "op"),
+                s(&f["param"], "arg"),
+                s(&f["param"], "type"),
+            )
+        })
+        .collect();
+    assert_eq!(
+        w,
+        [
+            ("PODate", ">=", "fromDate", "date"),
+            ("POID", ">", "after", "bigint"),
+            ("POID", "<=", "toPo", "bigint")
+        ]
+    );
+    let order: Vec<&str> = arr(sel, "order_by")
+        .iter()
+        .map(|c| c.as_str().unwrap())
+        .collect();
+    assert_eq!(order, ["POID"]);
+    assert_eq!(sel["max_rows"].as_i64(), Some(5000));
+    assert!(
+        arr(&reg["profiles"]["azolo-pur"], "ops")
+            .iter()
+            .any(|n| n.as_str() == Some("bo.po.list.headersAfter"))
     );
 }
 
