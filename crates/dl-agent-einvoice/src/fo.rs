@@ -226,6 +226,59 @@ fn snap_detail_to_folio(ln: &mut InvoiceLine) {
     }
 }
 
+/// Bounds (permille) of Σ detail NET / folio NET that a wrong net/gross call on the
+/// item group can produce: 1/1.155 (VAT 10% and SC 5% backed out of a net price) is
+/// about 0.866, SC backed out twice from a gross price leaves about 1.034; both seen
+/// live (RT-2081/RT-2324). Outside [0.80, 1.25] the detail is a real discrepancy.
+const FO_DETAIL_REALIGN_MIN_PERMILLE: i64 = 800;
+const FO_DETAIL_REALIGN_MAX_PERMILLE: i64 = 1250;
+
+/// `realignFODetailToFolio` (RT-2324, Go RT-2081): re-apportions the folio NET over
+/// the detail items when Σ detail NET is off by more than the ±n rounding the snap
+/// absorbs but within the band a wrong `ItemGroup.IsPriceNet` explains (Wyndham
+/// ratio ~0.0775, Victory ~0.117). Each item keeps its share ∝ its own amount; its
+/// unit price follows. Tax and SC buckets are left to the apportion that follows.
+fn realign_detail_to_folio(ln: &mut InvoiceLine) {
+    let n = ln.detail.len() as i64;
+    let merged = ln.merged.amount;
+    if n == 0 || merged <= 0 {
+        return;
+    }
+    if ln.detail.iter().any(|d| d.amount <= 0) {
+        return; // credits or zero rows: not a net/gross shift
+    }
+    let weights: Vec<i64> = ln.detail.iter().map(|d| d.amount).collect();
+    let sum: i64 = weights.iter().sum();
+    let gap = merged - sum;
+    if gap <= n && gap >= -n {
+        return; // within rounding (already snapped)
+    }
+    if sum * 1000 < merged * FO_DETAIL_REALIGN_MIN_PERMILLE
+        || sum * 1000 > merged * FO_DETAIL_REALIGN_MAX_PERMILLE
+    {
+        return; // a real discrepancy: Validate fails loud on it
+    }
+    let Ok(shares) = apportion(merged, &weights) else {
+        return; // unreachable: weights are positive
+    };
+    for (d, s) in ln.detail.iter_mut().zip(shares) {
+        d.amount = s;
+        d.unit_price = if d.qty > 0.0 {
+            (d.amount as f64 / d.qty + 0.5) as i64
+        } else {
+            d.amount
+        };
+    }
+    log::warn(
+        "agent: fo detail realigned to folio net (item group net/gross setting disagrees with the folio)",
+        &[
+            ("line_key", V::S(&ln.merged.line_key)),
+            ("folio_net", V::I(merged)),
+            ("detail_net", V::I(sum)),
+        ],
+    );
+}
+
 /// `apportionFODetailTax`.
 fn apportion_detail_tax(lines: &mut [InvoiceLine], rules: &Rules) -> Result<(), String> {
     for ln in lines.iter_mut() {
@@ -237,6 +290,9 @@ fn apportion_detail_tax(lines: &mut [InvoiceLine], rules: &Rules) -> Result<(), 
             correct_net_gross(d, rules.standard_service_charge_rate);
         }
         snap_detail_to_folio(ln);
+        // Still off the folio by more than rounding but within what a wrong
+        // net/gross call can shift: realign onto the folio net (RT-2324).
+        realign_detail_to_folio(ln);
         let weights: Vec<i64> = ln.detail.iter().map(|d| abs64(d.amount)).collect();
         let m = ln.merged.clone();
         type Get = fn(&mut TaxBreakdown) -> &mut i64;
@@ -619,3 +675,7 @@ pub fn collect(
     crate::tcvn3::convert_invoice(&mut inv);
     Ok(inv)
 }
+
+#[cfg(test)]
+#[path = "fo_realign_tests.rs"]
+mod realign_tests;
