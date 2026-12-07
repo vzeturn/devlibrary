@@ -225,7 +225,14 @@ fn counters() -> Vec<D> {
     for name in txn_counter_names::ALL {
         for (table, column, by_rvc, raw) in k::backing(name) {
             let text = k::in_use_sql(table, column, *by_rvc, *raw).expect("a fixed table");
-            in_use.push(c(text, "Rvc:int Prefix:bigint").v(table));
+            // The read of a table not kept per RVC never reads @Rvc, which the module still
+            // sends: that text is open and leaves @Rvc undeclared (RT-2017 R6b review).
+            let call = if text.contains("@Rvc") {
+                c(text, "Rvc:int Prefix:bigint")
+            } else {
+                c(text, "Prefix:bigint").open()
+            };
+            in_use.push(call.v(table));
         }
     }
     vec![

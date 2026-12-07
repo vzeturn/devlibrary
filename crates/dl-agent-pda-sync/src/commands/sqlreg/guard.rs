@@ -21,12 +21,15 @@ use std::cell::RefCell;
 use dl_tds::Param;
 
 use super::super::error::Result;
-use super::{WireCall, WireLog, push, refused, resolver};
+use super::{Names, WireCall, WireLog, push, refused, resolver};
 
 #[derive(Clone)]
 struct Scope {
     check: bool,
     wire: Option<WireLog>,
+    /// The database each typed database hole (`{fo}`, `{bo}`) may name: the one the verb
+    /// resolved and checked ([`choose_db`]), nothing else (RT-2017 R6b review).
+    dbs: Names,
 }
 
 thread_local! {
@@ -49,8 +52,34 @@ fn set(scope: Option<Scope>) -> Restore {
 /// Runs `f` with every statement admitted by the registry (`check`) and/or recorded on
 /// `wire` (the recorded-wire test); the previous scope comes back afterwards, also on a panic.
 pub fn scoped<T>(check: bool, wire: Option<WireLog>, f: impl FnOnce() -> T) -> T {
-    let _restore = set(Some(Scope { check, wire }));
+    let _restore = set(Some(Scope {
+        check,
+        wire,
+        dbs: Names::new(),
+    }));
     f()
+}
+
+/// Records the database the verb resolved for the typed database hole `hole` (`fo`: the RVC's
+/// Front Office database, `bo`: the stock store's SMILE_BO database), once the module has checked
+/// it (a valid name the login can open). A template with that hole is then admitted only with this
+/// name, for the rest of the scope; outside a scope it does nothing.
+pub fn choose_db(hole: &str, name: &str) {
+    SCOPE.with(|s| {
+        if let Some(scope) = s.borrow_mut().as_mut() {
+            scope.dbs.insert(hole.to_owned(), name.to_owned());
+        }
+    });
+}
+
+/// The databases chosen in this thread's scope ([`choose_db`]); empty outside a scope.
+pub(crate) fn chosen() -> Names {
+    SCOPE.with(|s| {
+        s.borrow()
+            .as_ref()
+            .map(|x| x.dbs.clone())
+            .unwrap_or_default()
+    })
 }
 
 /// Runs `f` outside the scope: the store's frame (the command log row), which is the same in
@@ -76,7 +105,9 @@ pub fn admit(text: &str, params: &[Param]) -> Result<()> {
         return Ok(());
     };
     if scope.check {
-        resolver().find(text, params).map_err(|m| refused(&m))?;
+        resolver()
+            .find(text, params, &scope.dbs)
+            .map_err(|m| refused(&m))?;
     }
     if let Some(log) = &scope.wire {
         push(log, WireCall::of(text, params));

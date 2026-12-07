@@ -209,7 +209,9 @@ impl Resolver {
         }
     }
 
-    /// The statement of a text whose parameters fit, and the database names it carries.
+    /// The statement of a text whose parameters fit, and the database names it carries. A
+    /// template's typed database hole takes only the name `chosen` holds for it (the one the verb
+    /// resolved, [`guard::choose_db`]).
     ///
     /// # Errors
     /// Nothing registered fits; what the closest candidate objected to.
@@ -217,6 +219,7 @@ impl Resolver {
         &self,
         text: &str,
         params: &[Param],
+        chosen: &Names,
     ) -> std::result::Result<(Key, Names), String> {
         let mut why = "not a registered statement".to_owned();
         let mut candidates: Vec<(Key, Names)> = self
@@ -231,7 +234,7 @@ impl Resolver {
             // A template with typed holes (RT-2017 R6b): the module filled them; the text must be
             // the template with each hole holding what its kind allows.
             if !st.holes.is_empty() {
-                if st.conforms(text, &Names::new()).is_ok() {
+                if st.conforms(text, chosen).is_ok() {
                     candidates.push((key.clone(), Names::new()));
                 }
                 continue;
@@ -376,10 +379,12 @@ impl Reader for Db<'_> {
             }
             Be::Registry(p) => {
                 check_ctx(ctx)?;
-                let (key, names) = resolver().find(text, params).map_err(|m| refused(&m))?;
+                let (key, names) = resolver()
+                    .find(text, params, &guard::chosen())
+                    .map_err(|m| refused(&m))?;
                 p.read(&key, &names, text, params, self.timeout, self.wire, ctx)
             }
-            Be::Check => match resolver().find(text, params) {
+            Be::Check => match resolver().find(text, params, &guard::chosen()) {
                 Ok(_) => {
                     self.push(wire_of(text, params));
                     Ok(Results::default())

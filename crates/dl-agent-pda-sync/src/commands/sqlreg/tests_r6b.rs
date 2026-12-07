@@ -39,6 +39,14 @@ fn refused(text: &str, params: &[Param]) {
     );
 }
 
+/// Runs `f` in a checked scope whose database hole `hole` is `db` (the verb resolved it).
+fn on(hole: &str, db: &str, f: impl FnOnce()) {
+    super::guard::scoped(false, None, || {
+        super::guard::choose_db(hole, db);
+        f();
+    });
+}
+
 fn key(v: &str) -> Param {
     Param::new("Key", v.to_owned())
 }
@@ -217,15 +225,21 @@ fn every_room_charge_statement_resolves() {
                 .map(|i| big(&format!("Id{i}"), 10 + i as i64))
                 .collect();
             p.push(Param::new("Comment", "void".to_owned()));
-            ok(&rc::reverse_sql(db, n), &p);
+            on("fo", db, || ok(&rc::reverse_sql(db, n), &p));
         }
     }
     let p = [big("Id0", 1), Param::new("Comment", "void".to_owned())];
-    refused(&rc::reverse_sql("srv].[SMILE_FO", 1), &p);
-    refused(
-        &rc::reverse_sql("SMILE_FO", 1).replace("(@Id0)", "(1)"),
-        &p[1..],
-    );
+    on("fo", "SMILE_FO", || {
+        refused(&rc::reverse_sql("srv].[SMILE_FO", 1), &p);
+        refused(
+            &rc::reverse_sql("SMILE_FO", 1).replace("(@Id0)", "(1)"),
+            &p[1..],
+        );
+        // A valid database name that is not the one the verb resolved (RT-2017 R6b review).
+        refused(&rc::reverse_sql("CT_Demo_FO", 1), &p);
+    });
+    // No database resolved: the hole takes nothing.
+    refused(&rc::reverse_sql("SMILE_FO", 1), &p);
 }
 
 #[test]
@@ -349,18 +363,23 @@ fn every_stock_balance_and_residue_statement_resolves() {
         for n in [1usize, 3] {
             let ids: Vec<String> = (0..n).map(|i| format!("@R{i}")).collect();
             let p: Vec<Param> = (0..n).map(|i| Param::new(&format!("R{i}"), 3i32)).collect();
-            ok(&bo(st::STORES_SQL).replace("{1}", &ids.join(", ")), &p);
+            let stores = bo(st::STORES_SQL).replace("{1}", &ids.join(", "));
+            on("bo", db, || ok(&stores, &p));
+            // Another database than the one resolved, or none resolved (RT-2017 R6b review).
+            on("bo", "OTHER_BO", || refused(&stores, &p));
+            refused(&stores, &p);
             let ids: Vec<String> = (0..n).map(|i| format!("@I{i}")).collect();
             let mut p = vec![Param::new("Rvc", 3i32)];
             p.extend((0..n).map(|i| vc(&format!("I{i}"), "A1")));
-            ok(
-                &bo(pos_stock::BALANCE_SQL).replace("{1}", &ids.join(", ")),
-                &p,
-            );
+            let balances = bo(pos_stock::BALANCE_SQL).replace("{1}", &ids.join(", "));
+            on("bo", db, || ok(&balances, &p));
+            on("bo", "OTHER_BO", || refused(&balances, &p));
         }
     }
     let bo = pos_stock::BALANCE_SQL.replace("{0}", "[SMILE_BO]");
-    refused(&bo.replace("{1}", "'A1'"), &[Param::new("Rvc", 3i32)]);
+    on("bo", "SMILE_BO", || {
+        refused(&bo.replace("{1}", "'A1'"), &[Param::new("Rvc", 3i32)]);
+    });
     ok(res::APPLIED_LOG, &[]);
     ok(res::EMPTY_CHECKS, &[Param::new("MinAge", 30i32)]);
     for q in [

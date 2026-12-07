@@ -288,10 +288,14 @@ fn writes() -> Vec<D> {
         w(
             "pos.payment.remove.tender",
             POS,
-            vec![built(
-                batches_money::TENDER_REMOVE,
-                &sql_money::tender_remove_parameters(&p::OrderTenderRemovePayload::default()),
-            )],
+            vec![
+                built(
+                    batches_money::TENDER_REMOVE,
+                    &sql_money::tender_remove_parameters(&p::OrderTenderRemovePayload::default()),
+                )
+                // The builder sends @Cashier, which the batch never reads.
+                .open(),
+            ],
         ),
         // order.tip_add / order.rounding_set
         w(
@@ -520,7 +524,13 @@ fn reads() -> Vec<D> {
     ]
 }
 
-fn build(def: &D, call: &C) -> Stmt {
+/// The registry statement of one text of an op.
+///
+/// # Errors
+/// A declared parameter the text never reads (RT-2017 R6b review): only an explicit
+/// [`C::open`] accepts a parameter the module sends but the text does not read, and then that
+/// parameter stays undeclared instead of being declared and unused.
+fn build(def: &D, call: &C) -> Result<Stmt, String> {
     let mut st = Stmt::new(def.op, def.family, &call.text);
     if let Some(v) = call.variant {
         st = st.variant(v);
@@ -541,26 +551,33 @@ fn build(def: &D, call: &C) -> Stmt {
         st = st.open_params();
     }
     let lower = call.text.to_ascii_lowercase();
+    let reads = |name: &str| {
+        name.ends_with('#') || lower.contains(&format!("@{}", name.to_ascii_lowercase()))
+    };
     for p in parse_params(call.params) {
-        // A text that never reads a parameter the module sends (the counter read of a table not
-        // filtered by RVC) accepts it undeclared, as for a built one (RT-2017 R6b).
-        let used = p.name.ends_with('#')
-            || !call.holes.is_empty()
-            || lower.contains(&format!("@{}", p.name.to_ascii_lowercase()));
-        st = if used { st.param(p) } else { st.open_params() };
+        if !reads(&p.name) {
+            return Err(format!(
+                "{}: parameter {} is declared but the text never reads it",
+                def.op, p.name
+            ));
+        }
+        st = st.param(p);
     }
     for p in &call.built {
         // The legacy builder sends a parameter its text never reads (`order.tender_remove`
-        // sends @Cashier): the wire must stay identical, and a declared parameter must be used,
-        // so the statement accepts that one undeclared (RT-2017 R6a); every declared one is
-        // still checked by name, type and nullability.
-        if lower.contains(&format!("@{}", p.name.to_ascii_lowercase())) {
+        // sends @Cashier): the wire must stay identical and a declared parameter must be read,
+        // so such a text is marked `.open()` in the table and that one stays undeclared; every
+        // other one is declared and checked by name, type and nullability (RT-2017 R6a).
+        if reads(&p.name) {
             st = st.param(p.clone());
-        } else {
-            st = st.open_params();
+        } else if !call.open {
+            return Err(format!(
+                "{}: the builder sends {}, which the text never reads; mark the text .open()",
+                def.op, p.name
+            ));
         }
     }
-    st
+    Ok(st)
 }
 
 /// The module's registered statements.
@@ -568,8 +585,8 @@ pub fn registry() -> StmtRegistry {
     let mut reg = StmtRegistry::new();
     for def in defs() {
         for call in &def.calls {
-            reg.add(build(&def, call))
-                .expect("a valid pda-sync statement");
+            let st = build(&def, call).unwrap_or_else(|e| panic!("{e}"));
+            reg.add(st).expect("a valid pda-sync statement");
         }
     }
     reg
@@ -584,4 +601,51 @@ pub(crate) fn txn_templates() -> Vec<(String, String)> {
 /// One op of the table, for the registry export: name, database and kind (`read`/`write`).
 pub(crate) fn ops() -> Vec<(&'static str, &'static str, &'static str)> {
     defs().iter().map(|d| (d.op, d.family, d.kind)).collect()
+}
+
+#[cfg(test)]
+mod build_tests {
+    use super::*;
+
+    fn op(calls: Vec<C>) -> D {
+        w("pos.check.change.probe", POS, calls)
+    }
+
+    #[test]
+    fn a_declared_parameter_the_text_never_reads_fails_the_build() {
+        // RT-2017 R6b review: no silent switch to an open statement.
+        let def = op(Vec::new());
+        let unused = c("UPDATE T SET A = 1 WHERE K = @K", "K:int Rvc:int");
+        let e = build(&def, &unused).unwrap_err();
+        assert!(e.contains("Rvc is declared"), "{e}");
+        // Marking it open does not excuse a declared one either.
+        assert!(build(&def, &unused.open()).is_err());
+        // Open is how a sent-but-unread parameter is accepted: left undeclared.
+        let st = build(&def, &c("UPDATE T SET A = 1 WHERE K = @K", "K:int").open()).unwrap();
+        assert!(st.open_params);
+        assert_eq!(st.params.len(), 1);
+        let st = build(&def, &c("UPDATE T SET A = 1 WHERE K = @K", "K:int")).unwrap();
+        assert!(
+            !st.open_params,
+            "a text is open only when the table says so"
+        );
+    }
+
+    #[test]
+    fn a_builder_parameter_the_text_never_reads_needs_an_explicit_open() {
+        let def = op(Vec::new());
+        let params = [Param::new("K", 1i32), Param::new("Cashier", "c".to_owned())];
+        let text = "UPDATE T SET A = 1 WHERE K = @K";
+        let e = build(&def, &built(text, &params)).unwrap_err();
+        assert!(e.contains("Cashier"), "{e}");
+        let st = build(&def, &built(text, &params).open()).unwrap();
+        assert!(st.open_params);
+        assert_eq!(
+            st.params
+                .iter()
+                .map(|p| p.name.as_str())
+                .collect::<Vec<_>>(),
+            ["K"]
+        );
+    }
 }

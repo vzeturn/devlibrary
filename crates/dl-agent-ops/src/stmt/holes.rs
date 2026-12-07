@@ -7,6 +7,8 @@
 //! the template with every hole filled by something its kind allows; nothing else of the text may differ.
 //! Values never go into a hole: they are parameters.
 
+use std::collections::BTreeMap;
+
 /// What may stand where a template has a `{name}` token.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Hole {
@@ -31,7 +33,9 @@ pub enum Hole {
     Expr,
     /// A database name the module brackets into a template that also has other holes (RT-2017
     /// R6b; a dynamic database placeholder does not go with holes): `[name]`, the name
-    /// `^[A-Za-z0-9_]+$` as [`super::valid_db_name`] checks it.
+    /// `^[A-Za-z0-9_]+$` as [`super::valid_db_name`] checks it. A template matches only when
+    /// the name is the one the module chose for this hole (the `names` entry of the hole's own
+    /// name, as for a dynamic database placeholder): no entry, or another name, is refused.
     Db,
     /// Items separated by `, ` outside parentheses (RT-2017 R6b), each one of these patterns,
     /// where `{c}` stands for one bracketed column `[Col]` and `{p}` for a numbered parameter
@@ -325,37 +329,58 @@ pub(crate) fn match_template(
     template: &str,
     holes: &[(String, Hole)],
     runtime: &str,
+    names: &BTreeMap<String, String>,
 ) -> Result<(), String> {
+    if let Some((name, _)) = holes
+        .iter()
+        .find(|(n, h)| *h == Hole::Db && !names.contains_key(n))
+    {
+        return Err(format!("no database name chosen for {{{name}}}"));
+    }
     let (pieces, order) = split_template(template, holes);
     let rest = runtime
         .strip_prefix(pieces[0].as_str())
         .ok_or("the text does not start as the registered statement")?;
-    if fill(&pieces, &order, holes, 0, rest) {
+    if fill(&pieces, &order, holes, names, 0, rest) {
         Ok(())
     } else {
         Err("the text is not the registered statement with its holes filled".into())
     }
 }
 
+/// Whether `cap` may fill hole `name`: what its kind allows and, for a database hole, the
+/// bracketed name the module chose for it.
+fn takes(name: &str, hole: &Hole, cap: &str, names: &BTreeMap<String, String>) -> bool {
+    hole.accepts(cap)
+        && (*hole != Hole::Db
+            || names
+                .get(name)
+                .is_some_and(|n| cap.len() == n.len() + 2 && &cap[1..cap.len() - 1] == n))
+}
+
 fn fill(
     pieces: &[String],
     order: &[usize],
     holes: &[(String, Hole)],
+    names: &BTreeMap<String, String>,
     k: usize,
     rest: &str,
 ) -> bool {
     if k == order.len() {
         return rest.is_empty();
     }
-    let hole = &holes[order[k]].1;
+    let (name, hole) = &holes[order[k]];
     let next = pieces[k + 1].as_str();
     if k + 1 == order.len() {
-        return rest.strip_suffix(next).is_some_and(|cap| hole.accepts(cap));
+        return rest
+            .strip_suffix(next)
+            .is_some_and(|cap| takes(name, hole, cap, names));
     }
     let mut from = 0;
     while let Some(at) = rest[from..].find(next) {
         let at = from + at;
-        if hole.accepts(&rest[..at]) && fill(pieces, order, holes, k + 1, &rest[at + next.len()..])
+        if takes(name, hole, &rest[..at], names)
+            && fill(pieces, order, holes, names, k + 1, &rest[at + next.len()..])
         {
             return true;
         }
@@ -367,6 +392,10 @@ fn fill(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn none() -> BTreeMap<String, String> {
+        BTreeMap::new()
+    }
 
     fn holes(list: &[(&str, Hole)]) -> Vec<(String, Hole)> {
         list.iter()
@@ -463,18 +492,27 @@ mod tests {
             match_template(
                 t,
                 &hs,
-                "SELECT [Phone] FROM T WHERE K IN (@K0,@K1,@K2) AND X = @X"
+                "SELECT [Phone] FROM T WHERE K IN (@K0,@K1,@K2) AND X = @X",
+                &none()
             )
             .is_ok()
         );
-        assert!(match_template(t, &hs, "SELECT a.b FROM T WHERE K IN (@K0) AND X = @X").is_ok());
+        assert!(
+            match_template(
+                t,
+                &hs,
+                "SELECT a.b FROM T WHERE K IN (@K0) AND X = @X",
+                &none()
+            )
+            .is_ok()
+        );
         for bad in [
             "SELECT [Phone] FROM T WHERE K IN (1,2) AND X = @X",
             "SELECT [Phone] FROM T WHERE K IN (@K0) AND X = @X OR 1=1",
             "SELECT [Phone] FROM U WHERE K IN (@K0) AND X = @X",
             "SELECT 1,2 FROM T WHERE K IN (@K0) AND X = @X",
         ] {
-            assert!(match_template(t, &hs, bad).is_err(), "{bad}");
+            assert!(match_template(t, &hs, bad, &none()).is_err(), "{bad}");
         }
     }
 
@@ -488,11 +526,13 @@ mod tests {
         }
         let hs = holes(&[("fo", Hole::Db), ("ids", Hole::ParamList)]);
         let t = "UPDATE {fo}.dbo.T SET x = 1 WHERE id IN ({ids}); SELECT 1 FROM {fo}.dbo.T;";
+        let fo1 = BTreeMap::from([("fo".to_owned(), "FO1".to_owned())]);
         assert!(
             match_template(
                 t,
                 &hs,
-                "UPDATE [FO1].dbo.T SET x = 1 WHERE id IN (@Id0, @Id1); SELECT 1 FROM [FO1].dbo.T;"
+                "UPDATE [FO1].dbo.T SET x = 1 WHERE id IN (@Id0, @Id1); SELECT 1 FROM [FO1].dbo.T;",
+                &fo1
             )
             .is_ok()
         );
@@ -500,10 +540,27 @@ mod tests {
             match_template(
                 t,
                 &hs,
-                "UPDATE [srv].[FO1].dbo.T SET x = 1 WHERE id IN (@Id0); SELECT 1 FROM [FO1].dbo.T;"
+                "UPDATE [srv].[FO1].dbo.T SET x = 1 WHERE id IN (@Id0); SELECT 1 FROM [FO1].dbo.T;",
+                &fo1
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn a_db_hole_takes_only_the_database_the_module_chose() {
+        let hs = holes(&[("fo", Hole::Db), ("ids", Hole::ParamList)]);
+        let t = "UPDATE {fo}.dbo.T SET x = 1 WHERE id IN ({ids}); SELECT 1 FROM {fo}.dbo.T;";
+        let text = "UPDATE [FO1].dbo.T SET x = 1 WHERE id IN (@Id0); SELECT 1 FROM [FO1].dbo.T;";
+        let chosen = |n: &str| BTreeMap::from([("fo".to_owned(), n.to_owned())]);
+        assert!(match_template(t, &hs, text, &chosen("FO1")).is_ok());
+        // Another valid name than the chosen one, a prefix of it, or no choice at all.
+        for names in [chosen("FO2"), chosen("FO"), chosen("FO1x"), none()] {
+            assert!(match_template(t, &hs, text, &names).is_err(), "{names:?}");
+        }
+        // Each place of the hole is checked: the second one names another database.
+        let mixed = "UPDATE [FO1].dbo.T SET x = 1 WHERE id IN (@Id0); SELECT 1 FROM [FO2].dbo.T;";
+        assert!(match_template(t, &hs, mixed, &chosen("FO1")).is_err());
     }
 
     #[test]
@@ -544,8 +601,8 @@ mod tests {
             Hole::Choice(vec![String::new(), "AND x = 0".into()]),
         )]);
         let t = "SELECT 1 WHERE a = 1 {cancel}";
-        assert!(match_template(t, &hs, "SELECT 1 WHERE a = 1 ").is_ok());
-        assert!(match_template(t, &hs, "SELECT 1 WHERE a = 1 AND x = 0").is_ok());
-        assert!(match_template(t, &hs, "SELECT 1 WHERE a = 1 AND x = 1").is_err());
+        assert!(match_template(t, &hs, "SELECT 1 WHERE a = 1 ", &none()).is_ok());
+        assert!(match_template(t, &hs, "SELECT 1 WHERE a = 1 AND x = 0", &none()).is_ok());
+        assert!(match_template(t, &hs, "SELECT 1 WHERE a = 1 AND x = 1", &none()).is_err());
     }
 }

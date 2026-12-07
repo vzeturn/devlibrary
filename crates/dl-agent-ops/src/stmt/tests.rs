@@ -267,6 +267,53 @@ fn a_hole_template_registers_and_has_no_single_text() {
 }
 
 #[test]
+fn a_declared_parameter_the_text_never_reads_fails_with_holes_and_when_open() {
+    // RT-2017 R6b review: a declared parameter must be read by the text; holes or an open
+    // statement do not excuse it (open accepts undeclared ones, it does not unused declared ones).
+    let unused_in_template = listed().param(StmtParam::new("Rvc", StmtParamType::Int));
+    let e = unused_in_template.validate().unwrap_err();
+    assert!(e.message.contains("Rvc is not used"), "{}", e.message);
+    let open = Stmt::new("o", "SMILE_FO", "UPDATE T SET {set} WHERE K = @K")
+        .hole("set", Hole::Items(vec!["{c} = {p}".into()]))
+        .open_params()
+        .param(StmtParam::new("K", StmtParamType::Int))
+        .param(StmtParam::new("Unused", StmtParamType::Int));
+    assert!(open.validate().unwrap_err().message.contains("Unused"));
+    // A parameter one of the hole's choices reads is used.
+    let in_choice = Stmt::new("c", "SMILE_FO", "SELECT 1 FROM T WHERE {scope}")
+        .hole(
+            "scope",
+            Hole::Choice(vec!["K = @Ext".into(), "1 = 1".into()]),
+        )
+        .param(StmtParam::new("Ext", StmtParamType::NVarChar).null());
+    in_choice.validate().unwrap();
+    let mut r = StmtRegistry::new();
+    assert!(
+        r.add(listed().param(StmtParam::new("X", StmtParamType::Int)))
+            .is_err()
+    );
+    r.add(listed()).unwrap();
+}
+
+#[test]
+fn a_db_hole_conforms_only_to_the_database_named_for_it() {
+    let s = Stmt::new(
+        "d",
+        "SMILE_BO",
+        "SELECT 1 FROM {bo}.dbo.Store WHERE Rvc IN ({ids})",
+    )
+    .hole("bo", Hole::Db)
+    .hole("ids", Hole::ParamList)
+    .param(StmtParam::new("R#", StmtParamType::Int));
+    s.validate().unwrap();
+    let text = "SELECT 1 FROM [SMILE_BO].dbo.Store WHERE Rvc IN (@R0)";
+    let named = |n: &str| BTreeMap::from([("bo".to_owned(), n.to_owned())]);
+    s.conforms(text, &named("SMILE_BO")).unwrap();
+    assert!(s.conforms(text, &named("OTHER_BO")).is_err());
+    assert!(s.conforms(text, &BTreeMap::new()).is_err());
+}
+
+#[test]
 fn conforms_takes_the_template_with_its_holes_filled_and_nothing_else() {
     let s = listed();
     let names = BTreeMap::new();
