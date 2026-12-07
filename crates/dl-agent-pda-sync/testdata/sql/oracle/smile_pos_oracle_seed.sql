@@ -41,8 +41,9 @@ INSERT dbo.DefRVCList (RVCNo, RVCName, Status, RVCType) VALUES (1, N'ORACLE TEST
 INSERT dbo.RVCDef (RVC, RVCName, isActive, Status) VALUES (1, 'ORACLE TEST OUTLET', 1, 1);
 
 -- One synthetic cashier (PIN 1111) on that outlet.
-INSERT dbo.CashierDef (Initial, PassWord, FullName, Class, Security, isTrainee, RVC, Status, IsDisable, NotCashier)
-VALUES ('TST', '1111', 'Oracle Test Cashier', 1, 9, 0, 1, 1, 0, 0);
+-- frmLogin matches the keypad entry against CashierDef.TouchID (joined to CashierRVC of the picked outlet).
+INSERT dbo.CashierDef (Initial, PassWord, FullName, Class, Security, isTrainee, RVC, Status, IsDisable, NotCashier, TouchID)
+VALUES ('TST', '1111', 'Oracle Test Cashier', 1, 9, 0, 1, 1, 0, 0, '1111');
 INSERT dbo.CashierRVC (Cashier, RVC) VALUES ('TST', 1);
 
 -- One menu with two items.
