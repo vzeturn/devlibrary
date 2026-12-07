@@ -7,6 +7,7 @@ use super::admin::SqlAdmin;
 use super::discovery::SqlInstanceDiscovery;
 use super::error::{Error, Result};
 use super::fingerprint::SchemaFingerprint;
+use super::grant_columns::fit_step;
 use super::models::{BootstrapReport, BootstrapStep, SqlInstance, StepKind, StepOutcome};
 use super::preflight::{SqlPreflight, check_server};
 use crate::config::{AgentError, codes};
@@ -660,6 +661,7 @@ impl SqlBootstrapper {
             ],
         );
         let mut outcomes = Vec::new();
+        let mut columns = None;
         for step in &STEPS {
             let db = if step.server_level {
                 "master"
@@ -679,6 +681,15 @@ impl SqlBootstrapper {
                 self.execute_login(instance, db, step, ctx)?;
             } else {
                 let script = self.render(step)?;
+                let script = fit_step(
+                    &*self.admin,
+                    &self.log,
+                    instance,
+                    db,
+                    script,
+                    &mut columns,
+                    ctx,
+                )?;
                 self.admin.execute(instance, db, &script, ctx)?;
             }
             outcomes.push(StepOutcome {

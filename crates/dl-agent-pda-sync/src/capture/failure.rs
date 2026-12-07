@@ -30,7 +30,8 @@ const UNREACHABLE: [i32; 17] = [
     -2, -1, 2, 26, 40, 53, 64, 121, 233, 258, 1225, 10053, 10054, 10060, 10061, 11001, 11004,
 ];
 const NO_ACCESS: [i32; 5] = [229, 230, 262, 297, 300];
-const SCHEMA_MISMATCH: [i32; 3] = [207, 208, 4104];
+/// 4615: a column list names a column the table lacks (a GRANT on an older SMILE build, RT-2329).
+const SCHEMA_MISMATCH: [i32; 4] = [207, 208, 4104, 4615];
 /// Lock timeout / deadlock victim outside the source's read path: the POS is busy.
 const BUSY: [i32; 2] = [1205, 1222];
 /// 18456: the login was refused. 18452: a Windows login from an untrusted domain.

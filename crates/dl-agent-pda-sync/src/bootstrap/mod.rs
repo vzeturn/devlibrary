@@ -28,6 +28,7 @@ pub mod exists_sql;
 pub mod fingerprint;
 pub mod fo_picture_check;
 pub mod fo_room_charge_check;
+pub mod grant_columns;
 pub mod models;
 pub mod money_card_check;
 pub mod post_grant_checks;
