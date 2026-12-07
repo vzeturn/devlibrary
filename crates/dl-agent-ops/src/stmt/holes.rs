@@ -29,6 +29,14 @@ pub enum Hole {
     /// A bounded SQL fragment, or nothing (a column expression or a predicate): letters, digits and
     /// `_ . , ( ) @ ' = < > + - * / % [ ]`, white space; no `;`, comment or unbalanced quote or parenthesis.
     Expr,
+    /// A database name the module brackets into a template that also has other holes (RT-2017
+    /// R6b; a dynamic database placeholder does not go with holes): `[name]`, the name
+    /// `^[A-Za-z0-9_]+$` as [`super::valid_db_name`] checks it.
+    Db,
+    /// Items separated by `, ` outside parentheses (RT-2017 R6b), each one of these patterns,
+    /// where `{c}` stands for one bracketed column `[Col]` and `{p}` for a numbered parameter
+    /// `@p0`: the column lists, values and `SET` items a module builds from a live table.
+    Items(Vec<String>),
 }
 
 /// The literals an `INSERT` / `UPDATE` item may carry besides a parameter.
@@ -46,6 +54,8 @@ impl Hole {
             Hole::SetList => "set_list",
             Hole::PosSet(_) => "pos_set",
             Hole::Expr => "expr",
+            Hole::Db => "db",
+            Hole::Items(_) => "items",
         }
     }
 
@@ -63,6 +73,12 @@ impl Hole {
             Hole::SetList => split_top(text).is_some_and(|v| v.iter().all(|x| set_item(x))),
             Hole::PosSet(cols) => pos_set(text, cols),
             Hole::Expr => text.is_empty() || expr(text),
+            Hole::Db => text
+                .strip_prefix('[')
+                .and_then(|t| t.strip_suffix(']'))
+                .is_some_and(super::valid_db_name),
+            Hole::Items(patterns) => split_top(text)
+                .is_some_and(|v| v.iter().all(|x| patterns.iter().any(|p| item_is(p, x)))),
         }
     }
 }
@@ -186,6 +202,46 @@ fn pos_set(s: &str, cols: &[String]) -> bool {
         rest = tail;
     }
     true
+}
+
+/// Whether `s` is `pattern` with each `{c}` a bracketed column and each `{p}` a numbered
+/// `@p` parameter; every other character literal.
+fn item_is(pattern: &str, s: &str) -> bool {
+    let (mut p, mut r) = (pattern, s);
+    loop {
+        if p.is_empty() {
+            return r.is_empty();
+        }
+        if let Some(rest) = p.strip_prefix("{c}") {
+            let Some(after) = r.strip_prefix('[') else {
+                return false;
+            };
+            let Some(end) = after.find(']') else {
+                return false;
+            };
+            if !word(&after[..end]) {
+                return false;
+            }
+            (p, r) = (rest, &after[end + 1..]);
+            continue;
+        }
+        if let Some(rest) = p.strip_prefix("{p}") {
+            let Some(after) = r.strip_prefix("@p") else {
+                return false;
+            };
+            let n = after.bytes().take_while(u8::is_ascii_digit).count();
+            if n == 0 {
+                return false;
+            }
+            (p, r) = (rest, &after[n..]);
+            continue;
+        }
+        let ch = p.chars().next().unwrap_or(' ');
+        let Some(rest) = r.strip_prefix(ch) else {
+            return false;
+        };
+        (p, r) = (&p[ch.len_utf8()..], rest);
+    }
 }
 
 fn expr(s: &str) -> bool {
@@ -420,6 +476,65 @@ mod tests {
         ] {
             assert!(match_template(t, &hs, bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_db_hole_is_one_bracketed_plain_name() {
+        for ok in ["[SMILE_FO]", "[CT_Demo_FO]", "[1db]"] {
+            assert!(Hole::Db.accepts(ok), "{ok}");
+        }
+        for bad in ["SMILE_FO", "[srv].[db]", "[a b]", "[]", "[x;DROP]", "[a]]"] {
+            assert!(!Hole::Db.accepts(bad), "{bad}");
+        }
+        let hs = holes(&[("fo", Hole::Db), ("ids", Hole::ParamList)]);
+        let t = "UPDATE {fo}.dbo.T SET x = 1 WHERE id IN ({ids}); SELECT 1 FROM {fo}.dbo.T;";
+        assert!(
+            match_template(
+                t,
+                &hs,
+                "UPDATE [FO1].dbo.T SET x = 1 WHERE id IN (@Id0, @Id1); SELECT 1 FROM [FO1].dbo.T;"
+            )
+            .is_ok()
+        );
+        assert!(
+            match_template(
+                t,
+                &hs,
+                "UPDATE [srv].[FO1].dbo.T SET x = 1 WHERE id IN (@Id0); SELECT 1 FROM [FO1].dbo.T;"
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn items_are_the_listed_patterns_of_columns_and_numbered_parameters() {
+        let vals = Hole::Items(vec!["{p}".into(), "dbo.Unicode2TCVN({p})".into()]);
+        assert!(vals.accepts("@p0, dbo.Unicode2TCVN(@p1), @p12"));
+        for bad in [
+            "",
+            "@p",
+            "@x0",
+            "@p0,@p1",
+            "dbo.F(@p0)",
+            "@p0, 1",
+            "(SELECT 1)",
+        ] {
+            assert!(!vals.accepts(bad), "{bad}");
+        }
+        let set = Hole::Items(vec![
+            "{c} = {p}".into(),
+            "{c} = dbo.Unicode2TCVN({p})".into(),
+        ]);
+        assert!(set.accepts("[CashIn] = @p0, [ShiftNotes] = dbo.Unicode2TCVN(@p1)"));
+        assert!(!set.accepts("[CashIn] = @p0 OR 1 = 1"));
+        assert!(!set.accepts("CashIn = @p0"));
+        let list = Hole::Items(vec![
+            "{c}".into(),
+            "CONVERT(varbinary(max), {c}) AS {c}".into(),
+        ]);
+        assert!(list.accepts("[A], CONVERT(varbinary(max), [B]) AS [B]"));
+        assert!(!list.accepts("[A], (SELECT 1) AS [B]"));
+        assert!(!list.accepts("[A]]"));
     }
 
     #[test]
