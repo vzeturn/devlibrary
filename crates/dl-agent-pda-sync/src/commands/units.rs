@@ -52,6 +52,13 @@ pub trait SiteCommandStore: Send + Sync {
         work: CommandWork<'_>,
         ctx: &Ctx,
     ) -> Result<SyncCommandResult>;
+
+    /// How the statements of a command of `command_type` are sent (RT-2017 R6a): `None` as they
+    /// always were, else `(check, wire)`: admitted by the registry first (`check`) and/or
+    /// recorded (the recorded-wire test). See [`super::sqlreg::guard`].
+    fn sql_scope(&self, _command_type: &str) -> Option<(bool, Option<super::sqlreg::WireLog>)> {
+        None
+    }
 }
 
 /// The store writes a command may make, all inside the transaction of

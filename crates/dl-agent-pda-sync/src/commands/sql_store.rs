@@ -63,8 +63,9 @@ impl SqlSiteCommandStore {
         }
     }
 
-    /// The store sending its read-only verbs' SQL as `mode` says (RT-2017 R5); the command
-    /// units' writes are not affected.
+    /// The store sending its read-only verbs' SQL as `mode` says (RT-2017 R5); in registry mode
+    /// the money verbs' statements are admitted by the registry on the legacy connection and
+    /// transaction (RT-2017 R6a, [`super::sqlreg::guard`]).
     #[must_use]
     pub fn with_sql_mode(mut self, mode: SqlMode) -> SqlSiteCommandStore {
         self.mode = mode;
@@ -225,7 +226,10 @@ impl SqlSiteCommandStore {
         ctx: &Ctx,
     ) -> Result<SyncCommandResult> {
         sql::begin(c)?;
-        if let Some(recorded) = Self::read_log(c, q::LOCK_LOG, command_id, ctx)? {
+        // The command log row is the store's frame, the same in both modes (RT-2017 R6a).
+        let logged =
+            super::sqlreg::guard::frame(|| Self::read_log(c, q::LOCK_LOG, command_id, ctx));
+        if let Some(recorded) = logged? {
             sql::commit(c)?;
             return Ok(recorded);
         }
@@ -252,23 +256,27 @@ impl SqlSiteCommandStore {
                 result.command_id
             )));
         }
-        sql::execute(
-            c,
-            q::INSERT_LOG,
-            &[
-                Param::new("CommandId", command_id),
-                Param::new("Status", result.status.name()),
-                Param::new("ResultJson", result.to_json()),
-                Param::new("AtUtc", sql::utc_datetime(result.at_utc)?),
-            ],
-            ctx,
-        )?;
+        let log_row = [
+            Param::new("CommandId", command_id),
+            Param::new("Status", result.status.name()),
+            Param::new("ResultJson", result.to_json()),
+            Param::new("AtUtc", sql::utc_datetime(result.at_utc)?),
+        ];
+        super::sqlreg::guard::frame(|| sql::execute(c, q::INSERT_LOG, &log_row, ctx))?;
         sql::commit(c)?;
         Ok(result)
     }
 }
 
 impl SiteCommandStore for SqlSiteCommandStore {
+    fn sql_scope(&self, command_type: &str) -> Option<(bool, Option<WireLog>)> {
+        if !super::sqlreg::covered(command_type) {
+            return None;
+        }
+        let check = self.mode == SqlMode::Registry;
+        (check || self.wire.is_some()).then(|| (check, self.wire.clone()))
+    }
+
     fn find_recorded(&self, command_id: Uuid, ctx: &Ctx) -> Result<Option<SyncCommandResult>> {
         let mut c = self.open(ctx)?;
         let r = Self::read_log(&mut c, q::READ_LOG, command_id, ctx);

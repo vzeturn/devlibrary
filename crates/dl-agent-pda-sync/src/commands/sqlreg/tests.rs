@@ -57,7 +57,7 @@ fn every_registered_text_is_a_pinned_text() {
     assert_eq!(n, STATEMENTS, "the registered statements");
 }
 
-const STATEMENTS: usize = 20;
+const STATEMENTS: usize = 39;
 
 fn check(text: &str, params: &[Param]) -> Result<(), String> {
     let mut db = Db::check(None);
@@ -234,4 +234,157 @@ fn sql_mode_parses_the_two_values_only() {
     assert_eq!(SqlMode::parse("Registry"), None);
     assert_eq!(SqlMode::default(), SqlMode::Legacy);
     assert_eq!(SqlMode::Registry.as_str(), "registry");
+}
+
+/// RT-2017 R6a: every statement a covered money verb sends, with the parameters the module builds,
+/// is admitted; the texts behind a row (the check read of the answer) included.
+#[test]
+fn every_money_statement_resolves() {
+    use super::super::batches_foc::FOC_SETTLE;
+    use super::super::batches_folio::CHECK_REOPEN;
+    use super::super::{
+        batches_discount as bd, batches_money as bm, batches_other_pay as bo, sql_discount,
+        sql_money, sql_money_card, sql_other_pay, sql_text as q,
+    };
+    use crate::contracts::wire as w;
+    let rvc = || Param::new("RVCNo", 5i32);
+    ok(q::CHECK_STATE, &[check_param()]);
+    ok(q::CHECK_STATUS, &[rvc(), check_param()]);
+    ok(q::READ_HEADER, &[rvc(), check_param()]);
+    ok(q::CG_TRN_EXISTS, &[]);
+    ok(q::READ_LINES, &[check_param()]);
+    ok(q::READ_LINES_WITH_NOTES, &[check_param()]);
+    let tender = w::OrderTenderAddPayload {
+        rvc_no: 5,
+        check_no: 1001,
+        cashier: "C1".into(),
+        payment_type: "CARD".into(),
+        reference: Some("R".into()),
+        card_type: Some(2),
+        bill_no: Some("B1".into()),
+        trn_code: Some(400),
+        trn_sub: Some(1),
+        ..Default::default()
+    };
+    ok(bm::TENDER_ADD, &sql_money::tender_add_parameters(&tender));
+    ok(
+        bm::TENDER_ADD,
+        &sql_money::tender_add_parameters(&w::OrderTenderAddPayload::default()),
+    );
+    ok(
+        FOC_SETTLE,
+        &sql_money::foc_settle_parameters(&w::OrderFocSettlePayload {
+            note: Some("n".into()),
+            ..Default::default()
+        }),
+    );
+    ok(
+        bm::ROOM_CHARGE_ADD,
+        &sql_money::room_charge_parameters(&w::OrderRoomChargePayload::default()),
+    );
+    ok(
+        bm::TENDER_REMOVE,
+        &sql_money::tender_remove_parameters(&w::OrderTenderRemovePayload::default()),
+    );
+    ok(
+        bm::CHECK_CLOSE,
+        &sql_money::check_close_parameters(&w::OrderCheckClosePayload::default()),
+    );
+    ok(
+        CHECK_REOPEN,
+        &sql_money::check_reopen_parameters(&w::OrderCheckReopenPayload::default()),
+    );
+    ok(
+        bd::DISCOUNT_APPLY,
+        &sql_discount::discount_apply_parameters(&w::OrderDiscountApplyPayload {
+            target_trn_seq: Some(3),
+            percent: Some(dl_decimal::Decimal::from(10)),
+            reason: Some("r".into()),
+            ..Default::default()
+        }),
+    );
+    ok(
+        bd::DISCOUNT_REMOVE,
+        &sql_discount::discount_remove_parameters(&w::OrderDiscountRemovePayload::default()),
+    );
+    ok(
+        bo::TIP_ADD,
+        &sql_other_pay::tip_add_parameters(&w::OrderTipAddPayload::default()),
+    );
+    ok(
+        bo::ROUNDING_SET,
+        &sql_other_pay::rounding_set_parameters(&w::OrderRoundingSetPayload {
+            amount: Some(dl_decimal::Decimal::from(5)),
+            ..Default::default()
+        }),
+    );
+    ok(
+        &sql_money_card::issue_sql(),
+        &sql_money_card::issue_parameters(&w::MoneyCardIssuePayload {
+            holder_name: Some("Holder".into()),
+            ..Default::default()
+        })
+        .unwrap(),
+    );
+    ok(
+        &sql_money_card::top_up_sql(),
+        &sql_money_card::top_up_parameters(&w::MoneyCardTopUpPayload::default()),
+    );
+    ok(
+        &sql_money_card::balance_sql(),
+        &sql_money_card::balance_parameters(&w::MoneyCardBalancePayload {
+            before: Some(9),
+            ..Default::default()
+        }),
+    );
+    // A money text with a parameter of the wrong type is refused.
+    assert!(
+        check(
+            bm::TENDER_REMOVE,
+            &[Param::new("RVCNo", "5"), check_param()]
+        )
+        .is_err()
+    );
+}
+
+fn check_param() -> Param {
+    Param::new("CheckNo", 1001i64)
+}
+
+/// RT-2017 R6a: in a checking scope a statement the registry does not know is refused before it
+/// is sent, inside the verb's transaction; the error rolls that transaction back (the store's
+/// own frame), so what was sent before it never commits.
+#[test]
+fn a_refused_statement_mid_transaction_sends_nothing_and_rolls_back() {
+    use dl_tds::fake::{FakeServer, Script};
+    let srv = FakeServer::start(Script {
+        never_encrypt: true,
+        ..Script::default()
+    })
+    .expect("fake server");
+    let dsn = format!(
+        "Server=127.0.0.1,{};Database=SMILE_POS;Encrypt=false;Connect Timeout=5;User ID=u;Password=p",
+        srv.addr().port()
+    );
+    let cfg: dl_tds::Config = dsn.parse().unwrap();
+    let mut c = dl_tds::Client::connect(&cfg).unwrap();
+    let ctx = Ctx::background();
+    let sent = |srv: &FakeServer| srv.attempts().iter().map(|a| a.requests).sum::<usize>();
+    super::super::sql::begin(&mut c).unwrap();
+    let r = super::guard::scoped(true, None, || -> crate::commands::Result<()> {
+        super::super::sql::query(
+            &mut c,
+            super::super::sql_text::CHECK_STATE,
+            &[check_param()],
+            &ctx,
+        )?;
+        super::super::sql::execute(&mut c, "DELETE FROM dbo.TmpTrn;", &[], &ctx)?;
+        Ok(())
+    });
+    let e = r.expect_err("the unknown statement is refused");
+    assert!(e.to_string().contains("registry:"), "{e}");
+    assert_eq!(sent(&srv), 2, "BEGIN and the admitted statement only");
+    super::super::sql::rollback(&mut c).unwrap();
+    assert_eq!(sent(&srv), 3, "then the rollback, never a COMMIT");
+    assert!(!super::guard::checking(), "the scope ends with the verb");
 }

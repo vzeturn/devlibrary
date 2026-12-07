@@ -16,6 +16,8 @@ pub const COMMAND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(
 /// Runs `sql` with `params` and reads every result set.
 pub fn query(c: &mut Client, sql: &str, params: &[Param], ctx: &Ctx) -> Result<Results> {
     check_ctx(ctx)?;
+    // Registry mode of a covered verb (RT-2017 R6a): the registry admits the statement first.
+    super::sqlreg::guard::admit(sql, params)?;
     c.take_messages();
     c.query(sql, params).map_err(|e| failed(c, e))
 }
@@ -25,8 +27,15 @@ pub fn execute(c: &mut Client, sql: &str, params: &[Param], ctx: &Ctx) -> Result
     Ok(query(c, sql, params, ctx)?.rows_affected())
 }
 
-/// Runs a parameterless statement (transaction control) as a plain batch.
+/// Runs a parameterless statement (a savepoint) as a plain batch; a covered verb's batch is
+/// admitted by the registry like any statement (RT-2017 R6a).
 pub fn batch(c: &mut Client, sql: &str) -> Result<()> {
+    super::sqlreg::guard::admit(sql, &[])?;
+    control(c, sql)
+}
+
+/// Transaction control of the store's frame: the same in both modes, never admitted.
+fn control(c: &mut Client, sql: &str) -> Result<()> {
     c.take_messages();
     c.batch(sql).map(|_| ()).map_err(|e| failed(c, e))
 }
@@ -37,7 +46,7 @@ fn failed(c: &mut Client, e: dl_tds::Error) -> CommandError {
 
 /// `BeginTransaction(IsolationLevel.ReadCommitted)`.
 pub fn begin(c: &mut Client) -> Result<()> {
-    batch(
+    control(
         c,
         "SET TRANSACTION ISOLATION LEVEL READ COMMITTED; BEGIN TRANSACTION;",
     )
@@ -45,12 +54,12 @@ pub fn begin(c: &mut Client) -> Result<()> {
 
 /// `Commit`.
 pub fn commit(c: &mut Client) -> Result<()> {
-    batch(c, "COMMIT TRANSACTION;")
+    control(c, "COMMIT TRANSACTION;")
 }
 
 /// Disposing an uncommitted `SqlTransaction`: rolls back whatever is still open.
 pub fn rollback(c: &mut Client) -> Result<()> {
-    batch(c, "IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;")
+    control(c, "IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;")
 }
 
 /// `ExecuteScalar`: the first column of the first row of the first result set.

@@ -150,6 +150,20 @@ fn all() -> Vec<Found> {
         "money_card.balance_sql",
         &sql_money_card::balance_sql(),
     ));
+    // The concat!-built money batches and check reads the registry admits (RT-2017 R6a).
+    v.push(variant(
+        "batches_money.CHECK_CLOSE",
+        super::batches_money::CHECK_CLOSE,
+    ));
+    v.push(variant(
+        "batches_folio.CHECK_REOPEN",
+        super::batches_folio::CHECK_REOPEN,
+    ));
+    v.push(variant("sql_text.READ_LINES", sql_text::READ_LINES));
+    v.push(variant(
+        "sql_text.READ_LINES_WITH_NOTES",
+        sql_text::READ_LINES_WITH_NOTES,
+    ));
     v.push(variant(
         "money_card_check.money_card_grants_query",
         &money_card_check::money_card_grants_query(),

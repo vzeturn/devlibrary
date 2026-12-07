@@ -27,6 +27,7 @@ use super::sql_store::ConfigSource;
 use crate::util::ctx::Ctx;
 
 pub mod export;
+pub mod guard;
 pub(crate) mod path;
 pub mod samples;
 pub mod table;
@@ -35,6 +36,30 @@ pub mod table;
 mod tests;
 
 use path::RegistryPath;
+
+/// The command verbs whose statements registry mode admits on the command's own connection and
+/// transaction (RT-2017 R6a, [`guard`]): the order money verbs and the money card verbs. Every
+/// other verb runs as before in both modes (the full inventory is in the R6a report).
+pub const COVERED_VERBS: [&str; 13] = [
+    "order.tender_add",
+    "order.tender_remove",
+    "order.room_charge",
+    "order.check_close",
+    "order.check_reopen",
+    "order.foc_settle",
+    "order.discount_apply",
+    "order.discount_remove",
+    "order.tip_add",
+    "order.rounding_set",
+    "moneycard.issue",
+    "moneycard.topup",
+    "moneycard.balance",
+];
+
+/// Whether registry mode admits the statements of `command_type` ([`COVERED_VERBS`]).
+pub fn covered(command_type: &str) -> bool {
+    COVERED_VERBS.contains(&command_type)
+}
 
 /// `modules.pda-sync.sql_mode`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

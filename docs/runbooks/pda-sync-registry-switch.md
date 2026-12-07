@@ -30,6 +30,39 @@ RT-2017 R5. Audience: the person who changes a customer's dl-agent config. Same 
   pooled store connection. A Front Office database name is
   accepted only as a bracketed `[A-Za-z0-9_]+` name (the module already refused anything else).
 
+## Money verbs in registry mode (RT-2017 R6a)
+
+The same setting also covers 13 money verbs: `order.tender_add`, `order.tender_remove`, `order.room_charge`,
+`order.check_close` (the PostToSmile folio post is inside its batch), `order.check_reopen`, `order.foc_settle`,
+`order.discount_apply`, `order.discount_remove`, `order.tip_add`, `order.rounding_set`, `moneycard.issue`,
+`moneycard.topup`, `moneycard.balance` (18 more ops in `module_ops`, 12 of them `kind: write`).
+
+- They do NOT move to the executor's own sessions. A money verb is one transaction on the store connection
+  (`SET TRANSACTION ISOLATION LEVEL READ COMMITTED; BEGIN TRANSACTION;`), with its `dbo.Pda_SyncCommandLog` row in
+  the same transaction, and its batch reaches the Front Office by three-part name inside it. The executor's
+  `tx` would open another session per database family with another `BEGIN` and a 10 s lock timeout, so in
+  registry mode the verb keeps that connection, transaction, isolation, lock waits, command log, exactly-once
+  replay and busy re-run (deadlock 1205 / lock time-out 1222, at most 3 runs, the log row read first) byte for
+  byte. What registry mode adds: every statement of the verb is admitted by the registry before it is sent
+  (the registered text, sha256-pinned, and the parameters the module's own builder declares). A statement the
+  registry does not know fails the verb with `registry: not a registered statement`; nothing of it is sent
+  and the store rolls the whole transaction back (no log row, no COMMIT), like any other error. A refusal is
+  not a busy error, so it is never re-run.
+- The transaction control and the command log row are the store's frame, the same in both modes, and are not
+  admitted statements.
+- Evidence: `cargo test -p dl-agent-pda-sync --test registry_money_wire` (each verb through the executor in
+  both modes on a scripted TDS server: same statements, same outcome, same request count at the server; a
+  failure after the batch was sent reaches the server as BEGIN, log read, batch, ROLLBACK) and the
+  `sqlreg` unit tests (`every_money_statement_resolves`, `a_refused_statement_mid_transaction_sends_nothing_and_rolls_back`).
+- Every other write verb (non-money order and table verbs, `txn.*`, stock, master, meal check, tip group,
+  `txn.fo_post_batch`, `txn.ar_post_invoice`, the A/R corrections) and the reads `pos.stock_balance`,
+  `pos.order_residue`, `sync.verify` still run the legacy way in both modes.
+- Canary for the money verbs: on azolo-demo only, after the read canary passed. Take an order end to end in
+  registry mode (open, post, tender, discount, close, reopen, close again, money card issue/top-up/balance),
+  then check: every command `applied`, no `registry:` in any `last_error`, the bill and the folio post
+  equal to the same flow in legacy mode. Never on a live site before the money SQL tests ran against a SQL
+  Server in registry mode (not done in R6a: no fixture was reachable).
+
 ## The setting
 
 `modules.pda-sync.sql_mode` in the site's dl-agent remote config (bound as `Agent:sql_mode`):

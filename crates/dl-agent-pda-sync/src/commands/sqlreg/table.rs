@@ -15,11 +15,15 @@
 //! and picture texts reach their database by three-part name, as they do in the legacy mode.
 
 use dl_agent_ops::stmt::{Stmt, StmtParam, StmtParamType, StmtRegistry};
+use dl_tds::{Param, ParamValue};
 
+use super::super::batches_foc::FOC_SETTLE;
+use super::super::batches_folio::CHECK_REOPEN;
 use super::super::{
-    fo_common, fo_inhouse, pos_bills, pos_revenue, sql_fo_ar, sql_fo_guest_picture,
-    sql_fo_hotel_date, sql_fo_post_batch, sql_meal_check, sql_meal_groups, sql_po_number_read,
-    sql_txn_room_charge,
+    batches_discount, batches_money, batches_other_pay, fo_common, fo_inhouse, pos_bills,
+    pos_revenue, sql_discount, sql_fo_ar, sql_fo_guest_picture, sql_fo_hotel_date,
+    sql_fo_post_batch, sql_meal_check, sql_meal_groups, sql_money, sql_money_card, sql_other_pay,
+    sql_po_number_read, sql_text, sql_txn_room_charge,
 };
 
 /// SMILE_POS: the connection of every legacy read.
@@ -40,7 +44,69 @@ struct C {
     variant: Option<&'static str>,
     text: String,
     params: &'static str,
+    /// Parameters taken from the module's own builder (RT-2017 R6a), see [`built`].
+    built: Vec<StmtParam>,
     dbs: Vec<&'static str>,
+}
+
+/// The declared type of a parameter the module builds: the dl-tds value it binds.
+fn type_of(p: &Param) -> StmtParamType {
+    match p.value() {
+        ParamValue::Bool(_) => StmtParamType::Bit,
+        ParamValue::U8(_) => StmtParamType::TinyInt,
+        ParamValue::I16(_) => StmtParamType::SmallInt,
+        ParamValue::I32(_) => StmtParamType::Int,
+        ParamValue::I64(_) => StmtParamType::BigInt,
+        ParamValue::F64(_) => StmtParamType::Float,
+        ParamValue::Decimal(_) => StmtParamType::Decimal,
+        ParamValue::String(_) => StmtParamType::NVarChar,
+        ParamValue::VarChar(_) => StmtParamType::VarChar,
+        ParamValue::Bytes(_) => StmtParamType::VarBinary,
+        ParamValue::Date(_) => StmtParamType::Date,
+        ParamValue::DateTime(_) => StmtParamType::DateTime2,
+        other => panic!(
+            "parameter {} binds {other:?}, which a registry statement cannot declare",
+            p.name()
+        ),
+    }
+}
+
+fn is_null(v: &ParamValue) -> bool {
+    match v {
+        ParamValue::Null => true,
+        ParamValue::Bool(x) => x.is_none(),
+        ParamValue::U8(x) => x.is_none(),
+        ParamValue::I16(x) => x.is_none(),
+        ParamValue::I32(x) => x.is_none(),
+        ParamValue::I64(x) => x.is_none(),
+        ParamValue::F64(x) => x.is_none(),
+        ParamValue::Decimal(x) => x.is_none(),
+        ParamValue::String(x) | ParamValue::VarChar(x) => x.is_none(),
+        ParamValue::Bytes(x) => x.is_none(),
+        ParamValue::Date(x) => x.is_none(),
+        ParamValue::DateTime(x) => x.is_none(),
+        _ => false,
+    }
+}
+
+/// A text with the parameters its builder makes for an empty (`Default`) payload (RT-2017 R6a):
+/// names, order and types are the builder's own, so the registry cannot drift from the module.
+/// A parameter the empty payload leaves NULL (an optional field) is declared nullable; every
+/// other one is required.
+fn built(text: impl Into<String>, params: &[Param]) -> C {
+    C {
+        variant: None,
+        text: text.into(),
+        params: "",
+        built: params
+            .iter()
+            .map(|p| {
+                let sp = StmtParam::new(p.name(), type_of(p));
+                if is_null(p.value()) { sp.null() } else { sp }
+            })
+            .collect(),
+        dbs: Vec::new(),
+    }
 }
 
 fn c(text: impl Into<String>, params: &'static str) -> C {
@@ -48,6 +114,7 @@ fn c(text: impl Into<String>, params: &'static str) -> C {
         variant: None,
         text: text.into(),
         params,
+        built: Vec::new(),
         dbs: Vec::new(),
     }
 }
@@ -70,6 +137,7 @@ fn on_db(built: &str, ph: &'static str) -> C {
         variant: None,
         text: built.replace(&bracketed, &format!("{{{ph}}}")),
         params: "",
+        built: Vec::new(),
         dbs: vec![ph],
     }
 }
@@ -83,11 +151,27 @@ fn with(mut call: C, params: &'static str) -> C {
 struct D {
     op: &'static str,
     family: &'static str,
+    kind: &'static str,
     calls: Vec<C>,
 }
 
 fn d(op: &'static str, family: &'static str, calls: Vec<C>) -> D {
-    D { op, family, calls }
+    D {
+        op,
+        family,
+        kind: "read",
+        calls,
+    }
+}
+
+/// A write op (RT-2017 R6a): runs only inside the command's own transaction.
+fn w(op: &'static str, family: &'static str, calls: Vec<C>) -> D {
+    D {
+        op,
+        family,
+        kind: "write",
+        calls,
+    }
 }
 
 /// `Name:type` (required) or `Name:type?` (may be null).
@@ -108,6 +192,163 @@ fn fo_db(sql: &str) -> String {
 }
 
 fn defs() -> Vec<D> {
+    let mut v = reads();
+    v.extend(writes());
+    v
+}
+
+/// The money verbs of RT-2017 R6a and the reads they make inside their command transaction (the
+/// fingerprint guard, the check read of the answer), plus the money card reads and writes. Each
+/// one is a single statement (a whole T-SQL batch for the money verbs) sent on the command's own
+/// connection and transaction; the registry only admits it (see `super::guard`).
+fn writes() -> Vec<D> {
+    use crate::contracts::wire as p;
+    vec![
+        // The guard and the answer every order money verb shares.
+        d(
+            "pos.check.get.state",
+            POS,
+            vec![c(sql_text::CHECK_STATE, "CheckNo:bigint")],
+        ),
+        // The open-check probe of the discount verbs.
+        d(
+            "pos.check.get.status",
+            POS,
+            vec![c(sql_text::CHECK_STATUS, "RVCNo:int CheckNo:bigint")],
+        ),
+        d(
+            "pos.check.get.header",
+            POS,
+            vec![c(sql_text::READ_HEADER, "RVCNo:int CheckNo:bigint")],
+        ),
+        d(
+            "pos.check.get.noteTable",
+            POS,
+            vec![c(sql_text::CG_TRN_EXISTS, "")],
+        ),
+        d(
+            "pos.check.list.lines",
+            POS,
+            vec![
+                c(sql_text::READ_LINES, "CheckNo:bigint").v("plain"),
+                c(sql_text::READ_LINES_WITH_NOTES, "CheckNo:bigint").v("notes"),
+            ],
+        ),
+        // order.tender_add / order.foc_settle / order.room_charge / order.tender_remove
+        w(
+            "pos.payment.add.tender",
+            POS,
+            vec![built(
+                batches_money::TENDER_ADD,
+                &sql_money::tender_add_parameters(&p::OrderTenderAddPayload::default()),
+            )],
+        ),
+        w(
+            "pos.payment.add.foc",
+            POS,
+            vec![built(
+                FOC_SETTLE,
+                &sql_money::foc_settle_parameters(&p::OrderFocSettlePayload::default()),
+            )],
+        ),
+        w(
+            "pos.payment.add.roomCharge",
+            POS,
+            vec![built(
+                batches_money::ROOM_CHARGE_ADD,
+                &sql_money::room_charge_parameters(&p::OrderRoomChargePayload::default()),
+            )],
+        ),
+        w(
+            "pos.payment.remove.tender",
+            POS,
+            vec![built(
+                batches_money::TENDER_REMOVE,
+                &sql_money::tender_remove_parameters(&p::OrderTenderRemovePayload::default()),
+            )],
+        ),
+        // order.tip_add / order.rounding_set
+        w(
+            "pos.payment.add.tip",
+            POS,
+            vec![built(
+                batches_other_pay::TIP_ADD,
+                &sql_other_pay::tip_add_parameters(&p::OrderTipAddPayload::default()),
+            )],
+        ),
+        w(
+            "pos.check.change.rounding",
+            POS,
+            vec![built(
+                batches_other_pay::ROUNDING_SET,
+                &sql_other_pay::rounding_set_parameters(&p::OrderRoundingSetPayload::default()),
+            )],
+        ),
+        // order.discount_apply / order.discount_remove
+        w(
+            "pos.check.apply.discount",
+            POS,
+            vec![built(
+                batches_discount::DISCOUNT_APPLY,
+                &sql_discount::discount_apply_parameters(&p::OrderDiscountApplyPayload::default()),
+            )],
+        ),
+        w(
+            "pos.check.remove.discount",
+            POS,
+            vec![built(
+                batches_discount::DISCOUNT_REMOVE,
+                &sql_discount::discount_remove_parameters(&p::OrderDiscountRemovePayload::default()),
+            )],
+        ),
+        // order.check_close (with the PostToSmile folio post inside the batch) / order.check_reopen
+        w(
+            "pos.check.close.bill",
+            POS,
+            vec![built(
+                batches_money::CHECK_CLOSE,
+                &sql_money::check_close_parameters(&p::OrderCheckClosePayload::default()),
+            )],
+        ),
+        w(
+            "pos.check.reopen.bill",
+            POS,
+            vec![built(
+                CHECK_REOPEN,
+                &sql_money::check_reopen_parameters(&p::OrderCheckReopenPayload::default()),
+            )],
+        ),
+        // moneycard.issue / moneycard.topup / moneycard.balance
+        w(
+            "pos.payment.create.moneyCard",
+            POS,
+            vec![built(
+                sql_money_card::issue_sql(),
+                &sql_money_card::issue_parameters(&p::MoneyCardIssuePayload::default())
+                    .expect("the issue parameters of an empty payload"),
+            )],
+        ),
+        w(
+            "pos.payment.add.moneyCardTopUp",
+            POS,
+            vec![built(
+                sql_money_card::top_up_sql(),
+                &sql_money_card::top_up_parameters(&p::MoneyCardTopUpPayload::default()),
+            )],
+        ),
+        d(
+            "pos.payment.get.moneyCardBalance",
+            POS,
+            vec![built(
+                sql_money_card::balance_sql(),
+                &sql_money_card::balance_parameters(&p::MoneyCardBalancePayload::default()),
+            )],
+        ),
+    ]
+}
+
+/// The read verbs of RT-2017 R5.
+fn reads() -> Vec<D> {
     vec![
         // pos.revenue_summary
         d(
@@ -261,8 +502,26 @@ fn build(def: &D, call: &C) -> Stmt {
     for ph in &call.dbs {
         st = st.dynamic_db(ph);
     }
+    // A money batch that posts to the Front Office runs its three-part-name statements through
+    // sp_executesql over the RVC's InterfaceDB (RT-2017 R6a): the pinned batch text is what is
+    // admitted, the dynamic statement inside it is the batch's own.
+    if def.kind == "write" && call.text.to_ascii_lowercase().contains("sp_executesql") {
+        st = st.executesql();
+    }
     for p in parse_params(call.params) {
         st = st.param(p);
+    }
+    let lower = call.text.to_ascii_lowercase();
+    for p in &call.built {
+        // The legacy builder sends a parameter its text never reads (`order.tender_remove`
+        // sends @Cashier): the wire must stay identical, and a declared parameter must be used,
+        // so the statement accepts that one undeclared (RT-2017 R6a); every declared one is
+        // still checked by name, type and nullability.
+        if lower.contains(&format!("@{}", p.name.to_ascii_lowercase())) {
+            st = st.param(p.clone());
+        } else {
+            st = st.open_params();
+        }
     }
     st
 }
@@ -279,7 +538,7 @@ pub fn registry() -> StmtRegistry {
     reg
 }
 
-/// One op of the table, for the registry export: name and database. Every op is a read.
-pub(crate) fn ops() -> Vec<(&'static str, &'static str)> {
-    defs().iter().map(|d| (d.op, d.family)).collect()
+/// One op of the table, for the registry export: name, database and kind (`read`/`write`).
+pub(crate) fn ops() -> Vec<(&'static str, &'static str, &'static str)> {
+    defs().iter().map(|d| (d.op, d.family, d.kind)).collect()
 }

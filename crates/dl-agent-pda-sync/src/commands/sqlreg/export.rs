@@ -28,7 +28,7 @@ fn target(db: &str) -> &'static str {
 fn ops() -> Vec<Value> {
     let reg = statements();
     let mut out = Vec::new();
-    for (name, db) in table_ops() {
+    for (name, db, kind) in table_ops() {
         let mut calls = Vec::new();
         for st in reg.iter().filter(|s| s.id == name) {
             let mut c = Map::new();
@@ -65,12 +65,12 @@ fn ops() -> Vec<Value> {
             c.insert("params", Value::Array(params));
             calls.push(Value::Object(c));
         }
-        out.push(op(name, db, calls));
+        out.push(op(name, db, kind, calls));
     }
     out
 }
 
-fn op(name: &str, db: &str, calls: Vec<Value>) -> Value {
+fn op(name: &str, db: &str, kind: &str, calls: Vec<Value>) -> Value {
     let parts: Vec<&str> = name.split('.').collect();
     let mut m = Map::new();
     m.insert("name", name);
@@ -80,7 +80,7 @@ fn op(name: &str, db: &str, calls: Vec<Value>) -> Value {
     m.insert("verb", parts[2]);
     m.insert("sub", parts[3]);
     m.insert("contract_ver", 1i64);
-    m.insert("kind", "read");
+    m.insert("kind", kind);
     m.insert("target", target(db));
     m.insert("target_db", db);
     m.insert("timeout_ms", 15_000i64);

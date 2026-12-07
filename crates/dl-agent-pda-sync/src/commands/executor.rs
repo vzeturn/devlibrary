@@ -347,7 +347,14 @@ impl SiteCommandExecutor {
 
     /// Runs `command` (`ExecuteAsync`).
     pub fn execute(&self, command: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
-        let result = match self.dispatch(command, ctx) {
+        // RT-2017 R6a: a covered verb's statements are admitted by the registry in registry mode.
+        let dispatched = match self.store.sql_scope(&command.type_) {
+            Some((check, wire)) => {
+                super::sqlreg::guard::scoped(check, wire, || self.dispatch(command, ctx))
+            }
+            None => self.dispatch(command, ctx),
+        };
+        let result = match dispatched {
             Ok(r) => r,
             Err(e)
                 if (is_order_verb(&command.type_)

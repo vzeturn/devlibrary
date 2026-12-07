@@ -255,7 +255,7 @@ fn module_ops_never_reach_a_hello_or_the_registry_hash() {
         "4937b161af69ebdcd3bf6412b52f451499d03b17753d9b3073408a883427e211"
     );
     assert_eq!(r.ops().len(), 622);
-    assert_eq!(r.module_ops().len(), 32 + 79 + 43 + 18);
+    assert_eq!(r.module_ops().len(), 32 + 79 + 43 + 36);
     assert_eq!(r.profile_names(), ["azolo-bo", "azolo-pur", "smile-pms"]);
     let names = r.module_profile("azolo-einvoice").unwrap();
     assert_eq!(names.len(), 32);
@@ -270,9 +270,10 @@ fn module_ops_never_reach_a_hello_or_the_registry_hash() {
     assert!(hotellink.iter().all(|n| r.module_op(n).is_some()));
     assert!(r.module_op("fo.reservation.list.liveFolios").is_some());
     let pda_order = r.module_profile("azolo-pda-order").unwrap();
-    assert_eq!(pda_order.len(), 18);
+    assert_eq!(pda_order.len(), 36);
     assert!(pda_order.iter().all(|n| r.module_op(n).is_some()));
     assert!(r.module_op("fo.hotel.get.currentDate").is_some());
+    assert!(r.module_op("pos.check.close.bill").is_some());
     // No module op resolves as a wire op or an alias: a frame cannot name one.
     for n in names
         .iter()

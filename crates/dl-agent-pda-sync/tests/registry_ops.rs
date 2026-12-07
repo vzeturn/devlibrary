@@ -52,7 +52,8 @@ fn the_registry_lists_exactly_the_ops_the_code_registers() {
     assert_eq!(want.len(), OPS, "the pda-sync ops");
 }
 
-const OPS: usize = 18;
+/// 18 read ops of R5, 18 of R6a (12 money writes, 6 reads they make or the money card balance).
+const OPS: usize = 36;
 
 #[test]
 fn the_azolo_pda_order_profile_lists_every_pda_sync_op() {
@@ -104,11 +105,17 @@ fn names_use_the_closed_lists_and_the_family_is_the_database() {
             !lower.starts_with("pda") && !lower.starts_with("sync"),
             "{name}: the module is never an area"
         );
-        assert_eq!(
-            op["kind"].as_str(),
-            Some("read"),
-            "{name}: R5 registers reads only"
+        let kind = op["kind"].as_str();
+        assert!(
+            kind == Some("read") || kind == Some("write"),
+            "{name}: a module op reads or writes"
         );
+        if kind == Some("write") {
+            assert!(
+                WRITES.contains(&name),
+                "{name}: only the money verbs of R6a write"
+            );
+        }
         assert_eq!(
             format!("{family}.{area}.{verb}.{}", op["sub"].as_str().unwrap()),
             name
@@ -132,6 +139,22 @@ fn the_ops_are_never_wire_ops() {
     }
 }
 
+/// The write ops (RT-2017 R6a): each runs only inside its command's own transaction.
+const WRITES: [&str; 12] = [
+    "pos.payment.add.tender",
+    "pos.payment.add.foc",
+    "pos.payment.add.roomCharge",
+    "pos.payment.remove.tender",
+    "pos.payment.add.tip",
+    "pos.check.change.rounding",
+    "pos.check.apply.discount",
+    "pos.check.remove.discount",
+    "pos.check.close.bill",
+    "pos.check.reopen.bill",
+    "pos.payment.create.moneyCard",
+    "pos.payment.add.moneyCardTopUp",
+];
+
 /// The calls: fixed texts, templates over a database placeholder.
 #[test]
 fn every_call_has_its_sha256_and_typed_parameters() {
@@ -149,7 +172,7 @@ fn every_call_has_its_sha256_and_typed_parameters() {
     }
     assert_eq!(
         (fixed, on_db),
-        (10, 10),
+        (29, 10),
         "fixed texts, texts over a database"
     );
 }
