@@ -253,7 +253,11 @@ pub fn hooks() -> RuntimeHooks {
     RuntimeHooks {
         capture: Some(sql_capture),
         before_capture: vec![command_services],
-        after_capture: vec![crate::printrelay::service::services, staff_services],
+        after_capture: vec![
+            crate::printrelay::service::services,
+            staff_services,
+            super::sync_parity::services,
+        ],
     }
 }
 

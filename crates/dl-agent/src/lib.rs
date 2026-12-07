@@ -54,6 +54,7 @@ pub mod sql_backup;
 pub mod sql_restore_test;
 pub mod store;
 pub mod supervisor;
+pub mod sync_parity;
 pub mod sys_module;
 pub mod sys_verbs;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
