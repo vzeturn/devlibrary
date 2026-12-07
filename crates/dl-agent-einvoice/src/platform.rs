@@ -61,6 +61,9 @@ pub struct HubConfig {
     pub collect_profile: CollectProfile,
     /// An operator asked for a fresh sender diagnostic (`diagnose_requested`, RT-0437).
     pub diagnose_requested: bool,
+    /// FO:/POS: bills the hub holds as empty-header DRAFTs (`recollect`, RT-2334 /
+    /// Go RT-2103): their collected marker is cleared once per process. Absent: empty.
+    pub recollect: Vec<String>,
 }
 
 /// One per-item outcome of `/invoices:push`.
@@ -306,6 +309,7 @@ impl Platform {
                 .get("diagnose_requested")
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
+            recollect: crate::recollect::parse_list(v.get("recollect")),
         })
     }
 
