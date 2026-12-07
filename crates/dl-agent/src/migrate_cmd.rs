@@ -251,24 +251,23 @@ pub fn run_capped(mut p: Process, timeout: Duration, cap: usize) -> (Option<i32>
     let Ok(mut child) = p.spawn() else {
         return (None, String::new());
     };
+    let kept = std::sync::Arc::new(std::sync::Mutex::new(Vec::<u8>::new()));
     let reader = child.stdout.take().map(|mut out| {
+        let kept = std::sync::Arc::clone(&kept);
         std::thread::spawn(move || {
             use std::io::Read;
-            let mut kept: Vec<u8> = Vec::new();
             let mut buf = [0u8; 65536];
             while let Ok(n) = out.read(&mut buf) {
                 if n == 0 {
                     break;
                 }
-                kept.extend_from_slice(&buf[..n]);
-                if kept.len() > cap * 2 {
-                    kept.drain(..kept.len() - cap);
+                let mut k = kept.lock().unwrap_or_else(|e| e.into_inner());
+                k.extend_from_slice(&buf[..n]);
+                if k.len() > cap * 2 {
+                    let drop_to = k.len() - cap;
+                    k.drain(..drop_to);
                 }
             }
-            if kept.len() > cap {
-                kept.drain(..kept.len() - cap);
-            }
-            kept
         })
     });
     let start = Instant::now();
@@ -285,15 +284,24 @@ pub fn run_capped(mut p: Process, timeout: Duration, cap: usize) -> (Option<i32>
             }
         }
     };
-    // After a kill a grandchild may hold the pipe open: do not wait for the reader then.
-    let out = match (code, reader) {
-        (Some(_), Some(r)) => r.join().map(|b| String::from_utf8_lossy(&b).into_owned()),
-        _ => Ok(String::new()),
-    };
-    match code {
-        Some(c) => (c, out.unwrap_or_default()),
-        None => (None, String::new()),
+    // After a kill a grandchild may hold the pipe open: wait for the reader only briefly then,
+    // and keep what the tool printed so far (its last step says where it hung, RT-2153).
+    if let Some(r) = reader {
+        if code.is_some() {
+            let _ = r.join();
+        } else {
+            let t = Instant::now();
+            while !r.is_finished() && t.elapsed() < Duration::from_secs(1) {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
     }
+    let mut k = kept.lock().unwrap_or_else(|e| e.into_inner());
+    if k.len() > cap {
+        let drop_to = k.len() - cap;
+        k.drain(..drop_to);
+    }
+    (code.flatten(), String::from_utf8_lossy(&k).into_owned())
 }
 
 impl ToolRunner for PowerShell {
@@ -387,6 +395,30 @@ pub fn summarize(stdout: &str) -> (Option<String>, BTreeMap<String, u64>) {
     (state, counts)
 }
 
+/// The last `==> <step>` line the tool printed as a fixed word (never the tool's own text), so a
+/// timeout says where the tool hung. `None` when it printed no step.
+pub fn last_step(stdout: &str) -> Option<&'static str> {
+    const STEPS: &[(&str, &str)] = &[
+        ("Looking for the old IIS site", "finding_site"),
+        ("Connecting to the database", "connecting_database"),
+        ("Reading the old configuration", "reading_configuration"),
+        ("Dry run", "dry_run_summary"),
+        ("Sending to", "sending"),
+        ("Done", "done"),
+    ];
+    let step = stdout
+        .lines()
+        .rev()
+        .find_map(|l| l.trim().strip_prefix("==>"))?
+        .trim();
+    Some(
+        STEPS
+            .iter()
+            .find(|(p, _)| step.starts_with(p))
+            .map_or("unknown", |(_, w)| w),
+    )
+}
+
 /// Finds the folder of an IIS site by name; tests fake it ([`iis_site_path`] on a machine).
 pub type SiteResolver<'a> = &'a dyn Fn(&str) -> Option<String>;
 
@@ -407,23 +439,22 @@ pub fn run_arrival(
         (
             "failed".to_string(),
             BTreeMap::new(),
-            "the migration tool Migrate-Iis.ps1 is not installed",
+            "the migration tool Migrate-Iis.ps1 is not installed".to_string(),
         )
     } else if let Some(site_path) = site_path {
         let args = tool_args(req, &site_path);
         let (code, out) = runner.run(&script, &args, &tool_vars(&req.vars));
         let (state, counts) = summarize(&out);
         match code {
-            None if req.dry_run => (
-                "failed".to_string(),
-                counts,
-                "dry_run_timeout: no result from the migration tool (did not start, or ran past the 300 s dry-run limit)",
-            ),
-            None => (
-                "failed".to_string(),
-                counts,
-                "the migration tool did not start or timed out",
-            ),
+            None => {
+                let msg = match (req.dry_run, last_step(&out)) {
+                    (true, Some(s)) => format!("dry_run_timeout: no result from the migration tool within the 300 s dry-run limit; last step: {s}"),
+                    (true, None) => "dry_run_timeout: no result from the migration tool (did not start, or ran past the 300 s dry-run limit); no step reached".to_string(),
+                    (false, Some(s)) => format!("the migration tool timed out; last step: {s}"),
+                    (false, None) => "the migration tool did not start or timed out".to_string(),
+                };
+                ("failed".to_string(), counts, msg)
+            }
             Some(0) => (
                 // The tool's word is bounded by the request: a dry run can only end
                 // `dry_run_ok`, a real run `done` or `partial`.
@@ -434,26 +465,26 @@ pub fn run_arrival(
                 }
                 .to_string(),
                 counts,
-                "the migration tool finished",
+                "the migration tool finished".to_string(),
             ),
             Some(_) => (
                 "failed".to_string(),
                 counts,
-                "the migration tool reported a failure",
+                "the migration tool reported a failure".to_string(),
             ),
         }
     } else {
         (
             "failed".to_string(),
             BTreeMap::new(),
-            "the site is not an IIS site on this machine",
+            "the site is not an IIS site on this machine".to_string(),
         )
     };
     let mut outcome = Outcome {
         state,
         dry_run: req.dry_run,
         counts,
-        message: message.to_string(),
+        message,
         at: now(),
         status_saved: true,
     };
