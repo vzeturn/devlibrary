@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "ead77db0e5550b6d9bf8641a9940bc9536cedb8b328f8c9c9fa00d4911ef3e15",
+    "allowlist_hash": "ce6ac3b1a8057f0e0958ad6ad5c7045106a38292d86fa1d8188fd4d3f39f2c92",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -453,7 +453,9 @@
       "SMILE_Pur_SecClerkRights",
       "SMILE_Pur_SecClerkRightsSet",
       "SMILE_Pur_SecReportGrants",
-      "SMILE_Pur_SecReportGrantsSet"
+      "SMILE_Pur_SecReportGrantsSet",
+      "SMILE_Pur_StrHandoff",
+      "SMILE_Pur_StrReopen"
     ],
     "tables": [
       {
@@ -4133,7 +4135,9 @@
         "bo.security.list.reportGrants",
         "bo.security.apply.reportGrants",
         "bo.inventory.list.itemDefsAfter",
-        "bo.po.list.headersAfter"
+        "bo.po.list.headersAfter",
+        "bo.storeRequisition.handoff",
+        "bo.storeRequisition.reopen"
       ]
     },
     "azolo-bo": {
@@ -7783,6 +7787,16 @@
     {
       "from": "bo.pur.poAfter",
       "to": "bo.po.list.headersAfter",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purStr.handoff",
+      "to": "bo.storeRequisition.handoff",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purStr.reopen",
+      "to": "bo.storeRequisition.reopen",
       "until": "2027-02-28"
     }
   ],
@@ -45031,6 +45045,92 @@
             ],
             "max_rows": 5000
           }
+        }
+      ]
+    },
+    {
+      "name": "bo.storeRequisition.handoff",
+      "manifest_name": "bo.purStr.handoff",
+      "manifest_index": 643,
+      "family": "bo",
+      "area": "storeRequisition",
+      "verb": "handoff",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_StrHandoff",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "Seq",
+              "type": "bigint",
+              "arg": "seq"
+            },
+            {
+              "name": "Expected",
+              "type": "tinyint",
+              "arg": "expected"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.storeRequisition.reopen",
+      "manifest_name": "bo.purStr.reopen",
+      "manifest_index": 644,
+      "family": "bo",
+      "area": "storeRequisition",
+      "verb": "reopen",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": false,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_StrReopen",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "Seq",
+              "type": "bigint",
+              "arg": "seq"
+            },
+            {
+              "name": "VNo",
+              "type": "varchar",
+              "arg": "number",
+              "size": 20
+            },
+            {
+              "name": "VPeriod",
+              "type": "int",
+              "arg": "period"
+            },
+            {
+              "name": "Reason",
+              "type": "nvarchar",
+              "arg": "reason",
+              "size": 500
+            }
+          ]
         }
       ]
     }

@@ -429,8 +429,8 @@ fn registry_counts_are_the_adr_numbers() {
     );
     assert_eq!(
         arr(&reg, "ops").len(),
-        622,
-        "20 bo.inv.rcv* un-merged (RT-2083) on top of: 593 manifest ops + bo.purSec.options - 40 retired + 18 fo.lookup.* reads azolo-pms calls (RT-2055 phase 4) + 16 bo.gl (RT-1991) + 4 bo.security rights / report grants (RT-1856) + 8 RT-1711 fo.lookup selects + fo.discrepancy.rooms un-merged (RT-1711) + bo.pur.itemsAfter and bo.pur.poAfter (RT-2274)"
+        624,
+        "20 bo.inv.rcv* un-merged (RT-2083) on top of: 593 manifest ops + bo.purSec.options - 40 retired + 18 fo.lookup.* reads azolo-pms calls (RT-2055 phase 4) + 16 bo.gl (RT-1991) + 4 bo.security rights / report grants (RT-1856) + 8 RT-1711 fo.lookup selects + fo.discrepancy.rooms un-merged (RT-1711) + bo.pur.itemsAfter and bo.pur.poAfter (RT-2274) + bo.purStr.handoff and bo.purStr.reopen (RT-1858)"
     );
 }
 
