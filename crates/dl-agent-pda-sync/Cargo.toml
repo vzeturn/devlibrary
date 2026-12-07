@@ -39,3 +39,5 @@ workspace = true
 [dev-dependencies]
 # The SQL pin helpers (RT-2055 R1): builder variants are pinned by tests in this crate.
 dl-agent-ops.workspace = true
+# The parity oracle's live test (RT-2195, ADR 0244) snapshots and diffs two fixture clones.
+dl-parity-oracle.workspace = true
