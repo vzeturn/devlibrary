@@ -4,7 +4,7 @@
 //! the bill fails Validate on Σ detail != merged. Cases mirror
 //! `fo_detail_realign_test.go` (azolo-einvoice 214e071a).
 
-use super::apportion_detail_tax;
+use super::{apportion_detail_tax, realign_detail_to_folio};
 use crate::config::Rules;
 use crate::domain::{CollectedInvoice, DetailItem, InvoiceLine, MergedLine, TaxBreakdown};
 
@@ -187,4 +187,43 @@ fn far_off_detail_still_fails_loud() {
         res.is_err(),
         "want a fail-loud error for a detail at 40% of its folio charge"
     );
+}
+
+#[test]
+fn detail_on_or_within_rounding_of_folio_is_left_alone() {
+    // Equal to the folio net, and within ±n (n = 2 items): no realign.
+    for items in [
+        vec![item("1", 60000, 0, 0), item("2", 40000, 0, 0)],
+        vec![item("1", 59999, 0, 0), item("2", 40000, 0, 0)],
+        vec![item("1", 60001, 0, 0), item("2", 40001, 0, 0)],
+    ] {
+        let mut ln = line("200", "", 100000, 0, 0, items);
+        let before = ln.clone();
+        realign_detail_to_folio(&mut ln);
+        assert_eq!(ln, before, "net and unit price must stay unchanged");
+    }
+}
+
+#[test]
+fn three_items_with_rounding_remainder_sum_exactly_to_folio() {
+    // 90% of the folio: in band; 100000 over three equal weights leaves 1 VND over.
+    let mut ln = line(
+        "200",
+        "",
+        100000,
+        0,
+        0,
+        vec![
+            item("1", 30000, 0, 0),
+            item("2", 30000, 0, 0),
+            item("3", 30000, 0, 0),
+        ],
+    );
+    realign_detail_to_folio(&mut ln);
+    let nets: Vec<i64> = ln.detail.iter().map(|d| d.amount).collect();
+    assert_eq!(nets, vec![33334, 33333, 33333]);
+    assert_eq!(nets.iter().sum::<i64>(), 100000);
+    for d in &ln.detail {
+        assert_eq!(d.unit_price, d.amount, "unit price follows net (qty 1)");
+    }
 }
