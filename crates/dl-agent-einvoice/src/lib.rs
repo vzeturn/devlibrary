@@ -33,6 +33,7 @@ pub mod platform;
 pub mod pos;
 pub mod pos_names;
 pub mod profile;
+pub mod recollect;
 pub mod relay;
 pub mod runner;
 pub mod sql;

@@ -233,35 +233,79 @@ fn snap_detail_to_folio(ln: &mut InvoiceLine) {
 const FO_DETAIL_REALIGN_MIN_PERMILLE: i64 = 800;
 const FO_DETAIL_REALIGN_MAX_PERMILLE: i64 = 1250;
 
+/// What `realign_detail_to_folio` did, appended (numbers and words only, never SQL
+/// text) to a detail VAT error so a skipped or ineffective realign shows in the log.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Realign {
+    /// The line has no detail items.
+    NoDetail,
+    /// The folio NET is zero or negative (credit or void line).
+    FolioNotPositive,
+    /// An item has a negative NET (credit row): not a net/gross shift.
+    CreditItem,
+    /// Σ detail NET is within ±n of the folio NET (already snapped).
+    WithinRounding,
+    /// Σ detail NET is outside [0.80, 1.25] of the folio NET: a real discrepancy.
+    OutOfBand,
+    /// The folio NET was re-apportioned over the items.
+    Applied,
+}
+
+impl Realign {
+    fn word(self) -> &'static str {
+        match self {
+            Realign::NoDetail => "skipped no_detail",
+            Realign::FolioNotPositive => "skipped folio_net_not_positive",
+            Realign::CreditItem => "skipped credit_item",
+            Realign::WithinRounding => "skipped within_rounding",
+            Realign::OutOfBand => "skipped out_of_band",
+            Realign::Applied => "applied",
+        }
+    }
+}
+
 /// `realignFODetailToFolio` (RT-2324, Go RT-2081): re-apportions the folio NET over
 /// the detail items when Σ detail NET is off by more than the ±n rounding the snap
 /// absorbs but within the band a wrong `ItemGroup.IsPriceNet` explains (Wyndham
 /// ratio ~0.0775, Victory ~0.117). Each item keeps its share ∝ its own amount; its
 /// unit price follows. Tax and SC buckets are left to the apportion that follows.
-fn realign_detail_to_folio(ln: &mut InvoiceLine) {
+///
+/// RT-2324b: a zero-NET item (a free modifier or comp line under the charge) is not a
+/// credit and no longer blocks the realign; it keeps 0 (weight 0) while the priced
+/// items take the folio NET. Go's `realignFODetailToFolio` still returns on
+/// `Amount <= 0` (follow-up RT for the Go agent). Negative items still skip.
+/// Returns the outcome and Σ detail NET before the realign.
+fn realign_detail_to_folio(ln: &mut InvoiceLine) -> (Realign, i64) {
     let n = ln.detail.len() as i64;
     let merged = ln.merged.amount;
-    if n == 0 || merged <= 0 {
-        return;
+    let sum: i64 = ln.detail.iter().map(|d| d.amount).sum();
+    if n == 0 {
+        return (Realign::NoDetail, sum);
     }
-    if ln.detail.iter().any(|d| d.amount <= 0) {
-        return; // credits or zero rows: not a net/gross shift
+    if merged <= 0 {
+        return (Realign::FolioNotPositive, sum);
     }
-    let weights: Vec<i64> = ln.detail.iter().map(|d| d.amount).collect();
-    let sum: i64 = weights.iter().sum();
+    if ln.detail.iter().any(|d| d.amount < 0) {
+        return (Realign::CreditItem, sum); // credit rows: not a net/gross shift
+    }
     let gap = merged - sum;
     if gap <= n && gap >= -n {
-        return; // within rounding (already snapped)
+        return (Realign::WithinRounding, sum); // already snapped
     }
     if sum * 1000 < merged * FO_DETAIL_REALIGN_MIN_PERMILLE
         || sum * 1000 > merged * FO_DETAIL_REALIGN_MAX_PERMILLE
     {
-        return; // a real discrepancy: Validate fails loud on it
+        return (Realign::OutOfBand, sum); // a real discrepancy: Validate fails loud on it
     }
+    let priced: Vec<usize> = (0..ln.detail.len())
+        .filter(|&j| ln.detail[j].amount > 0)
+        .collect();
+    let weights: Vec<i64> = priced.iter().map(|&j| ln.detail[j].amount).collect();
     let Ok(shares) = apportion(merged, &weights) else {
-        return; // unreachable: weights are positive
+        return (Realign::OutOfBand, sum); // unreachable: sum > 0 inside the band
     };
-    for (d, s) in ln.detail.iter_mut().zip(shares) {
+    for (&j, s) in priced.iter().zip(shares) {
+        let d = &mut ln.detail[j];
         d.amount = s;
         d.unit_price = if d.qty > 0.0 {
             (d.amount as f64 / d.qty + 0.5) as i64
@@ -275,8 +319,10 @@ fn realign_detail_to_folio(ln: &mut InvoiceLine) {
             ("line_key", V::S(&ln.merged.line_key)),
             ("folio_net", V::I(merged)),
             ("detail_net", V::I(sum)),
+            ("zero_items", V::I(n - priced.len() as i64)),
         ],
     );
+    (Realign::Applied, sum)
 }
 
 /// `apportionFODetailTax`.
@@ -292,7 +338,7 @@ fn apportion_detail_tax(lines: &mut [InvoiceLine], rules: &Rules) -> Result<(), 
         snap_detail_to_folio(ln);
         // Still off the folio by more than rounding but within what a wrong
         // net/gross call can shift: realign onto the folio net (RT-2324).
-        realign_detail_to_folio(ln);
+        let (realign, detail_net) = realign_detail_to_folio(ln);
         let weights: Vec<i64> = ln.detail.iter().map(|d| abs64(d.amount)).collect();
         let m = ln.merged.clone();
         type Get = fn(&mut TaxBreakdown) -> &mut i64;
@@ -331,10 +377,18 @@ fn apportion_detail_tax(lines: &mut [InvoiceLine], rules: &Rules) -> Result<(), 
                 }
             }
         }
+        let items = ln.detail.len();
         for d in &mut ln.detail {
             let amount = d.amount;
-            derive_line_vat(&mut d.tax, amount, &m.trn_code, rules)
-                .map_err(|e| format!("line {} item {}: {e}", m.line_key, d.line_key))?;
+            derive_line_vat(&mut d.tax, amount, &m.trn_code, rules).map_err(|e| {
+                format!(
+                    "line {} item {}: {e}; realign: {}, item_net={amount}, folio_net={}, detail_net={detail_net}, items={items}",
+                    m.line_key,
+                    d.line_key,
+                    realign.word(),
+                    m.amount
+                )
+            })?;
         }
     }
     Ok(())

@@ -170,6 +170,8 @@ pub struct Runner {
     catalog_at: Option<Instant>,
     /// When the collection procedures were last reinstalled after a "not found" drift check.
     reinstall_at: Option<Instant>,
+    /// Refs whose collected marker the hub's `recollect` list already cleared (RT-2334).
+    recollect: crate::recollect::Recollect,
 }
 
 const CONFIG_STALE_ESCALATE_AFTER: u32 = 5;
@@ -227,6 +229,7 @@ impl Runner {
             writeback_pending: CycleResult::default(),
             catalog_at: None,
             reinstall_at: None,
+            recollect: Default::default(),
         }
     }
 
@@ -592,6 +595,7 @@ impl Runner {
             Ok(remote) => {
                 self.config_stale_streak = 0;
                 self.diagnose_requested = remote.diagnose_requested;
+                self.recollect.apply_sql(&self.sql, &remote.recollect);
                 let same = match (self.cfg.collect_from, remote.collect_from) {
                     (Some(a), Some(b)) => a.unix_nanos() == b.unix_nanos(),
                     (None, None) => true,
