@@ -192,6 +192,19 @@ mod tests {
         assert!(derive_legal_rate(10000, 750).is_err());
         // Still 1 VND short is accepted at any base.
         assert_eq!(derive_legal_rate(10012, 800).unwrap(), 8);
+        // RT-2324b: Go's deriveLegalRate (azolo-einvoice 214e071a) refuses the raw
+        // Wyndham (~0.0775) and Victory (~0.117) item ratios; the FO path collects
+        // them through the folio realign instead (fo_realign_tests.rs), so this
+        // band stays exactly Go's.
+        assert_eq!(
+            derive_legal_rate(97503, 7556).unwrap_err(),
+            "VAT ratio 7556/97503 not in legal band {0,5,8,10}"
+        );
+        assert!(derive_legal_rate(13174, 1545).is_err());
+        assert_eq!(
+            derive_legal_rate(100, 30).unwrap_err(),
+            "VAT ratio 30/100 not in legal band {0,5,8,10}"
+        );
     }
 
     #[test]
