@@ -307,8 +307,8 @@ function Install-Agent {
 
     $v = [Environment]::OSVersion.Version
     if ($v.Major -lt 6 -or ($v.Major -eq 6 -and $v.Minor -lt 1)) { Stop-Install 78 ('Windows NT ' + $v + ' is too old.') 'Windows 7 / Server 2008 R2 or newer is needed.' }
-    # NT 6.1 build 7600 (no SP1): the agent crashes at start (c0000005, TLS), so stop before any download (RT-2454).
-    if ($v.Major -eq 6 -and $v.Minor -eq 1 -and $v.Build -lt 7601) { Stop-Install 79 'May chua co Service Pack 1: cai KB976932, khoi dong lai, roi chay lai dung lenh nay / This PC has no Service Pack 1: install KB976932, restart, then run the same command again' 'Install KB976932 (Windows 7 / Server 2008 R2 SP1), restart, then run the same command again.' }
+    # NT 6.1 build 7600 (no SP1): the agent crashes at start (c0000005, TLS): install SP1 or stop with 79, before any download of the agent (RT-2454).
+    Confirm-ServicePack $v
     $os = 'windows'
     if ($v.Major -lt 10) { $os = 'windows7' }
     $arch = 'x86'

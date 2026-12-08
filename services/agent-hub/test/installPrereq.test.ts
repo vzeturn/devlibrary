@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../src/index';
-import { DOTNET48 } from '../src/install/prereq';
+import { DOTNET48, SP1_X64 } from '../src/install/prereq';
 import { installCommand, installScript } from '../src/install/script';
 import { setNow, T0, testEnv, type TestEnv } from './helpers';
 
@@ -34,15 +34,17 @@ describe('installer prerequisites (RT-2454)', () => {
     for (const line of text.split('\n').filter((l) => l.includes('SecurityProtocol =') && !l.trimStart().startsWith('#'))) expect(line.trimStart().startsWith('try {')).toBe(true);
   });
 
-  it('stops on NT 6.1 build < 7601 (no SP1) before any download, with exit code 79 (RT-2454)', async () => {
+  it('checks NT 6.1 build < 7601 (no SP1) before any download: installs SP1 or stops with exit code 79 (RT-2454)', async () => {
     const { legacyInstallScript } = await import('../src/install/legacyScript');
     const text = installScript(BASE);
-    const gate = text.indexOf('$v.Build -lt 7601');
+    const gate = text.indexOf('Confirm-ServicePack $v');
     expect(gate).toBeGreaterThan(0);
-    expect(text.slice(gate - 80, gate)).toContain('$v.Major -eq 6 -and $v.Minor -eq 1');
+    expect(text).toContain('$osVersion.Build -lt 7601');
+    expect(text).toContain('$osVersion.Major -eq 6 -and $osVersion.Minor -eq 1');
     expect(text).toContain('Stop-Install 79 ');
     expect(text).toContain('KB976932');
-    expect(gate).toBeLessThan(text.indexOf('Confirm-Prereq $v'));
+    expect(text).toContain('Confirm-ServicePack $v');
+    expect(text.indexOf('Confirm-ServicePack $v')).toBeLessThan(text.indexOf('Confirm-Prereq $v'));
     expect(gate).toBeLessThan(text.indexOf('Get-Info $lane'));
     const legacy = legacyInstallScript(BASE, [], '');
     const lg = legacy.indexOf('$v.Build -lt 7601');
@@ -101,6 +103,79 @@ describe('installer prerequisites (RT-2454)', () => {
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(body);
     vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 503 })));
     expect((await app.request(BASE + DOTNET48.hubPath, {}, env)).status).toBe(502);
+  });
+
+  it('pins Service Pack 1 (URL, size, SHA-256) and serves it from the hub', async () => {
+    const text = installScript(BASE);
+    expect(text).toContain(SP1_X64.url);
+    expect(text).toContain(SP1_X64.sha256);
+    expect(text).toContain('Size = ' + SP1_X64.size);
+    expect(text).toContain("'" + SP1_X64.hubPath + "'");
+    expect(text).toContain("'/quiet', '/nodialog', '/norestart'");
+    expect(text).not.toContain('__SP1');
+    expect(SP1_X64.url.startsWith('http://')).toBe(true);
+    const f = vi.fn(async () => new Response(new Uint8Array([1, 2]), { status: 200, headers: { 'Content-Length': '2' } }));
+    vi.stubGlobal('fetch', f);
+    const res = await app.request(BASE + SP1_X64.hubPath, {}, env);
+    expect(res.status).toBe(200);
+    expect(f).toHaveBeenCalledWith(SP1_X64.url);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 503 })));
+    expect((await app.request(BASE + SP1_X64.hubPath, {}, env)).status).toBe(502);
+  });
+
+  /** Runs Confirm-ServicePack with disk, download and installer mocked; prints "ok" or "code=N". */
+  function runSp1(opts: { build: number; setupExit?: number; freeBytes?: number; noPrereq?: boolean; arch?: string; downloadFails?: boolean }): string {
+    const text = installScript(BASE);
+    const grab = (name: string): string => {
+      const s = text.indexOf('function ' + name);
+      return text.slice(s, text.indexOf('\n}\n', s) + 3);
+    };
+    const dir = mkdtempSync(join(tmpdir(), 'dl-sp1-'));
+    const script = [
+      "$Hub = '" + BASE + "'; $Product = 'dl-agent'; $NoPrereq = " + (opts.noPrereq ? '$true' : '$false'),
+      "$env:ProgramData = '" + dir + "'; $env:SystemDrive = 'C:'; $env:PROCESSOR_ARCHITECTURE = '" + (opts.arch ?? 'AMD64') + "'; $env:PROCESSOR_ARCHITEW6432 = ''",
+      text.slice(text.indexOf('$Sp1Pkg = '), text.indexOf('\n', text.indexOf('$Sp1Pkg = '))),
+      '$global:Log = @()',
+      'function Say([string]$m) { $global:Log += $m }',
+      'function Warn([string]$m) { $global:Log += ("WARN " + $m) }',
+      grab('Stop-Install'),
+      grab('Confirm-ServicePack'),
+      'function Get-WmiObject { param($Class, $Filter) $global:Log += "disk"; return (New-Object PSObject -Property @{ FreeSpace = ' + (opts.freeBytes ?? 20 * 1024 ** 3) + ' }) }',
+      'function Get-Sp1Installer([string]$dest) { $global:Log += "download"; ' + (opts.downloadFails ? 'Stop-Install 79 "download failed" "next"' : '') + ' }',
+      'function Start-Process { param($FilePath, $ArgumentList, [switch]$Wait, [switch]$PassThru) $global:Log += ("setup " + ($ArgumentList -join " ")); return (New-Object PSObject -Property @{ ExitCode = ' + (opts.setupExit ?? 0) + ' }) }',
+      'try { Confirm-ServicePack (New-Object Version "6.1.' + opts.build + '.0"); $r = "ok" } catch { $r = "code=" + $_.Exception.Data["code"] }',
+      '$r + " | " + ($global:Log -join " ; ") + " | dirLeft=" + (Test-Path "' + dir + '/dl-agent-prereq")',
+    ].join('\n');
+    return execFileSync(pwshBin, ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim();
+  }
+
+  it.skipIf(!havePwsh)('SP1: build 7601 skips everything', () => {
+    expect(runSp1({ build: 7601 })).toMatch(/^ok \|  \|/);
+  });
+
+  it.skipIf(!havePwsh)('SP1: build 7600 downloads, installs quietly, removes the file and exits 3010 (0, 3010 and 1641 all count)', () => {
+    for (const setupExit of [0, 3010, 1641]) {
+      const out = runSp1({ build: 7600, setupExit });
+      expect(out).toContain('code=3010');
+      expect(out).toContain('download ; setup /quiet /nodialog /norestart');
+      expect(out).toContain('dirLeft=False');
+    }
+  });
+
+  it.skipIf(!havePwsh)('SP1: stops with 79 when the installer fails, the download fails, -NoPrereq is set, the disk is short or the PC is not x64', () => {
+    const failed = runSp1({ build: 7600, setupExit: 1603 });
+    expect(failed).toContain('code=79');
+    expect(failed).toContain('dirLeft=False');
+    expect(runSp1({ build: 7600, downloadFails: true })).toMatch(/^code=79 \|.*download/);
+    const no = runSp1({ build: 7600, noPrereq: true });
+    expect(no).toContain('code=79');
+    expect(no).not.toContain('download');
+    const low = runSp1({ build: 7600, freeBytes: 1024 ** 3 });
+    expect(low).toContain('code=79');
+    expect(low).not.toContain('download');
+    const x86 = runSp1({ build: 7600, arch: 'x86' });
+    expect(x86).toContain('code=79');
+    expect(x86).not.toContain('download');
   });
 
   it.skipIf(!havePwsh)('the whole script parses under PowerShell', () => {
