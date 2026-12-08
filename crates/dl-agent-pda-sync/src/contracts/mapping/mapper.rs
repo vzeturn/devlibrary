@@ -220,7 +220,8 @@ impl CatalogRowMapper {
 
     /// [`Self::map`], with a raw-landing table keyed on `site_keys` instead of its catalog
     /// keys when given (RT-2416: the site lacks the catalog key columns). A NULL is kept in
-    /// every site key column but the first.
+    /// every site key column: the capture numbers rows sharing a site key, so a NULL never
+    /// rejects the row (which would withhold the table's deletions).
     pub fn map_keyed(
         &self,
         vendor_table: &str,
@@ -294,12 +295,17 @@ impl CatalogRowMapper {
             }
         } else if plan.is_raw() {
             // Raw landing: vendor names kept; the leading logical key column is required, a
-            // NULL in a later overlay key column is kept as a null key value.
+            // NULL in a later overlay key column (or any site key column) is kept as a null
+            // key value.
             let mut leading = true;
-            let nullable_tail = table.keys_from_overlay || site_keys.is_some();
+            let nullable_tail = table.keys_from_overlay;
             for vendor_key in site_keys.unwrap_or(table.keys()) {
                 let value = match try_get_canonical(&canon.columns, vendor_key) {
-                    Some(v) if v.is_some() || (!leading && nullable_tail) => v.clone(),
+                    Some(v)
+                        if v.is_some() || site_keys.is_some() || (!leading && nullable_tail) =>
+                    {
+                        v.clone()
+                    }
                     _ => return Err(missing(vendor_key)),
                 };
                 key.set(vendor_key, value);
