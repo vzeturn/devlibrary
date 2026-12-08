@@ -246,7 +246,8 @@ impl Runner {
     fn read_source(&self, source: &str, deadline: Instant) -> (Vec<Found>, ReadFailures) {
         let mut failed = ReadFailures::default();
         let timeout = deadline.saturating_duration_since(Instant::now());
-        let keys = match self.sql.select_pending(
+        let due = self.recollect.due(source);
+        let selected = match self.sql.select_pending(
             source,
             self.cfg.batch_size,
             self.cfg.collect_from,
@@ -271,9 +272,14 @@ impl Runner {
                     &[("source", V::S(source)), ("error", V::S(&e))],
                 );
                 failed.sql.push(e);
-                return (Vec::new(), failed);
+                if due.is_empty() {
+                    return (Vec::new(), failed);
+                }
+                // RT-2334: a hub-listed recollect key is read even when the select fails.
+                Vec::new()
             }
         };
+        let keys = crate::recollect::merge_keys(due, selected);
         let mut out = Vec::new();
         for ck in keys {
             let timeout = deadline.saturating_duration_since(Instant::now());
@@ -536,6 +542,7 @@ impl Runner {
                 res.errored += 1;
             } else {
                 res.pushed += 1;
+                self.recollect.settled(&key);
             }
             if let Err(e) = self.outbox.remove(&pr.source_ref) {
                 log::error(

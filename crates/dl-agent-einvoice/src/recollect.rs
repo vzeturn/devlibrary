@@ -54,6 +54,10 @@ pub fn parse_ref(source_ref: &str) -> Option<CollectKey> {
 #[derive(Debug, Default)]
 pub struct Recollect {
     done: HashSet<String>,
+    /// Cleared keys still to be re-sent: read directly every cycle (never left to the
+    /// select's newest-`TOP @Limit` / `collect_from` window, which can starve an old
+    /// bill) until a push marks them Ok=1.
+    due: Vec<CollectKey>,
 }
 
 impl Recollect {
@@ -86,6 +90,9 @@ impl Recollect {
                 continue;
             }
             self.done.insert(r.clone());
+            if !self.due.contains(&key) {
+                self.due.push(key);
+            }
             cleared += 1;
             log::info(
                 "recollect: collected marker cleared; the bill is collected again next cycle",
@@ -101,6 +108,20 @@ impl Recollect {
         cleared
     }
 
+    /// The cleared keys of `source` not yet re-sent.
+    pub fn due(&self, source: &str) -> Vec<CollectKey> {
+        self.due
+            .iter()
+            .filter(|k| k.source == source)
+            .cloned()
+            .collect()
+    }
+
+    /// A push marked `key` Ok=1: it no longer needs a direct read.
+    pub fn settled(&mut self, key: &CollectKey) {
+        self.due.retain(|k| k != key);
+    }
+
     /// [`Recollect::apply`] against the SMILE databases (`MarkCollected` Ok=0), all
     /// updates of one refresh under one 30 s budget.
     pub fn apply_sql(&mut self, sql: &Sql, refs: &[String]) -> usize {
@@ -113,6 +134,18 @@ impl Recollect {
             sql.mark_collected(key, false, RECOLLECT_MESSAGE, left)
         })
     }
+}
+
+/// The keys of one read: the due recollect keys first, then the selected ones not
+/// already among them.
+pub fn merge_keys(due: Vec<CollectKey>, selected: Vec<CollectKey>) -> Vec<CollectKey> {
+    let mut out = due;
+    for k in selected {
+        if !out.contains(&k) {
+            out.push(k);
+        }
+    }
+    out
 }
 
 /// The count for the one summary line of a refresh: none when nothing was reset, so
@@ -169,6 +202,48 @@ mod tests {
         assert_eq!(calls, vec![key("FO", "94771"), key("POS", "C1/12")]);
         // Second refresh with the same list: nothing cleared again.
         assert_eq!(r.apply(&list, |_| panic!("re-cleared")), 0);
+    }
+
+    #[test]
+    fn cleared_keys_stay_due_until_a_push_settles_them() {
+        // Live RT-2334: FO:94771 was reset to Ok=0 but the select's newest-TOP window
+        // never returned it; a cleared key must be read directly until pushed Ok=1.
+        let mut r = Recollect::default();
+        r.apply(&refs(&["FO:94771", "POS:C1/12", "FO:5"]), |k| {
+            if k.id == "5" {
+                Err("timeout".into())
+            } else {
+                Ok(())
+            }
+        });
+        assert_eq!(
+            r.due("FO"),
+            vec![key("FO", "94771")],
+            "failed clear is not due"
+        );
+        assert_eq!(r.due("POS"), vec![key("POS", "C1/12")]);
+        // Still due on the next cycles (no once-only drain).
+        assert_eq!(r.due("FO"), vec![key("FO", "94771")]);
+        r.settled(&key("FO", "94771"));
+        assert!(r.due("FO").is_empty());
+        assert_eq!(r.due("POS"), vec![key("POS", "C1/12")]);
+    }
+
+    #[test]
+    fn due_keys_lead_the_read_without_duplicates() {
+        let got = merge_keys(
+            vec![key("FO", "94771")],
+            vec![key("FO", "99000"), key("FO", "94771"), key("FO", "98000")],
+        );
+        assert_eq!(
+            got,
+            vec![key("FO", "94771"), key("FO", "99000"), key("FO", "98000")]
+        );
+        // Select failed (no keys): the due keys are still read.
+        assert_eq!(
+            merge_keys(vec![key("FO", "1")], Vec::new()),
+            vec![key("FO", "1")]
+        );
     }
 
     #[test]
