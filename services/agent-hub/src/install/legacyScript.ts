@@ -312,8 +312,12 @@ try {
 
   $v = [Environment]::OSVersion.Version
   if ($v.Major -lt 6 -or ($v.Major -eq 6 -and $v.Minor -lt 1)) { throw ('Windows NT ' + $v + ' is too old: Windows 7 / Server 2008 R2 or newer is needed.') }
-  # NT 6.1 build 7600 (no SP1): the agent crashes at start (c0000005, TLS), so stop before any download (RT-2454).
-  if ($v.Major -eq 6 -and $v.Minor -eq 1 -and $v.Build -lt 7601) { Write-Host '[dl-agent] FAILED: May chua co Service Pack 1: cai KB976932, khoi dong lai, roi chay lai dung lenh nay / This PC has no Service Pack 1: install KB976932, restart, then run the same command again' -ForegroundColor Red; exit 79 }
+  # NT 6.1 build 7600 (no SP1): the windows7 x64 build starts there (no implicit TLS, RT-2454 7600 bypass), so go on
+  # without SP1 and .NET 4.8; the 32-bit build still needs SP1, so stop before any download.
+  if ($v.Major -eq 6 -and $v.Minor -eq 1 -and $v.Build -lt 7601) {
+    if (-not ($env:PROCESSOR_ARCHITECTURE -eq 'AMD64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'AMD64')) { Write-Host '[dl-agent] FAILED: May chua co Service Pack 1: cai KB976932, khoi dong lai, roi chay lai dung lenh nay / This PC has no Service Pack 1: install KB976932, restart, then run the same command again' -ForegroundColor Red; exit 79 }
+    Warn 'Khong co Service Pack 1: bo qua SP1 va .NET 4.8, cai tiep ban windows7 / No Service Pack 1: skipping SP1 and .NET Framework 4.8 (the agent needs neither), installing the windows7 build.'
+  }
   $os = 'windows'
   if ($v.Major -lt 10) { $os = 'windows7' }
   $arch = 'x86'

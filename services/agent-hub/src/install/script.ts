@@ -44,6 +44,8 @@ const SCRIPT = String.raw`# DevLibrary Agent installer. PowerShell as Administra
 # Windows 7 / Server 2008 R2 (RT-2454): TLS 1.2 is switched on and .NET Framework 4.8 installed when
 #   no 4.5+ is there; if Windows wants a restart the script exits 3010 and says so: restart, then run the
 #   same line again. -NoPrereq (or env DL_AGENT_NO_PREREQ=1) skips this step.
+#   Build 7600 (no SP1): SP1 is installed first; -SkipSP1 (or env DL_AGENT_SKIP_SP1=1), -NoPrereq or a
+#   failed SP1 install skips SP1 and .NET 4.8 with one line and installs the windows7 build anyway.
 # Demo bench (a test PC, canary, every product module on its demo tenant, then the self test):
 #   & ([scriptblock]::Create((irm __HUB__/install.ps1))) -Demo -Code XXXX-XXXX
 #   or env DL_AGENT_DEMO=1 (and DL_AGENT_ENROLL_CODE) with the short form. Module codes and URLs come
@@ -67,6 +69,7 @@ param(
   [switch]$AllowDowngrade,
   [switch]$NoDefender,
   [switch]$NoPrereq,
+  [switch]$SkipSP1,
   [int]$LinkTimeout = 120,
   [string]$Setup = '',
   [string[]]$Replace = @(),
@@ -307,7 +310,7 @@ function Install-Agent {
 
     $v = [Environment]::OSVersion.Version
     if ($v.Major -lt 6 -or ($v.Major -eq 6 -and $v.Minor -lt 1)) { Stop-Install 78 ('Windows NT ' + $v + ' is too old.') 'Windows 7 / Server 2008 R2 or newer is needed.' }
-    # NT 6.1 build 7600 (no SP1): the agent crashes at start (c0000005, TLS): install SP1 or stop with 79, before any download of the agent (RT-2454).
+    # NT 6.1 build 7600 (no SP1): install SP1 before any download of the agent; skipped or failed, go on without SP1 and .NET 4.8 (RT-2454 7600 bypass).
     Confirm-ServicePack $v
     $os = 'windows'
     if ($v.Major -lt 10) { $os = 'windows7' }
