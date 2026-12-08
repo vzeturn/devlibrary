@@ -232,3 +232,28 @@ Kết luận: so với lần 3, nút thắt không còn là kênh. Op nhỏ đã
 - Kỳ vọng trên SR: 10 song song ở chế độ op ngắn (như lần 3) p95 giảm khoảng 40 % (bench), đủ dưới 1,0 s. Với `/reservations` hiện tại, 9 phiên cho phép 9 yêu cầu chạy cùng lúc, nên 10 song song kỳ vọng còn khoảng 2 lượt x 15 s thay vì 92 s nếu SQL Server không chậm thêm khi nhiều proc chạy cùng lúc; mỗi yêu cầu đơn vẫn ~15 s.
 - Ngoài phạm vi bản này, cần quyết định riêng: (a) xem `exec.op.timing` trên SR cho `fo.reservation.list` để biết ~15 s nằm ở proc hay ở các lần đọc lại `RESULT_TOO_LARGE`; (b) sửa ở proc/khoảng ngày SaaS gửi (`fromDate`/`toDate`) hoặc gộp/song song hoá các lần đọc phía SaaS; (c) cập nhật PIN POS trong bộ khoá để đo lại route POS. Timeout op đã theo `timeout_ms` (không cần sửa pool).
 - Sau khi phát hành: chạy lại đúng lệnh trên, so với bảng mục 12.
+
+### 12.3 Nguyên nhân `/reservations` ~15 s (RT-1162, 2026-12-08 15:11-15:15 GMT+7)
+
+Đo tách bằng tham số route (chỉ đọc, cùng tài khoản FO của probe, chỉ lấy số đếm và thời gian, không lưu dòng):
+
+| Yêu cầu | Op chạy | 4 mẫu tuần tự (ms) |
+|---|---|---|
+| `/health` (20 mẫu) | - | p50 40.8, p95 43.7 |
+| `/reservations?status=2` | `fo.hotelDate.get`, `fo.inhouse.list` | 141, 153, 162, 133 |
+| `/reservations` | thêm `fo.reservation.list` (khung 92 ngày) | 15316, 15012, 15350, 15638 |
+| `/reservations?page=2` | như trên | 15160, 15302, 16766, 15541 |
+
+- Toàn bộ ~15 s nằm ở `fo.reservation.list` (`rptReservMasterList`); hai op còn lại cộng mạng ~100 ms trên `/health`.
+- Khung 2026-08-25..2026-11-24 có `total` 20877 dòng; `status=2` (đang ở) 1417, nên ~19460 đặt phòng tạo trong 92 ngày (~211/ngày).
+- Agent giới hạn mỗi tập kết quả 10 000 dòng và 7 MiB (`DEFAULT_MAX_ROWS_PER_SET`, `DEFAULT_MAX_RESULT_BYTES` ở `crates/dl-agent-ops/src/exec/mod.rs`; khung WebSocket tối đa 8 MiB). Quá giới hạn thì trả `RESULT_TOO_LARGE` sau khi proc đã chạy xong và đã đọc hết dòng (`dl_tds::Results` đệm cả kết quả trước `SetBuilder::read_sets`).
+- SaaS (`azolo-pms` `apps/api/src/reservation/agent-fo-reads.ts` `reservationsMade`) gặp `RESULT_TOO_LARGE` thì đọc lại hai nửa, **tuần tự**, đệ quy. 92 ngày ~19,5k dòng: quá 10 000 dòng. Mỗi nửa 46 ngày ~9,7k dòng: dưới giới hạn dòng, nhưng ~32 cột tên dài nên khoảng 800 B/dòng, tức ~7,8 MB, quá 7 MiB. Vì vậy mỗi nửa lại tách thành 23 ngày (~4,9k dòng). Tổng cộng 7 lần chạy proc nối tiếp (1 + 2 + 4), đọc từ SQL ~58k dòng để trả 25 dòng. 15,3 s / 7 ≈ 2,2 s mỗi lần chạy proc.
+- Phần chưa đo trực tiếp: số lần tách và `sql_ms` từng lần. Sau khi phát hành, mỗi yêu cầu `/reservations` sẽ ghi 7 dòng `exec.op.timing` `op=fo.reservation.list` (3 dòng kết thúc bằng `RESULT_TOO_LARGE`). Đó là cách xác nhận.
+
+Kết luận: nguyên nhân nằm ở cách SaaS đọc (kéo cả khung 92 ngày rồi lọc và phân trang trong bộ nhớ, tách nửa tuần tự), không ở kênh hay pool. Không có thay đổi phía agent nào đưa route này về `/health` + 350 ms: nới giới hạn dòng hay byte vẫn phải chạy proc trên ~19,5k dòng (≥ 2 s), còn khung 8 MiB là giới hạn giao thức.
+
+Đề xuất (chờ chủ dự án quyết, xếp theo khuyến nghị):
+
+1. **Phân trang phía SQL** (khuyến nghị): op select mới trên `Folio` (lọc trạng thái, ngày đến/đi, tên, `ORDER BY` ngày đến + số folio, `OFFSET/FETCH` + `COUNT`), SaaS gọi op này cho `/reservations` thay cho `rptReservMasterList`. Mỗi trang 1 lần chạy, vài chục ms SQL; đây là cách duy nhất đạt +350 ms. Cần sửa cả agent (registry op) lẫn SaaS.
+2. Tạm thời phía SaaS: đọc khung bằng các mảnh 23 ngày **song song** ngay từ đầu (nhớ cỡ mảnh theo tenant), cộng cache 5 s như các màn khác. Ước tính 4 lần chạy song song ≈ 1 lần chạy proc (~2-3 s, pool 9 sau bản này). Nhanh hơn ~5 lần nhưng chưa đạt ngưỡng.
+3. Thu hẹp khung mặc định (ví dụ 30 ngày gần nhất, cho phép chọn thêm) để 1 lần chạy đủ. Ước tính ~2 s, thay đổi hành vi màn hình.
