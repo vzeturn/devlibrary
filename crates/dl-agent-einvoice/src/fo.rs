@@ -15,7 +15,7 @@ use crate::pos::PosError;
 
 #[path = "fo_net.rs"]
 mod net;
-use net::{correct_net_gross, sc_inclusive_rate, split_weights};
+use net::{correct_net_gross, split_weights, take_out_inclusive_sc};
 
 /// sp_FetchFO result set 1.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -143,10 +143,7 @@ pub fn derive_line_vat(
         return Ok(());
     }
     let base = sub_amount + t.service_charge_amount;
-    let rate = match derive_legal_rate(base, t.tax_amount) {
-        Ok(r) => r,
-        Err(e) => sc_inclusive_rate(sub_amount, t, rules).ok_or(e)?,
-    };
+    let rate = derive_legal_rate(base, t.tax_amount)?;
     t.vat_status = VAT_STATUS_TAXABLE.into();
     t.tax_code = rate.to_string();
     Ok(())
@@ -316,6 +313,7 @@ fn realign_detail_to_folio(ln: &mut InvoiceLine) -> (Realign, i64) {
 fn apportion_detail_tax(lines: &mut [InvoiceLine], rules: &Rules) -> Result<(), String> {
     for ln in lines.iter_mut() {
         recalc_line_tax(ln, rules)?;
+        take_out_inclusive_sc(&mut ln.merged, rules);
         if ln.detail.is_empty() {
             continue;
         }
@@ -668,6 +666,7 @@ pub fn collect(
             bill_id: id.to_owned(),
             ..Default::default()
         };
+        take_out_inclusive_sc(&mut ml, rules);
         let amount = ml.amount;
         let code = ml.trn_code.clone();
         derive_line_vat(&mut ml.tax, amount, &code, rules).map_err(|e| {

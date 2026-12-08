@@ -4,14 +4,44 @@
 
 use super::SC_RATE_TOLERANCE;
 use crate::config::Rules;
-use crate::domain::{DetailItem, TaxBreakdown};
+use crate::domain::{DetailItem, MergedLine, TaxBreakdown};
+use crate::log::{self, V};
 use crate::money::{abs64, derive_legal_rate};
 
-/// The rate of a NET that already holds its service charge (RT-2324 task 4606, Victory
-/// demo FO:31370: NET 31500 = 30000 + SC 1500, VAT 2520 = 8% of 31500, so NET + SC = 33000
-/// gives 0.0764). Only when the SC is the standard rate of NET - SC within the tolerance,
-/// and only a legal non-zero rate on NET alone counts.
-pub(super) fn sc_inclusive_rate(sub_amount: i64, t: &TaxBreakdown, rules: &Rules) -> Option<i64> {
+/// Takes the service charge out of a folio NET that already holds it (RT-2324 task 4606,
+/// Victory demo FO:31370: NET 31500 = 30000 + SC 1500, VAT 2520 = 8% of 31500, so
+/// NET + SC = 33000 gives 0.0764). The cloud adds SC to NET for the VAT base, so NET must
+/// be 30000, not 31500 relabelled at 8%. Only when NET + SC is off every legal rate, the
+/// SC is the standard rate of NET - SC within the tolerance, and NET alone gives a legal
+/// non-zero rate. Returns whether NET changed.
+pub(super) fn take_out_inclusive_sc(m: &mut MergedLine, rules: &Rules) -> bool {
+    let sc = m.tax.service_charge_amount;
+    if rules.is_exempt_code(&m.trn_code)
+        || derive_legal_rate(m.amount + sc, m.tax.tax_amount).is_ok()
+        || sc_inclusive_rate(m.amount, &m.tax, rules).is_none()
+    {
+        return false;
+    }
+    log::warn(
+        "agent: fo folio net holds its service charge, taken out of the vat base",
+        &[
+            ("line_key", V::S(&m.line_key)),
+            ("folio_net", V::I(m.amount)),
+            ("service_charge", V::I(sc)),
+        ],
+    );
+    m.amount -= sc;
+    m.unit_price = if m.qty > 0.0 {
+        m.unit_price - (sc as f64 / m.qty).round() as i64
+    } else {
+        m.amount
+    };
+    true
+}
+
+/// Whether NET holds its SC: the SC is the standard rate of NET - SC within the tolerance
+/// and NET alone gives a legal non-zero rate.
+fn sc_inclusive_rate(sub_amount: i64, t: &TaxBreakdown, rules: &Rules) -> Option<i64> {
     let rate = rules.standard_service_charge_rate;
     let net = abs64(sub_amount);
     let sc = abs64(t.service_charge_amount);

@@ -478,7 +478,9 @@ fn credit_with_full_service_charge_keeps_its_net() {
 
 // RT-2324 task 4606, Victory demo FO:31370: realign applied but the folio NET already
 // holds its 5% SC (31500 = 30000 + 1500), so NET + SC overstates the base; the VAT is
-// exactly 8% of 31500 / 189000 / 63000. The item comes as NET - VAT - SC.
+// exactly 8% of 31500 / 189000 / 63000. The SC comes out of NET (the cloud adds it back
+// for the VAT base: 30000 + 1500 = 31500 at 8% = 2520), whether the item came as
+// NET - VAT - SC or as NET itself.
 #[test]
 fn victory_net_holding_its_service_charge_collects_at_8() {
     for (net, tax, sc) in [
@@ -486,20 +488,29 @@ fn victory_net_holding_its_service_charge_collects_at_8() {
         (189000, 15120, 9000),
         (63000, 5040, 3000),
     ] {
-        check(
-            &format!("victory {net}"),
-            rules(false),
-            line(
-                "100",
-                "",
-                net,
-                tax,
-                sc,
-                vec![item("1", net - tax - sc, tax, sc)],
-            ),
-            &[net],
-            "8",
-            &[tax],
+        for item_net in [net - tax - sc, net] {
+            let name = format!("victory {net} item {item_net}");
+            check(
+                &name,
+                rules(false),
+                line("100", "", net, tax, sc, vec![item("1", item_net, tax, sc)]),
+                &[net - sc],
+                "8",
+                &[tax],
+            );
+        }
+        let mut lines = vec![line("100", "", net, tax, sc, vec![item("1", net, tax, sc)])];
+        apportion_detail_tax(&mut lines, &rules(false)).unwrap();
+        let m = &lines[0].merged;
+        assert_eq!(
+            (m.amount, m.unit_price),
+            (net - sc, net - sc),
+            "victory {net} folio"
+        );
+        assert_eq!(
+            m.amount + m.tax.service_charge_amount,
+            net,
+            "victory {net} vat base"
         );
     }
 }
