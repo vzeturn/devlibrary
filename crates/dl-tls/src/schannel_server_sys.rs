@@ -19,6 +19,10 @@ const CERT_STORE_PROV_SYSTEM_W: usize = 10;
 const CERT_SYSTEM_STORE_CURRENT_USER: u32 = 1 << 16;
 const CERT_SYSTEM_STORE_LOCAL_MACHINE: u32 = 2 << 16;
 const CERT_STORE_ADD_USE_EXISTING: u32 = 2;
+/// `CERT_STORE_ADD_NEW`: fails with [`CRYPT_E_EXISTS`] when the certificate is already there.
+const CERT_STORE_ADD_NEW: u32 = 1;
+/// `CRYPT_E_EXISTS` as `GetLastError` returns it.
+const CRYPT_E_EXISTS: i32 = 0x8009_2005_u32 as i32;
 
 const NCRYPTBUFFER_PKCS_KEY_NAME: u32 = 45;
 const NCRYPT_SILENT_FLAG: u32 = 0x40;
@@ -389,6 +393,59 @@ fn add_to(location: u32, certs: &[Vec<u8>]) -> Result<(), i32> {
     // SAFETY: closes the store opened above, once.
     unsafe { CertCloseStore(store, 0) };
     result
+}
+
+/// Adds `certs` to the machine's trusted root (`ROOT`) system store; per certificate, whether
+/// it was added (`false`: it was already there). Only the machine store: the user root store asks
+/// the user in a dialog. Needs an administrator or LocalSystem.
+pub(crate) fn add_machine_roots(certs: &[&[u8]]) -> Result<Vec<bool>, StoreError> {
+    if certs.iter().any(|c| Cert::from_der(c).is_none()) {
+        return Err(StoreError::Certificate);
+    }
+    let name = wide("ROOT");
+    // SAFETY: the provider "name" is the CERT_STORE_PROV_SYSTEM_W constant, as the API
+    // defines; name is NUL-terminated.
+    let store = unsafe {
+        CertOpenStore(
+            ptr::without_provenance(CERT_STORE_PROV_SYSTEM_W),
+            0,
+            0,
+            CERT_SYSTEM_STORE_LOCAL_MACHINE,
+            name.as_ptr().cast(),
+        )
+    };
+    if store.is_null() {
+        return Err(StoreError::Store(last_error()));
+    }
+    let mut added = Vec::with_capacity(certs.len());
+    let mut result = Ok(());
+    for c in certs {
+        // SAFETY: store is open; c holds len bytes (checked when parsed above).
+        let ok = unsafe {
+            CertAddEncodedCertificateToStore(
+                store,
+                ENCODING,
+                c.as_ptr(),
+                c.len() as u32,
+                CERT_STORE_ADD_NEW,
+                ptr::null_mut(),
+            )
+        };
+        if ok != 0 {
+            added.push(true);
+            continue;
+        }
+        let e = last_error();
+        if e == CRYPT_E_EXISTS {
+            added.push(false);
+        } else {
+            result = Err(StoreError::Store(e));
+            break;
+        }
+    }
+    // SAFETY: closes the store opened above, once.
+    unsafe { CertCloseStore(store, 0) };
+    result.map(|()| added)
 }
 
 #[cfg(test)]

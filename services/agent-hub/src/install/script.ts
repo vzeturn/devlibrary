@@ -20,6 +20,7 @@ import { ARRIVAL_LEGACY_SQL_BODY } from './arrival';
 import { DEMO_BLOCK } from './demo';
 import { legacyInstallScript } from './legacyScript';
 import { prereqBlock } from './prereq';
+import { rootCertsBlock } from './rootCerts';
 
 const SCRIPT = String.raw`# DevLibrary Agent installer. PowerShell as Administrator:
 #   Windows 10 / Server 2016 and newer:   irm __HUB__/install.ps1 | iex
@@ -284,6 +285,7 @@ function Invoke-Legacy([string]$lane) {
 }
 
 __PREREQ_BLOCK__
+__ROOT_CERTS_BLOCK__
 function Install-Agent {
   Set-StrictMode -Version 2.0
   $ErrorActionPreference = 'Stop'
@@ -318,6 +320,7 @@ function Install-Agent {
     if ($env:PROCESSOR_ARCHITECTURE -eq 'AMD64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'AMD64' -or $env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { $arch = 'x86_64' }
     $os = $os + '-' + $arch
     Confirm-Prereq $v ([Environment]::OSVersion.ServicePack)
+    Confirm-RootCerts $v
 
     $pf = $env:ProgramW6432
     if (-not $pf) { $pf = $env:ProgramFiles }
@@ -463,6 +466,8 @@ const ARRIVAL_END = '#</arrival-sql>\n';
 export function installScript(origin: string, hubs: readonly string[] = [], arrivalSql: string = ARRIVAL_LEGACY_SQL_BODY): string {
   return SCRIPT.split('__PREREQ_BLOCK__')
     .join(prereqBlock())
+    .split('__ROOT_CERTS_BLOCK__')
+    .join(rootCertsBlock())
     .split('__DEMO_BLOCK__')
     .join(DEMO_BLOCK.split('__DEMO_MODULES__').join(demoModulesPs()))
     .split('__ARRIVAL_SQL__')

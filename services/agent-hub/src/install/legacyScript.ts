@@ -17,6 +17,8 @@
  * (`-Replace`) only now, so a failure before this point leaves the old agent running → install
  * the service + watchdog → wait until the agent's heartbeat file shows a hub contact.
  */
+import { rootCertsBlock } from './rootCerts';
+
 const SCRIPT = String.raw`# DevLibrary Agent installer. Usage (PowerShell as Administrator):
 #   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
 #   & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('__HUB__/install.ps1'))) -Code 'XXXX-XXXX'
@@ -304,6 +306,7 @@ function Wait-Link([long]$since) {
   return $false
 }
 
+__ROOT_CERTS_BLOCK__
 try {
   $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
   if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run PowerShell as Administrator.' }
@@ -318,6 +321,7 @@ try {
     if (-not ($env:PROCESSOR_ARCHITECTURE -eq 'AMD64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'AMD64')) { Write-Host '[dl-agent] FAILED: May chua co Service Pack 1: cai KB976932, khoi dong lai, roi chay lai dung lenh nay / This PC has no Service Pack 1: install KB976932, restart, then run the same command again' -ForegroundColor Red; exit 79 }
     Warn 'Khong co Service Pack 1: bo qua SP1 va .NET 4.8, cai tiep ban windows7 / No Service Pack 1: skipping SP1 and .NET Framework 4.8 (the agent needs neither), installing the windows7 build.'
   }
+  Confirm-RootCerts $v
   $os = 'windows'
   if ($v.Major -lt 10) { $os = 'windows7' }
   $arch = 'x86'
@@ -451,5 +455,7 @@ try {
  * `/install.ps1`, so the arrival slice's import reaches both).
  */
 export function legacyInstallScript(origin: string, hubs: readonly string[], arrivalSql: string): string {
-  return SCRIPT.split('__ARRIVAL_SQL__').join(arrivalSql).split('__HUBS__').join(hubs.join(',')).split('__HUB__').join(origin);
+  return SCRIPT.split('__ROOT_CERTS_BLOCK__')
+    .join(rootCertsBlock())
+    .split('__ARRIVAL_SQL__').join(arrivalSql).split('__HUBS__').join(hubs.join(',')).split('__HUB__').join(origin);
 }
