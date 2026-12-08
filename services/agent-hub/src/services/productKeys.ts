@@ -2,6 +2,7 @@ import type { Env } from '../env';
 import { sha256Hex, uuidv7 } from '../lib/crypto';
 import { HttpError } from '../lib/http';
 import { getTenant, upsertTenant } from '../repo/tenants';
+import { findAliasTenant } from '../repo/productAliases';
 import { findLiveKey, insertProductKey, touchProductKey, type ProductKeyRow } from '../repo/productKeys';
 import { createEnrollCode } from './admin';
 
@@ -36,6 +37,14 @@ export function productTenantId(product: string, externalId: string): string {
   return `${product}-${externalId}`;
 }
 
+/**
+ * The hub tenant of a product's external_id: the alias left by a rename first (the tenant id never
+ * changes when a product renames its tenant), else `<product>-<external_id>`.
+ */
+export async function resolveProductTenant(db: D1Database, product: string, externalId: string): Promise<string> {
+  return (await findAliasTenant(db, product, externalId)) ?? productTenantId(product, externalId);
+}
+
 export interface ProductCodeRequest {
   external_id: string;
   name: string;
@@ -53,7 +62,7 @@ export interface ProductCodeRequest {
  * for this tenant: attaching again just refreshes the link.
  */
 export async function mintProductCode(env: Env, product: string, req: ProductCodeRequest, now: number) {
-  const tenantId = productTenantId(product, req.external_id);
+  const tenantId = await resolveProductTenant(env.DB, product, req.external_id);
   if (tenantId.length > 64) throw new HttpError(400, 'external_id_too_long');
   if (!(await getTenant(env.DB, tenantId))) await upsertTenant(env.DB, { id: tenantId, name: req.name, demo: req.demo }, now);
   return createEnrollCode(
@@ -64,6 +73,7 @@ export async function mintProductCode(env: Env, product: string, req: ProductCod
       ttl_seconds: req.ttl_seconds,
       config: { modules: { [product]: { enabled: true } }, log_level: 'info' },
       minted_by: product,
+      external_id: req.external_id,
     },
     now,
   );
