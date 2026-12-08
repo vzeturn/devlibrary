@@ -268,7 +268,7 @@ impl SqlFoInHouseSource {
     pub fn new(config: ConfigSource) -> SqlFoInHouseSource {
         SqlFoInHouseSource {
             config,
-            mode: SqlMode::Legacy,
+            mode: SqlMode::initial(),
             registry: RegistryCell::default(),
             wire: None,
         }

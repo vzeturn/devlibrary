@@ -150,6 +150,16 @@ impl SqlMode {
         value.map_or(Some(SqlMode::Legacy), SqlMode::parse)
     }
 
+    /// The mode a source starts with before `with_sql_mode`: `legacy`. The test-only feature
+    /// `test-sql-mode` lets the live SQL tests choose it with `PDA_SYNC_TEST_SQL_MODE`.
+    pub(crate) fn initial() -> SqlMode {
+        #[cfg(feature = "test-sql-mode")]
+        if let Ok(v) = std::env::var("PDA_SYNC_TEST_SQL_MODE") {
+            return SqlMode::parse(&v).expect("PDA_SYNC_TEST_SQL_MODE is legacy or registry");
+        }
+        SqlMode::Legacy
+    }
+
     /// The setting value.
     pub fn as_str(self) -> &'static str {
         match self {
@@ -326,7 +336,7 @@ fn db_names(template: &str, placeholders: &[String], text: &str) -> Option<Names
 
 /// What a read sends its statements on: the store connection or a [`Db`].
 pub trait Reader {
-    /// Runs `sql` with `params` and reads every result set ([`sql::query`]).
+    /// Runs `sql` with `params` and reads every result set (`sql::query`).
     ///
     /// # Errors
     /// The server or the driver; on a registry session also a statement or parameter that is

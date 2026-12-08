@@ -14,7 +14,8 @@ use dl_agent_pda_sync::bootstrap::workflow::{
 };
 use dl_agent_pda_sync::bootstrap::{
     AgentLoginProbe, OrderGrantsProbe, STEPS, SchemaFingerprint, SqlAgentLoginProbe,
-    SqlBootstrapper, SqlInstance, SqlOrderGrantsProbe, SqlServerInfo, check_server, read_script,
+    SqlBootstrapper, SqlInstance, SqlOrderGrantsProbe, SqlServerInfo, StepKind, check_server,
+    read_script,
 };
 use dl_agent_pda_sync::config::codes;
 use dl_agent_pda_sync::config::sql::agent_connection;
@@ -49,6 +50,7 @@ CREATE TABLE dbo.tmpTrnInfo (CheckNo int NULL, IsDone bit NULL, DoneTime datetim
 CREATE TABLE dbo.VoidTrn (CheckNo int NULL);
 CREATE TABLE dbo.TableReservation (nID int NULL);
 CREATE TABLE dbo.Para (ParaName nvarchar(50) NULL, ParaStr nvarchar(200) NULL, RVC int NULL);
+CREATE TABLE dbo.GlobPara (ParaName nvarchar(50) NULL, ParaStr nvarchar(200) NULL, RVC int NULL);
 CREATE TABLE dbo.MemberPoint (RefNo int NULL);
 INSERT dbo.TmpInvoice (CheckNo) VALUES (1);";
 
@@ -146,6 +148,38 @@ impl Pos {
 
     fn sa(&self) -> SqlAdminCredential {
         SqlAdminCredential::sql(self.admin.user(), self.admin.password())
+    }
+}
+
+/// A throwaway `SMILE_FO` in which `pda_sync` holds the full read and write roles; never made
+/// over (or dropped instead of) a database the server already has.
+struct ScratchFo(dl_tds::Config);
+
+impl ScratchFo {
+    fn create(pos: &Pos) -> Option<ScratchFo> {
+        let mut c = dl_tds::Client::connect(&pos.admin).unwrap();
+        let r = c.query("SELECT DB_ID(N'SMILE_FO')", &[]).unwrap();
+        if r.rows()[0].get::<Option<i16>>(0).unwrap().is_some() {
+            eprintln!("skipped: the server already has a SMILE_FO database");
+            return None;
+        }
+        c.batch("CREATE DATABASE [SMILE_FO];").unwrap();
+        c.close();
+        let fo = ScratchFo(pos.admin.clone());
+        let mut c = dl_tds::Client::connect(&pos.admin.clone().with_database("SMILE_FO")).unwrap();
+        c.batch("CREATE USER [pda_sync] FOR LOGIN [pda_sync]; ALTER ROLE db_datareader ADD MEMBER [pda_sync]; ALTER ROLE db_datawriter ADD MEMBER [pda_sync];")
+            .unwrap();
+        c.close();
+        Some(fo)
+    }
+}
+
+impl Drop for ScratchFo {
+    fn drop(&mut self) {
+        if let Ok(mut c) = dl_tds::Client::connect(&self.0) {
+            let _ = c.batch("ALTER DATABASE [SMILE_FO] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [SMILE_FO];");
+            c.close();
+        }
     }
 }
 
@@ -292,6 +326,23 @@ fn a_live_enroll_bootstraps_a_real_server_and_the_preflight_reads_it() {
         String::from_utf8(env.secrets.load(names::SQL_PASSWORD).unwrap().unwrap()).unwrap(),
         pw
     );
+
+    // RT-2017: script 270 also narrows SMILE_FO, and its check must see what is left there.
+    if let Some(fo) = ScratchFo::create(&pos) {
+        use dl_agent_pda_sync::bootstrap::SqlAdmin as _;
+        let step = STEPS
+            .iter()
+            .find(|s| s.kind == StepKind::NarrowFullRw)
+            .unwrap();
+        let narrowed = || admin.exists(&instance, &pos.database, step, &ctx).unwrap();
+        assert!(!narrowed(), "SMILE_FO still gives the read and write roles");
+        let script = read_script("Sql.270_narrow_full_rw.sql").unwrap();
+        admin
+            .execute(&instance, &pos.database, script, &ctx)
+            .unwrap();
+        assert!(narrowed());
+        drop(fo);
+    }
 
     // The login check reads both agent tables: without one it names it.
     pos.exec("DROP TABLE dbo.Pda_SyncCommandLog;");

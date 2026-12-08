@@ -8,7 +8,7 @@
 //! would change where the transaction starts and ends. In registry mode the verb therefore keeps
 //! the legacy connection, transaction, isolation (`READ COMMITTED`), lock waits, command log and
 //! busy re-run byte for byte; what changes is that every statement the verb's own code sends is
-//! admitted by the registry first (the registered text and parameters, [`super::Resolver::find`]).
+//! admitted by the registry first (the registered text and parameters, `Resolver::find`).
 //! A statement the registry does not know fails the verb before it reaches SQL Server, and the
 //! store rolls the whole transaction back, as for any other error.
 //!

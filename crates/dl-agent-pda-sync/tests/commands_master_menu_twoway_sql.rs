@@ -368,7 +368,7 @@ fn cloud_to_pos_a_create_lands_as_a_row_capture_reads_with_the_returned_hash() {
         (
             "item",
             "B2",
-            r#"{"IName":"Massage","Price":"300000","IGroup":"G1","IClass":"C1","IActive":"1","OpenPrice":"0"}"#,
+            r#"{"IName":"Massage","Price":"300000","IGroup":"G1","IClass":"C1","IActive":"1","OpenPrice":"0","isPkg":"0"}"#,
             "ItemDef",
             vec![f("ICode", s("B2"))],
         ),
