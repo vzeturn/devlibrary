@@ -11,6 +11,7 @@
 
 #![allow(dead_code)]
 
+pub mod oracle;
 pub mod orders;
 
 use std::collections::{BTreeMap, HashSet};

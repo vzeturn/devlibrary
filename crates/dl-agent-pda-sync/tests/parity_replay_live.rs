@@ -1,0 +1,440 @@
+//! RT-2195 wave 1 (ADR 0244, branch A): POS WIN 6.091 replayed as SQL on clone A against
+//! the agent verbs on clone B. Each `scenarios/*.yaml` statement is transcribed from the
+//! decompile and cited (never copied from `batches*.rs`); only the vendor procs it calls
+//! execute for real. Each phase snapshots both clones, diffs them with `dl-parity-oracle`
+//! and writes `report.md`/`report.json` under `temp/parity-replay/<scenario>/<phase>`.
+//! The exit is 0 (equal) or 1 (different), never 2; the differences are classified in the
+//! RT-2195 report, the agent is not changed here.
+//!
+//! Gated on `PDA_SYNC_TEST_SQL`; run with `--test-threads=1`:
+//! `scripts/live-sql-host.sh parity_replay_live`.
+
+mod live_support;
+
+use std::collections::HashMap;
+
+use dl_agent_pda_sync::contracts::WireJson;
+use dl_agent_pda_sync::contracts::wire::{
+    CommandStatus, OrderCheckClosePayload, OrderCheckOpenPayload, OrderCheckResult,
+    OrderDiscountApplyPayload, OrderDiscountRemovePayload, OrderItemNotePayload,
+    OrderItemPostPayload, OrderSendPayload, OrderTenderAddPayload, SyncCommand, check_aggregate,
+    money_command_types as m, order_aggregate, order_command_types as o,
+};
+use dl_parity_oracle::rules::Rules;
+use dl_parity_oracle::{EXIT_DIFFERENT, EXIT_EQUAL, compare, exit_code, report};
+use dl_tds::Param;
+use live_support::oracle::{Clones, deliver, snap};
+use live_support::orders::{Live, cell, command, dec};
+
+const RVC: i32 = 1;
+const CASHIER: &str = "TST";
+
+/// One cited POS WIN statement of a scenario file.
+struct Step {
+    cite: String,
+    capture: Option<String>,
+    phase: Option<String>,
+    sql: String,
+}
+
+struct Scenario {
+    seed: String,
+    steps: Vec<Step>,
+}
+
+/// The restricted YAML of `scenarios/*.yaml` (see the header of each file).
+fn parse(text: &str) -> Scenario {
+    let mut seed = String::new();
+    let mut steps: Vec<Step> = Vec::new();
+    let mut block: Option<&str> = None; // "seed" | "sql"
+    for line in text.lines() {
+        if line.starts_with('#') {
+            continue;
+        }
+        if block == Some("seed") && line.starts_with("  ") && !line.starts_with("  - ") {
+            seed.push_str(&line[2..]);
+            seed.push('\n');
+            continue;
+        }
+        if block == Some("sql") && line.starts_with("      ") {
+            let s = steps.last_mut().unwrap();
+            s.sql.push_str(&line[6..]);
+            s.sql.push('\n');
+            continue;
+        }
+        block = None;
+        let t = line.trim();
+        if t == "seed_sql: |" {
+            block = Some("seed");
+        } else if let Some(c) = t.strip_prefix("- cite:") {
+            steps.push(Step {
+                cite: c.trim().trim_matches('"').to_owned(),
+                capture: None,
+                phase: None,
+                sql: String::new(),
+            });
+        } else if let Some(c) = t.strip_prefix("capture:") {
+            steps.last_mut().unwrap().capture = Some(c.trim().to_owned());
+        } else if let Some(p) = t.strip_prefix("phase:") {
+            steps.last_mut().unwrap().phase = Some(p.trim().to_owned());
+        } else if t == "sql: |" {
+            block = Some("sql");
+        }
+    }
+    assert!(
+        steps
+            .iter()
+            .all(|s| !s.sql.trim().is_empty() && !s.cite.is_empty())
+    );
+    Scenario { seed, steps }
+}
+
+fn fill(sql: &str, vars: &HashMap<String, String>) -> String {
+    let mut out = sql.to_owned();
+    for (k, v) in vars {
+        out = out.replace(&format!("{{{k}}}"), v);
+    }
+    assert!(
+        !out.contains("{y}") && !out.contains("{check}"),
+        "unfilled: {out}"
+    );
+    out
+}
+
+/// Runs one statement as the administrator on `db`; the first value of the first row.
+fn exec_on(admin: &dl_tds::Config, db: &str, sql: &str, cite: &str) -> Option<String> {
+    let mut c = dl_tds::Client::connect(&admin.clone().with_database(db)).unwrap();
+    let r = c
+        .query(sql, &[])
+        .unwrap_or_else(|e| panic!("{cite}: {e}\n{sql}"));
+    let first = r
+        .sets()
+        .iter()
+        .find_map(|s| s.rows().first().map(|row| cell(row.value(0))));
+    c.close();
+    first
+}
+
+/// What the agent runs on clone B for each phase.
+struct Agent<'a> {
+    t: &'a Live,
+    db: String,
+    cfg: dl_tds::Config,
+    check: i64,
+    line: i64,
+}
+
+impl Agent<'_> {
+    fn go(&self, c: &SyncCommand) -> Option<OrderCheckResult> {
+        let r = deliver(&self.cfg, c);
+        if r.status != CommandStatus::Applied {
+            // A refusal is a finding of the replay, kept in the diff, never a panic.
+            eprintln!("AGENT {} refused: {:?} {:?}", c.type_, r.status, r.reason);
+            return None;
+        }
+        OrderCheckResult::result_from(r.result.as_ref())
+    }
+
+    fn seen(&self) -> String {
+        self.t.seen_on(&self.db, self.check)
+    }
+
+    fn key(&self) -> String {
+        check_aggregate::key(RVC, self.check)
+    }
+
+    fn baseline(&mut self) {
+        let open = OrderCheckOpenPayload {
+            rvc_no: RVC,
+            table_no: "T01".to_owned(),
+            num_guest: 2,
+            cashier: CASHIER.to_owned(),
+        };
+        let opened = self
+            .go(&command(
+                o::CHECK_OPEN,
+                open.to_element(),
+                &order_aggregate::open(RVC, dl_uuid::Uuid::new_v4()),
+                None,
+            ))
+            .expect("order.check_open on clone B");
+        self.check = opened.check_no;
+        let post = OrderItemPostPayload {
+            rvc_no: RVC,
+            check_no: self.check,
+            cashier: CASHIER.to_owned(),
+            item_code: "TST01".to_owned(),
+            qty: dec("1"),
+            seat_no: 0,
+            price: dec("25000"),
+            note: None,
+            open_name: None,
+            allow_zero_open_price: false,
+        };
+        let posted = self
+            .go(&command(
+                o::ITEM_POST,
+                post.to_element(),
+                &self.key(),
+                Some(&opened.fingerprint_after),
+            ))
+            .expect("order.item_post on clone B");
+        self.line = posted.lines[0].line_seq;
+        let send = OrderSendPayload {
+            rvc_no: RVC,
+            check_no: self.check,
+            table_no: None,
+            cashier: CASHIER.to_owned(),
+            pda_handled: None,
+        };
+        let seen = self.seen();
+        self.go(&command(
+            o::SEND,
+            send.to_element(),
+            &self.key(),
+            Some(&seen),
+        ));
+    }
+
+    fn phase(&mut self, name: &str) {
+        match name {
+            "baseline" => self.baseline(),
+            "note" => {
+                let p = OrderItemNotePayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    trn_seq: self.line,
+                    note: Some("No ice".to_owned()),
+                    cashier: CASHIER.to_owned(),
+                };
+                let s = self.seen();
+                self.go(&command(
+                    o::ITEM_NOTE,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
+            }
+            "tender" => {
+                let p = OrderTenderAddPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    cashier: CASHIER.to_owned(),
+                    payment_type: "CASH".to_owned(),
+                    amount: dec("25000"),
+                    tendered: dec("25000"),
+                    reference: None,
+                    card_type: None,
+                    bill_no: None,
+                    trn_code: None,
+                    trn_sub: None,
+                };
+                let s = self.seen();
+                self.go(&command(
+                    m::TENDER_ADD,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
+            }
+            "close" => {
+                let p = OrderCheckClosePayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    cashier: CASHIER.to_owned(),
+                };
+                let s = self.seen();
+                self.go(&command(
+                    m::CHECK_CLOSE,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
+            }
+            "apply" => {
+                self.baseline();
+                let p = OrderDiscountApplyPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    target_trn_seq: None,
+                    dsc_code: "D10".to_owned(),
+                    percent: Some(dec("10")),
+                    amount: None,
+                    reason: None,
+                    cashier: CASHIER.to_owned(),
+                    workstation: Some("1".to_owned()),
+                    state_fingerprint: self.seen(),
+                };
+                let s = self.seen();
+                self.go(&command(
+                    m::DISCOUNT_APPLY,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
+            }
+            "remove" => {
+                let mut c =
+                    dl_tds::Client::connect(&self.t.pos.admin.clone().with_database(&self.db))
+                        .unwrap();
+                let r = c
+                    .query(
+                        "SELECT CAST(TrnSeq AS bigint) FROM dbo.tmpTrn WHERE CheckNo = @c AND TrnCode = 110",
+                        &[Param::new("c", self.check)],
+                    )
+                    .unwrap();
+                let seq: Option<i64> = r.rows().first().map(|row| row.get(0).unwrap());
+                c.close();
+                let Some(trn_seq) = seq else {
+                    eprintln!(
+                        "AGENT order.discount_remove skipped: no TrnCode 110 line on clone B"
+                    );
+                    return;
+                };
+                let p = OrderDiscountRemovePayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    trn_seq,
+                    cashier: CASHIER.to_owned(),
+                    state_fingerprint: self.seen(),
+                };
+                let s = self.seen();
+                self.go(&command(
+                    m::DISCOUNT_REMOVE,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
+            }
+            other => panic!("no agent verbs for phase {other}"),
+        }
+    }
+}
+
+/// Rules of every replay diff: each one names why the column or table cannot match.
+const RULES: &str = r#"
+[[ignore_table]]
+match = "Pda_*"
+reason = "agent-only journal tables; POS WIN never writes them"
+
+[[ignore_column]]
+match = "*Time"
+reason = "wall clock of the run (OpenTime/CloseTime/sTime/...): A and B run seconds apart"
+
+[[ignore_column]]
+match = "*Date"
+reason = "wall clock of the run (TrnDate/PayDate/...): A and B run seconds apart"
+
+[[ignore_column]]
+match = "UpdateTime"
+reason = "wall clock of the run"
+
+[[trim]]
+match = "*"
+reason = "char(n) padding: POS WIN and the agent write the same text into fixed-width columns"
+"#;
+
+fn replay(name: &str, text: &str) {
+    let Some(t) = Live::start_vendor() else {
+        return;
+    };
+    let sc = parse(text);
+    let src = t.pos.database.clone();
+    if !sc.seed.trim().is_empty() {
+        exec_on(&t.pos.admin, &src, &sc.seed, "seed_sql (synthetic)");
+    }
+    let (a, b) = (format!("{src}_ra"), format!("{src}_rb"));
+    let _clones = Clones::of(&t.pos.admin, &src, &[a.clone(), b.clone()]);
+    let admin = &t.pos.admin;
+
+    let mut vars: HashMap<String, String> = HashMap::new();
+    vars.insert("rvc".into(), RVC.to_string());
+    vars.insert("clerk".into(), CASHIER.into());
+    vars.insert("wsid".into(), "1".into());
+    for (k, p) in [("y", "CurYear"), ("m", "CurMonth"), ("d", "CurDay")] {
+        vars.insert(k.into(), t.para(RVC, p).to_string());
+    }
+    let mut agent = Agent {
+        t: &t,
+        db: b.clone(),
+        cfg: t.agent.clone().with_database(&b),
+        check: 0,
+        line: 0,
+    };
+    let rules = Rules::parse(RULES).unwrap();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../temp/parity-replay")
+        .join(name);
+    let mut phases = 0;
+    for step in &sc.steps {
+        let sql = fill(&step.sql, &vars);
+        let got = exec_on(admin, &a, &sql, &step.cite);
+        if let Some(cap) = &step.capture {
+            let v = got.unwrap_or_else(|| panic!("{}: capture {cap} read no row", step.cite));
+            if cap == "seq" {
+                let seq: i64 = v.parse().unwrap();
+                vars.insert(
+                    "check".into(),
+                    (i64::from(RVC) * 100_000_000 + seq).to_string(),
+                );
+            }
+            vars.insert(cap.clone(), v);
+        }
+        let Some(phase) = &step.phase else { continue };
+        phases += 1;
+        agent.phase(phase);
+        eprintln!(
+            "PHASE {name}/{phase}: A check {:?}, B check {}",
+            vars.get("check"),
+            agent.check
+        );
+        let dir = root.join(phase);
+        let s_a = snap(admin, &a, &dir.join("a"));
+        let s_b = snap(admin, &b, &dir.join("b"));
+        let r = compare(&s_a, &s_b, &rules).unwrap();
+        report::write(&r, &dir).unwrap();
+        eprintln!("{}", report::markdown(&r));
+        let code = exit_code(&Ok(r));
+        assert!(
+            code == EXIT_EQUAL || code == EXIT_DIFFERENT,
+            "{name}/{phase}: exit {code}"
+        );
+        let _ = std::fs::remove_dir_all(dir.join("a"));
+        let _ = std::fs::remove_dir_all(dir.join("b"));
+    }
+    assert!(phases > 0, "{name}: no phase");
+}
+
+#[test]
+fn scenario_files_are_cited_statements() {
+    for (n, text) in [
+        ("note", include_str!("../scenarios/note.yaml")),
+        ("cash", include_str!("../scenarios/cash.yaml")),
+        ("discount", include_str!("../scenarios/discount.yaml")),
+    ] {
+        let sc = parse(text);
+        assert!(sc.steps.len() > 5, "{n}");
+        assert!(sc.steps.iter().any(|s| s.phase.is_some()), "{n}");
+        assert!(
+            sc.steps
+                .iter()
+                .all(|s| s.cite.chars().any(|c| c.is_ascii_digit())),
+            "{n}: every step cites a line"
+        );
+    }
+}
+
+#[test]
+fn replay_note() {
+    replay("note", include_str!("../scenarios/note.yaml"));
+}
+
+#[test]
+fn replay_cash() {
+    replay("cash", include_str!("../scenarios/cash.yaml"));
+}
+
+#[test]
+fn replay_discount() {
+    replay("discount", include_str!("../scenarios/discount.yaml"));
+}

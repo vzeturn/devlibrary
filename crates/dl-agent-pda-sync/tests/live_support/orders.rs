@@ -77,7 +77,7 @@ pub fn command(
 }
 
 /// `value` as the C# tests print it: trimmed text, `1`/`0` for bits, empty for NULL.
-fn cell(value: Option<&Value>) -> String {
+pub fn cell(value: Option<&Value>) -> String {
     match value {
         None | Some(Value::Null) => String::new(),
         Some(Value::Bool(b)) => if *b { "1" } else { "0" }.to_owned(),
@@ -291,7 +291,12 @@ impl Live {
     /// The check state as the cloud saw it last (ADR 0100), read as the administrator:
     /// what a user who looks at the check now would send as its expected state.
     pub fn seen(&self, check: i64) -> String {
-        let mut c = self.admin_client();
+        self.seen_on(&self.pos.database.clone(), check)
+    }
+
+    /// [`Live::seen`] on the database `db` of the same server (a parity-oracle clone).
+    pub fn seen_on(&self, db: &str, check: i64) -> String {
+        let mut c = dl_tds::Client::connect(&self.pos.admin.clone().with_database(db)).unwrap();
         let r = c
             .query(
                 "SELECT CAST(CheckNo AS bigint), TableNo, CAST(ISNULL(NGuest, 0) AS int), SubTotal, TotalPaid \
