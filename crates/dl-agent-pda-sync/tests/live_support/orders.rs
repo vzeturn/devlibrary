@@ -107,11 +107,18 @@ impl Live {
     /// The fixture, bootstrapped; `None` (skipped) without `PDA_SYNC_TEST_SQL` or when the
     /// server already has a `pda_sync` login.
     pub fn start() -> Option<Live> {
+        Live::start_with(|_| {})
+    }
+
+    /// [`Live::start`] with `prepare` run on the fixture before the bootstrap, so the
+    /// grant scripts see what it creates (a FO or BO database).
+    pub fn start_with(prepare: impl FnOnce(&SmilePos)) -> Option<Live> {
         let Some(url) = admin_url() else {
             eprintln!("skipped: PDA_SYNC_TEST_SQL is not set");
             return None;
         };
         let pos = SmilePos::create(&url)?;
+        prepare(&pos);
         let dir = std::env::temp_dir()
             .join("pda-sync-agent-tests")
             .join(dl_uuid::Uuid::new_v4().simple().to_string());
