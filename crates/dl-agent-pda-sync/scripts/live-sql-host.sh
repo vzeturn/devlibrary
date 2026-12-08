@@ -7,6 +7,8 @@
 # Starts mcr.microsoft.com/mssql/server:${MSSQL_TAG:-2022-latest} with a random sa password (never printed), waits until it
 # accepts connections, runs `cargo test -p dl-agent-pda-sync --test <each> --no-fail-fast -- --test-threads=1` with
 # PDA_SYNC_TEST_SQL pointing at it, then removes the container. Each test creates and drops its own databases.
+# PDA_SYNC_TEST_SQL_MODE=legacy|registry picks the sql_mode of the sources (builds with the test-only feature
+# test-sql-mode).
 # Use live-sql.sh for the containerised two-version run; this one is for a quick per-verb pass under heavy.sh.
 set -u
 [ $# -gt 0 ] || { echo "usage: live-sql-host.sh <test-binary>... [-- <libtest args>]" >&2; exit 64; }
@@ -30,5 +32,7 @@ done
 sleep 5
 ENC=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=""))' "$PW")
 echo "== SQL Server $TAG on 127.0.0.1:$PORT; tests: ${TESTS[*]}"
+FEATURES=()
+[ -n "${PDA_SYNC_TEST_SQL_MODE:-}" ] && FEATURES=(--features test-sql-mode)
 PDA_SYNC_TEST_SQL="sqlserver://sa:$ENC@127.0.0.1:$PORT?encrypt=disable" \
-  cargo test -p dl-agent-pda-sync "${TESTS[@]}" --no-fail-fast -- --test-threads=1 "$@"
+  cargo test -p dl-agent-pda-sync ${FEATURES[@]+"${FEATURES[@]}"} "${TESTS[@]}" --no-fail-fast -- --test-threads=1 "$@"

@@ -57,7 +57,7 @@ impl SqlSiteCommandStore {
             config,
             idle: Mutex::new(Vec::new()),
             max_idle: 1,
-            mode: SqlMode::Legacy,
+            mode: SqlMode::initial(),
             registry: RegistryCell::default(),
             wire: None,
         }
