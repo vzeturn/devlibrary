@@ -333,3 +333,44 @@ pub fn recalc_line_tax(inv: &mut CollectedInvoice, recalc: bool) -> Result<(), S
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn revenue(base_sub: i64, base_tax: i64) -> PosRawCheck {
+        PosRawCheck {
+            check_no: "1".into(),
+            lines: vec![PosRawLine {
+                trn_seq: 1,
+                trn_code: 100,
+                base_sub,
+                base_tax,
+                ..Default::default()
+            }],
+            ..Default::default()
+        }
+    }
+
+    /// RT-2324: the base-scaled margin of the FO line path does not reach POS, which keeps
+    /// Go's `deriveLegalRate` band (50 VND on a base of at least 20000 VND).
+    #[test]
+    fn pos_rate_keeps_go_margin() {
+        match normalize(&revenue(21472270, 1717730)) {
+            Err(PosError::Invalid(m)) => assert!(
+                m.contains("VAT ratio 1717730/21472270 not in legal band"),
+                "{m}"
+            ),
+            other => panic!(
+                "51.6 VND short on 21.47M must stay out of the POS band: {:?}",
+                other.err()
+            ),
+        }
+        let ok = |sub, tax| match normalize(&revenue(sub, tax)) {
+            Err(PosError::Invalid(m)) => !m.contains("not in legal band"),
+            _ => true,
+        };
+        assert!(ok(162050, 12950)); // RT-1002: 14 VND short, inside the 50-VND margin
+        assert!(ok(21472270, 1717782)); // exactly 8%
+    }
+}
