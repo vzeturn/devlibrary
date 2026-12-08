@@ -25,7 +25,7 @@ function Native([scriptblock]$b) { $ErrorActionPreference = 'Continue'; & $b }
 function Install-Agent([string]$target, [string]$code) {
   $env:DL_AGENT_SQL_AUTH = 'windows'; $env:DL_AGENT_SQL_SERVER = '127.0.0.1'
   if ($code) { $env:DL_AGENT_ENROLL_CODE = $code } else { Remove-Item Env:DL_AGENT_ENROLL_CODE -ErrorAction SilentlyContinue }
-  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
+  try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }
   # A child PowerShell: the installer calls exit on failure, which must not end this script.
   (New-Object Net.WebClient).DownloadFile("$hub/install.ps1", "$w\install.ps1")
   Native { powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$w\install.ps1" $target -Hub $hub 2>&1 } | Tee-Object -FilePath (Join-Path $out "install-$target.log") | Out-Host
@@ -85,7 +85,7 @@ try {
   Step 'service running' (($svc | Where-Object { $_.Status -eq 'Running' }) -ne $null) (($svc | ForEach-Object { "$($_.Name)=$($_.Status)" }) -join ',')
 
   # 4. uninstall (purge) and check nothing is left.
-  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
+  try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }
   (New-Object Net.WebClient).DownloadFile("$hub/uninstall.ps1", "$w\uninstall.ps1")
   Native { powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$w\uninstall.ps1" -Purge 2>&1 } | Tee-Object -FilePath (Join-Path $out 'uninstall.log') | Out-Host
   $urc = $LASTEXITCODE

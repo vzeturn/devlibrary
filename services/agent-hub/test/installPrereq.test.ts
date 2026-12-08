@@ -34,6 +34,34 @@ describe('installer prerequisites (RT-2454)', () => {
     for (const line of text.split('\n').filter((l) => l.includes('SecurityProtocol =') && !l.trimStart().startsWith('#'))) expect(line.trimStart().startsWith('try {')).toBe(true);
   });
 
+  it('stops on NT 6.1 build < 7601 (no SP1) before any download, with exit code 79 (RT-2454)', async () => {
+    const { legacyInstallScript } = await import('../src/install/legacyScript');
+    const text = installScript(BASE);
+    const gate = text.indexOf('$v.Build -lt 7601');
+    expect(gate).toBeGreaterThan(0);
+    expect(text.slice(gate - 80, gate)).toContain('$v.Major -eq 6 -and $v.Minor -eq 1');
+    expect(text).toContain('Stop-Install 79 ');
+    expect(text).toContain('KB976932');
+    expect(gate).toBeLessThan(text.indexOf('Confirm-Prereq $v'));
+    expect(gate).toBeLessThan(text.indexOf('Get-Info $lane'));
+    const legacy = legacyInstallScript(BASE, [], '');
+    const lg = legacy.indexOf('$v.Build -lt 7601');
+    expect(lg).toBeGreaterThan(0);
+    expect(legacy.slice(lg, lg + 400)).toContain('exit 79');
+    expect(lg).toBeLessThan(legacy.indexOf('Get-Info $target'));
+  });
+
+  it('leaves no bare TLS 1.2 assignment in any generated script or the verify copy', async () => {
+    const { legacyInstallScript } = await import('../src/install/legacyScript');
+    const { bootCommand } = await import('../src/install/deployPage');
+    const { readFileSync } = await import('node:fs');
+    const verify = readFileSync(join(__dirname, '../../../scripts/release/client-copy/verify.ps1'), 'utf8');
+    const einv = readFileSync(join(__dirname, '../src/install/einvoice.ts'), 'utf8');
+    for (const text of [legacyInstallScript(BASE, [], ''), bootCommand('https://x/y'), verify, einv]) {
+      for (const line of text.split('\n').filter((l) => l.includes('-bor 3072') && !l.trimStart().startsWith('#') && !l.trimStart().startsWith('*'))) expect(line).toMatch(/try \{.*-bor 3072.*\} catch|try \{ \[Net/);
+    }
+  });
+
   it('detects .NET 4.5+ by the registry Release value (378389) and offers 4.8 with a pinned SHA-256 and a -NoPrereq switch', () => {
     const text = installScript(BASE);
     expect(text).toContain('HKLM:\\SOFTWARE\\Microsoft\\NET Framework Setup\\NDP\\v4\\Full');
