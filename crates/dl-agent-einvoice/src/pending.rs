@@ -11,6 +11,7 @@
 
 use std::collections::HashSet;
 use std::sync::{Mutex, PoisonError};
+use std::time::{Duration as StdDuration, Instant};
 
 use dl_time::{Date, Duration, Offset, OffsetDateTime};
 
@@ -36,6 +37,20 @@ pub const SWEEP_RETRY_EVERY: Duration = Duration::from_seconds(10 * 60);
 /// Vietnam-time hour from which the nightly sweep may start; it runs once per
 /// Vietnam calendar day, one page per cycle.
 pub const SWEEP_START_HOUR: u8 = 2;
+/// Longest time one edit-detection query (mode 2 or 3) may run (RT-2324).
+pub const EDIT_QUERY_MAX: StdDuration = StdDuration::from_secs(30);
+/// Shortest time limit an edit-detection query is sent with; below it the query waits for
+/// the next cycle instead of failing (and shrinking the sweep page) for want of time.
+pub const EDIT_QUERY_MIN: StdDuration = StdDuration::from_secs(1);
+
+/// The time limit of one edit-detection query: a quarter of what the cycle has left, at
+/// most [`EDIT_QUERY_MAX`], so a slow scan can never use up the time the new bills need
+/// (RT-2324: a mode-3 page that never finishes took the whole cycle and no bill was read).
+/// `None` when that is under [`EDIT_QUERY_MIN`].
+pub fn edit_query_timeout(remaining: StdDuration) -> Option<StdDuration> {
+    let t = (remaining / 4).min(EDIT_QUERY_MAX);
+    (t >= EDIT_QUERY_MIN).then_some(t)
+}
 
 /// One select SP invocation.
 #[derive(Debug, Clone, PartialEq)]
@@ -65,8 +80,13 @@ pub struct PendingRow {
 pub trait PendingQuerier {
     /// Whether the installed SP takes `@Mode`.
     fn supports_split(&self, source: &str) -> Result<bool, String>;
-    /// Runs one call and returns its rows.
-    fn query(&self, source: &str, call: &PendingCall) -> Result<Vec<PendingRow>, String>;
+    /// Runs one call, for at most `timeout`, and returns its rows.
+    fn query(
+        &self,
+        source: &str,
+        call: &PendingCall,
+        timeout: StdDuration,
+    ) -> Result<Vec<PendingRow>, String>;
 }
 
 /// One cycle's pending keys. `edit_error` is set when edit detection (mode 2 or 3)
@@ -139,14 +159,17 @@ impl PendingPlanner {
     }
 
     /// Returns the pending keys for one cycle. `Err` only when the new-bill select
-    /// (or the legacy call) failed.
+    /// (or the legacy call) failed. The new-bill select may run until `deadline`; each
+    /// edit-detection query gets [`edit_query_timeout`] of what is left then.
     pub fn select(
         &self,
         q: &dyn PendingQuerier,
         source: &str,
         limit: i64,
         from: Option<OffsetDateTime>,
+        deadline: Instant,
     ) -> Result<Selection, String> {
+        let remaining = || deadline.saturating_duration_since(Instant::now());
         let lock = if source == "POS" { &self.pos } else { &self.fo };
         let mut st = lock.lock().unwrap_or_else(PoisonError::into_inner);
 
@@ -165,14 +188,14 @@ impl PendingPlanner {
             after,
         };
         if !st.split {
-            let rows = q.query(source, &call(MODE_LEGACY, limit, None, None))?;
+            let rows = q.query(source, &call(MODE_LEGACY, limit, None, None), remaining())?;
             return Ok(Selection {
                 ids: row_ids(&rows, false),
                 edit_error: None,
             });
         }
 
-        let rows = q.query(source, &call(MODE_NEW, limit, None, None))?;
+        let rows = q.query(source, &call(MODE_NEW, limit, None, None), remaining())?;
         let mut ids = row_ids(&rows, false);
         let mut seen: HashSet<String> = ids.iter().cloned().collect();
         let mut add = |more: Vec<String>, ids: &mut Vec<String>| {
@@ -185,9 +208,11 @@ impl PendingPlanner {
 
         let now = (self.now)().to_offset(vn_offset());
         let mut errs = Vec::new();
+        // RT-2324: too little time left skips a scan this cycle, its state untouched.
         if st
             .last_recent
             .is_none_or(|t| now.duration_since(t) >= RECENT_SCAN_EVERY)
+            && let Some(timeout) = edit_query_timeout(remaining())
         {
             // InvDate is Vietnam wall-clock time and the SP parameter is a plain
             // datetime, so the window start is sent in Vietnam time.
@@ -197,7 +222,8 @@ impl PendingPlanner {
             {
                 changed_from = f;
             }
-            match q.query(source, &call(MODE_RECENT, limit, Some(changed_from), None)) {
+            let recent = call(MODE_RECENT, limit, Some(changed_from), None);
+            match q.query(source, &recent, timeout) {
                 Ok(rows) => {
                     st.last_recent = Some(now);
                     add(row_ids(&rows, false), &mut ids);
@@ -213,10 +239,17 @@ impl PendingPlanner {
             st.sweep_page = SWEEP_PAGE_SIZE;
             st.sweep_retry_at = None;
         }
-        if st.sweep_active && st.sweep_retry_at.is_none_or(|t| now >= t) {
+        if st.sweep_active
+            && st.sweep_retry_at.is_none_or(|t| now >= t)
+            && let Some(timeout) = edit_query_timeout(remaining())
+        {
             let after = st.sweep_cursor.clone();
             let page = st.sweep_page;
-            match q.query(source, &call(MODE_SWEEP, page, None, after.clone())) {
+            match q.query(
+                source,
+                &call(MODE_SWEEP, page, None, after.clone()),
+                timeout,
+            ) {
                 Ok(rows) => {
                     st.sweep_retry_at = None;
                     add(row_ids(&rows, true), &mut ids);
@@ -274,6 +307,8 @@ mod tests {
         probes: Cell<u32>,
         calls: RefCell<Vec<PendingCall>>,
         answer: RefCell<HashMap<u8, Answer>>,
+        timeouts: RefCell<Vec<(u8, StdDuration)>>,
+        hang: RefCell<Vec<u8>>,
     }
 
     impl PendingQuerier for Fake {
@@ -284,8 +319,19 @@ mod tests {
                 None => Ok(self.split.get()),
             }
         }
-        fn query(&self, _: &str, c: &PendingCall) -> Result<Vec<PendingRow>, String> {
+        fn query(
+            &self,
+            _: &str,
+            c: &PendingCall,
+            timeout: StdDuration,
+        ) -> Result<Vec<PendingRow>, String> {
             self.calls.borrow_mut().push(c.clone());
+            self.timeouts.borrow_mut().push((c.mode, timeout));
+            if self.hang.borrow().contains(&c.mode) {
+                // A query the server never finishes: it ends at its time limit.
+                std::thread::sleep(timeout);
+                return Err("request timed out".into());
+            }
             match self.answer.borrow().get(&c.mode) {
                 Some(f) => f(c),
                 None => Ok(Vec::new()),
@@ -358,7 +404,7 @@ mod tests {
         let (clk, p) = Clk::new(vn(23, 3, 0));
         let from = Some(vn(1, 0, 0));
         for cycle in 0..3 {
-            let s = p.select(&q, "FO", 50, from).unwrap();
+            let s = p.select(&q, "FO", 50, from, far()).unwrap();
             assert_eq!(s.ids, ["9", "8"], "cycle {cycle}");
             let calls = q.take();
             assert_eq!(calls.len(), 1, "cycle {cycle}: {calls:?}");
@@ -376,11 +422,11 @@ mod tests {
         let q = Fake::default();
         *q.probe_err.borrow_mut() = Some("permission denied".into());
         let (_clk, p) = Clk::new(vn(23, 1, 0));
-        p.select(&q, "POS", 10, None).unwrap();
+        p.select(&q, "POS", 10, None, far()).unwrap();
         assert_eq!(q.modes(), [MODE_LEGACY]);
         *q.probe_err.borrow_mut() = None;
         q.split.set(true);
-        p.select(&q, "POS", 10, None).unwrap();
+        p.select(&q, "POS", 10, None, far()).unwrap();
         assert_eq!(q.probes.get(), 2);
         assert_eq!(q.modes(), [MODE_NEW, MODE_RECENT]);
     }
@@ -393,7 +439,7 @@ mod tests {
         let (clk, p) = Clk::new(vn(23, 1, 0));
         let old = Some(vn(1, 0, 0));
 
-        let s = p.select(&q, "FO", 50, old).unwrap();
+        let s = p.select(&q, "FO", 50, old, far()).unwrap();
         assert_eq!(s.ids, ["30", "29", "12"], "deduplicated, new first");
         let calls = q.take();
         assert_eq!(calls.len(), 2);
@@ -405,12 +451,12 @@ mod tests {
         );
 
         clk.add(Duration::from_seconds(60));
-        p.select(&q, "FO", 50, old).unwrap();
+        p.select(&q, "FO", 50, old, far()).unwrap();
         assert_eq!(q.modes(), [MODE_NEW], "one minute later");
 
         clk.add(RECENT_SCAN_EVERY);
         let recent = clk.now() - Duration::from_seconds(3600);
-        p.select(&q, "FO", 50, Some(recent)).unwrap();
+        p.select(&q, "FO", 50, Some(recent), far()).unwrap();
         let calls = q.take();
         assert_eq!(calls.len(), 2);
         assert_eq!(
@@ -438,14 +484,14 @@ mod tests {
                 .collect())
         });
         let (clk, p) = Clk::new(vn(23, 1, 59));
-        p.select(&q, "POS", 50, None).unwrap();
+        p.select(&q, "POS", 50, None, far()).unwrap();
         assert_eq!(q.modes(), [MODE_NEW, MODE_RECENT], "no sweep before 02:00");
 
         let mut found = Vec::new();
         let mut afters = Vec::new();
         for cycle in 0..3 {
             clk.set(vn(23, 2, cycle));
-            found.extend(p.select(&q, "POS", 50, None).unwrap().ids);
+            found.extend(p.select(&q, "POS", 50, None, far()).unwrap().ids);
             for c in q.take() {
                 if c.mode == MODE_SWEEP {
                     assert_eq!(c.limit, SWEEP_PAGE_SIZE);
@@ -457,13 +503,13 @@ mod tests {
         assert_eq!(found, ["800", "7"], "only edited bills");
 
         clk.set(vn(23, 23, 0));
-        p.select(&q, "POS", 50, None).unwrap();
+        p.select(&q, "POS", 50, None, far()).unwrap();
         assert!(
             !q.modes().contains(&MODE_SWEEP),
             "sweep ran twice on the same day"
         );
         clk.set(vn(24, 2, 0));
-        p.select(&q, "POS", 50, None).unwrap();
+        p.select(&q, "POS", 50, None, far()).unwrap();
         let last = q.take().pop().unwrap();
         assert_eq!(
             (last.mode, last.after),
@@ -479,7 +525,7 @@ mod tests {
         q.on(MODE_RECENT, |_| Err("timeout".into()));
         q.on(MODE_SWEEP, |_| Err("timeout".into()));
         let (clk, p) = Clk::new(vn(23, 3, 0));
-        let s = p.select(&q, "FO", 50, None).unwrap();
+        let s = p.select(&q, "FO", 50, None, far()).unwrap();
         assert_eq!(s.ids, ["5"]);
         let e = s.edit_error.expect("edit error");
         assert!(
@@ -488,7 +534,7 @@ mod tests {
         );
         q.take();
         clk.add(Duration::from_seconds(30));
-        let _ = p.select(&q, "FO", 50, None);
+        let _ = p.select(&q, "FO", 50, None, far());
         assert_eq!(
             q.modes(),
             [MODE_NEW, MODE_RECENT, MODE_SWEEP],
@@ -496,7 +542,7 @@ mod tests {
         );
 
         q.on(MODE_NEW, |_| Err("boom".into()));
-        assert_eq!(p.select(&q, "FO", 50, None), Err("boom".to_owned()));
+        assert_eq!(p.select(&q, "FO", 50, None, far()), Err("boom".to_owned()));
     }
 
     #[test]
@@ -519,7 +565,7 @@ mod tests {
         let (clk, p) = Clk::new(vn(23, 3, 0));
         let mut limits = Vec::new();
         for _ in 0..4 {
-            let _ = p.select(&q, "FO", 50, None).unwrap();
+            let _ = p.select(&q, "FO", 50, None, far()).unwrap();
             limits.extend(
                 q.take()
                     .iter()
@@ -530,7 +576,7 @@ mod tests {
         }
         assert_eq!(limits, [500, 250, 125, 62], "halved until a page fits");
         clk.set(vn(24, 3, 0));
-        let _ = p.select(&q, "FO", 50, None).unwrap();
+        let _ = p.select(&q, "FO", 50, None, far()).unwrap();
         let next: Vec<i64> = q
             .take()
             .iter()
@@ -544,7 +590,7 @@ mod tests {
         q.on(MODE_SWEEP, |_| Err("timeout".into()));
         let (clk, p) = Clk::new(vn(23, 3, 0));
         for _ in 0..8 {
-            let _ = p.select(&q, "FO", 50, None).unwrap();
+            let _ = p.select(&q, "FO", 50, None, far()).unwrap();
             clk.add(Duration::from_seconds(1));
         }
         let sizes: Vec<i64> = q
@@ -559,7 +605,133 @@ mod tests {
             "no further tries until the backoff"
         );
         clk.add(SWEEP_RETRY_EVERY);
-        let _ = p.select(&q, "FO", 50, None).unwrap();
+        let _ = p.select(&q, "FO", 50, None, far()).unwrap();
         assert_eq!(q.modes().iter().filter(|m| **m == MODE_SWEEP).count(), 1);
+    }
+    /// A cycle deadline far enough away that no query in these tests runs out of time.
+    fn far() -> Instant {
+        Instant::now() + StdDuration::from_secs(120)
+    }
+
+    #[test]
+    fn edit_query_timeout_is_a_quarter_of_the_cycle_at_most_30s() {
+        let s = StdDuration::from_secs;
+        assert_eq!(edit_query_timeout(s(120)), Some(EDIT_QUERY_MAX));
+        assert_eq!(edit_query_timeout(s(40)), Some(s(10)));
+        assert_eq!(edit_query_timeout(s(4)), Some(s(1)));
+        assert_eq!(
+            edit_query_timeout(s(3)),
+            None,
+            "too little time: wait a cycle"
+        );
+        assert_eq!(edit_query_timeout(StdDuration::ZERO), None);
+    }
+
+    #[test]
+    fn new_bills_keep_the_cycle_and_edit_scans_get_a_short_limit() {
+        let q = Fake::split();
+        let (_clk, p) = Clk::new(vn(23, 3, 0));
+        p.select(&q, "FO", 50, None, far()).unwrap();
+        let t = q.timeouts.take();
+        assert_eq!(
+            t.iter().map(|(m, _)| *m).collect::<Vec<_>>(),
+            [MODE_NEW, MODE_RECENT, MODE_SWEEP]
+        );
+        assert!(t[0].1 > StdDuration::from_secs(110), "mode 1: {:?}", t[0].1);
+        for (mode, d) in &t[1..] {
+            assert!(*d <= EDIT_QUERY_MAX, "mode {mode}: {d:?}");
+        }
+    }
+
+    #[test]
+    fn edit_scans_wait_when_the_cycle_is_nearly_over() {
+        let q = Fake::split();
+        q.on(MODE_NEW, |_| Ok(rows(&["n1"])));
+        let (_clk, p) = Clk::new(vn(23, 3, 0));
+        let soon = Instant::now() + StdDuration::from_secs(2);
+        let s = p.select(&q, "FO", 50, None, soon).unwrap();
+        assert_eq!((s.ids, s.edit_error), (vec!["n1".to_owned()], None));
+        assert_eq!(
+            q.modes(),
+            [MODE_NEW],
+            "no scan sent with a sub-second limit"
+        );
+        // Nothing was marked done or failed: both run in the next cycle with time.
+        p.select(&q, "FO", 50, None, far()).unwrap();
+        assert_eq!(q.modes(), [MODE_NEW, MODE_RECENT, MODE_SWEEP]);
+    }
+
+    /// RT-2324 (SG): a mode-3 page the server never finishes used to take the whole cycle,
+    /// so the never-sent bills were selected but none was read. Now the page ends at its
+    /// own short limit and most of the cycle is left for reading the new bills.
+    #[test]
+    fn slow_sweep_times_out_within_its_limit_and_new_bills_keep_the_cycle() {
+        let q = Fake::split();
+        q.on(MODE_NEW, |_| Ok(rows(&["38832", "33025"])));
+        // A full first page, so the sweep has a cursor (its last key, "k499").
+        q.on(MODE_SWEEP, |c| {
+            Ok((0..c.limit)
+                .map(|i| PendingRow {
+                    id: format!("k{i:03}"),
+                    changed: false,
+                })
+                .collect())
+        });
+        let (clk, p) = Clk::new(vn(23, 3, 0));
+        p.select(&q, "FO", 50, None, far()).unwrap();
+        q.take();
+        clk.add(Duration::from_seconds(30));
+
+        let budget = StdDuration::from_millis(4800);
+        q.hang.borrow_mut().push(MODE_SWEEP);
+        q.timeouts.take();
+        let started = Instant::now();
+        let deadline = started + budget;
+        let s = p.select(&q, "FO", 50, None, deadline).unwrap();
+        let took = started.elapsed();
+
+        assert_eq!(
+            s.ids,
+            ["38832", "33025"],
+            "the new bills are still selected"
+        );
+        let err = s.edit_error.expect("the sweep failure is reported");
+        assert!(
+            err.contains("night sweep after \"k499\" (page 500)"),
+            "{err}"
+        );
+        let (_, sweep_limit) = *q
+            .timeouts
+            .borrow()
+            .iter()
+            .find(|(m, _)| *m == MODE_SWEEP)
+            .unwrap();
+        assert!(sweep_limit <= budget / 4, "sweep limit {sweep_limit:?}");
+        assert!(
+            took < budget / 4 + StdDuration::from_millis(500),
+            "select took {took:?} of {budget:?}"
+        );
+        let left = deadline.saturating_duration_since(Instant::now());
+        assert!(
+            left >= budget / 2,
+            "only {left:?} left to read the new bills"
+        );
+
+        // The failed page keeps its place: the next cycle retries the same cursor with a
+        // smaller page instead of starting the sweep over.
+        q.take();
+        q.hang.borrow_mut().clear();
+        clk.add(Duration::from_seconds(30));
+        p.select(&q, "FO", 50, None, far()).unwrap();
+        let sweep: Vec<PendingCall> = q
+            .take()
+            .into_iter()
+            .filter(|c| c.mode == MODE_SWEEP)
+            .collect();
+        assert_eq!(sweep.len(), 1);
+        assert_eq!(
+            (sweep[0].limit, sweep[0].after.as_deref()),
+            (250, Some("k499"))
+        );
     }
 }
