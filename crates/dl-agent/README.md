@@ -146,8 +146,14 @@ Options go through the scriptblock form:
 PowerShell 2.0 (Windows 7 / Server 2008 R2):
 
 ```text
-[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://agent.pms.id.vn/install.ps1'))) -Code 'XXXX-XXXX'
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://agent.pms.id.vn/install.ps1'))) -Code 'XXXX-XXXX'
 ```
+
+On 2008 R2 SP1 / Windows 7 the script installs its own prerequisites (RT-2454): TLS 1.2 registry
+switches (Schannel, .NET `SchUseStrongCrypto`) and .NET Framework 4.8 (offline installer through the
+hub, size and SHA-256 checked) when no 4.5+ is registered. After the .NET install it prints
+"Restart this PC, then run the same command again" and exits 3010; the rerun finds the prerequisites
+and carries on. `-NoPrereq` (or `DL_AGENT_NO_PREREQ=1`) skips this step.
 
 The same install line works for a second product: on a machine already enrolled (for example
 for Check-In), running the install line of another product (for example PDAOrder) keeps the
@@ -199,7 +205,7 @@ the module codes, then run the line:
 ```text
 $env:DL_AGENT_DEMO_EINVOICE_TOKEN = '…'   # one line per module, from operator_env
 $env:DL_AGENT_DEMO_PDA_CODE = '…'
-[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://agent.pms.id.vn/install.ps1'))) -Code 'XXXX-XXXX' -Demo
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://agent.pms.id.vn/install.ps1'))) -Code 'XXXX-XXXX' -Demo
 ```
 
 (Or `$env:DL_AGENT_DEMO = '1'; $env:DL_AGENT_ENROLL_CODE = 'XXXX-XXXX'` and the short
