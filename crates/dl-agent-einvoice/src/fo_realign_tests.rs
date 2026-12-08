@@ -701,7 +701,9 @@ fn credit_folio_keeps_item_with_own_legal_vat() {
         -100000,
         -10500,
         -5000,
-        vec![item("1", -50000, 5250, 2500), item("2", -40000, 0, 0)],
+        // Item 2 is misflagged gross (50000 / 1.155 = 43290) and, like the moved items of
+        // FO:33025, carries its own VAT and SC: realign moves only its NET.
+        vec![item("1", -50000, 5250, 2500), item("2", -43290, 5250, 2500)],
     );
     check(
         "credit-kept",
