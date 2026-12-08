@@ -11,8 +11,8 @@ use crate::domain::{
 };
 use crate::log::{self, V};
 use crate::money::{
-    abs64, apportion, derive_legal_rate, parse_rate_label, recalc_tax_into_sc,
-    round_mul_div_half_up,
+    FO_VAT_STEP_MIN_BASE, FO_VAT_STEP_VND, abs64, apportion, derive_fo_line_rate, parse_rate_label,
+    recalc_tax_into_sc, round_mul_div_half_up,
 };
 use crate::pos::PosError;
 
@@ -146,7 +146,7 @@ pub fn derive_line_vat(
         return Ok(());
     }
     let base = sub_amount + t.service_charge_amount;
-    let rate = derive_legal_rate(base, t.tax_amount)?;
+    let rate = derive_fo_line_rate(base, t.tax_amount)?;
     t.vat_status = VAT_STATUS_TAXABLE.into();
     t.tax_code = rate.to_string();
     Ok(())
@@ -336,7 +336,7 @@ fn in_realign_band(priced_sum: i64, target: i64) -> bool {
 /// the đồng, or rounded down to the 50-VND step on a base of at least 20000): its NET is
 /// the one the VAT was computed on, so a realign must not move it (RT-2324, Victory SG
 /// FO:33025 item 38542: 30000 + SC 1500 at 8% = 2520, scaled to 34327 it read 0.0703).
-/// The band of [`derive_legal_rate`] is too wide here: a misflagged item backed out of
+/// The band of [`crate::money::derive_legal_rate`] is too wide here: a misflagged item backed out of
 /// a net price (100000 / 1.155 = 86580, SC 5000, VAT 8400) still reads 9.17%, inside 8%.
 fn carries_own_legal_vat(d: &DetailItem) -> bool {
     let tax = d.tax.tax_amount;
@@ -344,7 +344,11 @@ fn carries_own_legal_vat(d: &DetailItem) -> bool {
     if d.amount <= 0 || tax <= 0 {
         return false;
     }
-    let step = if base >= 20000 { 50 } else { 1 };
+    let step = if base >= FO_VAT_STEP_MIN_BASE {
+        FO_VAT_STEP_VND
+    } else {
+        1
+    };
     [5i64, 8, 10].iter().any(|&r| {
         let want = round_mul_div_half_up(base, r, 100);
         tax <= want + 1 && tax >= want - step
