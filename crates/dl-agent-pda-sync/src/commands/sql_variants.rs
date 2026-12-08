@@ -20,7 +20,7 @@ use super::{
 use crate::bootstrap::{
     admin, bo_grant_checks, change_tracking, exists_sql, fo_picture_check, fo_room_charge_check,
 };
-use crate::bootstrap::{money_card_check, post_grant_checks};
+use crate::bootstrap::{money_card_check, narrow_check, post_grant_checks};
 use crate::staff::source::CashierColumns;
 
 const DBS: [&str; 2] = ["SMILE_FO", "CT_Demo_FO"];
@@ -167,6 +167,10 @@ fn all() -> Vec<Found> {
     v.push(variant(
         "money_card_check.money_card_grants_query",
         &money_card_check::money_card_grants_query(),
+    ));
+    v.push(variant(
+        "narrow_check.narrow_full_rw_query",
+        &narrow_check::narrow_full_rw_query(),
     ));
     v.push(variant(
         "admin.money_grants_exists_query",

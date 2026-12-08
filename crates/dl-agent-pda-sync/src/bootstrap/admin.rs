@@ -474,6 +474,9 @@ impl SqlAdmin for SqlServerAdmin {
         if step.kind == StepKind::MoneyCardGrants {
             return super::money_card_check::money_card_grants_exist(&mut c, step.object_name, ctx);
         }
+        if step.kind == StepKind::NarrowFullRw {
+            return super::narrow_check::narrow_full_rw_done(&mut c, step.object_name, ctx);
+        }
         if step.kind == StepKind::FoInhouseGrants {
             return fo_inhouse_grants_exist(&mut c, step, ctx);
         }

@@ -1,10 +1,10 @@
 //! `txn.snapshot` on a real SQL Server (ADR 0159, RT-0849; port of
 //! `SqlTxnSnapshotIntegrationTests`): open then close a bill, replay, stale versions, a key
 //! clash with another bill, the hash capture computes, and the narrow `pda_sync` grants.
-//! Gated on `PDA_SYNC_TEST_SQL` (a dl-tds URL of a login that may create databases on the
-//! server holding `CT_SMILE_POS`); each test creates its own `CT_RT0849_RS_*` database with
-//! the six bill tables cloned from `CT_SMILE_POS` (columns, defaults and primary keys, no
-//! rows), the vendor `dbo.Unicode2TCVN`, the agent scripts 030/040/050/120/130 and a
+//! Gated on `PDA_SYNC_TEST_SQL` (a dl-tds URL of a login that may create databases); each test
+//! creates its own `CT_RT0849_RS_*` database with the six bill tables (cloned from
+//! `CT_SMILE_POS`: columns, defaults and primary keys, no rows; synthetic on a server without
+//! it), the vendor `dbo.Unicode2TCVN`, the agent scripts 030/040/050/130/140 and a
 //! `pda_sync` user without login, and drops it afterwards. Synthetic data only.
 
 use std::sync::Arc;
@@ -34,6 +34,9 @@ use dl_tds::Param;
 use dl_uuid::Uuid;
 
 const SOURCE: &str = "CT_SMILE_POS";
+const HAS_SOURCE_SQL: &str =
+    "SELECT CAST(CASE WHEN DB_ID(N'CT_SMILE_POS') IS NULL THEN 0 ELSE 1 END AS bigint);";
+const KINDS_TEST: &str = include_str!("commands_master_kinds_sql.rs");
 const SCRIPTS: [&str; 5] = [
     include_str!("../assets/sql/030_command_log.sql"),
     include_str!("../assets/sql/040_sync_state.sql"),
@@ -89,6 +92,49 @@ struct Store {
 }
 
 impl Store {
+    /// The bill tables, keys, defaults and TCVN3 function of the server's `CT_SMILE_POS`.
+    fn clone_bill_tables(&self) {
+        for table in txn_scopes::BILL_TABLES {
+            self.exec(&format!(
+                "SELECT * INTO dbo.[{table}] FROM {SOURCE}.dbo.[{table}] WHERE 1 = 0;"
+            ));
+        }
+        self.exec(&clone_keys_and_defaults_sql());
+        self.exec(&format!(
+            "DECLARE @d nvarchar(max) = (SELECT definition FROM {SOURCE}.sys.sql_modules WHERE object_id = OBJECT_ID(N'{SOURCE}.dbo.Unicode2TCVN')); EXEC sys.sp_executesql @d;"
+        ));
+    }
+
+    /// A server without `CT_SMILE_POS`: synthetic bill tables holding the columns these tests
+    /// write, typed and keyed as their assertions expect, and the vendor TCVN3 function.
+    fn create_bill_tables(&self) {
+        for table in txn_scopes::BILL_TABLES {
+            let columns = if table.ends_with("Invoice") {
+                "CheckNo numeric(18,0) NOT NULL, RVC tinyint NULL, OpenTime datetime NULL, CloseTime datetime NULL, SubTotal money NULL, PONumber varchar(100) NULL, TaxOmit bit NULL"
+            } else if table.ends_with("Trn") {
+                "TrnSeq numeric(18,0) NOT NULL, CheckNo numeric(18,0) NULL, RVC tinyint NULL, ItemCode char(12) NULL, TrnDesc varchar(max) NULL"
+            } else {
+                "PaymentNo numeric(18,0) NOT NULL, CheckNo numeric(18,0) NULL, RVC tinyint NULL, PmtRef varchar(100) NULL"
+            };
+            let key = if table.ends_with("Invoice") {
+                "CheckNo"
+            } else if table.ends_with("Trn") {
+                "TrnSeq"
+            } else {
+                "PaymentNo"
+            };
+            self.exec(&format!(
+                "CREATE TABLE dbo.[{table}] ({columns}, CONSTRAINT [PK_{table}] PRIMARY KEY NONCLUSTERED ([{key}]));"
+            ));
+        }
+        let at = KINDS_TEST
+            .find("const UNICODE2TCVN: &str = r#\"")
+            .expect("the vendor function in commands_master_kinds_sql.rs");
+        let body = &KINDS_TEST[at..];
+        let body = &body[body.find("r#\"").unwrap() + 3..];
+        self.exec(&body[..body.find("\"#").expect("the end of the function")]);
+    }
+
     fn create(url: &str) -> Store {
         let admin: dl_tds::Config = url.parse().expect("PDA_SYNC_TEST_SQL is a dl-tds URL");
         let tag = Uuid::new_v4().simple().to_string();
@@ -97,15 +143,11 @@ impl Store {
             database: format!("CT_RT0849_RS_{}", &tag[..10]),
         };
         s.create_database();
-        for table in txn_scopes::BILL_TABLES {
-            s.exec(&format!(
-                "SELECT * INTO dbo.[{table}] FROM {SOURCE}.dbo.[{table}] WHERE 1 = 0;"
-            ));
+        if s.scalar(HAS_SOURCE_SQL, &[]) == Some(1) {
+            s.clone_bill_tables();
+        } else {
+            s.create_bill_tables();
         }
-        s.exec(&clone_keys_and_defaults_sql());
-        s.exec(&format!(
-            "DECLARE @d nvarchar(max) = (SELECT definition FROM {SOURCE}.sys.sql_modules WHERE object_id = OBJECT_ID(N'{SOURCE}.dbo.Unicode2TCVN')); EXEC sys.sp_executesql @d;"
-        ));
         s.exec("CREATE USER [pda_sync] WITHOUT LOGIN;");
         for script in SCRIPTS {
             s.exec(script);
