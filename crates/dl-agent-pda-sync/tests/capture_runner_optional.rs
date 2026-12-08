@@ -116,6 +116,38 @@ fn a_core_table_schema_fault_still_marks_the_module() {
 }
 
 #[test]
+fn recipe_dtl_without_rid_is_captured_on_its_site_columns() {
+    // RT-2416: An Lâm (1.4.28) has no RecipeDtl.rID; the scan ordered by [rID] (SQL 207) and
+    // the table was skipped every cycle. It is now keyed on the columns the site has.
+    let site = site();
+    let line = |code: &str, item: &str| {
+        row(&[
+            ("RecipeCode", RawValue::String(code.into())),
+            ("ICode", RawValue::String(item.into())),
+            ("IQty", dec("1.5")),
+        ])
+    };
+    site.add("RecipeDtl", vec![line("R1", "I1"), line("R1", "I2")]);
+    let queue = Arc::new(MemoryBatchStore::default());
+    let (runner, sink) = logged_runner(&site);
+
+    let run = RunningCapture::start(
+        &runner,
+        queue.clone(),
+        Arc::new(FakeRuntimeConfig::new(fast_config())),
+    );
+    run.until(|| queue.rows("RecipeDtl").len() == 2, "RecipeDtl captured");
+    run.stop();
+    assert_eq!(keys(&queue.batches(), "RecipeDtl", "ICode"), ["I1", "I2"]);
+    assert_eq!(runner.capture_error(), None);
+    assert!(
+        skip_lines(&sink, Level::Warning).is_empty(),
+        "no SQL 207 skip"
+    );
+    assert!(skip_lines(&sink, Level::Error).is_empty());
+}
+
+#[test]
 fn recipe_dtl_with_rid_is_captured_as_before() {
     let site = site();
     site.add(

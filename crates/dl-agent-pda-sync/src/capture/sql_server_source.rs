@@ -24,7 +24,7 @@ use std::time::Duration;
 use dl_tds::{Client, Param, ParamValue};
 
 use super::error::{CaptureError, ErrorKind, Result};
-use super::source::{CaptureSource, CheckSignature, SourceQuery, VendorRow};
+use super::source::{CaptureSource, CheckSignature, SiteColumn, SourceQuery, VendorRow};
 use super::sql_builder::{self, ReadHintPolicy};
 use super::util::{DotNetDict, contains_ignore_case, distinct_ignore_case, invariant_string};
 use crate::contracts::mapping::RawValue;
@@ -544,6 +544,18 @@ impl CaptureSource for SqlServerCaptureSource {
     fn query(&self, query: &SourceQuery, ctx: &Ctx) -> Result<Vec<VendorRow>> {
         self.query_core(query, ctx)
             .map_err(|e| mark_table(e, &query.table))
+    }
+
+    fn columns(&self, table: &str, ctx: &Ctx) -> Result<Option<Vec<SiteColumn>>> {
+        let schema = self
+            .get_schema(table, ctx)
+            .map_err(|e| mark_table(e, table))?;
+        Ok(Some(
+            schema
+                .into_iter()
+                .map(|c| SiteColumn::new(c.name, c.type_))
+                .collect(),
+        ))
     }
 
     fn set_cheap_signature(&self, on: bool) {

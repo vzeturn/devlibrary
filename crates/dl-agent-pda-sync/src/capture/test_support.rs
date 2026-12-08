@@ -10,7 +10,9 @@ use super::engine::CaptureEngine;
 use super::error::{CaptureError, ErrorKind, Result};
 use super::options::CaptureOptions;
 use super::sinks::{BatchSink, BlobItem, BlobSink, EchoSuppressor};
-use super::source::{CaptureSource, CheckSignature, SourceQuery, VendorRow, value_or_null};
+use super::source::{
+    CaptureSource, CheckSignature, SiteColumn, SourceQuery, VendorRow, value_or_null,
+};
 use super::state::{CaptureState, InMemoryCaptureState};
 use super::util::{DotNetDict, add_days, contains_ignore_case, invariant_string};
 use crate::config::time::{ManualClock, Timestamp};
@@ -309,6 +311,14 @@ impl CaptureSource for FakeCaptureSource {
             return Ok(Some(frozen.clone()));
         }
         Ok(Some(self.live_signatures(table, check_column)))
+    }
+
+    fn columns(&self, table: &str, _ctx: &Ctx) -> Result<Option<Vec<SiteColumn>>> {
+        Ok(lock(&self.db)
+            .schemas
+            .iter()
+            .find(|(t, _)| eq_ignore_case(t, table))
+            .map(|(_, cols)| cols.iter().map(|c| SiteColumn::new(c, "")).collect()))
     }
 
     fn table_exists(&self, table: &str, _ctx: &Ctx) -> Result<bool> {

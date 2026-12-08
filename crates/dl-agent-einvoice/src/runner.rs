@@ -9,6 +9,7 @@ use crate::outbox::Outbox;
 use crate::platform::{ApiError, Heartbeat, Platform};
 use crate::sql::{CollectKey, Sql};
 
+mod recollect_step;
 mod writeback;
 pub use writeback::writeback_apply_from;
 
@@ -246,7 +247,8 @@ impl Runner {
     fn read_source(&self, source: &str, deadline: Instant) -> (Vec<Found>, ReadFailures) {
         let mut failed = ReadFailures::default();
         let timeout = deadline.saturating_duration_since(Instant::now());
-        let keys = match self.sql.select_pending(
+        let due = self.recollect.due(source);
+        let selected = match self.sql.select_pending(
             source,
             self.cfg.batch_size,
             self.cfg.collect_from,
@@ -271,9 +273,14 @@ impl Runner {
                     &[("source", V::S(source)), ("error", V::S(&e))],
                 );
                 failed.sql.push(e);
-                return (Vec::new(), failed);
+                if due.is_empty() {
+                    return (Vec::new(), failed);
+                }
+                // RT-2334: a hub-listed recollect key is read even when the select fails.
+                Vec::new()
             }
         };
+        let keys = crate::recollect::merge_keys(due, selected);
         let mut out = Vec::new();
         for ck in keys {
             let timeout = deadline.saturating_duration_since(Instant::now());
@@ -288,6 +295,7 @@ impl Runner {
                         "read: bill skipped, empty header",
                         &[("key", V::S(&ck.source_ref())), ("reason", V::S(&e))],
                     );
+                    failed.no_header.push(ck);
                     continue;
                 }
                 Err(e) => {
@@ -453,6 +461,7 @@ impl Runner {
             found.extend(items);
             res.sql_errors.extend(failed.sql);
             res.item_errors.extend(failed.items);
+            recollect_step::after_read(&mut self.recollect, &failed.no_header);
         }
         let mut seen: Vec<String> = Vec::new();
         for f in found {
@@ -532,11 +541,7 @@ impl Runner {
                 res.push_errors.list.push(e);
                 continue;
             }
-            if failed {
-                res.errored += 1;
-            } else {
-                res.pushed += 1;
-            }
+            recollect_step::after_push(&mut self.recollect, res, &key, failed, &pr.message);
             if let Err(e) = self.outbox.remove(&pr.source_ref) {
                 log::error(
                     "push: remove from outbox failed",
@@ -720,6 +725,8 @@ pub fn heartbeat_version() -> String {
 struct ReadFailures {
     sql: Vec<String>,
     items: Vec<String>,
+    /// Keys skipped for an empty folio header (RT-2198).
+    no_header: Vec<CollectKey>,
 }
 
 #[cfg(test)]

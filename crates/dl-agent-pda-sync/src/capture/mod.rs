@@ -27,6 +27,7 @@ mod schema_health;
 pub mod shadow_manifest;
 pub mod sinks;
 pub mod sinks_bridge;
+pub mod site_keys;
 pub mod snapshot;
 pub mod source;
 pub mod sql_builder;

@@ -45,6 +45,9 @@ pub struct PlanTable {
     pub exclude: Vec<String>,
     /// Columns read as bytes (TCVN3).
     pub bytes: Vec<String>,
+    /// Row key used instead of the catalog's when the site lacks the catalog key columns
+    /// (RT-2416, [`super::site_keys`]); `None` keeps the catalog key.
+    pub site_keys: Option<Vec<String>>,
 }
 
 impl PlanTable {
@@ -273,6 +276,7 @@ fn plan(
         },
         exclude,
         bytes,
+        site_keys: None,
     }
 }
 
