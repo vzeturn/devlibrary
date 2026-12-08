@@ -534,7 +534,7 @@ mod tests {
         );
         q.take();
         clk.add(Duration::from_seconds(30));
-        let _ = p.select(&q, "FO", 50, None);
+        let _ = p.select(&q, "FO", 50, None, far());
         assert_eq!(
             q.modes(),
             [MODE_NEW, MODE_RECENT, MODE_SWEEP],
@@ -542,7 +542,7 @@ mod tests {
         );
 
         q.on(MODE_NEW, |_| Err("boom".into()));
-        assert_eq!(p.select(&q, "FO", 50, None), Err("boom".to_owned()));
+        assert_eq!(p.select(&q, "FO", 50, None, far()), Err("boom".to_owned()));
     }
 
     #[test]
