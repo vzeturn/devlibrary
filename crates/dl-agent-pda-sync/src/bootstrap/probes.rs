@@ -216,12 +216,13 @@ pub const USER_TABLE_GUARDED: [&str; 3] =
     ["dbo.CashierShift", "dbo.ShiftMoney", "dbo.DailyCashLog"];
 
 /// A [`USER_TABLE_GUARDED`] permission: NULL (not reported, as script 150 grants nothing) when
-/// the object is not a user table.
-pub const USER_TABLE_PROBE_SQL: &str = "SELECT CASE WHEN OBJECT_ID(@obj, N'U') IS NULL THEN NULL ELSE HAS_PERMS_BY_NAME(@obj, N'OBJECT', @permission) END;";
+/// the object is seen and is not a user table.
+pub const USER_TABLE_PROBE_SQL: &str = "SELECT CASE WHEN OBJECT_ID(@obj) IS NOT NULL AND OBJECT_ID(@obj, N'U') IS NULL THEN NULL ELSE HAS_PERMS_BY_NAME(@obj, N'OBJECT', @permission) END;";
 
-/// A [`USER_TABLE_GUARDED`] column permission: NULL when the object is not a user table or
-/// lacks the column (script 150 guards each column with `COL_LENGTH`).
-pub const USER_TABLE_COLUMN_PROBE_SQL: &str = "SELECT CASE WHEN OBJECT_ID(@obj, N'U') IS NULL OR COL_LENGTH(@obj, @column) IS NULL THEN NULL ELSE HAS_PERMS_BY_NAME(@obj, N'OBJECT', @permission, @column, N'COLUMN') END;";
+/// A [`USER_TABLE_GUARDED`] column permission: NULL when the object is seen and is not a user
+/// table, or is a user table that lacks the column (script 150 guards each column with
+/// `COL_LENGTH`).
+pub const USER_TABLE_COLUMN_PROBE_SQL: &str = "SELECT CASE WHEN (OBJECT_ID(@obj) IS NOT NULL AND OBJECT_ID(@obj, N'U') IS NULL) OR (OBJECT_ID(@obj, N'U') IS NOT NULL AND COL_LENGTH(@obj, @column) IS NULL) THEN NULL ELSE HAS_PERMS_BY_NAME(@obj, N'OBJECT', @permission, @column, N'COLUMN') END;";
 
 /// The probe of one [`CHECKED`] entry.
 pub fn checked_probe_sql(obj: &str, column: Option<&str>) -> &'static str {
@@ -325,6 +326,24 @@ pub fn is_permission_denied(f: &SqlFailure) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn guarded_probes_still_report_an_object_the_login_cannot_see() {
+        const SEEN_NOT_USER_TABLE: &str =
+            "OBJECT_ID(@obj) IS NOT NULL AND OBJECT_ID(@obj, N'U') IS NULL";
+        // Review of PR #385: pda_sync reads OBJECT_ID(@obj, N'U') as NULL on a table it has
+        // no rights on, so the skip needs the object seen (OBJECT_ID(@obj)) and not a table.
+        for sql in [USER_TABLE_PROBE_SQL, USER_TABLE_COLUMN_PROBE_SQL] {
+            assert!(sql.contains(SEEN_NOT_USER_TABLE), "{sql}");
+            assert!(!sql.contains("WHEN OBJECT_ID(@obj, N'U') IS NULL"), "{sql}");
+            assert!(!sql.contains("OR COL_LENGTH"), "{sql}");
+        }
+        assert!(
+            USER_TABLE_COLUMN_PROBE_SQL.contains(
+                "OBJECT_ID(@obj, N'U') IS NOT NULL AND COL_LENGTH(@obj, @column) IS NULL"
+            )
+        );
+    }
 
     #[test]
     fn shift_and_cash_log_probes_skip_what_script_150_cannot_grant() {
