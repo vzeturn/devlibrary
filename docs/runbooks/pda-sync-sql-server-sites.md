@@ -48,6 +48,60 @@ SMILE POS runs on SQL Server. Mode switching itself is in `pda-sync-registry-swi
   registry mode with a statement the registry does not know: switch the site back to legacy
   (`pda-sync-registry-switch.md`) and open a request; nothing of the refused command was written.
 
+## Moving one customer from the old agent (PdaSyncAgent) to dl-agent
+
+Source: `docs/plans/2026-11-19-pda-sync-plan.md` (owner rule, §2 minimum procedure, §3 requests, §4).
+
+- Owner rule (2026-11-19): every site uninstalls ALL old agents (the C# and the Rust `PdaSyncAgent`)
+  and enrols dl-agent fresh. There is no in-place takeover.
+- Never run two agents at once: both would capture, relay prints and lease commands. The journal
+  (`dbo.Pda_SyncCommandLog` in SMILE_POS) keeps commands exactly-once, but prints could double. Uninstall
+  first.
+- A fresh enrol sends a full snapshot of every stream (cursors are per `agent_id`). Expect hours of
+  upload, during which the PDA reads lag.
+
+Order of work:
+
+1. Pick a quiet window: after end of day, all checks closed, no POS activity.
+2. Run `capture_dry_run` on the site first (module command, `crates/dl-agent-pda-sync/src/module/commands.rs`)
+   to get the row count per table and size the upload.
+3. Uninstall the old agent (next section), then run `dl-agent pda-enroll` in the same session
+   (`crates/dl-agent/src/pda_enroll_cmd.rs`, contract `docs/contracts/pda-enroll.json`; one enrol code per
+   site from the PDA cloud admin), so the gap is minutes with no POS writes.
+4. Revoke the old agent in the PDA cloud (the existing `DELETE /agents/{id}` admin action). Check which
+   agent is current first, so the new one is not revoked.
+5. After the first snapshot completes, send `sync.verify` once: stale ledger and master rows deleted in
+   the gap heal by key repair. Open-check tables are never compared, which is why step 1 needs all
+   checks closed; deleted `CashierRVC` rows stay (known limit).
+
+## Removing the old agent
+
+- The SQL sync agent is the print relay at sites without a speaker (ADR 0098). Do not uninstall it
+  without its replacement: dl-agent with pda-sync relays prints (one relay per branch, ADR 0026), so the
+  uninstall and `dl-agent pda-enroll` belong to the same session. Uninstalling without the replacement
+  stops kitchen printing.
+- What the removal does (plan slice B3, hub `install/pdaLegacy.ts`; that file is planned and not yet in
+  this repo, so until it ships an operator does the same by hand): stop and delete the `PdaSyncAgent`
+  service and any `PdaSyncAgent*` scheduled task, then rename `%ProgramData%\MM\SyncAgent` to
+  `SyncAgent.retired-<date>`. Never delete the folder.
+- Rollback: rename `SyncAgent.retired-<date>` back to `%ProgramData%\MM\SyncAgent` (and remove dl-agent's
+  pda-sync enrolment first, so two agents never run at once).
+
+### Per-customer checklist
+
+- [ ] Window agreed: after end of day, no POS activity.
+- [ ] All checks closed.
+- [ ] `capture_dry_run` ran; row counts noted, upload time accepted.
+- [ ] Enrol code for this site issued in the PDA cloud.
+- [ ] Every old agent (C# and Rust `PdaSyncAgent`) found on the machine.
+- [ ] `PdaSyncAgent` service stopped and deleted; `PdaSyncAgent*` scheduled tasks deleted.
+- [ ] `%ProgramData%\MM\SyncAgent` renamed to `SyncAgent.retired-<date>` (not deleted).
+- [ ] `dl-agent pda-enroll` ran in the same session.
+- [ ] Heartbeat `commands` lists the site's verbs; a kitchen print came out once (relay live, not doubled).
+- [ ] Old agent revoked in the PDA cloud (`DELETE /agents/{id}`), current agent checked first.
+- [ ] First snapshot complete, then `sync.verify` sent once.
+- [ ] Site events watched for `SQL_GRANT_APPLIED` and Error events.
+
 ## Never
 
 - Point `PDA_SYNC_TEST_SQL` at a customer server: the tests create and drop databases and logins.
