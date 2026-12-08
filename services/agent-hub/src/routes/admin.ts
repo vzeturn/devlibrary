@@ -23,6 +23,7 @@ import { benchView, createBench, revokeBenchBundle } from '../services/bench';
 import { createDemoBench } from '../services/demoBench';
 import { diagnosticsObject } from '../services/diagnostics';
 import { createProductKey } from '../services/productKeys';
+import { renameProductTenant } from '../services/productRename';
 import { removeRequirement, requirementOf, setRequirement, siteReadiness, surveyOf } from '../services/sites';
 import { allowRelease, disallowRelease } from '../services/lanes';
 import { addCanarySite, canarySites, removeCanarySite } from '../services/watch';
@@ -44,6 +45,7 @@ const codeBody = z.object({
   config: z.record(z.string(), z.unknown()).optional(),
 });
 const productKeyBody = z.object({ product: productName, label: z.string().min(1).max(200) });
+const productRenameBody = z.object({ product: productName, from: id, to: id });
 const channelBody = z.object({ channel: z.enum(['canary', 'stable']).nullable() });
 const commandBody = z.object({
   agent_id: z.string().min(1),
@@ -120,6 +122,10 @@ adminRoutes.delete('/enroll-codes/:id', async (c) => {
 adminRoutes.post('/product-keys', async (c) => {
   const body = validate(productKeyBody, await jsonBody(c.req));
   return c.json(await createProductKey(c.env, body.product, body.label, nowSeconds()), 201);
+});
+adminRoutes.post('/product-renames', async (c) => {
+  const body = validate(productRenameBody, await jsonBody(c.req));
+  return c.json(await renameProductTenant(c.env, body.product, body.from, body.to, nowSeconds()));
 });
 adminRoutes.get('/product-keys', async (c) => c.json({ keys: await listProductKeys(c.env.DB) }));
 adminRoutes.delete('/product-keys/:id', async (c) => {

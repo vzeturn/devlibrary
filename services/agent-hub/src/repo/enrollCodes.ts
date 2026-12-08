@@ -12,6 +12,8 @@ export interface EnrollCodeRow {
   config: string | null;
   /** Product whose key minted the code; null = admin. */
   minted_by: string | null;
+  /** The product's external_id the code was minted for; null = admin or minted before 0015. */
+  external_id: string | null;
 }
 
 export interface NewAgent {
@@ -28,10 +30,10 @@ export interface NewAgent {
 export async function insertCode(db: D1Database, row: Omit<EnrollCodeRow, 'used_at' | 'used_by_agent' | 'revoked_at'>): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO enroll_codes (id, code_hash, tenant_id, site_id, created_at, expires_at, config, minted_by)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`,
+      `INSERT INTO enroll_codes (id, code_hash, tenant_id, site_id, created_at, expires_at, config, minted_by, external_id)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
     )
-    .bind(row.id, row.code_hash, row.tenant_id, row.site_id, row.created_at, row.expires_at, row.config, row.minted_by)
+    .bind(row.id, row.code_hash, row.tenant_id, row.site_id, row.created_at, row.expires_at, row.config, row.minted_by, row.external_id)
     .run();
 }
 
@@ -84,11 +86,11 @@ export async function claimCodeAndCreateAgent(db: D1Database, codeId: string, ag
     db
       .prepare(
         `INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)
-         SELECT minted_by, substr(tenant_id, length(minted_by) + 2), tenant_id, ?1, site_id, ?2
+         SELECT minted_by, COALESCE(external_id, substr(tenant_id, length(minted_by) + 2)), tenant_id, ?1, site_id, ?2
          FROM enroll_codes
          WHERE id = ?3 AND used_by_agent = ?1 AND minted_by IS NOT NULL
-           AND substr(tenant_id, 1, length(minted_by) + 1) = minted_by || '-'
-           AND length(tenant_id) > length(minted_by) + 1
+           AND (external_id IS NOT NULL OR (substr(tenant_id, 1, length(minted_by) + 1) = minted_by || '-'
+             AND length(tenant_id) > length(minted_by) + 1))
          ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,
            agent_id = excluded.agent_id, site_id = excluded.site_id, created_at = excluded.created_at`,
       )

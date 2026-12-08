@@ -62,7 +62,10 @@ function codeModules(code: EnrollCodeRow): Json {
 /** The product link a product-minted code (tenant `<product>-<external_id>`) asks for. */
 function linkFor(code: EnrollCodeRow, agent: AgentRow): Omit<ProductLinkRow, 'agent_id' | 'created_at'> | null {
   const product = code.minted_by;
-  if (product === null || !code.tenant_id.startsWith(`${product}-`)) return null;
+  if (product === null) return null;
+  // The external_id stored at mint time wins: after a rename the tenant id keeps the old one.
+  if (code.external_id) return { product, external_id: code.external_id, tenant_id: agent.tenant_id, site_id: agent.site_id };
+  if (!code.tenant_id.startsWith(`${product}-`)) return null;
   const externalId = code.tenant_id.slice(product.length + 1);
   if (!externalId) return null;
   return { product, external_id: externalId, tenant_id: agent.tenant_id, site_id: agent.site_id };

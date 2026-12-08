@@ -87,6 +87,8 @@ export interface NewCode {
   config?: Record<string, unknown>;
   /** Product whose key mints the code (absent: admin). */
   minted_by?: string;
+  /** The product's id for the tenant the code was minted for (product codes only). */
+  external_id?: string;
 }
 
 export async function createEnrollCode(
@@ -108,6 +110,7 @@ export async function createEnrollCode(
     expires_at,
     config: req.config ? JSON.stringify(req.config) : null,
     minted_by: req.minted_by ?? null,
+    external_id: req.external_id ?? null,
   });
   return { id, code, tenant_id: req.tenant_id, site_id: req.site_id, expires_at };
 }
