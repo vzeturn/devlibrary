@@ -158,7 +158,7 @@ impl SqlSiteCommandStore {
             }
         }
         let cfg = (self.config)()?;
-        let mut c = Client::connect(&cfg)?;
+        let mut c = crate::config::sql::connect(&cfg)?;
         c.set_timeout(Some(COMMAND_TIMEOUT))?;
         Ok(c)
     }

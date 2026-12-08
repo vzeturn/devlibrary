@@ -410,7 +410,7 @@ impl SqlServerAdmin {
         if ctx.is_done() {
             return Err(Error::cancelled());
         }
-        match Client::connect(&self.admin_connection(instance, database)) {
+        match crate::config::sql::connect(&self.admin_connection(instance, database)) {
             Ok(mut c) => {
                 c.take_messages();
                 Ok(c)

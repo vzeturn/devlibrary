@@ -443,7 +443,7 @@ impl SqlServerInfoSource for AgentSqlServerInfoSource {
         if ctx.is_done() {
             return Err(cancelled());
         }
-        let mut c = match dl_tds::Client::connect(&cfg) {
+        let mut c = match crate::config::sql::connect(&cfg) {
             Ok(c) => c,
             Err(_) if ctx.is_done() => return Err(cancelled()),
             Err(e) => return Err(tds_exception(&e)),

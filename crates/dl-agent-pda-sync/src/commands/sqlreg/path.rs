@@ -13,7 +13,7 @@ use dl_agent_ops::exec::tx::{TxError, TxKind, TxOutcome, TxSpec};
 use dl_agent_ops::exec::{Limits, SqlExecutor};
 use dl_agent_ops::log::Logger;
 use dl_agent_ops::ops::Manifest;
-use dl_tds::{Client, Config, Param, Results};
+use dl_tds::{Config, Param, Results};
 
 use super::super::error::{CommandError, Result};
 use super::super::sql::COMMAND_TIMEOUT;
@@ -68,7 +68,8 @@ impl RegistryPath {
         let source = Arc::clone(config);
         let connector: Connector = Arc::new(move |asked: &Config| {
             let fresh = source().map_err(|e| io_error(&e))?;
-            let mut c = Client::connect(&fresh.with_connect_timeout(asked.connect_timeout()))?;
+            let mut c =
+                crate::config::sql::connect(&fresh.with_connect_timeout(asked.connect_timeout()))?;
             c.set_timeout(Some(COMMAND_TIMEOUT))?;
             Ok(c)
         });

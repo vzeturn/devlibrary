@@ -171,7 +171,7 @@ impl TdsSqlSource {
         params: &[Param],
         timeout: Duration,
     ) -> Result<Option<dl_tds::ResultSet>> {
-        let mut client = Client::connect(config).map_err(|e| self.failure(&e, None))?;
+        let mut client = crate::config::sql::connect(config).map_err(|e| self.failure(&e, None))?;
         client.take_messages();
         client
             .set_timeout(Some(timeout))
