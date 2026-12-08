@@ -31,6 +31,8 @@ dl-cli.workspace = true
 dl-winos.workspace = true
 
 [dev-dependencies]
+# The bench example reads the agent's in-flight cap from the ops crate (dev-only cycle).
+dl-agent-ops.workspace = true
 dl-tds = { workspace = true, features = ["fake-server"] }
 
 [lints]

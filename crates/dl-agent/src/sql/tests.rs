@@ -198,6 +198,30 @@ fn callers_wait_for_a_free_session_then_time_out() {
 }
 
 #[test]
+fn a_raised_floor_widens_the_cap_and_survives_option_reloads() {
+    let (p, server) = pool();
+    p.raise_floor(4);
+    p.raise_floor(3); // never lowers
+    // A hub/sql.json reload replaces the options; the floor stays (RT-1162).
+    p.set_options(PoolOptions {
+        max_connections: 1,
+        ..fast()
+    });
+    let held: Vec<_> = (0..4).map(|_| p.get().unwrap()).collect();
+    assert_eq!((stat(&p, "max"), stat(&p, "floor")), (4, 4));
+    assert_eq!(stat(&p, "waits"), 0, "four parallel callers do not queue");
+    let err = p.get().err().unwrap().to_string();
+    assert!(err.contains("all 4 connections busy"), "{err}");
+    drop(held);
+    assert_eq!(
+        (stat(&p, "open"), stat(&p, "idle")),
+        (4, 4),
+        "kept up to the floor"
+    );
+    assert_eq!(server.attempts(), 4);
+}
+
+#[test]
 fn broken_and_mid_transaction_sessions_are_closed_on_return() {
     let (p, server) = pool();
     let mut c = p.get().unwrap();

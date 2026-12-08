@@ -482,6 +482,9 @@ pub fn shared_pools(ctx: &dl_agent::supervisor::ModuleContext) -> SharedPools {
 pub fn open(shared: &SharedPools, path: &Path) -> Result<SiteDbs, PoolsError> {
     let mut out = SiteDbs::default();
     for (name, pool) in shared {
+        // As wide as a databases.json pool, so the ops the agent runs at once do not queue
+        // on the core's narrower default (4): 10 parallel screens took 2.7 s p95 (RT-1162).
+        pool.raise_floor(MAX_OPEN_PER_DB);
         out.pools
             .insert(name.clone(), Arc::new(Pool::shared(name, Arc::clone(pool))));
     }
@@ -550,6 +553,18 @@ mod tests {
         }});
         let pools = dl_agent::sql::SqlPools::from_json(&doc).unwrap();
         vec![(name.to_owned(), pools.get(name).unwrap())]
+    }
+
+    #[test]
+    fn shared_pools_are_widened_to_the_inflight_cap() {
+        let none = std::env::temp_dir().join("pms-db-absent-rt1162.json");
+        let sh = shared(DB_FO);
+        assert_eq!(sh[0].1.stats().get("max").and_then(Value::as_u64), Some(4));
+        open(&sh, &none).unwrap();
+        let st = sh[0].1.stats();
+        let want = Some(MAX_OPEN_PER_DB as u64);
+        assert_eq!(st.get("max").and_then(Value::as_u64), want);
+        assert_eq!(st.get("floor").and_then(Value::as_u64), want);
     }
 
     #[test]
