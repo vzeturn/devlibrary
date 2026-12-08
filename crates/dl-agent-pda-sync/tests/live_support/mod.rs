@@ -19,6 +19,8 @@ const SCHEMA: &str = include_str!("../../testdata/sql/smile_pos_schema.sql");
 const SEED: &str = include_str!("../../testdata/sql/smile_pos_seed.sql");
 const ORDERS: &str = include_str!("../../testdata/sql/smile_pos_orders.sql");
 const ORDERS_POST: &str = include_str!("../../testdata/sql/smile_pos_orders_post.sql");
+const VENDOR_SCHEMA: &str = include_str!("../../testdata/sql/oracle/smile_pos_vendor_schema.sql");
+const VENDOR_SEED: &str = include_str!("../../testdata/sql/oracle/smile_pos_oracle_seed.sql");
 const CATALOG: &str = include_str!("../../assets/catalog/sync-catalog.json");
 const LOGICAL_KEYS: &str = include_str!("../../assets/catalog/logical-keys.json");
 
@@ -81,6 +83,56 @@ impl SmilePos {
         );
         pos.exec(&seed);
         Some(pos)
+    }
+
+    /// The full vendor schema-only SMILE_POS (RT-2195 parity replay): an empty database in
+    /// the vendor collation and compatibility level, `oracle/smile_pos_vendor_schema.sql`
+    /// and the synthetic `oracle/smile_pos_oracle_seed.sql` (G3: no masked rows).
+    /// `None` when the server already has a `pda_sync` login.
+    pub fn create_vendor(url: &str) -> Option<SmilePos> {
+        let admin: dl_tds::Config = url.parse().expect("PDA_SYNC_TEST_SQL is a dl-tds URL");
+        let admin = admin.with_database("master");
+        let instance = match admin.instance() {
+            Some(i) => format!("{}\\{i}", admin.host()),
+            None => format!("{},{}", admin.host(), admin.port().unwrap_or(1433)),
+        };
+        let tag = dl_uuid::Uuid::new_v4().simple().to_string();
+        let mut pos = SmilePos {
+            admin,
+            instance,
+            database: format!("pda_sync_replay_{}", &tag[..12]),
+            generated: 0,
+            created_login: false,
+        };
+        let mut c = dl_tds::Client::connect(&pos.admin).unwrap();
+        let r = c.query("SELECT SUSER_ID(N'pda_sync')", &[]).unwrap();
+        if r.rows()[0].get::<Option<i32>>(0).unwrap().is_some() {
+            eprintln!("skipped: the server already has a pda_sync login");
+            return None;
+        }
+        c.batch(&format!(
+            "CREATE DATABASE [{0}] COLLATE SQL_Latin1_General_CP1_CI_AS; ALTER DATABASE [{0}] SET COMPATIBILITY_LEVEL = 130;",
+            pos.database
+        ))
+        .unwrap();
+        c.close();
+        pos.created_login = true;
+        pos.exec_all(&batches(VENDOR_SCHEMA));
+        pos.exec_all(&batches(VENDOR_SEED));
+        Some(pos)
+    }
+
+    /// Runs every batch over one connection (the vendor script has ~1,750 of them).
+    pub fn exec_all(&self, sql: &[&str]) {
+        let mut c = self.connect_db();
+        for b in sql {
+            if b.trim().is_empty() {
+                continue;
+            }
+            c.batch(b)
+                .unwrap_or_else(|e| panic!("{}: {e}", &b[..b.len().min(300)]));
+        }
+        c.close();
     }
 
     /// `e2etool`: every classified table and its catalog columns.

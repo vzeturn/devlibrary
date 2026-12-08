@@ -113,11 +113,23 @@ impl Live {
     /// [`Live::start`] with `prepare` run on the fixture before the bootstrap, so the
     /// grant scripts see what it creates (a FO or BO database).
     pub fn start_with(prepare: impl FnOnce(&SmilePos)) -> Option<Live> {
+        Live::start_from(SmilePos::create, prepare)
+    }
+
+    /// The fixture over the full vendor schema-only database (RT-2195 parity replay).
+    pub fn start_vendor() -> Option<Live> {
+        Live::start_from(SmilePos::create_vendor, |_| {})
+    }
+
+    fn start_from(
+        create: fn(&str) -> Option<SmilePos>,
+        prepare: impl FnOnce(&SmilePos),
+    ) -> Option<Live> {
         let Some(url) = admin_url() else {
             eprintln!("skipped: PDA_SYNC_TEST_SQL is not set");
             return None;
         };
-        let pos = SmilePos::create(&url)?;
+        let pos = create(&url)?;
         prepare(&pos);
         let dir = std::env::temp_dir()
             .join("pda-sync-agent-tests")
