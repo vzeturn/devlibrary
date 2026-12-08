@@ -49,6 +49,7 @@ CREATE TABLE dbo.tmpTrnInfo (CheckNo int NULL, IsDone bit NULL, DoneTime datetim
 CREATE TABLE dbo.VoidTrn (CheckNo int NULL);
 CREATE TABLE dbo.TableReservation (nID int NULL);
 CREATE TABLE dbo.Para (ParaName nvarchar(50) NULL, ParaStr nvarchar(200) NULL, RVC int NULL);
+CREATE TABLE dbo.GlobPara (ParaName nvarchar(50) NULL, ParaStr nvarchar(200) NULL, RVC int NULL);
 CREATE TABLE dbo.MemberPoint (RefNo int NULL);
 INSERT dbo.TmpInvoice (CheckNo) VALUES (1);";
 
