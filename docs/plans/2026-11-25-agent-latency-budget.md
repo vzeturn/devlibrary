@@ -172,3 +172,63 @@ Cùng cách đo mục 8 (`probe.mjs --samples 200 --gap 150`, iMac -> `azolo-dem
 - Mức tăng so với lần 3 (+90 ms p50 op nhỏ, +260 ms `/reservations`) là thật và ổn định, nên do thay đổi giữa lần 3 và nay: phiên bản agent (lần 3 chưa ghi bản) hoặc tải thêm trên máy SR (einvoice, pda-sync, backup, arrival). `/health` không đổi nên không do mạng hay SaaS.
 - Tiêu chí 1 vẫn **chưa đạt** (op đọc nhỏ +160 ms p95 trên mốc `/health` so với ngưỡng +80 ms; `/reservations` +765 ms so với +350 ms). Tiêu chí 2 có số đo; chưa thấy lệnh lỗi hay mất lệnh.
 - Việc tiếp (theo thứ tự): (b) số đo thời gian từng op trong agent (hàng đợi, SQL, đóng gói) vào heartbeat để chỉ ra +90 ms nằm ở đâu; (c) tăng `max` pool `SMILE_FO` và so `waits`; chạy lại probe với agent đã tắt thử einvoice/pda-sync để kiểm tra giả thuyết tải; (d) phía SaaS gộp/song song 3 op `/reservations`; (e) `pos.menu.items` JOIN 1 truy vấn.
+
+## 11. Bench cục bộ: nới pool SQL dùng chung (RT-1162, 2026-12-08)
+
+Nguyên nhân chính của p95 2,67 s khi chạy 10 song song là pool SMILE_FO trong `sql.json` chỉ có tối đa 4 phiên (lần 5 ghi max 4, waits 7), trong khi agent chạy tới 8 op cùng lúc. Bản sửa: khi module ops mở pool dùng chung, nó nâng sàn lên `MAX_OPEN_PER_DB` = 9 (`Pool::raise_floor`). Sàn vẫn giữ khi `sql.json` hay hub nạp lại tuỳ chọn.
+
+Lệnh chạy: `cargo run -p dl-agent --release --example channel_bench`, mặc định `150 10 20 3 163`, tức là:
+
+- SQL giả lập 150 ms mỗi op, dao động ±20 %;
+- 3 op tuần tự cho mỗi màn hình;
+- RTT 163 ms (p50 của /health ở lần 3);
+- hàng đợi FIFO giữ trần 8 op;
+- 20 vòng.
+
+| Kịch bản | p50 | p95 | Số lần chờ pool |
+|---|---|---|---|
+| 1 màn hình, trước (pool 4) | 600,7 | 602,7 | 0 |
+| 1 màn hình, sau (pool 9) | 600,7 | 602,0 | 0 |
+| 10 song song, trước (pool 4) | 1165,8 | 1353,4 | 386 |
+| 10 song song, sau (pool 9) | 703,6 | 799,4 | 0 |
+
+So với ngưỡng §8.1:
+
+- 10 song song cho màn hình nặng: p95 799 ms, đạt ngưỡng ≤ 1,0 s trong bench.
+- /reservations chạy đơn: không đổi, khoảng 602 ms, tức +396 so với ngưỡng +350. Phần này cần gộp op phía SaaS, nằm ngoài bản sửa này.
+
+Vì đây là số đo mô phỏng, cần phát hành agent rồi chạy lại `scripts/latency-probe` trên SR để xác nhận.
+
+## 12. Số đo lần 6 trước khi phát hành bản nới pool (RT-1162, 2026-12-08 14:09-14:17 GMT+7)
+
+Cùng lệnh mục 8: `probe.mjs --samples 200 --gap 150` (5 lần khởi động bỏ đi, 200 mẫu tuần tự, một lượt 10 song song), iMac -> `azolo-demo-pms` -> dl-agent máy SR, agent đang chạy là bản trước thay đổi mục 11. Đăng nhập POS trả `401` (mã PIN trong bộ khoá cũ), nên chỉ đo được các route FO; `fo.hotelDate.get`, `pos.check.list`, `pos.menu.items` chưa có số lần này. Đơn vị ms, đầu-cuối.
+
+| Route | n | p50 | p95 | p99 | Hơn `/health` p50 / p95 | 10 song song p50 / p95 |
+|---|---|---|---|---|---|---|
+| `/health` (không qua agent) | 200 | 40.8 | 49.3 | 51.5 | - | 153.5 / 164.1 |
+| `fo.inhouse.list` (2 op, cache 5 s) | 200 | 79.2 | 92.3 | 170.4 | +38 / +43 | 197.2 / 280.9 |
+| `frontdesk.today` (4 op, cache 5 s) | 200 | 83.0 | 130.2 | 248.2 | +42 / +81 | 189.6 / 271.8 |
+| `dashboard.overview` (7 op, cache một phần) | 200 | 54.3 | 116.1 | 183.9 | +14 / +67 | 214.1 / 267.0 |
+| `fo.reservation.list` (`/reservations`, 3 op, không cache) | 1 (dừng: mẫu > 5 s) | **15470** | - | - | +15430 | 92703 / 99314 (8 thành công, 2 lỗi `500 INTERNAL`) |
+
+Đo lặp `/reservations` riêng (4 mẫu tuần tự, cách 1,5 s, không lượt song song để không dồn tải lên SR): 15884, 15149, 16047, 15160 ms; cả 4 đều `200`, cùng 10706 byte.
+
+### 12.1 Thời gian nằm ở đâu
+
+| Chặng | Số đo | Rút ra |
+|---|---|---|
+| Mạng iMac -> SaaS (`/health`) | p50 40.8, p95 49.3 (lần 3: 163.3 / 206.6) | Chặng mạng đã nhanh hơn ~120 ms so với lần 3; không phải nút thắt. |
+| Mở kết nối/TLS phía gọi khi 10 song song | `/health` 10 song song p50 153.5 so với tuần tự 40.8 | ~110 ms là bắt tay TLS của 9 kết nối mới phía máy đo, có ở mọi route song song, không thuộc agent. |
+| SaaS -> hub -> agent -> SQL -> về, op đọc nhỏ (cache 5 s trúng phần lớn) | +14 đến +42 ms p50, +43 đến +81 ms p95 trên `/health` | Đạt ngưỡng §8.1 (+80 ms op nhỏ, +150 ms màn 4-7 op). Kênh WebSocket giữ sẵn không thêm bắt tay mỗi lệnh. |
+| Hàng đợi khi 10 song song, op nhỏ | `fo.inhouse.list` 10 song song p95 280.9 so với `/health` 164.1 | +117 ms p95; nằm trong ngưỡng 1,0 s. |
+| `/reservations` | ~15,1-16,0 s mỗi lần, ổn định, `200` | Gần đúng `query_timeout` 15 s mặc định của pool lõi (`PoolOptions::default`), trong khi op `fo.reservation.list` khai `timeout_ms` 30000 (proc `rptReservMasterList`). Giả thuyết: proc chạy >= 15 s trên SR và bị huỷ ở 15 s, SaaS vẫn trả `200`. Chưa kiểm chứng: log `exec.op.timing` (`pool_wait_ms`, `sql_ms`) nằm trên máy SR, phiên này không đọc được; agent SR không có trong danh sách `agents` của hub mà azolo-checkin thấy. |
+| `/reservations` 10 song song | p50 92,7 s, 2 lỗi 500 | Mỗi yêu cầu giữ một phiên pool ~15 s; pool `max` 4 nên 10 yêu cầu x 3 op xếp hàng nhiều đợt. |
+
+Kết luận: so với lần 3, nút thắt không còn là kênh. Op nhỏ đã đạt ngưỡng; `/reservations` chậm vì SQL (hoặc bị cắt ở 15 s), không vì mạng, TLS hay đóng gói.
+
+### 12.2 Thay đổi và mức lợi kỳ vọng
+
+- Thay đổi: mục 11 (`Pool::raise_floor`, pool dùng chung rộng 9 phiên khi module ops mở). Bench chạy lại 2026-12-08 (`channel_bench 150 10 12 3 163`): 10 song song p50/p95 1186.6/1344.3 -> 709.4/799.3 ms, chờ pool 277 -> 0; một màn hình không đổi (600.0/600.4 -> 600.0/600.3).
+- Kỳ vọng trên SR: 10 song song ở chế độ op ngắn (như lần 3) p95 giảm khoảng 40 % (bench), đủ dưới 1,0 s. Với `/reservations` hiện tại, 9 phiên cho phép 9 yêu cầu chạy cùng lúc, nên 10 song song kỳ vọng còn khoảng 2 lượt x 15 s thay vì 92 s; mỗi yêu cầu đơn vẫn ~15 s.
+- Ngoài phạm vi bản này, cần quyết định riêng: (a) xem `exec.op.timing` trên SR cho `fo.reservation.list` để biết proc chạy bao lâu và có bị huỷ ở 15 s không; (b) nếu đúng, sửa ở proc/khoảng ngày SaaS gửi (`fromDate`/`toDate`) hoặc cho pool dùng `timeout_ms` của op; (c) cập nhật PIN POS trong bộ khoá để đo lại route POS.
+- Sau khi phát hành: chạy lại đúng lệnh trên, so với bảng mục 12.

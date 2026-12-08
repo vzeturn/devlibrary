@@ -121,6 +121,15 @@ struct State<T> {
     open: usize,
     down: Option<Down>,
     opts: PoolOptions,
+    /// Lower bound on the session cap that option reloads cannot undo (RT-1162).
+    floor: usize,
+}
+
+impl<T> State<T> {
+    /// The effective session cap: the configured maximum, raised to the floor.
+    fn cap(&self) -> usize {
+        self.opts.max_connections.max(self.floor)
+    }
 }
 
 #[derive(Default)]
@@ -157,6 +166,7 @@ impl<C: Connector> Pool<C> {
                 open: 0,
                 down: None,
                 opts,
+                floor: 0,
             }),
             freed: Condvar::new(),
             counters: Counters::default(),
@@ -177,6 +187,19 @@ impl<C: Connector> Pool<C> {
     pub fn set_options(&self, opts: PoolOptions) {
         lock(&self.state).opts = opts;
         self.freed.notify_all();
+    }
+
+    /// Raises the session cap to at least `n`, whatever `max_connections` later becomes
+    /// (a hub/sql.json reload replaces the options but keeps the floor). Never lowers it.
+    /// Used to keep the pool as wide as the number of ops the agent runs at once, so
+    /// parallel ops do not queue on a narrower pool (RT-1162).
+    pub fn raise_floor(&self, n: usize) {
+        let mut state = lock(&self.state);
+        if n > state.floor {
+            state.floor = n;
+            drop(state);
+            self.freed.notify_all();
+        }
     }
 
     /// Takes a session, opening one when none is idle and the pool has room.
@@ -201,7 +224,7 @@ impl<C: Connector> Pool<C> {
                     }
                 }
             }
-            if state.open < state.opts.max_connections {
+            if state.open < state.cap() {
                 if let Some(down) = &mut state.down {
                     if Instant::now() < down.retry_at {
                         return Err(self.down_error(&down.error));
@@ -217,7 +240,7 @@ impl<C: Connector> Pool<C> {
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 self.counters.timeouts.fetch_add(1, Ordering::Relaxed);
-                let max = state.opts.max_connections;
+                let max = state.cap();
                 return Err(Error::Sql(format!(
                     "{}: all {max} connections busy for {:?}",
                     self.name, state.opts.acquire_timeout
@@ -271,7 +294,8 @@ impl<C: Connector> Pool<C> {
             "open": state.open as u64,
             "idle": state.idle.len() as u64,
             "in_use": (state.open - state.idle.len()) as u64,
-            "max": state.opts.max_connections as u64,
+            "max": state.cap() as u64,
+            "floor": state.floor as u64,
             "connects": get(&c.connects),
             "connect_failures": get(&c.connect_failures),
             "acquires": get(&c.acquires),
@@ -392,7 +416,7 @@ impl<C: Connector> Pool<C> {
         let keep = !conn.is_broken()
             && !conn.in_transaction()
             && created.elapsed() < state.opts.max_lifetime
-            && state.open <= state.opts.max_connections;
+            && state.open <= state.cap();
         if keep {
             state.idle.push(Idle {
                 conn,
