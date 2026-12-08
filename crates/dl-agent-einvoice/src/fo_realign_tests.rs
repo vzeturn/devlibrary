@@ -640,12 +640,22 @@ fn credit_folio_fo35790_realigns_with_sign_kept() {
         -7500,
         vec![item("1", -126750, 15750, 7500)],
     );
-    check("FO:35790", rules(false), ln.clone(), &[-150000], "10", &[-15750]);
+    check(
+        "FO:35790",
+        rules(false),
+        ln.clone(),
+        &[-150000],
+        "10",
+        &[-15750],
+    );
     let mut lines = vec![ln];
     apportion_detail_tax(&mut lines, &rules(false)).unwrap();
     let d = &lines[0].detail[0];
     assert_eq!(d.tax.service_charge_amount, -7500);
-    assert_eq!(d.amount + d.tax.service_charge_amount + d.tax.tax_amount, -173250);
+    assert_eq!(
+        d.amount + d.tax.service_charge_amount + d.tax.tax_amount,
+        -173250
+    );
 }
 
 #[test]
@@ -661,19 +671,51 @@ fn credit_folio_fo21419_passes_validate() {
         vec![item("1", -25980, 2520, 1500)],
     );
     // Before the fix VAT 2520/27480 still read 8%, so only Validate caught it.
-    check("FO:21419", rules(false), ln, &[-30000], "8", &[-2520]);
+    check(
+        "FO:21419",
+        rules(false),
+        ln.clone(),
+        &[-30000],
+        "8",
+        &[-2520],
+    );
+    let mut lines = vec![ln];
+    apportion_detail_tax(&mut lines, &rules(false)).unwrap();
+    let d = &lines[0].detail[0];
+    assert_eq!(d.tax.service_charge_amount, -1500);
+    assert_eq!(
+        d.amount + d.tax.service_charge_amount + d.tax.tax_amount,
+        -34020
+    );
+}
+
+// A multi-item credit folio where one item already carries its own legal VAT (10% of
+// 50000 + SC 2500, posted as positive magnitudes): its buckets are signed by
+// correct_credit_net_gross first, so the mirrored realign keeps it and the other item
+// takes the rest of the folio NET.
+#[test]
+fn credit_folio_keeps_item_with_own_legal_vat() {
+    let ln = line(
+        "100",
+        "",
+        -100000,
+        -10500,
+        -5000,
+        vec![item("1", -50000, 5250, 2500), item("2", -40000, 0, 0)],
+    );
+    check(
+        "credit-kept",
+        rules(false),
+        ln,
+        &[-50000, -50000],
+        "10",
+        &[-5250, -5250],
+    );
 }
 
 #[test]
 fn credit_folio_realign_outcomes() {
-    let mut ln = line(
-        "100",
-        "",
-        -150000,
-        0,
-        0,
-        vec![item("1", -126750, 0, 0)],
-    );
+    let mut ln = line("100", "", -150000, 0, 0, vec![item("1", -126750, 0, 0)]);
     assert_eq!(
         realign_detail_to_folio(&mut ln),
         (Realign::Applied, -126750)
@@ -691,12 +733,27 @@ fn credit_folio_realign_outcomes() {
     two.detail[0].qty = 2.0;
     assert_eq!(realign_detail_to_folio(&mut two), (Realign::Applied, -850));
     assert_eq!(
-        (two.detail[0].amount, two.detail[0].unit_price, two.detail[1].amount),
+        (
+            two.detail[0].amount,
+            two.detail[0].unit_price,
+            two.detail[1].amount
+        ),
         (-1000, -500, 0)
     );
     let mut far = line("100", "", -1000, 0, 0, vec![item("1", -400, 0, 0)]);
-    assert_eq!(realign_detail_to_folio(&mut far), (Realign::OutOfBand, -400));
+    assert_eq!(
+        realign_detail_to_folio(&mut far),
+        (Realign::OutOfBand, -400)
+    );
     assert_eq!(far.detail[0].amount, -400);
+    // An odd credit NET over qty 2 rounds the unit price away from zero, as the charge does.
+    let mut odd = line("100", "", -1001, 0, 0, vec![item("1", -851, 0, 0)]);
+    odd.detail[0].qty = 2.0;
+    assert_eq!(realign_detail_to_folio(&mut odd), (Realign::Applied, -851));
+    assert_eq!(
+        (odd.detail[0].amount, odd.detail[0].unit_price),
+        (-1001, -501)
+    );
     let mut snapped = line("100", "", -1000, 0, 0, vec![item("1", -1001, 0, 0)]);
     assert_eq!(
         realign_detail_to_folio(&mut snapped),
