@@ -60,6 +60,10 @@ pub fn apportion(total: i64, weights: &[i64]) -> Result<Vec<i64>, String> {
 const FO_VAT_STEP_VND: i64 = 50;
 /// Smallest base (VND) the wider 50-VND margin applies to.
 const FO_VAT_STEP_MIN_BASE: i64 = 20000;
+/// Base (VND) per 50-VND step of margin on a large base: a folio line merges rows that
+/// each may round their VAT down to the step, so the shortfall grows with the base
+/// (RT-2324, Victory SG FO:38832: 1717730 / 21472270 is 51.6 VND short of 8%).
+const FO_VAT_STEP_BASE_PER_STEP: i64 = 1_000_000;
 
 /// The legal VAT percent {0,5,8,10} from a row's raw |tax|/|net| ratio, with the lower-edge margin of the Go rule
 /// (1 VND, or 50 VND on a base of at least 20000 VND). Out-of-band ratios are errors.
@@ -80,8 +84,11 @@ pub fn derive_legal_rate(base_sub: i64, base_tax: i64) -> Result<i64, String> {
     // 12964 stored as 12950). On a base of at least 20000 VND, 50 VND is under
     // 0.25% of the base, far below the gap to the neighbouring rate, so the wider
     // floor cannot turn one rate into another. Small bases keep the 1-VND margin.
+    // On a large base the margin grows by one step per FO_VAT_STEP_BASE_PER_STEP
+    // (0.005% of the base: 1073 VND on 21.47M), still about 600x below the 3-point gap
+    // to the neighbouring rate.
     let round_vnd: i64 = if an >= FO_VAT_STEP_MIN_BASE {
-        FO_VAT_STEP_VND * 100
+        FO_VAT_STEP_VND.max(an / (FO_VAT_STEP_BASE_PER_STEP / FO_VAT_STEP_VND)) * 100
     } else {
         100
     };
@@ -192,6 +199,12 @@ mod tests {
         assert!(derive_legal_rate(10000, 750).is_err());
         // Still 1 VND short is accepted at any base.
         assert_eq!(derive_legal_rate(10012, 800).unwrap(), 8);
+        // RT-2324 SG FO:38832: a 21.47M folio line 51.6 VND short of 8% (merged rows each
+        // rounded down) is 8; the margin scales with the base, never to a neighbour rate.
+        assert_eq!(derive_legal_rate(21472270, 1717730).unwrap(), 8);
+        assert_eq!(derive_legal_rate(-21472270, -1717730).unwrap(), 8);
+        assert!(derive_legal_rate(21472270, 1716600).is_err()); // 7.9945%: 1181 VND short
+        assert!(derive_legal_rate(1000000, 79940).is_err()); // 60 VND short of 8%
         // RT-2324b: Go's deriveLegalRate (azolo-einvoice 214e071a) refuses the raw
         // Wyndham (~0.0775) and Victory (~0.117) item ratios; the FO path collects
         // them through the folio realign instead (fo_realign_tests.rs), so this

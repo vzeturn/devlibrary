@@ -535,3 +535,87 @@ fn sc_inclusive_fallback_needs_the_standard_rate() {
         "{err}"
     );
 }
+
+// RT-2324 SG (1.4.30 canary, "realign: applied" yet out of band). A folio line mixes an
+// item priced right (NET 30000, SC 1500, VAT 2520 = 8% of 31500) with items whose NET was
+// backed out of an already-net price (100000 / 1.155 = 86580, SC 5000, VAT 8400 = 8% of
+// 105000). Scaling every item by folio/detail (505000 / 441350 = 1.1442) moved the right
+// item to 34327, so 2520 / (34327 + 1500) = 2520/35827 left the band. Only the misflagged
+// items take the gap; the right one keeps its NET.
+fn sg_mixed_line(folio_net: i64, misflagged: &[(i64, i64, i64)]) -> InvoiceLine {
+    let mut items = vec![item("38542", 30000, 2520, 1500)];
+    let (mut tax, mut sc) = (2520, 1500);
+    for (k, &(net, t, s)) in misflagged.iter().enumerate() {
+        items.push(item(&format!("m{k}"), net, t, s));
+        tax += t;
+        sc += s;
+    }
+    line("100", "", folio_net, tax, sc, items)
+}
+
+fn check_sg(name: &str, ln: InvoiceLine, detail_net: i64) {
+    let folio_net = ln.merged.amount;
+    assert_eq!(
+        ln.detail.iter().map(|d| d.amount).sum::<i64>(),
+        detail_net,
+        "{name}"
+    );
+    let mut lines = vec![ln];
+    assert_eq!(
+        realign_detail_to_folio(&mut lines[0].clone()),
+        (Realign::Applied, detail_net),
+        "{name}"
+    );
+    apportion_detail_tax(&mut lines, &rules(false)).unwrap_or_else(|e| panic!("{name}: {e}"));
+    let d = &lines[0].detail;
+    assert_eq!(
+        (d[0].amount, d[0].tax.tax_amount, d[0].tax.tax_code.as_str()),
+        (30000, 2520, "8"),
+        "{name}: right item keeps its NET"
+    );
+    for it in d {
+        assert_eq!(it.tax.tax_code, "8", "{name}: item {}", it.line_key);
+    }
+    assert_eq!(
+        d.iter().map(|it| it.amount).sum::<i64>(),
+        folio_net,
+        "{name}"
+    );
+    validate(lines).unwrap_or_else(|e| panic!("{name}: validate: {e}"));
+}
+
+#[test]
+fn sg_fo_33025_right_item_kept_misflagged_items_realigned() {
+    // line 433561: folio_net=505000 detail_net=441350 items=7.
+    let m = [
+        (86580, 8400, 5000),
+        (86580, 8400, 5000),
+        (86580, 8400, 5000),
+        (86580, 8400, 5000),
+        (43290, 4200, 2500),
+        (21740, 2100, 1250),
+    ];
+    check_sg("FO:33025", sg_mixed_line(505000, &m), 441350);
+}
+
+#[test]
+fn sg_fo_31370_right_item_kept_misflagged_items_realigned() {
+    // line 395380: folio_net=375000 detail_net=328770 items=5.
+    let m = [
+        (86580, 8400, 5000),
+        (86580, 8400, 5000),
+        (86580, 8400, 5000),
+        (39030, 3780, 2250),
+    ];
+    check_sg("FO:31370", sg_mixed_line(375000, &m), 328770);
+}
+
+#[test]
+fn sg_item_priced_right_is_told_from_a_misflagged_one() {
+    use super::carries_own_legal_vat;
+    assert!(carries_own_legal_vat(&item("a", 30000, 2520, 1500)));
+    assert!(carries_own_legal_vat(&item("b", 150000, 12950, 12050))); // 50-VND step
+    assert!(!carries_own_legal_vat(&item("c", 86580, 8400, 5000))); // 9.17%
+    assert!(!carries_own_legal_vat(&item("d", 129048, 0, 5952))); // no VAT of its own
+    assert!(!carries_own_legal_vat(&item("e", -30000, 2222, 1323))); // credit
+}
