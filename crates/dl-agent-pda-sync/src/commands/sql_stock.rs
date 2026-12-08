@@ -94,6 +94,16 @@ pub(super) fn period(value: Option<i32>) -> Option<i32> {
     value.filter(|v| (190_001..=299_912).contains(v) && (1..=12).contains(&(v % 100)))
 }
 
+/// The unknown-item read of `items` codes over `database`.
+pub(crate) fn unknown_items_text(database: &str, items: usize) -> String {
+    bo(q::UNKNOWN_ITEMS_SQL, database).replace("{1}", &names("I", items, true).join(", "))
+}
+
+/// The receipt target check of `items` codes over `database`.
+pub(crate) fn receipt_target_text(database: &str, items: usize) -> String {
+    bo(q::RECEIPT_TARGET_SQL, database).replace("{1}", &names("I", items, true).join(", "))
+}
+
 fn to_date(row: &Row, i: usize) -> Result<Date> {
     sql::value(row, i)
         .ok_or_else(|| CommandError::invalid("Object cannot be cast from DBNull to other types."))?
@@ -290,8 +300,7 @@ impl TxnStockUnit for SqlSiteCommandUnit<'_> {
         if item_codes.is_empty() {
             return Ok(Vec::new());
         }
-        let text = bo(q::UNKNOWN_ITEMS_SQL, database)
-            .replace("{1}", &names("I", item_codes.len(), true).join(", "));
+        let text = unknown_items_text(database, item_codes.len());
         let params: Vec<Param> = item_codes
             .iter()
             .enumerate()
@@ -406,8 +415,7 @@ impl TxnStockUnit for SqlSiteCommandUnit<'_> {
         if item_codes.is_empty() {
             return Ok(false);
         }
-        let text = bo(q::RECEIPT_TARGET_SQL, database)
-            .replace("{1}", &names("I", item_codes.len(), true).join(", "));
+        let text = receipt_target_text(database, item_codes.len());
         let mut params = vec![
             Param::new("Store", store_rvc),
             Param::new("Vendor", vendor_code),

@@ -192,7 +192,7 @@ pub(in crate::commands) fn insert_row(
 /// `SqlMasterCommandUnit.Statement`: the key parameters plus one typed parameter per
 /// writable column. A column without a value is a typed NULL for a `keeps_missing` entity
 /// (`COALESCE(@Col, Col)` keeps the store value) and an error otherwise.
-fn statement_params(
+pub(in crate::commands) fn statement_params(
     entity: &MasterEntity,
     key: &MasterKey,
     values: &[(&str, &str)],

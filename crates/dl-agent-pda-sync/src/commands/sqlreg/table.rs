@@ -29,6 +29,12 @@ use super::super::{
 #[path = "table_txn.rs"]
 mod txn;
 
+#[path = "table_r6c.rs"]
+mod r6c;
+
+#[path = "table_master.rs"]
+mod master;
+
 /// SMILE_POS: the connection of every legacy read.
 pub const POS: &str = "SMILE_POS";
 /// SMILE_FO: the RVC's Front Office database (and its picture database).
@@ -44,7 +50,7 @@ const PROBE: &str = "PdaRegistryProbeDb";
 
 /// One text of an op: the registry statement before it is built.
 struct C {
-    variant: Option<&'static str>,
+    variant: Option<String>,
     text: String,
     params: &'static str,
     /// Parameters taken from the module's own builder (RT-2017 R6a), see [`built`].
@@ -131,8 +137,8 @@ fn c(text: impl Into<String>, params: &'static str) -> C {
 }
 
 impl C {
-    fn v(mut self, variant: &'static str) -> C {
-        self.variant = Some(variant);
+    fn v(mut self, variant: impl Into<String>) -> C {
+        self.variant = Some(variant.into());
         self
     }
 
@@ -169,6 +175,21 @@ fn on_db(built: &str, ph: &'static str) -> C {
 
 fn with(mut call: C, params: &'static str) -> C {
     call.params = params;
+    call
+}
+
+/// A text over a database placeholder with the parameters its builder makes (RT-2017 R6c).
+fn on_db_built(text: &str, ph: &'static str, params: &[Param]) -> C {
+    let mut call = on_db(text, ph);
+    call.built = built("", params).built;
+    call
+}
+
+/// A text with parameters declared one by one (RT-2017 R6c: the master entities, whose
+/// parameters follow the entity's columns).
+fn typed(text: impl Into<String>, params: Vec<StmtParam>) -> C {
+    let mut call = c(text, "");
+    call.built = params;
     call
 }
 
@@ -220,6 +241,8 @@ fn defs() -> Vec<D> {
     let mut v = reads();
     v.extend(writes());
     v.extend(txn::defs());
+    v.extend(r6c::defs());
+    v.extend(master::defs());
     v
 }
 
@@ -532,7 +555,7 @@ fn reads() -> Vec<D> {
 /// parameter stays undeclared instead of being declared and unused.
 fn build(def: &D, call: &C) -> Result<Stmt, String> {
     let mut st = Stmt::new(def.op, def.family, &call.text);
-    if let Some(v) = call.variant {
+    if let Some(v) = &call.variant {
         st = st.variant(v);
     }
     for ph in &call.dbs {
@@ -550,7 +573,17 @@ fn build(def: &D, call: &C) -> Result<Stmt, String> {
     if call.open {
         st = st.open_params();
     }
-    let lower = call.text.to_ascii_lowercase();
+    // A parameter may also stand in a text one of the holes holds (RT-2017 R6c: the vendor
+    // procedure's arguments `{a} = @User`).
+    let mut lower = call.text.to_ascii_lowercase();
+    for (_, hole) in &call.holes {
+        if let Hole::Items(list) | Hole::Choice(list) = hole {
+            for item in list {
+                lower.push('\n');
+                lower.push_str(&item.to_ascii_lowercase());
+            }
+        }
+    }
     let reads = |name: &str| {
         name.ends_with('#') || lower.contains(&format!("@{}", name.to_ascii_lowercase()))
     };
@@ -598,6 +631,28 @@ pub(crate) fn txn_templates() -> Vec<(String, String)> {
     txn::templates()
 }
 
+/// Every R6c text (key, text), pinned as builder variants: a template as registered, a text over
+/// a database placeholder over `CT_Demo_FO` (RT-2017 R6c).
+#[cfg(test)]
+pub(crate) fn r6c_texts() -> Vec<(String, String)> {
+    let mut defs = r6c::defs();
+    defs.extend(master::defs());
+    let mut out = Vec::new();
+    for def in defs {
+        for call in &def.calls {
+            let key = match &call.variant {
+                Some(v) => format!("sqlreg.{}#{v}", def.op),
+                None => format!("sqlreg.{}", def.op),
+            };
+            let mut text = call.text.clone();
+            for ph in &call.dbs {
+                text = text.replace(&format!("{{{ph}}}"), "[CT_Demo_FO]");
+            }
+            out.push((key, text));
+        }
+    }
+    out
+}
 /// One op of the table, for the registry export: name, database and kind (`read`/`write`).
 pub(crate) fn ops() -> Vec<(&'static str, &'static str, &'static str)> {
     defs().iter().map(|d| (d.op, d.family, d.kind)).collect()

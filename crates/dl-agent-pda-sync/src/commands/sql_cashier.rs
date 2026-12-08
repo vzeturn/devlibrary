@@ -97,6 +97,31 @@ pub fn update_sql(cols: CashierColumns, pin: bool) -> String {
 }
 
 /// The probed `CashierDef` of one unit (`Schema`).
+/// The clerk read of [`CashierCommandUnit::read`]: the staff sync's columns of one cashier,
+/// update-locked.
+pub fn clerk_select_sql(cols: CashierColumns) -> String {
+    source::clerk_columns_sql(cols)
+        + " FROM dbo.CashierDef c WITH (UPDLOCK, HOLDLOCK) WHERE c.Initial = @Key;"
+}
+
+/// [`PIN_TAKEN_SQL`] with the active-only filter when the store has `IsDisable`.
+pub fn pin_taken_sql(has_is_disable: bool) -> String {
+    format!(
+        "{PIN_TAKEN_SQL}{}",
+        if has_is_disable {
+            " AND ISNULL(c.IsDisable, 0) = 0;"
+        } else {
+            ";"
+        }
+    )
+}
+
+/// [`DELETE_RVCS_SQL`] keeping `count` outlets (`@r0`, `@r1`, ...).
+pub fn delete_rvcs_sql(count: usize) -> String {
+    let names: Vec<String> = (0..count).map(|i| format!("@r{i}")).collect();
+    DELETE_RVCS_SQL.replace("@rvcs", &names.join(", "))
+}
+
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct CashierSchema {
     columns: CashierColumns,
@@ -175,8 +200,7 @@ impl SqlSiteCommandUnit<'_> {
 impl CashierCommandUnit for SqlSiteCommandUnit<'_> {
     fn read(&mut self, key: &str, pin_key: &[u8], ctx: &Ctx) -> Result<Option<StaffClerk>> {
         let schema = self.cashier_schema(ctx)?;
-        let select = source::clerk_columns_sql(schema.columns)
-            + " FROM dbo.CashierDef c WITH (UPDLOCK, HOLDLOCK) WHERE c.Initial = @Key;";
+        let select = clerk_select_sql(schema.columns);
         let r = sql::query(self.c, &select, &[key_param(key)], ctx)?;
         let Some(row) = r.first().and_then(|s| s.rows().first()) else {
             return Ok(None);
@@ -220,14 +244,7 @@ impl CashierCommandUnit for SqlSiteCommandUnit<'_> {
 
     fn pin_taken(&mut self, key: &str, pin: &str, ctx: &Ctx) -> Result<bool> {
         let schema = self.cashier_schema(ctx)?;
-        let text = format!(
-            "{PIN_TAKEN_SQL}{}",
-            if schema.columns.has_is_disable {
-                " AND ISNULL(c.IsDisable, 0) = 0;"
-            } else {
-                ";"
-            }
-        );
+        let text = pin_taken_sql(schema.columns.has_is_disable);
         let r = sql::query(
             self.c,
             &text,
@@ -285,7 +302,6 @@ impl CashierCommandUnit for SqlSiteCommandUnit<'_> {
         if apply.rvcs.is_empty() {
             sql::execute(self.c, DELETE_ALL_RVCS_SQL, &[key_param(apply.key)], ctx)?;
         } else {
-            let names: Vec<String> = (0..apply.rvcs.len()).map(|i| format!("@r{i}")).collect();
             let mut params = vec![key_param(apply.key)];
             params.extend(
                 apply
@@ -294,12 +310,7 @@ impl CashierCommandUnit for SqlSiteCommandUnit<'_> {
                     .enumerate()
                     .map(|(i, r)| Param::new(&format!("r{i}"), ParamValue::I32(Some(*r)))),
             );
-            sql::execute(
-                self.c,
-                &DELETE_RVCS_SQL.replace("@rvcs", &names.join(", ")),
-                &params,
-                ctx,
-            )?;
+            sql::execute(self.c, &delete_rvcs_sql(apply.rvcs.len()), &params, ctx)?;
             for rvc in apply.rvcs {
                 sql::execute(
                     self.c,

@@ -84,6 +84,31 @@ fn value_rows(count: usize, unit_price: bool) -> String {
         .join(", ")
 }
 
+/// The `INVUpdateGLAvg` call over `database` with the bound arguments `args` ([`bind_post`]).
+pub(crate) fn post_text(database: &str, args: &str) -> String {
+    bo(q::POST_SQL_TEMPLATE, database).replace("{1}", args)
+}
+
+/// The numbering and un-posted voucher batch of `lines` lines over `database`.
+pub(crate) fn voucher_text(database: &str, lines: usize) -> String {
+    let text = bo(q::VOUCHER_NUMBERING_SQL, database);
+    format!("{text}\n{}", bo(q::VOUCHER_INSERT_SQL, database))
+        .replace("{1}", &value_rows(lines, false))
+}
+
+/// The count session batch of `lines` lines over `database`.
+pub(crate) fn count_text(database: &str, lines: usize) -> String {
+    bo(q::COUNT_SQL, database)
+        .replace("{1}", &value_rows(lines, false))
+        .replace("{2}", q::VOUCHER_NUMBERING_SQL)
+        .replace("{0}", &format!("[{database}]"))
+}
+
+/// The receipt batch of `lines` lines over `database`.
+pub(crate) fn receipt_text(database: &str, lines: usize) -> String {
+    bo(q::RECEIPT_SQL, database).replace("{1}", &value_rows(lines, true))
+}
+
 fn lock_prefix(database: &str) -> Param {
     Param::new("LockPrefix", format!("Pda_TxnStockVNo:{database}:"))
 }
@@ -121,7 +146,7 @@ impl SqlSiteCommandUnit<'_> {
         args: &str,
         ctx: &Ctx,
     ) -> StockResult<()> {
-        let text = bo(q::POST_SQL_TEMPLATE, database).replace("{1}", args);
+        let text = post_text(database, args);
         let r = self.stock_query(
             &text,
             &[Param::new("VSeq", vseq), varchar("User", user)],
@@ -163,9 +188,7 @@ impl SqlSiteCommandUnit<'_> {
     ) -> StockResult<i64> {
         let parameters = self.post_parameters(&voucher.database, ctx)?;
         let args = bind_post(&parameters).ok_or(StockError::Refused(reasons::POST_UNSUPPORTED))?;
-        let text = bo(q::VOUCHER_NUMBERING_SQL, &voucher.database);
-        let text = format!("{text}\n{}", bo(q::VOUCHER_INSERT_SQL, &voucher.database))
-            .replace("{1}", &value_rows(voucher.lines.len(), false));
+        let text = voucher_text(&voucher.database, voucher.lines.len());
         let mut params = vec![
             varchar_opt("JType", voucher.j_type.as_deref()),
             lock_prefix(&voucher.database),
@@ -202,10 +225,7 @@ impl SqlSiteCommandUnit<'_> {
     ) -> StockResult<StockCountPosted> {
         let parameters = self.post_parameters(&session.database, ctx)?;
         let args = bind_post(&parameters).ok_or(StockError::Refused(reasons::POST_UNSUPPORTED))?;
-        let text = bo(q::COUNT_SQL, &session.database)
-            .replace("{1}", &value_rows(session.lines.len(), false))
-            .replace("{2}", q::VOUCHER_NUMBERING_SQL)
-            .replace("{0}", &format!("[{}]", session.database));
+        let text = count_text(&session.database, session.lines.len());
         let mut params = vec![
             varchar_opt("JType", session.j_type.as_deref()),
             lock_prefix(&session.database),
@@ -339,8 +359,7 @@ impl SqlSiteCommandUnit<'_> {
         receipt: &StockReceipt,
         ctx: &Ctx,
     ) -> StockResult<StockReceiptPosted> {
-        let text = bo(q::RECEIPT_SQL, &receipt.database)
-            .replace("{1}", &value_rows(receipt.lines.len(), true));
+        let text = receipt_text(&receipt.database, receipt.lines.len());
         let mut params = vec![
             lock_prefix(&receipt.database),
             varchar("Init", RECEIPT_PREFIX),

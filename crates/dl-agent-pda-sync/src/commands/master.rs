@@ -27,6 +27,8 @@ pub use linkcode::{
     CARD_TYPE_LINK, CURRENCY_LINK, DISCOUNT_DETAIL_LINK, ITEM_CLASS_LINK, PAYMENT_MODE_LINK,
     RVC_LINK_CODE, SPECIAL_TAX_LINK, SURCHARGE_LINK, TAX_CLASS_LINK, TRN_LINK,
 };
+#[cfg(test)]
+pub(super) use store::statement_params;
 pub use store::{COLUMNS_SQL, CREATE_LOCK_SQL, create_lock_resource};
 pub(super) use store::{insert_row, read_row, update_row};
 pub use values::{MAX_TEXT_LENGTH, TCVN3_ENCODE, encode_tcvn3};

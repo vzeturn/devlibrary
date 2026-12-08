@@ -200,6 +200,11 @@ fn all() -> Vec<Found> {
     for (key, text) in super::sqlreg::table::txn_templates() {
         v.push(variant(&key, &text));
     }
+    // Every text of RT-2017 R6c the registry admits (templates as registered, texts over a
+    // database placeholder over CT_Demo_FO): builder outputs, composed texts and constants alike.
+    for (key, text) in super::sqlreg::table::r6c_texts() {
+        v.push(variant(&key, &text));
+    }
     for n in [1, 3] {
         v.push(variant(
             &format!("sql_text.missing_columns_sql({n})"),

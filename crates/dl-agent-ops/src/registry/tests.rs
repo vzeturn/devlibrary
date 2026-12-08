@@ -242,7 +242,7 @@ fn registry_hash_is_the_documented_sha256_of_the_sorted_names() {
     assert_eq!(reg().hash, crate::sha256_hex(names.join("\n").as_bytes()));
 }
 
-/// RT-2055 R2/R3/R4 and RT-2017 R5: the ops a module runs through the executor are registered and
+/// RT-2055 R2/R3/R4 and RT-2017 R5-R6c: the ops a module runs through the executor are registered and
 /// profiled (`module_ops`, profiles `azolo-einvoice`, `azolo-membership`, `azolo-hotellink` and
 /// `azolo-pda-order`) but are not wire ops: no
 /// hello, alias or `registry_hash` of any pms profile moves.
@@ -255,7 +255,7 @@ fn module_ops_never_reach_a_hello_or_the_registry_hash() {
         "e203d889b3e61c6eb38311b28022495f26d735f72d382d1522fbb47ce98ba36a"
     );
     assert_eq!(r.ops().len(), 624);
-    assert_eq!(r.module_ops().len(), 32 + 79 + 43 + 85);
+    assert_eq!(r.module_ops().len(), 32 + 79 + 43 + 158);
     assert_eq!(r.profile_names(), ["azolo-bo", "azolo-pur", "smile-pms"]);
     let names = r.module_profile("azolo-einvoice").unwrap();
     assert_eq!(names.len(), 32);
@@ -270,7 +270,7 @@ fn module_ops_never_reach_a_hello_or_the_registry_hash() {
     assert!(hotellink.iter().all(|n| r.module_op(n).is_some()));
     assert!(r.module_op("fo.reservation.list.liveFolios").is_some());
     let pda_order = r.module_profile("azolo-pda-order").unwrap();
-    assert_eq!(pda_order.len(), 85);
+    assert_eq!(pda_order.len(), 158);
     assert!(pda_order.iter().all(|n| r.module_op(n).is_some()));
     assert!(r.module_op("fo.hotel.get.currentDate").is_some());
     assert!(r.module_op("pos.check.close.bill").is_some());

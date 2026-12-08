@@ -20,16 +20,19 @@ use std::cell::RefCell;
 
 use dl_tds::Param;
 
+use std::collections::BTreeMap;
+
 use super::super::error::Result;
-use super::{Names, WireCall, WireLog, push, refused, resolver};
+use super::{Key, Names, WireCall, WireLog, push, refused, resolver};
 
 #[derive(Clone)]
 struct Scope {
     check: bool,
     wire: Option<WireLog>,
-    /// The database each typed database hole (`{fo}`, `{bo}`) may name: the one the verb
-    /// resolved and checked ([`choose_db`]), nothing else (RT-2017 R6b review).
-    dbs: Names,
+    /// The databases each typed database hole (`{fo}`, `{bo}`) may name: the ones the verb
+    /// resolved and checked ([`choose_db`]), nothing else (RT-2017 R6b review). A stock verb
+    /// whose stores sit in two SMILE_BO databases resolves both (RT-2017 R6c).
+    dbs: BTreeMap<String, Vec<String>>,
 }
 
 thread_local! {
@@ -55,31 +58,71 @@ pub fn scoped<T>(check: bool, wire: Option<WireLog>, f: impl FnOnce() -> T) -> T
     let _restore = set(Some(Scope {
         check,
         wire,
-        dbs: Names::new(),
+        dbs: BTreeMap::new(),
     }));
     f()
 }
 
 /// Records the database the verb resolved for the typed database hole `hole` (`fo`: the RVC's
 /// Front Office database, `bo`: the stock store's SMILE_BO database), once the module has checked
-/// it (a valid name the login can open). A template with that hole is then admitted only with this
-/// name, for the rest of the scope; outside a scope it does nothing.
+/// it (a valid name the login can open). A template with that hole is then admitted only with a
+/// name chosen so, for the rest of the scope; outside a scope it does nothing.
 pub fn choose_db(hole: &str, name: &str) {
     SCOPE.with(|s| {
         if let Some(scope) = s.borrow_mut().as_mut() {
-            scope.dbs.insert(hole.to_owned(), name.to_owned());
+            let list = scope.dbs.entry(hole.to_owned()).or_default();
+            if !list.iter().any(|n| n == name) {
+                list.push(name.to_owned());
+            }
         }
     });
 }
 
-/// The databases chosen in this thread's scope ([`choose_db`]); empty outside a scope.
-pub(crate) fn chosen() -> Names {
+/// Every combination of the databases chosen in a scope (one name per hole); one empty set when
+/// none was chosen.
+fn combinations(dbs: &BTreeMap<String, Vec<String>>) -> Vec<Names> {
+    let mut out = vec![Names::new()];
+    for (hole, names) in dbs {
+        let mut next = Vec::with_capacity(out.len() * names.len());
+        for base in &out {
+            for n in names {
+                let mut m = base.clone();
+                m.insert(hole.clone(), n.clone());
+                next.push(m);
+            }
+        }
+        out = next;
+    }
+    out
+}
+
+/// The databases chosen in this thread's scope ([`choose_db`]), as every combination; one empty
+/// set outside a scope.
+pub(crate) fn chosen() -> Vec<Names> {
     SCOPE.with(|s| {
         s.borrow()
             .as_ref()
-            .map(|x| x.dbs.clone())
-            .unwrap_or_default()
+            .map_or_else(|| vec![Names::new()], |x| combinations(&x.dbs))
     })
+}
+
+/// The registered statement of `text` under one of the chosen database combinations.
+///
+/// # Errors
+/// What the closest candidate objected to.
+pub(crate) fn find(
+    text: &str,
+    params: &[Param],
+    choices: &[Names],
+) -> std::result::Result<(Key, Names), String> {
+    let mut why = "not a registered statement".to_owned();
+    for names in choices {
+        match resolver().find(text, params, names) {
+            Ok(found) => return Ok(found),
+            Err(m) => why = m,
+        }
+    }
+    Err(why)
 }
 
 /// Runs `f` outside the scope: the store's frame (the command log row), which is the same in
@@ -105,9 +148,7 @@ pub fn admit(text: &str, params: &[Param]) -> Result<()> {
         return Ok(());
     };
     if scope.check {
-        resolver()
-            .find(text, params, &scope.dbs)
-            .map_err(|m| refused(&m))?;
+        find(text, params, &combinations(&scope.dbs)).map_err(|m| refused(&m))?;
     }
     if let Some(log) = &scope.wire {
         push(log, WireCall::of(text, params));
