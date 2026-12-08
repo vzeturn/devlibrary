@@ -99,6 +99,7 @@ function Get-DotNetInstaller([string]$dest) {
 # On Windows 7 / Server 2008 R2 (NT 6.1): TLS 1.2 switches, then .NET Framework 4.8 when no 4.5+ is there.
 # A newer Windows ships .NET 4.5+ and TLS 1.2, so there it only warns.
 function Confirm-Prereq([Version]$osVersion, [string]$servicePack) {
+  if ($script:Sp1Skipped) { return }
   if ($NoPrereq -or $env:DL_AGENT_NO_PREREQ -eq '1') { Say 'Prerequisite check skipped (-NoPrereq).'; return }
   $rel = Get-DotNetRelease
   $have = ($rel -ge $DotNetMinRelease)
@@ -132,7 +133,8 @@ function Confirm-Prereq([Version]$osVersion, [string]$servicePack) {
 # -- Service Pack 1 (RT-2454): Windows 7 / Server 2008 R2 build 7600 cannot run the agent (c0000005 at start).
 #    x64 only: the package is downloaded (plain http, no TLS needed; the hub streams it as a fallback),
 #    checked against the pinned size and SHA-256 and the Microsoft signature, then installed quietly.
-#    Exit 3010 = restart, then run the same line (the .NET step follows on the new build). Exit 79 = could not.
+#    Exit 3010 = restart, then run the same line (the .NET step follows on the new build). Skipped or failed:
+#    the install goes on without SP1 and .NET 4.8 (Confirm-ServicePack below).
 $Sp1Pkg = @{ Url = '__SP1_URL__'; Sha256 = '__SP1_SHA256__'; Size = __SP1_SIZE__; HubPath = '__SP1_HUB_PATH__'; MinFree = __SP1_MIN_FREE__ }
 
 function Get-Sp1Installer([string]$dest) {
@@ -153,35 +155,47 @@ function Get-Sp1Installer([string]$dest) {
       Remove-Item -Force $dest -ErrorAction SilentlyContinue
     }
   }
-  Stop-Install 79 ('Service Pack 1 could not be downloaded (' + ($why -join '; ') + ').') 'Install Service Pack 1 (KB976932) by hand from Windows Update, restart, then run the same command again.'
+  throw ('the download failed (' + ($why -join '; ') + ')')
 }
 
-# On NT 6.1 build < 7601 (no SP1): install SP1 or stop with 79; anything else returns at once.
+# On NT 6.1 build < 7601 (no SP1): installs SP1 (exit 3010: restart, run the same line again). When
+# it is skipped (-SkipSP1, -NoPrereq) or cannot be installed (disk, download, installer), the install
+# goes on without SP1 and .NET 4.8 (RT-2454 7600 bypass): the agent is Rust and needs neither, and the
+# windows7 build starts on 7600 (no implicit TLS). A 32-bit 7600 still stops with 79 (no such build).
+# Anything else returns at once.
+function Skip-ServicePack([string]$why) {
+  $script:Sp1Skipped = $true
+  Warn ('Khong co Service Pack 1 (' + $why + '): bo qua SP1 va .NET 4.8, cai tiep ban windows7 / No Service Pack 1 (' + $why + '): skipping SP1 and .NET Framework 4.8 (the agent needs neither), installing the windows7 build.')
+}
 function Confirm-ServicePack([Version]$osVersion) {
   if (-not ($osVersion.Major -eq 6 -and $osVersion.Minor -eq 1 -and $osVersion.Build -lt 7601)) { return }
-  $lack = 'May chua co Service Pack 1: cai KB976932, khoi dong lai, roi chay lai dung lenh nay / This PC has no Service Pack 1: install KB976932, restart, then run the same command again.'
-  if ($NoPrereq -or $env:DL_AGENT_NO_PREREQ -eq '1') { Stop-Install 79 $lack 'Install Service Pack 1 (KB976932) by hand from Windows Update, restart, then run the same command again.' }
-  if (-not ($env:PROCESSOR_ARCHITECTURE -eq 'AMD64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'AMD64')) { Stop-Install 79 $lack 'This installer only fetches the 64-bit Service Pack 1; install the 32-bit one by hand (KB976932).' }
+  if (-not ($env:PROCESSOR_ARCHITECTURE -eq 'AMD64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'AMD64')) { Stop-Install 79 'May chua co Service Pack 1: cai KB976932, khoi dong lai, roi chay lai dung lenh nay / This PC has no Service Pack 1: install KB976932, restart, then run the same command again.' 'The 32-bit agent needs Service Pack 1: install the 32-bit one by hand (KB976932).' }
+  if ($SkipSP1 -or $env:DL_AGENT_SKIP_SP1 -eq '1') { Skip-ServicePack '-SkipSP1'; return }
+  if ($NoPrereq -or $env:DL_AGENT_NO_PREREQ -eq '1') { Skip-ServicePack '-NoPrereq'; return }
   $drive = $env:SystemDrive
   if (-not $drive) { $drive = 'C:' }
   $free = -1
   try { $free = [long](Get-WmiObject Win32_LogicalDisk -Filter ('DeviceID=''' + $drive + '''')).FreeSpace }
   catch { Warn ('Free disk space of ' + $drive + ' could not be read: ' + $_.Exception.Message) }
-  if ($free -ge 0 -and $free -lt $Sp1Pkg.MinFree) { Stop-Install 79 ('Khong du cho trong tren o ' + $drive + ': con ' + [long]($free / 1MB) + ' MB, can ' + [long]($Sp1Pkg.MinFree / 1MB) + ' MB cho Service Pack 1 / Not enough free space on ' + $drive + ': ' + [long]($free / 1MB) + ' MB free, ' + [long]($Sp1Pkg.MinFree / 1MB) + ' MB needed for Service Pack 1.') 'Free some disk space, then run the same command again.' }
-  Say 'Service Pack 1 is missing: installing it (30 to 60 minutes, this PC is restarted by you afterwards).'
+  if ($free -ge 0 -and $free -lt $Sp1Pkg.MinFree) { Skip-ServicePack ('not enough free space on ' + $drive + ': ' + [long]($free / 1MB) + ' MB free, ' + [long]($Sp1Pkg.MinFree / 1MB) + ' MB needed'); return }
+  Say 'Service Pack 1 is missing: installing it (30 to 60 minutes, this PC is restarted by you afterwards; -SkipSP1 skips it).'
   $dir = Join-Path $env:ProgramData ($Product + '-prereq')
   [void](New-Item -ItemType Directory -Force -Path $dir)
   $rc = -1
+  $err = ''
   try {
     $setup = Join-Path $dir 'windows6.1-KB976932-X64.exe'
     Say ('Service Pack 1 package: ' + $setup)
     Get-Sp1Installer $setup
     $rc = (Start-Process -FilePath $setup -ArgumentList '/quiet', '/nodialog', '/norestart' -Wait -PassThru).ExitCode
+  } catch {
+    $err = $_.Exception.Message
   } finally {
     try { Remove-Item -Recurse -Force $dir } catch { Warn ('Could not remove ' + $dir + ': ' + $_.Exception.Message) }
   }
   if ($rc -eq 0 -or $rc -eq 3010 -or $rc -eq 1641) { Stop-Install 3010 'Da cai Service Pack 1. Khoi dong lai may roi chay lai dung lenh nay / Service Pack 1 is installed. Restart this PC, then run the same command again.' 'The install goes on where it stopped; .NET Framework 4.8 follows if it is missing (it may ask for one more restart).' }
-  Stop-Install 79 ('The Service Pack 1 installer stopped (exit ' + $rc + ').') 'See C:\Windows\Logs\CBS\CBS.log, install KB976932 by hand, restart, then run the same command again.'
+  if ($err) { Skip-ServicePack ('it could not be installed: ' + $err); return }
+  Skip-ServicePack ('its installer stopped with exit ' + $rc + ', see C:\Windows\Logs\CBS\CBS.log')
 }
 # -- end Service Pack 1
 

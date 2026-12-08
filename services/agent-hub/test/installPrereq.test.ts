@@ -34,14 +34,16 @@ describe('installer prerequisites (RT-2454)', () => {
     for (const line of text.split('\n').filter((l) => l.includes('SecurityProtocol =') && !l.trimStart().startsWith('#'))) expect(line.trimStart().startsWith('try {')).toBe(true);
   });
 
-  it('checks NT 6.1 build < 7601 (no SP1) before any download: installs SP1 or stops with exit code 79 (RT-2454)', async () => {
+  it('checks NT 6.1 build < 7601 (no SP1) before any download: installs SP1, or goes on without it (RT-2454 7600 bypass)', async () => {
     const { legacyInstallScript } = await import('../src/install/legacyScript');
     const text = installScript(BASE);
     const gate = text.indexOf('Confirm-ServicePack $v');
     expect(gate).toBeGreaterThan(0);
     expect(text).toContain('$osVersion.Build -lt 7601');
     expect(text).toContain('$osVersion.Major -eq 6 -and $osVersion.Minor -eq 1');
-    expect(text).toContain('Stop-Install 79 ');
+    expect(text).toContain('[switch]$SkipSP1');
+    expect(text).toContain("$env:DL_AGENT_SKIP_SP1 -eq '1'");
+    expect(text).toContain('function Skip-ServicePack');
     expect(text).toContain('KB976932');
     expect(text).toContain('Confirm-ServicePack $v');
     expect(text.indexOf('Confirm-ServicePack $v')).toBeLessThan(text.indexOf('Confirm-Prereq $v'));
@@ -49,8 +51,12 @@ describe('installer prerequisites (RT-2454)', () => {
     const legacy = legacyInstallScript(BASE, [], '');
     const lg = legacy.indexOf('$v.Build -lt 7601');
     expect(lg).toBeGreaterThan(0);
-    expect(legacy.slice(lg, lg + 400)).toContain('exit 79');
-    expect(lg).toBeLessThan(legacy.indexOf('Get-Info $target'));
+    const skip = legacy.indexOf('No Service Pack 1: skipping SP1 and .NET Framework 4.8');
+    expect(skip).toBeGreaterThan(lg);
+    expect(skip).toBeLessThan(legacy.indexOf('Get-Info $target'));
+    // Only the 32-bit box still stops (its build needs SP1).
+    expect(legacy.slice(lg, skip)).toContain("$env:PROCESSOR_ARCHITEW6432 -eq 'AMD64'");
+    expect(legacy.slice(lg, skip)).toContain('exit 79');
   });
 
   it('leaves no bare TLS 1.2 assignment in any generated script or the verify copy', async () => {
@@ -124,7 +130,7 @@ describe('installer prerequisites (RT-2454)', () => {
   });
 
   /** Runs Confirm-ServicePack with disk, download and installer mocked; prints "ok" or "code=N". */
-  function runSp1(opts: { build: number; setupExit?: number; freeBytes?: number; noPrereq?: boolean; arch?: string; downloadFails?: boolean }): string {
+  function runSp1(opts: { build: number; setupExit?: number; freeBytes?: number; noPrereq?: boolean; skipSp1?: boolean; envSkip?: boolean; arch?: string; downloadFails?: boolean }): string {
     const text = installScript(BASE);
     const grab = (name: string): string => {
       const s = text.indexOf('function ' + name);
@@ -132,19 +138,21 @@ describe('installer prerequisites (RT-2454)', () => {
     };
     const dir = mkdtempSync(join(tmpdir(), 'dl-sp1-'));
     const script = [
-      "$Hub = '" + BASE + "'; $Product = 'dl-agent'; $NoPrereq = " + (opts.noPrereq ? '$true' : '$false'),
+      "$Hub = '" + BASE + "'; $Product = 'dl-agent'; $NoPrereq = " + (opts.noPrereq ? '$true' : '$false') + '; $SkipSP1 = ' + (opts.skipSp1 ? '$true' : '$false'),
+      "$env:DL_AGENT_SKIP_SP1 = '" + (opts.envSkip ? '1' : '') + "'; $env:DL_AGENT_NO_PREREQ = ''",
       "$env:ProgramData = '" + dir + "'; $env:SystemDrive = 'C:'; $env:PROCESSOR_ARCHITECTURE = '" + (opts.arch ?? 'AMD64') + "'; $env:PROCESSOR_ARCHITEW6432 = ''",
       text.slice(text.indexOf('$Sp1Pkg = '), text.indexOf('\n', text.indexOf('$Sp1Pkg = '))),
       '$global:Log = @()',
       'function Say([string]$m) { $global:Log += $m }',
       'function Warn([string]$m) { $global:Log += ("WARN " + $m) }',
       grab('Stop-Install'),
+      grab('Skip-ServicePack'),
       grab('Confirm-ServicePack'),
       'function Get-WmiObject { param($Class, $Filter) $global:Log += "disk"; return (New-Object PSObject -Property @{ FreeSpace = ' + (opts.freeBytes ?? 20 * 1024 ** 3) + ' }) }',
-      'function Get-Sp1Installer([string]$dest) { $global:Log += "download"; ' + (opts.downloadFails ? 'Stop-Install 79 "download failed" "next"' : '') + ' }',
+      'function Get-Sp1Installer([string]$dest) { $global:Log += "download"; ' + (opts.downloadFails ? 'throw "download failed"' : '') + ' }',
       'function Start-Process { param($FilePath, $ArgumentList, [switch]$Wait, [switch]$PassThru) $global:Log += ("setup " + ($ArgumentList -join " ")); return (New-Object PSObject -Property @{ ExitCode = ' + (opts.setupExit ?? 0) + ' }) }',
       'try { Confirm-ServicePack (New-Object Version "6.1.' + opts.build + '.0"); $r = "ok" } catch { $r = "code=" + $_.Exception.Data["code"] }',
-      '$r + " | " + ($global:Log -join " ; ") + " | dirLeft=" + (Test-Path "' + dir + '/dl-agent-prereq")',
+      '$r + " | " + ($global:Log -join " ; ") + " | dirLeft=" + (Test-Path "' + dir + '/dl-agent-prereq") + " | skipped=" + [bool]$script:Sp1Skipped',
     ].join('\n');
     return execFileSync(pwshBin, ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim();
   }
@@ -162,17 +170,34 @@ describe('installer prerequisites (RT-2454)', () => {
     }
   });
 
-  it.skipIf(!havePwsh)('SP1: stops with 79 when the installer fails, the download fails, -NoPrereq is set, the disk is short or the PC is not x64', () => {
+  it.skipIf(!havePwsh)('SP1 (7600 bypass): goes on without SP1 and .NET 4.8, one line why, when the installer or download fails, -SkipSP1/-NoPrereq is set or the disk is short; a 32-bit PC still stops with 79', () => {
+    const oneSkipLine = (out: string, why: string): void => {
+      expect(out).toMatch(/^ok \|/);
+      expect(out).toContain('skipped=True');
+      expect(out.match(/WARN [^;|]*skipping SP1 and \.NET Framework 4\.8/g)?.length).toBe(1);
+      expect(out).toContain(why);
+    };
     const failed = runSp1({ build: 7600, setupExit: 1603 });
-    expect(failed).toContain('code=79');
+    oneSkipLine(failed, 'exit 1603');
     expect(failed).toContain('dirLeft=False');
-    expect(runSp1({ build: 7600, downloadFails: true })).toMatch(/^code=79 \|.*download/);
+    const dl = runSp1({ build: 7600, downloadFails: true });
+    oneSkipLine(dl, 'download failed');
+    expect(dl).not.toContain('setup /quiet');
+    expect(dl).toContain('dirLeft=False');
+    for (const o of [{ skipSp1: true }, { envSkip: true }]) {
+      const s = runSp1({ build: 7600, ...o });
+      oneSkipLine(s, '-SkipSP1');
+      expect(s).not.toContain('download');
+      expect(s).not.toContain('disk');
+    }
     const no = runSp1({ build: 7600, noPrereq: true });
-    expect(no).toContain('code=79');
+    oneSkipLine(no, '-NoPrereq');
     expect(no).not.toContain('download');
     const low = runSp1({ build: 7600, freeBytes: 1024 ** 3 });
-    expect(low).toContain('code=79');
+    oneSkipLine(low, 'not enough free space');
     expect(low).not.toContain('download');
+    // 7601+ is untouched by -SkipSP1.
+    expect(runSp1({ build: 7601, skipSp1: true })).toMatch(/^ok \|  \|.*skipped=False/);
     const x86 = runSp1({ build: 7600, arch: 'x86' });
     expect(x86).toContain('code=79');
     expect(x86).not.toContain('download');
@@ -187,7 +212,7 @@ describe('installer prerequisites (RT-2454)', () => {
   });
 
   /** Runs Confirm-Prereq with the registry, download and installer mocked; prints "ok" or "code=N". */
-  function run(opts: { os: string; sp: string; releases: number[]; setupExit?: number; releaseAfterSetup?: number; noPrereq?: boolean; downloaded?: boolean }): string {
+  function run(opts: { os: string; sp: string; releases: number[]; setupExit?: number; releaseAfterSetup?: number; noPrereq?: boolean; downloaded?: boolean; sp1Skipped?: boolean }): string {
     const text = installScript(BASE);
     const grab = (name: string): string => {
       const s = text.indexOf('function ' + name);
@@ -197,7 +222,7 @@ describe('installer prerequisites (RT-2454)', () => {
     const script = [
       "$Hub = '" + BASE + "'; $Product = 'dl-agent'; $DotNetMinRelease = 378389; $NoPrereq = " + (opts.noPrereq ? '$true' : '$false'),
       "$env:ProgramData = '" + dir + "'",
-      '$global:Log = @(); $global:Rel = ' + opts.releases[0],
+      '$global:Log = @(); $global:Rel = ' + opts.releases[0] + '; $script:Sp1Skipped = ' + (opts.sp1Skipped ? '$true' : '$false'),
       'function Say([string]$m) { $global:Log += $m }',
       'function Warn([string]$m) { $global:Log += ("WARN " + $m) }',
       grab('Stop-Install'),
@@ -233,6 +258,10 @@ describe('installer prerequisites (RT-2454)', () => {
     expect(out).not.toContain('download');
     expect(out).not.toContain('setup');
     expect(out).toContain('release 528040');
+  });
+
+  it.skipIf(!havePwsh)('7600 with SP1 skipped (RT-2454 7600 bypass): no TLS switch, no .NET download or install, no stop', () => {
+    expect(run({ os: '6.1.7600.0', sp: '', releases: [0], sp1Skipped: true })).toBe('ok |');
   });
 
   it.skipIf(!havePwsh)('stops with a clear next step without SP1 or when the .NET installer fails, and -NoPrereq skips it all', () => {
