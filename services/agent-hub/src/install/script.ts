@@ -307,6 +307,8 @@ function Install-Agent {
 
     $v = [Environment]::OSVersion.Version
     if ($v.Major -lt 6 -or ($v.Major -eq 6 -and $v.Minor -lt 1)) { Stop-Install 78 ('Windows NT ' + $v + ' is too old.') 'Windows 7 / Server 2008 R2 or newer is needed.' }
+    # NT 6.1 build 7600 (no SP1): the agent crashes at start (c0000005, TLS): install SP1 or stop with 79, before any download of the agent (RT-2454).
+    Confirm-ServicePack $v
     $os = 'windows'
     if ($v.Major -lt 10) { $os = 'windows7' }
     $arch = 'x86'

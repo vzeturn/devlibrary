@@ -71,7 +71,7 @@ export function einvoicePilotScript(p: EinvoicePilot): string {
   return [
     '# Azolo E-Invoice: switch this PC from the MM-EInvoice agent to dl-agent',
     '$ErrorActionPreference = "Stop"',
-    '[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072',
+    'try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }',
     `$env:DL_AGENT_EINVOICE_TOKEN = '${token}'`,
     `$env:DL_AGENT_SETUP_ARGS = '${setupArgs}'`,
     'try {',
