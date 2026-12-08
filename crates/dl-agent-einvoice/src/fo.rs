@@ -18,7 +18,7 @@ use crate::pos::PosError;
 
 #[path = "fo_net.rs"]
 mod net;
-use net::{correct_net_gross, split_weights, take_out_inclusive_sc};
+use net::{correct_net_gross, mirror_line, split_weights, take_out_inclusive_sc};
 
 /// sp_FetchFO result set 1.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -224,7 +224,7 @@ const FO_DETAIL_REALIGN_MAX_PERMILLE: i64 = 1250;
 pub(crate) enum Realign {
     /// The line has no detail items.
     NoDetail,
-    /// The folio NET is zero or negative (credit or void line).
+    /// Folio NET <= 0, unless every item is a credit (that folio is realigned mirrored).
     FolioNotPositive,
     /// Σ detail NET is within ±n of the folio NET (already snapped).
     WithinRounding,
@@ -257,20 +257,36 @@ impl Realign {
 /// items take the folio NET. Go's `realignFODetailToFolio` still returns on
 /// `Amount <= 0` (follow-up RT for the Go agent).
 ///
+/// RT-2324 negnet: a credit folio whose items are all credits (Victory SG FO:35790) is
+/// realigned mirrored, signs kept; a mixed one is skipped. Go returns on `merged <= 0`.
+///
 /// RT-2324 task 4606: a credit row no longer skips the realign. Credits (already backed
 /// out to net by [`correct_net_gross`]) keep their NET; the priced items take the folio
 /// NET plus the credits, and the band compares their sum with that target.
 /// Returns the outcome and Σ detail NET before the realign.
 fn realign_detail_to_folio(ln: &mut InvoiceLine) -> (Realign, i64) {
+    let sum: i64 = ln.detail.iter().map(|d| d.amount).sum();
+    if ln.detail.is_empty() {
+        return (Realign::NoDetail, sum);
+    }
+    let all_credit = ln.detail.iter().all(|d| d.amount <= 0) && sum < 0;
+    if ln.merged.amount < 0 && all_credit {
+        mirror_line(ln);
+        let (outcome, mirrored_sum) = realign_charge(ln, -1);
+        mirror_line(ln);
+        return (outcome, -mirrored_sum);
+    }
+    if ln.merged.amount <= 0 {
+        return (Realign::FolioNotPositive, sum);
+    }
+    realign_charge(ln, 1)
+}
+
+/// The realign of a positive folio NET; `sign` -1 logs a mirrored credit folio as booked.
+fn realign_charge(ln: &mut InvoiceLine, sign: i64) -> (Realign, i64) {
     let n = ln.detail.len() as i64;
     let merged = ln.merged.amount;
     let sum: i64 = ln.detail.iter().map(|d| d.amount).sum();
-    if n == 0 {
-        return (Realign::NoDetail, sum);
-    }
-    if merged <= 0 {
-        return (Realign::FolioNotPositive, sum);
-    }
     let credit: i64 = ln.detail.iter().map(|d| d.amount.min(0)).sum();
     let gap = merged - sum;
     if gap <= n && gap >= -n {
@@ -316,10 +332,10 @@ fn realign_detail_to_folio(ln: &mut InvoiceLine) -> (Realign, i64) {
         "agent: fo detail realigned to folio net (item group net/gross setting disagrees with the folio)",
         &[
             ("line_key", V::S(&ln.merged.line_key)),
-            ("folio_net", V::I(merged)),
-            ("detail_net", V::I(sum)),
+            ("folio_net", V::I(sign * merged)),
+            ("detail_net", V::I(sign * sum)),
             ("zero_items", V::I(n - n_priced)),
-            ("credit_net", V::I(credit)),
+            ("credit_net", V::I(sign * credit)),
             ("kept_items", V::I(n_priced - priced.len() as i64)),
         ],
     );
