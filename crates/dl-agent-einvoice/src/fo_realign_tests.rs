@@ -279,7 +279,15 @@ fn realign_outcome_words() {
         0,
         vec![item("1", 1200, 0, 0), item("2", -1, 0, 0)],
     );
-    assert_eq!(realign_detail_to_folio(&mut credit).0, Realign::CreditItem);
+    // RT-2324 task 4606: a credit no longer skips; the charge takes folio NET - credits.
+    assert_eq!(
+        realign_detail_to_folio(&mut credit),
+        (Realign::Applied, 1199)
+    );
+    assert_eq!(
+        (credit.detail[0].amount, credit.detail[1].amount),
+        (1001, -1)
+    );
     let mut neg = line("100", "", -1000, 0, 0, vec![item("1", 1200, 0, 0)]);
     assert_eq!(
         realign_detail_to_folio(&mut neg).0,
@@ -291,15 +299,15 @@ fn realign_outcome_words() {
 
 #[test]
 fn band_error_names_the_realign_outcome() {
-    // A credit item under the charge keeps the realign off: the Wyndham ratio stays
-    // out of band and the error says why, in numbers and words only.
+    // An item far off its folio keeps the realign off: the ratio stays out of band and
+    // the error says why, in numbers and words only.
     let mut ln = wyndham_with_zero_item();
-    ln.detail[1].amount = -1;
+    ln.detail[0].amount = 200000;
     let err = apportion_detail_tax(&mut [ln], &rules(false)).unwrap_err();
     assert_eq!(
         err,
-        "line L1 item 29783: VAT ratio 7556/97508 not in legal band {0,5,8,10}; \
-         realign: skipped credit_item, item_net=93010, folio_net=89952, detail_net=93009, items=2"
+        "line L1 item 29783: VAT ratio 7556/200000 not in legal band {0,5,8,10}; \
+         realign: skipped out_of_band, item_net=195502, folio_net=89952, detail_net=195502, items=2"
     );
 }
 
@@ -364,5 +372,155 @@ fn victory_ratio_1545_over_13174_collects_at_10() {
         &[14719],
         "10",
         &[1545],
+    );
+}
+
+// RT-2324 task 4606: credit rows. SMILE posts a credit as a negative GROSS with its VAT
+// and SC as positive magnitudes; the agent divided VAT by |gross + SC| (60000 gross ->
+// 57354 instead of 55556, 4444/57354 = 0.0775) and the realign skipped "credit_item".
+
+/// A charge of NET 500000 (SC 25000, VAT 42000 = 8% of 525000) beside a credit of
+/// `gross` with VAT `tax` and SC `sc`; the folio holds the signed sums.
+fn charge_and_credit(charge: DetailItem, gross: i64, tax: i64, sc: i64) -> InvoiceLine {
+    let credit_net = gross - tax - sc;
+    line(
+        "100",
+        "",
+        500000 - credit_net,
+        42000 - tax,
+        25000 - sc,
+        vec![charge, item("credit", -gross, tax, sc)],
+    )
+}
+
+#[test]
+fn wyndham_credit_gross_backed_out_to_net_at_8() {
+    // (gross, VAT, SC) -> credit NET; base NET + SC = 55556 / 47222 / 244444.
+    for (gross, tax, sc, net) in [
+        (60000, 4444, 2646, 52910),
+        (51000, 3778, 2249, 44973),
+        (264000, 19556, 11640, 232804),
+    ] {
+        check(
+            &format!("wyndham credit {gross}"),
+            rules(false),
+            charge_and_credit(item("charge", 500000, 42000, 25000), gross, tax, sc),
+            &[500000, -net],
+            "8",
+            &[42000, -tax],
+        );
+    }
+}
+
+#[test]
+fn wyndham_credit_beside_a_misflagged_charge_is_realigned_not_skipped() {
+    // The charge comes from the SQL as NET + VAT (542000, no VAT of its own); the
+    // net/gross check backs SC out (517000) and the realign puts it on folio NET minus
+    // the credit (500000), where it takes the folio VAT less the credit's.
+    for (gross, tax, sc, net) in [
+        (60000, 4444, 2646, 52910),
+        (51000, 3778, 2249, 44973),
+        (264000, 19556, 11640, 232804),
+    ] {
+        let mut lines = vec![charge_and_credit(
+            item("charge", 542000, 0, 25000),
+            gross,
+            tax,
+            sc,
+        )];
+        apportion_detail_tax(&mut lines, &rules(false))
+            .unwrap_or_else(|e| panic!("credit {gross}: {e}"));
+        let d = &lines[0].detail;
+        assert_eq!((d[0].amount, d[1].amount), (500000, -net), "credit {gross}");
+        assert_eq!((d[0].tax.tax_amount, d[1].tax.tax_amount), (42000, -tax));
+        assert_eq!(
+            (d[0].tax.tax_code.as_str(), d[1].tax.tax_code.as_str()),
+            ("8", "8")
+        );
+        validate(lines).unwrap_or_else(|e| panic!("credit {gross}: validate: {e}"));
+    }
+}
+
+#[test]
+fn wyndham_live_fo_58669_credit_collects_at_8() {
+    // Folio NET 61729, SC 3086, VAT 5185; charge 88184 (SC 4409, VAT 7407) and credit
+    // item -30000 with VAT 2222 and SC 1323: -26455 - 1323 - 2222 = -30000.
+    check(
+        "FO:58669",
+        rules(false),
+        line(
+            "100",
+            "",
+            61729,
+            5185,
+            3086,
+            vec![
+                item("29844", 88184, 7407, 4409),
+                item("29845", -30000, 2222, 1323),
+            ],
+        ),
+        &[88184, -26455],
+        "8",
+        &[7407, -2222],
+    );
+}
+
+#[test]
+fn credit_with_full_service_charge_keeps_its_net() {
+    // SC at the standard rate on |amount|: the amount is already NET, only signs change.
+    let mut d = item("c", -100000, 8400, 5000);
+    super::correct_net_gross(&mut d, 0.05);
+    assert_eq!(
+        (d.amount, d.tax.tax_amount, d.tax.service_charge_amount),
+        (-100000, -8400, -5000)
+    );
+}
+
+// RT-2324 task 4606, Victory demo FO:31370: realign applied but the folio NET already
+// holds its 5% SC (31500 = 30000 + 1500), so NET + SC overstates the base; the VAT is
+// exactly 8% of 31500 / 189000 / 63000. The item comes as NET - VAT - SC.
+#[test]
+fn victory_net_holding_its_service_charge_collects_at_8() {
+    for (net, tax, sc) in [
+        (31500, 2520, 1500),
+        (189000, 15120, 9000),
+        (63000, 5040, 3000),
+    ] {
+        check(
+            &format!("victory {net}"),
+            rules(false),
+            line(
+                "100",
+                "",
+                net,
+                tax,
+                sc,
+                vec![item("1", net - tax - sc, tax, sc)],
+            ),
+            &[net],
+            "8",
+            &[tax],
+        );
+    }
+}
+
+#[test]
+fn sc_inclusive_fallback_needs_the_standard_rate() {
+    // SC 3000 is not 5% of 31500 - 3000: the overstated base still fails loud.
+    let err = apportion_detail_tax(
+        &mut [line(
+            "100",
+            "",
+            31500,
+            2520,
+            3000,
+            vec![item("1", 31500, 2520, 3000)],
+        )],
+        &rules(false),
+    )
+    .unwrap_err();
+    assert!(
+        err.contains("VAT ratio 2520/34500 not in legal band"),
+        "{err}"
     );
 }
