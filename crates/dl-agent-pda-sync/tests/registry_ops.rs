@@ -53,8 +53,9 @@ fn the_registry_lists_exactly_the_ops_the_code_registers() {
 }
 
 /// 18 read ops of R5, 18 of R6a (12 money writes, 6 reads they make or the money card balance),
-/// 49 of R6b (22 writes, 27 reads of the txn, FO post, A/R and read verbs).
-const OPS: usize = 85;
+/// 49 of R6b (22 writes, 27 reads of the txn, FO post, A/R and read verbs), 73 of R6c (37 writes,
+/// 36 reads of the order, table, KDS, reservation, master, meal check, tip group and stock verbs).
+const OPS: usize = 158;
 
 #[test]
 fn the_azolo_pda_order_profile_lists_every_pda_sync_op() {
@@ -114,7 +115,7 @@ fn names_use_the_closed_lists_and_the_family_is_the_database() {
         if kind == Some("write") {
             assert!(
                 WRITES.contains(&name),
-                "{name}: only the money verbs of R6a and R6b write"
+                "{name}: only the write verbs of R6a, R6b and R6c write"
             );
         }
         assert_eq!(
@@ -140,8 +141,8 @@ fn the_ops_are_never_wire_ops() {
     }
 }
 
-/// The write ops (RT-2017 R6a, R6b): each runs only inside its command's own transaction.
-const WRITES: [&str; 34] = [
+/// The write ops (RT-2017 R6a, R6b, R6c): each runs only inside its command's own transaction.
+const WRITES: [&str; 71] = [
     "pos.check.save.appliedVersion",
     "pos.check.hold.snapshot",
     "pos.check.remove.snapshotRows",
@@ -176,6 +177,43 @@ const WRITES: [&str; 34] = [
     "pos.check.reopen.bill",
     "pos.payment.create.moneyCard",
     "pos.payment.add.moneyCardTopUp",
+    "pos.check.open.bill",
+    "pos.check.change.lineNote",
+    "pos.check.add.item",
+    "pos.check.send.order",
+    "pos.check.remove.line",
+    "pos.check.change.covers",
+    "pos.check.add.combo",
+    "pos.check.change.poNumber",
+    "pos.check.change.table",
+    "pos.check.change.tableTransfer",
+    "pos.check.change.merge",
+    "pos.check.change.lineCheck",
+    "pos.check.hold.moveAudit",
+    "pos.check.audit.move",
+    "pos.check.update.totals",
+    "pos.check.change.kdsLine",
+    "pos.outlet.save.tableReservation",
+    "pos.outlet.delete.tableReservation",
+    "pos.outlet.post.mealCheck",
+    "pos.outlet.remove.mealCheck",
+    "pos.outlet.remove.tipGroups",
+    "pos.outlet.add.tipGroups",
+    "pos.cashier.create.clerk",
+    "pos.cashier.update.clerk",
+    "pos.cashier.remove.outlets",
+    "pos.cashier.add.outlet",
+    "pos.cashier.save.permission",
+    "pos.outlet.hold.masterCreate",
+    "pos.outlet.update.masterRow",
+    "pos.outlet.create.masterRow",
+    "pos.check.save.stockApplied",
+    "pos.check.remove.stockHeld",
+    "pos.check.add.stockHeld",
+    "bo.inventory.create.voucher",
+    "bo.inventory.post.stockVoucher",
+    "bo.inventory.create.countSession",
+    "bo.receiving.post.receipt",
 ];
 
 /// The calls: fixed texts, templates over a database placeholder.
@@ -197,7 +235,7 @@ fn every_call_has_its_sha256_and_typed_parameters() {
     }
     assert_eq!(
         (fixed, on_db, holes),
-        (68, 30, 8),
-        "fixed texts, texts over a database, templates with typed holes (RT-2017 R6b)"
+        (198, 47, 52),
+        "fixed texts, texts over a database, templates with typed holes (RT-2017 R6c)"
     );
 }

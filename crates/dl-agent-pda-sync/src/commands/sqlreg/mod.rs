@@ -9,8 +9,9 @@
 //!
 //! The covered reads are the read-only verbs: `pos.revenue_summary`, `pos.bills`, the PO number
 //! read, `fo.hotel_date`, `fo.inhouse_search`, `fo.ar_search`, `fo.guest_picture` and the meal
-//! package and group reads. Everything else (the command units' writes, capture, bootstrap, staff,
-//! the legacy export) runs as before in both modes. The text is still produced by the module's
+//! package and group reads. The write verbs (R6a money, R6b txn, R6c every other command verb) are
+//! admitted statement by statement on their own command transaction ([`guard`]). Capture,
+//! bootstrap, staff and the legacy export (its own read connection) run as before in both modes. The text is still produced by the module's
 //! constants and builders, so the sha256 pins stay valid for both; the registry checks it, it does
 //! not generate it.
 
@@ -36,12 +37,14 @@ pub mod table;
 mod tests;
 #[cfg(test)]
 mod tests_r6b;
+#[cfg(test)]
+mod tests_r6c;
 
 use path::RegistryPath;
 
 /// The command verbs whose statements registry mode admits on the command's own connection and
-/// transaction (RT-2017 R6a, [`guard`]): the order money verbs and the money card verbs. Every
-/// other verb runs as before in both modes (the full inventory is in the R6a report).
+/// transaction (RT-2017 R6a, [`guard`]): the order money verbs and the money card verbs. The
+/// other command verbs are in [`R6B_VERBS`] and [`R6C_VERBS`].
 pub const COVERED_VERBS: [&str; 13] = [
     "order.tender_add",
     "order.tender_remove",
@@ -78,10 +81,48 @@ pub const R6B_VERBS: [&str; 14] = [
     "pos.order_residue",
 ];
 
+/// The verbs RT-2017 R6c adds the same way, so no command verb runs legacy-only in registry mode:
+/// the non-money order verbs, the table verbs, KDS and reservations, `master.upsert` (every
+/// allow-listed entity and the cashier), the stock writes, the meal check write-back, the tip
+/// group snapshot, and the two sync verbs that send no store statement at all (`sync.verify`,
+/// `sync.resnapshot`: in registry mode any store statement of theirs would be refused).
+pub const R6C_VERBS: [&str; 28] = [
+    "order.check_open",
+    "order.item_post",
+    "order.send",
+    "order.item_void",
+    "order.covers",
+    "order.combo.post",
+    "order.item_note",
+    "order.item_qty",
+    "order.table_change",
+    "order.table_transfer",
+    "order.check_merge",
+    "order.items_move",
+    "order.check_split",
+    "order.check_cancel_empty",
+    "order.po_number",
+    "kds.line_state",
+    "reservation.save",
+    "reservation.cancel",
+    "master.upsert",
+    "pos.meal_check_post",
+    "pos.tip_group_sync",
+    "txn.stock_deplete",
+    "txn.stock_restore",
+    "txn.stock_count",
+    "txn.stock_receipt",
+    "txn.stock_issue",
+    "sync.verify",
+    "sync.resnapshot",
+];
+
 /// Whether registry mode admits the statements of `command_type` ([`COVERED_VERBS`],
-/// [`R6B_VERBS`]).
+/// [`R6B_VERBS`], [`R6C_VERBS`]).
 pub fn covered(command_type: &str) -> bool {
-    COVERED_VERBS.contains(&command_type) || R6B_VERBS.contains(&command_type)
+    COVERED_VERBS.contains(&command_type)
+        || R6B_VERBS.contains(&command_type)
+        || R6C_VERBS.contains(&command_type)
 }
 
 /// `modules.pda-sync.sql_mode`.
@@ -379,12 +420,11 @@ impl Reader for Db<'_> {
             }
             Be::Registry(p) => {
                 check_ctx(ctx)?;
-                let (key, names) = resolver()
-                    .find(text, params, &guard::chosen())
-                    .map_err(|m| refused(&m))?;
+                let (key, names) =
+                    guard::find(text, params, &guard::chosen()).map_err(|m| refused(&m))?;
                 p.read(&key, &names, text, params, self.timeout, self.wire, ctx)
             }
-            Be::Check => match resolver().find(text, params, &guard::chosen()) {
+            Be::Check => match guard::find(text, params, &guard::chosen()) {
                 Ok(_) => {
                     self.push(wire_of(text, params));
                     Ok(Results::default())

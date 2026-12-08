@@ -232,7 +232,7 @@ fn counters() -> Vec<D> {
             } else {
                 c(text, "Prefix:bigint").open()
             };
-            in_use.push(call.v(table));
+            in_use.push(call.v(*table));
         }
     }
     vec![
@@ -575,7 +575,7 @@ pub(crate) fn templates() -> Vec<(String, String)> {
     for def in defs() {
         for call in &def.calls {
             if !call.holes.is_empty() {
-                let key = match call.variant {
+                let key = match &call.variant {
                     Some(v) => format!("sqlreg.{}#{v}", def.op),
                     None => format!("sqlreg.{}", def.op),
                 };

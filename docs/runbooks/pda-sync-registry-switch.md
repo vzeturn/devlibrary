@@ -1,4 +1,4 @@
-# PDA Order (pda-sync): switch a site's read verbs to the registry SQL path
+# PDA Order (pda-sync): switch a site's verbs to the registry SQL path
 
 RT-2017 R5. Audience: the person who changes a customer's dl-agent config. Same pattern as
 `einvoice-registry-switch.md` (R2), `membership-registry-switch.md` (R3) and
@@ -6,14 +6,14 @@ RT-2017 R5. Audience: the person who changes a customer's dl-agent config. Same 
 
 ## What changes, what does not
 
-- Only the READ-ONLY verbs move: `pos.revenue_summary`, `pos.bills` (bills and their tenders), the PO number
+- Only the READ-ONLY verbs move to the executor's sessions: `pos.revenue_summary`, `pos.bills` (bills and their tenders), the PO number
   read, `fo.hotel_date`, `fo.inhouse_search`, `fo.ar_search`, `fo.guest_picture` and the meal package and
   meal group reads (`fo.meal_*`). 18 ops, `module_ops` of `crates/dl-agent-pms/assets/ops-registry.json`,
   profile `azolo-pda-order` (`pos.*` on SMILE_POS, `fo.*` on SMILE_FO with the RVC's `InterfaceDB` filled in
   as `[name]`, `bo.ar.search.accounts` on the A/R database of `GlobPara.ARDatabase`).
-- Everything else runs as before in both modes: the order/money/txn/stock/master WRITE verbs (R6), capture,
-  bootstrap and self-repair, staff, the legacy export. Nothing changes for the PDA Order cloud: same verbs,
-  same answers, same heartbeat `commands`.
+- The WRITE verbs follow the same setting (R6a money, R6b txn, R6c every other command verb; sections
+  below). Capture, bootstrap and self-repair, the staff sync and the legacy export run as before in both
+  modes. Nothing changes for the PDA Order cloud: same verbs, same answers, same heartbeat `commands`.
 - The statement texts are byte-identical (sha256 pins, `crates/dl-agent-ops/pins/pda-sync*.tsv`). Parameter
   names, declared types, values and statement order are identical (test `registry_wire`:
   `recorded_wire_legacy_equals_registry`). A text or parameter the registry does not know is refused before
@@ -69,13 +69,40 @@ The same setting also covers 13 money verbs: `order.tender_add`, `order.tender_r
 - Evidence for R6b: `cargo test -p dl-agent-pda-sync --test registry_txn_wire` and the `sqlreg::tests_r6b`
   unit tests (every statement built by the module's builders resolves; tables outside the allow-list, an
   edited list, a linked-server database name and a literal in an `IN` list are refused).
-- Every other write verb (non-money order and table verbs, stock writes, master, meal check, tip group) and
-  `sync.verify` still run the legacy way in both modes (R6c).
+- Every other write verb and `sync.verify` follow in R6c (own section below).
 - Canary for the money verbs: on azolo-demo only, after the read canary passed. Take an order end to end in
   registry mode (open, post, tender, discount, close, reopen, close again, money card issue/top-up/balance),
   then check: every command `applied`, no `registry:` in any `last_error`, the bill and the folio post
   equal to the same flow in legacy mode. Never on a live site before the money SQL tests ran against a SQL
   Server in registry mode (not done in R6a: no fixture was reachable).
+
+## The other write verbs and sync.verify in registry mode (RT-2017 R6c)
+
+The same setting covers the last 28 command verbs (73 more ops in `module_ops`, 37 of them `kind: write`).
+After this, every command verb the agent runs is either one of the R5 reads or admitted by the registry;
+`legacy.export` is the one exception (below).
+
+- Orders: `order.check_open`, `order.item_post`, `order.send`, `order.item_void`, `order.covers`,
+  `order.combo.post`, `order.item_note`, `order.item_qty`.
+- Tables: `order.table_change`, `order.table_transfer`, `order.check_merge`, `order.items_move`,
+  `order.check_split`, `order.check_cancel_empty`, `order.po_number`.
+- Other: `kds.line_state`, `reservation.save`, `reservation.cancel`, `master.upsert` (every entity,
+  cashier included), `pos.meal_check_post`, `pos.tip_group_sync`.
+- Stock: `txn.stock_deplete`, `txn.stock_restore`, `txn.stock_count`, `txn.stock_receipt`,
+  `txn.stock_issue`.
+- `sync.verify`, `sync.resnapshot`: covered, but they send no statement to the store (verify reads the
+  cloud manifest and the shadow, resnapshot marks capture), so both modes are the same by construction
+  (test `the_verbs_without_store_sql_send_nothing_in_either_mode`).
+- Same rules as R6a: the verb keeps its legacy connection, transaction, isolation, command log row and busy
+  re-run; registry mode only admits each statement before it is sent, and an unknown one fails the verb and
+  rolls it back. A stock verb whose stores sit in two SMILE_BO databases may name either of the databases the
+  module resolved and checked, no other.
+- `legacy.export` stays legacy: it opens its own read-only connection and its table and column names come
+  from the export catalog, outside any command transaction.
+- Evidence: `cargo test -p dl-agent-pda-sync --test registry_write_wire` (legacy and registry send the same
+  statements and parameters for the R6c verbs; a verb that fails after its writes rolls them back in both
+  modes) and the `sqlreg::tests_r6c` unit tests (one resolve test per group, every master entity, and the
+  inventory test that fails when a new command verb is not covered).
 
 ## The setting
 
@@ -119,13 +146,13 @@ Pick a site with an FO interface and steady volume (not the biggest one).
 
 ### Rollback
 
-Set `sql_mode` to `legacy` (or remove the key). The module restarts on the old path; reads write nothing, so
-there is nothing to undo in any database. Repeat one capture read and compare with the one before the flip.
+Set `sql_mode` to `legacy` (or remove the key). The module restarts on the old path. Reads write nothing and
+write verbs send the same statements in the same transaction in both modes, so there is nothing to undo. Repeat one capture read and compare with the one before the flip.
 
 ## Evidence the engineers keep
 
 - `cargo test -p dl-agent-pda-sync --test registry_wire` (wire diff, legacy vs registry, on a scripted TDS
-  server), `--test registry_ops` (registry equals code, names follow the closed lists, reads only),
+  server), `--test registry_ops` (registry equals code, names follow the closed lists),
   `cargo test -p dl-agent-pms --test ops_registry_drift` and `cargo test -p dl-agent-ops` (registry parses,
   module ops never reach a hello or `registry_hash`).
 - Refresh the registry after a statement change on purpose:

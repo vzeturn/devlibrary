@@ -40,6 +40,9 @@ pub enum Hole {
     /// Items separated by `, ` outside parentheses (RT-2017 R6b), each one of these patterns,
     /// where `{c}` stands for one bracketed column `[Col]` and `{p}` for a numbered parameter
     /// `@p0`: the column lists, values and `SET` items a module builds from a live table.
+    /// RT-2017 R6c adds `{q}`, a numbered parameter of any letter family (`@C0`, `@Q12`),
+    /// `{n}`, a row number (digits), and `{a}`, a procedure argument name (`@Name`): the
+    /// `VALUES` rows and the vendor procedure arguments a module builds from its input.
     Items(Vec<String>),
 }
 
@@ -208,13 +211,51 @@ fn pos_set(s: &str, cols: &[String]) -> bool {
     true
 }
 
-/// Whether `s` is `pattern` with each `{c}` a bracketed column and each `{p}` a numbered
-/// `@p` parameter; every other character literal.
+/// Whether `s` is `pattern` with each `{c}` a bracketed column, each `{p}` a numbered
+/// `@p` parameter, each `{q}` a numbered parameter of any letter family, each `{n}` digits
+/// and each `{a}` one `@name`; every other character literal.
 fn item_is(pattern: &str, s: &str) -> bool {
     let (mut p, mut r) = (pattern, s);
     loop {
         if p.is_empty() {
             return r.is_empty();
+        }
+        if let Some(rest) = p.strip_prefix("{n}") {
+            let n = r.bytes().take_while(u8::is_ascii_digit).count();
+            if n == 0 {
+                return false;
+            }
+            (p, r) = (rest, &r[n..]);
+            continue;
+        }
+        if let Some(rest) = p.strip_prefix("{q}") {
+            let Some(after) = r.strip_prefix('@') else {
+                return false;
+            };
+            let letters = after.bytes().take_while(u8::is_ascii_alphabetic).count();
+            let digits = after[letters..]
+                .bytes()
+                .take_while(u8::is_ascii_digit)
+                .count();
+            if letters == 0 || digits == 0 {
+                return false;
+            }
+            (p, r) = (rest, &after[letters + digits..]);
+            continue;
+        }
+        if let Some(rest) = p.strip_prefix("{a}") {
+            let Some(after) = r.strip_prefix('@') else {
+                return false;
+            };
+            let n = after
+                .bytes()
+                .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
+                .count();
+            if !word(&after[..n]) {
+                return false;
+            }
+            (p, r) = (rest, &after[n..]);
+            continue;
         }
         if let Some(rest) = p.strip_prefix("{c}") {
             let Some(after) = r.strip_prefix('[') else {
@@ -592,6 +633,41 @@ mod tests {
         assert!(list.accepts("[A], CONVERT(varbinary(max), [B]) AS [B]"));
         assert!(!list.accepts("[A], (SELECT 1) AS [B]"));
         assert!(!list.accepts("[A]]"));
+    }
+
+    #[test]
+    fn items_take_numbered_rows_parameters_and_argument_names() {
+        // RT-2017 R6c: the VALUES rows and the vendor procedure arguments of a module.
+        let rows = Hole::Items(vec!["({n}, {q}, {q})".into()]);
+        assert!(rows.accepts("(0, @C0, @Q0), (1, @C1, @Q1)"));
+        for bad in [
+            "(0, @C0)",
+            "(x, @C0, @Q0)",
+            "(0, @C, @Q0)",
+            "(0, @0, @Q0)",
+            "(0, @C0, @Q0) OR 1 = 1",
+            "(0, @C0, (SELECT 1))",
+        ] {
+            assert!(!rows.accepts(bad), "{bad}");
+        }
+        let wrapped = Hole::Items(vec!["({q})".into()]);
+        assert!(wrapped.accepts("(@I0), (@I1)"));
+        assert!(!wrapped.accepts("(@I0), (@VSeq)"));
+        let args = Hole::Items(vec![
+            "{a} = @VSeq".into(),
+            "{a} = 0".into(),
+            "{a} = @User".into(),
+        ]);
+        assert!(args.accepts("@vSeq = @VSeq, @IsSale = 0, @UserName = @User"));
+        for bad in [
+            "@a = @Other",
+            "@a = 1",
+            "a = @VSeq",
+            "@ = @VSeq",
+            "@a b = 0",
+        ] {
+            assert!(!args.accepts(bad), "{bad}");
+        }
     }
 
     #[test]
