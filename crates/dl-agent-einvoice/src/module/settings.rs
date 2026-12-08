@@ -8,7 +8,8 @@
 //!     "sql_source": "sealed",
 //!     "sql_mode": "legacy",
 //!     "fo_database": "SMILE_FO",
-//!     "pos_database": "SMILE_POS"
+//!     "pos_database": "SMILE_POS",
+//!     "relay_enabled": true
 //! }}}
 //! ```
 //!
@@ -18,6 +19,12 @@
 //! `sql_mode` picks the path of every statement: `legacy` (default) sends it straight on the
 //! module's session, `registry` sends the same text through the dl-agent-ops executor on the
 //! same sessions (runbook `docs/runbooks/einvoice-registry-switch.md`).
+//!
+//! `relay_enabled` (default `true`) runs the provider egress relay beside the collector.
+//! `false` is collect-only (RT-2467): the collector and write-back keep talking to the
+//! E-Invoice platform, but no relay worker starts and no provider client is built, so this
+//! agent makes no e-invoice provider (VNPT, ...) call. Anything but a JSON `false` keeps the
+//! relay on.
 //!
 //! `sql_source` picks how SMILE_FO / SMILE_POS are reached: `sealed` (default) uses the
 //! connection strings sealed in `config.enc` at enrolment; `site` uses the databases declared
@@ -46,6 +53,9 @@ pub struct Settings {
     /// Whether statements go straight to the session (`legacy`, default) or through the
     /// registry executor (`registry`); RT-2055 R2.
     pub sql_mode: SqlMode,
+    /// Whether the provider egress relay runs (`true`, default); `false` = collect-only
+    /// (RT-2467).
+    pub relay_enabled: bool,
 }
 
 /// How the module reaches SMILE_FO / SMILE_POS.
@@ -95,11 +105,16 @@ impl Settings {
         let sql_mode = text("sql_mode")
             .and_then(|m| SqlMode::parse(&m))
             .unwrap_or_default();
+        let relay_enabled = v
+            .get("relay_enabled")
+            .and_then(Value::as_bool)
+            .unwrap_or(true);
         Settings {
             config_dir,
             poll_interval,
             sql,
             sql_mode,
+            relay_enabled,
         }
     }
 }
@@ -211,6 +226,15 @@ mod tests {
         assert_eq!(s.poll_interval, None);
         let s = Settings::from_config(&json!({"poll_interval_seconds": "30"}));
         assert_eq!(s.poll_interval, None);
+    }
+
+    #[test]
+    fn relay_defaults_on_and_only_false_turns_it_off() {
+        assert!(Settings::from_config(&Value::Null).relay_enabled);
+        assert!(Settings::from_config(&json!({"relay_enabled": true})).relay_enabled);
+        assert!(Settings::from_config(&json!({"relay_enabled": "false"})).relay_enabled);
+        assert!(Settings::from_config(&json!({"relay_enabled": 0})).relay_enabled);
+        assert!(!Settings::from_config(&json!({"relay_enabled": false})).relay_enabled);
     }
 
     #[test]

@@ -57,7 +57,8 @@ it stays `disabled` until the hub's remote config enables it for the site.
     "enabled": true,
     "config_dir": "C:\\ProgramData\\MM-EInvoice",
     "poll_interval_seconds": 30,
-    "sql_source": "sealed"
+    "sql_source": "sealed",
+    "relay_enabled": true
 }}}
 ```
 
@@ -67,6 +68,7 @@ it stays `disabled` until the hub's remote config enables it for the site.
 | `config_dir` | the Go agent's: `%ProgramData%\MM-EInvoice` (else `$XDG_CONFIG_HOME` or `~/.config`, then `mm-einvoice-agent`) | Where the sealed `config.enc` lives. |
 | `poll_interval_seconds` | the sealed config's `poll_interval` (30 s) | Collect cycle interval. |
 | `sql_source` | `sealed` | `sealed`: the SQL connection strings sealed in `config.enc`. `site`: the databases declared in dl-agent's `sql.json` (`dl-agent sql-setup` / `sql-add`), which also allows Windows authentication as the service identity. A `site` source that does not resolve keeps the sealed one and files `einvoice_sql_source`. |
+| `relay_enabled` | `true` | `true`: the provider egress relay runs beside the collector. `false`: collect-only (RT-2467): the collector and write-back keep sending bills to and reading results from the E-Invoice platform, but no relay worker starts and no provider transport is built, so the agent makes no e-invoice provider (VNPT, ...) call. The module logs `einvoice collect-only: relay off, no e-invoice provider calls`, its running status ends `relay off (collect-only)` and `einvoice.status` has `relay_enabled: false`. Only a JSON `false` turns it off. Set it with the hub agent config (`PUT /admin/agents/<id>/config`, `body.modules.einvoice.relay_enabled`). |
 | `fo_database` / `pos_database` | `SMILE_FO` / `SMILE_POS` | With `sql_source: site`: the `sql.json` database names. `pos_database: ""` = the FO database holds POS bills too. |
 
 The platform URL, API key, device id and SQL connection strings come from `config.enc`

@@ -52,7 +52,7 @@ pub(super) fn answer(ctx: &ModuleContext, cmd: &Command, env: &Env<'_>, detail: 
     let kind = cmd.kind.strip_prefix("einvoice.").unwrap_or(&cmd.kind);
     match kind {
         "status" => {
-            let out = status(env.shared.map(|s| &**s), detail);
+            let out = status(env.shared.map(|s| &**s), env.settings.relay_enabled, detail);
             ctx.complete(&cmd.id, true, &dl_json::to_string(&out));
         }
         "collect_now" => match env.shared {
@@ -109,9 +109,10 @@ pub(super) fn answer(ctx: &ModuleContext, cmd: &Command, env: &Env<'_>, detail: 
 }
 
 /// `einvoice.status`.
-fn status(shared: Option<&Shared>, detail: &str) -> Value {
+fn status(shared: Option<&Shared>, relay_enabled: bool, detail: &str) -> Value {
     let mut m = shared.map(|s| s.stats.to_map()).unwrap_or_default();
     m.insert("enrolled", shared.is_some());
+    m.insert("relay_enabled", relay_enabled);
     m.insert("detail", detail);
     if let Some(s) = shared {
         m.insert("sql", s.sql());
@@ -455,11 +456,12 @@ mod tests {
             },
             pos_item_name: PosItemName::IName1,
         });
-        let v = status(Some(&shared), "collecting");
+        let v = status(Some(&shared), false, "collecting");
         let c = v.get("collect").unwrap();
         assert_eq!(c.get("collect_sources").unwrap(), &Value::from("POS"));
         assert_eq!(c.get("pos_item_name").unwrap(), &Value::from("iname1"));
         assert_eq!(v.get("enrolled").unwrap(), &Value::from(true));
+        assert_eq!(v.get("relay_enabled").unwrap(), &Value::from(false));
     }
 
     #[test]

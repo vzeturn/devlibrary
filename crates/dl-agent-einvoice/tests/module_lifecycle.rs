@@ -275,11 +275,12 @@ fn dropping_sql_server() -> u16 {
     port
 }
 
-#[test]
-fn enrolled_runs_both_workers_reports_sql_failure_and_stops_promptly() {
+/// An enrolled module against the fake platform and a SQL server that drops every
+/// connection; `relay` = the `relay_enabled` setting (`None` = absent, the default).
+fn enrolled_rig(tag: &str, relay: Option<bool>) -> (Rig, Seen, TestDir) {
     let (base, seen) = fake_platform();
     let sql = dropping_sql_server();
-    let dir = TestDir::new("enrolled");
+    let dir = TestDir::new(tag);
     let cfg = AgentConfig::from_json(
         &dl_json::to_string(&json!({
             "platform_base_url": base,
@@ -293,11 +294,26 @@ fn enrolled_runs_both_workers_reports_sql_failure_and_stops_promptly() {
     )
     .unwrap();
     cfg.save().unwrap();
-    let mut r = rig(json!({
-        "enabled": true,
-        "config_dir": dir.0.display().to_string(),
-        "poll_interval_seconds": 3600,
-    }));
+    let config_dir = dir.0.display().to_string();
+    let section = match relay {
+        None => json!({
+            "enabled": true,
+            "config_dir": config_dir,
+            "poll_interval_seconds": 3600,
+        }),
+        Some(on) => json!({
+            "enabled": true,
+            "config_dir": config_dir,
+            "poll_interval_seconds": 3600,
+            "relay_enabled": on,
+        }),
+    };
+    (rig(section), seen, dir)
+}
+
+#[test]
+fn enrolled_runs_both_workers_reports_sql_failure_and_stops_promptly() {
+    let (mut r, seen, _dir) = enrolled_rig("enrolled", None);
     let st = r.tick_until(10_000, |s| {
         s.state == ModuleState::Degraded && !s.detail.starts_with("not enrolled")
     });
@@ -328,6 +344,11 @@ fn enrolled_runs_both_workers_reports_sql_failure_and_stops_promptly() {
     let status = r.command("einvoice.status");
     let v = dl_json::parse(&status.output).unwrap();
     assert_eq!(v.get("enrolled").and_then(Value::as_bool), Some(true));
+    assert_eq!(
+        v.get("relay_enabled").and_then(Value::as_bool),
+        Some(true),
+        "relay stays on by default"
+    );
     assert_eq!(
         v.get("detail").and_then(Value::as_str),
         Some(st.detail.as_str())
@@ -360,4 +381,46 @@ fn enrolled_runs_both_workers_reports_sql_failure_and_stops_promptly() {
         r.sup.statuses()[0].restarts == 0,
         "a failing SQL server is not a module crash"
     );
+}
+
+#[test]
+fn collect_only_keeps_collecting_and_never_starts_the_relay() {
+    let (mut r, seen, _dir) = enrolled_rig("collect-only", Some(false));
+    let st = r.tick_until(10_000, |s| {
+        s.metrics.get("cycles").and_then(Value::as_u64) >= Some(1)
+    });
+    assert_eq!(
+        st.metrics.get("cycles").and_then(Value::as_u64),
+        Some(1),
+        "the collector runs: {st:?}"
+    );
+    let status = r.command("einvoice.status");
+    let v = dl_json::parse(&status.output).unwrap();
+    assert_eq!(v.get("enrolled").and_then(Value::as_bool), Some(true));
+    assert_eq!(v.get("relay_enabled").and_then(Value::as_bool), Some(false));
+    let collect = r.command("einvoice.collect_now");
+    assert!(collect.ok, "{}", collect.output);
+    let st = r.tick_until(5000, |s| {
+        s.metrics.get("cycles").and_then(Value::as_u64) >= Some(2)
+    });
+    assert_eq!(st.metrics.get("cycles").and_then(Value::as_u64), Some(2));
+    assert_eq!(
+        st.metrics.get("relay_calls").and_then(Value::as_u64),
+        Some(0)
+    );
+
+    let took = r.stop();
+    assert!(took < Duration::from_secs(3), "stop took {took:?}");
+    let seen = seen.lock().unwrap().clone();
+    assert!(
+        !seen.iter().any(|(l, _)| l.contains("/relay/")),
+        "collect-only never polls the relay: {:?}",
+        seen.iter().map(|(l, _)| l).collect::<Vec<_>>()
+    );
+    assert!(
+        seen.iter()
+            .any(|(l, _)| l.starts_with("POST /api/v1/agent/heartbeat ")),
+        "the collector still reports to the platform"
+    );
+    assert_eq!(r.sup.statuses()[0].restarts, 0);
 }
