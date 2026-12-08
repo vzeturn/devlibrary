@@ -271,6 +271,7 @@ lit	src/outbox/key_repairs.rs:105	6eae267feea2182a82ec4e583c1bb6b8ad74bb57776043
 lit	src/reporting/site_event_store.rs:159	6eb9f5ba70faf62e240c92c4bcf690cee9c6c28b4918f7a6ec446a660daaf06f	79
 lit	src/commands/master/entities.rs:86	6eda8d405bce7a64f0d6194061287e558d33cf5db44e8b491430d0490217c021	94
 lit	src/bootstrap/admin.rs:219	6f2e4e910455d552fedc579ea3d4082e70a26889c66539fd4d172bee0cc5fb4c	93
+lit	src/hosting/sync_parity.rs:137	6faa637c0d3a256356c438a517caf6b92b89b33fed4c4534b3242a90f4b024e3	50
 lit	src/staff/source.rs:30 RVC_SQL	7089b39da51bd185922db8411ef5c28ff29606aede6784ead6ddd80fea8e44ea	93
 lit	src/capture/sql_server_source.rs:370	70a4d1a03640f102cbca971e4c7e0529e336f47bb47ea5e7484f87bd6a875ed8	59
 lit	src/outbox/batches.rs:34 SCHEMA	71724dfd1afdc95d9f1819b266c31955eae5bf9fb26a498553941faa7aa4ab66	549

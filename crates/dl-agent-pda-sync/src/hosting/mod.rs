@@ -19,6 +19,8 @@ pub mod order_residue;
 pub mod secret_prompt;
 pub mod services;
 pub mod status;
+/// Sync parity reports to the RT hub (RT-2351).
+pub mod sync_parity;
 pub mod verbs;
 
 pub use cli::{
