@@ -4,7 +4,7 @@
 
 use super::SC_RATE_TOLERANCE;
 use crate::config::Rules;
-use crate::domain::{DetailItem, MergedLine, TaxBreakdown};
+use crate::domain::{DetailItem, InvoiceLine, MergedLine, TaxBreakdown};
 use crate::log::{self, V};
 use crate::money::{abs64, derive_legal_rate};
 
@@ -133,5 +133,22 @@ pub(super) fn split_weights(detail: &[DetailItem]) -> Vec<i64> {
         detail.iter().map(|d| d.amount).collect()
     } else {
         detail.iter().map(|d| abs64(d.amount)).collect()
+    }
+}
+
+/// Negates a line's folio NET and each detail item's NET, unit price and buckets, so a
+/// credit folio realigns as the charge it mirrors (RT-2324 negnet). It is its own inverse.
+pub(super) fn mirror_line(ln: &mut InvoiceLine) {
+    ln.merged.amount = -ln.merged.amount;
+    for d in &mut ln.detail {
+        d.amount = -d.amount;
+        d.unit_price = -d.unit_price;
+        for b in [
+            &mut d.tax.tax_amount,
+            &mut d.tax.stax_amount,
+            &mut d.tax.service_charge_amount,
+        ] {
+            *b = -*b;
+        }
     }
 }
