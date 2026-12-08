@@ -174,6 +174,33 @@ impl std::error::Error for Error {
     }
 }
 
+/// Adds DER root certificates to the machine's trusted roots (Windows `LocalMachine\ROOT`),
+/// for hosts whose store lacks a root a server chains to (RT-2454: Windows 7 / Server 2008 R2
+/// without the ISRG roots). Per certificate, whether it was added (`false`: already there).
+/// Needs an administrator or LocalSystem; other platforms return `Unsupported`.
+pub fn trust_machine_roots(certs: &[&[u8]]) -> io::Result<Vec<bool>> {
+    #[cfg(windows)]
+    {
+        schannel_server_sys::add_machine_roots(certs).map_err(|e| match e {
+            schannel_server_sys::StoreError::Certificate => io::Error::new(
+                io::ErrorKind::InvalidData,
+                "Windows cannot parse a root certificate",
+            ),
+            schannel_server_sys::StoreError::Store(code) => io::Error::other(format!(
+                "cannot add the root certificates to the machine ROOT store (error {code:#x})"
+            )),
+        })
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = certs;
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "the machine root store is only written on Windows",
+        ))
+    }
+}
+
 impl From<io::Error> for Error {
     fn from(e: io::Error) -> Error {
         Error::Io(e)

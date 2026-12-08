@@ -478,6 +478,9 @@ fn run_agent(app: &App, dir: &Path, stop: &StopSignal, as_service: bool) -> i32 
             return EXIT_CONFIG;
         }
     };
+    // RT-2454: the clouds' roots on NT 6.1 boxes that lack them, before any module connects.
+    #[cfg(windows)]
+    crate::trust_roots::ensure();
     let mut opts = Options::new(dir.to_path_buf(), exe.clone());
     opts.product = app.product.clone();
     opts.version = app.version.clone();
