@@ -25912,6 +25912,11 @@
               "arg": "syncMl"
             },
             {
+              "name": "Rules",
+              "type": "bit",
+              "arg": "rules"
+            },
+            {
               "name": "OpKey",
               "type": "varchar",
               "arg": "opKey",
