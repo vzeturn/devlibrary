@@ -102,46 +102,90 @@ pub fn agent_connection_for(
     ))
 }
 
-/// Index of the rung that last connected ([`connect`]): kept for the life of the process,
+/// Index of the step that last connected ([`connect`]): kept for the life of the process,
 /// like the agent's `sql` module keeps its transport.
-static SETTLED_RUNG: AtomicUsize = AtomicUsize::new(0);
+static SETTLED_STEP: AtomicUsize = AtomicUsize::new(0);
+
+/// One way [`connect`] reaches the server: the `sql` module's rungs
+/// (`dl_agent::sql::transport`, PROTOCOL.md §9.4) for a configuration that demands
+/// encryption.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Step {
+    /// The configuration as written (whole session encrypted, TLS 1.2 minimum).
+    AsConfigured,
+    /// TLS 1.0 allowed, the whole session still encrypted.
+    Tls10,
+    /// TLS 1.0 allowed and only the LOGIN7 packet encrypted (`Encrypt::Off`): the rung the
+    /// `sql` module connects on against SQL Server 2008 R2 RTM, which completes a TLS 1.0
+    /// handshake and then resets a fully encrypted session (RT-2428). The credentials
+    /// still cross inside TLS.
+    Tls10LoginOnly,
+}
+
+impl Step {
+    /// `base` adjusted for this step.
+    fn apply(self, base: &dl_tds::Config) -> dl_tds::Config {
+        match self {
+            Step::AsConfigured => Rung::AsConfigured.apply(base),
+            Step::Tls10 => Rung::Tls10.apply(base),
+            Step::Tls10LoginOnly => Rung::Tls10.apply(base).with_encrypt(dl_tds::Encrypt::Off),
+        }
+    }
+}
 
 /// Opens `cfg` with the agent `sql` module's transport ladder (`dl_agent::sql::transport`,
 /// PROTOCOL.md §9.4): as configured, then with TLS 1.0 allowed when the server cannot finish
 /// the TLS 1.2 handshake or drops the connection (SQL Server 2008 R2 / 2012 without the TLS
-/// 1.2 update). Encryption stays as configured on both rungs (required for the setup and
-/// `pda_sync` logins): this ladder has no unencrypted rung. A refused or timed-out dial, a
-/// certificate error or an answer from SQL Server itself never steps down.
+/// 1.2 update), then, only where the `sql` module may go below full encryption (a Windows
+/// login or a server on this computer, [`transport::clear_allowed`]), TLS 1.0 with the
+/// login encrypted and the session not, as the `sql` module's `tls1.0` rung does. This
+/// ladder has no clear-text rung: the credentials always cross inside TLS. A refused or
+/// timed-out dial, a certificate error or an answer from SQL Server itself never steps down,
+/// so a server that finishes the TLS 1.2 handshake keeps the configured encryption.
 ///
 /// # Errors
-/// The `dl_tds` error of the last rung tried.
+/// The `dl_tds` error of the last step tried.
 pub fn connect(cfg: &dl_tds::Config) -> Result<dl_tds::Client, dl_tds::Error> {
-    connect_with(cfg, &SETTLED_RUNG, dl_tds::Client::connect)
+    let here = std::env::var("COMPUTERNAME").ok();
+    connect_with(cfg, here.as_deref(), &SETTLED_STEP, dl_tds::Client::connect)
 }
 
-/// The rungs [`connect`] tries for `cfg`: TLS 1.0 is added unless encryption is off or the
-/// minimum already allows it.
-fn encrypted_rungs(cfg: &dl_tds::Config) -> Vec<Rung> {
-    let mut out = vec![Rung::AsConfigured];
-    if cfg.encrypt() != dl_tds::Encrypt::Disabled && cfg.tls_min() > dl_tds::TlsVersion::Tls10 {
-        out.push(Rung::Tls10);
+/// The steps [`connect`] tries for `cfg` (`this_computer`: the NetBIOS name). TLS 1.0 is
+/// added unless encryption is off or the minimum already allows it; the login-only step only
+/// for a configuration that demands whole-session encryption and may go below it.
+fn steps(cfg: &dl_tds::Config, this_computer: Option<&str>) -> Vec<Step> {
+    let mut out = vec![Step::AsConfigured];
+    if cfg.encrypt() == dl_tds::Encrypt::Disabled {
+        return out;
+    }
+    if cfg.tls_min() > dl_tds::TlsVersion::Tls10 {
+        out.push(Step::Tls10);
+    }
+    if cfg.encrypt() == dl_tds::Encrypt::Required && transport::clear_allowed(cfg, this_computer) {
+        out.push(Step::Tls10LoginOnly);
     }
     out
 }
 
-/// [`connect`] with the remembered rung and the dial given (tests).
+/// [`connect`] with this computer's name, the remembered step and the dial given (tests).
 fn connect_with<T>(
     cfg: &dl_tds::Config,
+    this_computer: Option<&str>,
     settled: &AtomicUsize,
     mut open: impl FnMut(&dl_tds::Config) -> Result<T, dl_tds::Error>,
 ) -> Result<T, dl_tds::Error> {
-    let rungs = encrypted_rungs(cfg);
-    let start = settled.load(Ordering::Relaxed);
-    let (out, at) = transport::walk(&rungs, start, |rung| open(&rung.apply(cfg)));
-    if out.is_ok() {
-        settled.store(at, Ordering::Relaxed);
+    let steps = steps(cfg, this_computer);
+    let mut i = settled.load(Ordering::Relaxed).min(steps.len() - 1);
+    loop {
+        match open(&steps[i].apply(cfg)) {
+            Err(e) if i + 1 < steps.len() && transport::should_step_down(&e) => i += 1,
+            Ok(c) => {
+                settled.store(i, Ordering::Relaxed);
+                return Ok(c);
+            }
+            Err(e) => return Err(e),
+        }
     }
-    out
 }
 
 #[cfg(test)]
@@ -161,7 +205,7 @@ mod tests {
         let cfg = agent_connection("localhost,1433", "SMILE_POS", "pw-1234-secret");
         let settled = AtomicUsize::new(0);
         let mut seen = Vec::new();
-        let out = connect_with(&cfg, &settled, |c| {
+        let out = connect_with(&cfg, None, &settled, |c| {
             seen.push((c.tls_min(), c.encrypt()));
             if c.tls_min() > dl_tds::TlsVersion::Tls10 {
                 Err(reset())
@@ -179,7 +223,7 @@ mod tests {
         );
         // Settled: the next connection starts on TLS 1.0, like the sql module's connector.
         seen.clear();
-        connect_with(&cfg, &settled, |c| {
+        connect_with(&cfg, None, &settled, |c| {
             seen.push((c.tls_min(), c.encrypt()));
             Ok(())
         })
@@ -198,31 +242,124 @@ mod tests {
             std::io::ErrorKind::TimedOut,
         ] {
             let mut tries = 0;
-            let out: Result<(), _> = connect_with(&cfg, &AtomicUsize::new(0), |_| {
+            let out: Result<(), _> = connect_with(&cfg, None, &AtomicUsize::new(0), |_| {
                 tries += 1;
                 Err(dl_tds::Error::Io(std::io::Error::new(e, "x")))
             });
             assert!(out.is_err());
             assert_eq!(tries, 1, "{e:?}");
         }
-        // Both rungs dropped: two tries, the last error comes back, never clear text.
+        // Every step dropped: three tries, the last error comes back, never clear text.
         let mut seen = Vec::new();
-        let out: Result<(), _> = connect_with(&cfg, &AtomicUsize::new(0), |c| {
+        let out: Result<(), _> = connect_with(&cfg, None, &AtomicUsize::new(0), |c| {
             seen.push(c.encrypt());
             Err(reset())
         });
         assert!(matches!(out, Err(dl_tds::Error::Io(_))));
-        assert_eq!(seen, [dl_tds::Encrypt::Required, dl_tds::Encrypt::Required]);
+        assert_eq!(
+            seen,
+            [
+                dl_tds::Encrypt::Required,
+                dl_tds::Encrypt::Required,
+                dl_tds::Encrypt::Off
+            ]
+        );
+        assert!(!seen.contains(&dl_tds::Encrypt::Disabled));
+    }
+
+    /// KALAM-SMILE (RT-2428): SQL Server 2008 R2 RTM resets TLS 1.2 and a fully encrypted
+    /// TLS 1.0 session; the agent's `sql` module connects with TLS 1.0 and the login
+    /// encrypted. The Windows-login setup connection to `.` and to `localhost,1433` gets
+    /// there too, and stays there for the process.
+    #[test]
+    fn a_windows_login_to_this_computer_ends_on_tls10_login_only_like_the_sql_module() {
+        for instance in [".", "localhost,1433", "(local)"] {
+            let cfg = data_source(instance)
+                .with_encrypt(dl_tds::Encrypt::Required)
+                .with_integrated_auth();
+            assert_eq!(cfg.host(), "localhost", "{instance}");
+            let settled = AtomicUsize::new(0);
+            let mut seen = Vec::new();
+            let out = connect_with(&cfg, Some("KALAM-SMILE"), &settled, |c| {
+                seen.push((c.tls_min(), c.encrypt()));
+                if c.encrypt() == dl_tds::Encrypt::Off {
+                    Ok(())
+                } else {
+                    Err(reset())
+                }
+            });
+            assert!(out.is_ok(), "{instance}");
+            assert_eq!(
+                seen,
+                [
+                    (cfg.tls_min(), dl_tds::Encrypt::Required),
+                    (dl_tds::TlsVersion::Tls10, dl_tds::Encrypt::Required),
+                    (dl_tds::TlsVersion::Tls10, dl_tds::Encrypt::Off),
+                ],
+                "{instance}"
+            );
+            assert_eq!(settled.load(Ordering::Relaxed), 2, "{instance}");
+        }
+    }
+
+    /// A server that finishes the TLS 1.2 handshake keeps whole-session encryption: no step
+    /// down without a handshake failure or a dropped connection.
+    #[test]
+    fn a_tls12_server_keeps_the_configured_encryption() {
+        let cfg = data_source(".")
+            .with_encrypt(dl_tds::Encrypt::Required)
+            .with_integrated_auth();
+        let mut seen = Vec::new();
+        connect_with(&cfg, None, &AtomicUsize::new(0), |c| {
+            seen.push((c.tls_min(), c.encrypt()));
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(seen, [(cfg.tls_min(), dl_tds::Encrypt::Required)]);
+        assert!(cfg.tls_min() > dl_tds::TlsVersion::Tls10);
+    }
+
+    /// A SQL login to another computer stops at TLS 1.0 with the whole session encrypted,
+    /// as the `sql` module's ladder does for it.
+    #[test]
+    fn a_sql_login_to_another_computer_never_goes_below_full_encryption() {
+        let cfg = agent_connection(r"FO-SERVER\SQLEXPRESS", "SMILE_FO", "pw");
+        assert_eq!(
+            steps(&cfg, Some("POS-01")),
+            [Step::AsConfigured, Step::Tls10]
+        );
+        let mut seen = Vec::new();
+        let out: Result<(), _> = connect_with(&cfg, Some("POS-01"), &AtomicUsize::new(2), |c| {
+            seen.push(c.encrypt());
+            Err(reset())
+        });
+        assert!(out.is_err());
+        // A step settled by another (local) connection is clamped, never weakens this one.
+        assert_eq!(seen, [dl_tds::Encrypt::Required]);
+        // The same login to this computer by its NetBIOS name may use the login-only step.
+        let here = agent_connection("POS-01", "SMILE_FO", "pw");
+        assert_eq!(
+            steps(&here, Some("pos-01")),
+            [Step::AsConfigured, Step::Tls10, Step::Tls10LoginOnly]
+        );
     }
 
     #[test]
-    fn the_tls10_rung_is_left_out_when_it_cannot_help() {
+    fn the_tls10_steps_are_left_out_when_they_cannot_help() {
         let cfg = agent_connection("localhost", "SMILE_POS", "pw");
-        assert_eq!(encrypted_rungs(&cfg), [Rung::AsConfigured, Rung::Tls10]);
+        assert_eq!(
+            steps(&cfg, None),
+            [Step::AsConfigured, Step::Tls10, Step::Tls10LoginOnly]
+        );
         let low = cfg.clone().with_tls_min(dl_tds::TlsVersion::Tls10);
-        assert_eq!(encrypted_rungs(&low), [Rung::AsConfigured]);
+        assert_eq!(
+            steps(&low, None),
+            [Step::AsConfigured, Step::Tls10LoginOnly]
+        );
+        let login_only = cfg.clone().with_encrypt(dl_tds::Encrypt::Off);
+        assert_eq!(steps(&login_only, None), [Step::AsConfigured, Step::Tls10]);
         let clear = cfg.with_encrypt(dl_tds::Encrypt::Disabled);
-        assert_eq!(encrypted_rungs(&clear), [Rung::AsConfigured]);
+        assert_eq!(steps(&clear, None), [Step::AsConfigured]);
     }
 
     #[test]

@@ -108,6 +108,20 @@ impl SqlAdminCredential {
     }
 }
 
+/// `failure` with the transport error that caused it when SQL Server never answered
+/// (`number` 0: a refused dial, a timeout, a TLS handshake or a reset connection), scrubbed,
+/// so an `SQL_UNREACHABLE` "(error 0)" names its cause (RT-2428).
+pub fn with_transport_cause(failure: AgentError, number: i32, cause: &dl_tds::Error) -> AgentError {
+    if number != 0 {
+        return failure;
+    }
+    let text = crate::reporting::scrub(&cause.to_string());
+    AgentError::new(
+        failure.code(),
+        format!("{} Cause: {text}", failure.message()),
+    )
+}
+
 /// `SqlServerAdmin.ConnectFailure`: why the setup connection failed, by cause.
 pub fn connect_failure(
     number: i32,
@@ -417,12 +431,16 @@ impl SqlServerAdmin {
             }
             Err(_) if ctx.is_done() => Err(Error::cancelled()),
             Err(e) => match tds_failure(&e, &[]) {
-                Ok(f) => Err(Error::Agent(connect_failure(
+                Ok(f) => Err(Error::Agent(with_transport_cause(
+                    connect_failure(
+                        f.number(),
+                        f.class(),
+                        &instance.server_name,
+                        database,
+                        self.credential.is_sql_login(),
+                    ),
                     f.number(),
-                    f.class(),
-                    &instance.server_name,
-                    database,
-                    self.credential.is_sql_login(),
+                    &e,
                 ))),
                 Err(ex) => Err(Error::Unexpected(ex)),
             },
@@ -655,6 +673,30 @@ mod tests {
             assert!(e.message().contains(hint), "{number}: {}", e.message());
             assert!(e.message().contains(&format!("error {number}")), "{number}");
         }
+    }
+
+    #[test]
+    fn an_unreachable_server_names_the_transport_error() {
+        let reset = dl_tds::Error::Io(std::io::Error::new(
+            std::io::ErrorKind::ConnectionReset,
+            "the server reset the TLS 1.0 session",
+        ));
+        let e = with_transport_cause(
+            connect_failure(0, 20, "localhost,1433", "SMILE_POS", false),
+            0,
+            &reset,
+        );
+        assert_eq!(e.code(), codes::SQL_UNREACHABLE);
+        assert!(e.message().contains("(error 0)"), "{}", e.message());
+        assert!(
+            e.message().contains("the server reset the TLS 1.0 session"),
+            "{}",
+            e.message()
+        );
+        // An answer from SQL Server keeps its own message.
+        let login = connect_failure(18456, 14, "SQLBOX", "SMILE_POS", false);
+        let kept = with_transport_cause(login.clone(), 18456, &reset);
+        assert_eq!(kept.message(), login.message());
     }
 
     #[test]
