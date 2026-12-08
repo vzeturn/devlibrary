@@ -92,6 +92,12 @@ impl Recollect {
                 &[("source_ref", V::S(r))],
             );
         }
+        if let Some(n) = summary_count(cleared) {
+            log::info(
+                "recollect: collected markers reset",
+                &[("count", V::I(n)), ("listed", V::I(refs.len() as i64))],
+            );
+        }
         cleared
     }
 
@@ -107,6 +113,12 @@ impl Recollect {
             sql.mark_collected(key, false, RECOLLECT_MESSAGE, left)
         })
     }
+}
+
+/// The count for the one summary line of a refresh: none when nothing was reset, so
+/// an absent or already-handled list logs nothing.
+fn summary_count(cleared: usize) -> Option<i64> {
+    (cleared > 0).then(|| i64::try_from(cleared).unwrap_or(i64::MAX))
 }
 
 /// Time left before `deadline`, or an error once it is spent: dl-tds reads a zero
@@ -157,6 +169,15 @@ mod tests {
         assert_eq!(calls, vec![key("FO", "94771"), key("POS", "C1/12")]);
         // Second refresh with the same list: nothing cleared again.
         assert_eq!(r.apply(&list, |_| panic!("re-cleared")), 0);
+    }
+
+    #[test]
+    fn summary_line_only_when_markers_were_reset() {
+        assert_eq!(summary_count(0), None);
+        assert_eq!(summary_count(2), Some(2));
+        // Absent field: empty list, nothing cleared, no SQL and no summary.
+        let mut r = Recollect::default();
+        assert_eq!(r.apply(&[], |_| panic!("no-op expected")), 0);
     }
 
     #[test]
