@@ -6,8 +6,15 @@
 //! select procedures skip them forever. The hub lists such bills in its config as
 //! `recollect` (FO:/POS: refs, at most 50); the agent clears their marker to Ok=0
 //! once per process so the next cycle re-selects, fetches and re-pushes them.
+//!
+//! Unlike Go, a cleared key is not left to the select alone: it is read directly
+//! (see [`Recollect::due`]) until a push settles it. Live RT-2334: the select returns
+//! only the newest `TOP @Limit` batch after `collect_from`, so a reset old bill
+//! (FO:94771) stayed Ok=0 and was never re-selected. The direct read is bounded: a key
+//! leaves `due` when a push succeeds, after [`RECOLLECT_ATTEMPTS`] failed attempts
+//! (push error or empty header), or when the hub's list no longer holds it.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use dl_json::Value;
@@ -24,6 +31,10 @@ const RECOLLECT_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Most refs read from one config (the hub sends at most 50).
 pub const RECOLLECT_MAX: usize = 50;
+
+/// Failed attempts (push error or empty header) after which a due key is given up
+/// for this process; it is then left to the normal select.
+pub const RECOLLECT_ATTEMPTS: u32 = 3;
 
 /// The config's `recollect` array as strings; absent, null or not an array is empty
 /// (older hubs omit it), non-string entries are dropped.
@@ -58,6 +69,8 @@ pub struct Recollect {
     /// select's newest-`TOP @Limit` / `collect_from` window, which can starve an old
     /// bill) until a push marks them Ok=1.
     due: Vec<CollectKey>,
+    /// Failed attempts per due source_ref.
+    attempts: HashMap<String, u32>,
 }
 
 impl Recollect {
@@ -70,6 +83,7 @@ impl Recollect {
         refs: &[String],
         mut mark: impl FnMut(&CollectKey) -> Result<(), String>,
     ) -> usize {
+        self.prune(refs);
         let mut cleared = 0;
         for r in refs.iter().take(RECOLLECT_MAX) {
             if self.done.contains(r) {
@@ -120,14 +134,53 @@ impl Recollect {
     /// A push marked `key` Ok=1: it no longer needs a direct read.
     pub fn settled(&mut self, key: &CollectKey) {
         self.due.retain(|k| k != key);
+        self.attempts.remove(&key.source_ref());
+    }
+
+    /// A due `key` failed one attempt (`reason`: push error message or empty header).
+    /// After [`RECOLLECT_ATTEMPTS`] failures it leaves `due` with one warning line.
+    /// Returns true when it was given up now; a key not due is ignored.
+    pub fn failed(&mut self, key: &CollectKey, reason: &str) -> bool {
+        if !self.due.contains(key) {
+            return false;
+        }
+        let r = key.source_ref();
+        let n = self.attempts.entry(r.clone()).or_insert(0);
+        *n += 1;
+        if *n < RECOLLECT_ATTEMPTS {
+            return false;
+        }
+        let n = *n;
+        self.attempts.remove(&r);
+        self.due.retain(|k| k != key);
+        log::warn(
+            "recollect: gave up re-sending after failed attempts; left to the normal select",
+            &[
+                ("source_ref", V::S(&r)),
+                ("attempts", V::I(i64::from(n))),
+                ("reason", V::S(reason)),
+            ],
+        );
+        true
+    }
+
+    /// Keeps only the refs the latest hub list still holds: a ref the hub dropped is
+    /// neither read directly nor counted any more (re-listed later, it is cleared again).
+    fn prune(&mut self, refs: &[String]) {
+        let listed: HashSet<&str> = refs
+            .iter()
+            .take(RECOLLECT_MAX)
+            .map(String::as_str)
+            .collect();
+        self.done.retain(|r| listed.contains(r.as_str()));
+        self.due
+            .retain(|k| listed.contains(k.source_ref().as_str()));
+        self.attempts.retain(|r, _| listed.contains(r.as_str()));
     }
 
     /// [`Recollect::apply`] against the SMILE databases (`MarkCollected` Ok=0), all
-    /// updates of one refresh under one 30 s budget.
+    /// updates of one refresh under one 30 s budget. An empty list only prunes.
     pub fn apply_sql(&mut self, sql: &Sql, refs: &[String]) -> usize {
-        if refs.is_empty() {
-            return 0;
-        }
         let deadline = Instant::now() + RECOLLECT_TIMEOUT;
         self.apply(refs, |key| {
             let left = budget_left(deadline, Instant::now())?;
@@ -227,6 +280,46 @@ mod tests {
         r.settled(&key("FO", "94771"));
         assert!(r.due("FO").is_empty());
         assert_eq!(r.due("POS"), vec![key("POS", "C1/12")]);
+    }
+
+    #[test]
+    fn key_dropped_from_due_when_hub_list_no_longer_holds_it() {
+        let mut r = Recollect::default();
+        r.apply(&refs(&["FO:1", "FO:2", "POS:3"]), |_| Ok(()));
+        assert_eq!(r.due("FO"), vec![key("FO", "1"), key("FO", "2")]);
+        // Next refresh lists only FO:2: FO:1 and POS:3 are no longer read.
+        assert_eq!(r.apply(&refs(&["FO:2"]), |_| panic!("re-cleared")), 0);
+        assert_eq!(r.due("FO"), vec![key("FO", "2")]);
+        assert!(r.due("POS").is_empty());
+        // Empty (or absent) list: nothing left due.
+        r.apply(&[], |_| panic!("called"));
+        assert!(r.due("FO").is_empty());
+        // Re-listed later: cleared again.
+        assert_eq!(r.apply(&refs(&["FO:1"]), |_| Ok(())), 1);
+        assert_eq!(r.due("FO"), vec![key("FO", "1")]);
+    }
+
+    #[test]
+    fn failed_attempts_are_bounded_then_settled() {
+        let mut r = Recollect::default();
+        let list = refs(&["FO:1", "FO:2"]);
+        r.apply(&list, |_| Ok(()));
+        for _ in 1..RECOLLECT_ATTEMPTS {
+            assert!(!r.failed(&key("FO", "1"), "push error"));
+        }
+        assert_eq!(r.due("FO"), vec![key("FO", "1"), key("FO", "2")]);
+        assert!(r.failed(&key("FO", "1"), "empty header"), "gives up at N");
+        assert_eq!(r.due("FO"), vec![key("FO", "2")]);
+        // Given up: no further count, no second give-up line, not re-cleared while listed.
+        assert!(!r.failed(&key("FO", "1"), "push error"));
+        assert_eq!(r.apply(&list, |_| panic!("re-cleared")), 0);
+        assert_eq!(r.due("FO"), vec![key("FO", "2")]);
+        // A key not due (never cleared) is ignored.
+        assert!(!r.failed(&key("POS", "9"), "push error"));
+        // Success resets: a settled key's count is dropped.
+        r.failed(&key("FO", "2"), "push error");
+        r.settled(&key("FO", "2"));
+        assert!(r.attempts.is_empty());
     }
 
     #[test]

@@ -9,6 +9,7 @@ use crate::outbox::Outbox;
 use crate::platform::{ApiError, Heartbeat, Platform};
 use crate::sql::{CollectKey, Sql};
 
+mod recollect_step;
 mod writeback;
 pub use writeback::writeback_apply_from;
 
@@ -294,6 +295,7 @@ impl Runner {
                         "read: bill skipped, empty header",
                         &[("key", V::S(&ck.source_ref())), ("reason", V::S(&e))],
                     );
+                    failed.no_header.push(ck);
                     continue;
                 }
                 Err(e) => {
@@ -459,6 +461,7 @@ impl Runner {
             found.extend(items);
             res.sql_errors.extend(failed.sql);
             res.item_errors.extend(failed.items);
+            recollect_step::after_read(&mut self.recollect, &failed.no_header);
         }
         let mut seen: Vec<String> = Vec::new();
         for f in found {
@@ -538,12 +541,7 @@ impl Runner {
                 res.push_errors.list.push(e);
                 continue;
             }
-            if failed {
-                res.errored += 1;
-            } else {
-                res.pushed += 1;
-                self.recollect.settled(&key);
-            }
+            recollect_step::after_push(&mut self.recollect, res, &key, failed, &pr.message);
             if let Err(e) = self.outbox.remove(&pr.source_ref) {
                 log::error(
                     "push: remove from outbox failed",
@@ -727,6 +725,8 @@ pub fn heartbeat_version() -> String {
 struct ReadFailures {
     sql: Vec<String>,
     items: Vec<String>,
+    /// Keys skipped for an empty folio header (RT-2198).
+    no_header: Vec<CollectKey>,
 }
 
 #[cfg(test)]
