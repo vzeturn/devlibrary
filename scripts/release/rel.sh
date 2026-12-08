@@ -15,7 +15,7 @@
 #   CLOUDFLARE_API_TOKEN        R2 edit on the hub's account (fetch, upload)
 #   AGENT_HUB_ADMIN_TOKEN, AGENT_HUB_ACCESS_CLIENT_ID, AGENT_HUB_ACCESS_CLIENT_SECRET
 #                               hub admin (canary, gate, promote); or ~/.config/devlibrary-agent-hub/admin.env
-#   REL_TARGETS                 space-separated targets, default all five
+#   REL_TARGETS                 space-separated targets, default windows-x86_64 windows7-x86_64
 #   MMEI_BUILD_DEFAULT_SQL_PASSWORD  sign refuses a binary without it compiled in; or
 #                               ~/.config/devlibrary-agent-hub/einvoice-build.env (DL_BUILD_NO_DEFAULT_SQL_PASSWORD=1 skips)
 set -euo pipefail
