@@ -419,7 +419,7 @@ impl StaffSource for SqlStaffSource {
         if ctx.is_done() {
             return Err(Box::new(crate::transport::Error::Cancelled));
         }
-        let mut c = Client::connect(&cfg)?;
+        let mut c = crate::config::sql::connect(&cfg)?;
         let columns = Self::probe(&mut c, ctx)?;
         let rvcs = Self::read_rvcs(&mut c, ctx)?;
         let functions = Self::read_functions(&mut c, ctx)?;

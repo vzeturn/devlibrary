@@ -70,7 +70,7 @@ pub(crate) fn connect(cfg: &dl_tds::Config, ctx: &Ctx) -> std::result::Result<Cl
     if ctx.is_done() {
         return Err(Error::cancelled());
     }
-    match Client::connect(cfg) {
+    match crate::config::sql::connect(cfg) {
         Ok(mut c) => {
             c.take_messages();
             Ok(c)

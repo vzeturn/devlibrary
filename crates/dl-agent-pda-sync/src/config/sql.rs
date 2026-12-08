@@ -18,6 +18,8 @@
 use super::errors::{AgentError, codes};
 use super::identity::AgentIdentity;
 use crate::security::{SecretStore, names};
+use dl_agent::sql::transport::{self, Rung};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 /// `ApplicationName` of the runtime connection.
@@ -100,9 +102,128 @@ pub fn agent_connection_for(
     ))
 }
 
+/// Index of the rung that last connected ([`connect`]): kept for the life of the process,
+/// like the agent's `sql` module keeps its transport.
+static SETTLED_RUNG: AtomicUsize = AtomicUsize::new(0);
+
+/// Opens `cfg` with the agent `sql` module's transport ladder (`dl_agent::sql::transport`,
+/// PROTOCOL.md §9.4): as configured, then with TLS 1.0 allowed when the server cannot finish
+/// the TLS 1.2 handshake or drops the connection (SQL Server 2008 R2 / 2012 without the TLS
+/// 1.2 update). Encryption stays as configured on both rungs (required for the setup and
+/// `pda_sync` logins): this ladder has no unencrypted rung. A refused or timed-out dial, a
+/// certificate error or an answer from SQL Server itself never steps down.
+///
+/// # Errors
+/// The `dl_tds` error of the last rung tried.
+pub fn connect(cfg: &dl_tds::Config) -> Result<dl_tds::Client, dl_tds::Error> {
+    connect_with(cfg, &SETTLED_RUNG, dl_tds::Client::connect)
+}
+
+/// The rungs [`connect`] tries for `cfg`: TLS 1.0 is added unless encryption is off or the
+/// minimum already allows it.
+fn encrypted_rungs(cfg: &dl_tds::Config) -> Vec<Rung> {
+    let mut out = vec![Rung::AsConfigured];
+    if cfg.encrypt() != dl_tds::Encrypt::Disabled && cfg.tls_min() > dl_tds::TlsVersion::Tls10 {
+        out.push(Rung::Tls10);
+    }
+    out
+}
+
+/// [`connect`] with the remembered rung and the dial given (tests).
+fn connect_with<T>(
+    cfg: &dl_tds::Config,
+    settled: &AtomicUsize,
+    mut open: impl FnMut(&dl_tds::Config) -> Result<T, dl_tds::Error>,
+) -> Result<T, dl_tds::Error> {
+    let rungs = encrypted_rungs(cfg);
+    let start = settled.load(Ordering::Relaxed);
+    let (out, at) = transport::walk(&rungs, start, |rung| open(&rung.apply(cfg)));
+    if out.is_ok() {
+        settled.store(at, Ordering::Relaxed);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// SQL Server 2008 R2 RTM after a TLS 1.2 ClientHello: the connection is reset.
+    fn reset() -> dl_tds::Error {
+        dl_tds::Error::Io(std::io::Error::new(
+            std::io::ErrorKind::ConnectionReset,
+            "the server reset the TLS 1.2 handshake",
+        ))
+    }
+
+    #[test]
+    fn a_failed_tls12_handshake_retries_with_tls10_still_encrypted() {
+        let cfg = agent_connection("localhost,1433", "SMILE_POS", "pw-1234-secret");
+        let settled = AtomicUsize::new(0);
+        let mut seen = Vec::new();
+        let out = connect_with(&cfg, &settled, |c| {
+            seen.push((c.tls_min(), c.encrypt()));
+            if c.tls_min() > dl_tds::TlsVersion::Tls10 {
+                Err(reset())
+            } else {
+                Ok(())
+            }
+        });
+        assert!(out.is_ok());
+        assert_eq!(
+            seen,
+            [
+                (cfg.tls_min(), dl_tds::Encrypt::Required),
+                (dl_tds::TlsVersion::Tls10, dl_tds::Encrypt::Required),
+            ]
+        );
+        // Settled: the next connection starts on TLS 1.0, like the sql module's connector.
+        seen.clear();
+        connect_with(&cfg, &settled, |c| {
+            seen.push((c.tls_min(), c.encrypt()));
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(
+            seen,
+            [(dl_tds::TlsVersion::Tls10, dl_tds::Encrypt::Required)]
+        );
+    }
+
+    #[test]
+    fn only_a_handshake_or_a_dropped_connection_steps_down() {
+        let cfg = agent_connection("localhost,1433", "SMILE_POS", "pw");
+        for e in [
+            std::io::ErrorKind::ConnectionRefused,
+            std::io::ErrorKind::TimedOut,
+        ] {
+            let mut tries = 0;
+            let out: Result<(), _> = connect_with(&cfg, &AtomicUsize::new(0), |_| {
+                tries += 1;
+                Err(dl_tds::Error::Io(std::io::Error::new(e, "x")))
+            });
+            assert!(out.is_err());
+            assert_eq!(tries, 1, "{e:?}");
+        }
+        // Both rungs dropped: two tries, the last error comes back, never clear text.
+        let mut seen = Vec::new();
+        let out: Result<(), _> = connect_with(&cfg, &AtomicUsize::new(0), |c| {
+            seen.push(c.encrypt());
+            Err(reset())
+        });
+        assert!(matches!(out, Err(dl_tds::Error::Io(_))));
+        assert_eq!(seen, [dl_tds::Encrypt::Required, dl_tds::Encrypt::Required]);
+    }
+
+    #[test]
+    fn the_tls10_rung_is_left_out_when_it_cannot_help() {
+        let cfg = agent_connection("localhost", "SMILE_POS", "pw");
+        assert_eq!(encrypted_rungs(&cfg), [Rung::AsConfigured, Rung::Tls10]);
+        let low = cfg.clone().with_tls_min(dl_tds::TlsVersion::Tls10);
+        assert_eq!(encrypted_rungs(&low), [Rung::AsConfigured]);
+        let clear = cfg.with_encrypt(dl_tds::Encrypt::Disabled);
+        assert_eq!(encrypted_rungs(&clear), [Rung::AsConfigured]);
+    }
 
     #[test]
     fn data_sources_parse_like_sqlclient() {

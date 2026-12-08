@@ -8,7 +8,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use dl_tds::{Client, Param, ParamValue, Value as SqlValue};
+use dl_tds::{Param, ParamValue, Value as SqlValue};
 
 use super::error::{Result, check_ctx};
 use super::executor::{reasons, utc_now};
@@ -342,7 +342,7 @@ impl FoInHouseSource for SqlFoInHouseSource {
         match self.mode {
             SqlMode::Legacy => {
                 let cfg = (self.config)()?;
-                let mut c = Client::connect(&cfg)?;
+                let mut c = crate::config::sql::connect(&cfg)?;
                 c.set_timeout(Some(COMMAND_TIMEOUT))?;
                 let mut db = Db::client(&mut c, self.wire.as_ref());
                 self.search_on(&mut db, rvc, query, limit, ctx)

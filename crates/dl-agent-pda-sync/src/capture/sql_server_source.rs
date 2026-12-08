@@ -302,7 +302,7 @@ impl SqlServerCaptureSource {
             let reused = guard.as_ref().is_some_and(|c| !c.is_broken());
             if !reused {
                 *guard = None;
-                let mut c = Client::connect(&self.options.connection)
+                let mut c = crate::config::sql::connect(&self.options.connection)
                     .map_err(|e| (tds_error(&e, None), true))?;
                 c.take_messages();
                 *guard = Some(c);
