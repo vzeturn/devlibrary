@@ -263,6 +263,10 @@ impl Agent {
         }
         let action = on_boot(&mut self.update, &self.opts.version);
         self.update.save(&self.opts.data_dir)?;
+        #[cfg(windows)]
+        if !matches!(action, BootAction::RollBack) {
+            crate::trust_roots::spawn();
+        }
         match action {
             BootAction::RollBack => {
                 let reason = format!(
