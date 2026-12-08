@@ -7,7 +7,7 @@ use crate::commands::params as p;
 #[test]
 fn the_note_batch_is_bound_exactly_its_free_parameters() {
     assert_eq!(
-        bound(&p::set_note_parameters(300_000_004, "CF01", "Ít đá")),
+        bound(&p::set_note_parameters(300_000_004, "Ít đá")),
         free(p::LINE_EDIT_SET_NOTE, true)
     );
 }
@@ -19,8 +19,11 @@ fn the_note_is_one_cgtrn_code_0_row_encoded_like_the_item_post() {
         .find("DELETE FROM dbo.CGTrn WHERE TrnNo = @TrnSeq AND CGCode = 0;")
         .unwrap();
     let insert = sql
-        .find("VALUES (@TrnSeq, @ItemCode, 0, dbo.Unicode2TCVN(@Note));")
+        .find("VALUES (@TrnSeq, 0, dbo.Unicode2TCVN(@Note));")
         .unwrap();
+    // POS WIN writes no ItemCode (vendor column bigint, ICode char(12): 8114 on TST01, RT-2195).
+    assert!(sql.contains("INSERT INTO dbo.CGTrn ([TrnNo],[CGCode],[CGName])"));
+    assert!(!sql.contains("@ItemCode"));
     assert!(delete < insert, "the old note goes first");
     assert!(
         sql.contains("IF LEN(LTRIM(RTRIM(ISNULL(@Note, N'')))) > 0"),
