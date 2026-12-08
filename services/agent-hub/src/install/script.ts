@@ -19,12 +19,13 @@ import { demoModulesPs } from '../domain/demo';
 import { ARRIVAL_LEGACY_SQL_BODY } from './arrival';
 import { DEMO_BLOCK } from './demo';
 import { legacyInstallScript } from './legacyScript';
+import { prereqBlock } from './prereq';
 
 const SCRIPT = String.raw`# DevLibrary Agent installer. PowerShell as Administrator:
 #   Windows 10 / Server 2016 and newer:   irm __HUB__/install.ps1 | iex
 #   With options:   & ([scriptblock]::Create((irm __HUB__/install.ps1))) -Code XXXX-XXXX -Channel canary
 #   Windows 7 / Server 2008 R2 (PowerShell 2.0):
-#     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
+#     try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }
 #     & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('__HUB__/install.ps1'))) -Code 'XXXX-XXXX'
 # What is missing is asked: enrolment code, SQL login [1] Windows [2] SQL, server, user and the
 # password (typed hidden; never a parameter, echoed or logged). Unattended: env DL_AGENT_ENROLL_CODE,
@@ -40,6 +41,9 @@ const SCRIPT = String.raw`# DevLibrary Agent installer. PowerShell as Administra
 #   identity), -NoDefender, -LinkTimeout <seconds>, -Setup <sub-command> (its secrets through env
 #   DL_AGENT_SETUP_ARGS, removed afterwards), -Replace <service name pattern> (an older per-product
 #   agent: its services are stopped and deleted, its files and config stay).
+# Windows 7 / Server 2008 R2 (RT-2454): TLS 1.2 is switched on and .NET Framework 4.8 installed when
+#   no 4.5+ is there; if Windows wants a restart the script exits 3010 and says so: restart, then run the
+#   same line again. -NoPrereq (or env DL_AGENT_NO_PREREQ=1) skips this step.
 # Demo bench (a test PC, canary, every product module on its demo tenant, then the self test):
 #   & ([scriptblock]::Create((irm __HUB__/install.ps1))) -Demo -Code XXXX-XXXX
 #   or env DL_AGENT_DEMO=1 (and DL_AGENT_ENROLL_CODE) with the short form. Module codes and URLs come
@@ -62,6 +66,7 @@ param(
   [switch]$Reenroll,
   [switch]$AllowDowngrade,
   [switch]$NoDefender,
+  [switch]$NoPrereq,
   [int]$LinkTimeout = 120,
   [string]$Setup = '',
   [string[]]$Replace = @(),
@@ -275,6 +280,7 @@ function Invoke-Legacy([string]$lane) {
   & ([scriptblock]::Create($text)) @p
 }
 
+__PREREQ_BLOCK__
 function Install-Agent {
   Set-StrictMode -Version 2.0
   $ErrorActionPreference = 'Stop'
@@ -297,7 +303,7 @@ function Install-Agent {
     $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
     if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Stop-Install 77 'Not running as Administrator.' 'Open PowerShell with "Run as administrator" and paste the command again.' }
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 }
-    catch { Warn 'TLS 1.2 is not available: install .NET Framework 4.5 or newer if the download fails.' }
+    catch { Write-Verbose ('This PowerShell cannot ask for TLS 1.2 (old .NET runtime): ' + $_.Exception.Message) }
 
     $v = [Environment]::OSVersion.Version
     if ($v.Major -lt 6 -or ($v.Major -eq 6 -and $v.Minor -lt 1)) { Stop-Install 78 ('Windows NT ' + $v + ' is too old.') 'Windows 7 / Server 2008 R2 or newer is needed.' }
@@ -306,6 +312,7 @@ function Install-Agent {
     $arch = 'x86'
     if ($env:PROCESSOR_ARCHITECTURE -eq 'AMD64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'AMD64' -or $env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { $arch = 'x86_64' }
     $os = $os + '-' + $arch
+    Confirm-Prereq $v ([Environment]::OSVersion.ServicePack)
 
     $pf = $env:ProgramW6432
     if (-not $pf) { $pf = $env:ProgramFiles }
@@ -406,7 +413,8 @@ function Install-Agent {
     $rc = 1
     $next = 'Run the same command again; it keeps this machine''s identity.'
     if ($_.Exception.Data.Contains('code')) { $rc = [int]$_.Exception.Data['code']; $next = [string]$_.Exception.Data['next'] }
-    Write-Host ('[dl-agent] FAILED: ' + $_.Exception.Message) -ForegroundColor Red
+    if ($rc -eq 3010) { Write-Host ('[dl-agent] ' + $_.Exception.Message) -ForegroundColor Yellow }
+    else { Write-Host ('[dl-agent] FAILED: ' + $_.Exception.Message) -ForegroundColor Red }
     if ($next) { Write-Host ('[dl-agent] Next: ' + $next) -ForegroundColor Yellow }
     $DlState.Exit = $rc
   } finally {
@@ -448,7 +456,9 @@ const ARRIVAL_END = '#</arrival-sql>\n';
  * agent's connection reader from `./arrival`).
  */
 export function installScript(origin: string, hubs: readonly string[] = [], arrivalSql: string = ARRIVAL_LEGACY_SQL_BODY): string {
-  return SCRIPT.split('__DEMO_BLOCK__')
+  return SCRIPT.split('__PREREQ_BLOCK__')
+    .join(prereqBlock())
+    .split('__DEMO_BLOCK__')
     .join(DEMO_BLOCK.split('__DEMO_MODULES__').join(demoModulesPs()))
     .split('__ARRIVAL_SQL__')
     .join(arrivalSql)
@@ -473,10 +483,10 @@ export function legacyScript(origin: string, hubs: readonly string[] = []): stri
   return legacyInstallScript(origin, hubs, arrivalSqlOf(installScript(origin, hubs)));
 }
 
-/** The one-liner an admin pastes (PowerShell 2.0 safe; the code stays out of the URL). */
+/** The one-liner an admin pastes (PowerShell 2.0 safe, also on .NET 3.5 where 3072 is refused; the code stays out of the URL). */
 export function installCommand(origin: string, code: string): string {
   return (
-    '[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; ' +
+    'try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; ' +
     `& ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('${origin}/install.ps1'))) -Code '${code}'`
   );
 }
