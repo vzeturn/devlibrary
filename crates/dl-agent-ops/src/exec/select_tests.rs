@@ -404,7 +404,10 @@ fn an_op_on_a_shared_pool_runs_past_the_pool_query_timeout_up_to_its_timeout_ms(
     let doc = dl_json::json!({"databases": {"SMILE_FO": {
         "connection": format!("Server=127.0.0.1,{port};Database=SMILE_FO;User Id=u;Password=p;Encrypt=false")
     }}});
-    let shared = dl_agent::sql::SqlPools::from_json(&doc).unwrap().get("SMILE_FO").unwrap();
+    let shared = dl_agent::sql::SqlPools::from_json(&doc)
+        .unwrap()
+        .get("SMILE_FO")
+        .unwrap();
     shared.set_options(dl_agent::sql::PoolOptions {
         max_connections: 1,
         query_timeout: Some(Duration::from_millis(200)),
@@ -425,7 +428,10 @@ fn an_op_on_a_shared_pool_runs_past_the_pool_query_timeout_up_to_its_timeout_ms(
     let res = ex.execute(&Ctx::background(), &op_frame(r#"{"roomType":"DLX"}"#));
     assert_eq!(res.status, wire::STATUS_APPLIED, "{:?}", res.error);
     assert_eq!(res.rowcounts, [2]);
-    assert!(started.elapsed() >= slow * 2, "begin and the select each took {slow:?}");
+    assert!(
+        started.elapsed() >= slow * 2,
+        "begin and the select each took {slow:?}"
+    );
     assert_eq!(
         srv.attempts()[0].requests,
         4,
@@ -434,6 +440,8 @@ fn an_op_on_a_shared_pool_runs_past_the_pool_query_timeout_up_to_its_timeout_ms(
 
     // Outside an op the checkout's pool default still bounds a statement.
     let mut conn = shared.get().unwrap();
-    let err = conn.batch("SELECT 1").expect_err("cut at the pool query_timeout");
+    let err = conn
+        .batch("SELECT 1")
+        .expect_err("cut at the pool query_timeout");
     assert!(matches!(err, dl_tds::Error::Timeout), "{err:?}");
 }
