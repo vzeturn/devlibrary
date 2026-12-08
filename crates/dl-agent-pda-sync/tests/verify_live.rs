@@ -164,18 +164,18 @@ fn rows_deleted_while_no_agent_ran_are_tombstoned_within_one_verify_cycle() {
     let p = state_path.clone();
     let state: StateFactory =
         Arc::new(move || Ok(Arc::new(SqliteCaptureState::open(&p)?) as Arc<dyn CaptureState>));
+    // The running agent may hold capture.db's write lock: a locked read is "not yet", not a failure.
     let shadow_rows = |table: &str| {
         SqliteCaptureState::open(&state_path)
-            .unwrap()
-            .count_shadow(table, &Ctx::background())
-            .unwrap()
+            .ok()
+            .and_then(|s| s.count_shadow(table, &Ctx::background()).ok())
     };
     let new_agent = agent(
         &cfg,
         state.clone(),
         &outbox,
         &cloud,
-        |_| shadow_rows("Invoice") == 2 && shadow_rows("CashierDef") == 2,
+        |_| shadow_rows("Invoice") == Some(2) && shadow_rows("CashierDef") == Some(2),
         "the new agent's snapshot",
     );
     settle(
