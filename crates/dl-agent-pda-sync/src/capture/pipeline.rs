@@ -113,7 +113,7 @@ pub fn capture(
 ) -> Result<Vec<CapturedRow>> {
     let mut captured = Vec::new();
     for raw in rows {
-        match mapper.map(plan.name(), &raw) {
+        match mapper.map_keyed(plan.name(), &raw, plan.site_keys.as_deref()) {
             Ok(mapped) => {
                 let base_key = key_codec::encode(&mapped.key);
                 captured.push(CapturedRow {

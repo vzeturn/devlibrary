@@ -21,6 +21,14 @@ pub trait CaptureSource: Send + Sync {
     /// columns up ignoring case).
     fn query(&self, query: &SourceQuery, ctx: &Ctx) -> Result<Vec<VendorRow>>;
 
+    /// The table's column names on this site, in column order, or `None` when the source
+    /// cannot tell (RT-2416: a table whose catalog key the site lacks is re-keyed on them).
+    /// Default: unknown.
+    fn columns(&self, table: &str, ctx: &Ctx) -> Result<Option<Vec<String>>> {
+        let _ = (table, ctx);
+        Ok(None)
+    }
+
     /// Tells the source the initial load is running (`true`) or over (`false`), so it can
     /// allow its statements more time for the big first-pass scans. Default: no change.
     fn set_snapshot_mode(&self, on: bool) {

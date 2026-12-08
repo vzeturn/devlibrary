@@ -546,6 +546,13 @@ impl CaptureSource for SqlServerCaptureSource {
             .map_err(|e| mark_table(e, &query.table))
     }
 
+    fn columns(&self, table: &str, ctx: &Ctx) -> Result<Option<Vec<String>>> {
+        let schema = self
+            .get_schema(table, ctx)
+            .map_err(|e| mark_table(e, table))?;
+        Ok(Some(schema.into_iter().map(|c| c.name).collect()))
+    }
+
     fn set_cheap_signature(&self, on: bool) {
         self.cheap_signature.store(on, Ordering::Relaxed);
     }

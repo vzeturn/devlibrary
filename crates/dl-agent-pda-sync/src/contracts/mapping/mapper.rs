@@ -215,6 +215,18 @@ impl CatalogRowMapper {
 
     /// Maps a vendor row onto its Postgres target table.
     pub fn map(&self, vendor_table: &str, row: &VendorRow) -> Result<MappedRow, MappingError> {
+        self.map_keyed(vendor_table, row, None)
+    }
+
+    /// [`Self::map`], with a raw-landing table keyed on `site_keys` instead of its catalog
+    /// keys when given (RT-2416: the site lacks the catalog key columns). A NULL is kept in
+    /// every site key column but the first.
+    pub fn map_keyed(
+        &self,
+        vendor_table: &str,
+        row: &VendorRow,
+        site_keys: Option<&[String]>,
+    ) -> Result<MappedRow, MappingError> {
         let plan = self.plan_for(vendor_table)?;
         let table = &plan.table;
         let Some(pg_target) = table.pg_target.clone().filter(|t| !t.is_empty()) else {
@@ -284,9 +296,10 @@ impl CatalogRowMapper {
             // Raw landing: vendor names kept; the leading logical key column is required, a
             // NULL in a later overlay key column is kept as a null key value.
             let mut leading = true;
-            for vendor_key in table.keys() {
+            let nullable_tail = table.keys_from_overlay || site_keys.is_some();
+            for vendor_key in site_keys.unwrap_or(table.keys()) {
                 let value = match try_get_canonical(&canon.columns, vendor_key) {
-                    Some(v) if v.is_some() || (!leading && table.keys_from_overlay) => v.clone(),
+                    Some(v) if v.is_some() || (!leading && nullable_tail) => v.clone(),
                     _ => return Err(missing(vendor_key)),
                 };
                 key.set(vendor_key, value);
