@@ -424,6 +424,52 @@ fn scenario_files_are_cited_statements() {
     }
 }
 
+/// Top-level comma count of a parenthesised list (quotes and nested parentheses kept whole).
+fn list_len(s: &str) -> usize {
+    let (mut depth, mut quoted, mut n) = (0i32, false, 1usize);
+    for ch in s.chars() {
+        match ch {
+            '\'' => quoted = !quoted,
+            '(' if !quoted => depth += 1,
+            ')' if !quoted => depth -= 1,
+            ',' if !quoted && depth == 0 => n += 1,
+            _ => {}
+        }
+    }
+    n
+}
+
+/// Every `Insert Into T(cols) Values(vals)` gives one value per column (RT-2195: the
+/// CreateNewCheck 163060 tmpInvoice insert lost StsCode8, 41 columns against 40 values).
+#[test]
+fn scenario_inserts_have_one_value_per_column() {
+    for (n, text) in [
+        ("baseline", include_str!("../scenarios/baseline.yaml")),
+        ("note", include_str!("../scenarios/note.yaml")),
+        ("cash", include_str!("../scenarios/cash.yaml")),
+        ("discount", include_str!("../scenarios/discount.yaml")),
+    ] {
+        for s in parse(text).steps {
+            let sql = s.sql.trim();
+            let lower = sql.to_ascii_lowercase();
+            let (Some(open), Some(vals)) = (lower.find('('), lower.find(") values(")) else {
+                continue;
+            };
+            if !lower.starts_with("insert into") || !sql.ends_with(')') {
+                continue;
+            }
+            let cols = &sql[open + 1..vals];
+            let values = &sql[vals + ") values(".len()..sql.len() - 1];
+            assert_eq!(
+                list_len(cols),
+                list_len(values),
+                "{n}: {}: columns vs values\n{sql}",
+                s.cite
+            );
+        }
+    }
+}
+
 #[test]
 fn replay_note() {
     replay("note", include_str!("../scenarios/note.yaml"));
