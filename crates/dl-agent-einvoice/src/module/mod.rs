@@ -1,6 +1,9 @@
 //! The dl-agent module: wires the sealed config, the collector thread and the relay worker
 //! into [`dl_agent::supervisor::Module`].
 //!
+//! With `relay_enabled: false` (collect-only, RT-2467) the relay worker is not started and
+//! no provider transport is built: the relay is the module's only provider egress.
+//!
 //! The module is opt-in (`modules.einvoice.enabled = true`). Without `config.enc` it stays
 //! degraded ("not enrolled") and looks for the file again every 30 s; it does not fail and
 //! restart. Blocking calls (SQL, platform, provider) cannot be interrupted, so the workers
@@ -230,7 +233,10 @@ fn run_enrolled(
         ctx.report(Severity::Error, "einvoice_outbox_failed", &e, m);
         Error::Module(format!("open outbox: {e}"))
     })?;
-    let relay_hub = Platform::new(&cfg.platform_base_url, &cfg.api_key, cfg.device_id);
+    // Collect-only builds neither the relay's platform client nor its provider transport.
+    let relay_hub = settings
+        .relay_enabled
+        .then(|| Platform::new(&cfg.platform_base_url, &cfg.api_key, cfg.device_id));
     let cli = Platform::new(&cfg.platform_base_url, &cfg.api_key, cfg.device_id);
     let wb_hub = Platform::new(&cfg.platform_base_url, &cfg.api_key, cfg.device_id);
     let diagnoser = Diagnoser::new(
@@ -276,28 +282,32 @@ fn run_enrolled(
             return Err(e);
         }
     }
-    let (rstop, rshared, rctx) = (stop.clone(), shared.clone(), ctx.clone());
-    let relay = spawn("einvoice-relay", move || {
-        let Some(_one) = exclusive(&RELAY_BUSY, &rstop) else {
-            return;
-        };
-        let stats = rshared.stats.clone();
-        let mut w = Worker::new(relay_hub, HttpTransport::new(), rstop, stats, rctx);
-        if w.run() == Exit::Replaced {
-            rshared.replaced.store(true, Ordering::Relaxed);
+    if let Some(relay_hub) = relay_hub {
+        let (rstop, rshared, rctx) = (stop.clone(), shared.clone(), ctx.clone());
+        let relay = spawn("einvoice-relay", move || {
+            let Some(_one) = exclusive(&RELAY_BUSY, &rstop) else {
+                return;
+            };
+            let stats = rshared.stats.clone();
+            let mut w = Worker::new(relay_hub, HttpTransport::new(), rstop, stats, rctx);
+            if w.run() == Exit::Replaced {
+                rshared.replaced.store(true, Ordering::Relaxed);
+            }
+        });
+        match relay {
+            Ok(h) => workers.push(("relay", h)),
+            Err(e) => {
+                stop.stop();
+                return Err(e);
+            }
         }
-    });
-    match relay {
-        Ok(h) => workers.push(("relay", h)),
-        Err(e) => {
-            stop.stop();
-            return Err(e);
-        }
+    } else {
+        log::info(
+            "einvoice collect-only: relay off, no e-invoice provider calls",
+            &[("setting", V::S("modules.einvoice.relay_enabled = false"))],
+        );
     }
-    let running = format!(
-        "collecting every {} s; write-back on arrival; relay on",
-        interval.as_secs()
-    );
+    let running = running_detail(interval, settings.relay_enabled);
     ctx.set_running(&running);
     log::info("einvoice module started", &[("detail", V::S(&running))]);
 
@@ -309,6 +319,19 @@ fn run_enrolled(
     stop.stop();
     finish(workers);
     result
+}
+
+/// The running status line: the module status the hub sees and `einvoice.status` detail.
+fn running_detail(interval: Duration, relay_enabled: bool) -> String {
+    let relay = if relay_enabled {
+        "relay on"
+    } else {
+        "relay off (collect-only)"
+    };
+    format!(
+        "collecting every {} s; write-back on arrival; {relay}",
+        interval.as_secs()
+    )
 }
 
 /// The module thread's loop: commands, metrics, health and worker crashes.
@@ -428,6 +451,19 @@ mod tests {
     /// Looks `n` watch periods after `start`.
     fn look(w: &mut ConfigWatch, start: Instant, n: u32) -> bool {
         w.changed(start + CONFIG_WATCH * n)
+    }
+
+    #[test]
+    fn running_detail_names_the_relay_state() {
+        let d = Duration::from_secs(30);
+        assert_eq!(
+            running_detail(d, true),
+            "collecting every 30 s; write-back on arrival; relay on"
+        );
+        assert_eq!(
+            running_detail(d, false),
+            "collecting every 30 s; write-back on arrival; relay off (collect-only)"
+        );
     }
 
     #[test]
