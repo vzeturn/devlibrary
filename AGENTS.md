@@ -1,6 +1,6 @@
 # devlibrary: rules for sessions
 
-- dl-agent releases target windows-x86_64 only (owner 2026-12-07; `scripts/release/lib.sh` default `REL_TARGETS`).
+- dl-agent releases target windows-x86_64 + windows7-x86_64 (owner 2026-12-08 RT-2454; `scripts/release/lib.sh` default `REL_TARGETS`).
 
 ## Gotchas
 
