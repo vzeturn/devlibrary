@@ -39,6 +39,13 @@ VALUES (1, 'VND', 'Vietnam Dong', 1, 1, 0, 1, 1, 0, 1);
 -- One outlet.
 INSERT dbo.DefRVCList (RVCNo, RVCName, Status, RVCType) VALUES (1, N'ORACLE TEST OUTLET', 1, 0);
 INSERT dbo.RVCDef (RVC, RVCName, isActive, Status) VALUES (1, 'ORACLE TEST OUTLET', 1, 1);
+-- The outlet's business date: POS WIN reads it per RVC from Para, not GlobPara
+-- (mdlMain.CreateNewCheck 163010: Select ParaStr from Para where RVC=.. And ParaName='CurYear'), and so do the
+-- agent verbs (batches.rs order.check_open). Same date as the GlobPara rows above.
+INSERT dbo.Para (ParaName, ParaStr, ParaType, ParaDesc, RVC, Status) VALUES
+ ('CurYear', '2026', 1, 'Oracle test business year', 1, 1),
+ ('CurMonth', '12', 1, 'Oracle test business month', 1, 1),
+ ('CurDay', '7', 1, 'Oracle test business day', 1, 1);
 
 -- One synthetic cashier (PIN 1111) on that outlet.
 -- frmLogin matches the keypad entry against CashierDef.TouchID (joined to CashierRVC of the picked outlet).
