@@ -223,7 +223,12 @@ impl PendingQuerier for SelectQuerier<'_> {
         self.upgrade_select_sp(source, sp)
     }
 
-    fn query(&self, source: &str, call: &PendingCall) -> Result<Vec<PendingRow>, String> {
+    fn query(
+        &self,
+        source: &str,
+        call: &PendingCall,
+        timeout: Duration,
+    ) -> Result<Vec<PendingRow>, String> {
         let sp = self.sql.select_sp(source);
         let mut q = Call::new(Q::Pending, source)
             .sp(sp)
@@ -240,7 +245,7 @@ impl PendingQuerier for SelectQuerier<'_> {
                 .arg("ChangedFrom", Arg::OptTime(call.changed_from))
                 .arg("After", Arg::OptStr(call.after.as_deref()));
         }
-        let rs = self.sql.run(&q, self.timeout).map_err(|e| {
+        let rs = self.sql.run(&q, timeout).map_err(|e| {
             err(
                 &format!(
                     "agent: select pending collect ({source}, mode {})",
@@ -409,8 +414,12 @@ impl Sql {
         timeout: Duration,
     ) -> Result<PendingKeys, String> {
         validate_sp_name(self.select_sp(source))?;
+        // RT-2324: the new-bill select may use all of `timeout`; edit detection gets a
+        // short share of it (see `pending::edit_query_timeout`).
+        let now = std::time::Instant::now();
+        let deadline = now.checked_add(timeout).unwrap_or(now);
         let q = SelectQuerier { sql: self, timeout };
-        let sel = self.pending.select(&q, source, limit, from)?;
+        let sel = self.pending.select(&q, source, limit, from, deadline)?;
         Ok(PendingKeys {
             keys: collect_keys(source, sel.ids),
             edit_error: sel.edit_error,
@@ -440,7 +449,7 @@ impl Sql {
             changed_from: None,
             after: None,
         };
-        let rows = q.query(source, &call)?;
+        let rows = q.query(source, &call, timeout)?;
         Ok(collect_keys(
             source,
             rows.into_iter().map(|r| r.id).collect(),
@@ -471,6 +480,7 @@ impl Sql {
                     changed_from: None,
                     after,
                 },
+                timeout,
             )
         });
         (started.elapsed(), r)
