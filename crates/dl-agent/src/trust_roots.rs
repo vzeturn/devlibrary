@@ -3,8 +3,8 @@
 //! `arrival.pms.id.vn` serves a Let's Encrypt chain that ends at ISRG Root X2 (cross-signed by
 //! ISRG Root X1). Windows 7 / Server 2008 R2 (NT 6.1) boxes without automatic root updates lack
 //! both, so SChannel reports "TLS certificate is not trusted". The service adds the two bundled
-//! roots to `LocalMachine\ROOT` when they are absent: once per start, idempotent, pinned by
-//! SHA-256, NT < 6.2 only.
+//! roots to `LocalMachine\ROOT` when they are absent: once per start, after the boot is counted,
+//! on its own thread, idempotent, pinned by SHA-256, NT < 6.2 only.
 
 use std::io;
 
@@ -89,6 +89,20 @@ pub fn ensure_with(
             "cannot add the root certificates for the clouds: {e}"
         )),
     })
+}
+
+/// Runs [`ensure`] on its own thread. The agent calls it once the boot is counted
+/// ([`crate::update::on_boot`]): a crash in it still rolls an update back, and a hang cannot
+/// hold up the agent (RT-2454: called before the boot count, 1.4.34 left a box with no
+/// heartbeat and no rollback).
+#[cfg(windows)]
+pub fn spawn() {
+    if let Err(e) = std::thread::Builder::new()
+        .name("trust-roots".into())
+        .spawn(ensure)
+    {
+        dl_log::warn!("cannot start the root certificate check"; error = %e);
+    }
 }
 
 /// Adds the bundled roots to the machine store on NT < 6.2 and logs one line.
