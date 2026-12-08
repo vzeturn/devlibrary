@@ -336,7 +336,7 @@ fn db_names(template: &str, placeholders: &[String], text: &str) -> Option<Names
 
 /// What a read sends its statements on: the store connection or a [`Db`].
 pub trait Reader {
-    /// Runs `sql` with `params` and reads every result set ([`sql::query`]).
+    /// Runs `sql` with `params` and reads every result set (`sql::query`).
     ///
     /// # Errors
     /// The server or the driver; on a registry session also a statement or parameter that is

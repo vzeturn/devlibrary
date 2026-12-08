@@ -148,7 +148,19 @@ fn verify_none_accepts_self_signed() {
     let Some(r) = connect(host, Config::new(host).verify(Verify::None)) else {
         return;
     };
-    let mut tls = r.unwrap();
+    let mut tls = match r {
+        // The same reset from CI networks as in `bad_certificates_are_refused`.
+        Err(Error::Io(e))
+            if matches!(
+                e.kind(),
+                io::ErrorKind::ConnectionReset | io::ErrorKind::UnexpectedEof
+            ) && std::env::var("DL_TLS_REQUIRE_NETWORK").as_deref() != Ok("1") =>
+        {
+            eprintln!("note: skipping {host}, the server dropped the connection: {e}");
+            return;
+        }
+        r => r.unwrap(),
+    };
     let resp = get(&mut tls, host);
     assert!(resp.starts_with("HTTP/1.1 200"), "{resp:.80}");
 }
