@@ -7,9 +7,11 @@ use super::error::{CaptureError, ErrorKind, Result};
 use super::plan::PlanTable;
 use super::report::{CaptureReport, RejectedRow};
 use super::sinks::BlobItem;
+use super::site_keys::OCCURRENCE_KEY;
 use super::source::{VendorRow, column};
 use super::state::Shadow;
 use crate::contracts::hashing::ordinal_cmp;
+use crate::contracts::map::StrMap;
 use crate::contracts::mapping::{CatalogRowMapper, MappedRow, MappingError, RawValue};
 use crate::contracts::wire::{SyncBlobRef, SyncRow, SyncTombstone};
 
@@ -113,7 +115,7 @@ pub fn capture(
 ) -> Result<Vec<CapturedRow>> {
     let mut captured = Vec::new();
     for raw in rows {
-        match mapper.map(plan.name(), &raw) {
+        match mapper.map_keyed(plan.name(), &raw, plan.site_keys.as_deref()) {
             Ok(mapped) => {
                 let base_key = key_codec::encode(&mapped.key);
                 captured.push(CapturedRow {
@@ -135,6 +137,9 @@ pub fn capture(
         }
     }
     drop_shadowed_defaults(&mut captured, report);
+    if plan.site_keys.is_some() {
+        number_site_occurrences(&mut captured);
+    }
     assign_occurrences(&mut captured, report);
     Ok(captured)
 }
@@ -152,6 +157,42 @@ fn drop_shadowed_defaults(rows: &mut Vec<CapturedRow>, report: &mut CaptureRepor
     let before = rows.len();
     rows.retain(|r| r.mapped.defaulted_keys.is_empty() || !explicit.contains(&r.base_key));
     report.null_keys_shadowed += (before - rows.len()) as i32;
+}
+
+/// RT-2416: rows of a site-keyed table that share the site key (identical lines) are
+/// numbered in their key, ordered by hash like [`assign_occurrences`], so each is its own
+/// cloud row and its own tombstone; a `#n` suffix alone would merge them on the wire.
+fn number_site_occurrences(rows: &mut [CapturedRow]) {
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    let mut index: HashMap<String, usize> = HashMap::new();
+    for (i, r) in rows.iter().enumerate() {
+        let g = *index.entry(r.base_key.clone()).or_insert_with(|| {
+            groups.push(Vec::new());
+            groups.len() - 1
+        });
+        groups[g].push(i);
+    }
+    for mut members in groups {
+        members.sort_by(|&a, &b| ordinal_cmp(rows[a].hash(), rows[b].hash()));
+        for (n, &i) in members.iter().enumerate() {
+            let r = &mut rows[i];
+            let mut entries: Vec<(String, Option<String>)> = r
+                .mapped
+                .key
+                .iter()
+                .map(|(k, v)| (k.to_owned(), v.clone()))
+                .collect();
+            entries.push((OCCURRENCE_KEY.to_owned(), Some(n.to_string())));
+            entries.sort_by(|a, b| ordinal_cmp(&a.0, &b.0));
+            let mut key = StrMap::new();
+            for (k, v) in entries {
+                key.insert(k, v);
+            }
+            r.mapped.key = key;
+            r.base_key = key_codec::encode(&r.mapped.key);
+            r.state_key = r.base_key.clone();
+        }
+    }
 }
 
 /// Rows sharing a key get ordered `#n` suffixes (by hash, ordinal).

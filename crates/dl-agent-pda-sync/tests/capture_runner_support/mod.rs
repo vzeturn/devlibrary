@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use dl_agent_pda_sync::capture::source::value_or_null;
+use dl_agent_pda_sync::capture::source::{SiteColumn, value_or_null};
 use dl_agent_pda_sync::capture::{
     BatchStore, BlobStore, CaptureError, CaptureRunnerDependencies, CaptureSource, CaptureState,
     CaptureTimings, InMemoryCaptureState, PollBudget, Result, RuntimeConfigSource, SourceQuery,
@@ -140,6 +140,15 @@ impl FakeVendorSource {
 }
 
 impl CaptureSource for FakeVendorSource {
+    fn columns(&self, table: &str, _ctx: &Ctx) -> Result<Option<Vec<SiteColumn>>> {
+        self.check()?;
+        Ok(lock(&self.tables)
+            .iter()
+            .find(|(t, _)| eq_ignore_case(t, table))
+            .and_then(|(_, r)| r.first())
+            .map(|r| r.iter().map(|(k, _)| SiteColumn::new(k, "")).collect()))
+    }
+
     fn table_exists(&self, table: &str, _ctx: &Ctx) -> Result<bool> {
         self.check()?;
         Ok(lock(&self.tables)
@@ -165,6 +174,21 @@ impl CaptureSource for FakeVendorSource {
             return Err(e);
         }
         let tables = lock(&self.tables);
+        // SQL Server rejects an ORDER BY on a column the table lacks (SQL 207, RT-2416).
+        let first = tables
+            .iter()
+            .find(|(t, _)| eq_ignore_case(t, &q.table))
+            .and_then(|(_, r)| r.first());
+        if let Some(c) =
+            first.and_then(|f| q.order_by.iter().find(|c| f.get_ignore_case(c).is_none()))
+        {
+            let mut e = CaptureError::invalid_operation(format!(
+                "Invalid column name '{c}' in dbo.{}.",
+                q.table
+            ));
+            e.mark_schema_fault(&q.table);
+            return Err(e);
+        }
         let key = |r: &VendorRow| -> Vec<RawValue> {
             q.order_by.iter().map(|c| value_or_null(r, c)).collect()
         };
