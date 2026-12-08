@@ -99,9 +99,18 @@ export async function gateAgents(db: D1Database, product: string, version: strin
   }));
 }
 
+/**
+ * Fingerprints recorded for a version. With errorsOnly (the version under test), a fingerprint
+ * whose reports all come from revoked agents is left out: a revoked agent cannot block a gate
+ * forever (RT-2324). The previous-version baseline (errorsOnly false) keeps every fingerprint.
+ */
 export async function fingerprintsFor(db: D1Database, version: string, errorsOnly: boolean): Promise<string[]> {
   const sql = errorsOnly
-    ? `SELECT fingerprint FROM report_versions WHERE version = ?1 AND severity IN ('error', 'critical')`
+    ? `SELECT rv.fingerprint FROM report_versions rv
+       WHERE rv.version = ?1 AND rv.severity IN ('error', 'critical')
+         AND NOT (EXISTS (SELECT 1 FROM reports r WHERE r.fingerprint = rv.fingerprint)
+                  AND NOT EXISTS (SELECT 1 FROM reports r JOIN agents a ON a.id = r.agent_id
+                                  WHERE r.fingerprint = rv.fingerprint AND a.revoked_at IS NULL))`
     : `SELECT fingerprint FROM report_versions WHERE version = ?1`;
   const res = await db.prepare(sql).bind(version).all<{ fingerprint: string }>();
   return res.results.map((r) => r.fingerprint);

@@ -9,9 +9,9 @@ async function beat(version: string, extra: Record<string, unknown> = {}): Promi
   const res = await signed(env, canary, 'POST', '/v1/heartbeat', heartbeatBody(canary, version, extra));
   expect(res.status).toBe(200);
 }
-async function report(version: string, fingerprint: string, severity = 'error'): Promise<void> {
+async function report(version: string, fingerprint: string, severity = 'error', from: TestAgent = canary): Promise<void> {
   const r = { fingerprint, severity, module: 'pda-sync', code: 'x', message: 'm', first_seen: T0, last_seen: T0, count: 1, agent_version: version };
-  expect((await signed(env, canary, 'POST', '/v1/reports', { reports: [r] })).status).toBe(200);
+  expect((await signed(env, from, 'POST', '/v1/reports', { reports: [r] })).status).toBe(200);
 }
 const promote = (body: Record<string, unknown>): Promise<Response> =>
   admin(env, 'POST', '/admin/releases/dl-agent/1.0.1/promote', { manifest: manifestText('1.0.1', 'stable', T0 + 3 * H), ...body });
@@ -94,6 +94,17 @@ describe('releases', () => {
     await report('1.0.1', 'aaaa', 'warning');
     expect(await failing()).toEqual([]);
     await report('1.0.1', 'bbbb', 'critical');
+    expect(await failing()).toEqual(['no_new_errors']);
+  });
+
+  it('gate: no_new_errors ignores fingerprints only revoked agents reported (RT-2324)', async () => {
+    await soak();
+    const other = await enrollAgent(env, 'demo2', { demo: true });
+    await report('1.0.1', 'dddd', 'error', other);
+    expect(await failing()).toEqual(['no_new_errors']);
+    expect((await admin(env, 'POST', `/admin/agents/${other.id}/revoke`)).status).toBe(200);
+    expect(await failing()).toEqual([]);
+    await report('1.0.1', 'dddd', 'error', canary);
     expect(await failing()).toEqual(['no_new_errors']);
   });
 
