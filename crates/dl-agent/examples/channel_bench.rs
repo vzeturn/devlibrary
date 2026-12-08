@@ -15,9 +15,7 @@ use std::time::{Duration, Instant};
 
 use dl_agent::Error;
 use dl_agent::sql::pool::{Connection, Connector, Pool, PoolOptions};
-
-/// Agent ops in flight at once (`dl_agent_ops::wire::INFLIGHT_CAP`).
-const INFLIGHT_CAP: usize = 8;
+use dl_agent_ops::wire::INFLIGHT_CAP;
 
 struct Conn;
 impl Connection for Conn {

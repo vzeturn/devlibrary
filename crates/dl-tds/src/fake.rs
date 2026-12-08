@@ -61,6 +61,9 @@ pub struct Script {
     pub server_version: Option<(u8, u8, u16)>,
     /// Token streams answered to the requests after login, in order; `DONE` afterwards.
     pub responses: Vec<Vec<u8>>,
+    /// Pause before answering the request after login at the same index (none past the
+    /// end): a slow statement, for timeout tests.
+    pub delays: Vec<std::time::Duration>,
 }
 
 /// What one client connection did.
@@ -398,8 +401,12 @@ fn serve(mut s: TcpStream, script: &Script, rec: &Recorder) -> io::Result<()> {
     rec.update(|a| a.logged_in = true);
     send(&mut s, REPLY, &ack)?;
     let mut answers = script.responses.iter();
+    let mut delays = script.delays.iter();
     while read_message(&mut s).is_ok() {
         rec.update(|a| a.requests += 1);
+        if let Some(d) = delays.next() {
+            thread::sleep(*d);
+        }
         match answers.next() {
             Some(r) => send(&mut s, REPLY, r)?,
             None => send(&mut s, REPLY, &done())?,

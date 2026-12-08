@@ -384,3 +384,56 @@ fn the_embedded_manifest_still_loads() {
     }
     assert!(m.lookup("fo.masterdata.transactioncodes").is_some());
 }
+
+/// RT-1162: the core pool sets its `query_timeout` (15 s by default) on every checkout,
+/// but each statement of an op runs with the op's own time left (`timeout_ms`), so an op
+/// that runs past the pool default is not cut there. Scaled down: pool 200 ms, op 5000 ms,
+/// every statement 600 ms. A caller without an op context keeps the pool default.
+#[test]
+fn an_op_on_a_shared_pool_runs_past_the_pool_query_timeout_up_to_its_timeout_ms() {
+    let slow = Duration::from_millis(600);
+    let srv = FakeServer::start(Script {
+        never_encrypt: true,
+        // The connector's SET LOCK_TIMEOUT, BEGIN TRANSACTION, then the select.
+        responses: vec![Vec::new(), Vec::new(), two_rows()],
+        delays: vec![slow; 8],
+        ..Script::default()
+    })
+    .unwrap();
+    let port = srv.addr().port();
+    let doc = dl_json::json!({"databases": {"SMILE_FO": {
+        "connection": format!("Server=127.0.0.1,{port};Database=SMILE_FO;User Id=u;Password=p;Encrypt=false")
+    }}});
+    let shared = dl_agent::sql::SqlPools::from_json(&doc).unwrap().get("SMILE_FO").unwrap();
+    shared.set_options(dl_agent::sql::PoolOptions {
+        max_connections: 1,
+        query_timeout: Some(Duration::from_millis(200)),
+        ..dl_agent::sql::PoolOptions::default()
+    });
+    let mut dbs = db::Pools::new();
+    dbs.insert(
+        "SMILE_FO".into(),
+        Arc::new(Pool::shared("SMILE_FO", Arc::clone(&shared))),
+    );
+    let ex = SqlExecutor {
+        manifest: Arc::new(manifest()),
+        dbs,
+        limits: Limits::default(),
+        log: Logger::discard(),
+    };
+    let started = Instant::now();
+    let res = ex.execute(&Ctx::background(), &op_frame(r#"{"roomType":"DLX"}"#));
+    assert_eq!(res.status, wire::STATUS_APPLIED, "{:?}", res.error);
+    assert_eq!(res.rowcounts, [2]);
+    assert!(started.elapsed() >= slow * 2, "begin and the select each took {slow:?}");
+    assert_eq!(
+        srv.attempts()[0].requests,
+        4,
+        "set lock_timeout, begin, the select, rollback"
+    );
+
+    // Outside an op the checkout's pool default still bounds a statement.
+    let mut conn = shared.get().unwrap();
+    let err = conn.batch("SELECT 1").expect_err("cut at the pool query_timeout");
+    assert!(matches!(err, dl_tds::Error::Timeout), "{err:?}");
+}
