@@ -1,0 +1,5 @@
+# RT-2195: A (POS WIN replay) vs B (agent) tables that differ for a known, classified reason.
+# One line per table: <table> | <classification> | <evidence>. A differing table not listed here fails the replay.
+# A line here is a REAL agent parity gap kept visible, not a scenario error: remove it once the agent matches.
+tmpInvoiceInfo | agent gap: B writes CurPage=1, CurLine=0, Printed=0, Ordered=0, PrintType=0, POS WIN leaves them NULL | POS WIN mdlMain.CreateNewCheck 163090 "Insert Into tmpInvoiceInfo(CheckNo)"; agent batches.rs:67
+tmpTrnInfo | agent gap: B writes PToCheck/PToOrder/Void/OrderQty and no ChkQty, POS WIN writes ChkQty+POrderTime; TrnNo follows tmpTrn.TrnSeq (see tmpTrn) | POS WIN frmCheck.HideCheck 17139; agent batches.rs:367, batches_folio.rs:349

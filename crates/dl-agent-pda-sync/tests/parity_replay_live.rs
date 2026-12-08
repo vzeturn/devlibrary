@@ -346,6 +346,11 @@ fn replay(name: &str, text: &str) {
     let (a, b) = (format!("{src}_ra"), format!("{src}_rb"));
     let _clones = Clones::of(&t.pos.admin, &src, &[a.clone(), b.clone()]);
     let admin = &t.pos.admin;
+    for db in [&a, &b] {
+        exec_on(admin, db, REBIND_SMILE_POS, "rebind smile_pos (clone)");
+    }
+    let known = known_diffs();
+    let mut unknown: Vec<String> = Vec::new();
 
     let mut vars: HashMap<String, String> = HashMap::new();
     vars.insert("rvc".into(), RVC.to_string());
@@ -394,6 +399,12 @@ fn replay(name: &str, text: &str) {
         let r = compare(&s_a, &s_b, &rules).unwrap();
         report::write(&r, &dir).unwrap();
         eprintln!("{}", report::markdown(&r));
+        for td in r.tables.iter().filter(|td| td.differences() > 0) {
+            let bare = dl_parity_oracle::model::bare(&td.table);
+            if !known.iter().any(|k| k.eq_ignore_ascii_case(bare)) {
+                unknown.push(format!("{phase}:{bare}({})", td.differences()));
+            }
+        }
         let code = exit_code(&Ok(r));
         assert!(
             code == EXIT_EQUAL || code == EXIT_DIFFERENT,
@@ -403,7 +414,55 @@ fn replay(name: &str, text: &str) {
         let _ = std::fs::remove_dir_all(dir.join("b"));
     }
     assert!(phases > 0, "{name}: no phase");
+    assert!(
+        unknown.is_empty(),
+        "{name}: A/B diffs not in scenarios/known-diffs.txt: {}",
+        unknown.join(", ")
+    );
 }
+
+/// Tables of `scenarios/known-diffs.txt` (classified agent gaps, each with its reason and evidence).
+fn known_diffs() -> Vec<String> {
+    include_str!("../scenarios/known-diffs.txt")
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| {
+            let mut parts = l.split('|').map(str::trim);
+            let table = parts.next().unwrap_or_default().to_owned();
+            assert!(
+                parts.next().is_some_and(|c| !c.is_empty()) && parts.next().is_some_and(|e| !e.is_empty()),
+                "known-diffs.txt: {table} needs a classification and evidence"
+            );
+            table
+        })
+        .collect()
+}
+
+/// Vendor procs name the POS database `smile_pos` outright (`spitemposted` line 11 reads
+/// `smile_pos.dbo.Trn`; on a store the database has that name). A clone has another name, so
+/// each such module is re-created on the clone with the prefix pointed at itself (208 otherwise).
+const REBIND_SMILE_POS: &str = r#"SET NOCOUNT ON;
+IF DB_NAME() <> N'smile_pos'
+BEGIN
+    DECLARE @d nvarchar(max), @i int;
+    DECLARE m CURSOR LOCAL FAST_FORWARD FOR
+        SELECT definition FROM sys.sql_modules
+        WHERE definition LIKE N'%smile[_]pos.%' OR definition LIKE N'%\[smile[_]pos\].%' ESCAPE N'\';
+    OPEN m;
+    FETCH NEXT FROM m INTO @d;
+    WHILE @@FETCH_STATUS = 0
+    BEGIN
+        SET @d = REPLACE(REPLACE(@d, N'[smile_pos].', N''), N'smile_pos.', N'');
+        SET @i = PATINDEX(N'%CREATE%', @d);
+        SET @d = STUFF(@d, @i, 6, N'ALTER');
+        EXEC (@d);
+        FETCH NEXT FROM m INTO @d;
+    END;
+    CLOSE m;
+    DEALLOCATE m;
+END;
+SELECT 0;"#;
 
 #[test]
 fn scenario_files_are_cited_statements() {
