@@ -23,9 +23,9 @@ use crate::util::ctx::Ctx;
 
 /// The RVC's POS business date parts (`Para` `CurYear`, `CurMonth`, `CurDay`), NULL when unset.
 pub const POS_DATE_SQL: &str = concat!(
-    "SELECT MAX(CASE WHEN ParaName = 'CurYear' THEN TRY_CAST(ParaStr AS INT) END) AS CurYear,\n",
-    "       MAX(CASE WHEN ParaName = 'CurMonth' THEN TRY_CAST(ParaStr AS INT) END) AS CurMonth,\n",
-    "       MAX(CASE WHEN ParaName = 'CurDay' THEN TRY_CAST(ParaStr AS INT) END) AS CurDay\n",
+    "SELECT MAX(CASE WHEN ParaName = 'CurYear' THEN CASE WHEN ParaStr = '' THEN 0 WHEN ParaStr NOT LIKE '%[^0-9]%' AND LEN(ParaStr) <= 9 THEN CAST(ParaStr AS INT) END END) AS CurYear,\n",
+    "       MAX(CASE WHEN ParaName = 'CurMonth' THEN CASE WHEN ParaStr = '' THEN 0 WHEN ParaStr NOT LIKE '%[^0-9]%' AND LEN(ParaStr) <= 9 THEN CAST(ParaStr AS INT) END END) AS CurMonth,\n",
+    "       MAX(CASE WHEN ParaName = 'CurDay' THEN CASE WHEN ParaStr = '' THEN 0 WHEN ParaStr NOT LIKE '%[^0-9]%' AND LEN(ParaStr) <= 9 THEN CAST(ParaStr AS INT) END END) AS CurDay\n",
     "  FROM dbo.Para\n",
     " WHERE RVC = @Rvc AND ParaName IN ('CurYear', 'CurMonth', 'CurDay');"
 );

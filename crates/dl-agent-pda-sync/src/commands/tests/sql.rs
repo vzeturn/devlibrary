@@ -139,14 +139,11 @@ fn every_batch_is_the_csharp_text_byte_for_byte() {
     cs.extend(cs_consts(CS_OW1D));
     cs.extend(cs_consts(CS_OW1E));
     let rust: &[(&str, &str)] = &[
-        ("OpenCheck", b::OPEN_CHECK),
-        ("PostItem", b::POST_ITEM),
         ("PendingSendSeqs", b::PENDING_SEND_SEQS),
         ("SendOrder", b::SEND_ORDER),
         ("VoidUnsent", b::VOID_UNSENT),
         ("VoidSent", b::VOID_SENT),
         ("SetCovers", b::SET_COVERS),
-        ("PostCombo", b::POST_COMBO),
         ("TableInfo", b::TABLE_INFO),
         ("TransferHeader", b::TRANSFER_HEADER),
         ("TransferLineInfo", b::TRANSFER_LINE_INFO),
@@ -158,9 +155,15 @@ fn every_batch_is_the_csharp_text_byte_for_byte() {
         ("MoveSourceLines", b::MOVE_SOURCE_LINES),
         ("MoveLine", b::MOVE_LINE),
         ("MoveLineInfo", b::MOVE_LINE_INFO),
-        ("LogTrnMove", b::LOG_TRN_MOVE),
     ];
-    assert_eq!(cs.len(), rust.len(), "every C# batch has its Rust constant");
+    // OpenCheck, PostItem, PostCombo and LogTrnMove moved past the C# text (SQL Server 2008 R2:
+    // no TRY_CONVERT / THROW / STRING_SPLIT): the pin files hold them, and `sql_2008_compat`
+    // guards their constructs.
+    assert_eq!(
+        cs.len(),
+        rust.len() + 4,
+        "every C# batch has its Rust constant"
+    );
     for (name, text) in rust {
         assert_eq!(cs.get(*name).map(String::as_str), Some(*text), "{name}");
     }
@@ -233,10 +236,6 @@ fn multi_line_batches_are_the_legacy_text_byte_for_byte() {
             b::RE_CALC_BILL,
             "736AB5355BCF4BB451EEC589BF32E709C502EA2E7FB8FAA48035F011BC751388",
         ),
-        (
-            b::LOG_TRN_MOVE,
-            "CA4CA9D915054C631E22B85453A52AC3D4E44A3A9C4120B045B12E3B878539DA",
-        ),
     ] {
         assert_eq!(sha256(text), pin);
     }
@@ -247,14 +246,6 @@ fn covers_batch_is_the_legacy_text_byte_for_byte() {
     assert_eq!(
         sha256(b::SET_COVERS),
         "EB4B222AE41DC0F32E4731310D6832870B3F9E847F7779CC2045E27CDB2C1387"
-    );
-}
-
-#[test]
-fn combo_batch_is_pinned() {
-    assert_eq!(
-        sha256(b::POST_COMBO),
-        "45B5FD454EC1C43BB1579FAD4B263F48EC011CB5813D800EC18ED860BB93C908"
     );
 }
 

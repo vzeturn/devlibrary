@@ -136,10 +136,12 @@ fn windows_only_authentication_is_a_failed_finding_in_a_dry_run() {
 }
 
 #[test]
-fn the_version_floor_is_sql_server_2012() {
+fn the_version_floor_is_sql_server_2008() {
     for (version, accepted) in [
-        ("10.50.6000.34", false),
-        ("10.0.6000.29", false),
+        ("9.0.5000.0", false),
+        ("8.0.2039", false),
+        ("10.0.6000.29", true),
+        ("10.50.6000.34", true),
         ("11.0.7001.0", true),
         ("16.0.4135.4", true),
     ] {
@@ -150,15 +152,15 @@ fn the_version_floor_is_sql_server_2012() {
         if !accepted {
             assert_eq!(r.failed_codes(), [codes::SQL_SERVER_TOO_OLD]);
             assert_eq!(r.findings.len(), 1);
-            assert!(r.findings[0].message.contains("2012"));
+            assert!(r.findings[0].message.contains("2008"));
         }
     }
 }
 
 #[test]
-fn a_server_below_2012_refuses_a_real_run() {
+fn a_server_below_2008_refuses_a_real_run() {
     let e = E::new();
-    e.set_server(|s| s.product_version = "10.50.6000.34".to_owned());
+    e.set_server(|s| s.product_version = "9.0.5000.0".to_owned());
     assert_eq!(
         code_of(e.enroll(false, None, Code::Valid)),
         codes::SQL_SERVER_TOO_OLD

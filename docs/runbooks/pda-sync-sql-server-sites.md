@@ -8,6 +8,18 @@ SMILE POS runs on SQL Server. Mode switching itself is in `pda-sync-registry-swi
 - SQL Server 2017 and 2022 are the versions the live tests run on (`scripts/live-sql.sh` defaults to
   `2022-latest` and `2017-latest`). Any other version is untested: run the live tests on that tag first
   (`crates/dl-agent-pda-sync/scripts/live-sql.sh <tag>`).
+- SQL Server 2008 and 2008 R2 (major 10, RT-2467/RT-2494 An Lam): the preflight accepts major 10 and the
+  enroll bootstrap (scripts 050..270 and the narrowing probes) uses only 2008 T-SQL (`sp_addrolemember`,
+  `sp_droprolemember`, `IS_MEMBER`). `tests/sql_2008_compat.rs` fails on any 2012+ only construct in those
+  scripts and in the SQL of `src/commands` (order, folio, money card, stock, A/R, counters). No 2008 engine runs
+  in CI (no container image exists), so this is a static guard plus the fake-server tests, not a live run.
+  The write path (RT-2467 phase 2) uses no `THROW`, `TRY_CAST`/`TRY_CONVERT`, `CONCAT`, `IIF`,
+  `STRING_SPLIT`, `OFFSET/FETCH` or ordered window. Two behaviours differ from a 2012+ server only in form:
+  a refusal is `RAISERROR(N'[#n] text', 16, 1); RETURN;` (number 50000 on the wire; `CommandError::sql_number`
+  reads the `[#n]` tag, so 1205/1222 retry, 229/230/262 missing grants and 51101/51102 refusals still match),
+  and a guarded cast (`CASE WHEN s NOT LIKE '%[^0-9]%' AND LEN(s) <= 9 THEN CAST(...)`) gives NULL for a negative
+  or scientific-notation text where `TRY_CAST` accepted it; counters, the POS date, the hotel interface type and
+  the stock tail are non-negative digits in practice.
 - The agent connects with `Encrypt=Required`; the server must accept TLS.
 
 ## Login and grants

@@ -16,7 +16,7 @@ fn the_sql_reads_the_rvc_para_and_the_hotel_parameter_only() {
         "ParaName = 'CurYear'",
         "ParaName = 'CurMonth'",
         "ParaName = 'CurDay'",
-        "TRY_CAST(ParaStr AS INT)",
+        "CAST(ParaStr AS INT)",
     ] {
         assert!(POS_DATE_SQL.contains(has), "{has}");
     }

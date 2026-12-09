@@ -82,9 +82,11 @@ SELECT l.ClassCode, ic.TaxClass, ic.SurChgCls, ic.STaxClass, MAX(d.DtlRate),
        SUM(l.BaseSub), SUM(l.BaseTax), SUM(l.BaseSrc), SUM(l.BaseSTax), SUM(l.BaseTTL)
 FROM @DA_Lines l
 JOIN dbo.IClassDef ic ON ic.ClsCode = l.ClassCode
-JOIN (SELECT TRY_CAST(ClsCode AS INT) AS ClsCode, MAX(TRY_CAST(DisCount AS DECIMAL(19,10))) AS DtlRate
-      FROM dbo.DiscountDtl WHERE RVC = @RVCNo AND MealPeriod = @DA_Meal AND DscCode = @DscCode
-      GROUP BY TRY_CAST(ClsCode AS INT)) d ON d.ClsCode = l.ClassCode
+JOIN (SELECT x.ClsCode, MAX(x.Rate) AS DtlRate
+      FROM (SELECT CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9]%' AND LEN(v.s) <= 9 THEN CAST(v.s AS INT) END AS ClsCode, CAST(DisCount AS DECIMAL(19,10)) AS Rate
+            FROM dbo.DiscountDtl CROSS APPLY (SELECT LTRIM(RTRIM(ClsCode)) AS s) v
+            WHERE RVC = @RVCNo AND MealPeriod = @DA_Meal AND DscCode = @DscCode) x
+      GROUP BY x.ClsCode) d ON d.ClsCode = l.ClassCode
 GROUP BY l.ClassCode, ic.TaxClass, ic.SurChgCls, ic.STaxClass
 ORDER BY l.ClassCode;
 IF NOT EXISTS (SELECT 1 FROM @DA_Cls)
@@ -212,7 +214,7 @@ BEGIN SELECT 1 AS IsOut, 'check_not_open' AS Reason, CAST(0 AS DECIMAL(18,2)) AS
 
 DECLARE @DR_Root NUMERIC(18,0);
 SELECT @DR_Root = CASE WHEN ISNULL(LTRIM(RTRIM(t.Rsv1)), '') = '' THEN t.TrnSeq
-                       ELSE ISNULL(TRY_CAST(LTRIM(RTRIM(t.Rsv1)) AS NUMERIC(18,0)), t.TrnSeq) END
+                       ELSE ISNULL(CASE WHEN LTRIM(RTRIM(t.Rsv1)) NOT LIKE '%[^0-9]%' AND LEN(LTRIM(RTRIM(t.Rsv1))) <= 18 THEN CAST(LTRIM(RTRIM(t.Rsv1)) AS NUMERIC(18,0)) END, t.TrnSeq) END
 FROM dbo.tmpTrn t
 WHERE t.CheckNo = @CheckNo AND t.TrnSeq = @TrnSeq AND t.TrnCode > 100 AND t.TrnCode < 190
   AND EXISTS (SELECT 1 FROM dbo.DiscountCode d WHERE d.DscCode = RTRIM(t.ItemCode));

@@ -24,11 +24,11 @@ pub(super) const VOUCHER_TYPES_SQL: &str = r#"SELECT COUNT(*) FROM {0}.dbo.IVouc
 
 pub(super) const SX_PROFILE_SQL: &str = r#"SELECT ITrnCode, ITrnSub, COUNT_BIG(*) FROM {0}.dbo.INVTrn WHERE PApp = 'SX' GROUP BY ITrnCode, ITrnSub ORDER BY ITrnCode, ITrnSub;"#;
 
-pub(super) const SETTINGS_SQL: &str = r#"SELECT (SELECT TOP 1 TRY_CONVERT(int, LTRIM(RTRIM(CONVERT(varchar(255), p.ParaStr)))) FROM {0}.dbo.GlobPara p
+pub(super) const SETTINGS_SQL: &str = r#"SELECT (SELECT TOP 1 CASE WHEN LTRIM(RTRIM(CONVERT(varchar(255), p.ParaStr))) = '' THEN 0 WHEN LTRIM(RTRIM(CONVERT(varchar(255), p.ParaStr))) NOT LIKE '%[^0-9]%' AND LEN(LTRIM(RTRIM(CONVERT(varchar(255), p.ParaStr)))) <= 9 THEN CAST(LTRIM(RTRIM(CONVERT(varchar(255), p.ParaStr))) AS INT) END FROM {0}.dbo.GlobPara p
          WHERE LTRIM(RTRIM(p.ParaName)) = 'INVCostMethod' ORDER BY DATALENGTH(p.ParaName)),
-       (SELECT TOP 1 TRY_CONVERT(int, LTRIM(RTRIM(CONVERT(varchar(255), p.ParaStr)))) FROM {0}.dbo.GlobPara p
+       (SELECT TOP 1 CASE WHEN LTRIM(RTRIM(CONVERT(varchar(255), p.ParaStr))) = '' THEN 0 WHEN LTRIM(RTRIM(CONVERT(varchar(255), p.ParaStr))) NOT LIKE '%[^0-9]%' AND LEN(LTRIM(RTRIM(CONVERT(varchar(255), p.ParaStr)))) <= 9 THEN CAST(LTRIM(RTRIM(CONVERT(varchar(255), p.ParaStr))) AS INT) END FROM {0}.dbo.GlobPara p
          WHERE LTRIM(RTRIM(p.ParaName)) = 'INVPeriod' ORDER BY DATALENGTH(p.ParaName)),
-       (SELECT TOP 1 TRY_CONVERT(int, LTRIM(RTRIM(CONVERT(varchar(255), p.ParaStr)))) FROM {0}.dbo.GlobPara p
+       (SELECT TOP 1 CASE WHEN LTRIM(RTRIM(CONVERT(varchar(255), p.ParaStr))) = '' THEN 0 WHEN LTRIM(RTRIM(CONVERT(varchar(255), p.ParaStr))) NOT LIKE '%[^0-9]%' AND LEN(LTRIM(RTRIM(CONVERT(varchar(255), p.ParaStr)))) <= 9 THEN CAST(LTRIM(RTRIM(CONVERT(varchar(255), p.ParaStr))) AS INT) END FROM {0}.dbo.GlobPara p
          WHERE LTRIM(RTRIM(p.ParaName)) = 'GLPeriod' ORDER BY DATALENGTH(p.ParaName));"#;
 
 pub(super) const UNKNOWN_ITEMS_SQL: &str = r#"SELECT v.ICode FROM (VALUES {1}) v (ICode) WHERE NOT EXISTS (SELECT 1 FROM {0}.dbo.ItemDef x WHERE x.ICode = v.ICode);"#;
@@ -54,13 +54,13 @@ BEGIN
 END;
 DECLARE @Res nvarchar(255) = @LockPrefix + @J;
 EXEC @Lock = sp_getapplock @Resource = @Res, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
-IF @Lock < 0 THROW 51310, 'Another command holds the SMILE_BO stock voucher counter of this JType; it is retried.', 1;
+IF @Lock < 0 BEGIN RAISERROR('[#51310] Another command holds the SMILE_BO stock voucher counter of this JType; it is retried.', 16, 1); RETURN; END;
 -- Re-read the counter under the applock and a row lock held to the commit, so the vendor app can not move it meanwhile.
 SELECT TOP (1) @Last = j.LastVoucher FROM {0}.dbo.JType j WITH (UPDLOCK, HOLDLOCK)
  WHERE LTRIM(RTRIM(j.JType)) = @J AND LTRIM(RTRIM(j.VoucherType)) = 'SX';
 DECLARE @From int = CASE WHEN @Month = 1 THEN @P WHEN @Year = 1 THEN (@P / 100) * 100 + 1 ELSE 0 END,
         @To int = CASE WHEN @Month = 1 THEN @P WHEN @Year = 1 THEN (@P / 100) * 100 + 12 ELSE 999912 END, @Max bigint;
-SELECT @Max = MAX(TRY_CONVERT(bigint, s.Tail))
+SELECT @Max = MAX(CASE WHEN s.Tail = '' THEN 0 WHEN s.Tail NOT LIKE '%[^0-9]%' AND LEN(s.Tail) <= 18 THEN CAST(s.Tail AS BIGINT) END)
   FROM (SELECT LTRIM(RTRIM(v.VNo)) AS No, v.VPeriod FROM {0}.dbo.INVVoucher v
         UNION ALL
         SELECT LTRIM(RTRIM(v.VNo)), v.VPeriod FROM {0}.dbo.tmpINVVoucher v) u
@@ -76,7 +76,7 @@ IF COALESCE(@Month, 0) = 0 AND COALESCE(@Year, 0) = 0
      WHERE LTRIM(RTRIM(JType)) = @J AND LTRIM(RTRIM(VoucherType)) = 'SX' AND (LastVoucher IS NULL OR LastVoucher < @Seq);
 DECLARE @Digits varchar(20) = CONVERT(varchar(20), @Seq),
         @Width int = CASE WHEN COALESCE(@Len, 0) - LEN(@Init) > 1 THEN @Len - LEN(@Init) ELSE 1 END, @No varchar(60);
-SET @No = CONCAT(@Init, CASE WHEN LEN(@Digits) < @Width THEN REPLICATE('0', @Width - LEN(@Digits)) ELSE '' END, @Digits);
+SET @No = ISNULL(@Init, '') + CASE WHEN LEN(@Digits) < @Width THEN REPLICATE('0', @Width - LEN(@Digits)) ELSE '' END + ISNULL(@Digits, '');
 IF LEN(@No) > 20
 BEGIN
     SELECT CAST(NULL AS bigint);
@@ -86,7 +86,7 @@ DECLARE @VNo varchar(20) = @No;"#;
 
 pub(super) const COUNT_SQL: &str = r#"DECLARE @SRes nvarchar(255) = @LockPrefix + N'count:' + CONVERT(nvarchar(20), @StoreRvc), @SLock int;
 EXEC @SLock = sp_getapplock @Resource = @SRes, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
-IF @SLock < 0 THROW 51312, 'Another command is counting this SMILE_BO store; it is retried.', 1;
+IF @SLock < 0 BEGIN RAISERROR('[#51312] Another command is counting this SMILE_BO store; it is retried.', 16, 1); RETURN; END;
 IF EXISTS (SELECT 1 FROM {0}.dbo.InvSession WITH (UPDLOCK, HOLDLOCK) WHERE RVC = @StoreRvc AND COALESCE(InvStatus, 0) IN (0, 1, 2))
 BEGIN
     SELECT CAST(-1 AS bigint);
@@ -202,9 +202,9 @@ BEGIN
 END;
 DECLARE @Res nvarchar(255) = @LockPrefix + N'receipt', @Lock int;
 EXEC @Lock = sp_getapplock @Resource = @Res, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
-IF @Lock < 0 THROW 51313, 'Another command holds the SMILE_BO receiving counter; it is retried.', 1;
+IF @Lock < 0 BEGIN RAISERROR('[#51313] Another command holds the SMILE_BO receiving counter; it is retried.', 16, 1); RETURN; END;
 DECLARE @Max bigint;
-SELECT @Max = MAX(TRY_CONVERT(bigint, s.Tail))
+SELECT @Max = MAX(CASE WHEN s.Tail = '' THEN 0 WHEN s.Tail NOT LIKE '%[^0-9]%' AND LEN(s.Tail) <= 18 THEN CAST(s.Tail AS BIGINT) END)
   FROM (SELECT LTRIM(RTRIM(h.VNo)) AS No FROM {0}.dbo.tmpReceivingHeader h WITH (UPDLOCK, HOLDLOCK) WHERE h.VPeriod = @P
         UNION ALL SELECT LTRIM(RTRIM(h.VNo)) FROM {0}.dbo.ReceivingHeader h WITH (UPDLOCK, HOLDLOCK) WHERE h.VPeriod = @P
         UNION ALL SELECT LTRIM(RTRIM(v.VNo)) FROM {0}.dbo.tmpINVVoucher v WHERE v.VPeriod = @P
@@ -214,7 +214,7 @@ SELECT @Max = MAX(TRY_CONVERT(bigint, s.Tail))
  CROSS APPLY (SELECT SUBSTRING(u.No, LEN(@Init) + 1, 40) AS Tail) s
  WHERE LEFT(u.No, LEN(@Init)) = @Init AND LEN(s.Tail) BETWEEN 1 AND 18 AND s.Tail NOT LIKE '%[^0-9]%';
 DECLARE @Digits varchar(20) = CONVERT(varchar(20), COALESCE(@Max, 0) + 1);
-DECLARE @VNo varchar(20) = CONCAT(@Init, CASE WHEN LEN(@Digits) < @Width THEN REPLICATE('0', @Width - LEN(@Digits)) ELSE '' END, @Digits);
+DECLARE @VNo varchar(20) = ISNULL(@Init, '') + CASE WHEN LEN(@Digits) < @Width THEN REPLICATE('0', @Width - LEN(@Digits)) ELSE '' END + ISNULL(@Digits, '');
 DECLARE @L TABLE (Ord int NOT NULL PRIMARY KEY, ICode varchar(20) NOT NULL, Qty numeric(18, 5) NOT NULL, Price numeric(18, 5) NOT NULL, Sub numeric(18, 2) NOT NULL);
 INSERT INTO @L (Ord, ICode, Qty, Price, Sub)
 SELECT l.Ord, l.ICode, l.Qty, l.Price, CONVERT(numeric(18, 2), ROUND(l.Qty * l.Price, 2)) FROM (VALUES {1}) l (Ord, ICode, Qty, Price);

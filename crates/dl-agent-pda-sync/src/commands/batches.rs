@@ -24,10 +24,10 @@ DECLARE @OC_Now DATETIME = GETDATE();
 -- sale before night audit runs must still land on the day that's still open.
 -- Falls back to GETDATE() if the RVC has no Para row (never blocks check-open).
 DECLARE @OC_IYear INT, @OC_IMonth INT, @OC_IDay INT;
-SELECT @OC_IYear  = MAX(CASE WHEN ParaName = 'CurYear'  THEN TRY_CAST(ParaStr AS INT) END),
-       @OC_IMonth = MAX(CASE WHEN ParaName = 'CurMonth' THEN TRY_CAST(ParaStr AS INT) END),
-       @OC_IDay   = MAX(CASE WHEN ParaName = 'CurDay'   THEN TRY_CAST(ParaStr AS INT) END)
-FROM dbo.Para
+SELECT @OC_IYear  = MAX(CASE WHEN ParaName = 'CurYear'  THEN CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9]%' AND LEN(v.s) <= 9 THEN CAST(v.s AS INT) END END),
+       @OC_IMonth = MAX(CASE WHEN ParaName = 'CurMonth' THEN CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9]%' AND LEN(v.s) <= 9 THEN CAST(v.s AS INT) END END),
+       @OC_IDay   = MAX(CASE WHEN ParaName = 'CurDay'   THEN CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9]%' AND LEN(v.s) <= 9 THEN CAST(v.s AS INT) END END)
+FROM dbo.Para CROSS APPLY (SELECT LTRIM(RTRIM(ParaStr)) AS s) v
 WHERE RVC = @RVCNo AND ParaName IN ('CurYear', 'CurMonth', 'CurDay');
 
 SET @OC_IYear  = ISNULL(@OC_IYear,  DATEPART(YEAR,  @OC_Now));
@@ -120,11 +120,11 @@ SELECT TOP 1 @PI_OpenName = ISNULL(OpenItem, 0), @PI_OpenPrice = ISNULL(OpenPric
 FROM dbo.ItemDef WITH (NOLOCK) WHERE ICode = @ItemCode;
 
 IF @PI_OpenName = 1 AND LEN(LTRIM(RTRIM(ISNULL(@OpenName, '')))) = 0
-    THROW 51101, N'Món này cần nhập tên trước khi order.', 1;
+    BEGIN RAISERROR(N'[#51101] Món này cần nhập tên trước khi order.', 16, 1); RETURN; END;
 IF @PI_OpenPrice = 1 AND @AllowZeroOpenPrice = 0 AND ISNULL(@Price, 0) <= 0
-    THROW 51102, N'Món này cần nhập giá lớn hơn 0 trước khi order.', 1;
+    BEGIN RAISERROR(N'[#51102] Món này cần nhập giá lớn hơn 0 trước khi order.', 16, 1); RETURN; END;
 IF @PI_OpenPrice = 1 AND @AllowZeroOpenPrice = 1 AND ISNULL(@Price, 0) < 0
-    THROW 51102, N'Món này cần nhập giá lớn hơn 0 trước khi order.', 1;
+    BEGIN RAISERROR(N'[#51102] Món này cần nhập giá lớn hơn 0 trước khi order.', 16, 1); RETURN; END;
 
 DECLARE @SubMarker VARCHAR(50);
 IF LEN(LTRIM(RTRIM(@Note))) = 0
@@ -626,10 +626,10 @@ DECLARE @CB_IsOut INT = 0, @CB_OutResult VARCHAR(50) = '', @CB_FirstTrnSeq BIGIN
 IF (ISNULL(@CheckNo,0) = 0 OR NOT EXISTS(SELECT TOP 1 * FROM dbo.TmpInvoice WITH (NOLOCK) WHERE CheckNo = @CheckNo AND RVC = @RVCNo))
     SELECT @CB_IsOut = 1, @CB_OutResult = 'CHECK_NOT_FOUND';
 
--- OW1d (ADR 0110 §4): TRY_CAST yields the legacy CAST-in-TRY/CATCH value (0 for a code that is not an INT) without
--- raising a conversion error inside the command's transaction.
+-- OW1d (ADR 0110 §4): a digits-only guard (SQL Server 2008 has no TRY_CAST) yields the legacy CAST-in-TRY/CATCH value (0 for a
+-- code that is not an INT) without raising a conversion error inside the command's transaction.
 DECLARE @ComboId INT;
-SET @ComboId = ISNULL(TRY_CAST(@ComboCode AS INT), 0);
+SET @ComboId = ISNULL((SELECT CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9]%' AND LEN(v.s) <= 9 THEN CAST(v.s AS INT) END FROM (SELECT LTRIM(RTRIM(@ComboCode)) AS s) v), 0);
 
 IF @CB_IsOut = 0 AND @ComboId > 0
 BEGIN
@@ -1188,13 +1188,19 @@ pub const MOVE_LINE_INFO: &str = r#"UPDATE dbo.tmpTrnInfo SET CheckNo = @ToCheck
 /// C# `OrderCommandSql.LogTrnMove`, verbatim.
 pub const LOG_TRN_MOVE: &str = r#"SET NOCOUNT ON;
     IF ISNULL(LTRIM(RTRIM(@TrnSeqCsv)), '') = '' RETURN;
+    -- SQL Server 2008 has no STRING_SPLIT: Parts walks the comma-separated list (s = start, e = the next comma).
+    ;WITH Parts AS (
+        SELECT CAST(1 AS BIGINT) AS s, CAST(CHARINDEX(',', @TrnSeqCsv + ',') AS BIGINT) AS e
+        UNION ALL
+        SELECT e + 1, CAST(CHARINDEX(',', @TrnSeqCsv + ',', e + 1) AS BIGINT) FROM Parts WHERE e < LEN(@TrnSeqCsv + ',')
+    )
     -- // lint:allow-tracked-write: INSERT INTO TrnActivities — the transaction audit log. Inlined body of the legacy POS proc this call replaces (schema pda dropped); parity-tested against the original. Cooperative write on the SMILE money path.
     INSERT INTO dbo.TrnActivities (tTime, RVC, Cashier, CheckNo, ToCheckNo, TrnNo, ActCode, ActName, TrnAmount)
     SELECT
         GETDATE(), @RVC, LEFT(@Cashier, 30), @FromCheckNo, @ToCheckNo, t.TrnSeq, 3, 'MOVE', t.BaseTTL
     FROM dbo.TmpTrn t
-    JOIN (SELECT CAST(TRIM(value) AS BIGINT) AS TrnSeq
-          FROM STRING_SPLIT(@TrnSeqCsv, ',')
-          WHERE TRIM(value) <> '' AND ISNUMERIC(TRIM(value)) = 1) m
+    JOIN (SELECT CASE WHEN w.x NOT LIKE '%[^0-9]%' AND LEN(w.x) BETWEEN 1 AND 18 THEN CAST(w.x AS BIGINT) END AS TrnSeq
+          FROM Parts p CROSS APPLY (SELECT LTRIM(RTRIM(SUBSTRING(@TrnSeqCsv + ',', p.s, p.e - p.s))) AS x) w) m
       ON m.TrnSeq = t.TrnSeq
-    WHERE t.CheckNo = @ToCheckNo AND t.RVC = @RVC;"#;
+    WHERE t.CheckNo = @ToCheckNo AND t.RVC = @RVC
+    OPTION (MAXRECURSION 0);"#;

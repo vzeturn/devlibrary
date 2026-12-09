@@ -21,8 +21,8 @@ BEGIN
   SELECT TOP (1) @db = name FROM @dbs ORDER BY name;
   SET @proc = QUOTENAME(@db) + N'.sys.sp_executesql';
   SET @reader = CASE WHEN @db = @pos THEN 0 ELSE 1 END;
-  EXECUTE @proc N'SELECT @ok = CASE WHEN ISNULL(IS_ROLEMEMBER(N''db_datawriter'', @name), 0) = 0
-        AND (@reader = 0 OR ISNULL(IS_ROLEMEMBER(N''db_datareader'', @name), 0) = 0)
+  EXECUTE @proc N'SELECT @ok = CASE WHEN NOT EXISTS (SELECT 1 FROM sys.database_role_members m JOIN sys.database_principals r ON r.principal_id = m.role_principal_id AND r.name = N''db_datawriter'' JOIN sys.database_principals u ON u.principal_id = m.member_principal_id AND u.name = @name)
+        AND (@reader = 0 OR NOT EXISTS (SELECT 1 FROM sys.database_role_members m JOIN sys.database_principals r ON r.principal_id = m.role_principal_id AND r.name = N''db_datareader'' JOIN sys.database_principals u ON u.principal_id = m.member_principal_id AND u.name = @name))
         AND NOT EXISTS (SELECT 1 FROM sys.database_permissions p
              JOIN sys.database_principals u ON u.principal_id = p.grantee_principal_id AND u.name = @name
              WHERE p.class = 0 AND p.state = ''G'' AND p.permission_name = ''EXECUTE'')
