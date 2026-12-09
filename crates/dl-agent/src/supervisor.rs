@@ -741,6 +741,11 @@ impl Supervisor {
             .collect()
     }
 
+    /// Names of all modules.
+    pub fn module_names(&self) -> Vec<String> {
+        self.statuses().into_iter().map(|s| s.name).collect()
+    }
+
     /// Why probation fails, when any module stayed degraded for `secs`: names each one.
     pub fn stuck_reason(&self, secs: u64, now: u64, skip: &[String]) -> Option<String> {
         let stuck = self.unhealthy_for_except(secs, now, skip);

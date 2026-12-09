@@ -448,10 +448,17 @@ impl Agent {
         let pending = self.update.pending.as_ref()?;
         let until = pending.probation_until;
         let mut skip = pending.unhealthy_before.clone();
-        skip.extend(
-            self.supervisor
-                .net_unhealthy_among(&pending.net_flaky_before),
-        );
+        // Once this process has reached the hub, its TLS roots and HTTP stack work: a module
+        // that only times out or cannot reach its cloud is a site link problem, not the new
+        // version's (RT-2467: An Lam rolled back 1.4.42 three times on a flaky link, with
+        // pda-sync newly running and so absent from the pre-update baseline). Before any hub
+        // contact only the baseline excuses a module. Certificate and protocol errors still count.
+        let excused = if self.hub_ok {
+            self.supervisor.module_names()
+        } else {
+            pending.net_flaky_before.clone()
+        };
+        skip.extend(self.supervisor.net_unhealthy_among(&excused));
         let fault = crate::fault::probation_failure(self.opts.fault);
         if fault.is_none()
             && try_commit(

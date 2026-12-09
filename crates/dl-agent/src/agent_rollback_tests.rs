@@ -139,6 +139,16 @@ fn probation_with_down_module(
     why: &'static str,
     flaky: &[&str],
 ) -> (Option<Exit>, bool) {
+    probation_with_down_module_hub(name, why, flaky, true)
+}
+
+/// [`probation_with_down_module`] with the hub reached (`hub_ok`) or not yet.
+fn probation_with_down_module_hub(
+    name: &str,
+    why: &'static str,
+    flaky: &[&str],
+    hub_ok: bool,
+) -> (Option<Exit>, bool) {
     let d = TestDir::new(name);
     let hub = FakeHub::default();
     let mut a = agent(&d, &hub, vec![Arc::new(move || Box::new(Down(why)))]);
@@ -165,7 +175,7 @@ fn probation_with_down_module(
         std::thread::sleep(Duration::from_millis(10));
     }
     assert!(degraded(&a));
-    a.hub_ok = true;
+    a.hub_ok = hub_ok;
     let exit = a.watch_probation(now() + 1);
     let pending = a.update.pending.is_some();
     a.supervisor.stop_all(STOP_WAIT);
@@ -181,8 +191,26 @@ fn cloud_timeout_seen_before_the_update_neither_rolls_back_nor_blocks_commit() {
 }
 
 #[test]
-fn cloud_timeout_not_in_the_baseline_still_rolls_back() {
-    let (exit, _) = probation_with_down_module("agent-netnew", TIMEOUT, &[]);
+fn cloud_timeout_not_in_the_baseline_is_excused_once_the_hub_was_reached() {
+    // RT-2467: pda-sync newly ran on 1.4.42 (SQLite bundled), so it was in no baseline.
+    let (exit, pending) = probation_with_down_module("agent-netnew", TIMEOUT, &[]);
+    assert_eq!(exit, None);
+    assert!(!pending, "rolled back or held for a site link timeout");
+}
+
+#[test]
+fn cloud_timeout_not_in_the_baseline_rolls_back_while_the_hub_was_never_reached() {
+    let (exit, _) = probation_with_down_module_hub("agent-netnohub", TIMEOUT, &[], false);
+    assert_eq!(exit, Some(Exit::Restart));
+}
+
+#[test]
+fn certificate_error_still_rolls_back_after_hub_contact() {
+    let (exit, _) = probation_with_down_module(
+        "agent-netcert",
+        "get token: TLS certificate is not trusted",
+        &[],
+    );
     assert_eq!(exit, Some(Exit::Restart));
 }
 
