@@ -64,12 +64,13 @@ sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum 
 mkdir -p "$root/$out"
 for t in "${targets[@]}"; do
   spec=
+  feat=
   case $t in
     linux-x86_64) triple=x86_64-unknown-linux-gnu; tc=+stable; std=; exe=; rf= ;;
     windows-x86_64) triple=x86_64-pc-windows-gnu; tc=+stable; std=; exe=.exe; rf="-C target-feature=+crt-static" ;;
     windows-x86) triple=i686-pc-windows-gnu; tc=+stable; std=; exe=.exe; rf="-C target-feature=+crt-static" ;;
-    windows7-x86_64) triple=x86_64-win7-windows-gnu; tc=+nightly; std="-Zbuild-std=std,panic_abort -Zjson-target-spec"; exe=.exe; rf="-C target-feature=+crt-static"; spec=1 ;;
-    windows7-x86) triple=i686-win7-windows-gnu; tc=+nightly; std="-Zbuild-std=std,panic_abort"; exe=.exe; rf="-C target-feature=+crt-static" ;;
+    windows7-x86_64) triple=x86_64-win7-windows-gnu; tc=+nightly; std="-Zbuild-std=std,panic_abort -Zjson-target-spec"; exe=.exe; rf="-C target-feature=+crt-static"; spec=1; feat="--features dl-agent-bin/bundled-sqlite" ;;
+    windows7-x86) triple=i686-win7-windows-gnu; tc=+nightly; std="-Zbuild-std=std,panic_abort"; exe=.exe; rf="-C target-feature=+crt-static"; feat="--features dl-agent-bin/bundled-sqlite" ;;
     *) echo "unknown target $t" >&2; exit 2 ;;
   esac
   tgt=$triple
@@ -94,13 +95,13 @@ for t in "${targets[@]}"; do
   if [ -n "$native" ]; then
     (cd "$root" && env DL_AGENT_VERSION="$version" DL_AGENT_RELEASE_KEYS="$keys" ${fault:+DL_AGENT_FAULT=$fault} \
       CARGO_TARGET_DIR="$root/target/xbuild" RUSTFLAGS="$rf" \
-      cargo $tc build -q --release -p dl-agent-bin --bin dl-agent --target "$tgt" $std)
+      cargo $tc build -q --release -p dl-agent-bin --bin dl-agent --target "$tgt" $std $feat)
     bdir=$root/$out/$t
   else
     docker run --rm -v "$root:/src" -e DL_AGENT_VERSION="$version" -e DL_AGENT_RELEASE_KEYS="$keys" \
       -e MMEI_BUILD_DEFAULT_SQL_PASSWORD ${fault:+-e DL_AGENT_FAULT=$fault} \
       -e CARGO_TARGET_DIR=/src/target/xbuild -e RUSTFLAGS="$rf" "$image" \
-      cargo $tc build -q --release -p dl-agent-bin --bin dl-agent --target "$tgt" $std
+      cargo $tc build -q --release -p dl-agent-bin --bin dl-agent --target "$tgt" $std $feat
     bdir=/b
   fi
   mkdir -p "$root/$out/$t"
@@ -118,6 +119,12 @@ for t in "${targets[@]}"; do
       esac
     done
     echo "$t imports: $dlls"
+  fi
+  if [ -n "$feat" ]; then
+    # RT-2467: Windows 7 has no winsqlite3.dll; SQLite is compiled in (dl-sqlite/bundled), so the
+    # exe must not carry the name of the OS library it would load otherwise.
+    if on_bin grep -qaF winsqlite3 "$bdir/dl-agent.exe"; then echo "$t still refers to winsqlite3.dll" >&2; exit 1; fi
+    echo "$t SQLite: bundled (no winsqlite3 reference)"
   fi
   if [ -n "${spec:-}" ]; then
     # No implicit TLS read may be left anywhere (std, deps, CRT): see the spec note above.

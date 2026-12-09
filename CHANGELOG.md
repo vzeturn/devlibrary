@@ -6,6 +6,10 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `dl-sqlite`: new cargo feature `bundled` compiles the vendored SQLite 3.50.4 amalgamation into the binary; the `windows7-x86_64` and `windows7-x86` agent builds enable it (`dl-agent-bin/bundled-sqlite`), so `pda-sync` runs on Windows 7 / Server 2008 R2, which has no `winsqlite3.dll` ("SQLite is not available: cannot load winsqlite3.dll", crash loop at An Lam, RT-2467). Nothing to install on site; the Windows 10+ build still loads `winsqlite3.dll`.
+
 - dl-agent-pda-sync: RT-2467/RT-2494 phase 2 (ship as a dl-agent release) the write path runs on SQL Server 2008 R2 (major 10): every batch of `src/commands` (order, folio, money card, stock text, FO post, A/R post, counters, discount) drops `THROW` (`RAISERROR(N'[#n] text', 16, 1); RETURN;`, `CommandError::sql_number` reads the `[#n]` tag so retry, missing-grant and refusal numbers are unchanged), `TRY_CAST`/`TRY_CONVERT` (a guarded `CASE`), `CONCAT`, `STRING_SPLIT` (recursive CTE) and the windowed running total (correlated `CROSS APPLY`). Behaviour on 2012+ is unchanged except that a negative or scientific-notation numeric text now reads as NULL. `tests/sql_2008_compat.rs` now scans `src/commands` too. Pins and the ops registry refreshed.
 - dl-agent-pda-sync: RT-2467/RT-2494 (ship as a dl-agent release) the enroll bootstrap runs on SQL Server 2008 / 2008 R2 (major 10): preflight `MIN_MAJOR` 11 -> 10, `ALTER ROLE ... ADD/DROP MEMBER` -> `sp_addrolemember`/`sp_droprolemember` (scripts 050, 270), `IS_ROLEMEMBER` -> membership join / `IS_MEMBER` (narrow check, full-rw probe). Behaviour on 2012+ is unchanged. `tests/sql_2008_compat.rs` guards the scripts against 2012+ only T-SQL.
 - dl-agent-einvoice: RT-2531 (ship as a dl-agent release) Victory SG FO bills no longer skip when the VAT ratio is a few VND outside the legal band on small bases (`money.rs` FO line margin, RT-2081 fix applied); the amount-mismatch error now carries the amounts. Golden test records the deliberate Go-vs-Rust divergence (fo-0055, 0134, 0250, 0325). FO:14764 and FO:24821 amount mismatches still open (no data).
