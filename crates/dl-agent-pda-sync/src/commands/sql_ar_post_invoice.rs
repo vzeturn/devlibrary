@@ -43,7 +43,7 @@ pub const SCHEMA_SQL: &str = "SELECT
 /// detail; answers the new `InvoicePaymentNum`. A head without an identity is a vendor error.
 pub const INVOICE_SQL: &str = "INSERT INTO {0}.dbo.ARInvoicePayment DEFAULT VALUES;
 DECLARE @Inv BIGINT = CAST(SCOPE_IDENTITY() AS BIGINT);
-IF @Inv IS NULL THROW 50031, N'ARInvoicePayment returned no identity.', 1;
+IF @Inv IS NULL BEGIN RAISERROR(N'[#50031] ARInvoicePayment returned no identity.', 16, 1); RETURN; END;
 INSERT INTO {0}.dbo.ARTransactionDetail (ClientFolioNum, InvoicePaymentNum, FolioBalanceCode, InvoicePaymentFlag, TransactionCode, TransactionAmount, RefNumber, TransactionDate, PostingClerkID)
 VALUES (@Account, @Inv, 'A', 1, 903, @Amount, @Ref, GETDATE(), @Clerk);
 SELECT @Inv;";
