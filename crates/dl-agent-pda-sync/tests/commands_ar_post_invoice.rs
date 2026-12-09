@@ -288,7 +288,7 @@ fn the_sql_writes_the_903_detail_and_deletes_only_the_invoice_written() {
         params::AR_POST_INVOICE_SQL
             .contains("VALUES (@Account, @Inv, 'A', 1, 903, @Amount, @Ref, GETDATE(), @Clerk);")
     );
-    assert!(params::AR_POST_INVOICE_SQL.contains("IF @Inv IS NULL THROW 50031"));
+    assert!(params::AR_POST_INVOICE_SQL.contains("IF @Inv IS NULL BEGIN RAISERROR(N'[#50031]"));
     assert!(
         params::AR_POST_DELETE_SQL
             .contains("WHERE InvoicePaymentNum = @Inv AND TransactionCode = 903")

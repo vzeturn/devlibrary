@@ -24,7 +24,7 @@ BEGIN SELECT 1 AS IsOut, 'tender_locked' AS Reason, CAST(0 AS BIGINT) AS TrnSeq;
 DECLARE @BillNoAlways BIT, @BillNoCash BIT, @BillNoLength INT;
 SELECT @BillNoAlways = CASE WHEN ParaStr = '1' THEN 1 ELSE 0 END FROM dbo.GlobPara WHERE ParaName = 'BillNoAlways';
 SELECT @BillNoCash   = CASE WHEN ParaStr = '1' THEN 1 ELSE 0 END FROM dbo.GlobPara WHERE ParaName = 'BillNoCash';
-SELECT @BillNoLength = TRY_CAST(ParaStr AS INT) FROM dbo.GlobPara WHERE ParaName = 'BillNoLength';
+SELECT @BillNoLength = CASE WHEN ParaStr = '' THEN 0 WHEN ParaStr NOT LIKE '%[^0-9]%' AND LEN(ParaStr) <= 9 THEN CAST(ParaStr AS INT) END FROM dbo.GlobPara WHERE ParaName = 'BillNoLength';
 
 DECLARE @RequireBillNo BIT = CASE
     WHEN ISNULL(@BillNoAlways, 0) = 1 THEN 1
@@ -409,7 +409,7 @@ BEGIN SELECT 1 AS IsOut, 'tender_not_configured' AS Reason, CAST(0 AS BIGINT) AS
 
 -- Fail closed: the interface (Para InterfaceType = 1, InterfaceDB, PaymentMode.Interface = 1) must be configured and reachable.
 DECLARE @RC_IfType INT, @RC_FODB VARCHAR(128);
-SELECT TOP 1 @RC_IfType = TRY_CONVERT(INT, LTRIM(RTRIM(ParaStr))) FROM dbo.Para WHERE ParaName = 'InterfaceType' AND RVC = @RVCNo;
+SELECT TOP 1 @RC_IfType = CASE WHEN LTRIM(RTRIM(ParaStr)) = '' THEN 0 WHEN LTRIM(RTRIM(ParaStr)) NOT LIKE '%[^0-9]%' AND LEN(LTRIM(RTRIM(ParaStr))) <= 9 THEN CAST(LTRIM(RTRIM(ParaStr)) AS INT) END FROM dbo.Para WHERE ParaName = 'InterfaceType' AND RVC = @RVCNo;
 SELECT TOP 1 @RC_FODB = LEFT(LTRIM(RTRIM(ParaStr)), 128) FROM dbo.Para WHERE ParaName = 'InterfaceDB' AND RVC = @RVCNo;
 IF ISNULL(@RC_IfType, 0) <> 1 OR ISNULL(@RC_Iface, 0) <> 1 OR ISNULL(@RC_FODB, '') = ''
    OR @RC_FODB LIKE '%[^A-Za-z0-9_]%' OR ISNULL(HAS_DBACCESS(@RC_FODB), 0) <> 1

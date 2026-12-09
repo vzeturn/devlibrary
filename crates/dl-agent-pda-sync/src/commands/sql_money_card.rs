@@ -34,8 +34,8 @@ BEGIN
     RETURN;
 END;
 DECLARE @MC_Mode FLOAT, @MC_Url NVARCHAR(400);
-SELECT TOP 1 @MC_Mode = TRY_CAST(LTRIM(RTRIM(CAST(ParaStr AS NVARCHAR(100)))) AS FLOAT)
-  FROM dbo.GlobPara WHERE ParaName = 'MoneyCardMode'
+SELECT TOP 1 @MC_Mode = CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9.]%' AND v.s LIKE '%[0-9]%' AND v.s NOT LIKE '%.%.%' THEN CAST(v.s AS FLOAT) END
+  FROM dbo.GlobPara CROSS APPLY (SELECT LTRIM(RTRIM(CAST(ParaStr AS NVARCHAR(100)))) AS s) v WHERE ParaName = 'MoneyCardMode'
  ORDER BY CASE WHEN ISNULL(RVC, 0) = @RVCNo THEN 0 WHEN ISNULL(RVC, 0) = 0 THEN 1 ELSE 2 END;
 IF ISNULL(@MC_Mode, 0) = 0
 BEGIN
@@ -58,8 +58,8 @@ END;
 /// `GCARD` + 13 digits from its `AccountNo`. The cloud issue has no shift: `CreateOnShift` and
 /// `CloseOnShift` are 0.
 pub const ISSUE_SQL: &str = r"DECLARE @MC_Length INT;
-SELECT TOP 1 @MC_Length = TRY_CAST(TRY_CAST(LTRIM(RTRIM(CAST(ParaStr AS NVARCHAR(100)))) AS FLOAT) AS INT)
-  FROM dbo.GlobPara WHERE ParaName = 'MoneyCardLen'
+SELECT TOP 1 @MC_Length = CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9.]%' AND v.s LIKE '%[0-9]%' AND v.s NOT LIKE '%.%.%' AND LEN(v.s) <= 9 THEN CAST(CAST(v.s AS FLOAT) AS INT) END
+  FROM dbo.GlobPara CROSS APPLY (SELECT LTRIM(RTRIM(CAST(ParaStr AS NVARCHAR(100)))) AS s) v WHERE ParaName = 'MoneyCardLen'
  ORDER BY CASE WHEN ISNULL(RVC, 0) = @RVCNo THEN 0 WHEN ISNULL(RVC, 0) = 0 THEN 1 ELSE 2 END;
 IF ISNULL(@MC_Length, 0) > 0 AND LEN(@CardID) <> @MC_Length
 BEGIN
@@ -79,7 +79,7 @@ UPDATE dbo.MoneyCardAccount
  WHERE AccountStatus <> 9 AND CardID = @CardID;
 INSERT INTO dbo.MoneyCardAccount (CardID, AccountStatus) VALUES (@CardID, 100);
 DECLARE @MC_AccountNo BIGINT = CAST(SCOPE_IDENTITY() AS BIGINT);
-IF @MC_AccountNo IS NULL THROW 51330, 'The MoneyCardAccount insert returned no identity.', 1;
+IF @MC_AccountNo IS NULL BEGIN RAISERROR(N'[#51330] The MoneyCardAccount insert returned no identity.', 16, 1); RETURN; END;
 DECLARE @MC_ValueText VARCHAR(20) =
     CAST((@MC_AccountNo + 17) * 100000 + @MC_AccountNo * 13 + 132678904567 AS VARCHAR(20));
 DECLARE @MC_AccountID VARCHAR(30) = 'GCARD' + RIGHT(REPLICATE('0', 13) + @MC_ValueText,
@@ -91,7 +91,7 @@ UPDATE dbo.MoneyCardAccount
        AccountType = 'GCARD', AccountStatus = 0, CardDeposit = 0, CreateOnShift = 0, CreditLimit = 0,
        CardNumber = ''
  WHERE AccountNo = @MC_AccountNo;
-IF @@ROWCOUNT <> 1 THROW 51331, 'The new MoneyCardAccount row was not found.', 1;
+IF @@ROWCOUNT <> 1 BEGIN RAISERROR(N'[#51331] The new MoneyCardAccount row was not found.', 16, 1); RETURN; END;
 SELECT 0 AS IsOut, '' AS Reason, @MC_AccountID AS AccountID, 0 AS AccountStatus,
        CAST(ISNULL((SELECT SUM(TrnAmount) FROM dbo.MoneyCardTrn WHERE AccountID = @MC_AccountID), 0)
             AS DECIMAL(19, 4)) AS Balance,
@@ -122,20 +122,20 @@ DECLARE @MC_TrnType INT = CASE WHEN EXISTS (SELECT 1 FROM dbo.MoneyCardTrn WITH 
                                              WHERE AccountID = @MC_AccountID) THEN 102 ELSE 101 END;
 DECLARE @MC_Now DATETIME = GETDATE();
 DECLARE @MC_IYear INT, @MC_IMonth INT, @MC_IDay INT;
-SELECT @MC_IYear  = MAX(CASE WHEN ParaName = 'CurYear'  THEN TRY_CAST(ParaStr AS INT) END),
-       @MC_IMonth = MAX(CASE WHEN ParaName = 'CurMonth' THEN TRY_CAST(ParaStr AS INT) END),
-       @MC_IDay   = MAX(CASE WHEN ParaName = 'CurDay'   THEN TRY_CAST(ParaStr AS INT) END)
-  FROM dbo.Para
+SELECT @MC_IYear  = MAX(CASE WHEN ParaName = 'CurYear'  THEN CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9]%' AND LEN(v.s) <= 9 THEN CAST(v.s AS INT) END END),
+       @MC_IMonth = MAX(CASE WHEN ParaName = 'CurMonth' THEN CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9]%' AND LEN(v.s) <= 9 THEN CAST(v.s AS INT) END END),
+       @MC_IDay   = MAX(CASE WHEN ParaName = 'CurDay'   THEN CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9]%' AND LEN(v.s) <= 9 THEN CAST(v.s AS INT) END END)
+  FROM dbo.Para CROSS APPLY (SELECT LTRIM(RTRIM(ParaStr)) AS s) v
  WHERE RVC = @RVCNo AND ParaName IN ('CurYear', 'CurMonth', 'CurDay');
-DECLARE @MC_TrnDate DATETIME = ISNULL(TRY_CAST(
-    RIGHT('0000' + CAST(@MC_IYear AS VARCHAR(4)), 4) + RIGHT('00' + CAST(@MC_IMonth AS VARCHAR(2)), 2)
-    + RIGHT('00' + CAST(@MC_IDay AS VARCHAR(2)), 2) AS DATETIME), CAST(CAST(@MC_Now AS DATE) AS DATETIME));
+DECLARE @MC_TrnDay VARCHAR(8) = RIGHT('0000' + CAST(@MC_IYear AS VARCHAR(4)), 4) + RIGHT('00' + CAST(@MC_IMonth AS VARCHAR(2)), 2)
+    + RIGHT('00' + CAST(@MC_IDay AS VARCHAR(2)), 2);
+DECLARE @MC_TrnDate DATETIME = CASE WHEN ISDATE(@MC_TrnDay) = 1 THEN CAST(@MC_TrnDay AS DATETIME) ELSE CAST(CAST(@MC_Now AS DATE) AS DATETIME) END;
 DECLARE @MC_Shift INT = ISNULL(NULLIF((SELECT TOP 1 mp.MealNo FROM dbo.MealPeriod mp WHERE mp.RVCNo = @RVCNo AND ((DATEPART(HOUR,GETDATE())*100+DATEPART(MINUTE,GETDATE())) BETWEEN mp.FromTime AND mp.ToTime OR (mp.ToTime < mp.FromTime AND (DATEPART(HOUR,GETDATE())*100+DATEPART(MINUTE,GETDATE())) < mp.ToTime) OR (mp.ToTime < mp.FromTime AND (DATEPART(HOUR,GETDATE())*100+DATEPART(MINUTE,GETDATE())) > mp.FromTime)) ORDER BY mp.MealNo), 0), 1);
 IF @MC_Shift IS NULL OR @MC_Shift <= 0 SET @MC_Shift = 1;
 INSERT INTO dbo.MoneyCardTrn (TrnType, RVC, CheckNo, Notes, TrnAmount, TrnTime, TrnDate, Cashier, ShiftNo, AccountID)
 VALUES (@MC_TrnType, @RVCNo, 0, '0', @Amount, @MC_Now, @MC_TrnDate, @Clerk, @MC_Shift, @MC_AccountID);
 DECLARE @MC_TrnSeq BIGINT = CAST(SCOPE_IDENTITY() AS BIGINT);
-IF @MC_TrnSeq IS NULL THROW 51332, 'The MoneyCardTrn insert returned no identity.', 1;
+IF @MC_TrnSeq IS NULL BEGIN RAISERROR(N'[#51332] The MoneyCardTrn insert returned no identity.', 16, 1); RETURN; END;
 SELECT 0 AS IsOut, '' AS Reason, @MC_AccountID AS AccountID, @MC_TrnSeq AS TrnSeq, @MC_TrnType AS TrnType,
        CAST(ISNULL((SELECT SUM(TrnAmount) FROM dbo.MoneyCardTrn WHERE AccountID = @MC_AccountID), 0)
             AS DECIMAL(19, 4)) AS Balance,
@@ -165,13 +165,14 @@ SELECT 0 AS IsOut, '' AS Reason, @MC_AccountID AS AccountID, @MC_Status AS Accou
                      WHERE AccountID = @MC_AccountID AND @MC_AccountID <> ''), 0) AS DECIMAL(19, 4)) AS Balance,
        @MC_Notes AS HolderName, @MC_CreatedAt AS CreatedAt, @MC_CreatedBy AS CreatedBy;
 SELECT TOP (@Limit) e.TrnSeq, e.TrnType, e.TrnAmount, e.BalanceAfter, e.TrnTime, e.RVC, e.CheckNo, e.Cashier
-  FROM (SELECT CAST(TrnSeq AS BIGINT) AS TrnSeq, CAST(ISNULL(TrnType, 0) AS INT) AS TrnType,
-               CAST(ISNULL(TrnAmount, 0) AS DECIMAL(19, 4)) AS TrnAmount,
-               CAST(SUM(ISNULL(TrnAmount, 0)) OVER (ORDER BY TrnSeq ROWS UNBOUNDED PRECEDING) AS DECIMAL(19, 4)) AS BalanceAfter,
-               CONVERT(VARCHAR(19), TrnTime, 126) AS TrnTime, CAST(RVC AS INT) AS RVC,
-               CAST(CheckNo AS BIGINT) AS CheckNo, LTRIM(RTRIM(CAST(Cashier AS NVARCHAR(50)))) AS Cashier
-          FROM dbo.MoneyCardTrn
-         WHERE AccountID = @MC_AccountID AND @MC_AccountID <> '') e
+  FROM (SELECT CAST(t.TrnSeq AS BIGINT) AS TrnSeq, CAST(ISNULL(t.TrnType, 0) AS INT) AS TrnType,
+               CAST(ISNULL(t.TrnAmount, 0) AS DECIMAL(19, 4)) AS TrnAmount,
+               CAST((SELECT SUM(ISNULL(b.TrnAmount, 0)) FROM dbo.MoneyCardTrn b
+                      WHERE b.AccountID = @MC_AccountID AND b.TrnSeq <= t.TrnSeq) AS DECIMAL(19, 4)) AS BalanceAfter,
+               CONVERT(VARCHAR(19), t.TrnTime, 126) AS TrnTime, CAST(t.RVC AS INT) AS RVC,
+               CAST(t.CheckNo AS BIGINT) AS CheckNo, LTRIM(RTRIM(CAST(t.Cashier AS NVARCHAR(50)))) AS Cashier
+          FROM dbo.MoneyCardTrn t
+         WHERE t.AccountID = @MC_AccountID AND @MC_AccountID <> '') e
  WHERE @Before IS NULL OR e.TrnSeq < @Before
  ORDER BY e.TrnSeq DESC;
 ";

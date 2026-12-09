@@ -21,12 +21,12 @@ pub const OWN_OBJECT_SQL: &str = "SELECT COUNT(*) FROM sys.objects WHERE schema_
 /// `LockSql`.
 pub const LOCK_SQL: &str = "IF NOT EXISTS (SELECT 1 FROM dbo.Para WITH (UPDLOCK, HOLDLOCK) WHERE RVC = @Rvc AND ParaName = @Name) \
 INSERT INTO dbo.Para (RVC, ParaName, ParaStr) VALUES (@Rvc, @Name, '0'); \
-SELECT MAX(ISNULL(TRY_CAST(NULLIF(RTRIM(ParaStr), '') AS bigint), 0)) FROM dbo.Para WITH (UPDLOCK, HOLDLOCK) \
+SELECT MAX(ISNULL(CASE WHEN NULLIF(RTRIM(ParaStr), '') = '' THEN 0 WHEN NULLIF(RTRIM(ParaStr), '') NOT LIKE '%[^0-9]%' AND LEN(NULLIF(RTRIM(ParaStr), '')) <= 18 THEN CAST(NULLIF(RTRIM(ParaStr), '') AS BIGINT) END, 0)) FROM dbo.Para WITH (UPDLOCK, HOLDLOCK) \
 WHERE RVC = @Rvc AND ParaName = @Name;";
 
 /// `RaiseSql`.
 pub const RAISE_SQL: &str = "UPDATE dbo.Para SET ParaStr = CAST(@Value AS varchar(20)) \
-WHERE RVC = @Rvc AND ParaName = @Name AND ISNULL(TRY_CAST(NULLIF(RTRIM(ParaStr), '') AS bigint), 0) < @Value;";
+WHERE RVC = @Rvc AND ParaName = @Name AND ISNULL(CASE WHEN NULLIF(RTRIM(ParaStr), '') = '' THEN 0 WHEN NULLIF(RTRIM(ParaStr), '') NOT LIKE '%[^0-9]%' AND LEN(NULLIF(RTRIM(ParaStr), '')) <= 18 THEN CAST(NULLIF(RTRIM(ParaStr), '') AS BIGINT) END, 0) < @Value;";
 
 /// One backing table of a counter (`Backing`): table, column, filtered by RVC, raw counter
 /// allowed.

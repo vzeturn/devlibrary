@@ -30,7 +30,7 @@ pub const LOCK_LOG_SQL: &str = "SELECT Outcome, FolioNum, BalanceCode, PostedLin
 pub const SAVE_LOG_SQL: &str = "INSERT INTO dbo.Pda_FoPostLog (PostKey, Outcome, FolioNum, BalanceCode, PostedLines, PostedTotal, ReversesKey, CommandId) VALUES (@Key, @Outcome, @FolioNum, @BalanceCode, @Lines, @Total, @Reverses, @CommandId);";
 
 /// The RVC's `InterfaceType` and `InterfaceDB` (PostToSmile's gate reads).
-pub const INTERFACE_SQL: &str = "SELECT (SELECT TOP 1 TRY_CONVERT(INT, LTRIM(RTRIM(ParaStr))) FROM dbo.Para WHERE ParaName = 'InterfaceType' AND RVC = @Rvc) AS InterfaceType, (SELECT TOP 1 LEFT(LTRIM(RTRIM(ParaStr)), 128) FROM dbo.Para WHERE ParaName = 'InterfaceDB' AND RVC = @Rvc) AS InterfaceDB;";
+pub const INTERFACE_SQL: &str = "SELECT (SELECT TOP 1 CASE WHEN LTRIM(RTRIM(ParaStr)) = '' THEN 0 WHEN LTRIM(RTRIM(ParaStr)) NOT LIKE '%[^0-9]%' AND LEN(LTRIM(RTRIM(ParaStr))) <= 9 THEN CAST(LTRIM(RTRIM(ParaStr)) AS INT) END FROM dbo.Para WHERE ParaName = 'InterfaceType' AND RVC = @Rvc) AS InterfaceType, (SELECT TOP 1 LEFT(LTRIM(RTRIM(ParaStr)), 128) FROM dbo.Para WHERE ParaName = 'InterfaceDB' AND RVC = @Rvc) AS InterfaceDB;";
 
 /// `NoOfDec` of the Front Office base currency (`SMILE_Fo_PostPosBatch`), 2 when none is marked.
 pub const DECIMALS_SQL: &str = "SELECT ISNULL((SELECT TOP (1) CAST(NoOfDec AS INT) FROM {0}.dbo.CurrencyDef WHERE IsBase = 1), 2);";

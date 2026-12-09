@@ -14,7 +14,7 @@ macro_rules! post_to_smile {
 DECLARE @PS_Meal INT = 0, @PS_NGuest INT = 0, @PS_PONumber VARCHAR(200) = '', @PS_ExRate NUMERIC(28,16) = 1;
 DECLARE @PS_S1 VARCHAR(20) = '', @PS_S2 VARCHAR(20) = '', @PS_S3 VARCHAR(20) = '', @PS_S4 VARCHAR(20) = '',
         @PS_S5 VARCHAR(20) = '', @PS_S6 VARCHAR(20) = '', @PS_S7 VARCHAR(20) = '', @PS_S8 VARCHAR(20) = CAST(@RVCNo AS VARCHAR(20));
-SELECT TOP 1 @PS_IfType = TRY_CONVERT(INT, LTRIM(RTRIM(ParaStr))) FROM dbo.Para WHERE ParaName = 'InterfaceType' AND RVC = @RVCNo;
+SELECT TOP 1 @PS_IfType = CASE WHEN LTRIM(RTRIM(ParaStr)) = '' THEN 0 WHEN LTRIM(RTRIM(ParaStr)) NOT LIKE '%[^0-9]%' AND LEN(LTRIM(RTRIM(ParaStr))) <= 9 THEN CAST(LTRIM(RTRIM(ParaStr)) AS INT) END FROM dbo.Para WHERE ParaName = 'InterfaceType' AND RVC = @RVCNo;
 SELECT TOP 1 @PS_FODB = LEFT(LTRIM(RTRIM(ParaStr)), 128) FROM dbo.Para WHERE ParaName = 'InterfaceDB' AND RVC = @RVCNo;
 SELECT TOP 1 @PS_Iface = ISNULL(P.Interface, 0), @PS_IntFolio = LTRIM(RTRIM(P.IntFolio)),
        @PS_Meal = ISNULL(I.MealPeriod, 0), @PS_NGuest = ISNULL(I.NGuest, 0), @PS_PONumber = ISNULL(I.PONumber, ''), @PS_ExRate = ISNULL(I.ExRate, 1),
@@ -47,7 +47,7 @@ DECLARE @PS_Post TABLE (Seq INT IDENTITY(1,1) PRIMARY KEY, Major VARCHAR(10), Mi
 DECLARE @PS_FolioText VARCHAR(10), @PS_Major VARCHAR(10), @PS_Minor VARCHAR(10), @PS_Ref VARCHAR(30), @PS_Amount NUMERIC(18,2),
         @PS_Sub NUMERIC(18,2), @PS_Tax NUMERIC(18,2), @PS_TaxCode VARCHAR(10), @PS_Srv NUMERIC(18,2), @PS_SrvCode VARCHAR(10),
         @PS_Count INT, @PS_Comment NVARCHAR(200), @PS_Org NUMERIC(18,9), @PS_OrgCur VARCHAR(20), @PS_STax NUMERIC(18,2), @PS_STaxCode VARCHAR(10);
-DECLARE @PS_i INT = 1, @PS_n INT = 0;
+DECLARE @PS_i INT = 1, @PS_n INT = 0, @PS_EN INT, @PS_EM NVARCHAR(2048), @PS_ES INT, @PS_ET INT;
 
 WHILE @PS_On = 1 AND @PS_Fail = 0
 BEGIN
@@ -56,7 +56,7 @@ BEGIN
     SET @PS_FO = QUOTENAME(@PS_FODB) + N'.dbo.';
 
     -- (a) the room-charge line: its ItemCode is the folio, its StsCode2 the balance code; the line itself is not posted.
-    SELECT TOP 1 @PS_Folio = ISNULL(TRY_CONVERT(FLOAT, LTRIM(RTRIM(tn.ItemCode))), 0), @PS_Run = CAST(tn.BaseTTL / @PS_DecDiv AS NUMERIC(18,2)),
+    SELECT TOP 1 @PS_Folio = ISNULL(CASE WHEN LTRIM(RTRIM(tn.ItemCode)) = '' THEN 0 WHEN LTRIM(RTRIM(tn.ItemCode)) NOT LIKE '%[^0-9.]%' AND LTRIM(RTRIM(tn.ItemCode)) LIKE '%[0-9]%' AND LTRIM(RTRIM(tn.ItemCode)) NOT LIKE '%.%.%' THEN CAST(LTRIM(RTRIM(tn.ItemCode)) AS FLOAT) END, 0), @PS_Run = CAST(tn.BaseTTL / @PS_DecDiv AS NUMERIC(18,2)),
            @PS_Bal = UPPER(LTRIM(RTRIM(ISNULL(tn.StsCode2, '')))), @PS_HasMarker = 1
     FROM dbo.tmpTrn tn JOIN dbo.TransactionCode tc ON tn.TrnCode = tc.TrnCode AND tn.TrnSub = tc.TrnSubCode
     WHERE tc.TrnType = 106 AND tn.CheckNo = @CheckNo ORDER BY tn.TrnSeq;
@@ -83,7 +83,7 @@ BEGIN
 
     -- (b) the link lines of the RVC, card lines and the tender currencies.
     INSERT INTO @PS_Lines (TCode, Link, LinkFolio, LinkTax, BaseTTL, TrnDesc, CrCode, OrgAmount)
-    SELECT u.TCode, TRY_CONVERT(BIGINT, ROUND(TRY_CONVERT(FLOAT, LTRIM(RTRIM(u.LinkCode))), 0)), LTRIM(RTRIM(u.LinkFolio)), LTRIM(RTRIM(u.LinkTax)),
+    SELECT u.TCode, CASE WHEN LTRIM(RTRIM(u.LinkCode)) = '' THEN 0 WHEN LTRIM(RTRIM(u.LinkCode)) NOT LIKE '%[^0-9.]%' AND LTRIM(RTRIM(u.LinkCode)) LIKE '%[0-9]%' AND LTRIM(RTRIM(u.LinkCode)) NOT LIKE '%.%.%' AND LEN(LTRIM(RTRIM(u.LinkCode))) <= 15 THEN CAST(ROUND(CAST(LTRIM(RTRIM(u.LinkCode)) AS FLOAT), 0) AS BIGINT) END, LTRIM(RTRIM(u.LinkFolio)), LTRIM(RTRIM(u.LinkTax)),
            CAST(u.BaseTTL / @PS_DecDiv AS NUMERIC(18,2)), u.TrnDesc, LTRIM(RTRIM(u.CrCode)), CAST(u.OrgAmount AS NUMERIC(18,2))
     FROM (
         SELECT tc.TrnCode AS TCode, L.LinkCode AS LinkCode, L.LinkFolio AS LinkFolio, L.LinkTaxCode AS LinkTax,
@@ -110,8 +110,8 @@ BEGIN
 
     -- (b) the folio of the first link line.
     IF @PS_Folio = 0
-        SELECT TOP 1 @PS_Folio = TRY_CONVERT(FLOAT, LinkFolio) FROM @PS_Lines
-        WHERE TCode NOT IN (800, 810) AND ISNULL(TRY_CONVERT(FLOAT, LinkFolio), 0) <> 0 ORDER BY Seq;
+        SELECT TOP 1 @PS_Folio = CASE WHEN LinkFolio = '' THEN 0 WHEN LinkFolio NOT LIKE '%[^0-9.]%' AND LinkFolio LIKE '%[0-9]%' AND LinkFolio NOT LIKE '%.%.%' THEN CAST(LinkFolio AS FLOAT) END FROM @PS_Lines
+        WHERE TCode NOT IN (800, 810) AND ISNULL(CASE WHEN LinkFolio = '' THEN 0 WHEN LinkFolio NOT LIKE '%[^0-9.]%' AND LinkFolio LIKE '%[0-9]%' AND LinkFolio NOT LIKE '%.%.%' THEN CAST(LinkFolio AS FLOAT) END, 0) <> 0 ORDER BY Seq;
 
     SET @PS_Run = @PS_Run + ISNULL((SELECT SUM(BaseTTL) FROM @PS_Lines), 0);
     INSERT INTO @PS_Post (Major, Minor, Amount, Sub, Tax, TaxCode, Srv, SrvCode, Cnt, Comment, Org, OrgCur, STax, STaxCode)
@@ -128,14 +128,14 @@ BEGIN
         SELECT TOP 1 @PS_Run = CAST(tn.BaseTTL / @PS_DecDiv AS NUMERIC(18,2))
         FROM dbo.tmpTrn tn JOIN dbo.TransactionCode tc ON tn.TrnCode = tc.TrnCode AND tn.TrnSub = tc.TrnSubCode
         WHERE tc.TrnType IN (104, 107) AND tn.CheckNo = @CheckNo ORDER BY tn.TrnSeq;
-        SELECT TOP 1 @PS_Folio = ISNULL(TRY_CONVERT(FLOAT, LTRIM(RTRIM(ParaStr))), 0) FROM dbo.GlobPara WHERE ParaName = 'CityLedgerFolio';
+        SELECT TOP 1 @PS_Folio = ISNULL(CASE WHEN LTRIM(RTRIM(ParaStr)) = '' THEN 0 WHEN LTRIM(RTRIM(ParaStr)) NOT LIKE '%[^0-9.]%' AND LTRIM(RTRIM(ParaStr)) LIKE '%[0-9]%' AND LTRIM(RTRIM(ParaStr)) NOT LIKE '%.%.%' THEN CAST(LTRIM(RTRIM(ParaStr)) AS FLOAT) END, 0) FROM dbo.GlobPara WHERE ParaName = 'CityLedgerFolio';
         IF @PS_Folio = 0
         BEGIN SET @PS_Fail = 1; BREAK; END;
     END;
 
     -- (d) the payment mode's own folio.
     IF @PS_Folio = 0
-        SET @PS_Folio = ISNULL(TRY_CONVERT(FLOAT, @PS_IntFolio), 0);
+        SET @PS_Folio = ISNULL(CASE WHEN @PS_IntFolio = '' THEN 0 WHEN @PS_IntFolio NOT LIKE '%[^0-9.]%' AND @PS_IntFolio LIKE '%[0-9]%' AND @PS_IntFolio NOT LIKE '%.%.%' THEN CAST(@PS_IntFolio AS FLOAT) END, 0);
     IF @PS_Folio = 0
     BEGIN SET @PS_Fail = 1; BREAK; END;
 
@@ -197,7 +197,7 @@ BEGIN
     WHERE tn.TrnCode = 110
     GROUP BY rl.LinkCode, td.PreAccLink, sd.PreAccLink, st.LinkCode;
 
-    IF EXISTS (SELECT 1 FROM @PS_Rev WHERE ISNULL(TRY_CONVERT(BIGINT, ROUND(TRY_CONVERT(FLOAT, LTRIM(RTRIM(LinkCode))), 0)), 0) < 100)
+    IF EXISTS (SELECT 1 FROM @PS_Rev WHERE ISNULL(CASE WHEN LTRIM(RTRIM(LinkCode)) = '' THEN 0 WHEN LTRIM(RTRIM(LinkCode)) NOT LIKE '%[^0-9.]%' AND LTRIM(RTRIM(LinkCode)) LIKE '%[0-9]%' AND LTRIM(RTRIM(LinkCode)) NOT LIKE '%.%.%' AND LEN(LTRIM(RTRIM(LinkCode))) <= 15 THEN CAST(ROUND(CAST(LTRIM(RTRIM(LinkCode)) AS FLOAT), 0) AS BIGINT) END, 0) < 100)
     BEGIN SET @PS_Fail = 1; BREAK; END;
 
     SET @PS_Run = @PS_Run + ISNULL((SELECT SUM(TTLAmount) FROM @PS_Rev), 0);
@@ -205,7 +205,7 @@ BEGIN
     SELECT CAST(x.Link / 100 AS VARCHAR(10)), CAST(x.Link % 100 AS VARCHAR(10)), SUM(x.TTLAmount), SUM(x.SubAmount), SUM(x.TaxAmount),
            LEFT(ISNULL(x.LinkTax, ''), 10), SUM(x.SrcAmount), LEFT(ISNULL(x.LinkSrc, ''), 10), @PS_NGuest, LEFT(@PS_PONumber, 200), 0, '',
            SUM(x.STaxAmount), LEFT(ISNULL(x.LinkSTax, ''), 10)
-    FROM (SELECT TRY_CONVERT(BIGINT, ROUND(TRY_CONVERT(FLOAT, LTRIM(RTRIM(LinkCode))), 0)) AS Link, * FROM @PS_Rev) x
+    FROM (SELECT CASE WHEN LTRIM(RTRIM(LinkCode)) = '' THEN 0 WHEN LTRIM(RTRIM(LinkCode)) NOT LIKE '%[^0-9.]%' AND LTRIM(RTRIM(LinkCode)) LIKE '%[0-9]%' AND LTRIM(RTRIM(LinkCode)) NOT LIKE '%.%.%' AND LEN(LTRIM(RTRIM(LinkCode))) <= 15 THEN CAST(ROUND(CAST(LTRIM(RTRIM(LinkCode)) AS FLOAT), 0) AS BIGINT) END AS Link, * FROM @PS_Rev) x
     GROUP BY x.Link, x.LinkTax, x.LinkSrc, x.LinkSTax;
 
     -- POS WIN: 'Unbalance Interface!' when the lines do not sum to zero.
@@ -256,8 +256,15 @@ BEGIN
         END;
     END TRY
     BEGIN CATCH
-        IF ERROR_NUMBER() IN (229, 230, 262, 297, 300) THROW;
-        IF XACT_STATE() <> 1 THROW;
+        -- SQL Server 2008 R2 has no THROW: the rethrow is a RAISERROR carrying the original number as the [#n] tag
+        -- of its text (CommandError::sql_number reads it back), then RETURN ends the batch as THROW did.
+        SELECT @PS_EN = ERROR_NUMBER(), @PS_EM = ERROR_MESSAGE(), @PS_ET = ERROR_STATE(),
+               @PS_ES = CASE WHEN ERROR_SEVERITY() BETWEEN 11 AND 18 THEN ERROR_SEVERITY() ELSE 16 END;
+        IF @PS_EN IN (229, 230, 262, 297, 300) OR XACT_STATE() <> 1
+        BEGIN
+            RAISERROR(N'[#%d] %s', @PS_ES, @PS_ET, @PS_EN, @PS_EM);
+            RETURN;
+        END;
         ROLLBACK TRANSACTION PS_Post;
         SET @PS_Fail = 1;
         BREAK;
@@ -382,7 +389,7 @@ IF OBJECT_ID('dbo.MemberPoint') IS NOT NULL
     SELECT 0, 'POS', @CheckNo, m.MemberID, -m.Amount, -m.Point, @ReopenBy, GETDATE(), GETDATE(), N'Reopen Bill', 0
     FROM (SELECT MemberID, SUM(ISNULL(Amount, 0)) AS Amount, SUM(ISNULL(Point, 0)) AS Point
           FROM dbo.MemberPoint
-          WHERE PType = 0 AND PApp = 'POS' AND ISNULL(IsQpoint, 0) = 0 AND TRY_CONVERT(BIGINT, RefNo) = @CheckNo
+          WHERE PType = 0 AND PApp = 'POS' AND ISNULL(IsQpoint, 0) = 0 AND CASE WHEN RefNo = '' THEN 0 WHEN RefNo NOT LIKE '%[^0-9]%' AND LEN(RefNo) <= 18 THEN CAST(RefNo AS BIGINT) END = @CheckNo
           GROUP BY MemberID) m
     WHERE m.Amount <> 0 OR m.Point <> 0;
 

@@ -43,13 +43,12 @@ fn lf(s: &str) -> String {
 
 #[test]
 fn the_counter_statements_are_the_csharp_text() {
-    for (rust, name) in [
-        (params::COUNTER_OWN_OBJECT_SQL, "OwnObjectSql"),
-        (params::COUNTER_LOCK_SQL, "LockSql"),
-        (params::COUNTER_RAISE_SQL, "RaiseSql"),
-    ] {
-        assert_eq!(rust, cs_const(CS_COUNTERS, name), "{name}");
-    }
+    // LockSql and RaiseSql moved past the C# text (SQL Server 2008 R2: no TRY_CAST, a guarded
+    // CASE reads the counter); the pin files hold them and `sql_2008_compat` guards them.
+    assert_eq!(
+        params::COUNTER_OWN_OBJECT_SQL,
+        cs_const(CS_COUNTERS, "OwnObjectSql")
+    );
 }
 
 #[test]
