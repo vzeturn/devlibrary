@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- agent-hub: RT-2649 two read-only MCP tools: `list_admin_audit` (who ran promote etc.; allow-listed fields, actors masked) and `get_project_ops` (live tool list with access class; the RT handover is not reachable from the hub).
 - dl-agent: RT-2608 (ship as a dl-agent release) release 1.4.43 from main d4a87e5 (RT-2531, RT-2428, RT-2467, RT-2195, RT-2324). 1.4.40 and 1.4.42 failed the `no_rollback` gate on one rolled-back agent (the flag sticks to agent and version) and 1.4.41 failed `modules_running`/`no_new_errors`, so the gate needs a fresh version.
 - dl-agent: RT-2467 (ship as a dl-agent release) probation excuses a module whose only failure is a cloud-network one (timeout, unreachable) once the new process has reached the hub: its TLS roots and HTTP stack then work, so the timeout is the site link. An Lam (Server 2008 R2) rolled 1.4.42 back three times because pda-sync, newly running on the bundled SQLite, and pms-site were in no pre-update baseline. Certificate and protocol errors still roll back; before any hub contact only the RT-2428 baseline excuses a module.
 ### Fixed
