@@ -329,6 +329,8 @@ is not the admin token, and every tool only reads:
 | `admin_get {path}` | any `GET /admin/...` route, run in-process with the admin token (never handed out); `/admin/diagnostics/:id/download` and the HTML page are refused |
 | `list_agents`, `get_agent`, `agent_selftest`, `list_releases`, `release_gate`, `list_reports` | the same admin reads by name |
 | `agent_survey {agent_id}` | the agent's last site survey (`GET /admin/agents/:id/survey`) with a summary first: `login_source`, and per database `auth_scheme`, `tds`, `server_port`, `instance`, `encryption`, `tls`, engine, warnings (RT-0307) |
+| `list_admin_audit {path?, actor?, since?, limit?}` | the admin audit trail, newest first (`path` substring such as `promote`, `since` in Unix seconds, default 20 rows, at most 100): actor with e-mail and service-token id masked, method, path, status, error code and only the body fields `force`, `product`, `version`, `channel`, `kind`, `tenant_id`, `site_id`. Request Tracking actions such as `handover_project` are recorded by RT, not here (RT-2649) |
+| `get_project_ops` | every tool of this server with its access class, from the live registry. The RT handover text and history are not readable: the hub has no credential for RT (RT-2649) |
 
 Publish a run after testing: `AGENT_HUB_ADMIN_TOKEN=… AGENT_HUB_ACCESS_CLIENT_ID=… AGENT_HUB_ACCESS_CLIENT_SECRET=…
 TEST_RUNNER=cloud pnpm test:publish` (typecheck + vitest, then `PUT /admin/test-runs/agent-hub`; the hub

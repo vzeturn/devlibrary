@@ -27,6 +27,7 @@ export interface AuditFilter {
   since?: number | undefined;
   actor?: string | undefined;
   path_prefix?: string | undefined;
+  path_contains?: string | undefined;
   limit: number;
 }
 
@@ -35,10 +36,10 @@ export async function listAudit(db: D1Database, f: AuditFilter): Promise<AuditRo
   const { results } = await db
     .prepare(
       `SELECT * FROM admin_audit
-       WHERE (?1 IS NULL OR at >= ?1) AND (?2 IS NULL OR actor = ?2) AND (?3 IS NULL OR substr(path, 1, length(?3)) = ?3)
+       WHERE (?1 IS NULL OR at >= ?1) AND (?2 IS NULL OR actor = ?2) AND (?3 IS NULL OR substr(path, 1, length(?3)) = ?3) AND (?5 IS NULL OR instr(path, ?5) > 0)
        ORDER BY id DESC LIMIT ?4`,
     )
-    .bind(f.since ?? null, f.actor ?? null, f.path_prefix ?? null, f.limit)
+    .bind(f.since ?? null, f.actor ?? null, f.path_prefix ?? null, f.limit, f.path_contains ?? null)
     .all<AuditRow>();
   return results;
 }

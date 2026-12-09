@@ -67,6 +67,48 @@ describe('/mcp ops console', () => {
     expect((await rpc('not json at all')).status).toBe(400);
   });
 
+  it('list_admin_audit filters by path, actor and since, newest first, with a hard limit cap (RT-2649)', async () => {
+    const add = (at: number, actor: string, path: string) =>
+      env.DB.raw.prepare("INSERT INTO admin_audit (at, actor, method, path, body, status) VALUES (?, ?, 'POST', ?, NULL, 200)").run(at, actor, path);
+    add(T0 - 100, 'admin-token', '/admin/releases/dl-agent/1.0.0/promote');
+    add(T0 - 50, 'jane.doe@example.com', '/admin/releases/dl-agent/1.0.1/promote');
+    add(T0 - 10, 'admin-token', '/admin/commands');
+    const rows = async (args: Record<string, unknown>) => ((await call('list_admin_audit', args)).json() as { audit: { at: number; actor: string }[] }).audit;
+    expect((await rows({ path: 'promote' })).map((r) => r.at)).toEqual([T0 - 50, T0 - 100]);
+    expect((await rows({ actor: 'jane.doe@example.com' })).map((r) => r.actor)).toEqual(['j***@example.com']);
+    expect((await rows({ since: T0 - 50 })).map((r) => r.at)).toEqual([T0 - 10, T0 - 50]);
+    expect(await rows({ limit: 1 })).toHaveLength(1);
+    for (let i = 0; i < 120; i++) add(T0, 'admin-token', '/admin/commands');
+    expect(await rows({})).toHaveLength(20);
+    expect(await rows({ limit: 100000 })).toHaveLength(100);
+    for (const bad of [{ limit: 0 }, { limit: 'all' }, { since: 'yesterday' }, { since: -1 }]) expect((await call('list_admin_audit', bad)).isError).toBe(true);
+  });
+
+  it('list_admin_audit returns only allow-listed fields: no secrets, free text or e-mail addresses (RT-2649)', async () => {
+    const body = JSON.stringify({ force: true, tenant_id: 't1', reason: 'call Jane 0901234567', manifest: 'SIGNED', password: 'hunter2', site_id: 'bob@example.com' });
+    const insert = env.DB.raw.prepare("INSERT INTO admin_audit (at, actor, method, path, body, status, error) VALUES (?, ?, 'POST', ?, ?, ?, ?)");
+    insert.run(T0 - 3, 'service-token:0123456789abcdef.access', '/admin/tenants/bob@example.com/hold', body, 409, 'gate_failed');
+    insert.run(T0 - 2, 'jane.doe@example.com', '/admin/commands', '{"manifest":"SIGNED…[cut]', 500, 'D1_ERROR: row bob@example.com Bearer abc.def');
+    insert.run(T0 - 1, 'somebody else', '/admin/commands', null, null, null);
+    const out = await call('list_admin_audit');
+    for (const leak of ['hunter2', 'SIGNED', '0901234567', 'bob@', 'jane.doe', '89abcdef', 'abc.def', 'somebody']) expect(out.text).not.toContain(leak);
+    expect((out.json() as { audit: unknown[] }).audit).toMatchObject([
+      { actor: '[redacted]', body: null, body_omitted: false, error: null, status: null },
+      { actor: 'j***@example.com', body: null, body_omitted: true, error: '[omitted]', status: 500 },
+      { actor: 'service-token:01234567…', path: '/admin/tenants/b***@example.com/hold', body: { force: true, tenant_id: 't1' }, body_omitted: true, error: 'gate_failed' },
+    ]);
+  });
+
+  it('get_project_ops lists the live tools with their access class and says what it cannot read (RT-2649)', async () => {
+    const out = await call('get_project_ops');
+    const ops = out.json() as { mcp_tools: { name: string; access: string }[]; handover: { available: boolean }; handover_history: { available: boolean } };
+    expect(ops.mcp_tools.map((t) => t.name)).toEqual(READ_TOOLS);
+    expect(ops.mcp_tools.every((t) => t.access === 'read')).toBe(true);
+    expect(ops.handover.available).toBe(false);
+    expect(ops.handover_history.available).toBe(false);
+    for (const secret of [MCP, 'test-admin-token']) expect(out.text).not.toContain(secret);
+  });
+
   it('hub_test_results reads the runs published with the admin API, newest first', async () => {
     expect(await (await call('hub_test_results')).json()).toMatchObject({ runs: [], note: expect.stringContaining('test:publish') });
     expect((await admin(env, 'PUT', '/admin/test-runs/agent-hub', RUN)).status).toBe(201);
