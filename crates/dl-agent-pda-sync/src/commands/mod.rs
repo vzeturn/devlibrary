@@ -64,6 +64,7 @@ mod sql;
 mod sql_ar_correction;
 mod sql_ar_post_invoice;
 mod sql_cashier;
+mod sql_check_admin;
 mod sql_discount;
 mod sql_fo_ar;
 mod sql_fo_guest_picture;
@@ -165,9 +166,10 @@ pub use txn_value::{
     max_chars as txn_max_chars, param as txn_param, try_convert as txn_try_convert,
 };
 pub use units::{
-    CashierApply, CashierCommandUnit, CheckMoneyFacts, CommandWork, EmptyBillFacts, FolioReversal,
-    LineEditFacts, OrderCloseOutcome, OrderCommandUnit, OrderLineFacts, OrderPostOutcome,
-    OrderReopenOutcome, SiteCommandStore, SiteCommandUnit, StoreColumn, TableCommandUnit,
+    CashierApply, CashierCommandUnit, CheckLockOutcome, CheckMoneyFacts, CheckOwnerOutcome,
+    CommandWork, EmptyBillFacts, FolioReversal, LineEditFacts, OrderCloseOutcome, OrderCommandUnit,
+    OrderLineFacts, OrderPostOutcome, OrderReopenOutcome, SiteCommandStore, SiteCommandUnit,
+    StoreColumn, TableCommandUnit,
 };
 pub use verify::{VerifyCommandHandler, VerifyParts};
 pub use verify_manifest::{
@@ -196,6 +198,9 @@ pub mod params {
     pub use super::sql_cashier::{
         DELETE_ALL_RVCS_SQL, DELETE_RVCS_SQL, INSERT_COLUMNS, INSERT_RVC_SQL, PERMISSION_SQL,
         PERMISSION_UPSERT_SQL, PIN_TAKEN_SQL, RVC_SQL, SCHEMA_SQL, insert_sql, update_sql,
+    };
+    pub use super::sql_check_admin::{
+        CHANGE_OWNER, CHECK_LOCK, check_lock_parameters, check_owner_parameters,
     };
     pub use super::sql_discount::{discount_apply_parameters, discount_remove_parameters};
     pub use super::sql_fo_post_batch::{

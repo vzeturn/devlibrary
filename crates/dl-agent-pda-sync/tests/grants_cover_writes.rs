@@ -97,6 +97,10 @@ const WRITES: &[(&str, &str, &str)] = &[
     ("pos.po_number, t.po_number", "UPDATE", "tmpInvoice"),
     ("pos.order_residue", "DELETE", "tmpTrnInfo"),
     ("pos.order_residue", "UPDATE", "checkopenlog"),
+    // RT-2107 gaps 2: the bill owner (OpenBy) and the bill lock (hold rows, override columns of a force).
+    ("order.check_owner", "UPDATE", "tmpInvoice"),
+    ("order.check_lock", "INSERT", "checkopenlog"),
+    ("order.check_lock", "UPDATE", "checkopenlog"),
     ("pos.meal_check_post", "INSERT", "POSMealCheck"),
     ("pos.meal_check_post", "DELETE", "POSMealCheck"),
     ("moneycard.issue", "INSERT", "MoneyCardAccount"),

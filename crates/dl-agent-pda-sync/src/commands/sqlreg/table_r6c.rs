@@ -16,9 +16,9 @@ use dl_agent_ops::stmt::Hole;
 use dl_tds::{Param, ParamValue};
 
 use super::super::super::{
-    batches as b, batches_discount, schema_guard, sql_cashier as ca, sql_line_edit as le,
-    sql_meal_check as mc, sql_order as o, sql_store, sql_table as t, sql_text as q,
-    sql_tip_group as tg,
+    batches as b, batches_discount, schema_guard, sql_cashier as ca, sql_check_admin as ck,
+    sql_line_edit as le, sql_meal_check as mc, sql_order as o, sql_store, sql_table as t,
+    sql_text as q, sql_tip_group as tg,
 };
 use super::{C, D, POS, PROBE, built, c, d, on_db_built, w};
 use crate::contracts::wire::{self as p, table_command_types};
@@ -56,6 +56,22 @@ fn order() -> Vec<D> {
             "pos.check.get.lineNote",
             POS,
             vec![c(le::LINE_NOTE, "TrnSeq:bigint")],
+        ),
+        w(
+            "pos.check.change.owner",
+            POS,
+            vec![built(
+                ck::CHANGE_OWNER,
+                &ck::check_owner_parameters(&p::OrderCheckOwnerPayload::default()),
+            )],
+        ),
+        w(
+            "pos.check.change.lock",
+            POS,
+            vec![built(
+                ck::CHECK_LOCK,
+                &ck::check_lock_parameters(&p::OrderCheckLockPayload::default()),
+            )],
         ),
         w(
             "pos.check.change.lineNote",

@@ -2,6 +2,7 @@
 //! `SiteCommandOrderTests`, `SiteCommandComboTests` SQL-text cases).
 
 mod ar_post_invoice;
+mod check_admin;
 mod discount;
 mod fo_ar;
 mod fo_guest_picture;

@@ -9,6 +9,7 @@ mod hops;
 mod legacy;
 mod mapper;
 mod wire;
+mod wire_check_admin;
 mod wire_check_split;
 mod wire_discount;
 mod wire_fo_ar;

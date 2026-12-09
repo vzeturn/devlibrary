@@ -12,17 +12,18 @@ use super::sql_other_pay;
 use super::sql_store::SqlSiteCommandUnit;
 use super::sql_text as q;
 use super::units::{
-    DiscountOutcome, LineEditFacts, OrderCloseOutcome, OrderCommandUnit, OrderLineFacts,
-    OrderPostOutcome, OrderReopenOutcome,
+    CheckLockOutcome, CheckOwnerOutcome, DiscountOutcome, LineEditFacts, OrderCloseOutcome,
+    OrderCommandUnit, OrderLineFacts, OrderPostOutcome, OrderReopenOutcome,
 };
 use crate::contracts::mapping::tcvn3;
 use crate::contracts::wire::{
-    CheckStateHeader, OrderCheckClosePayload, OrderCheckLine, OrderCheckOpenPayload,
-    OrderCheckReopenPayload, OrderCheckResult, OrderComboPostPayload, OrderCoversPayload,
-    OrderDiscountApplyPayload, OrderDiscountApplyResult, OrderDiscountRemovePayload,
-    OrderDiscountRemoveResult, OrderFocSettlePayload, OrderItemPostPayload, OrderItemVoidPayload,
-    OrderRoomChargePayload, OrderRoundingSetPayload, OrderSendPayload, OrderTenderAddPayload,
-    OrderTenderRemovePayload, OrderTipAddPayload, order_command_reasons as reasons,
+    CheckStateHeader, OrderCheckClosePayload, OrderCheckLine, OrderCheckLockPayload,
+    OrderCheckOpenPayload, OrderCheckOwnerPayload, OrderCheckReopenPayload, OrderCheckResult,
+    OrderComboPostPayload, OrderCoversPayload, OrderDiscountApplyPayload, OrderDiscountApplyResult,
+    OrderDiscountRemovePayload, OrderDiscountRemoveResult, OrderFocSettlePayload,
+    OrderItemPostPayload, OrderItemVoidPayload, OrderRoomChargePayload, OrderRoundingSetPayload,
+    OrderSendPayload, OrderTenderAddPayload, OrderTenderRemovePayload, OrderTipAddPayload,
+    order_command_reasons as reasons,
 };
 use crate::util::ctx::Ctx;
 use crate::util::store_text;
@@ -267,6 +268,22 @@ impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
             sent,
             discounted,
         }))
+    }
+
+    fn change_check_owner(
+        &mut self,
+        payload: &OrderCheckOwnerPayload,
+        ctx: &Ctx,
+    ) -> Result<CheckOwnerOutcome> {
+        super::sql_check_admin::change_check_owner(self, payload, ctx)
+    }
+
+    fn check_lock(
+        &mut self,
+        payload: &OrderCheckLockPayload,
+        ctx: &Ctx,
+    ) -> Result<CheckLockOutcome> {
+        super::sql_check_admin::check_lock(self, payload, ctx)
     }
 
     fn line_edit_facts(

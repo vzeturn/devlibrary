@@ -6,9 +6,10 @@ use dl_tds::{Param, ParamValue};
 
 use super::super::master::{ColumnKind, ENTITIES, KeyKind, statement_params};
 use super::super::{
-    batches as b, batches_discount, schema_guard, sql_cashier as ca, sql_line_edit as le,
-    sql_meal_check as mc, sql_order as o, sql_stock as ss, sql_stock_post as sp,
-    sql_stock_text as st, sql_store, sql_table as t, sql_text as q, sql_tip_group as tg,
+    batches as b, batches_discount, schema_guard, sql_cashier as ca, sql_check_admin as ck,
+    sql_line_edit as le, sql_meal_check as mc, sql_order as o, sql_stock as ss,
+    sql_stock_post as sp, sql_stock_text as st, sql_store, sql_table as t, sql_text as q,
+    sql_tip_group as tg,
 };
 use super::{Db, R6C_VERBS, Reader, covered};
 use crate::contracts::wire::{self as p, TipGroupRow, table_command_types};
@@ -108,6 +109,25 @@ fn every_order_statement_resolves() {
     ok(le::LINE_EDIT_FACTS, &line);
     ok(le::LINE_NOTE, &[Param::new("TrnSeq", 3i64)]);
     ok(le::SET_NOTE, &le::set_note_parameters(3, "no ice"));
+    ok(
+        ck::CHANGE_OWNER,
+        &ck::check_owner_parameters(&p::OrderCheckOwnerPayload {
+            rvc_no: 4,
+            check_no: 9001,
+            new_owner: "AN".into(),
+            cashier: "MG".into(),
+        }),
+    );
+    ok(
+        ck::CHECK_LOCK,
+        &ck::check_lock_parameters(&p::OrderCheckLockPayload {
+            rvc_no: 4,
+            check_no: 9001,
+            mode: "force".into(),
+            cashier: "MG".into(),
+            workstation: Some("PDA-03".into()),
+        }),
+    );
     let post = p::OrderItemPostPayload {
         rvc_no: 4,
         check_no: 9001,

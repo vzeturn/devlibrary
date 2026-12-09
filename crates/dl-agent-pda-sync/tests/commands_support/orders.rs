@@ -33,6 +33,12 @@ pub struct OrderBook {
     /// SMILE_FO postings of room charges, one entry per close (+) or reopen (-).
     pub folio: Vec<Decimal>,
     pub items: HashSet<String>,
+    /// The `tmpInvoice.OpenBy` a bill owner change wrote.
+    pub owners: HashMap<(i32, i64), String>,
+    /// The cashiers `CashierDef` lists as active.
+    pub cashiers: HashSet<String>,
+    /// The cashier whose `CheckOpenLog` row holds a bill (`isOpen = 1`).
+    pub locks: HashMap<(i32, i64), String>,
     pub next_check_no: i64,
     pub next_trn_seq: i64,
 }
@@ -45,6 +51,12 @@ impl Default for OrderBook {
             closed_lines: BTreeMap::new(),
             folio: Vec::new(),
             items: ["CF01", "TEA"].iter().map(|s| (*s).to_owned()).collect(),
+            owners: HashMap::new(),
+            cashiers: ["clerk-7", "clerk-9", "mgr-1"]
+                .iter()
+                .map(|s| (*s).to_owned())
+                .collect(),
+            locks: HashMap::new(),
             next_check_no: 7001,
             next_trn_seq: 1,
         }
