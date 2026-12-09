@@ -223,8 +223,8 @@ pub mod params {
     pub use super::sql_order::{
         COMBO_CHECK_NOT_FOUND, COMBO_ITEM_NOT_FOUND, COMBO_POSTED, OPEN_NAME_REQUIRED_ERROR,
         OPEN_PRICE_REQUIRED_ERROR, combo_parameters, covers_parameters, open_parameters,
-        open_split_parameters,
-        post_parameters, send_parameters, void_parameters, void_unsent_parameters,
+        open_split_parameters, post_parameters, send_parameters, void_parameters,
+        void_unsent_parameters,
     };
     pub use super::sql_other_pay::{rounding_set_parameters, tip_add_parameters};
     pub use super::sql_store::reservation_parameters;
