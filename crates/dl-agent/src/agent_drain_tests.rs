@@ -121,6 +121,7 @@ fn a_fault_build_rolls_back_at_the_end_of_probation_and_reports_it() {
         boots: 1,
         // The built-in module is not started in this test; probation ignores it.
         unhealthy_before: vec!["sys".into()],
+        net_flaky_before: Vec::new(),
     });
     // Healthy and linked, yet never committed before the end of probation...
     assert_eq!(a.watch_probation(499), None);
@@ -144,6 +145,7 @@ fn a_fault_build_rolls_back_at_the_end_of_probation_and_reports_it() {
         probation_until: 500,
         boots: 1,
         unhealthy_before: vec!["sys".into()],
+        net_flaky_before: Vec::new(),
     });
     assert_eq!(a.watch_probation(500), None);
     assert!(a.update.pending.is_none());

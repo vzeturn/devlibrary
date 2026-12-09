@@ -1,0 +1,14 @@
+{
+  "runtime": {
+    "name": "aspnetcore-runtime-win-x64",
+    "version": "10.0.0",
+    "url": "https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.0/aspnetcore-runtime-10.0.0-win-x64.zip",
+    "sha256": ""
+  },
+  "postgres": {
+    "name": "postgresql-edb-windows-x64-binaries",
+    "version": "18.0-1",
+    "url": "https://get.enterprisedb.com/postgresql/postgresql-18.0-1-windows-x64-binaries.zip",
+    "sha256": ""
+  }
+}

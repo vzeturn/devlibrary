@@ -97,6 +97,7 @@ fn canary_probation_is_short_and_still_rolls_a_bad_build_back() {
         probation_until: 500,
         boots: 1,
         unhealthy_before: Vec::new(),
+        net_flaky_before: Vec::new(),
     });
     let end = std::time::Instant::now() + Duration::from_secs(3);
     while a.supervisor.restart_counts().iter().all(|(_, n)| *n == 0)

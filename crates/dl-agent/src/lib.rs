@@ -36,6 +36,8 @@ pub mod logs_tail;
 pub mod manifest;
 pub mod migrate_cmd;
 pub mod optout;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+pub mod pda_edge;
 pub mod pda_enroll_cmd;
 pub mod proxy;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
