@@ -2,11 +2,11 @@
 //! `CorrectDetailNetGross` extended to credit rows, the weights a folio bucket is split by,
 //! and the rate of a NET that already holds its service charge.
 
-use super::SC_RATE_TOLERANCE;
+use super::{Realign, SC_RATE_TOLERANCE, in_realign_band, realign_charge};
 use crate::config::Rules;
 use crate::domain::{DetailItem, InvoiceLine, MergedLine, TaxBreakdown};
 use crate::log::{self, V};
-use crate::money::{abs64, derive_legal_rate};
+use crate::money::{abs64, apportion, derive_legal_rate};
 
 /// Takes the service charge out of a folio NET that already holds it (RT-2324 task 4606,
 /// Victory demo FO:31370: NET 31500 = 30000 + SC 1500, VAT 2520 = 8% of 31500, so
@@ -136,9 +136,56 @@ pub(super) fn split_weights(detail: &[DetailItem]) -> Vec<i64> {
     }
 }
 
+/// The realign of a credit folio (folio NET < 0 and Σ detail NET < 0, RT-2324 negnet).
+/// Every item a credit (Victory SG FO:35790): mirrored, realigned as the charge it
+/// mirrors, mirrored back. Charges and credits mixed (FO:32700: folio -35000, items 21125
+/// and -50700, both 0.845 of 25000 and -60000): every item takes the folio NET in
+/// proportion to its signed NET when Σ detail / folio is inside the realign band, so a
+/// charge stays a charge, a credit stays a credit and its unit price follows. The item
+/// buckets are left to the apportion that follows. Returns the outcome and Σ detail NET
+/// before the realign.
+pub(super) fn realign_credit_folio(ln: &mut InvoiceLine, sum: i64) -> (Realign, i64) {
+    if ln.detail.iter().all(|d| d.amount <= 0) {
+        mirror_line(ln);
+        let (outcome, mirrored_sum) = realign_charge(ln, -1);
+        mirror_line(ln);
+        return (outcome, -mirrored_sum);
+    }
+    let n = ln.detail.len() as i64;
+    let merged = ln.merged.amount;
+    if (-n..=n).contains(&(merged - sum)) {
+        return (Realign::WithinRounding, sum); // already snapped
+    }
+    if !in_realign_band(-sum, -merged) {
+        return (Realign::OutOfBand, sum); // a real discrepancy: Validate fails loud on it
+    }
+    let weights: Vec<i64> = ln.detail.iter().map(|d| d.amount).collect();
+    let Ok(shares) = apportion(merged, &weights) else {
+        return (Realign::OutOfBand, sum); // unreachable: Σ weights = sum < 0
+    };
+    for (d, s) in ln.detail.iter_mut().zip(shares) {
+        d.amount = s;
+        d.unit_price = if d.qty > 0.0 {
+            s.signum() * (abs64(s) as f64 / d.qty + 0.5) as i64
+        } else {
+            s
+        };
+    }
+    log::warn(
+        "agent: fo credit folio realigned to folio net by signed item weight (item group net/gross setting disagrees with the folio)",
+        &[
+            ("line_key", V::S(&ln.merged.line_key)),
+            ("folio_net", V::I(merged)),
+            ("detail_net", V::I(sum)),
+            ("items", V::I(n)),
+        ],
+    );
+    (Realign::Applied, sum)
+}
+
 /// Negates a line's folio NET and each detail item's NET, unit price and buckets, so a
 /// credit folio realigns as the charge it mirrors (RT-2324 negnet). It is its own inverse.
-pub(super) fn mirror_line(ln: &mut InvoiceLine) {
+fn mirror_line(ln: &mut InvoiceLine) {
     ln.merged.amount = -ln.merged.amount;
     for d in &mut ln.detail {
         d.amount = -d.amount;
@@ -150,5 +197,130 @@ pub(super) fn mirror_line(ln: &mut InvoiceLine) {
         ] {
             *b = -*b;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Realign, apportion_detail_tax, realign_detail_to_folio};
+    use crate::config::Rules;
+    use crate::domain::{DetailItem, InvoiceLine, MergedLine, TaxBreakdown};
+
+    fn item(key: &str, amount: i64, tax: i64, sc: i64) -> DetailItem {
+        DetailItem {
+            line_key: key.into(),
+            qty: 1.0,
+            unit_price: amount,
+            amount,
+            tax: TaxBreakdown {
+                tax_amount: tax,
+                service_charge_amount: sc,
+                ..TaxBreakdown::default()
+            },
+            ..DetailItem::default()
+        }
+    }
+
+    fn line(net: i64, tax: i64, sc: i64, items: Vec<DetailItem>) -> InvoiceLine {
+        InvoiceLine {
+            merged: MergedLine {
+                line_key: "426972".into(),
+                trn_code: "100".into(),
+                amount: net,
+                tax: TaxBreakdown {
+                    tax_amount: tax,
+                    service_charge_amount: sc,
+                    ..TaxBreakdown::default()
+                },
+                ..MergedLine::default()
+            },
+            detail: items,
+            origin: None,
+        }
+    }
+
+    fn rules() -> Rules {
+        Rules {
+            recalc_tax_into_sc: false,
+            fo_exempt_codes: Vec::new(),
+            standard_service_charge_rate: 0.05,
+        }
+    }
+
+    // RT-2324 s2, Victory SG FO:32700 (hub fp c109db3cb142a163): a credit folio NET -35000
+    // over a charge item 21125 (VAT 2625, SC 1250: 2625/22375 is off every legal rate) and
+    // a credit item -50700, Σ -29575. Both items are 0.845 of 25000 and -60000; realigned
+    // by signed weight they are exactly that, and 2625 / (25000 + 1250) is 10%. The log
+    // gave the folio NET, the charge item and Σ; the credit's buckets (-6300 / -3000, 10%
+    // of -60000 and 5%) and the folio's (-3675 / -1750) are the shape those numbers imply.
+    fn fo32700() -> InvoiceLine {
+        line(
+            -35000,
+            -3675,
+            -1750,
+            vec![
+                item("38171", 21125, 2625, 1250),
+                item("38172", -50700, 6300, 3000),
+            ],
+        )
+    }
+
+    #[test]
+    fn mixed_credit_folio_fo32700_is_realigned_by_signed_weight() {
+        let mut lines = vec![fo32700()];
+        apportion_detail_tax(&mut lines, &rules()).unwrap();
+        let ln = &lines[0];
+        let nets: Vec<i64> = ln.detail.iter().map(|d| d.amount).collect();
+        assert_eq!(nets, [25000, -60000]);
+        let prices: Vec<i64> = ln.detail.iter().map(|d| d.unit_price).collect();
+        assert_eq!(prices, [25000, -60000]);
+        let rates: Vec<&str> = ln.detail.iter().map(|d| d.tax.tax_code.as_str()).collect();
+        assert_eq!(rates, ["10", "10"]);
+        let taxes: Vec<i64> = ln.detail.iter().map(|d| d.tax.tax_amount).collect();
+        assert_eq!(taxes, [2625, -6300]);
+        assert_eq!(nets.iter().sum::<i64>(), ln.merged.amount);
+        let tax: i64 = ln.detail.iter().map(|d| d.tax.tax_amount).sum();
+        let sc: i64 = ln.detail.iter().map(|d| d.tax.service_charge_amount).sum();
+        assert_eq!(
+            (tax, sc),
+            (
+                ln.merged.tax.tax_amount,
+                ln.merged.tax.service_charge_amount
+            )
+        );
+    }
+
+    #[test]
+    fn mixed_credit_folio_outcomes() {
+        let mut ln = fo32700();
+        ln.detail[1].amount = -50700;
+        ln.detail[1].tax.tax_amount = -6300;
+        ln.detail[1].tax.service_charge_amount = -3000;
+        assert_eq!(realign_detail_to_folio(&mut ln), (Realign::Applied, -29575));
+        // Already on the folio NET: nothing to do.
+        assert_eq!(realign_detail_to_folio(&mut ln).0, Realign::WithinRounding);
+        // Σ detail far off the folio (ratio 0.5): a real discrepancy, left for Validate.
+        let mut far = line(
+            -35000,
+            0,
+            0,
+            vec![item("a", 2500, 0, 0), item("b", -20000, 0, 0)],
+        );
+        assert_eq!(
+            realign_detail_to_folio(&mut far),
+            (Realign::OutOfBand, -17500)
+        );
+        assert_eq!(far.detail[0].amount, 2500);
+        // Credit folio whose items still sum positive: still skipped as before.
+        let mut pos = line(
+            -1000,
+            0,
+            0,
+            vec![item("a", 5000, 0, 0), item("b", -1000, 0, 0)],
+        );
+        assert_eq!(
+            realign_detail_to_folio(&mut pos).0,
+            Realign::FolioNotPositive
+        );
     }
 }
