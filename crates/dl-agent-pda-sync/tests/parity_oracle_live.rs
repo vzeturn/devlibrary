@@ -17,9 +17,10 @@ use dl_agent_pda_sync::contracts::wire::{
 use dl_parity_oracle::rules::Rules;
 use dl_parity_oracle::{EXIT_DIFFERENT, EXIT_EQUAL, Report, compare, exit_code, report};
 use live_support::oracle::{Clones, deliver, snap};
-use live_support::orders::{CLERK, Live, command, dec};
+use live_support::orders::{Live, command, dec};
 
-const RVC: i32 = 25;
+const RVC: i32 = 1;
+const CLERK: &str = "TST";
 
 /// One delivery on the database `cfg` names, as `pda_sync`.
 fn run(cfg: &dl_tds::Config, c: &SyncCommand) -> OrderCheckResult {
@@ -53,7 +54,11 @@ fn summary(r: &Report) -> Vec<String> {
 
 #[test]
 fn diff_of_two_clones_shows_exactly_the_rows_the_verbs_wrote() {
-    let Some(t) = Live::start() else { return };
+    // The full vendor schema (as the replay), not the catalog shape: the verbs write vendor
+    // columns the catalog leaves unmapped.
+    let Some(t) = Live::start_vendor() else {
+        return;
+    };
     let src = t.pos.database.clone();
     let (a, b) = (format!("{src}_a"), format!("{src}_b"));
     let _clones = Clones::of(&t.pos.admin, &src, &[a.clone(), b.clone()]);
@@ -61,7 +66,7 @@ fn diff_of_two_clones_shows_exactly_the_rows_the_verbs_wrote() {
 
     let open = OrderCheckOpenPayload {
         rvc_no: RVC,
-        table_no: "T9".to_owned(),
+        table_no: "T01".to_owned(),
         num_guest: 2,
         cashier: CLERK.to_owned(),
     };
@@ -79,10 +84,10 @@ fn diff_of_two_clones_shows_exactly_the_rows_the_verbs_wrote() {
         rvc_no: RVC,
         check_no: check,
         cashier: CLERK.to_owned(),
-        item_code: "CK01".to_owned(),
+        item_code: "TST01".to_owned(),
         qty: dec("1"),
         seat_no: 0,
-        price: dec("10000"),
+        price: dec("25000"),
         note: None,
         open_name: None,
         allow_zero_open_price: false,
@@ -130,25 +135,27 @@ fn diff_of_two_clones_shows_exactly_the_rows_the_verbs_wrote() {
     assert_eq!(
         summary(&r),
         [
-            "dbo.Para:0/0/2",
-            "dbo.checkopenlog:0/1/0",
-            "dbo.tmpInvoice:0/1/0",
+            "dbo.CheckActivities:0/1/0",
+            "dbo.CheckOpenLog:0/1/0",
+            "dbo.Para:0/2/0",
+            "dbo.TmpInvoice:0/1/0",
+            "dbo.TmpTaxTable:0/1/0",
+            "dbo.TmpTrn:0/1/0",
             "dbo.tmpInvoiceInfo:0/1/0",
-            "dbo.tmpTrn:0/1/0",
         ],
         "raw summary: {:?}",
         summary(&raw)
     );
-    let inv = r.table("tmpInvoice").unwrap();
+    let inv = r.table("TmpInvoice").unwrap();
     let check_cell = inv.extra[0]
         .row
         .iter()
         .find(|(c, _)| c == "CheckNo")
         .unwrap();
     assert_eq!(check_cell.1.as_i64(), Some(check));
-    let trn = &r.table("tmpTrn").unwrap().extra[0].row;
+    let trn = &r.table("TmpTrn").unwrap().extra[0].row;
     let col = |name: &str| trn.iter().find(|(c, _)| c == name).unwrap().1.clone();
-    assert_eq!(col("ItemCode").as_str(), Some("CK01"));
+    assert_eq!(col("ItemCode").as_str(), Some("TST01"));
     assert_eq!(col("TrnSeq").as_i64(), Some(posted.lines[0].line_seq));
     // The raw diff also holds the two agent journal rows (one per command).
     assert!(summary(&raw).contains(&"dbo.Pda_SyncCommandLog:0/2/0".to_owned()));

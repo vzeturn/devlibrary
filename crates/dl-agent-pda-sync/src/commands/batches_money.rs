@@ -366,6 +366,11 @@ IF OBJECT_ID('dbo.tmpCCInv')    IS NOT NULL DELETE FROM dbo.tmpCCInv    WHERE Ch
 IF OBJECT_ID('dbo.tmpTaxTable') IS NOT NULL DELETE FROM dbo.tmpTaxTable WHERE TCheckNo = @CheckNo;
 DELETE FROM dbo.tmpInvoice     WHERE CheckNo  = @CheckNo;
 
+IF OBJECT_ID('dbo.CheckActivities') IS NOT NULL
+    AND HAS_PERMS_BY_NAME('dbo.CheckActivities', 'OBJECT', 'INSERT') = 1
+    INSERT INTO dbo.CheckActivities (AYear, AMonth, ADay, sTime, RVC, Cashier, CheckNo, Activity, ActCode)
+    VALUES (YEAR(@Close_Now), MONTH(@Close_Now), DAY(@Close_Now), @Close_Now, @RVCNo, @CloseBy, @CheckNo, 'Close', 9);
+
 UPDATE dbo.checkopenlog
     SET isOpen = 0, CloseTime = @Close_Now, LastAction = @Close_Now
     WHERE CheckNo = @CheckNo AND RVC = @RVCNo;

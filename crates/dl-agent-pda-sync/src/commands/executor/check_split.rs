@@ -79,7 +79,7 @@ impl SiteCommandExecutor {
                     num_guest: 1,
                     cashier: p.cashier.clone(),
                 };
-                let new_check = unit.orders().open_check(&open, t)?;
+                let new_check = unit.orders().open_split_check(&open, p.check_no, t)?;
                 let mv = OrderItemsMovePayload {
                     rvc_no: p.rvc_no,
                     from_check_no: p.check_no,

@@ -234,6 +234,18 @@ pub trait OrderCommandUnit {
     /// Opens a check (legacy `SqlOpenCheckNo`) and returns its number.
     fn open_check(&mut self, payload: &OrderCheckOpenPayload, ctx: &Ctx) -> Result<i64>;
 
+    /// Opens the new check of `order.check_split` (`mdlMain.CopyCheck`): no info, tax or
+    /// activity row, and the source check's line cursor restarts.
+    fn open_split_check(
+        &mut self,
+        payload: &OrderCheckOpenPayload,
+        from_check_no: i64,
+        ctx: &Ctx,
+    ) -> Result<i64> {
+        let _ = from_check_no;
+        self.open_check(payload, ctx)
+    }
+
     /// The line's `TrnCode` and whether the kitchen has it; `None` when it is not on the
     /// check.
     fn find_line(

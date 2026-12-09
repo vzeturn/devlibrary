@@ -27,7 +27,7 @@ pub const PROBATION_SECONDS: u64 = 600;
 /// Probation on the canary channel (test machines, the fast lane of PROTOCOL.md §6.4).
 pub const CANARY_PROBATION_SECONDS: u64 = 120;
 /// How far back a module's cloud-network failures count as the site's baseline when an update
-/// installs ([`Pending::net_flaky_before`], RT-2428).
+/// installs (`Pending::net_flaky_before`, RT-2428).
 pub const NET_BASELINE_SECONDS: u64 = 24 * 3600;
 /// Retry interval while the hub is unreachable, in seconds.
 pub const RETRY_SECONDS: u64 = 30;

@@ -389,6 +389,18 @@ reason = "wall clock of the run (TrnDate/PayDate/...): A and B run seconds apart
 match = "UpdateTime"
 reason = "wall clock of the run"
 
+[[ignore_table]]
+match = "CheckOpenLog"
+reason = "PDA lock row of the open check (OpenPC NTPDA); POS WIN does not write it on these paths (agent order.check_open lock, ADR 0182 order residue)"
+
+[[ignore_table]]
+match = "PDASendOrder"
+reason = "PDA send queue row of order.send; POS WIN prints the order itself (PrintOrder 170758; ADR 0182 order residue)"
+
+[[ignore_column]]
+match = "WSID"
+reason = "workstation name: the agent writes 'NTPDA', the replay runs as workstation '1' (mdlMain.CreateNewCheck 163060)"
+
 [[trim]]
 match = "*"
 reason = "char(n) padding: POS WIN and the agent write the same text into fixed-width columns"

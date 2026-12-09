@@ -32,3 +32,9 @@ IF OBJECT_ID(N'dbo.CGTrn', N'U') IS NOT NULL
     EXECUTE sys.sp_executesql N'GRANT INSERT, DELETE ON OBJECT::dbo.CGTrn TO [pda_sync];';
 IF OBJECT_ID(N'dbo.PDASendOrder', N'U') IS NOT NULL
     EXECUTE sys.sp_executesql N'GRANT INSERT ON OBJECT::dbo.PDASendOrder TO [pda_sync];';
+-- RT-2195: the check activity log POS WIN writes (CreateNewCheck 163103 'New Check', close 'Close').
+IF OBJECT_ID(N'dbo.CheckActivities', N'U') IS NOT NULL
+    EXECUTE sys.sp_executesql N'GRANT INSERT ON OBJECT::dbo.CheckActivities TO [pda_sync];';
+-- RT-2195: a split restarts the source check's line cursor (frmSplit 127220).
+IF COL_LENGTH(N'dbo.tmpInvoiceInfo', N'CurLine') IS NOT NULL
+    EXECUTE sys.sp_executesql N'GRANT UPDATE ON OBJECT::dbo.tmpInvoiceInfo (CurLine) TO [pda_sync];';
