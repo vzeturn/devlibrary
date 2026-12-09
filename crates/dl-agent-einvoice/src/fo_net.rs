@@ -144,6 +144,9 @@ pub(super) fn split_weights(detail: &[DetailItem]) -> Vec<i64> {
 /// charge stays a charge, a credit stays a credit and its unit price follows. The item
 /// buckets are left to the apportion that follows. Returns the outcome and Σ detail NET
 /// before the realign.
+/// Most Σ|item NET| / |Σ item NET| a mixed credit folio realigns at (FO:32700 is 2.43).
+const MAX_MIXED_GROSS_RATIO: i64 = 3;
+
 pub(super) fn realign_credit_folio(ln: &mut InvoiceLine, sum: i64) -> (Realign, i64) {
     if ln.detail.iter().all(|d| d.amount <= 0) {
         mirror_line(ln);
@@ -158,6 +161,12 @@ pub(super) fn realign_credit_folio(ln: &mut InvoiceLine, sum: i64) -> (Realign, 
     }
     if !in_realign_band(-sum, -merged) {
         return (Realign::OutOfBand, sum); // a real discrepancy: Validate fails loud on it
+    }
+    // Charges and credits that nearly cancel: a small gap on Σ would rescale every item by
+    // up to a quarter (folio -600 over 100000 and -100500). Not a net/gross setting.
+    let gross: i64 = ln.detail.iter().map(|d| abs64(d.amount)).sum();
+    if gross > MAX_MIXED_GROSS_RATIO * abs64(sum) {
+        return (Realign::OutOfBand, sum);
     }
     let weights: Vec<i64> = ln.detail.iter().map(|d| d.amount).collect();
     let Ok(shares) = apportion(merged, &weights) else {
@@ -260,7 +269,7 @@ mod tests {
             -1750,
             vec![
                 item("38171", 21125, 2625, 1250),
-                item("38172", -50700, 6300, 3000),
+                item("38172", -50700, -6300, -3000),
             ],
         )
     }
@@ -293,9 +302,6 @@ mod tests {
     #[test]
     fn mixed_credit_folio_outcomes() {
         let mut ln = fo32700();
-        ln.detail[1].amount = -50700;
-        ln.detail[1].tax.tax_amount = -6300;
-        ln.detail[1].tax.service_charge_amount = -3000;
         assert_eq!(realign_detail_to_folio(&mut ln), (Realign::Applied, -29575));
         // Already on the folio NET: nothing to do.
         assert_eq!(realign_detail_to_folio(&mut ln).0, Realign::WithinRounding);
@@ -311,6 +317,19 @@ mod tests {
             (Realign::OutOfBand, -17500)
         );
         assert_eq!(far.detail[0].amount, 2500);
+        // Charges and credits that nearly cancel (Σ|NET| 200500 > 3 x 500): left for Validate.
+        let mut cancel = line(
+            -600,
+            0,
+            0,
+            vec![item("a", 100000, 0, 0), item("b", -100500, 0, 0)],
+        );
+        assert_eq!(
+            realign_detail_to_folio(&mut cancel),
+            (Realign::OutOfBand, -500)
+        );
+        let nets: Vec<i64> = cancel.detail.iter().map(|d| d.amount).collect();
+        assert_eq!(nets, [100000, -100500]);
         // Credit folio whose items still sum positive: still skipped as before.
         let mut pos = line(
             -1000,
