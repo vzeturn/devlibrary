@@ -405,7 +405,20 @@ fn replay(name: &str, text: &str) {
         for td in r.tables.iter().filter(|td| td.differences() > 0) {
             let bare = dl_parity_oracle::model::bare(&td.table);
             if !known.iter().any(|k| k.eq_ignore_ascii_case(bare)) {
-                unknown.push(format!("{phase}:{bare}({})", td.differences()));
+                let cols: Vec<String> = td
+                    .changed
+                    .iter()
+                    .flat_map(|c| c.columns.iter().map(|d| format!("{}={:?}/{:?}", d.column, d.a, d.b)))
+                    .collect();
+                unknown.push(format!(
+                    "{phase}:{bare}({}; missing {} extra {} only_a {:?} only_b {:?} changed [{}])",
+                    td.differences(),
+                    td.missing.len(),
+                    td.extra.len(),
+                    td.columns_only_a,
+                    td.columns_only_b,
+                    cols.join(" ")
+                ));
             }
         }
         let code = exit_code(&Ok(r));

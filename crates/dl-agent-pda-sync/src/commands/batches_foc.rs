@@ -76,12 +76,6 @@ UPDATE dbo.tmpInvoice
        PaymentInfo = LEFT(ISNULL(@Note, N''), 50)
  WHERE CheckNo = @CheckNo;
 
--- POS WIN: gTaxByIClass ? UpdateTmpInvoice : UpdateSUMTmpInvoice (frmCheck.HideCheck 17099, GlobPara TaxByIClass 161451)
-IF ISNULL(TRY_CONVERT(FLOAT, (SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass')), 0) = 0
-    AND OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
-    AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
-    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
-ELSE
-    EXEC dbo.UpdateTmpInvoice @CheckNo;
+EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@FS_TrnSeq AS BIGINT) AS TrnSeq;"#;

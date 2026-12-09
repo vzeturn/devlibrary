@@ -152,13 +152,7 @@ BEGIN
         INSERT INTO dbo.tmpTaxTable (TCheckNo, BillNo) VALUES (@CheckNo, @BillNo);
 END;
 
--- POS WIN: gTaxByIClass ? UpdateTmpInvoice : UpdateSUMTmpInvoice (frmCheck.HideCheck 17099, GlobPara TaxByIClass 161451)
-IF ISNULL(TRY_CONVERT(FLOAT, (SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass')), 0) = 0
-    AND OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
-    AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
-    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
-ELSE
-    EXEC dbo.UpdateTmpInvoice @CheckNo;
+EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@AP_TrnSeq AS BIGINT) AS TrnSeq;"#;
 
@@ -187,13 +181,7 @@ IF NOT EXISTS (SELECT 1 FROM dbo.tmpTrn tn JOIN dbo.TransactionCode tc ON tn.Trn
    AND EXISTS (SELECT 1 FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo AND ISNULL(FolioNum, 0) <> 0)
     UPDATE dbo.tmpInvoice SET RoomCode = N'', FolioNum = 0, PaymentMode = NULL, PaymentType = NULL, PaymentInfo = NULL WHERE CheckNo = @CheckNo;
 
--- POS WIN: gTaxByIClass ? UpdateTmpInvoice : UpdateSUMTmpInvoice (frmCheck.HideCheck 17099, GlobPara TaxByIClass 161451)
-IF ISNULL(TRY_CONVERT(FLOAT, (SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass')), 0) = 0
-    AND OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
-    AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
-    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
-ELSE
-    EXEC dbo.UpdateTmpInvoice @CheckNo;
+EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 SELECT 0 AS IsOut, 'ok' AS Reason;"#;
 
@@ -221,13 +209,7 @@ BEGIN
     RETURN;
 END;
 
--- POS WIN: gTaxByIClass ? UpdateTmpInvoice : UpdateSUMTmpInvoice (frmCheck.HideCheck 17099, GlobPara TaxByIClass 161451)
-IF ISNULL(TRY_CONVERT(FLOAT, (SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass')), 0) = 0
-    AND OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
-    AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
-    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
-ELSE
-    EXEC dbo.UpdateTmpInvoice @CheckNo;
+EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 DECLARE @Close_Now DATETIME = GETDATE();
 
@@ -484,13 +466,7 @@ SELECT @RC_BaseDecDiv = DecDiv FROM dbo.CurrencyDef WHERE CrCode = 1;
 IF ISNULL(@RC_BaseDecDiv, 0) = 0 SET @RC_BaseDecDiv = 1;
 
 DECLARE @RC_Amount NUMERIC(16,0) = -ROUND(@Amount * @RC_BaseDecDiv, 0);
--- POS WIN: gTaxByIClass ? UpdateTmpInvoice : UpdateSUMTmpInvoice (frmCheck.HideCheck 17099, GlobPara TaxByIClass 161451)
-IF ISNULL(TRY_CONVERT(FLOAT, (SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass')), 0) = 0
-    AND OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
-    AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
-    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
-ELSE
-    EXEC dbo.UpdateTmpInvoice @CheckNo;
+EXEC dbo.UpdateTmpInvoice @CheckNo;
 IF -@RC_Amount > ISNULL((SELECT SUM(BaseTTL) FROM dbo.tmpTrn WHERE CheckNo = @CheckNo), 0)
 BEGIN SELECT 1 AS IsOut, 'room_charge_above_balance' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 
@@ -520,12 +496,6 @@ UPDATE dbo.tmpInvoice
        PaymentInfo = LEFT(ISNULL(@Reference, N''), 50)
  WHERE CheckNo = @CheckNo;
 
--- POS WIN: gTaxByIClass ? UpdateTmpInvoice : UpdateSUMTmpInvoice (frmCheck.HideCheck 17099, GlobPara TaxByIClass 161451)
-IF ISNULL(TRY_CONVERT(FLOAT, (SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass')), 0) = 0
-    AND OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
-    AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
-    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
-ELSE
-    EXEC dbo.UpdateTmpInvoice @CheckNo;
+EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@RC_TrnSeq AS BIGINT) AS TrnSeq;"#;

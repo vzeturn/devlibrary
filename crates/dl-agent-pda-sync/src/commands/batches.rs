@@ -327,13 +327,7 @@ BEGIN
             END
         END
 
-        -- POS WIN: gTaxByIClass ? UpdateTmpInvoice : UpdateSUMTmpInvoice (frmCheck.HideCheck 17099, GlobPara TaxByIClass 161451)
-        IF ISNULL(TRY_CONVERT(FLOAT, (SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass')), 0) = 0
-            AND OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
-            AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
-            EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
-        ELSE
-            EXEC dbo.UpdateTmpInvoice @CheckNo;
+        EXEC dbo.UpdateTmpInvoice @CheckNo;
 
         IF ISNULL(@Note,'') <> ''
         BEGIN
@@ -490,13 +484,7 @@ UPDATE dbo.tmpTrn
 
 DROP TABLE #Void;
 
--- POS WIN: gTaxByIClass ? UpdateTmpInvoice : UpdateSUMTmpInvoice (frmCheck.HideCheck 17099, GlobPara TaxByIClass 161451)
-IF ISNULL(TRY_CONVERT(FLOAT, (SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass')), 0) = 0
-    AND OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
-    AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
-    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
-ELSE
-    EXEC dbo.UpdateTmpInvoice @CheckNo;"#;
+EXEC dbo.UpdateTmpInvoice @CheckNo;"#;
 
 /// C# `OrderCommandSql.VoidSent`, verbatim.
 pub const VOID_SENT: &str = r#"SET NOCOUNT ON;
@@ -550,13 +538,7 @@ WHERE CheckNo = @CheckNo AND TrnSeq = @TrnSeq;
 UPDATE dbo.tmpTrnInfo SET Void = 1 WHERE TrnNo = @TrnSeq;
 DELETE FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnSeq = @TrnSeq;
 
--- POS WIN: gTaxByIClass ? UpdateTmpInvoice : UpdateSUMTmpInvoice (frmCheck.HideCheck 17099, GlobPara TaxByIClass 161451)
-IF ISNULL(TRY_CONVERT(FLOAT, (SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass')), 0) = 0
-    AND OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
-    AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
-    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
-ELSE
-    EXEC dbo.UpdateTmpInvoice @CheckNo;
+EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 SELECT 0 AS IsOut;"#;
 
@@ -847,13 +829,7 @@ BEGIN
                 WHERE TrnSeq = @PC1_TrnSeq AND CheckNo = @CheckNo AND COALESCE(Rsv2,'') = '';
             END
 
-            -- POS WIN: gTaxByIClass ? UpdateTmpInvoice : UpdateSUMTmpInvoice (frmCheck.HideCheck 17099, GlobPara TaxByIClass 161451)
-            IF ISNULL(TRY_CONVERT(FLOAT, (SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass')), 0) = 0
-                AND OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
-                AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
-                EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
-            ELSE
-                EXEC dbo.UpdateTmpInvoice @CheckNo;
+            EXEC dbo.UpdateTmpInvoice @CheckNo;
 
             IF ISNULL(@Note,'') <> ''
             BEGIN
@@ -1066,13 +1042,7 @@ BEGIN
                     UPDATE dbo.tmpTrn SET Rsv2 = @PC2_MenuNo WHERE TrnSeq = @PC2_TrnSeq AND CheckNo = @CheckNo AND COALESCE(Rsv2,'') = '';
                 END
 
-                -- POS WIN: gTaxByIClass ? UpdateTmpInvoice : UpdateSUMTmpInvoice (frmCheck.HideCheck 17099, GlobPara TaxByIClass 161451)
-                IF ISNULL(TRY_CONVERT(FLOAT, (SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass')), 0) = 0
-                    AND OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
-                    AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
-                    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
-                ELSE
-                    EXEC dbo.UpdateTmpInvoice @CheckNo;
+                EXEC dbo.UpdateTmpInvoice @CheckNo;
 
                 IF ISNULL(@Note,'') <> ''
                 BEGIN
@@ -1176,13 +1146,7 @@ pub const RE_CALC_BILL: &str = r#"SET NOCOUNT ON;
     IF OBJECT_ID('dbo.UpdateTmpInvoice', 'P') IS NOT NULL
     BEGIN
         BEGIN TRY
-            -- POS WIN: gTaxByIClass ? UpdateTmpInvoice : UpdateSUMTmpInvoice (frmCheck.HideCheck 17099, GlobPara TaxByIClass 161451)
-            IF ISNULL(TRY_CONVERT(FLOAT, (SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass')), 0) = 0
-                AND OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
-                AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
-                EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
-            ELSE
-                EXEC dbo.UpdateTmpInvoice @CheckNo;
+            EXEC dbo.UpdateTmpInvoice @CheckNo;
         END TRY
         BEGIN CATCH
             SELECT

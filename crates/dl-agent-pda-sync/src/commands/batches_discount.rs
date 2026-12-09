@@ -194,13 +194,7 @@ BEGIN
     SET @DA_Written = @DA_Written - @DA_Total;
 END;
 
--- POS WIN: gTaxByIClass ? UpdateTmpInvoice : UpdateSUMTmpInvoice (frmCheck.HideCheck 17099, GlobPara TaxByIClass 161451)
-IF ISNULL(TRY_CONVERT(FLOAT, (SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass')), 0) = 0
-    AND OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
-    AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
-    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
-ELSE
-    EXEC dbo.UpdateTmpInvoice @CheckNo;
+EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@DA_First AS BIGINT) AS TrnSeq, CAST(@DA_Written AS DECIMAL(18,2)) AS Amount,
        CAST(ISNULL((SELECT TotalBase FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo), 0) AS DECIMAL(18,2)) AS CheckTotal;"#;
@@ -264,13 +258,7 @@ WHERE CheckNo = @CheckNo AND TrnCode > 100 AND TrnCode < 190
 UPDATE dbo.tmpTrn SET DscRef = NULL WHERE CheckNo = @CheckNo AND DscRef IN (SELECT TrnSeq FROM @DR_Lines);
 DELETE FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnSeq IN (SELECT TrnSeq FROM @DR_Lines);
 
--- POS WIN: gTaxByIClass ? UpdateTmpInvoice : UpdateSUMTmpInvoice (frmCheck.HideCheck 17099, GlobPara TaxByIClass 161451)
-IF ISNULL(TRY_CONVERT(FLOAT, (SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass')), 0) = 0
-    AND OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
-    AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
-    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
-ELSE
-    EXEC dbo.UpdateTmpInvoice @CheckNo;
+EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 SELECT 0 AS IsOut, 'ok' AS Reason,
        CAST(ISNULL((SELECT TotalBase FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo), 0) AS DECIMAL(18,2)) AS CheckTotal;"#;
