@@ -448,7 +448,10 @@ impl Agent {
         let pending = self.update.pending.as_ref()?;
         let until = pending.probation_until;
         let mut skip = pending.unhealthy_before.clone();
-        skip.extend(self.supervisor.net_unhealthy_among(&pending.net_flaky_before));
+        skip.extend(
+            self.supervisor
+                .net_unhealthy_among(&pending.net_flaky_before),
+        );
         let fault = crate::fault::probation_failure(self.opts.fault);
         if fault.is_none()
             && try_commit(

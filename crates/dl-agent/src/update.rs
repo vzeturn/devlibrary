@@ -502,7 +502,12 @@ pub fn on_boot(state: &mut UpdateState, current: &Version) -> BootAction {
 /// A JSON array of module names (anything else: none).
 fn names(v: Option<&Value>) -> Vec<String> {
     v.and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(Value::as_str).map(str::to_owned).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect()
+        })
         .unwrap_or_default()
 }
 
