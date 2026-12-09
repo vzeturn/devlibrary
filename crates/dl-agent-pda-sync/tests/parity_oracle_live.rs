@@ -135,23 +135,25 @@ fn diff_of_two_clones_shows_exactly_the_rows_the_verbs_wrote() {
     assert_eq!(
         summary(&r),
         [
-            "dbo.Para:0/0/2",
-            "dbo.checkopenlog:0/1/0",
-            "dbo.tmpInvoice:0/1/0",
+            "dbo.CheckActivities:0/1/0",
+            "dbo.CheckOpenLog:0/1/0",
+            "dbo.Para:0/2/0",
+            "dbo.TmpInvoice:0/1/0",
+            "dbo.TmpTaxTable:0/1/0",
+            "dbo.TmpTrn:0/1/0",
             "dbo.tmpInvoiceInfo:0/1/0",
-            "dbo.tmpTrn:0/1/0",
         ],
         "raw summary: {:?}",
         summary(&raw)
     );
-    let inv = r.table("tmpInvoice").unwrap();
+    let inv = r.table("TmpInvoice").unwrap();
     let check_cell = inv.extra[0]
         .row
         .iter()
         .find(|(c, _)| c == "CheckNo")
         .unwrap();
     assert_eq!(check_cell.1.as_i64(), Some(check));
-    let trn = &r.table("tmpTrn").unwrap().extra[0].row;
+    let trn = &r.table("TmpTrn").unwrap().extra[0].row;
     let col = |name: &str| trn.iter().find(|(c, _)| c == name).unwrap().1.clone();
     assert_eq!(col("ItemCode").as_str(), Some("TST01"));
     assert_eq!(col("TrnSeq").as_i64(), Some(posted.lines[0].line_seq));

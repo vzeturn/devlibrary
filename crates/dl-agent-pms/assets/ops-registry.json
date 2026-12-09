@@ -52476,7 +52476,7 @@
       "calls": [
         {
           "stmt": "pos.check.close.bill",
-          "sha256": "545fbb2a1d4a249fc0ad8a7b455eec8ac5c3d83489843bae370155b5f959d3c4",
+          "sha256": "1cead078cc990639053a8a29ccf9d0f29d12cd3617596873b79b9ea2ce3128f4",
           "params": [
             {
               "name": "RVCNo",
@@ -54909,7 +54909,7 @@
       "calls": [
         {
           "stmt": "pos.check.open.bill",
-          "sha256": "2797eb52f80bba45737d737089bb08aff431f49960225652f1af861eef1f8a64",
+          "sha256": "6d10cfc8419ab5a3a6f0d1823f37ed3aead08c3f6450da314b33c1144cc3b3a6",
           "params": [
             {
               "name": "RVCNo",
@@ -54929,6 +54929,16 @@
             {
               "name": "NumGuest",
               "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "SplitOpen",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "SplitFrom",
+              "type": "bigint",
               "nullable": false
             }
           ]
