@@ -480,6 +480,8 @@ fn order_grants_script_only_grants_the_documented_vendor_writes() {
             ("INSERT", "VoidTrn", ""),
             ("INSERT, DELETE", "CGTrn", ""),
             ("INSERT", "PDASendOrder", ""),
+            ("INSERT", "CheckActivities", ""),
+            ("UPDATE", "tmpInvoiceInfo", "CurLine"),
         ])
     );
 }

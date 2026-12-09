@@ -63,9 +63,27 @@ VALUES
      0, 0, @OC_Now, N'', N'', N'', N'',
      @Cashier, @OC_Now);
 
-IF NOT EXISTS (SELECT 1 FROM dbo.tmpInvoiceInfo WHERE CheckNo = @OC_CheckNo)
-    INSERT INTO dbo.tmpInvoiceInfo (CheckNo, CurPage, CurLine, Printed, Ordered, PrintType)
-    VALUES (@OC_CheckNo, 1, 0, 0, 0, 0);
+IF @SplitOpen = 0
+    AND NOT EXISTS (SELECT 1 FROM dbo.tmpInvoiceInfo WHERE CheckNo = @OC_CheckNo)
+    INSERT INTO dbo.tmpInvoiceInfo (CheckNo) VALUES (@OC_CheckNo);
+
+IF @SplitOpen = 0
+    AND OBJECT_ID('dbo.tmpTaxTable') IS NOT NULL
+    AND HAS_PERMS_BY_NAME('dbo.tmpTaxTable', 'OBJECT', 'INSERT') = 1
+    AND NOT EXISTS (SELECT 1 FROM dbo.tmpTaxTable WHERE TCheckNo = @OC_CheckNo)
+    INSERT INTO dbo.tmpTaxTable (TCheckNo, RVC, Company, Address, ClientVAT)
+    VALUES (@OC_CheckNo, @RVCNo, '', '', '');
+
+IF @SplitOpen = 0
+    AND OBJECT_ID('dbo.CheckActivities') IS NOT NULL
+    AND HAS_PERMS_BY_NAME('dbo.CheckActivities', 'OBJECT', 'INSERT') = 1
+    INSERT INTO dbo.CheckActivities (AYear, AMonth, ADay, sTime, RVC, Cashier, CheckNo, Activity, ActCode)
+    VALUES (@OC_IYear, @OC_IMonth, @OC_IDay, @OC_Now, @RVCNo, @Cashier, @OC_CheckNo, 'New Check', 1);
+
+-- order.check_split (mdlMain.CopyCheck 162033; frmSplit 127220): no info/tax/activity row for the new check; the source's line cursor restarts.
+IF @SplitOpen = 1
+    AND HAS_PERMS_BY_NAME('dbo.tmpInvoiceInfo', 'OBJECT', 'UPDATE', 'CurLine', 'COLUMN') = 1
+    UPDATE dbo.tmpInvoiceInfo SET CurLine = 0 WHERE CheckNo = @SplitFrom;
 
 INSERT INTO dbo.checkopenlog (RVC, CheckNo, OpenBy, OpenPC, OpenTime, isOpen, LastAction)
 VALUES (@RVCNo, @OC_CheckNo, @Cashier, 'NTPDA', @OC_Now, 1, @OC_Now);

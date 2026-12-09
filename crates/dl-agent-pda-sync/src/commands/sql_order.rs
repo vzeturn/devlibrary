@@ -54,6 +54,21 @@ pub fn open_parameters(p: &OrderCheckOpenPayload) -> Vec<Param> {
         sql::text_param("TableNo", Some(&p.table_no)),
         sql::text_param("Cashier", Some(&p.cashier)),
         Param::new("NumGuest", p.num_guest),
+        Param::new("SplitOpen", 0i32),
+        Param::new("SplitFrom", 0i64),
+    ]
+}
+
+/// The parameters of [`b::OPEN_CHECK`] for the new check of `order.check_split`
+/// (`mdlMain.CopyCheck`): no info/tax/activity row, the source's `CurLine` restarts.
+pub fn open_split_parameters(p: &OrderCheckOpenPayload, from_check_no: i64) -> Vec<Param> {
+    vec![
+        rvc(p.rvc_no),
+        sql::text_param("TableNo", Some(&p.table_no)),
+        sql::text_param("Cashier", Some(&p.cashier)),
+        Param::new("NumGuest", p.num_guest),
+        Param::new("SplitOpen", 1i32),
+        Param::new("SplitFrom", from_check_no),
     ]
 }
 
@@ -174,6 +189,18 @@ fn tcvn_text(raw: &[u8]) -> String {
     store_text::clean(tcvn3::decode(raw)).trim().to_owned()
 }
 
+impl SqlSiteCommandUnit<'_> {
+    fn open_with(&mut self, params: &[Param], ctx: &Ctx) -> Result<i64> {
+        let r = sql::query(self.c, b::OPEN_CHECK, params, ctx)?;
+        match sql::scalar(&r) {
+            None => Err(CommandError::invalid(
+                "The open-check batch returned no check number.",
+            )),
+            Some(v) => sql::to_i64(v),
+        }
+    }
+}
+
 impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
     fn check_status(&mut self, rvc_no: i32, check_no: i64, ctx: &Ctx) -> Result<Option<i32>> {
         let r = sql::query(
@@ -196,13 +223,16 @@ impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
     }
 
     fn open_check(&mut self, payload: &OrderCheckOpenPayload, ctx: &Ctx) -> Result<i64> {
-        let r = sql::query(self.c, b::OPEN_CHECK, &open_parameters(payload), ctx)?;
-        match sql::scalar(&r) {
-            None => Err(CommandError::invalid(
-                "The open-check batch returned no check number.",
-            )),
-            Some(v) => sql::to_i64(v),
-        }
+        self.open_with(&open_parameters(payload), ctx)
+    }
+
+    fn open_split_check(
+        &mut self,
+        payload: &OrderCheckOpenPayload,
+        from_check_no: i64,
+        ctx: &Ctx,
+    ) -> Result<i64> {
+        self.open_with(&open_split_parameters(payload, from_check_no), ctx)
     }
 
     fn find_line(
