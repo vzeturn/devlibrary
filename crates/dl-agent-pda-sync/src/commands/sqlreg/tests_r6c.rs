@@ -107,7 +107,7 @@ fn every_order_statement_resolves() {
     ok(batches_discount::LINE_DISCOUNTED, &line);
     ok(le::LINE_EDIT_FACTS, &line);
     ok(le::LINE_NOTE, &[Param::new("TrnSeq", 3i64)]);
-    ok(le::SET_NOTE, &le::set_note_parameters(3, "A1", "no ice"));
+    ok(le::SET_NOTE, &le::set_note_parameters(3, "no ice"));
     let post = p::OrderItemPostPayload {
         rvc_no: 4,
         check_no: 9001,
