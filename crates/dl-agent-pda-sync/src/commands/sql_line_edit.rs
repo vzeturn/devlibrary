@@ -34,19 +34,20 @@ pub const LINE_NOTE: &str = "SELECT TOP 1 CAST(CGName AS VARBINARY(300)) FROM db
 
 /// The note of a sent line, in place (the legacy `spAddNoteItem`: one `CGTrn` code 0 row per line, the item post
 /// writes it the same way). A sent line is never the target of the post's merge, so its `ISubCode` marker can stay.
-/// Params: @TrnSeq, @ItemCode, @Note.
+/// `ItemCode` is left NULL as POS WIN does (frmItemInfo.cmdOK_Click writes `TrnNo,CGCode,CGName` only): the
+/// vendor column is `bigint`, so an alphanumeric code (`ItemDef.ICode` is `char(12)`) failed with 8114 (RT-2195).
+/// Params: @TrnSeq, @Note.
 pub const SET_NOTE: &str = r#"SET NOCOUNT ON;
 DELETE FROM dbo.CGTrn WHERE TrnNo = @TrnSeq AND CGCode = 0;
 IF LEN(LTRIM(RTRIM(ISNULL(@Note, N'')))) > 0
-    INSERT INTO dbo.CGTrn ([TrnNo],[ItemCode],[CGCode],[CGName])
-    VALUES (@TrnSeq, @ItemCode, 0, dbo.Unicode2TCVN(@Note));
+    INSERT INTO dbo.CGTrn ([TrnNo],[CGCode],[CGName])
+    VALUES (@TrnSeq, 0, dbo.Unicode2TCVN(@Note));
 SELECT 0 AS IsOut;"#;
 
 /// The parameters of [`SET_NOTE`].
-pub fn set_note_parameters(trn_seq: i64, item_code: &str, note: &str) -> Vec<Param> {
+pub fn set_note_parameters(trn_seq: i64, note: &str) -> Vec<Param> {
     vec![
         Param::new("TrnSeq", trn_seq),
-        sql::text_param("ItemCode", Some(item_code)),
         sql::text_param("Note", Some(note)),
     ]
 }
@@ -107,7 +108,6 @@ pub(super) fn line_edit_facts(
 pub(super) fn set_line_note(
     u: &mut SqlSiteCommandUnit<'_>,
     trn_seq: i64,
-    item_code: &str,
     note: &str,
     ctx: &Ctx,
 ) -> Result<bool> {
@@ -117,7 +117,7 @@ pub(super) fn set_line_note(
     sql::query(
         u.c,
         SET_NOTE,
-        &set_note_parameters(trn_seq, item_code, note),
+        &set_note_parameters(trn_seq, note),
         ctx,
     )?;
     Ok(true)

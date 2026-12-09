@@ -256,7 +256,9 @@ impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
         note: &str,
         ctx: &Ctx,
     ) -> Result<bool> {
-        super::sql_line_edit::set_line_note(self, trn_seq, item_code, note, ctx)
+        // POS WIN leaves CGTrn.ItemCode NULL on a note (RT-2195): the code is not written.
+        let _ = item_code;
+        super::sql_line_edit::set_line_note(self, trn_seq, note, ctx)
     }
 
     fn post_item(&mut self, payload: &OrderItemPostPayload, ctx: &Ctx) -> Result<OrderPostOutcome> {

@@ -60,7 +60,7 @@ fn order() -> Vec<D> {
         w(
             "pos.check.change.lineNote",
             POS,
-            vec![built(le::SET_NOTE, &le::set_note_parameters(0, "", ""))],
+            vec![built(le::SET_NOTE, &le::set_note_parameters(0, ""))],
         ),
         w(
             "pos.check.add.item",
