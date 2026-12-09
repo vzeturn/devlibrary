@@ -53,7 +53,17 @@ fn summary(r: &Report) -> Vec<String> {
 
 #[test]
 fn diff_of_two_clones_shows_exactly_the_rows_the_verbs_wrote() {
-    let Some(t) = Live::start() else { return };
+    // The generated catalog shape has no `CheckActivities.ActCode` (unmapped vendor column),
+    // which `order.check_open` writes; the vendor schema types it int NULL.
+    let Some(t) = Live::start_with(|pos| {
+        for (col, ty) in [("ActCode", "int"), ("Activity", "varchar(50)")] {
+            pos.exec(&format!(
+                "IF COL_LENGTH('dbo.CheckActivities', '{col}') IS NULL ALTER TABLE dbo.CheckActivities ADD [{col}] {ty} NULL;"
+            ));
+        }
+    }) else {
+        return;
+    };
     let src = t.pos.database.clone();
     let (a, b) = (format!("{src}_a"), format!("{src}_b"));
     let _clones = Clones::of(&t.pos.admin, &src, &[a.clone(), b.clone()]);
