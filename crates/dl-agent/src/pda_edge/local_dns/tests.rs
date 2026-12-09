@@ -362,6 +362,40 @@ fn wire_ignores_a_foreign_id_and_refuses_a_cut_packet() {
     assert!(e.contains("malformed"), "{e}");
 }
 
+/// Fuzz: whatever a server sends, decoding returns instead of panicking.
+#[test]
+fn wire_decode_survives_mangled_and_random_packets() {
+    let mut query = vec![0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+    query.extend_from_slice(b"\x01a\x03lan\x00\x00\x01\x00\x01");
+    let good = response(&query, 0, &[(1, vec![192, 168, 1, 20])]);
+    for cut in 0..good.len() {
+        let _ = wire::decode(&good[..cut]);
+    }
+    for at in 0..good.len() {
+        for byte in 0..=u8::MAX {
+            let mut bad = good.clone();
+            bad[at] = byte;
+            let _ = wire::decode(&bad);
+        }
+    }
+    // xorshift with a fixed seed: a failure repeats.
+    let mut seed = 0x2352_u64;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    for _ in 0..20_000 {
+        let len = (next() % 96) as usize;
+        let noise: Vec<u8> = (0..len).map(|_| next() as u8).collect();
+        let _ = wire::decode(&noise);
+        let mut tail = good[..12].to_vec();
+        tail.extend(noise);
+        let _ = wire::decode(&tail);
+    }
+}
+
 #[test]
 fn resolv_conf_lists_ipv4_name_servers() {
     let text = "# x\nsearch lan\nnameserver 192.168.1.1\nnameserver fe80::1\nnameserver 8.8.8.8\n";

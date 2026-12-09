@@ -64,7 +64,7 @@ fn encode(id: [u8; 2], name: &str) -> Vec<u8> {
     q
 }
 
-fn decode(reply: &[u8]) -> Result<Vec<Ipv4Addr>, String> {
+pub(super) fn decode(reply: &[u8]) -> Result<Vec<Ipv4Addr>, String> {
     let rcode = reply.get(3).ok_or_else(malformed)? & 0x0F;
     if rcode == NXDOMAIN {
         return Ok(Vec::new());
