@@ -769,8 +769,11 @@ fn credit_folio_realign_outcomes() {
         0,
         vec![item("1", -1200, 0, 0), item("2", 100, 0, 0)],
     );
+    // RT-2324 s2: a mixed credit folio now realigns by signed weight (fo_net.rs).
+    assert_eq!(realign_detail_to_folio(&mut mixed).0, Realign::Applied);
+    let nets: Vec<i64> = mixed.detail.iter().map(|d| d.amount).collect();
     assert_eq!(
-        realign_detail_to_folio(&mut mixed).0,
-        Realign::FolioNotPositive
+        (nets.iter().sum::<i64>(), nets[0] < 0, nets[1] > 0),
+        (-1000, true, true)
     );
 }

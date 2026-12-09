@@ -18,7 +18,7 @@ use crate::pos::PosError;
 
 #[path = "fo_net.rs"]
 mod net;
-use net::{correct_net_gross, mirror_line, split_weights, take_out_inclusive_sc};
+use net::{correct_net_gross, realign_credit_folio, split_weights, take_out_inclusive_sc};
 
 /// sp_FetchFO result set 1.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -224,7 +224,7 @@ const FO_DETAIL_REALIGN_MAX_PERMILLE: i64 = 1250;
 pub(crate) enum Realign {
     /// The line has no detail items.
     NoDetail,
-    /// Folio NET <= 0, unless every item is a credit (that folio is realigned mirrored).
+    /// Folio NET <= 0 and Σ detail NET >= 0 (a credit folio realigns in fo_net.rs).
     FolioNotPositive,
     /// Σ detail NET is within ±n of the folio NET (already snapped).
     WithinRounding,
@@ -257,8 +257,8 @@ impl Realign {
 /// items take the folio NET. Go's `realignFODetailToFolio` still returns on
 /// `Amount <= 0` (follow-up RT for the Go agent).
 ///
-/// RT-2324 negnet: a credit folio whose items are all credits (Victory SG FO:35790) is
-/// realigned mirrored, signs kept; a mixed one is skipped. Go returns on `merged <= 0`.
+/// RT-2324 negnet: a credit folio is realigned signs kept, mirrored when every item is a
+/// credit (FO:35790), by signed weight when it mixes charges and credits (FO:32700).
 ///
 /// RT-2324 task 4606: a credit row no longer skips the realign. Credits (already backed
 /// out to net by [`correct_net_gross`]) keep their NET; the priced items take the folio
@@ -269,12 +269,8 @@ fn realign_detail_to_folio(ln: &mut InvoiceLine) -> (Realign, i64) {
     if ln.detail.is_empty() {
         return (Realign::NoDetail, sum);
     }
-    let all_credit = ln.detail.iter().all(|d| d.amount <= 0) && sum < 0;
-    if ln.merged.amount < 0 && all_credit {
-        mirror_line(ln);
-        let (outcome, mirrored_sum) = realign_charge(ln, -1);
-        mirror_line(ln);
-        return (outcome, -mirrored_sum);
+    if ln.merged.amount < 0 && sum < 0 {
+        return realign_credit_folio(ln, sum); // fo_net.rs; Go returns on merged <= 0
     }
     if ln.merged.amount <= 0 {
         return (Realign::FolioNotPositive, sum);
