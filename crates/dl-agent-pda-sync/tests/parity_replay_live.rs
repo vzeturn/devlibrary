@@ -242,6 +242,7 @@ impl Agent<'_> {
             "tender" => self.tender("0", None, None),
             // card.yaml seeds PaymentMode C.CARD (PType C.CARD, TrnCode 400); card type 1, PaymentInfo 1234.
             "card" => self.tender("C.CARD", Some(1), Some("1234")),
+            "qr" => self.tender("PAYMENT", None, Some("QR123")),
             "close" => {
                 let p = OrderCheckClosePayload {
                     rvc_no: RVC,
@@ -496,6 +497,7 @@ fn scenario_files_are_cited_statements() {
         ("cash", include_str!("../scenarios/cash.yaml")),
         ("discount", include_str!("../scenarios/discount.yaml")),
         ("card", include_str!("../scenarios/card.yaml")),
+        ("qr", include_str!("../scenarios/qr.yaml")),
     ] {
         let sc = parse(text);
         assert!(sc.steps.len() > 5, "{n}");
@@ -534,6 +536,7 @@ fn scenario_inserts_have_one_value_per_column() {
         ("cash", include_str!("../scenarios/cash.yaml")),
         ("discount", include_str!("../scenarios/discount.yaml")),
         ("card", include_str!("../scenarios/card.yaml")),
+        ("qr", include_str!("../scenarios/qr.yaml")),
     ] {
         for s in parse(text).steps {
             let sql = s.sql.trim();
@@ -574,4 +577,9 @@ fn replay_discount() {
 #[test]
 fn replay_card() {
     replay("card", include_str!("../scenarios/card.yaml"));
+}
+
+#[test]
+fn replay_qr() {
+    replay("qr", include_str!("../scenarios/qr.yaml"));
 }
