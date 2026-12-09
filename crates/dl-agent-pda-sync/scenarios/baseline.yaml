@@ -5,6 +5,9 @@
 # Built-ins: {rvc}=1 {clerk}=TST {wsid}=1 {y} {m} {d} (Para CurYear/CurMonth/CurDay),
 # {seq} = LastCheck sequence, {check} = rvc*100000000 + {seq}, {trn} = LastTrn sequence.
 scenario: baseline
+seed_sql: |
+  insert into IClassDef(ClsCode,SLevel,TaxClass) values(1,0,0);
+  insert into TransactionCode(TrnCode,TrnSubCode) values(100,0);
 pos_win_sql:
   - cite: "mdlMain.CreateNewCheck 163000 (sub table)"
     sql: |
@@ -37,7 +40,7 @@ pos_win_sql:
       Exec GetRVCSeqNumber 'LastTrn',{rvc},'{clerk}','{wsid}'
   - cite: "frmCheckPostItem.PostItem 60746 / tmStart_Tick 60760 (vendor proc)"
     sql: |
-      Exec PostItem {check},{trn},'{clerk}','TST01','Test item 1',25000,1,1,0,'',0,''
+      Exec PostItem {check},{trn},'{clerk}','TST01','Test Coffee',25000,1,1,0,'',0,''
   - cite: "frmCheck.mSendOrder 17181 (OrderHold; PrintOrder 170758 is printer/KDS work, not replayed)"
     sql: |
       Update OrderHold Set HoldStatus=9 From (Select nSeq as mSeq from OrderHold Where CheckNo={check} And HoldStatus=0) U Where nSeq=mSeq

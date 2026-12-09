@@ -8,6 +8,9 @@
 GRANT EXECUTE ON OBJECT::dbo.GetRVCSeqNumber TO [pda_sync];
 GRANT EXECUTE ON OBJECT::dbo.PostITrn TO [pda_sync];
 GRANT EXECUTE ON OBJECT::dbo.UpdateTmpInvoice TO [pda_sync];
+-- POS WIN runs UpdateSUMTmpInvoice while GlobPara TaxByIClass is off (frmCheck.HideCheck 17099); optional on older builds.
+IF OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
+    EXECUTE sys.sp_executesql N'GRANT EXECUTE ON OBJECT::dbo.UpdateSUMTmpInvoice TO [pda_sync];';
 GRANT EXECUTE ON OBJECT::dbo.Unicode2TCVN TO [pda_sync];
 
 -- order.check_open: the check header, its info row and the open log, as POS WIN writes them.

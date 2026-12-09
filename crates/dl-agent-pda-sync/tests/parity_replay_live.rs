@@ -220,7 +220,8 @@ impl Agent<'_> {
                     rvc_no: RVC,
                     check_no: self.check,
                     cashier: CASHIER.to_owned(),
-                    payment_type: "CASH".to_owned(),
+                    // The seed's CASH mode has PType 0; TENDER_ADD joins dbo.PaymentMode on PType.
+                    payment_type: "0".to_owned(),
                     amount: dec("25000"),
                     tendered: dec("25000"),
                     reference: None,
@@ -376,14 +377,16 @@ fn replay(name: &str, text: &str) {
         let got = exec_on(admin, &a, &sql, &step.cite);
         if let Some(cap) = &step.capture {
             let v = got.unwrap_or_else(|| panic!("{}: capture {cap} read no row", step.cite));
+            // mdlMain.GetTrnSeq 161585: every GetRVCSeqNumber number POS WIN writes (CheckNo,
+            // LastTrn, LastPayment, CloseNumber) is gRVCNo * 100000000 + SeqNum.
+            let seq: i64 = v.parse().unwrap();
+            let full = (i64::from(RVC) * 100_000_000 + seq).to_string();
             if cap == "seq" {
-                let seq: i64 = v.parse().unwrap();
-                vars.insert(
-                    "check".into(),
-                    (i64::from(RVC) * 100_000_000 + seq).to_string(),
-                );
+                vars.insert("check".into(), full);
+                vars.insert(cap.clone(), v);
+            } else {
+                vars.insert(cap.clone(), full);
             }
-            vars.insert(cap.clone(), v);
         }
         let Some(phase) = &step.phase else { continue };
         phases += 1;

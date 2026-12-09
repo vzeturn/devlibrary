@@ -83,6 +83,18 @@ IF ISNULL(@AP_BaseDecDiv, 0) = 0 SET @AP_BaseDecDiv = 1;
 
 DECLARE @AP_Amount NUMERIC(16,0) = -ROUND(@Amount * @AP_BaseDecDiv, 0);
 
+-- POS WIN cash (frmPayCash 101427 Add_Trn(200, 0, ..., "Cash Payment", ...) + Add_Pmt 101026-101071): TrnSub 0, ItemCode '0',
+-- TrnQty 0, TrnOrg 0, OrgCrCode 0, TrnPref = -pref * gPrefDecDiv, tmpPayment PmtDesc = gBaseCur (CurrencyDef CrCode 1),
+-- AmountPref = pref. Pref (102703-102719): CurrencyDef CrPref = 1, ExRate 0 = 1, DivideBase = divide; no row = base.
+DECLARE @AP_IsCash BIT = CASE WHEN @TrnCode = 200 THEN 1 ELSE 0 END;
+DECLARE @AP_BaseCur VARCHAR(30) = (SELECT TOP 1 RTRIM(CrSymbol) FROM dbo.CurrencyDef WHERE CrCode = 1);
+DECLARE @AP_PrefRate FLOAT, @AP_PrefDecNo INT, @AP_PrefDecDiv NUMERIC(18,2), @AP_PrefDiv BIT;
+SELECT TOP 1 @AP_PrefRate = NULLIF(CAST(ExRate AS FLOAT), 0), @AP_PrefDecNo = DecNo, @AP_PrefDecDiv = NULLIF(DecDiv, 0),
+       @AP_PrefDiv = CASE WHEN ISNULL(CAST(DivideBase AS INT), 0) <> 0 THEN 1 ELSE 0 END
+FROM dbo.CurrencyDef WHERE CrPref = 1;
+DECLARE @AP_Pref NUMERIC(18,4) = ROUND(CASE WHEN @AP_PrefDiv = 1 THEN @Amount / ISNULL(@AP_PrefRate, 1)
+                                            ELSE @Amount * ISNULL(@AP_PrefRate, 1) END, ISNULL(@AP_PrefDecNo, 4));
+
 DECLARE @AP_NewSeq TABLE (v BIGINT);
 DECLARE @AP_ParaStr BIGINT;
 INSERT INTO @AP_NewSeq (v) EXEC dbo.GetRVCSeqNumber 'LastTrn', @RVCNo, @Cashier, '';
@@ -91,33 +103,39 @@ SELECT @AP_ParaStr = v FROM @AP_NewSeq;
 DECLARE @AP_TrnSeq NUMERIC(11,0) = CAST(@RVCNo AS BIGINT) * 100000000 + @AP_ParaStr;
 
 DECLARE @AP_ItemCode VARCHAR(12) = CASE
+    WHEN @AP_IsCash = 1 THEN '0'
     WHEN @TrnCode = 400 THEN CAST(@CardType AS VARCHAR(12))
     WHEN UPPER(@PaymentType) = 'FOC' THEN '0'
     ELSE LEFT(@PaymentType, 12) END;
 
-DECLARE @AP_Desc VARCHAR(255) = LEFT(RTRIM(@PaymentType), 255);
+DECLARE @AP_Desc VARCHAR(255) = CASE WHEN @AP_IsCash = 1 THEN 'Cash Payment' ELSE LEFT(RTRIM(@PaymentType), 255) END;
 
 INSERT INTO dbo.tmpTrn
     (NYear, NMonth, NDay, TrnSeq, CheckNo, TrnTime, Cashier, TrnCode, TrnSub,
      ItemCode, TrnDesc, ItemPrice, BaseSub, BaseTax, BaseTTL, TrnOrg, TrnBase, TrnPref,
      TrnQty, RVC, OrgCrCode, NewTrn, Refund, Status, OrderNo, OrgCheck, Rsv1)
 VALUES
-    (@AP_IYear, @AP_IMonth, @AP_IDay, @AP_TrnSeq, @CheckNo, GETDATE(), @Cashier, @TrnCode, @TrnSub,
-     @AP_ItemCode, @AP_Desc, 0, 0, 0, @AP_Amount, @AP_Amount, @AP_Amount, 0,
-     1, @RVCNo, 1, 1, 0, 1, 0, @CheckNo, LEFT(ISNULL(dbo.Unicode2TCVN(@Reference), ''), 50));
+    (@AP_IYear, @AP_IMonth, @AP_IDay, @AP_TrnSeq, @CheckNo, GETDATE(), @Cashier, @TrnCode,
+     CASE WHEN @AP_IsCash = 1 THEN 0 ELSE @TrnSub END,
+     @AP_ItemCode, @AP_Desc, 0, 0, 0, @AP_Amount, CASE WHEN @AP_IsCash = 1 THEN 0 ELSE @AP_Amount END, @AP_Amount,
+     CASE WHEN @AP_IsCash = 1 THEN -ROUND(@AP_Pref * ISNULL(@AP_PrefDecDiv, 1), 0) ELSE 0 END,
+     CASE WHEN @AP_IsCash = 1 THEN 0 ELSE 1 END, @RVCNo, CASE WHEN @AP_IsCash = 1 THEN 0 ELSE 1 END, 1, 0, 1, 0, @CheckNo, LEFT(ISNULL(dbo.Unicode2TCVN(@Reference), ''), 50));
 
 DECLARE @AP_NewPay TABLE (v BIGINT);
 DECLARE @AP_PaymentNo BIGINT;
 INSERT INTO @AP_NewPay(v) EXEC dbo.GetRVCSeqNumber 'LastPayment', @RVCNo, @Cashier, '';
-SELECT @AP_PaymentNo = v FROM @AP_NewPay;
+-- mdlMain.GetTrnSeq 161585: the payment number is gRVCNo * 100000000 + SeqNum, as the line's TrnSeq.
+SELECT @AP_PaymentNo = CAST(@RVCNo AS BIGINT) * 100000000 + v FROM @AP_NewPay;
 
 INSERT INTO dbo.tmpPayment
     (PaymentNo, TrnNo, CheckNo, PayTime, Cashier, PmtCode, PmtApp, CrCode,
      PmtDesc, PmtRef, AmountORG, AmountBase, AmountPref, RVC, Status, PYear, PMonth, PDay)
 VALUES
     (@AP_PaymentNo, @AP_TrnSeq, @CheckNo, GETDATE(), @Cashier, @AP_PmtCode, 1, @AP_PmtCrCode,
-     LEFT(RTRIM(@PaymentType), 30), LEFT(ISNULL(@Reference, N''), 30),
-     ROUND(@Tendered * @AP_BaseDecDiv, 0), ROUND(@Tendered * @AP_BaseDecDiv, 0), 0,
+     CASE WHEN @AP_IsCash = 1 AND @AP_BaseCur IS NOT NULL THEN LEFT(@AP_BaseCur, 30) ELSE LEFT(RTRIM(@PaymentType), 30) END,
+     LEFT(ISNULL(@Reference, N''), 30),
+     ROUND(@Tendered * @AP_BaseDecDiv, 0), ROUND(@Tendered * @AP_BaseDecDiv, 0),
+     CASE WHEN @AP_IsCash = 1 THEN @AP_Pref ELSE 0 END,
      @RVCNo, 1, @AP_IYear, @AP_IMonth, @AP_IDay);
 
 UPDATE dbo.tmpInvoice
@@ -134,7 +152,13 @@ BEGIN
         INSERT INTO dbo.tmpTaxTable (TCheckNo, BillNo) VALUES (@CheckNo, @BillNo);
 END;
 
-EXEC dbo.UpdateTmpInvoice @CheckNo;
+-- POS WIN: gTaxByIClass ? UpdateTmpInvoice : UpdateSUMTmpInvoice (frmCheck.HideCheck 17099, GlobPara TaxByIClass 161451)
+IF ISNULL(TRY_CONVERT(FLOAT, (SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass')), 0) = 0
+    AND OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
+    AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@AP_TrnSeq AS BIGINT) AS TrnSeq;"#;
 
@@ -163,7 +187,13 @@ IF NOT EXISTS (SELECT 1 FROM dbo.tmpTrn tn JOIN dbo.TransactionCode tc ON tn.Trn
    AND EXISTS (SELECT 1 FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo AND ISNULL(FolioNum, 0) <> 0)
     UPDATE dbo.tmpInvoice SET RoomCode = N'', FolioNum = 0, PaymentMode = NULL, PaymentType = NULL, PaymentInfo = NULL WHERE CheckNo = @CheckNo;
 
-EXEC dbo.UpdateTmpInvoice @CheckNo;
+-- POS WIN: gTaxByIClass ? UpdateTmpInvoice : UpdateSUMTmpInvoice (frmCheck.HideCheck 17099, GlobPara TaxByIClass 161451)
+IF ISNULL(TRY_CONVERT(FLOAT, (SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass')), 0) = 0
+    AND OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
+    AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 SELECT 0 AS IsOut, 'ok' AS Reason;"#;
 
@@ -191,7 +221,13 @@ BEGIN
     RETURN;
 END;
 
-EXEC dbo.UpdateTmpInvoice @CheckNo;
+-- POS WIN: gTaxByIClass ? UpdateTmpInvoice : UpdateSUMTmpInvoice (frmCheck.HideCheck 17099, GlobPara TaxByIClass 161451)
+IF ISNULL(TRY_CONVERT(FLOAT, (SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass')), 0) = 0
+    AND OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
+    AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 DECLARE @Close_Now DATETIME = GETDATE();
 
@@ -448,7 +484,13 @@ SELECT @RC_BaseDecDiv = DecDiv FROM dbo.CurrencyDef WHERE CrCode = 1;
 IF ISNULL(@RC_BaseDecDiv, 0) = 0 SET @RC_BaseDecDiv = 1;
 
 DECLARE @RC_Amount NUMERIC(16,0) = -ROUND(@Amount * @RC_BaseDecDiv, 0);
-EXEC dbo.UpdateTmpInvoice @CheckNo;
+-- POS WIN: gTaxByIClass ? UpdateTmpInvoice : UpdateSUMTmpInvoice (frmCheck.HideCheck 17099, GlobPara TaxByIClass 161451)
+IF ISNULL(TRY_CONVERT(FLOAT, (SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass')), 0) = 0
+    AND OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
+    AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;
 IF -@RC_Amount > ISNULL((SELECT SUM(BaseTTL) FROM dbo.tmpTrn WHERE CheckNo = @CheckNo), 0)
 BEGIN SELECT 1 AS IsOut, 'room_charge_above_balance' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 
@@ -478,6 +520,12 @@ UPDATE dbo.tmpInvoice
        PaymentInfo = LEFT(ISNULL(@Reference, N''), 50)
  WHERE CheckNo = @CheckNo;
 
-EXEC dbo.UpdateTmpInvoice @CheckNo;
+-- POS WIN: gTaxByIClass ? UpdateTmpInvoice : UpdateSUMTmpInvoice (frmCheck.HideCheck 17099, GlobPara TaxByIClass 161451)
+IF ISNULL(TRY_CONVERT(FLOAT, (SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass')), 0) = 0
+    AND OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
+    AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@RC_TrnSeq AS BIGINT) AS TrnSeq;"#;
