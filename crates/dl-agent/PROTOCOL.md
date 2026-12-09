@@ -493,6 +493,23 @@ modules (`sys`, `sql`) run and opt-in product modules (`Module::enabled_by_defau
 e.g. `einvoice`) stay `disabled`, so one binary can carry every product module and each site
 turns on only its own.
 
+### `modules.pda_edge`: local DNS probe
+
+Opt-in. `{"enabled": true, "site": "<label>", "lan_ip": "<IPv4>", "resolver": "<IPv4>"}`
+(`resolver` is optional; without it the agent asks the DNS servers the host was given). Every
+5 minutes the agent asks the LAN DNS server over UDP port 53 for `<site>.lan.azolo.vn` and
+expects `lan_ip`. Public DNS servers are never asked. Nothing is probed while `site` or
+`lan_ip` is unset.
+
+| Heartbeat metric `local_dns` | Meaning | Problem report (sent on change) |
+| --- | --- | --- |
+| `EDGE_LOCAL_DNS_OK` | the LAN resolver answers with `lan_ip` | info |
+| `EDGE_LOCAL_DNS_MISSING` | no record, wrong address or no usable LAN resolver | warning, with the fix in the message |
+| `disabled` | `site` or `lan_ip` unset, or the section is unusable | warning `EDGE_CONFIG_INVALID` if unusable |
+
+The module detail in the heartbeat carries the same text. A missing record never marks the
+module degraded. Runbook: `docs/runbooks/pda-edge-local-dns.md`.
+
 ## 9. SQL Server bridge (on-prem)
 
 The agent is the one bridge between hub-side projects and the site's SQL Server databases.

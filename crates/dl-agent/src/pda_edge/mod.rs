@@ -13,6 +13,7 @@ use dl_json::Value;
 
 pub mod cli;
 pub mod install;
+pub mod local_dns;
 pub mod manifest;
 pub mod preflight;
 pub mod real;
@@ -43,6 +44,12 @@ pub const HEALTH_WINDOW_SECS: u64 = 120;
 
 /// Stable failure codes (printed to the operator, recorded by the hub).
 pub mod code {
+    /// The LAN resolver answers `<site>.lan.azolo.vn` with this host's LAN IP.
+    pub const LOCAL_DNS_OK: &str = "EDGE_LOCAL_DNS_OK";
+    /// It does not, so PDAs cannot find the server while the internet is down.
+    pub const LOCAL_DNS_MISSING: &str = "EDGE_LOCAL_DNS_MISSING";
+    /// `modules.pda_edge` holds a value the DNS probe cannot use.
+    pub const CONFIG_INVALID: &str = "EDGE_CONFIG_INVALID";
     /// Something else listens on 443.
     pub const PORT_443_BUSY: &str = "EDGE_PORT_443_BUSY";
     /// Under 4 GB free RAM or 20 GB free disk.

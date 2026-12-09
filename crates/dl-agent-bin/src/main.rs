@@ -37,6 +37,7 @@ fn main() {
         .tool(backup_enroll_tool())
         .selftest(backup_selftest())
         .module(dl_agent_pda_sync::pda_sync_module())
+        .module(dl_agent::pda_edge::local_dns::local_dns_module())
         .tool(dl_agent_pda_sync::pda_enroll_tool())
         .tool(dl_agent_pda_sync::pda_grants_tool())
         .selftest(dl_agent_pda_sync::pda_sync_selftest());
