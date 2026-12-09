@@ -26,10 +26,10 @@ lit	src/sql/stmts.rs:35 PROC_DEFINITION	55ac2984bb0143de9a8cd26561cbe0dcef18079a
 lit	src/sql/probe.rs:156 WRITEBACK_RIGHTS	592e6c101465f0255f8cd2185df54903163aa1d48fee261b76dce4aa7c087fb2	1061
 lit	src/sql/probe.rs:126 WINDOW_FO	5ca4a976d1ecb1ae0e57964307915823f603c4a6328fea9336a1eb9b5ac0c828	579
 lit	src/pos_names.rs:16 ITEM_NAMES_QUERY	8119daad73b83d85116a8f818d148cf055b9db870493718c83383c24cc19e3fb	307
-lit	src/runner.rs:199	84bfc21d03c6ccfe35587ca5849e038d11380fffd2c1399b7440fc0bfe58c53e	28
+lit	src/runner.rs:202	84bfc21d03c6ccfe35587ca5849e038d11380fffd2c1399b7440fc0bfe58c53e	28
 lit	src/sql/probe.rs:171 WRITEBACK_MARKS	8bcd6bf57e4e6e3996d5036656f315230542a67c7a0926241e14d76ef780779a	192
 lit	src/diag/sql.rs:167	9007d8679013ef9d6c8db6b6f50f8107078daab804374bfc986dda6a1a416d3b	293
-lit	src/sql.rs:463	9405d7880539e72cf59f46e5afb5c43b695219e0f2c9b96ecec611fd7f18c8dc	50
+lit	src/sql.rs:472	9405d7880539e72cf59f46e5afb5c43b695219e0f2c9b96ecec611fd7f18c8dc	50
 lit	src/sql/probe.rs:176 BILL_MARK	961ec93df1530eae16f91a95503b5d373b8f5ca43e16efffca638d7e23083b49	93
 lit	src/diag/sql.rs:410	a5d0e1d478ab76f06dc56a724aacd6ef857158a0434d0631aa60b4c72169bc8f	228
 lit	src/sql/stmts.rs:32 PROC_EXISTS	aec0c99fb00918bb0899151c4dc2c0499757a2f0b6a6c61df748bd1fbaeae853	77
@@ -44,5 +44,5 @@ lit	src/install.rs:84	e4368a8a038fe1e64a0e5fc0fba9a0d9dc6af7e0cab71f214f0bb29fae
 lit	src/diag/sql.rs:395	ed548c065b1a0e30ab032b742f086e180c7b9f5b5aef540827e140a24ae1644e	166
 lit	src/module/selftest.rs:47	f8b73c7023ce733cc6c738a6c4d1458281e99f623c0bf177f0ad8cad947501d7	92
 lit	src/sql/stmts.rs:15 SELECT_BASE	fa16da4981414492da7d4deff802de2f0b3c38c2d49fb940f8664f939b3ff463	54
-lit	src/sql.rs:934	fd1f697ad46ab0b9b9442509e534a8098faed7fa56b07294db5cc401f7e11464	65
+lit	src/sql.rs:944	fd1f697ad46ab0b9b9442509e534a8098faed7fa56b07294db5cc401f7e11464	65
 lit	src/install.rs:209	ff76745eaa9a0ef16dfdc5e83b19f0ea2adf7dc2ebcb46b4bd7866d2dc66cdfe	76
