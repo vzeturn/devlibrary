@@ -103,6 +103,15 @@ fn number(value: Option<&Value>) -> Decimal {
     }
 }
 
+/// RT-2195 gate: with `PDA_SYNC_TEST_SQL_REQUIRED=1` (the CI live parity job) a missing SQL
+/// server fails the test instead of skipping it, so the gate never passes on a silent skip.
+fn skip_or_fail(why: &str) {
+    if std::env::var("PDA_SYNC_TEST_SQL_REQUIRED").as_deref() == Ok("1") {
+        panic!("PDA_SYNC_TEST_SQL_REQUIRED=1 but {why}");
+    }
+    eprintln!("skipped: {why}");
+}
+
 impl Live {
     /// The fixture, bootstrapped; `None` (skipped) without `PDA_SYNC_TEST_SQL` or when the
     /// server already has a `pda_sync` login.
@@ -126,10 +135,13 @@ impl Live {
         prepare: impl FnOnce(&SmilePos),
     ) -> Option<Live> {
         let Some(url) = admin_url() else {
-            eprintln!("skipped: PDA_SYNC_TEST_SQL is not set");
+            skip_or_fail("PDA_SYNC_TEST_SQL is not set");
             return None;
         };
-        let pos = create(&url)?;
+        let Some(pos) = create(&url) else {
+            skip_or_fail("the SQL fixture could not be created (see the line above)");
+            return None;
+        };
         prepare(&pos);
         let dir = std::env::temp_dir()
             .join("pda-sync-agent-tests")

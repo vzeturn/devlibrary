@@ -20,5 +20,7 @@ Sections `ignore_table`, `ignore_column`, `remap`, `round` (with `decdiv` 1, 10,
 `match` (glob or array of globs, `Column` or `Table.Column`, `*`/`?`, case-insensitive) and a non-empty `reason`.
 A rule without a reason, an unknown section or key is exit 2. See the module docs of `src/rules.rs`.
 
+PR gate, scenarios and the verbs with no replay: `crates/dl-agent-pda-sync/scenarios/README.md`.
+
 Live test: `crates/dl-agent-pda-sync/scripts/live-sql-host.sh parity_oracle_live` (two fixture clones, one verb pair
 on clone B, exact diff).
