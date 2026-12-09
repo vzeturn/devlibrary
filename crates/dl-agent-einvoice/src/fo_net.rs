@@ -299,6 +299,43 @@ mod tests {
         );
     }
 
+    // RT-2324 fo32700 live recheck: the exact tuple the hub logged for 1.4.36 (fp
+    // c109db3cb142a163: line 426972 item 38171, VAT 2625/22375, item_net=21125,
+    // folio_net=-35000, detail_net=-29575, items=2). The credit item's buckets were never
+    // logged, so both shapes the SQL can give are checked: credit with its own buckets,
+    // and credit with none (the folio buckets then are the charge's alone). Either way
+    // the line realigns, the charge's VAT is 10% and Σ item NET == folio NET.
+    #[test]
+    fn fo32700_live_tuple_is_invoiceable_whatever_the_credit_buckets() {
+        let shapes = [((-3675, -1750), (-6300, -3000)), ((2625, 1250), (0, 0))];
+        for ((tax, sc), (ctax, csc)) in shapes {
+            let live = line(
+                -35000,
+                tax,
+                sc,
+                vec![
+                    item("38171", 21125, 2625, 1250),
+                    item("38172", -50700, ctax, csc),
+                ],
+            );
+            // Before the fix this tuple logged `skipped folio_net_not_positive`.
+            let mut probe = live.clone();
+            assert_eq!(
+                realign_detail_to_folio(&mut probe),
+                (Realign::Applied, -29575)
+            );
+            let mut lines = vec![live];
+            apportion_detail_tax(&mut lines, &rules())
+                .unwrap_or_else(|e| panic!("shape tax={tax} sc={sc}: {e}"));
+            let ln = &lines[0];
+            let nets: Vec<i64> = ln.detail.iter().map(|d| d.amount).collect();
+            assert_eq!(nets, [25000, -60000]);
+            assert_eq!(nets.iter().sum::<i64>(), ln.merged.amount);
+            assert_eq!(ln.detail[0].tax.tax_code, "10");
+            assert_eq!(ln.detail[0].tax.tax_amount, 2625);
+        }
+    }
+
     #[test]
     fn mixed_credit_folio_outcomes() {
         let mut ln = fo32700();
