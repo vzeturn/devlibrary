@@ -63,6 +63,8 @@ pub(crate) const FO_VAT_STEP_MIN_BASE: i64 = 20000;
 /// Base (VND) per 50-VND step of margin on a large FO folio line: it merges rows that
 /// each may round their VAT down to the step, so the shortfall grows with the base
 /// (RT-2324, Victory SG FO:38832: 1717730 / 21472270 is 51.6 VND short of 8%).
+/// FO line margin (VND) on a base under [`FO_VAT_STEP_MIN_BASE`] (RT-2531).
+const FO_VAT_SMALL_MARGIN_VND: i64 = 2;
 const FO_VAT_STEP_BASE_PER_STEP: i64 = 1_000_000;
 
 /// The legal VAT percent {0,5,8,10} from a row's raw |tax|/|net| ratio, with the lower-edge
@@ -98,7 +100,10 @@ fn derive_rate(base_sub: i64, base_tax: i64, scale_with_base: bool) -> Result<i6
     // 0.25% of the base, far below the gap to the neighbouring rate, so the wider
     // floor cannot turn one rate into another. Small bases keep the 1-VND margin.
     let round_vnd: i64 = if an < FO_VAT_STEP_MIN_BASE {
-        100
+        // FO line only: a merged line sums rows that each round their VAT down by up to
+        // 1 VND (RT-2531, Victory SG FO:26586 1110/13890 and FO:18438 1332/16668 are
+        // 1.2 and 1.4 VND short of 8%), so two rows' worth is allowed.
+        if scale_with_base { FO_VAT_SMALL_MARGIN_VND * 100 } else { 100 }
     } else if scale_with_base {
         FO_VAT_STEP_VND.max(an / (FO_VAT_STEP_BASE_PER_STEP / FO_VAT_STEP_VND)) * 100
     } else {
@@ -108,6 +113,21 @@ fn derive_rate(base_sub: i64, base_tax: i64, scale_with_base: bool) -> Result<i6
         let lo = (100i64.wrapping_mul(at)).wrapping_add(round_vnd) >= r.wrapping_mul(an);
         let hi = 10000i64.wrapping_mul(at) <= r.wrapping_mul(an).wrapping_mul(115);
         if lo && hi {
+            return Ok(r);
+        }
+    }
+    // RT-2531 (FO line only): on a base under 20000 a row's VAT rounds up to a whole
+    // đồng too, so 1 VND over the upper edge is allowed (Victory SG FO:17799 and FO:16599:
+    // 1 VND on a 7 VND base). The rate is then ambiguous; take the closest one.
+    if scale_with_base && an < FO_VAT_STEP_MIN_BASE {
+        let near = [5i64, 8, 10]
+            .into_iter()
+            .filter(|&r| {
+                100 * at + FO_VAT_SMALL_MARGIN_VND * 100 >= r * an
+                    && 10000 * (at - 1) <= r * an * 115
+            })
+            .min_by_key(|&r| (100 * at - r * an).abs());
+        if let Some(r) = near {
             return Ok(r);
         }
     }
@@ -222,6 +242,15 @@ mod tests {
         // Below 1M the FO margin equals the Go one; small bases keep 1 VND.
         assert_eq!(derive_fo_line_rate(162050, 12950).unwrap(), 8);
         assert!(derive_fo_line_rate(10000, 750).is_err());
+        // RT-2531 Victory SG band bills: merged rows 1.2 / 1.4 VND short of 8%, and a
+        // 7 VND base whose VAT rounded up to 1 VND. FO line path only.
+        assert_eq!(derive_fo_line_rate(13890, 1110).unwrap(), 8); // FO:26586
+        assert_eq!(derive_fo_line_rate(16668, 1332).unwrap(), 8); // FO:18438
+        assert_eq!(derive_fo_line_rate(7, 1).unwrap(), 10); // FO:17799, FO:16599
+        assert!(derive_legal_rate(13890, 1110).is_err());
+        assert!(derive_legal_rate(7, 1).is_err());
+        assert!(derive_fo_line_rate(13890, 1100).is_err()); // 11 VND short
+        assert!(derive_fo_line_rate(100, 30).is_err());
         // RT-2324b: Go's deriveLegalRate (azolo-einvoice 214e071a) refuses the raw
         // Wyndham (~0.0775) and Victory (~0.117) item ratios; the FO path collects
         // them through the folio realign instead (fo_realign_tests.rs), so this
