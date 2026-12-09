@@ -196,6 +196,29 @@ impl Agent<'_> {
         ));
     }
 
+    fn tender(&mut self, payment_type: &str, card_type: Option<i32>, reference: Option<&str>) {
+        let p = OrderTenderAddPayload {
+            rvc_no: RVC,
+            check_no: self.check,
+            cashier: CASHIER.to_owned(),
+            payment_type: payment_type.to_owned(),
+            amount: dec("25000"),
+            tendered: dec("25000"),
+            reference: reference.map(str::to_owned),
+            card_type,
+            bill_no: None,
+            trn_code: None,
+            trn_sub: None,
+        };
+        let s = self.seen();
+        self.go(&command(
+            m::TENDER_ADD,
+            p.to_element(),
+            &self.key(),
+            Some(&s),
+        ));
+    }
+
     fn phase(&mut self, name: &str) {
         match name {
             "baseline" => self.baseline(),
@@ -215,29 +238,10 @@ impl Agent<'_> {
                     Some(&s),
                 ));
             }
-            "tender" => {
-                let p = OrderTenderAddPayload {
-                    rvc_no: RVC,
-                    check_no: self.check,
-                    cashier: CASHIER.to_owned(),
-                    // The seed's CASH mode has PType 0; TENDER_ADD joins dbo.PaymentMode on PType.
-                    payment_type: "0".to_owned(),
-                    amount: dec("25000"),
-                    tendered: dec("25000"),
-                    reference: None,
-                    card_type: None,
-                    bill_no: None,
-                    trn_code: None,
-                    trn_sub: None,
-                };
-                let s = self.seen();
-                self.go(&command(
-                    m::TENDER_ADD,
-                    p.to_element(),
-                    &self.key(),
-                    Some(&s),
-                ));
-            }
+            // The seed's CASH mode has PType 0; TENDER_ADD joins dbo.PaymentMode on PType.
+            "tender" => self.tender("0", None, None),
+            // card.yaml seeds PaymentMode C.CARD (PType C.CARD, TrnCode 400); card type 1, PaymentInfo 1234.
+            "card" => self.tender("C.CARD", Some(1), Some("1234")),
             "close" => {
                 let p = OrderCheckClosePayload {
                     rvc_no: RVC,
@@ -408,7 +412,11 @@ fn replay(name: &str, text: &str) {
                 let cols: Vec<String> = td
                     .changed
                     .iter()
-                    .flat_map(|c| c.columns.iter().map(|d| format!("{}={:?}/{:?}", d.column, d.a, d.b)))
+                    .flat_map(|c| {
+                        c.columns
+                            .iter()
+                            .map(|d| format!("{}={:?}/{:?}", d.column, d.a, d.b))
+                    })
                     .collect();
                 unknown.push(format!(
                     "{phase}:{bare}({}; missing {} extra {} only_a {:?} only_b {:?} changed [{}])",
@@ -447,7 +455,8 @@ fn known_diffs() -> Vec<String> {
             let mut parts = l.split('|').map(str::trim);
             let table = parts.next().unwrap_or_default().to_owned();
             assert!(
-                parts.next().is_some_and(|c| !c.is_empty()) && parts.next().is_some_and(|e| !e.is_empty()),
+                parts.next().is_some_and(|c| !c.is_empty())
+                    && parts.next().is_some_and(|e| !e.is_empty()),
                 "known-diffs.txt: {table} needs a classification and evidence"
             );
             table
@@ -486,6 +495,7 @@ fn scenario_files_are_cited_statements() {
         ("note", include_str!("../scenarios/note.yaml")),
         ("cash", include_str!("../scenarios/cash.yaml")),
         ("discount", include_str!("../scenarios/discount.yaml")),
+        ("card", include_str!("../scenarios/card.yaml")),
     ] {
         let sc = parse(text);
         assert!(sc.steps.len() > 5, "{n}");
@@ -523,6 +533,7 @@ fn scenario_inserts_have_one_value_per_column() {
         ("note", include_str!("../scenarios/note.yaml")),
         ("cash", include_str!("../scenarios/cash.yaml")),
         ("discount", include_str!("../scenarios/discount.yaml")),
+        ("card", include_str!("../scenarios/card.yaml")),
     ] {
         for s in parse(text).steps {
             let sql = s.sql.trim();
@@ -558,4 +569,9 @@ fn replay_cash() {
 #[test]
 fn replay_discount() {
     replay("discount", include_str!("../scenarios/discount.yaml"));
+}
+
+#[test]
+fn replay_card() {
+    replay("card", include_str!("../scenarios/card.yaml"));
 }
