@@ -10,6 +10,12 @@ repository.workspace = true
 publish.workspace = true
 readme = "README.md"
 
+[features]
+# Compile the vendored SQLite amalgamation (vendor/, see README) into the binary instead of
+# loading the operating system's library. Used by the Windows 7 agent builds, which have no
+# winsqlite3.dll. Needs a C compiler for the target (mingw gcc for the Windows GNU targets).
+bundled = []
+
 [dependencies]
 
 [lints]
