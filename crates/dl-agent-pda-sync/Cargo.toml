@@ -38,6 +38,8 @@ dl-agent-ops.workspace = true
 [features]
 # Test only: lets the live SQL tests choose the sql_mode of a source with PDA_SYNC_TEST_SQL_MODE.
 test-sql-mode = []
+# Windows 7 builds: SQLite is compiled in (dl-sqlite/bundled), there is no winsqlite3.dll.
+bundled-sqlite = ["dl-sqlite/bundled"]
 
 [lints]
 workspace = true

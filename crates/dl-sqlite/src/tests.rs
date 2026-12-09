@@ -614,3 +614,37 @@ fn statement_reuse_releases_locks() {
         Vec::<i64>::new()
     );
 }
+
+/// The vendored amalgamation (feature `bundled`): no OS library is involved, so this test never
+/// skips. Runs the README feature checks: 3.35+, threadsafe, JSON, UPSERT, WAL on a file.
+#[cfg(feature = "bundled")]
+#[test]
+fn bundled_amalgamation_has_the_documented_features() {
+    assert_eq!(library_version().unwrap(), "3.50.4");
+    assert!(library_version_number().unwrap() >= 3_035_000);
+    let c = Connection::open_in_memory().unwrap();
+    c.execute_batch(
+        "CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID;
+         INSERT INTO kv VALUES ('a', '{\"n\": 1}');",
+    )
+    .unwrap();
+    c.execute(
+        "INSERT INTO kv VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v",
+        params!["a", "{\"n\": 2}"],
+    )
+    .unwrap();
+    let n: i64 = c
+        .query_row(
+            "SELECT json_extract(v, '$.n') FROM kv WHERE k = 'a'",
+            params![],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(n, 2);
+    let db = TempDb::new("bundled-wal");
+    let f = Connection::open(&db.0, OpenFlags::default()).unwrap();
+    let mode: String = f
+        .query_row("PRAGMA journal_mode=WAL", params![], |r| r.get(0))
+        .unwrap();
+    assert_eq!(mode, "wal");
+}
