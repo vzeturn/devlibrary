@@ -97,6 +97,23 @@ fn rate_limits_per_code_and_counts_what_it_held_back() {
 }
 
 #[test]
+fn a_shutdown_close_reports_a_warning_and_other_closes_an_error() {
+    let t = Duration::from_secs(30);
+    for (kind, level) in [
+        (DownKind::Shutdown, Level::Warning),
+        (DownKind::Stream, Level::Error),
+    ] {
+        let r = rig();
+        r.tel.disconnected(kind, "stream closed with code 4503");
+        r.advance(Duration::from_secs(31));
+        r.tel.health(t);
+        let got = lock(&r.rep.0).clone();
+        assert_eq!(got.len(), 1);
+        assert_eq!((got[0].0, got[0].1.as_str()), (level, CODE_STREAM_FAILED));
+    }
+}
+
+#[test]
 fn health_goes_down_after_the_threshold_and_reports_once() {
     let r = rig();
     let t = Duration::from_secs(30);

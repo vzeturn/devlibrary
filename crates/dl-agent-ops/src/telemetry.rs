@@ -56,6 +56,8 @@ pub enum DownKind {
     Stream,
     /// The cloud refused the token.
     Auth,
+    /// The hub closed the stream with `CLOSE_SHUTDOWN` (it is restarting): expected, reported as a warning.
+    Shutdown,
 }
 
 #[derive(Default)]
@@ -329,6 +331,11 @@ impl Telemetry {
         let reason = d.reason.clone();
         if !d.reported {
             d.reported = true;
+            let level = if d.kind == Some(DownKind::Shutdown) {
+                Level::Warning
+            } else {
+                Level::Error
+            };
             let (code, what) = match d.kind {
                 Some(DownKind::Auth) => (CODE_AUTH_FAILED, "the cloud refuses this agent's token"),
                 _ => (CODE_STREAM_FAILED, "the stream to the cloud is down"),
@@ -338,7 +345,7 @@ impl Telemetry {
             ctx.insert("down_secs", down_for.as_secs());
             ctx.insert("reason", reason.as_str());
             let msg = format!("{what} for {} s: {reason}", down_for.as_secs());
-            self.report(Level::Error, code, &msg, ctx);
+            self.report(level, code, &msg, ctx);
         }
         Health::Down {
             for_secs: down_for.as_secs(),

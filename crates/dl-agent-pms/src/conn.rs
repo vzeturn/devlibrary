@@ -294,6 +294,8 @@ impl Client {
             };
             let kind = if err == TOKEN_REFUSED {
                 DownKind::Auth
+            } else if err == format!("stream closed with code {}", wire::CLOSE_SHUTDOWN) {
+                DownKind::Shutdown
             } else {
                 DownKind::Stream
             };
