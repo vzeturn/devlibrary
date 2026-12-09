@@ -26,6 +26,9 @@ pub const PRODUCT: &str = "dl-agent";
 pub const PROBATION_SECONDS: u64 = 600;
 /// Probation on the canary channel (test machines, the fast lane of PROTOCOL.md §6.4).
 pub const CANARY_PROBATION_SECONDS: u64 = 120;
+/// How far back a module's cloud-network failures count as the site's baseline when an update
+/// installs ([`Pending::net_flaky_before`], RT-2428).
+pub const NET_BASELINE_SECONDS: u64 = 24 * 3600;
 /// Retry interval while the hub is unreachable, in seconds.
 pub const RETRY_SECONDS: u64 = 30;
 /// An unchanged site survey is sent again after this long (PROTOCOL.md §3).
@@ -313,6 +316,7 @@ impl Agent {
         self.write_beat(now);
         self.tune_sql();
         self.supervisor.tick(&self.config.current);
+        self.supervisor.note_net_failures(now);
         self.watch_config(now);
         if let Some(exit) = self.watch_probation(now) {
             return Some(exit);
@@ -443,7 +447,8 @@ impl Agent {
     fn watch_probation(&mut self, now: u64) -> Option<Exit> {
         let pending = self.update.pending.as_ref()?;
         let until = pending.probation_until;
-        let skip = pending.unhealthy_before.clone();
+        let mut skip = pending.unhealthy_before.clone();
+        skip.extend(self.supervisor.net_unhealthy_among(&pending.net_flaky_before));
         let fault = crate::fault::probation_failure(self.opts.fault);
         if fault.is_none()
             && try_commit(
