@@ -52476,7 +52476,7 @@
       "calls": [
         {
           "stmt": "pos.check.close.bill",
-          "sha256": "5f02de542ef5fb9c53bb9dedbbed5f98e637356ff9f5b0046606a83832fa7ce9",
+          "sha256": "8a09396877bba30562d40fa758a7694cd8fe20366e2a78e3cc617f050987f9f5",
           "params": [
             {
               "name": "RVCNo",
@@ -54909,7 +54909,7 @@
       "calls": [
         {
           "stmt": "pos.check.open.bill",
-          "sha256": "3b2be257a0adb5f2c16ec7a02ba001e3b80e2689cdb3427d3cbeb70a3baf955c",
+          "sha256": "833731d02e6f2ead6f4ae728021943bc3176b9421ad0664a81452dd2b468697b",
           "params": [
             {
               "name": "RVCNo",
