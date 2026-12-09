@@ -154,7 +154,7 @@ pub const CHECKED: [(&str, &str, Option<&str>); 9] = [
 /// The wide grant left over from RT-1425 (script 210, gone), read as `pda_sync` in the POS
 /// database as `1 - flag`: `0` is a writer-role membership or the database-wide EXECUTE still
 /// held. It makes the service self-repair apply script 270 (RT-1429), which removes both.
-pub const FULL_RW_SQL: &str = "SELECT 1 - IS_ROLEMEMBER(N'db_datawriter'), \
+pub const FULL_RW_SQL: &str = "SELECT 1 - IS_MEMBER(N'db_datawriter'), \
      1 - HAS_PERMS_BY_NAME(NULL, N'DATABASE', N'EXECUTE');";
 
 /// The still-wide entries of [`FULL_RW_SQL`]'s row: `0` is still held (to revoke), `NULL`
@@ -380,7 +380,7 @@ mod tests {
 
     #[test]
     fn full_rw_probe_reports_only_a_wide_writer_role_or_execute_still_held() {
-        assert!(FULL_RW_SQL.contains("1 - IS_ROLEMEMBER(N'db_datawriter')"));
+        assert!(FULL_RW_SQL.contains("1 - IS_MEMBER(N'db_datawriter')"));
         assert!(FULL_RW_SQL.contains("HAS_PERMS_BY_NAME(NULL, N'DATABASE', N'EXECUTE')"));
         let (no, yes) = (dl_tds::Value::I32(0), dl_tds::Value::I32(1));
         assert_eq!(

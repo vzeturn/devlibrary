@@ -8,6 +8,12 @@ SMILE POS runs on SQL Server. Mode switching itself is in `pda-sync-registry-swi
 - SQL Server 2017 and 2022 are the versions the live tests run on (`scripts/live-sql.sh` defaults to
   `2022-latest` and `2017-latest`). Any other version is untested: run the live tests on that tag first
   (`crates/dl-agent-pda-sync/scripts/live-sql.sh <tag>`).
+- SQL Server 2008 and 2008 R2 (major 10, RT-2467/RT-2494 An Lam): the preflight accepts major 10 and the
+  enroll bootstrap (scripts 050..270 and the narrowing probes) uses only 2008 T-SQL (`sp_addrolemember`,
+  `sp_droprolemember`, `IS_MEMBER`). `tests/sql_2008_compat.rs` fails on any 2012+ only construct in those
+  scripts. No 2008 engine runs in CI (no container image exists), so this is a static guard plus the fake-server
+  tests, not a live run. The write path (order, folio, stock commands) still has 2012+ constructs and is not yet
+  backported: on a 2008 server the read sync runs, ordering needs the follow-up.
 - The agent connects with `Encrypt=Required`; the server must accept TLS.
 
 ## Login and grants
