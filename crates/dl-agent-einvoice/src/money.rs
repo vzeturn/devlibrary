@@ -103,7 +103,11 @@ fn derive_rate(base_sub: i64, base_tax: i64, scale_with_base: bool) -> Result<i6
         // FO line only: a merged line sums rows that each round their VAT down by up to
         // 1 VND (RT-2531, Victory SG FO:26586 1110/13890 and FO:18438 1332/16668 are
         // 1.2 and 1.4 VND short of 8%), so two rows' worth is allowed.
-        if scale_with_base { FO_VAT_SMALL_MARGIN_VND * 100 } else { 100 }
+        if scale_with_base {
+            FO_VAT_SMALL_MARGIN_VND * 100
+        } else {
+            100
+        }
     } else if scale_with_base {
         FO_VAT_STEP_VND.max(an / (FO_VAT_STEP_BASE_PER_STEP / FO_VAT_STEP_VND)) * 100
     } else {
@@ -239,7 +243,7 @@ mod tests {
         assert!(derive_legal_rate(21472270, 1717730).is_err());
         assert!(derive_fo_line_rate(21472270, 1716600).is_err()); // 1181.6 VND short
         assert!(derive_fo_line_rate(1000000, 79940).is_err()); // 60 VND short of 8%
-        // Below 1M the FO margin equals the Go one; small bases keep 1 VND.
+                                                               // Below 1M the FO margin equals the Go one; small bases keep 1 VND.
         assert_eq!(derive_fo_line_rate(162050, 12950).unwrap(), 8);
         assert!(derive_fo_line_rate(10000, 750).is_err());
         // RT-2531 Victory SG band bills: merged rows 1.2 / 1.4 VND short of 8%, and a
