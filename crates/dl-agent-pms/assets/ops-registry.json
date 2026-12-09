@@ -52044,7 +52044,7 @@
       "calls": [
         {
           "stmt": "pos.payment.add.tender",
-          "sha256": "487f9afe9cdfcb2e3f7af5a33b21e210720b729d75640e9d8186ac7cb51a613a",
+          "sha256": "6223d357329ad0a2d2e775b7ade9a23e9081ba94e96e5f3135857142c62383a6",
           "params": [
             {
               "name": "RVCNo",
@@ -55089,16 +55089,11 @@
       "calls": [
         {
           "stmt": "pos.check.change.lineNote",
-          "sha256": "1641a826bd7cc2869352a65dfee9729d009b57948be60988dab15777c0a78742",
+          "sha256": "3f99675a5a5b53a5ae9686348a4eeeabf6ca5c8f6e2d647d8eab547dc0a1cbc6",
           "params": [
             {
               "name": "TrnSeq",
               "type": "bigint",
-              "nullable": false
-            },
-            {
-              "name": "ItemCode",
-              "type": "nvarchar",
               "nullable": false
             },
             {

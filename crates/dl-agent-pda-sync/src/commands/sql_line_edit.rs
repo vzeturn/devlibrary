@@ -114,11 +114,6 @@ pub(super) fn set_line_note(
     if !has_cg_trn(u, ctx)? {
         return Ok(false);
     }
-    sql::query(
-        u.c,
-        SET_NOTE,
-        &set_note_parameters(trn_seq, note),
-        ctx,
-    )?;
+    sql::query(u.c, SET_NOTE, &set_note_parameters(trn_seq, note), ctx)?;
     Ok(true)
 }

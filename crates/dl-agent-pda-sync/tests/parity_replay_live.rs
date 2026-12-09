@@ -16,9 +16,10 @@ use std::collections::HashMap;
 use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
     CommandStatus, OrderCheckClosePayload, OrderCheckOpenPayload, OrderCheckReopenPayload,
-    OrderCheckResult, OrderDiscountApplyPayload, OrderDiscountRemovePayload, OrderItemNotePayload,
-    OrderItemPostPayload, OrderSendPayload, OrderTenderAddPayload, SyncCommand, check_aggregate,
-    money_command_types as m, order_aggregate, order_command_types as o,
+    OrderCheckResult, OrderCheckSplitPayload, OrderDiscountApplyPayload,
+    OrderDiscountRemovePayload, OrderItemNotePayload, OrderItemPostPayload, OrderSendPayload,
+    OrderTenderAddPayload, SyncCommand, check_aggregate, money_command_types as m, order_aggregate,
+    order_command_types as o, table_command_types as t,
 };
 use dl_parity_oracle::rules::Rules;
 use dl_parity_oracle::{EXIT_DIFFERENT, EXIT_EQUAL, compare, exit_code, report};
@@ -122,6 +123,8 @@ struct Agent<'a> {
     cfg: dl_tds::Config,
     check: i64,
     line: i64,
+    /// Second sale line of the split scenario (phase `baseline2`).
+    line2: i64,
 }
 
 impl Agent<'_> {
@@ -144,6 +147,11 @@ impl Agent<'_> {
     }
 
     fn baseline(&mut self) {
+        self.open_post_send(1);
+    }
+
+    /// Opens T01 for 2 guests, posts `lines` TST01 lines at 25,000 and sends the order.
+    fn open_post_send(&mut self, lines: usize) {
         let open = OrderCheckOpenPayload {
             rvc_no: RVC,
             table_no: "T01".to_owned(),
@@ -180,6 +188,24 @@ impl Agent<'_> {
             ))
             .expect("order.item_post on clone B");
         self.line = posted.lines[0].line_seq;
+        for _ in 1..lines {
+            let seen = self.seen();
+            let again = self
+                .go(&command(
+                    o::ITEM_POST,
+                    post.to_element(),
+                    &self.key(),
+                    Some(&seen),
+                ))
+                .expect("second order.item_post on clone B");
+            // The answer lists every line of the check: take the one that is not the first.
+            self.line2 = again
+                .lines
+                .iter()
+                .map(|l| l.line_seq)
+                .find(|s| *s != self.line)
+                .expect("second line in the order.item_post answer");
+        }
         let send = OrderSendPayload {
             rvc_no: RVC,
             check_no: self.check,
@@ -222,6 +248,25 @@ impl Agent<'_> {
     fn phase(&mut self, name: &str) {
         match name {
             "baseline" => self.baseline(),
+            "baseline2" => self.open_post_send(2),
+            "split" => {
+                // order.check_split answers an OrderMultiCheckResult, not an OrderCheckResult.
+                let s = self.seen();
+                let p = OrderCheckSplitPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    kind: "items".to_owned(),
+                    trn_seqs: vec![self.line2],
+                    cashier: CASHIER.to_owned(),
+                    state_fingerprint: s.clone(),
+                };
+                // The split carries its expected state in state_fingerprint; an expected_hash is refused.
+                let c = command(t::CHECK_SPLIT, p.to_element(), &self.key(), None);
+                let r = deliver(&self.cfg, &c);
+                if r.status != CommandStatus::Applied {
+                    eprintln!("AGENT {} refused: {:?} {:?}", c.type_, r.status, r.reason);
+                }
+            }
             "note" => {
                 let p = OrderItemNotePayload {
                     rvc_no: RVC,
@@ -380,6 +425,7 @@ fn replay(name: &str, text: &str) {
         cfg: t.agent.clone().with_database(&b),
         check: 0,
         line: 0,
+        line2: 0,
     };
     let rules = Rules::parse(RULES).unwrap();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -508,6 +554,7 @@ fn scenario_files_are_cited_statements() {
         ("card", include_str!("../scenarios/card.yaml")),
         ("qr", include_str!("../scenarios/qr.yaml")),
         ("reopen", include_str!("../scenarios/reopen.yaml")),
+        ("split", include_str!("../scenarios/split.yaml")),
     ] {
         let sc = parse(text);
         assert!(sc.steps.len() > 5, "{n}");
@@ -548,6 +595,7 @@ fn scenario_inserts_have_one_value_per_column() {
         ("card", include_str!("../scenarios/card.yaml")),
         ("qr", include_str!("../scenarios/qr.yaml")),
         ("reopen", include_str!("../scenarios/reopen.yaml")),
+        ("split", include_str!("../scenarios/split.yaml")),
     ] {
         for s in parse(text).steps {
             let sql = s.sql.trim();
@@ -598,4 +646,9 @@ fn replay_qr() {
 #[test]
 fn replay_reopen() {
     replay("reopen", include_str!("../scenarios/reopen.yaml"));
+}
+
+#[test]
+fn replay_split() {
+    replay("split", include_str!("../scenarios/split.yaml"));
 }
