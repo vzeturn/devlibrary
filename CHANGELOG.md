@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- dl-agent: RT-2467 (ship as a dl-agent release) probation excuses a module whose only failure is a cloud-network one (timeout, unreachable) once the new process has reached the hub: its TLS roots and HTTP stack then work, so the timeout is the site link. An Lam (Server 2008 R2) rolled 1.4.42 back three times because pda-sync, newly running on the bundled SQLite, and pms-site were in no pre-update baseline. Certificate and protocol errors still roll back; before any hub contact only the RT-2428 baseline excuses a module.
 ### Fixed
 
 - `dl-sqlite`: new cargo feature `bundled` compiles the vendored SQLite 3.50.4 amalgamation into the binary; the `windows7-x86_64` and `windows7-x86` agent builds enable it (`dl-agent-bin/bundled-sqlite`), so `pda-sync` runs on Windows 7 / Server 2008 R2, which has no `winsqlite3.dll` ("SQLite is not available: cannot load winsqlite3.dll", crash loop at An Lam, RT-2467). Nothing to install on site; the Windows 10+ build still loads `winsqlite3.dll`.
