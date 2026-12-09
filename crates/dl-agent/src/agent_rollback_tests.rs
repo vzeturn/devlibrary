@@ -134,7 +134,11 @@ const TIMEOUT: &str = "reconnecting for 639 s: get token: request: request timed
 /// An agent on probation whose `pms-site` is degraded with `why`; `flaky` is the module's
 /// pre-update baseline ([`Pending::net_flaky_before`]). Returns what probation does and
 /// whether the update is still pending.
-fn probation_with_down_module(name: &str, why: &'static str, flaky: &[&str]) -> (Option<Exit>, bool) {
+fn probation_with_down_module(
+    name: &str,
+    why: &'static str,
+    flaky: &[&str],
+) -> (Option<Exit>, bool) {
     let d = TestDir::new(name);
     let hub = FakeHub::default();
     let mut a = agent(&d, &hub, vec![Arc::new(move || Box::new(Down(why)))]);

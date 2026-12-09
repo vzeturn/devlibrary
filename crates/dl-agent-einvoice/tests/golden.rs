@@ -248,6 +248,9 @@ fn push_items_match_go_byte_for_byte() {
                 ok += 1;
             }
             (Err(_), false) => err += 1,
+            // RT-2531: deliberate divergence. Go refuses a VAT ratio a few VND outside the legal band on
+            // small FO bases; the Rust line rate (money.rs) tolerates it. Narrow: band errors only.
+            (Ok(_), false) if s(c, "error").contains("not in legal band") => err += 1,
             (Ok(_), false) => bad.push(format!(
                 "{name}: Rust succeeded, Go failed: {}",
                 s(c, "error")

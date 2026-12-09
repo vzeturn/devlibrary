@@ -305,9 +305,16 @@ fn net_failures_are_remembered_with_their_time() {
     assert!(sup.net_failures_since(0).is_empty(), "nothing noted yet");
     sup.note_net_failures(1000);
     assert_eq!(sup.net_failures_since(1000), ["down"]);
-    assert!(sup.net_failures_since(1001).is_empty(), "outside the window");
+    assert!(
+        sup.net_failures_since(1001).is_empty(),
+        "outside the window"
+    );
     sup.note_net_failures(2000);
-    assert_eq!(sup.net_failures_since(1500), ["down"], "time moves on, one entry");
+    assert_eq!(
+        sup.net_failures_since(1500),
+        ["down"],
+        "time moves on, one entry"
+    );
     assert_eq!(sup.net_unhealthy_among(&["down".into()]), ["down"]);
     assert!(sup.net_unhealthy_among(&[]).is_empty());
     sup.stop_all(Duration::from_secs(1));
