@@ -449,6 +449,7 @@ fn order_grants_script_only_grants_the_documented_vendor_writes() {
         assert!(
             l.starts_with("GRANT ")
                 || l.starts_with("IF OBJECT_ID(")
+                || l.starts_with("IF COL_LENGTH(")
                 || l.starts_with("EXECUTE sys.sp_executesql N'GRANT "),
             "{l}"
         );
