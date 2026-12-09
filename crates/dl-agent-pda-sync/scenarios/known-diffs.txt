@@ -3,7 +3,7 @@
 # "agent gap" = a REAL agent parity gap kept visible (remove the line once the agent matches);
 # "by design" = a PDA-only table POS WIN never writes. Money/qty/key columns are named explicitly, never hidden.
 tmpInvoiceInfo | agent gap: B writes CurPage=1, CurLine=0, Printed=0, Ordered=0, PrintType=0, POS WIN leaves them NULL | POS WIN mdlMain.CreateNewCheck 163090 "Insert Into tmpInvoiceInfo(CheckNo)"; agent batches.rs:67
-tmpTrnInfo | agent gap (QTY): B writes OrderQty (not ChkQty) and PToCheck/PToOrder/Void, POS WIN writes ChkQty=TrnQty + POrderTime | POS WIN frmCheck.HideCheck 17139; agent batches.rs:367, batches_folio.rs:349
+tmpTrnInfo | agent gap (QTY): B writes OrderQty (not ChkQty) and PToCheck/PToOrder/Void, POS WIN writes ChkQty=TrnQty + POrderTime | POS WIN frmCheck.HideCheck 17139; agent batches.rs:367, batches_folio.rs:349; reopen: POS WIN ReOpenCheck 164118 rebuilds ChkQty=TrnQty,PToOrder=1 from Trn, agent CHECK_REOPEN rebuilds OrderQty/PToCheck/Void from tmpTrn
 CheckOpenLog | by design: PDA lock row of the open check (OpenPC NTPDA); POS WIN does not write it on these paths | agent order.check_open lock; ADR 0182 order residue
 PDASendOrder | by design: PDA send queue row (order.send); POS WIN prints the order itself (PrintOrder 170758) | agent order.send; ADR 0182 order residue
 CheckActivities | agent gap: B writes no 'New Check' (ActCode 1) nor 'Close' (ActCode 9) activity row | POS WIN mdlMain.CreateNewCheck 163103, mdlMain.CloseCheck 163682
@@ -17,3 +17,4 @@ Payment | agent gap (KEY + MONEY): closed copy of TmpPayment, same PaymentNo/Pmt
 TaxTable | agent gap (KEY): closed copy of TmpTaxTable, B has no row / no Sub2 = CloseNumber | POS WIN CloseCheck 163482 + vendor proc CloseCheck 163654
 Trn | agent gap (MONEY): closed copy of TmpTrn, same NewTrn and cash line differences | vendor proc CloseCheck 163654 copies tmpTrn; card/QR tender line differences of TmpTrn; evidence: frmPayCash 101541, 101633
 VoidTrn | agent gap (MONEY): discount remove writes the removed 110 line (-2500) to VoidTrn, POS WIN deletes it without a VoidTrn row | agent batches_discount.rs remove; POS WIN discount remove path
+ReOpenLog | agent gap: B writes no ReOpenLog row on reopen (POS WIN logs the closed header + ReOpenTime/ReOpenBy) | POS WIN mdlMain.ReOpenCheck 164098-164100; agent batches_folio.rs CHECK_REOPEN

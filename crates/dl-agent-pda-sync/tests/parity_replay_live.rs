@@ -15,8 +15,8 @@ use std::collections::HashMap;
 
 use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
-    CommandStatus, OrderCheckClosePayload, OrderCheckOpenPayload, OrderCheckResult,
-    OrderDiscountApplyPayload, OrderDiscountRemovePayload, OrderItemNotePayload,
+    CommandStatus, OrderCheckClosePayload, OrderCheckOpenPayload, OrderCheckReopenPayload,
+    OrderCheckResult, OrderDiscountApplyPayload, OrderDiscountRemovePayload, OrderItemNotePayload,
     OrderItemPostPayload, OrderSendPayload, OrderTenderAddPayload, SyncCommand, check_aggregate,
     money_command_types as m, order_aggregate, order_command_types as o,
 };
@@ -256,6 +256,15 @@ impl Agent<'_> {
                     &self.key(),
                     Some(&s),
                 ));
+            }
+            // reopen.yaml: a closed check has no state fingerprint, so the reopen carries none.
+            "reopen" => {
+                let p = OrderCheckReopenPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    cashier: CASHIER.to_owned(),
+                };
+                self.go(&command(m::CHECK_REOPEN, p.to_element(), &self.key(), None));
             }
             "apply" => {
                 self.baseline();
@@ -498,6 +507,7 @@ fn scenario_files_are_cited_statements() {
         ("discount", include_str!("../scenarios/discount.yaml")),
         ("card", include_str!("../scenarios/card.yaml")),
         ("qr", include_str!("../scenarios/qr.yaml")),
+        ("reopen", include_str!("../scenarios/reopen.yaml")),
     ] {
         let sc = parse(text);
         assert!(sc.steps.len() > 5, "{n}");
@@ -537,6 +547,7 @@ fn scenario_inserts_have_one_value_per_column() {
         ("discount", include_str!("../scenarios/discount.yaml")),
         ("card", include_str!("../scenarios/card.yaml")),
         ("qr", include_str!("../scenarios/qr.yaml")),
+        ("reopen", include_str!("../scenarios/reopen.yaml")),
     ] {
         for s in parse(text).steps {
             let sql = s.sql.trim();
@@ -582,4 +593,9 @@ fn replay_card() {
 #[test]
 fn replay_qr() {
     replay("qr", include_str!("../scenarios/qr.yaml"));
+}
+
+#[test]
+fn replay_reopen() {
+    replay("reopen", include_str!("../scenarios/reopen.yaml"));
 }
