@@ -136,6 +136,9 @@ pub(super) fn split_weights(detail: &[DetailItem]) -> Vec<i64> {
     }
 }
 
+/// Most Σ|item NET| / |Σ item NET| a mixed credit folio realigns at (FO:32700 is 2.43).
+const MAX_MIXED_GROSS_RATIO: i64 = 3;
+
 /// The realign of a credit folio (folio NET < 0 and Σ detail NET < 0, RT-2324 negnet).
 /// Every item a credit (Victory SG FO:35790): mirrored, realigned as the charge it
 /// mirrors, mirrored back. Charges and credits mixed (FO:32700: folio -35000, items 21125
@@ -144,9 +147,6 @@ pub(super) fn split_weights(detail: &[DetailItem]) -> Vec<i64> {
 /// charge stays a charge, a credit stays a credit and its unit price follows. The item
 /// buckets are left to the apportion that follows. Returns the outcome and Σ detail NET
 /// before the realign.
-/// Most Σ|item NET| / |Σ item NET| a mixed credit folio realigns at (FO:32700 is 2.43).
-const MAX_MIXED_GROSS_RATIO: i64 = 3;
-
 pub(super) fn realign_credit_folio(ln: &mut InvoiceLine, sum: i64) -> (Realign, i64) {
     if ln.detail.iter().all(|d| d.amount <= 0) {
         mirror_line(ln);
