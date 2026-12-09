@@ -257,3 +257,72 @@ fn cloud_link_keeps_its_start_and_shows_as_a_metric() {
     assert_eq!(ctx.status().link, None);
     assert!(ctx.status().metrics.get("cloud_link_ok_at").is_none());
 }
+
+#[test]
+fn cloud_network_failures_are_told_apart() {
+    for t in [
+        "reconnecting for 639 s: get token: request: request timed out",
+        "hub unreachable",
+        "connect: Connection refused (os error 10061)",
+        "connection reset by peer",
+        "read timeout",
+    ] {
+        assert!(cloud_network_failure(t), "{t}");
+    }
+    for t in [
+        "get token: TLS certificate is not trusted",
+        "cannot open the POS database",
+        "panic: boom",
+        "",
+    ] {
+        assert!(!cloud_network_failure(t), "{t}");
+    }
+}
+
+/// Degraded with `why` until stopped.
+struct Down(&'static str);
+
+impl Module for Down {
+    fn name(&self) -> &str {
+        "down"
+    }
+
+    fn run(&mut self, ctx: &ModuleContext) -> Result<(), Error> {
+        ctx.set_degraded(self.0);
+        while !ctx.stop().wait_timeout(Duration::from_millis(10)) {}
+        Ok(())
+    }
+}
+
+#[test]
+fn net_failures_are_remembered_with_their_time() {
+    let d = TestDir::new("sup-netflaky");
+    let mut sup = Supervisor::new(d.0.clone(), Outbox::default(), Spool::in_memory());
+    sup.add(Arc::new(|| Box::new(Down("get token: request timed out"))));
+    let cfg = RemoteConfig::default();
+    assert!(tick_until(&mut sup, &cfg, 2000, |s| s.statuses()[0].state
+        == ModuleState::Degraded));
+    assert!(sup.net_failures_since(0).is_empty(), "nothing noted yet");
+    sup.note_net_failures(1000);
+    assert_eq!(sup.net_failures_since(1000), ["down"]);
+    assert!(sup.net_failures_since(1001).is_empty(), "outside the window");
+    sup.note_net_failures(2000);
+    assert_eq!(sup.net_failures_since(1500), ["down"], "time moves on, one entry");
+    assert_eq!(sup.net_unhealthy_among(&["down".into()]), ["down"]);
+    assert!(sup.net_unhealthy_among(&[]).is_empty());
+    sup.stop_all(Duration::from_secs(1));
+}
+
+#[test]
+fn other_failures_are_not_noted_as_net() {
+    let d = TestDir::new("sup-notnet");
+    let mut sup = Supervisor::new(d.0.clone(), Outbox::default(), Spool::in_memory());
+    sup.add(Arc::new(|| Box::new(Down("cannot open the POS database"))));
+    let cfg = RemoteConfig::default();
+    assert!(tick_until(&mut sup, &cfg, 2000, |s| s.statuses()[0].state
+        == ModuleState::Degraded));
+    sup.note_net_failures(1000);
+    assert!(sup.net_failures_since(0).is_empty());
+    assert!(sup.net_unhealthy_among(&["down".into()]).is_empty());
+    sup.stop_all(Duration::from_secs(1));
+}

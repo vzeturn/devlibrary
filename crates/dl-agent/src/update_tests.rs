@@ -253,9 +253,18 @@ fn state_round_trips_through_disk() {
         probation_until: 99,
         boots: 2,
         unhealthy_before: vec!["einvoice".into()],
+        net_flaky_before: vec!["pms-site".into()],
     });
     s.save(&d.0).unwrap();
     assert_eq!(UpdateState::load(&d.0).unwrap(), s);
+    // An update.json written before RT-2428 has no net_flaky_before: none.
+    std::fs::write(
+        d.0.join("update.json"),
+        r#"{"pending":{"version":"1.1.0","previous_version":"1.0.0","probation_until":9,"boots":0}}"#,
+    )
+    .unwrap();
+    let old = UpdateState::load(&d.0).unwrap().pending.unwrap();
+    assert!(old.net_flaky_before.is_empty());
     assert_eq!(
         UpdateState::load(&d.0.join("none")).unwrap(),
         UpdateState::default()
@@ -293,6 +302,7 @@ fn probation_counts_boots_then_rolls_back() {
             probation_until: 100,
             boots: 0,
             unhealthy_before: Vec::new(),
+            net_flaky_before: Vec::new(),
         }),
         ..UpdateState::default()
     };
@@ -310,6 +320,7 @@ fn commit_needs_time_health_and_hub() {
         probation_until: 100,
         boots: 1,
         unhealthy_before: Vec::new(),
+        net_flaky_before: Vec::new(),
     };
     let mut s = UpdateState {
         pending: Some(p),
@@ -330,6 +341,7 @@ fn boot_on_unexpected_version_forgets_pending() {
         probation_until: 100,
         boots: 0,
         unhealthy_before: Vec::new(),
+        net_flaky_before: Vec::new(),
     };
     let mut s = UpdateState {
         pending: Some(p),

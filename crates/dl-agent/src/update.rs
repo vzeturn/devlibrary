@@ -40,6 +40,11 @@ pub struct Pending {
     /// revoked key) must not roll back every release, or the site could never receive the
     /// release that fixes it.
     pub unhealthy_before: Vec<String>,
+    /// Modules seen failing for cloud-network reasons (timeout, unreachable) in the day before
+    /// the update (RT-2428). While such a module fails for that same kind of reason, probation
+    /// neither rolls back nor waits for it: a flaky link at the site is not the new version's
+    /// fault. Any other failure of the module still counts.
+    pub net_flaky_before: Vec<String>,
 }
 
 /// Persistent update state (`update.json`).
@@ -213,16 +218,8 @@ impl UpdateState {
                     .and_then(Value::as_u64)
                     .unwrap_or(0),
                 boots: p.get("boots").and_then(Value::as_u64).unwrap_or(0) as u32,
-                unhealthy_before: p
-                    .get("unhealthy_before")
-                    .and_then(Value::as_array)
-                    .map(|a| {
-                        a.iter()
-                            .filter_map(Value::as_str)
-                            .map(str::to_owned)
-                            .collect()
-                    })
-                    .unwrap_or_default(),
+                unhealthy_before: names(p.get("unhealthy_before")),
+                net_flaky_before: names(p.get("net_flaky_before")),
             });
         }
         Ok(s)
@@ -243,7 +240,8 @@ impl UpdateState {
             Some(p) => {
                 json!({"version": p.version.to_string(), "previous_version": p.previous_version.to_string(),
                               "probation_until": p.probation_until, "boots": u64::from(p.boots),
-                              "unhealthy_before": p.unhealthy_before.clone()})
+                              "unhealthy_before": p.unhealthy_before.clone(),
+                              "net_flaky_before": p.net_flaky_before.clone()})
             }
             None => Value::Null,
         };
@@ -499,6 +497,13 @@ pub fn on_boot(state: &mut UpdateState, current: &Version) -> BootAction {
     } else {
         BootAction::Probation
     }
+}
+
+/// A JSON array of module names (anything else: none).
+fn names(v: Option<&Value>) -> Vec<String> {
+    v.and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).map(str::to_owned).collect())
+        .unwrap_or_default()
 }
 
 /// Commits the pending update once probation has passed with a healthy agent.

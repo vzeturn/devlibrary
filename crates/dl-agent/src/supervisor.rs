@@ -386,6 +386,37 @@ pub struct Supervisor {
     outbox: Outbox,
     reports: Spool,
     sql: SqlPools,
+    /// Last time each module was seen unhealthy for a cloud-network reason
+    /// ([`cloud_network_failure`]), the pre-update baseline of RT-2428.
+    net_failures: Vec<(String, u64)>,
+}
+
+/// Whether a module's failure text reads as the cloud link failing (a timeout, an unreachable
+/// host, a refused or reset connection, a name lookup) rather than the module itself.
+/// A certificate or protocol error is not network flakiness and does not match.
+pub fn cloud_network_failure(text: &str) -> bool {
+    const MARKERS: [&str; 9] = [
+        "timed out",
+        "timeout",
+        "unreachable",
+        "connection refused",
+        "connection reset",
+        "connection aborted",
+        "no route to host",
+        "failed to lookup",
+        "name resolution",
+    ];
+    let t = text.to_ascii_lowercase();
+    MARKERS.iter().any(|m| t.contains(m))
+}
+
+/// What a probation rollback names as the failure: the last error, else the state detail.
+fn failure_text(s: &ModuleStatus) -> &str {
+    if s.last_error.is_empty() {
+        &s.detail
+    } else {
+        &s.last_error
+    }
 }
 
 impl Supervisor {
@@ -397,6 +428,7 @@ impl Supervisor {
             outbox,
             reports,
             sql: SqlPools::default(),
+            net_failures: Vec::new(),
         }
     }
 
@@ -664,13 +696,48 @@ impl Supervisor {
                     && now.saturating_sub(s.degraded_since) >= secs
             })
             .map(|s| {
-                let why = if s.last_error.is_empty() {
-                    &s.detail
-                } else {
-                    &s.last_error
-                };
+                let why = failure_text(&s);
                 format!("{} ({})", s.name, why.chars().take(160).collect::<String>())
             })
+            .collect()
+    }
+
+    /// Records, at `now`, every enabled module that is degraded or stopped for a cloud-network
+    /// reason. Called each agent step, so [`Self::net_failures_since`] knows which modules
+    /// already suffered from a flaky cloud link before an update.
+    pub fn note_net_failures(&mut self, now: u64) {
+        for s in self.statuses() {
+            if !matches!(s.state, ModuleState::Degraded | ModuleState::Stopped)
+                || !cloud_network_failure(failure_text(&s))
+            {
+                continue;
+            }
+            match self.net_failures.iter_mut().find(|(n, _)| *n == s.name) {
+                Some(e) => e.1 = now,
+                None => self.net_failures.push((s.name, now)),
+            }
+        }
+    }
+
+    /// Modules seen unhealthy for a cloud-network reason at or after `since`.
+    pub fn net_failures_since(&self, since: u64) -> Vec<String> {
+        self.net_failures
+            .iter()
+            .filter(|(_, at)| *at >= since)
+            .map(|(n, _)| n.clone())
+            .collect()
+    }
+
+    /// Those of `names` that are degraded or stopped right now for a cloud-network reason.
+    pub fn net_unhealthy_among(&self, names: &[String]) -> Vec<String> {
+        self.statuses()
+            .into_iter()
+            .filter(|s| {
+                names.contains(&s.name)
+                    && matches!(s.state, ModuleState::Degraded | ModuleState::Stopped)
+                    && cloud_network_failure(failure_text(s))
+            })
+            .map(|s| s.name)
             .collect()
     }
 

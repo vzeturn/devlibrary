@@ -233,6 +233,7 @@ fn healthy_probation_commits() {
         probation_until: 500,
         boots: 1,
         unhealthy_before: Vec::new(),
+        net_flaky_before: Vec::new(),
     });
     wait_running(&mut a);
     a.hub_ok = true;
@@ -274,6 +275,7 @@ fn unhealthy_probation_rolls_back() {
         probation_until: 500,
         boots: 1,
         unhealthy_before: Vec::new(),
+        net_flaky_before: Vec::new(),
     });
     let end = std::time::Instant::now() + Duration::from_secs(3);
     while a.supervisor.restart_counts().iter().all(|(_, n)| *n == 0)
@@ -310,6 +312,7 @@ fn module_unhealthy_before_the_update_does_not_roll_it_back() {
         probation_until: 500,
         boots: 1,
         unhealthy_before: vec!["broken".into()],
+        net_flaky_before: Vec::new(),
     });
     let end = std::time::Instant::now() + Duration::from_secs(3);
     while a.supervisor.restart_counts().iter().all(|(_, n)| *n == 0)
@@ -342,6 +345,7 @@ fn boot_rolls_back_after_too_many_probation_starts() {
         probation_until: 0,
         boots: crate::update::MAX_PROBATION_BOOTS,
         unhealthy_before: Vec::new(),
+        net_flaky_before: Vec::new(),
     });
     assert_eq!(a.boot().unwrap(), Some(Exit::Restart));
     assert_eq!(std::fs::read(&a.opts.exe).unwrap(), b"good");
@@ -699,6 +703,7 @@ fn update_checks_resume_once_probation_commits() {
         probation_until: 500,
         boots: 1,
         unhealthy_before: Vec::new(),
+        net_flaky_before: Vec::new(),
     });
     assert!(matches!(
         a.try_update(400, false),

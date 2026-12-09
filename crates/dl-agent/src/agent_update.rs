@@ -99,6 +99,9 @@ impl Agent {
             probation_until: now + self.probation_seconds(),
             boots: 0,
             unhealthy_before: self.supervisor.unhealthy_names(),
+            net_flaky_before: self
+                .supervisor
+                .net_failures_since(now.saturating_sub(super::NET_BASELINE_SECONDS)),
         });
         self.update.save(&self.opts.data_dir)?;
         self.drain();
