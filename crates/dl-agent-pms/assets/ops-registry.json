@@ -54930,6 +54930,16 @@
               "name": "NumGuest",
               "type": "int",
               "nullable": false
+            },
+            {
+              "name": "SplitOpen",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "SplitFrom",
+              "type": "bigint",
+              "nullable": false
             }
           ]
         }
