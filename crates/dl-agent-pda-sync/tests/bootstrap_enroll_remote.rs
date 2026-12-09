@@ -149,9 +149,9 @@ fn windows_only_authentication_reads_sql_windows_auth_only() {
 }
 
 #[test]
-fn a_dry_run_on_a_server_below_2012_reads_preflight_failed_sql_server_too_old() {
+fn a_dry_run_on_a_server_below_2008_reads_preflight_failed_sql_server_too_old() {
     let s = Site::new();
-    s.sql.st().server.product_version = "10.50.6000.34".to_owned();
+    s.sql.st().server.product_version = "9.0.5000.0".to_owned();
     let (exit, text) = s.run(true);
     assert_ne!(exit, EXIT_OK);
     assert_eq!(

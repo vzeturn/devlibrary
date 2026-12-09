@@ -212,6 +212,7 @@ fn the_narrowing_script_only_removes_and_is_guarded() {
         "GRANT ",
         "DENY ",
         "ADD MEMBER",
+        "sp_addrolemember",
         "db_owner",
         "sysadmin",
         "DROP TABLE",
@@ -220,8 +221,10 @@ fn the_narrowing_script_only_removes_and_is_guarded() {
         assert!(!sql.contains(word), "{word}");
     }
     // Every removal is guarded by the state it removes, so a repeat changes nothing.
-    assert!(sql.contains("IF IS_ROLEMEMBER(N''db_datawriter'', N''pda_sync'') = 1 ALTER ROLE db_datawriter DROP MEMBER"));
-    assert!(sql.contains("IF IS_ROLEMEMBER(N''db_datareader'', N''pda_sync'') = 1 ALTER ROLE db_datareader DROP MEMBER"));
+    for role in ["db_datawriter", "db_datareader"] {
+        assert!(sql.contains(&format!("r.name = N''{role}'' JOIN sys.database_principals u ON u.principal_id = m.member_principal_id AND u.name = N''pda_sync'') EXECUTE sys.sp_droprolemember N''{role}'', N''pda_sync'';")), "{role}");
+    }
+    assert!(!sql.contains("IS_ROLEMEMBER") && !sql.contains("ALTER ROLE"));
     assert!(sql.contains("REVOKE EXECUTE FROM [pda_sync]"));
     // The POS database keeps the db_datareader baseline of script 050 (it would re-add it): the reader drop is for FO and BO only.
     assert!(sql.contains("CASE WHEN @db = @pos THEN N''"));

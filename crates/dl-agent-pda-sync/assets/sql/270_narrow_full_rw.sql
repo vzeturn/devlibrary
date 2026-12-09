@@ -15,11 +15,11 @@ WHILE EXISTS (SELECT 1 FROM @dbs)
 BEGIN
     SELECT TOP (1) @db = name FROM @dbs ORDER BY name;
     SET @reader = CASE WHEN @db = @pos THEN N''
-        ELSE N'IF IS_ROLEMEMBER(N''db_datareader'', N''pda_sync'') = 1 ALTER ROLE db_datareader DROP MEMBER [pda_sync];' END;
+        ELSE N'IF EXISTS (SELECT 1 FROM sys.database_role_members m JOIN sys.database_principals r ON r.principal_id = m.role_principal_id AND r.name = N''db_datareader'' JOIN sys.database_principals u ON u.principal_id = m.member_principal_id AND u.name = N''pda_sync'') EXECUTE sys.sp_droprolemember N''db_datareader'', N''pda_sync'';' END;
     SET @sql = N'IF DATABASE_PRINCIPAL_ID(N''pda_sync'') IS NOT NULL
 BEGIN
     ' + @reader + N'
-    IF IS_ROLEMEMBER(N''db_datawriter'', N''pda_sync'') = 1 ALTER ROLE db_datawriter DROP MEMBER [pda_sync];
+    IF EXISTS (SELECT 1 FROM sys.database_role_members m JOIN sys.database_principals r ON r.principal_id = m.role_principal_id AND r.name = N''db_datawriter'' JOIN sys.database_principals u ON u.principal_id = m.member_principal_id AND u.name = N''pda_sync'') EXECUTE sys.sp_droprolemember N''db_datawriter'', N''pda_sync'';
     IF EXISTS (SELECT 1 FROM sys.database_permissions p
                JOIN sys.database_principals u ON u.principal_id = p.grantee_principal_id AND u.name = N''pda_sync''
                WHERE p.class = 0 AND p.state = ''G'' AND p.permission_name = ''EXECUTE'')
