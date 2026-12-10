@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- dl-agent-einvoice: RT-2723 an FO amount mismatch error now also carries the numeric source columns of that folio line, up to 10 sibling split rows and their items (one extra SELECT, only on mismatch). The amount check is unchanged.
+
 - agent-hub: RT-2129 dl-agent agents older than 1.4.44 are served the stored 1.4.44 bridge manifest (404 `no_release` if it is missing or paused on their channel), so they can still update after the signing key rotation.
 
 - ops: RT-2698 `scripts/sr-sql-ro/`: read-only SQL login `ai_ro` on the AWS demo SQL Server and STATISTICS TIME/IO of `dbo.rptReservMasterList`. `GET /reservations` is slow because the 10000-row cap makes the API read the window in 13 sequential calls.
