@@ -4,6 +4,7 @@ import { hubUrls, primaryHost, servedOnFallback } from './domain/hubUrls';
 import { HttpError, logError } from './lib/http';
 import { NONCE_TTL_SECONDS } from './middleware/signature';
 import { pruneNonces } from './repo/agents';
+import { reconcileEdgeCerts } from './services/edgeCert';
 import { adminRoutes } from './routes/admin';
 import { mcpRoutes } from './routes/mcp';
 import { deployRoutes } from './routes/deploy';
@@ -50,6 +51,12 @@ app.onError((err, c) => {
 export default {
   fetch: app.fetch,
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(
+      reconcileEdgeCerts(env, nowSeconds()).catch((err: unknown) => {
+        logError('edge_reconcile_failed', err);
+        throw err;
+      }),
+    );
     ctx.waitUntil(
       pruneNonces(env.DB, nowSeconds() - NONCE_TTL_SECONDS).catch((err: unknown) => {
         logError('prune_nonces_failed', err);
