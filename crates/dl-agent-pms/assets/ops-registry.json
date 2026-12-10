@@ -2238,11 +2238,35 @@
         ]
       },
       {
+        "name": "MBRBusinessType",
+        "columns": [
+          "Code",
+          "Description",
+          "HotelID"
+        ]
+      },
+      {
+        "name": "MBRCrdCardType",
+        "columns": [
+          "CrdCode",
+          "CrdName",
+          "HotelID"
+        ]
+      },
+      {
         "name": "MBRInterest",
         "columns": [
           "Code",
           "HotelID",
           "Name"
+        ]
+      },
+      {
+        "name": "MBRPaymentMode",
+        "columns": [
+          "Description",
+          "HotelID",
+          "PaymentCode"
         ]
       },
       {
@@ -4210,6 +4234,12 @@
         "bo.ar.get.memberRelation",
         "bo.ar.get.memberStatus",
         "bo.ar.get.memberTitle",
+        "bo.ar.get.memberCountry",
+        "bo.ar.get.memberBusinessType",
+        "bo.ar.get.memberCardType",
+        "bo.ar.get.memberPaymentMode",
+        "bo.ar.get.memberCategory",
+        "bo.ar.get.memberType",
         "bo.gl.rebalance.arap",
         "bo.security.get.clerk",
         "bo.security.list.functions",
@@ -4867,6 +4897,36 @@
     {
       "from": "bo.arap.memberTitle",
       "to": "bo.ar.get.memberTitle",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.arap.memberCountry",
+      "to": "bo.ar.get.memberCountry",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.arap.memberBusinessType",
+      "to": "bo.ar.get.memberBusinessType",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.arap.memberCardType",
+      "to": "bo.ar.get.memberCardType",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.arap.memberPaymentMode",
+      "to": "bo.ar.get.memberPaymentMode",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.arap.memberCategory",
+      "to": "bo.ar.get.memberCategory",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.arap.memberType",
+      "to": "bo.ar.get.memberType",
       "until": "2027-02-28"
     },
     {
@@ -46019,6 +46079,198 @@
               "FolioNum"
             ],
             "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.get.memberCountry",
+      "manifest_name": "bo.arap.memberCountry",
+      "manifest_index": 657,
+      "family": "bo",
+      "area": "ar",
+      "verb": "get",
+      "sub": "memberCountry",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Country",
+            "columns": [
+              "CountryCode",
+              "Description",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [
+              "CountryCode"
+            ],
+            "max_rows": 5000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.get.memberBusinessType",
+      "manifest_name": "bo.arap.memberBusinessType",
+      "manifest_index": 658,
+      "family": "bo",
+      "area": "ar",
+      "verb": "get",
+      "sub": "memberBusinessType",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MBRBusinessType",
+            "columns": [
+              "Code",
+              "Description",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [
+              "Code"
+            ],
+            "max_rows": 5000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.get.memberCardType",
+      "manifest_name": "bo.arap.memberCardType",
+      "manifest_index": 659,
+      "family": "bo",
+      "area": "ar",
+      "verb": "get",
+      "sub": "memberCardType",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MBRCrdCardType",
+            "columns": [
+              "CrdCode",
+              "CrdName",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [
+              "CrdCode"
+            ],
+            "max_rows": 5000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.get.memberPaymentMode",
+      "manifest_name": "bo.arap.memberPaymentMode",
+      "manifest_index": 660,
+      "family": "bo",
+      "area": "ar",
+      "verb": "get",
+      "sub": "memberPaymentMode",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MBRPaymentMode",
+            "columns": [
+              "PaymentCode",
+              "Description",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [
+              "PaymentCode"
+            ],
+            "max_rows": 5000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.get.memberCategory",
+      "manifest_name": "bo.arap.memberCategory",
+      "manifest_index": 661,
+      "family": "bo",
+      "area": "ar",
+      "verb": "get",
+      "sub": "memberCategory",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MemberCategory",
+            "columns": [
+              "CatID",
+              "CatName",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [
+              "CatID"
+            ],
+            "max_rows": 5000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.get.memberType",
+      "manifest_name": "bo.arap.memberType",
+      "manifest_index": 662,
+      "family": "bo",
+      "area": "ar",
+      "verb": "get",
+      "sub": "memberType",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MemberType",
+            "columns": [
+              "TypeID",
+              "TypeName",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [
+              "TypeID"
+            ],
+            "max_rows": 5000
           }
         }
       ]
