@@ -2,6 +2,7 @@ import type { AgentRow, Channel, Env } from '../env';
 import { evaluateGate, type GateResult } from '../domain/gate';
 import { gateRules } from '../domain/lanes';
 import { manifest as manifestSchema, type Manifest } from '../domain/schemas';
+import { compareVersions } from '../domain/version';
 import { uuidv7 } from '../lib/crypto';
 import { HttpError, parseJson, validate } from '../lib/http';
 import {
@@ -52,12 +53,24 @@ export async function publishCanary(env: Env, product: string, version: string, 
   return m;
 }
 
+/** RT-2129: the last dl-agent signed rel-2026 that also trusts rel-2027; older agents cannot verify anything newer. */
+const BRIDGE_VERSION = '1.4.44';
+
+const needsBridge = (agent: AgentRow, product: string): boolean =>
+  product === 'dl-agent' && /^\d+\.\d+/.test(agent.version) && compareVersions(agent.version, BRIDGE_VERSION) < 0;
+
+async function bridgeRelease(env: Env, product: string, channel: Channel) {
+  if (await releasePause(env, product, BRIDGE_VERSION)) return null;
+  return getRelease(env.DB, product, BRIDGE_VERSION, channel);
+}
+
 /** The manifest text exactly as published; the signature covers the agent's canonical form of it. */
 export async function manifestText(env: Env, product: string, channel: Channel, agent?: AgentRow, now = 0): Promise<string> {
   if (agent && (await agentHeld(env, agent, product)) && !(await updateNowActive(env, agent.id, now))) {
     throw new HttpError(404, 'no_release');
   }
-  const row = await latestRelease(env.DB, product, channel);
+  const row =
+    agent && needsBridge(agent, product) ? await bridgeRelease(env, product, channel) : await latestRelease(env.DB, product, channel);
   if (!row) throw new HttpError(404, 'no_release');
   return row.manifest;
 }

@@ -16,6 +16,8 @@ Agents verify manifests against the public keys baked in at build time (`DL_AGEN
 
 2026-12-10: step 5 done (1.4.45 stable, signed rel-2027).
 
+The hub serves the stored 1.4.44 bridge manifest to dl-agent agents older than 1.4.44 (`services/agent-hub/src/services/releases.ts`), so their recovery does not need the old seed.
+
 Rollback: before step 6 the old key still works everywhere; if step 5 fails, sign with rel-2026 again.
 
 ## 2. Hub product keys
