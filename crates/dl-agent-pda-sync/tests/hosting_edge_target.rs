@@ -13,7 +13,7 @@ use dl_agent_pda_sync::hosting::host::{
 };
 use dl_agent_pda_sync::hosting::services::{FnService, ServiceError};
 use dl_agent_pda_sync::reporting::Logger;
-use dl_agent_pda_sync::security::{FileSecretStore, SecretStore, names};
+use dl_agent_pda_sync::security::{FileSecretStore, names};
 use dl_agent_pda_sync::util::ctx::Ctx;
 use std::path::PathBuf;
 use std::sync::Arc;
