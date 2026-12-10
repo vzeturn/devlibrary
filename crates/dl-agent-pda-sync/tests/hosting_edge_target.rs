@@ -4,7 +4,7 @@
 
 mod support;
 
-use dl_agent_pda_sync::commands::cashier::CashierCommandSupport;
+use dl_agent_pda_sync::commands::CashierCommandSupport;
 use dl_agent_pda_sync::config::time::{ManualClock, Timestamp};
 use dl_agent_pda_sync::config::{
     AgentIdentity, AgentOptions, AgentPaths, AgentStatus, Configuration,

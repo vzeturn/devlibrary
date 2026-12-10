@@ -307,7 +307,7 @@ mod tests {
     use crate::contracts::legacy::bundle::LegacyBundleManifest;
     use crate::contracts::legacy::bundle_files::VerifiedLegacyBundle;
     use crate::hosting::HostContext;
-    use crate::legacy_export::upload::{BundleUploader, BundleZip, UploadQuery};
+    use crate::legacy_export::upload::{BundleZip, UploadQuery};
     use crate::security::{FileSecretStore, names};
     use crate::util::ctx::Ctx;
     use std::io::{Read, Write};
