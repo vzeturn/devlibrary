@@ -6,6 +6,15 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- ops: RT-2779 six read-only selects of the SMILEACC member lookup lists (frmAddData) for azolo-bo agent tenants: `bo.arap.memberCountry|memberBusinessType|memberCardType|memberPaymentMode|memberCategory|memberType` (`bo.ar.get.*`) on `SMILE_BO` Country, MBRBusinessType, MBRCrdCardType, MBRPaymentMode, MemberCategory, MemberType; code, name, HotelID only, no PII. Not in an agent release yet.
+- ops-registry: RT-2737 `bo.receiving.list.reportLines` (alias `bo.purRpt.receivingLines`, azolo-pur profile): read-only `SMILE_Pur_RptReceivingLines`, the posted receiving lines of the PUR report "13. Delivery". 628 ops; not in an agent release yet.
+- ops: RT-2712 eight read-only selects for azolo-pms agent tenants (telephone operator guest search, telephone pending views, breakfast card list): `fo.telephone.pending|guestsByStatus|guestsByFolio|stays|departures|rooms`, `fo.report.breakfastStays|breakfastChecks`. The table allow-list gains `TelephonePending`, `TelProp`, `BreakFastCheck` and `AdditionalName.Title|VIPLevel`; `procs` and `allowlist_hash` are unchanged.
+
+- ops: RT-2695 `fo.reservation.list` (the vendor proc `rptReservMasterList` whole) answered 15 s or more on the SR demo tenant: 18,750 rows over the 10,000 cap, so the cloud read the window in 13 sequential calls. Three new select ops read one `FolioNum` window (`folioFrom`..`folioTo`) of the same reservations: `fo.reservation.list.page` (Folio rows made between `fromDate` and `toDate`), `.names` (the active AdditionalName rows) and `.balances` (SUM of FolioTransaction per folio, summed by the site). The cloud joins them and narrows the window itself. `AdditionalName.AProfileNum` joins the column allowlist; Address2-4, PostalCode and the profile City / StateCode stay out of it (personal data). The old op stays until the cloud switches.
+- dl-agent-einvoice: RT-2723 the FO mismatch source numbers timed out on a large site (5 s for one batch): now three reads of 30 s each (the line by primary key, its items, then the sibling split rows, searched once), and a failed item or sibling read still reports the line (`unread`). Not in an agent release yet.
+
+- dl-agent: RT-2739 release 1.4.49 from main 9183539 (RT-2695 `fo.reservation.list.page|names|balances`, the RT-2723 diagnostic timeout fix, the RT-2712 selects); canary 2026-12-10 12:05Z, stable 17:52Z by forced promote (`no_new_errors`: b5677fae85e34acb, c50c1bbb46181c80, f14c9fa1569e695b, recorded as network errors predating 1.4.49). 1.4.48 stayed on canary. azolo-pms does not call the three new ops yet.
+
 - dl-agent: RT-2723 release 1.4.47 from main c390bf3 (the FO mismatch source numbers below); canary published 2026-12-10, stable after the 2 h gate.
 
 - dl-agent-einvoice: RT-2723 an FO amount mismatch error now also carries the numeric source columns of that folio line, up to 10 sibling split rows and their items (one extra SELECT, only on mismatch). The amount check is unchanged.

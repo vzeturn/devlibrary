@@ -144,7 +144,7 @@ fn a_select_op_returns_rows() {
 #[test]
 fn the_embedded_manifest_still_loads() {
     let m = Manifest::load().unwrap();
-    // RT-0614 + RT-0776 + RT-0907 + RT-0810 (pos.menu.tree) + RT-1069 (pos.menu.items: ItemDef, RVCItemMenu) + RT-1069 (pos.check.*, pos.tender.modes, pos.shift.payments) + RT-1620 (pos.meal.periods: MealPeriod) + RT-1079 (fo.dashboard.*: Profile, Room) + RT-1711/RT-1712 (fo.dashboard.currentStatus, fo.housekeeping.rooms, bo.gl.*, bo.arap.*, bo.cb.*, bo.fa.*): the tables read by fo.availability.source, fo.reservation.listFigures, fo.departures.onDate and the pos.* ops.
+    // RT-0614 + RT-0776 + RT-0907 + RT-0810 (pos.menu.tree) + RT-1069 (pos.menu.items: ItemDef, RVCItemMenu) + RT-1069 (pos.check.*, pos.tender.modes, pos.shift.payments) + RT-1620 (pos.meal.periods: MealPeriod) + RT-1079 (fo.dashboard.*: Profile, Room) + RT-1711/RT-1712 (fo.dashboard.currentStatus, fo.housekeeping.rooms, bo.gl.*, bo.arap.*, bo.cb.*, bo.fa.*) + RT-2712 (fo.telephone.*, fo.report.breakfast*: BreakFastCheck, TelProp, TelephonePending): the tables read by fo.availability.source, fo.reservation.listFigures, fo.departures.onDate and the pos.* ops.
     let mut tables: Vec<&str> = m.tables.iter().map(|t| t.name.as_str()).collect();
     tables.sort_unstable();
     assert_eq!(
@@ -169,6 +169,7 @@ fn the_embedded_manifest_still_loads() {
             "BillConfigInfo",
             "BookStatus",
             "Bookby",
+            "BreakFastCheck",
             "BreakfastCode",
             "Building",
             "CCardDef",
@@ -255,7 +256,10 @@ fn the_embedded_manifest_still_loads() {
             "LoanContractDtl",
             "LoanContractType",
             "Location",
+            "MBRBusinessType",
+            "MBRCrdCardType",
             "MBRInterest",
+            "MBRPaymentMode",
             "Mailing",
             "MaintainJob",
             "MaitainJobDef",
@@ -329,6 +333,8 @@ fn the_embedded_manifest_still_loads() {
             "TableList",
             "TaxClassDef",
             "TaxDef",
+            "TelProp",
+            "TelephonePending",
             "Title",
             "TmpInvoice",
             "TmpPayment",

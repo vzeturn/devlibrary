@@ -2,7 +2,7 @@ import { type AgentRow, type Channel, type Env } from '../env';
 import { resolveChannel } from '../domain/channel';
 import type { HeartbeatBody, ProblemReport } from '../domain/schemas';
 import { compareVersions } from '../domain/version';
-import { HttpError } from '../lib/http';
+import { HttpError, logError } from '../lib/http';
 import { getTenantDemo } from '../repo/agents';
 import { saveResult, takePending } from '../repo/commands';
 import { getConfig } from '../repo/configs';
@@ -10,6 +10,7 @@ import { saveHeartbeat } from '../repo/heartbeats';
 import { latestRelease } from '../repo/releases';
 import { upsertReports } from '../repo/reports';
 import type { ConfigView } from './config';
+import { observeEdge } from './edgeCert';
 import { withHubUrls } from './enroll';
 import { agentHeld } from './holds';
 import { heartbeatSeconds, stableOffered } from './lanes';
@@ -42,6 +43,8 @@ export async function heartbeat(env: Env, agent: AgentRow, hb: HeartbeatBody, ra
   if (hb.agent_id !== agent.id) throw new HttpError(400, 'agent_id_mismatch');
   const channel = await agentChannel(env.DB, agent);
   await saveHeartbeat(env.DB, agent.id, hb, channel, rawBody, now);
+  // Before takePending, so a certificate push goes out on this beat. A failure never fails the heartbeat.
+  await observeEdge(env, agent, hb, now).catch((err: unknown) => logError('edge_observe_failed', err, { agent_id: agent.id }));
 
   const commands = (await takePending(env.DB, agent.id, now)).map((c) => ({
     id: c.id,

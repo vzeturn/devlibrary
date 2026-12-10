@@ -34,5 +34,6 @@
   },
   // /mcp behind Access (ADR 0008, RT-0781): set MCP_ACCESS_AUD and "MCP_ACCESS_REQUIRED": "true" in vars once its Access app exists; ACCESS_TEAM_DOMAIN is shared with /admin.
   // Secrets (never in git): `wrangler secret put ADMIN_TOKEN`; `BENCH_KEY` (base64 of 32 random bytes) enables /admin/bench; `MCP_TOKEN` opens the read-only ops console /mcp.
+  // On-site PDA Order certificates (RT-2352 S5): secrets `CF_DNS_TOKEN` (Zone > DNS > Edit on azolo.vn only) and `ACME_ACCOUNT_KEY` (P-256 private JWK), vars CF_DNS_ZONE_ID and ACME_DIRECTORY (Let's Encrypt staging when unset).
   "observability": { "enabled": true }
 }
