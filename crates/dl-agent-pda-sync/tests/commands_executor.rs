@@ -1710,7 +1710,7 @@ fn a_cashier_longer_than_the_store_column_is_an_invalid_payload() {
 }
 
 #[test]
-fn check_owner_applies_once_and_answers_with_the_new_fingerprint() {
+fn check_owner_applies_once_and_keeps_the_fingerprint_of_the_unchanged_lines() {
     let t = T::new();
     let check = t.open("T4", &[]);
     let before = t.seen(check);
@@ -1723,7 +1723,8 @@ fn check_owner_applies_once_and_answers_with_the_new_fingerprint() {
     assert_eq!(result(&first).check_no, check);
     assert_eq!(replay, first);
     assert_eq!(t.seen(check), result(&first).fingerprint_after);
-    assert_ne!(t.seen(check), before);
+    // The state fingerprint covers header totals + lines, not the owner, so a change of owner leaves it as it was.
+    assert_eq!(t.seen(check), before);
     assert_eq!(t.store.state().orders.owners[&(RVC, check)], "clerk-9");
     assert_eq!(t.calls_starting("owner"), 1);
 }

@@ -4723,6 +4723,8 @@
         "pos.check.get.lineDiscounted",
         "pos.check.get.lineEditFacts",
         "pos.check.get.lineNote",
+        "pos.check.change.owner",
+        "pos.check.change.lock",
         "pos.check.change.lineNote",
         "pos.check.add.item",
         "pos.check.list.unsentLines",
@@ -56140,6 +56142,95 @@
             {
               "name": "TrnSeq",
               "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.change.owner",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "change",
+      "sub": "owner",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.change.owner",
+          "sha256": "16a75af35cb4aaef5b60ab0c02bd960d6e6ba9efec21f052d9a6a7163c0acd6f",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "NewOwner",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Cashier",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.change.lock",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "change",
+      "sub": "lock",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.change.lock",
+          "sha256": "fdb3e8f42a1a4496881a1c5f81390f0abd3a383cf2989a39e5439ec8135861de",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Mode",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Cashier",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Workstation",
+              "type": "nvarchar",
               "nullable": false
             }
           ]

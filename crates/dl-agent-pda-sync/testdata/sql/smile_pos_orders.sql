@@ -12,6 +12,11 @@
 ALTER TABLE dbo.tmpInvoice ADD CloseBy varchar(20) NULL, PaymentMode varchar(10) NULL;
 ALTER TABLE dbo.tmpTrnInfo ADD TableNo varchar(10) NULL;
 ALTER TABLE dbo.checkopenlog ADD CloseTime datetime NULL;
+-- CheckActivities as in oracle/smile_pos_vendor_schema.sql: order.check_open writes its 'New Check' row with ActCode,
+-- which the catalog-generated shape (key and date columns only) does not have.
+CREATE TABLE dbo.CheckActivities (sTime datetime NULL, RVC int NULL, Cashier varchar(20) NULL, CheckNo bigint NULL,
+    Activity varchar(50) NULL, ActCode int NULL, sSeq bigint IDENTITY(1,1) NOT NULL, ADay int NULL, AMonth int NULL,
+    AYear int NULL, ChkClosed bit NULL);
 CREATE TABLE dbo.TrnActivities (nSeq numeric(18,0) IDENTITY(1,1) NOT NULL PRIMARY KEY, tTime datetime NULL, RVC int NULL,
     Cashier varchar(30) NULL, CheckNo numeric(18,0) NULL, ToCheckNo numeric(18,0) NULL, TrnNo numeric(18,0) NULL,
     ActCode int NULL, ActName varchar(10) NULL, TrnAmount money NULL);

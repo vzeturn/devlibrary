@@ -39,7 +39,12 @@ fn owner(check: i64, new_owner: &str) -> SyncCommand {
         new_owner: new_owner.into(),
         cashier: "mgr-1".into(),
     };
-    command(o::CHECK_OWNER, p.to_element(), &check_aggregate::key(RVC, check), None)
+    command(
+        o::CHECK_OWNER,
+        p.to_element(),
+        &check_aggregate::key(RVC, check),
+        None,
+    )
 }
 
 fn lock(check: i64, mode: &str, cashier: &str, pc: &str) -> SyncCommand {
@@ -50,7 +55,12 @@ fn lock(check: i64, mode: &str, cashier: &str, pc: &str) -> SyncCommand {
         cashier: cashier.into(),
         workstation: Some(pc.into()),
     };
-    command(o::CHECK_LOCK, p.to_element(), &check_aggregate::key(RVC, check), None)
+    command(
+        o::CHECK_LOCK,
+        p.to_element(),
+        &check_aggregate::key(RVC, check),
+        None,
+    )
 }
 
 fn applied(live: &Live, cmd: &SyncCommand) {
@@ -74,9 +84,12 @@ fn holds(live: &Live, check: i64) -> Vec<String> {
 }
 
 fn cashiers(live: &Live, extra_cols: &str, extra_vals: &str) {
-    for (initial, disabled, trainee, not_cashier) in
-        [("NEW1", 0, 0, 0), ("DIS1", 1, 0, 0), ("TRN1", 0, 1, 0), ("NOC1", 0, 0, 1)]
-    {
+    for (initial, disabled, trainee, not_cashier) in [
+        ("NEW1", 0, 0, 0),
+        ("DIS1", 1, 0, 0),
+        ("TRN1", 0, 1, 0),
+        ("NOC1", 0, 0, 1),
+    ] {
         live.admin(
             &format!(
                 "INSERT INTO dbo.CashierDef (Initial, IsDisable, IsTrainee, NotCashier{extra_cols}) \
@@ -138,14 +151,18 @@ fn override_row(live: &Live, check: i64) -> Vec<String> {
 
 #[test]
 fn check_owner_on_the_vendor_schema() {
-    let Some(live) = Live::start_vendor() else { return };
+    let Some(live) = Live::start_vendor() else {
+        return;
+    };
     cashiers(&live, ", Class, Security", ", 1, 1");
     owner_scenario(&live);
 }
 
 #[test]
 fn check_lock_on_the_vendor_schema_writes_the_override_columns() {
-    let Some(live) = Live::start_vendor() else { return };
+    let Some(live) = Live::start_vendor() else {
+        return;
+    };
     let check = lock_scenario(&live);
     assert_eq!(override_row(&live, check), ["binh|PDA-02|1"]);
 }
@@ -153,7 +170,9 @@ fn check_lock_on_the_vendor_schema_writes_the_override_columns() {
 /// A store whose checkopenlog has no override columns: the vendor schema with them dropped.
 #[test]
 fn check_lock_without_override_columns_still_takes_the_bill() {
-    let Some(live) = Live::start_vendor() else { return };
+    let Some(live) = Live::start_vendor() else {
+        return;
+    };
     live.admin(
         "ALTER TABLE dbo.checkopenlog DROP COLUMN OverrideBy, OverridePC, OverrideTime",
         &[],
