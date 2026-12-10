@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "ce6ac3b1a8057f0e0958ad6ad5c7045106a38292d86fa1d8188fd4d3f39f2c92",
+  "allowlist_hash": "0896106262a6a6215513605f81b371669b933e11ab37160ac2a4217c862c3616",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -334,7 +334,8 @@
     "SMILE_Pur_SecReportGrants",
     "SMILE_Pur_SecReportGrantsSet",
     "SMILE_Pur_StrHandoff",
-    "SMILE_Pur_StrReopen"
+    "SMILE_Pur_StrReopen",
+    "SMILE_Pur_RptReceivingLines"
   ],
   "tables": [
     {
@@ -37824,6 +37825,64 @@
             ],
             "date_bucket": []
           }
+        }
+      ]
+    },
+    {
+      "name": "bo.purRpt.receivingLines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_RptReceivingLines",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "FromDate",
+              "type": "varchar",
+              "arg": "fromDate",
+              "size": 10
+            },
+            {
+              "name": "ToDate",
+              "type": "varchar",
+              "arg": "toDate",
+              "size": 10
+            },
+            {
+              "name": "VendorCodes",
+              "type": "varchar",
+              "arg": "vendorCodes",
+              "size": 400,
+              "nullable": true
+            },
+            {
+              "name": "FromRVC",
+              "type": "int",
+              "arg": "fromRvc",
+              "nullable": true
+            },
+            {
+              "name": "ToRVC",
+              "type": "int",
+              "arg": "toRvc",
+              "nullable": true
+            },
+            {
+              "name": "MaxRows",
+              "type": "int",
+              "arg": "maxRows"
+            }
+          ]
         }
       ]
     }
