@@ -2,6 +2,7 @@
 //! snake_case contexts implements [`WireJson`](crate::contracts::WireJson).
 
 mod blobs;
+mod check_admin;
 mod check_split;
 mod discount;
 mod envelope;
@@ -46,6 +47,7 @@ mod txn_stock_issue;
 mod txn_stock_receipt;
 
 pub use blobs::{SyncBlobRef, SyncBlobRefBatch, SyncBlobRefsAck, blob_contract};
+pub use check_admin::{OrderCheckLockPayload, OrderCheckOwnerPayload, check_lock_modes};
 pub use check_split::{OrderCheckSplitPayload, check_split_kinds};
 pub use discount::{
     OrderDiscountApplyPayload, OrderDiscountApplyResult, OrderDiscountRemovePayload,

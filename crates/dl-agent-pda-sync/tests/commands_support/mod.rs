@@ -55,20 +55,22 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use dl_agent_pda_sync::commands::master::{MasterEntity, MasterKey};
 use dl_agent_pda_sync::commands::{
-    CashierCommandUnit, CheckMoneyFacts, CommandError, CommandWork, EmptyBillFacts, MealCheckUnit,
-    OrderCloseOutcome, OrderCommandUnit, OrderLineFacts, OrderPostOutcome, OrderReopenOutcome,
-    Result, SiteCommandStore, SiteCommandUnit, StoreColumn, TableCommandUnit, TxnCommandUnit,
-    TxnCounterUnit, TxnRoomChargeUnit, TxnStockUnit,
+    CashierCommandUnit, CheckLockOutcome, CheckMoneyFacts, CheckOwnerOutcome, CommandError,
+    CommandWork, EmptyBillFacts, MealCheckUnit, OrderCloseOutcome, OrderCommandUnit,
+    OrderLineFacts, OrderPostOutcome, OrderReopenOutcome, Result, SiteCommandStore,
+    SiteCommandUnit, StoreColumn, TableCommandUnit, TxnCommandUnit, TxnCounterUnit,
+    TxnRoomChargeUnit, TxnStockUnit,
 };
 use dl_agent_pda_sync::config::{ManualClock, SharedClock, Timestamp};
 use dl_agent_pda_sync::contracts::mapping::VendorRow;
 use dl_agent_pda_sync::contracts::wire::{
     CheckStateHeader, OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckLine,
-    OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckReopenPayload, OrderCheckResult,
-    OrderComboPostPayload, OrderCoversPayload, OrderFocSettlePayload, OrderItemPostPayload,
-    OrderItemVoidPayload, OrderItemsMovePayload, OrderPoNumberPayload, OrderRoomChargePayload,
-    OrderSendPayload, OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload,
-    OrderTenderRemovePayload, ReservationSavePayload, SyncCommandResult, kds_line_actions,
+    OrderCheckLockPayload, OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckOwnerPayload,
+    OrderCheckReopenPayload, OrderCheckResult, OrderComboPostPayload, OrderCoversPayload,
+    OrderFocSettlePayload, OrderItemPostPayload, OrderItemVoidPayload, OrderItemsMovePayload,
+    OrderPoNumberPayload, OrderRoomChargePayload, OrderSendPayload, OrderTableChangePayload,
+    OrderTableTransferPayload, OrderTenderAddPayload, OrderTenderRemovePayload,
+    ReservationSavePayload, SyncCommandResult, check_lock_modes, kds_line_actions,
     order_command_reasons as reasons,
 };
 use dl_agent_pda_sync::util::ctx::Ctx;
@@ -657,6 +659,51 @@ impl OrderCommandUnit for Unit<'_> {
         }
         self.touch(p.rvc_no, p.check_no);
         Ok(true)
+    }
+
+    fn change_check_owner(
+        &mut self,
+        p: &OrderCheckOwnerPayload,
+        _: &Ctx,
+    ) -> Result<CheckOwnerOutcome> {
+        self.owner.call(format!(
+            "owner {} {} {}",
+            p.check_no, p.new_owner, p.cashier
+        ));
+        let key = (p.rvc_no, p.check_no);
+        if !matches!(self.s.orders.checks.get(&key), Some(c) if c.status == 1) {
+            return Ok(CheckOwnerOutcome::NotOpen);
+        }
+        if !self.s.orders.cashiers.contains(&p.new_owner) {
+            return Ok(CheckOwnerOutcome::OwnerUnknown);
+        }
+        self.s.orders.owners.insert(key, p.new_owner.clone());
+        self.touch(p.rvc_no, p.check_no);
+        Ok(CheckOwnerOutcome::Done)
+    }
+
+    fn check_lock(&mut self, p: &OrderCheckLockPayload, _: &Ctx) -> Result<CheckLockOutcome> {
+        self.owner
+            .call(format!("lock {} {} {}", p.check_no, p.mode, p.cashier));
+        let key = (p.rvc_no, p.check_no);
+        if p.mode == check_lock_modes::UNLOCK {
+            if self.s.orders.locks.get(&key) == Some(&p.cashier) {
+                self.s.orders.locks.remove(&key);
+            }
+            return Ok(CheckLockOutcome::Done);
+        }
+        if !matches!(self.s.orders.checks.get(&key), Some(c) if c.status == 1) {
+            return Ok(CheckLockOutcome::NotOpen);
+        }
+        if let Some(holder) = self.s.orders.locks.get(&key)
+            && *holder != p.cashier
+            && p.mode == check_lock_modes::LOCK
+        {
+            return Ok(CheckLockOutcome::Held(holder.clone()));
+        }
+        self.s.orders.locks.insert(key, p.cashier.clone());
+        self.touch(p.rvc_no, p.check_no);
+        Ok(CheckLockOutcome::Done)
     }
 
     fn post_combo(&mut self, p: &OrderComboPostPayload, _: &Ctx) -> Result<OrderPostOutcome> {

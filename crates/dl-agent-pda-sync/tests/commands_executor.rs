@@ -13,10 +13,11 @@ use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
     CheckStateFingerprint, CheckStateHeader, CheckStateLine, CommandStatus, KdsLineStatePayload,
     KdsLineStateResult, OrderCheckCancelEmptyPayload, OrderCheckExpectation, OrderCheckLine,
-    OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckResult, OrderComboPostPayload,
-    OrderCoversPayload, OrderItemPostPayload, OrderItemVoidPayload, OrderItemsMovePayload,
-    OrderMultiCheckResult, OrderSendPayload, OrderTableChangePayload, OrderTableTransferPayload,
-    ReservationCancelPayload, ReservationSavedResult, SyncCommand, SyncCommandResult,
+    OrderCheckLockPayload, OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckOwnerPayload,
+    OrderCheckResult, OrderComboPostPayload, OrderCoversPayload, OrderItemPostPayload,
+    OrderItemVoidPayload, OrderItemsMovePayload, OrderMultiCheckResult, OrderSendPayload,
+    OrderTableChangePayload, OrderTableTransferPayload, ReservationCancelPayload,
+    ReservationSavedResult, SyncCommand, SyncCommandResult, check_lock_modes,
     kds_line_actions as kds, multi_check_aggregate, order_aggregate,
     order_command_reasons as order, order_command_types as o, site_command_types as s,
     site_event_levels, table_command_reasons as table, table_command_types as t,
@@ -259,6 +260,27 @@ fn covers(check: i64, guests: i32, children: i32, expected: Option<&str>) -> Syn
         cashier: "clerk-7".to_owned(),
     };
     command(o::COVERS, p.to_element(), &key(check), expected)
+}
+
+fn owner_cmd(check: i64, new_owner: &str) -> SyncCommand {
+    let p = OrderCheckOwnerPayload {
+        rvc_no: RVC,
+        check_no: check,
+        new_owner: new_owner.to_owned(),
+        cashier: "mgr-1".to_owned(),
+    };
+    command(o::CHECK_OWNER, p.to_element(), &key(check), None)
+}
+
+fn lock_cmd(check: i64, mode: &str, cashier: &str) -> SyncCommand {
+    let p = OrderCheckLockPayload {
+        rvc_no: RVC,
+        check_no: check,
+        mode: mode.to_owned(),
+        cashier: cashier.to_owned(),
+        workstation: Some("PDA-03".to_owned()),
+    };
+    command(o::CHECK_LOCK, p.to_element(), &key(check), None)
 }
 
 fn combo(
@@ -1685,4 +1707,108 @@ fn a_cashier_longer_than_the_store_column_is_an_invalid_payload() {
         None,
     )));
     assert!(!cancelled(&t));
+}
+
+#[test]
+fn check_owner_applies_once_and_answers_with_the_new_fingerprint() {
+    let t = T::new();
+    let check = t.open("T4", &[]);
+    let before = t.seen(check);
+    let cmd = owner_cmd(check, "clerk-9");
+
+    let first = t.exec(&cmd);
+    let replay = t.exec(&cmd);
+
+    assert_eq!(first.status, CommandStatus::Applied);
+    assert_eq!(result(&first).check_no, check);
+    assert_eq!(replay, first);
+    assert_eq!(t.seen(check), result(&first).fingerprint_after);
+    assert_ne!(t.seen(check), before);
+    assert_eq!(t.store.state().orders.owners[&(RVC, check)], "clerk-9");
+    assert_eq!(t.calls_starting("owner"), 1);
+}
+
+#[test]
+fn check_owner_refuses_an_unknown_owner_a_missing_check_and_a_closed_check() {
+    let t = T::new();
+    let check = t.open("T4", &[]);
+    refused(&t.exec(&owner_cmd(check, "ghost")), order::OWNER_UNKNOWN);
+    assert!(t.store.state().orders.owners.is_empty());
+
+    refused(
+        &t.exec(&owner_cmd(424_242, "clerk-9")),
+        order::CHECK_NOT_FOUND,
+    );
+
+    t.close(check);
+    refused(&t.exec(&owner_cmd(check, "clerk-9")), order::BILL_NOT_OPEN);
+    assert!(t.store.state().orders.owners.is_empty());
+}
+
+#[test]
+fn check_owner_with_an_invalid_payload_is_rejected_without_a_store_write() {
+    let t = T::new();
+    invalid(&t.exec(&owner_cmd(CHECK, "")));
+    invalid(&t.exec(&owner_cmd(CHECK, "far-too-long-owner")));
+    assert!(t.store.calls().is_empty());
+    assert_eq!(t.nudge.count(), 0);
+}
+
+#[test]
+fn check_lock_is_refused_while_another_cashier_holds_the_bill_and_a_force_takes_it() {
+    let t = T::new();
+    let check = t.open("T4", &[]);
+
+    let mine = t.exec(&lock_cmd(check, check_lock_modes::LOCK, "clerk-7"));
+    assert_eq!(mine.status, CommandStatus::Applied);
+    assert_eq!(t.store.state().orders.locks[&(RVC, check)], "clerk-7");
+
+    refused(
+        &t.exec(&lock_cmd(check, check_lock_modes::LOCK, "clerk-9")),
+        order::CHECK_HELD,
+    );
+    assert_eq!(t.store.state().orders.locks[&(RVC, check)], "clerk-7");
+
+    let forced = t.exec(&lock_cmd(check, check_lock_modes::FORCE, "clerk-9"));
+    assert_eq!(forced.status, CommandStatus::Applied);
+    assert_eq!(t.store.state().orders.locks[&(RVC, check)], "clerk-9");
+}
+
+#[test]
+fn check_lock_unlock_releases_only_the_own_hold_and_works_on_a_closed_check() {
+    let t = T::new();
+    let check = t.open("T4", &[]);
+    t.exec(&lock_cmd(check, check_lock_modes::LOCK, "clerk-7"));
+
+    let other = t.exec(&lock_cmd(check, check_lock_modes::UNLOCK, "clerk-9"));
+    assert_eq!(other.status, CommandStatus::Applied);
+    assert_eq!(t.store.state().orders.locks[&(RVC, check)], "clerk-7");
+
+    t.close(check);
+    let own = t.exec(&lock_cmd(check, check_lock_modes::UNLOCK, "clerk-7"));
+    assert_eq!(own.status, CommandStatus::Applied);
+    assert!(t.store.state().orders.locks.is_empty());
+}
+
+#[test]
+fn check_lock_on_a_missing_or_closed_check_is_refused() {
+    let t = T::new();
+    refused(
+        &t.exec(&lock_cmd(424_242, check_lock_modes::LOCK, "clerk-7")),
+        order::CHECK_NOT_FOUND,
+    );
+    let check = t.open("T4", &[]);
+    t.close(check);
+    refused(
+        &t.exec(&lock_cmd(check, check_lock_modes::FORCE, "clerk-7")),
+        order::BILL_NOT_OPEN,
+    );
+    assert!(t.store.state().orders.locks.is_empty());
+}
+
+#[test]
+fn check_lock_with_an_unknown_mode_is_rejected_without_a_store_write() {
+    let t = T::new();
+    invalid(&t.exec(&lock_cmd(CHECK, "steal", "clerk-7")));
+    assert!(t.store.calls().is_empty());
 }
