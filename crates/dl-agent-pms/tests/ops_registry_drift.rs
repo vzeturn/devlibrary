@@ -429,8 +429,8 @@ fn registry_counts_are_the_adr_numbers() {
     );
     assert_eq!(
         arr(&reg, "ops").len(),
-        625,
-        "20 bo.inv.rcv* un-merged (RT-2083) on top of: bo.receiving.list.reportLines (RT-2737) + 593 manifest ops + bo.purSec.options - 40 retired + 18 fo.lookup.* reads azolo-pms calls (RT-2055 phase 4) + 16 bo.gl (RT-1991) + 4 bo.security rights / report grants (RT-1856) + 8 RT-1711 fo.lookup selects + fo.discrepancy.rooms un-merged (RT-1711) + bo.pur.itemsAfter and bo.pur.poAfter (RT-2274) + bo.purStr.handoff and bo.purStr.reopen (RT-1858)"
+        628,
+        "bo.receiving.list.reportLines (RT-2737) on top of: 3 fo.reservation.list.page|names|balances (RT-2695) on top of: 20 bo.inv.rcv* un-merged (RT-2083) on top of: 593 manifest ops + bo.purSec.options - 40 retired + 18 fo.lookup.* reads azolo-pms calls (RT-2055 phase 4) + 16 bo.gl (RT-1991) + 4 bo.security rights / report grants (RT-1856) + 8 RT-1711 fo.lookup selects + fo.discrepancy.rooms un-merged (RT-1711) + bo.pur.itemsAfter and bo.pur.poAfter (RT-2274) + bo.purStr.handoff and bo.purStr.reopen (RT-1858)"
     );
 }
 
@@ -650,4 +650,52 @@ fn objects_never_restate_the_area() {
             s(o, "name")
         );
     }
+}
+
+/// RT-2695: fo.reservation.list ran rptReservMasterList whole (18,750 rows over 92 days, a refused read, then the
+/// cloud's halving: 13 reads, 15 s). The replacement is three selects keyed by the same FolioNum window, so the
+/// cloud reads a window of folios, their active guests and their balances (summed by the site) and joins them.
+#[test]
+fn reservation_list_page_names_and_balances_share_one_folio_window() {
+    let reg = registry();
+    for sub in ["page", "names", "balances"] {
+        let name = format!("fo.reservation.list.{sub}");
+        let op = arr(&reg, "ops")
+            .iter()
+            .find(|o| s(o, "name") == name)
+            .unwrap_or_else(|| panic!("{name} is not in the registry"));
+        assert_eq!(s(op, "kind"), "read");
+        let select = &arr(op, "calls")[0]["select"];
+        let wheres: Vec<(String, String, String)> = arr(select, "where")
+            .iter()
+            .map(|w| {
+                (
+                    s(w, "column").to_string(),
+                    s(w, "op").to_string(),
+                    s(&w["param"], "name").to_string(),
+                )
+            })
+            .collect();
+        for want in [
+            ("FolioNum", ">=", "folioFrom"),
+            ("FolioNum", "<=", "folioTo"),
+        ] {
+            assert!(
+                wheres
+                    .iter()
+                    .any(|(c, o, p)| (c.as_str(), o.as_str(), p.as_str()) == want),
+                "{name} lacks {want:?}"
+            );
+        }
+        assert_eq!(select["max_rows"].as_f64(), Some(10000.0), "{name}");
+    }
+    let page = arr(&reg, "ops")
+        .iter()
+        .find(|o| s(o, "name") == "fo.reservation.list.page")
+        .unwrap();
+    let cols: Vec<&str> = arr(&arr(page, "calls")[0]["select"], "columns")
+        .iter()
+        .map(|c| c.as_str().unwrap())
+        .collect();
+    assert!(cols.contains(&"ReservationTime") && cols.contains(&"FolioNum"));
 }

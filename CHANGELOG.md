@@ -6,8 +6,9 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
-- ops-registry: RT-2737 `bo.receiving.list.reportLines` (alias `bo.purRpt.receivingLines`, azolo-pur profile): read-only `SMILE_Pur_RptReceivingLines`, the posted receiving lines of the PUR report "13. Delivery". 625 ops; not in an agent release yet.
+- ops-registry: RT-2737 `bo.receiving.list.reportLines` (alias `bo.purRpt.receivingLines`, azolo-pur profile): read-only `SMILE_Pur_RptReceivingLines`, the posted receiving lines of the PUR report "13. Delivery". 628 ops; not in an agent release yet.
 
+- ops: RT-2695 `fo.reservation.list` (the vendor proc `rptReservMasterList` whole) answered 15 s or more on the SR demo tenant: 18,750 rows over the 10,000 cap, so the cloud read the window in 13 sequential calls. Three new select ops read one `FolioNum` window (`folioFrom`..`folioTo`) of the same reservations: `fo.reservation.list.page` (Folio rows made between `fromDate` and `toDate`), `.names` (the active AdditionalName rows) and `.balances` (SUM of FolioTransaction per folio, summed by the site). The cloud joins them and narrows the window itself. `AdditionalName.AProfileNum` joins the column allowlist; Address2-4, PostalCode and the profile City / StateCode stay out of it (personal data). The old op stays until the cloud switches.
 - dl-agent: RT-2723 release 1.4.47 from main c390bf3 (the FO mismatch source numbers below); canary published 2026-12-10, stable after the 2 h gate.
 
 - dl-agent-einvoice: RT-2723 an FO amount mismatch error now also carries the numeric source columns of that folio line, up to 10 sibling split rows and their items (one extra SELECT, only on mismatch). The amount check is unchanged.
