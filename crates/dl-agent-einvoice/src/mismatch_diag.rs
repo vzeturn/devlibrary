@@ -16,7 +16,7 @@ const MAX_ROWS: usize = 10;
 /// Longest value kept, so that the whole message stays under the Hub's 4000 characters.
 const MAX_VALUE: usize = 16;
 
-/// The start of both reads: the select list of a folio row. Columns that differ between PMS
+/// The start of every read: the select list of a folio row. Columns that differ between PMS
 /// releases are probed, a missing one reads as NULL.
 macro_rules! folio_columns {
     () => {
@@ -42,22 +42,32 @@ DECLARE @item nvarchar(max) = N'SELECT ''I'', CAST(i.TrnID AS varchar(40)), NULL
     };
 }
 
-/// First read: the folio line and its own items. SELECT only; numbers and the balance code,
-/// no names, texts or room numbers. Row layout: kind (L line, S sibling, I item),
-/// TransactionID, FolioNumber, OriginFolioNumber, FolioBalanceCode, SubAmount,
+/// First read: the folio line alone, a primary key lookup. SELECT only; numbers and the
+/// balance code, no names, texts or room numbers. Row layout: kind (L line, S sibling,
+/// I item), TransactionID, FolioNumber, OriginFolioNumber, FolioBalanceCode, SubAmount,
 /// TransactionAmount, Discount, Quantity, ItemPrice, Amount.
 pub const LINE_SQL: &str = concat!(
     folio_columns!(),
     r"
 DECLARE @sql nvarchar(max) = N'SELECT CAST(''L'' AS varchar(1)), ' + @cols
-    + N' FROM dbo.FolioTransaction t WHERE t.TransactionID = @id'
-    + N' UNION ALL ' + @item + N' WHERE p.TrnID = @id) i';
+    + N' FROM dbo.FolioTransaction t WHERE t.TransactionID = @id';
 DECLARE @id bigint = CAST(@Key AS bigint);
 EXEC sp_executesql @sql, N'@id bigint', @id = @id;
 "
 );
 
-/// Second read, same row layout: the sibling split rows and their items. The siblings are
+/// Second read, same row layout: the line's own items. Apart from the line, because
+/// `ItemPosted.TrnID` has no index in the vendor schema.
+pub const ITEMS_SQL: &str = concat!(
+    folio_columns!(),
+    r"
+DECLARE @sql nvarchar(max) = @item + N' WHERE p.TrnID = @id) i';
+DECLARE @id bigint = CAST(@Key AS bigint);
+EXEC sp_executesql @sql, N'@id bigint', @id = @id;
+"
+);
+
+/// Third read, same row layout: the sibling split rows and their items. The siblings are
 /// searched once and kept in a table variable. `RefNumber` only joins the halves of one
 /// split; it is never selected.
 pub const SIBLING_SQL: &str = concat!(
@@ -103,8 +113,8 @@ pub fn push_item(sql: &Sql, inv: CollectedInvoice, deadline: Instant) -> Result<
     })
 }
 
-/// Appends the rows of [`LINE_SQL`] and then of [`SIBLING_SQL`] to `error`. Without the line
-/// the error stays as it was; when only the sibling read fails, the split reads "unread".
+/// Appends the rows of [`LINE_SQL`], [`ITEMS_SQL`] and [`SIBLING_SQL`] to `error`. Without
+/// the line the error stays as it was; each later read that fails reads "unread".
 fn with_source(error: String, mut read: impl FnMut(&str) -> Result<Rows, String>) -> String {
     let mut rows = match read(LINE_SQL) {
         Ok(rows) => rows,
@@ -117,16 +127,18 @@ fn with_source(error: String, mut read: impl FnMut(&str) -> Result<Rows, String>
         log::warn("read: mismatch source line not found", &[]);
         return error;
     }
-    let siblings_read = match read(SIBLING_SQL) {
-        Ok(siblings) => {
-            rows.extend(siblings);
+    let mut extend = |query: &str, failed: &str| match read(query) {
+        Ok(more) => {
+            rows.extend(more);
             true
         }
         Err(e) => {
-            log::warn("read: mismatch sibling rows failed", &[("error", V::S(&e))]);
+            log::warn(failed, &[("error", V::S(&e))]);
             false
         }
     };
+    let items_read = extend(ITEMS_SQL, "read: mismatch item rows failed");
+    let siblings_read = extend(SIBLING_SQL, "read: mismatch sibling rows failed");
     // FolioTransaction rows use cells 1..8, item rows the id and cells 8..11.
     let of = |kind: &str, cells: &[usize]| -> String {
         rows.iter()
@@ -146,11 +158,16 @@ fn with_source(error: String, mut read: impl FnMut(&str) -> Result<Rows, String>
     } else {
         "unread".to_owned()
     };
+    // Sibling items may still follow when only the line's own items are missing.
+    let items = if items_read {
+        none(items)
+    } else {
+        format!("unread{items}")
+    };
     format!(
         "{error}; src(TransactionID,FolioNumber,OriginFolioNumber,FolioBalanceCode,\
          SubAmount,TransactionAmount,Discount) line={line} split={split}; \
-         items(TransactionID,Quantity,ItemPrice,Amount)={}",
-        none(items)
+         items(TransactionID,Quantity,ItemPrice,Amount)={items}"
     )
 }
 
@@ -179,68 +196,89 @@ mod tests {
 
     const ERROR: &str = "agent: FO:7 line 0 amount mismatch: merged=30000, sum(detail)=51960";
 
-    /// Answers the line read with `line` and the sibling read with `siblings`.
-    fn reads(line: Result<Rows, &str>, siblings: Result<Rows, &str>) -> String {
+    /// Answers the three reads in their order.
+    fn reads(
+        line: Result<Rows, &str>,
+        items: Result<Rows, &str>,
+        siblings: Result<Rows, &str>,
+    ) -> String {
         with_source(ERROR.to_owned(), |query| {
-            let answer = if query == LINE_SQL { &line } else { &siblings };
+            let answer = match query {
+                LINE_SQL => &line,
+                ITEMS_SQL => &items,
+                _ => &siblings,
+            };
             answer.clone().map_err(str::to_owned)
         })
     }
 
+    const TIMED_OUT: &str = "agent: diagnostic query (FO): request timed out and was cancelled";
+
+    fn line_row() -> Vec<String> {
+        row([
+            "L",
+            "501",
+            "12",
+            "",
+            "A",
+            "30000.0000",
+            "34500.0000",
+            "0.0000",
+            "",
+            "",
+            "",
+        ])
+    }
+
+    fn sibling_row() -> Vec<String> {
+        row([
+            "S",
+            "502",
+            "13",
+            "12",
+            "B",
+            "30000.0000",
+            "34500.0000",
+            "0.5000",
+            "",
+            "",
+            "",
+        ])
+    }
+
+    fn item_row(id: &str) -> Vec<String> {
+        row([
+            "I",
+            id,
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "2.0000",
+            "25980.0000",
+            "51960.0000",
+        ])
+    }
+
+    fn expected(split: &str, items: &str) -> String {
+        format!(
+            "{ERROR}; src(TransactionID,FolioNumber,OriginFolioNumber,FolioBalanceCode,\
+             SubAmount,TransactionAmount,Discount) line=[501,12,-,A,30000,34500,0] \
+             split={split}; items(TransactionID,Quantity,ItemPrice,Amount)={items}"
+        )
+    }
+
     #[test]
     fn carries_the_line_its_split_rows_and_the_items() {
-        let rows = [
-            row([
-                "L",
-                "501",
-                "12",
-                "",
-                "A",
-                "30000.0000",
-                "34500.0000",
-                "0.0000",
-                "",
-                "",
-                "",
-            ]),
-            row([
-                "S",
-                "502",
-                "13",
-                "12",
-                "B",
-                "30000.0000",
-                "34500.0000",
-                "0.5000",
-                "",
-                "",
-                "",
-            ]),
-            row([
-                "I",
-                "501",
-                "",
-                "",
-                "",
-                "",
-                "",
-                "",
-                "2.0000",
-                "25980.0000",
-                "51960.0000",
-            ]),
-        ];
         assert_eq!(
             reads(
-                Ok(rows[..1].iter().chain(&rows[2..]).cloned().collect()),
-                Ok(rows[1..2].to_vec())
+                Ok(vec![line_row()]),
+                Ok(vec![item_row("501")]),
+                Ok(vec![sibling_row()])
             ),
-            format!(
-                "{ERROR}; src(TransactionID,FolioNumber,OriginFolioNumber,FolioBalanceCode,\
-                 SubAmount,TransactionAmount,Discount) line=[501,12,-,A,30000,34500,0] \
-                 split=[502,13,12,B,30000,34500,0.5]; \
-                 items(TransactionID,Quantity,ItemPrice,Amount)=[501,2,25980,51960]"
-            )
+            expected("[502,13,12,B,30000,34500,0.5]", "[501,2,25980,51960]")
         );
     }
 
@@ -255,7 +293,11 @@ mod tests {
                 rows.push(r);
             }
         }
-        let out = reads(Ok(rows.clone()), Ok(rows[30..].to_vec()));
+        let out = reads(
+            Ok(rows[..30].to_vec()),
+            Ok(rows[60..].to_vec()),
+            Ok(rows[30..].to_vec()),
+        );
         assert_eq!(out.matches("split=[").count(), 1);
         let split = out
             .split("split=")
@@ -283,42 +325,26 @@ mod tests {
 
     #[test]
     fn a_failed_sibling_read_still_reports_the_line_and_its_items() {
-        let line = vec![
-            row([
-                "L",
-                "501",
-                "12",
-                "",
-                "A",
-                "30000.0000",
-                "34500.0000",
-                "0.0000",
-                "",
-                "",
-                "",
-            ]),
-            row([
-                "I",
-                "501",
-                "",
-                "",
-                "",
-                "",
-                "",
-                "",
-                "2.0000",
-                "25980.0000",
-                "51960.0000",
-            ]),
-        ];
-        let timeout = "agent: diagnostic query (FO): request timed out and was cancelled";
         assert_eq!(
-            reads(Ok(line), Err(timeout)),
-            format!(
-                "{ERROR}; src(TransactionID,FolioNumber,OriginFolioNumber,FolioBalanceCode,\
-                 SubAmount,TransactionAmount,Discount) line=[501,12,-,A,30000,34500,0] \
-                 split=unread; items(TransactionID,Quantity,ItemPrice,Amount)=[501,2,25980,51960]"
-            )
+            reads(
+                Ok(vec![line_row()]),
+                Ok(vec![item_row("501")]),
+                Err(TIMED_OUT)
+            ),
+            expected("unread", "[501,2,25980,51960]")
+        );
+    }
+
+    #[test]
+    fn a_failed_item_read_still_reports_the_line_and_the_siblings() {
+        let siblings = vec![sibling_row(), item_row("502")];
+        assert_eq!(
+            reads(Ok(vec![line_row()]), Err(TIMED_OUT), Ok(siblings)),
+            expected("[502,13,12,B,30000,34500,0.5]", "unread[502,2,25980,51960]")
+        );
+        assert_eq!(
+            reads(Ok(vec![line_row()]), Err(TIMED_OUT), Err(TIMED_OUT)),
+            expected("unread", "unread")
         );
     }
 }
