@@ -2117,11 +2117,35 @@
       ]
     },
     {
+      "name": "MBRBusinessType",
+      "columns": [
+        "Code",
+        "Description",
+        "HotelID"
+      ]
+    },
+    {
+      "name": "MBRCrdCardType",
+      "columns": [
+        "CrdCode",
+        "CrdName",
+        "HotelID"
+      ]
+    },
+    {
       "name": "MBRInterest",
       "columns": [
         "Code",
         "HotelID",
         "Name"
+      ]
+    },
+    {
+      "name": "MBRPaymentMode",
+      "columns": [
+        "Description",
+        "HotelID",
+        "PaymentCode"
       ]
     },
     {
@@ -38293,6 +38317,162 @@
               "FolioNum"
             ],
             "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.memberCountry",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Country",
+            "columns": [
+              "CountryCode",
+              "Description",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [
+              "CountryCode"
+            ],
+            "max_rows": 5000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.memberBusinessType",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MBRBusinessType",
+            "columns": [
+              "Code",
+              "Description",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [
+              "Code"
+            ],
+            "max_rows": 5000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.memberCardType",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MBRCrdCardType",
+            "columns": [
+              "CrdCode",
+              "CrdName",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [
+              "CrdCode"
+            ],
+            "max_rows": 5000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.memberPaymentMode",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MBRPaymentMode",
+            "columns": [
+              "PaymentCode",
+              "Description",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [
+              "PaymentCode"
+            ],
+            "max_rows": 5000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.memberCategory",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MemberCategory",
+            "columns": [
+              "CatID",
+              "CatName",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [
+              "CatID"
+            ],
+            "max_rows": 5000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.memberType",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MemberType",
+            "columns": [
+              "TypeID",
+              "TypeName",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [
+              "TypeID"
+            ],
+            "max_rows": 5000
           }
         }
       ]
