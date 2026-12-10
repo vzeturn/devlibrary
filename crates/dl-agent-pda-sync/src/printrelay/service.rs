@@ -14,7 +14,7 @@ use super::policy::PrinterTargetPolicy;
 use super::raw_tcp::{RawPrinter, RawTcpPrinter};
 use super::spooler::{SpoolerPrinter, SpoolerQueues, WindowsSpoolerPrinter};
 use crate::config::time::SharedClock;
-use crate::config::{AgentIdentity, AgentOptions, AgentPaths};
+use crate::config::{AgentOptions, AgentPaths};
 use crate::contracts::json::dto;
 use crate::contracts::wire::site_event_levels::{ERROR, INFO, WARN};
 use crate::hosting::cli::Unhandled;
@@ -44,8 +44,9 @@ pub struct PrintRelayDependencies {
     pub options: AgentOptions,
     /// The data folder (default journal folder).
     pub paths: AgentPaths,
-    /// The enrolled identity (cloud URL).
-    pub identity: AgentIdentity,
+    /// The instance whose hub hands out print jobs: the store under
+    /// `edge_authority=site`, else the cloud.
+    pub hub_base_url: String,
     /// The sync token for the hub.
     pub tokens: Arc<TokenProvider>,
     /// Site events.
@@ -321,7 +322,7 @@ impl PrintRelayService {
     ) -> Result<HubConnection, Box<Exception>> {
         let (e, log) = (engine.clone(), self.log.clone());
         start_hub(
-            &self.deps.identity.cloud_url,
+            &self.deps.hub_base_url,
             &self.deps.tokens,
             move |options| {
                 options.on("PrintJob", move |args| match parse_job(args) {
@@ -570,8 +571,8 @@ pub fn services(
     let discovery = Arc::new(PrintQueueDiscovery::new(
         Arc::new(WindowsPrintQueueSource::default()),
         Arc::new(CloudPrintQueueReporter::new(
-            s.http.clone(),
-            s.tokens.clone(),
+            s.sync_http.clone(),
+            s.sync_tokens.clone(),
         )),
         rt.site_events.clone(),
         s.identity.agent_id,
@@ -581,8 +582,8 @@ pub fn services(
     let deps = PrintRelayDependencies {
         options: s.options.clone(),
         paths: s.paths.clone(),
-        identity: s.identity.clone(),
-        tokens: s.tokens.clone(),
+        hub_base_url: s.sync_http.base_url().to_string(),
+        tokens: s.sync_tokens.clone(),
         events: rt.site_events.clone(),
         discovery,
         printer: Arc::new(RawTcpPrinter),

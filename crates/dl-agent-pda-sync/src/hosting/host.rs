@@ -154,13 +154,16 @@ impl AgentServices {
                     retry.clone(),
                     &log,
                 )?);
-                let store_tokens = Arc::new(TokenProvider::new(
-                    store.clone(),
-                    secrets.clone(),
-                    paths.clone(),
-                    clock.clone(),
-                    &log,
-                ));
+                let store_tokens = Arc::new(
+                    TokenProvider::new(
+                        store.clone(),
+                        secrets.clone(),
+                        paths.clone(),
+                        clock.clone(),
+                        &log,
+                    )
+                    .for_store_instance(),
+                );
                 (store, store_tokens)
             }
         };
@@ -770,13 +773,13 @@ fn build_site_events(
         &s.log.for_category(FLUSHER_CATEGORY),
     ));
     let transport = Arc::new(CloudSiteEventTransport::new(
-        s.http.clone(),
-        s.tokens.clone(),
+        s.sync_http.clone(),
+        s.sync_tokens.clone(),
         &s.identity.agent_id_text(),
         &agent_version(),
     ));
     let outbox = s.outbox.clone();
-    let tokens = s.tokens.clone();
+    let tokens = s.sync_tokens.clone();
     let monitor = Arc::new(SiteHealthMonitor::new(
         reporter.clone(),
         capture.clone(),

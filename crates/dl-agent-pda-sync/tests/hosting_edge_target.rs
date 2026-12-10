@@ -1,19 +1,27 @@
-//! RT-2352 S8: with `edge_authority = site` the batch ingest and the command channel go to
-//! the store instance; by default, and for any other value, they stay on the cloud.
+//! RT-2352 S8: with `edge_authority = site` the tenant-data routes (batch ingest, commands,
+//! staff PIN key, site events, print relay) go to the store instance; by default, and for any
+//! other value, they stay on the cloud.
 
 mod support;
 
+use dl_agent_pda_sync::commands::cashier::CashierCommandSupport;
 use dl_agent_pda_sync::config::time::{ManualClock, Timestamp};
-use dl_agent_pda_sync::config::{AgentIdentity, AgentOptions, AgentPaths, Configuration};
+use dl_agent_pda_sync::config::{
+    AgentIdentity, AgentOptions, AgentPaths, AgentStatus, Configuration,
+};
 use dl_agent_pda_sync::contracts::wire::{SyncBatch, SyncMode, wire_version};
 use dl_agent_pda_sync::hosting::HostContext;
 use dl_agent_pda_sync::hosting::cli::Unhandled;
 use dl_agent_pda_sync::hosting::host::{
-    AgentServices, CapturePlugin, NoCapture, RuntimeHooks, build_host, command_services,
+    AgentServices, CapturePlugin, NoCapture, RuntimeHooks, RuntimeParts, build_host,
+    command_services,
 };
-use dl_agent_pda_sync::hosting::services::{FnService, ServiceError};
-use dl_agent_pda_sync::reporting::Logger;
+use dl_agent_pda_sync::hosting::services::{FnService, LoopService, ServiceError};
+use dl_agent_pda_sync::printrelay::service::services as print_relay;
+use dl_agent_pda_sync::reporting::{Logger, SiteEventLogBridge};
 use dl_agent_pda_sync::security::{FileSecretStore, names};
+use dl_agent_pda_sync::staff::hosting::cashier_support;
+use dl_agent_pda_sync::staff::nudge::StaffSyncNudge;
 use dl_agent_pda_sync::util::ctx::Ctx;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -211,6 +219,124 @@ fn run_against(site: bool) {
         !saw(other, "/sync/v1/commands/"),
         "commands at the wrong instance"
     );
+}
+
+/// Two fake instances and the agent's services, enrolled at the one that should be used.
+struct Pair {
+    cloud: FakeSyncServer,
+    store: FakeSyncServer,
+    services: AgentServices,
+    _dir: Dir,
+}
+
+impl Pair {
+    fn new(site: bool) -> Pair {
+        let clock = || Arc::new(ManualClock::new(Timestamp::now_utc()));
+        let cloud = FakeSyncServer::start(clock());
+        let store = FakeSyncServer::start(clock());
+        let dir = Dir::new();
+        let services = build(&dir, &cloud.base, site.then_some("site"), Some(&store.base)).unwrap();
+        let target = if site { &store } else { &cloud };
+        target.state.lock().unwrap().agent_key = Some(services.key.public_key());
+        services
+            .secrets
+            .save(names::AGENT_TOKEN, target.agent_token.as_bytes())
+            .unwrap();
+        Pair {
+            cloud,
+            store,
+            services,
+            _dir: dir,
+        }
+    }
+
+    /// The instance that should get the traffic, then the one that should not.
+    fn sides(&self, site: bool) -> (&FakeSyncServer, &FakeSyncServer) {
+        if site {
+            (&self.store, &self.cloud)
+        } else {
+            (&self.cloud, &self.store)
+        }
+    }
+}
+
+#[test]
+fn staff_pin_key_is_asked_from_the_sync_target_only() {
+    for site in [true, false] {
+        let pair = Pair::new(site);
+        let (target, other) = pair.sides(site);
+        // The fake has no PIN key: only where the request lands matters here.
+        let _ = cashier_support(&pair.services, Arc::new(StaffSyncNudge::new()))
+            .pin_key(None, &Ctx::background());
+        assert!(saw(target, "/sync/v1/staff/pin-key"), "site={site}");
+        assert!(!saw(other, "/sync/v1/"), "site={site}");
+    }
+}
+
+fn one_error_event(
+    _: &AgentServices,
+    rt: &RuntimeParts,
+) -> Result<Vec<Box<dyn LoopService>>, Unhandled> {
+    rt.site_events
+        .report("error", "TEST_EVENT", "synthetic", None);
+    Ok(vec![])
+}
+
+#[test]
+fn site_events_and_the_print_relay_use_the_sync_target_only() {
+    for site in [true, false] {
+        let pair = Pair::new(site);
+        let (target, other) = pair.sides(site);
+        let hooks = RuntimeHooks {
+            capture: Some(idle_capture),
+            before_capture: vec![],
+            after_capture: vec![one_error_event, print_relay],
+        };
+        let bridge = Arc::new(SiteEventLogBridge::new(pair.services.clock.clone()));
+        let agent = build_host(&pair.services, &hooks, Some(&bridge)).unwrap();
+        let done = || saw(target, "/sync/v1/events") && saw(target, "/hubs/order");
+        let stop = dl_winsvc::StopSignal::new();
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                let deadline = Instant::now() + Duration::from_secs(40);
+                while Instant::now() < deadline && !done() {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                stop.stop();
+            });
+            agent
+                .with_shutdown_timeout(Duration::from_secs(20))
+                .run(&stop)
+                .unwrap();
+        });
+        assert!(saw(target, "/sync/v1/events"), "events, site={site}");
+        assert!(saw(target, "/hubs/order"), "print relay, site={site}");
+        assert!(!saw(other, "/sync/v1/events"), "events, site={site}");
+        assert!(!saw(other, "/sync/v1/print/"), "print queues, site={site}");
+        assert!(!saw(other, "/hubs/order"), "print relay, site={site}");
+    }
+}
+
+#[test]
+fn only_a_cloud_rejection_asks_for_a_new_enrollment() {
+    for site in [true, false] {
+        let pair = Pair::new(site);
+        let (target, _) = pair.sides(site);
+        target.state.lock().unwrap().revoke_agent = true;
+        let result = pair
+            .services
+            .sync_tokens
+            .get_access_token(&Ctx::background());
+        assert!(result.is_err(), "site={site}");
+        let state = AgentStatus::try_read(&pair.services.paths)
+            .unwrap()
+            .map(|s| s.state);
+        assert_eq!(
+            state.as_deref() == Some("reenroll_required"),
+            !site,
+            "site={site} state={state:?}"
+        );
+    }
 }
 
 #[test]

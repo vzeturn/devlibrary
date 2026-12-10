@@ -4,6 +4,22 @@
 //! capture ingest and the command channel must go there, not to the cloud. No cloud route
 //! tells the agent the authority, so it is local configuration: `Agent:EdgeAuthority` and
 //! `Agent:EdgeSiteUrl`.
+//!
+//! Tenant data goes to the sync target (`AgentServices::sync_http` / `sync_tokens`): batch and
+//! blob ingest, the session socket, heartbeat, commands, the `sync.verify` manifest, staff sync
+//! and the PIN key, the `legacy.export` upload, site events, the print relay (queue report and
+//! hub) and the cloud-link watch.
+//!
+//! Deliberately left on the cloud, because they are about the agent and not the tenant's data:
+//! - enrolment and code redeem (`hosting/enroll.rs`, `transport/enrollment.rs`): the cloud
+//!   issues the agent's identity;
+//! - bootstrap (`bootstrap/workflow.rs`): part of enrolment, run before the store may exist;
+//! - setup tool-run events (`reporting/tool_run.rs`): setup telemetry, also run before the
+//!   store may exist. Events it cannot flush stay in the on-disk queue, which the running
+//!   service later sends to its sync target.
+//!
+//! A token rejection by the store never marks the cloud enrolment `reenroll_required`
+//! (`TokenProvider::for_store_instance`).
 
 use crate::config::AgentOptions;
 
