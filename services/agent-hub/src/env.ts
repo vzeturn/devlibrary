@@ -37,6 +37,14 @@ export interface Env {
   RT_API_TOKEN?: string;
   /** Audience tag of the Access application in front of /rt/v1; /rt/v1 refuses every call (403) without it. */
   RT_ACCESS_AUD?: string;
+  /** Cloudflare API token with Zone > DNS > Edit on azolo.vn only (secret, RT-2352 S5). */
+  CF_DNS_TOKEN?: string;
+  /** Zone id of azolo.vn. Without it and the token the on-site names are not published. */
+  CF_DNS_ZONE_ID?: string;
+  /** ACME account key, an ECDSA P-256 private JWK as JSON (secret). Without it no certificate is ordered. */
+  ACME_ACCOUNT_KEY?: string;
+  /** ACME directory URL; Let's Encrypt staging when unset. */
+  ACME_DIRECTORY?: string;
 }
 
 export interface AgentRow {
