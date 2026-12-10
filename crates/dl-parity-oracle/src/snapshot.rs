@@ -15,7 +15,7 @@ use crate::model::{Column, Snapshot, Table};
 use crate::value::from_sql;
 
 /// Numbers keep their exact source text (money never goes through `f64`).
-const RAW: dl_json::ParseOptions = dl_json::ParseOptions {
+pub(crate) const RAW: dl_json::ParseOptions = dl_json::ParseOptions {
     max_depth: 128,
     keep_raw_numbers: true,
 };
@@ -158,7 +158,12 @@ pub fn jsonl(t: &Table) -> String {
 
 /// Lowercase hex SHA-256 of `text`.
 pub fn sha256_hex(text: &str) -> String {
-    let d = Sha256::digest(text.as_bytes());
+    sha256_bytes(text.as_bytes())
+}
+
+/// Lower-case hex SHA-256 of `data`.
+pub(crate) fn sha256_bytes(data: &[u8]) -> String {
+    let d = Sha256::digest(data);
     let mut s = String::with_capacity(64);
     for b in d.as_ref() {
         let _ = write!(s, "{b:02x}");
@@ -211,12 +216,12 @@ pub fn write(snap: &Snapshot, dir: &Path) -> Result<(), Error> {
     Ok(())
 }
 
-fn field<'a>(v: &'a Value, k: &str, at: &str) -> Result<&'a Value, Error> {
+pub(crate) fn field<'a>(v: &'a Value, k: &str, at: &str) -> Result<&'a Value, Error> {
     v.get(k)
         .ok_or_else(|| Error::new(format!("{at}: manifest entry lacks '{k}'")))
 }
 
-fn text(v: &Value, k: &str, at: &str) -> Result<String, Error> {
+pub(crate) fn text(v: &Value, k: &str, at: &str) -> Result<String, Error> {
     field(v, k, at)?
         .as_str()
         .map(str::to_owned)

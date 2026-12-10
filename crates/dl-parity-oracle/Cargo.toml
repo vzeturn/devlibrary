@@ -24,6 +24,7 @@ dl-json.workspace = true
 dl-hash.workspace = true
 dl-cli.workspace = true
 dl-decimal.workspace = true
+dl-flate.workspace = true
 
 [lints]
 workspace = true

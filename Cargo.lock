@@ -379,6 +379,7 @@ version = "0.2.3"
 dependencies = [
  "dl-cli",
  "dl-decimal",
+ "dl-flate",
  "dl-hash",
  "dl-json",
  "dl-tds",
