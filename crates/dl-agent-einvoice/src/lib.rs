@@ -24,6 +24,7 @@ pub mod install;
 pub mod legacy;
 pub mod legacy_sql;
 pub mod log;
+pub mod mismatch_diag;
 pub mod module;
 pub mod money;
 pub mod ops;
