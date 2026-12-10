@@ -148,8 +148,8 @@ pub fn build(
                 )
             }),
             cloud: Arc::new(HttpCloudManifestSource::new(
-                s.http.clone(),
-                s.tokens.clone(),
+                s.sync_http.clone(),
+                s.sync_tokens.clone(),
             )),
             clock: s.clock.clone(),
             catalog: Arc::new(catalog.clone()),
@@ -219,8 +219,8 @@ pub fn build(
     }
     let channel = Arc::new(CommandChannel::new(
         CommandChannelParts {
-            http: s.http.clone(),
-            tokens: s.tokens.clone(),
+            http: s.sync_http.clone(),
+            tokens: s.sync_tokens.clone(),
             executor: Arc::new(executor),
             retry: s.retry.clone(),
             options: s.options.clone(),

@@ -8,6 +8,7 @@
 //! through [`RuntimeHooks`] ([`hooks`] lists this build's).
 
 use super::cli::{EXIT_FAILED, EXIT_OK, Unhandled, unhandled};
+use super::edge_target;
 use super::services::{
     BlobUploaderService, CaptureService, HeartbeatService, IdleWait, LoopService, SiteEventsLoop,
     UploaderService, run_resilient,
@@ -87,6 +88,11 @@ pub struct AgentServices {
     pub http: Arc<SyncHttpClient>,
     /// Access tokens.
     pub tokens: Arc<TokenProvider>,
+    /// Where ingest, heartbeat and commands go: [`Self::http`], or the store instance when
+    /// `edge_authority` is `site` ([`edge_target`]).
+    pub sync_http: Arc<SyncHttpClient>,
+    /// Access tokens of [`Self::sync_http`]'s instance.
+    pub sync_tokens: Arc<TokenProvider>,
     /// `outbox.db`.
     pub outbox: Arc<SqliteOutbox>,
     /// `blobs.db`.
@@ -138,6 +144,26 @@ impl AgentServices {
             clock.clone(),
             &log,
         ));
+        let (sync_http, sync_tokens) = match edge_target::store_url(&options)? {
+            None => (http.clone(), tokens.clone()),
+            Some(url) => {
+                let store = Arc::new(SyncHttpClient::new(
+                    url,
+                    SERVICE_TIMEOUT,
+                    Some(RequestSigner::new(key.clone(), clock.clone())),
+                    retry.clone(),
+                    &log,
+                )?);
+                let store_tokens = Arc::new(TokenProvider::new(
+                    store.clone(),
+                    secrets.clone(),
+                    paths.clone(),
+                    clock.clone(),
+                    &log,
+                ));
+                (store, store_tokens)
+            }
+        };
         let outbox = Arc::new(SqliteOutbox::open(
             paths.outbox_db(),
             options.outbox_cap_bytes,
@@ -169,6 +195,8 @@ impl AgentServices {
             key,
             http,
             tokens,
+            sync_http,
+            sync_tokens,
             outbox,
             blobs,
             runtime_config,
@@ -816,8 +844,8 @@ pub fn build_host(
     loops.push(Box::new(UploaderService {
         uploader: BatchUploader::new(
             services.outbox.clone(),
-            services.http.clone(),
-            services.tokens.clone(),
+            services.sync_http.clone(),
+            services.sync_tokens.clone(),
             &services.log,
             Some(services.clock.clone()),
             Some(o.parent_pending_escalate_minutes),
@@ -825,8 +853,8 @@ pub fn build_host(
         .with_parallel_streams(usize::try_from(o.upload_parallel_streams).unwrap_or(1))
         .with_session(crate::session::client_for(
             &o.session,
-            &services.http,
-            &services.tokens,
+            &services.sync_http,
+            &services.sync_tokens,
             &services.retry,
             &services.log,
             &parts.session_commands,
@@ -839,8 +867,8 @@ pub fn build_host(
         uploader: BlobUploader::new(
             services.blobs.clone(),
             &services.identity,
-            services.http.clone(),
-            services.tokens.clone(),
+            services.sync_http.clone(),
+            services.sync_tokens.clone(),
             &services.log,
         ),
         blobs_per_cycle: o.upload_blobs_per_cycle,
@@ -852,8 +880,8 @@ pub fn build_host(
             outbox: services.outbox.clone(),
             blobs: services.blobs.clone(),
             capture: status.clone(),
-            http: services.http.clone(),
-            tokens: services.tokens.clone(),
+            http: services.sync_http.clone(),
+            tokens: services.sync_tokens.clone(),
             config: services.runtime_config.clone(),
             clock: services.clock.clone(),
             health: services.health.clone(),
