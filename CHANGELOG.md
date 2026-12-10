@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- ops-registry: RT-2737 `bo.receiving.list.reportLines` (alias `bo.purRpt.receivingLines`, azolo-pur profile): read-only `SMILE_Pur_RptReceivingLines`, the posted receiving lines of the PUR report "13. Delivery". 625 ops; not in an agent release yet.
+
 - dl-agent: RT-2723 release 1.4.47 from main c390bf3 (the FO mismatch source numbers below); canary published 2026-12-10, stable after the 2 h gate.
 
 - dl-agent-einvoice: RT-2723 an FO amount mismatch error now also carries the numeric source columns of that folio line, up to 10 sibling split rows and their items (one extra SELECT, only on mismatch). The amount check is unchanged.
