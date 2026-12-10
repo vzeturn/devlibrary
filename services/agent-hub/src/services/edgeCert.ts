@@ -64,7 +64,8 @@ async function expectedName(db: D1Database, agentId: string): Promise<string | n
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-async function pointName(db: D1Database, row: EdgeCertRow, dns: DnsProvider | null): Promise<void> {
+/** A failure sets `next_attempt_at`, which holds heartbeats back; the cron pass retries regardless. */
+async function pointName(db: D1Database, row: EdgeCertRow, dns: DnsProvider | null, now: number): Promise<void> {
   if (row.dns_ip === row.lan_ip) return;
   if (!dns) {
     if (row.last_error !== 'dns_not_configured') await setError(db, row.agent_id, 'dns_not_configured', row.next_attempt_at);
@@ -74,8 +75,10 @@ async function pointName(db: D1Database, row: EdgeCertRow, dns: DnsProvider | nu
     await dns.upsertA(row.name, row.lan_ip);
     await setDnsIp(db, row.agent_id, row.lan_ip);
   } catch (err) {
+    // A wait already running is not extended, or frequent cron passes would put the ACME order off for ever.
+    const retryAt = row.next_attempt_at > now ? row.next_attempt_at : now + RETRY_SECONDS;
     logError('edge_dns_failed', err, { agent_id: row.agent_id, name: row.name });
-    await setError(db, row.agent_id, `dns: ${message(err)}`, row.next_attempt_at);
+    await setError(db, row.agent_id, `dns: ${message(err)}`, retryAt);
   }
 }
 
@@ -129,7 +132,7 @@ export async function observeEdge(env: Env, agent: AgentRow, hb: HeartbeatBody, 
   });
   const row = await getEdgeCert(env.DB, agent.id);
   if (!row) throw new Error('edge_certs row missing after save');
-  await pointName(env.DB, row, deps.dns);
+  if (row.next_attempt_at <= now) await pointName(env.DB, row, deps.dns, now);
   await push(env.DB, row, now);
 }
 
@@ -142,7 +145,7 @@ export async function reconcileEdgeCerts(env: Env, now: number, deps: EdgeDeps =
     if (row.cert_pem && (row.not_after ?? 0) - now < ALERT_BEFORE) {
       logError('edge_cert_expiring', new Error(row.last_error ?? 'not renewed'), { agent_id: row.agent_id, name: row.name, not_after: row.not_after });
     }
-    await pointName(env.DB, row, deps.dns);
+    await pointName(env.DB, row, deps.dns, now);
     if (!due(row, now) || row.next_attempt_at > now || orders >= ISSUES_PER_RUN) continue;
     if (!deps.acme) {
       logError('edge_acme_not_configured', new Error('certificate due'), { agent_id: row.agent_id, name: row.name });

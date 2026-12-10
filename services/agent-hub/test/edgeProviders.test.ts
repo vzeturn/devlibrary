@@ -43,7 +43,7 @@ describe('cloudflare DNS', () => {
 });
 
 describe('ACME client', () => {
-  async function run(authzStatus: 'valid' | 'invalid') {
+  async function run(authzStatus: 'valid' | 'invalid', removeFails = false) {
     const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
     const accountKey = (await crypto.subtle.exportKey('jwk', pair.privateKey)) as JsonWebKey;
     const txt: string[] = [];
@@ -54,6 +54,7 @@ describe('ACME client', () => {
       },
       async removeTxt(name) {
         txt.push(`remove ${name}`);
+        if (removeFails) throw new Error('cloudflare down');
       },
     };
     let answered = false;
@@ -96,6 +97,12 @@ describe('ACME client', () => {
 
   it('removes the TXT record when validation fails', async () => {
     const { txt, issued } = await run('invalid');
+    await expect(issued).rejects.toThrow('is invalid');
+    expect(txt).toHaveLength(2);
+  });
+
+  it('reports the ACME error, not the failed TXT removal', async () => {
+    const { txt, issued } = await run('invalid', true);
     await expect(issued).rejects.toThrow('is invalid');
     expect(txt).toHaveLength(2);
   });

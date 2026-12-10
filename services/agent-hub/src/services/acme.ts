@@ -1,5 +1,6 @@
 // A small ACME (RFC 8555) client: one dns-01 order for one name from a ready-made CSR.
 import { toBase64 } from '../domain/der';
+import { logError } from '../lib/http';
 import type { DnsProvider } from './dnsProvider';
 
 /** Used unless ACME_DIRECTORY says otherwise, so nothing reaches production by accident. */
@@ -110,7 +111,8 @@ export function acmeIssuer(o: AcmeOptions): AcmeIssuer {
         await post(challenge.url, {});
         await poll<Authorization>(url, 'valid');
       } finally {
-        await o.dns.removeTxt(record, value);
+        // A leftover TXT record is harmless; throwing here would replace the ACME error.
+        await o.dns.removeTxt(record, value).catch((err: unknown) => logError('edge_txt_cleanup_failed', err, { name: record }));
       }
     }
 

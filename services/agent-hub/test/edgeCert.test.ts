@@ -147,6 +147,28 @@ describe('CSR name check', () => {
   });
 });
 
+describe('failing DNS', () => {
+  it('is left to the cron pass by later heartbeats', async () => {
+    let calls = 0;
+    const down: DnsProvider = {
+      ...dns,
+      async upsertA() {
+        calls++;
+        throw new Error('cloudflare down');
+      },
+    };
+    deps = { ...deps, dns: down };
+    await observe();
+    expect(await row()).toMatchObject({ next_attempt_at: T0 + 3600 });
+    await observe({}, T0 + 60);
+    await observe({}, T0 + 120);
+    expect(calls).toBe(1);
+    await reconcileEdgeCerts(env, T0 + 180, deps);
+    expect(calls).toBe(2);
+    expect(await row()).toMatchObject({ next_attempt_at: T0 + 3600 });
+  });
+});
+
 describe('certificate', () => {
   it('is issued by the cron pass and pushed once on the next heartbeat', async () => {
     await observe();
