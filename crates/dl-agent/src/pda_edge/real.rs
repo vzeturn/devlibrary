@@ -27,7 +27,7 @@ fn run_text(prog: &str, args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
-fn powershell(script: &str) -> Result<String, String> {
+pub(crate) fn powershell(script: &str) -> Result<String, String> {
     run_text(
         "powershell",
         &["-NoProfile", "-NonInteractive", "-Command", script],

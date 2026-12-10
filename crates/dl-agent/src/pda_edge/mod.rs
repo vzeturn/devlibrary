@@ -2,7 +2,8 @@
 //! the store host (RT-2352 slice S4, docs/decisions/0015-lan-first-pda-order-on-site.md).
 //!
 //! Scope of this slice: preflight, the pinned runtime and Postgres, sealed secrets, backup
-//! before migrate with rollback, and `status`. Certificate, DNS and firewall are slice S5.
+//! before migrate with rollback, and `status`. The certificate, its DNS name and the firewall rule
+//! are in `cert` (slice S5).
 //! Every outside effect sits behind a trait so the tests run on any host; the real
 //! implementations (`real`, `services::Scm`) are only exercised on Windows.
 
@@ -11,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 use dl_json::Value;
 
+pub mod cert;
 pub mod cli;
 pub mod install;
 pub mod local_dns;
@@ -50,6 +52,10 @@ pub mod code {
     pub const LOCAL_DNS_MISSING: &str = "EDGE_LOCAL_DNS_MISSING";
     /// `modules.pda_edge` holds a value the DNS probe cannot use.
     pub const CONFIG_INVALID: &str = "EDGE_CONFIG_INVALID";
+    /// The on-site certificate could not be requested, installed or served.
+    pub const CERT_FAILED: &str = "EDGE_CERT_FAILED";
+    /// The installed certificate has under 21 days left.
+    pub const CERT_EXPIRING: &str = "EDGE_CERT_EXPIRING";
     /// Something else listens on 443.
     pub const PORT_443_BUSY: &str = "EDGE_PORT_443_BUSY";
     /// Under 4 GB free RAM or 20 GB free disk.
