@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "ce6ac3b1a8057f0e0958ad6ad5c7045106a38292d86fa1d8188fd4d3f39f2c92",
+    "allowlist_hash": "0896106262a6a6215513605f81b371669b933e11ab37160ac2a4217c862c3616",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -455,7 +455,8 @@
       "SMILE_Pur_SecReportGrants",
       "SMILE_Pur_SecReportGrantsSet",
       "SMILE_Pur_StrHandoff",
-      "SMILE_Pur_StrReopen"
+      "SMILE_Pur_StrReopen",
+      "SMILE_Pur_RptReceivingLines"
     ],
     "tables": [
       {
@@ -469,6 +470,7 @@
         "name": "AdditionalName",
         "columns": [
           "ACancelNum",
+          "AProfileNum",
           "Address1",
           "AdtStatus",
           "ArrivalTime",
@@ -486,6 +488,8 @@
           "NationalityCode",
           "PassportNum",
           "SequenceNum",
+          "Title",
+          "VIPLevel",
           "VisaNum"
         ]
       },
@@ -794,6 +798,12 @@
         ]
       },
       {
+        "name": "BreakFastCheck",
+        "columns": [
+          "FolioNum"
+        ]
+      },
+      {
         "name": "BreakfastCode",
         "columns": [
           "BFDescription",
@@ -1004,6 +1014,15 @@
         ]
       },
       {
+        "name": "COJobConfig",
+        "columns": [
+          "HotelID",
+          "Job",
+          "nSeq",
+          "RoomType"
+        ]
+      },
+      {
         "name": "CommentCode",
         "columns": [
           "CommentCode",
@@ -1158,6 +1177,21 @@
           "FloorName",
           "FloorNum",
           "HotelID"
+        ]
+      },
+      {
+        "name": "FloorObjects",
+        "columns": [
+          "FloorNum",
+          "HotelID",
+          "ObjectAttr2",
+          "ObjectID",
+          "ObjectText",
+          "ObjectType",
+          "ObjectX",
+          "ObjectX2",
+          "ObjectY",
+          "ObjectY2"
         ]
       },
       {
@@ -1331,6 +1365,18 @@
         ]
       },
       {
+        "name": "FolioCOCheckList",
+        "columns": [
+          "ChangedClerkID",
+          "ChangedTime",
+          "COJob",
+          "Comment",
+          "FolioNum",
+          "HotelID",
+          "nSeq"
+        ]
+      },
+      {
         "name": "FolioLogDef",
         "columns": [
           "FieldDescription",
@@ -1378,6 +1424,15 @@
           "TransactionSubCode",
           "VoidTransactionFlag",
           "XRef"
+        ]
+      },
+      {
+        "name": "FolioVoucher",
+        "columns": [
+          "FolioNum",
+          "HotelID",
+          "IsCancel",
+          "VoucherNo"
         ]
       },
       {
@@ -2119,6 +2174,29 @@
         ]
       },
       {
+        "name": "MaintainJob",
+        "columns": [
+          "CreateBy",
+          "CreateTime",
+          "Description",
+          "HotelID",
+          "IsCancel",
+          "IsFinished",
+          "isHold",
+          "IsWorking",
+          "JobDesc",
+          "JobID",
+          "LastChangeBy",
+          "LastChangeTime",
+          "nSeq",
+          "Prio",
+          "QTy",
+          "Ref",
+          "RoomCode",
+          "RqDept"
+        ]
+      },
+      {
         "name": "MaitainJobDef",
         "columns": [
           "HotelID",
@@ -2196,6 +2274,42 @@
         ]
       },
       {
+        "name": "MemberList",
+        "columns": [
+          "BusinessType",
+          "CardType",
+          "CompanyName",
+          "HotelID",
+          "IsCancel",
+          "MasterRelation",
+          "MemberCat",
+          "MemberID",
+          "MemberName",
+          "MemberSubID",
+          "MemberType",
+          "Nationality",
+          "PaymentMethod",
+          "Status",
+          "Title"
+        ]
+      },
+      {
+        "name": "MemberRelation",
+        "columns": [
+          "Code",
+          "Description",
+          "HotelID"
+        ]
+      },
+      {
+        "name": "MemberStatus",
+        "columns": [
+          "Description",
+          "HotelID",
+          "StsCode"
+        ]
+      },
+      {
         "name": "MemberType",
         "columns": [
           "DscCode",
@@ -2233,6 +2347,15 @@
         ]
       },
       {
+        "name": "OwnerExp",
+        "columns": [
+          "Amount",
+          "ExpCode",
+          "Notes",
+          "RoomCode"
+        ]
+      },
+      {
         "name": "OwnerExpList",
         "columns": [
           "AccNo",
@@ -2246,6 +2369,24 @@
           "STaxRate",
           "TaxAcc",
           "TaxRate"
+        ]
+      },
+      {
+        "name": "OwnerMonthExp",
+        "columns": [
+          "nSeq",
+          "OwnerID",
+          "Period",
+          "RoomCode"
+        ]
+      },
+      {
+        "name": "OwnerMonthIncome",
+        "columns": [
+          "nSeq",
+          "OwnerID",
+          "Period",
+          "RoomCode"
         ]
       },
       {
@@ -2653,6 +2794,32 @@
         ]
       },
       {
+        "name": "RoomMaintainant",
+        "columns": [
+          "AssignDept",
+          "AssignStaff",
+          "BeginTime",
+          "CompleteTime",
+          "EndTime",
+          "HotelID",
+          "MaintainSeq",
+          "nSeq",
+          "PendingNotes"
+        ]
+      },
+      {
+        "name": "RoomMapInfor",
+        "columns": [
+          "Floor",
+          "HotelID",
+          "RoomCode",
+          "RoomHeight",
+          "RoomLeft",
+          "RoomTop",
+          "RoomWidth"
+        ]
+      },
+      {
         "name": "RoomOOS",
         "columns": [
           "ClearBy",
@@ -2757,6 +2924,32 @@
           "ActCode",
           "ActDescription",
           "HotelID"
+        ]
+      },
+      {
+        "name": "SalesActive",
+        "columns": [
+          "ActionBy",
+          "ActionCode",
+          "ActionDate",
+          "ActionNote",
+          "ActionResult",
+          "CancelBy",
+          "CancelTime",
+          "ClientFolioNum",
+          "HotelID",
+          "isCancel",
+          "LastChangeBy",
+          "LastChangeTime",
+          "RaiseBy",
+          "RaiseDate",
+          "ResultCode",
+          "ResultTime",
+          "SalesPerson",
+          "seq",
+          "TraceDate",
+          "TraceNote",
+          "TraceResult"
         ]
       },
       {
@@ -2980,6 +3173,31 @@
           "start_date",
           "StatusTime",
           "wktime"
+        ]
+      },
+      {
+        "name": "TelephonePending",
+        "columns": [
+          "FolioNum",
+          "FolioSubNum",
+          "HotelID",
+          "IOStatus",
+          "IOTime",
+          "InterfaceTime",
+          "NewRoom",
+          "PendingFlag",
+          "PendingFlag5",
+          "RmMove",
+          "RoomCode",
+          "SeqID"
+        ]
+      },
+      {
+        "name": "TelProp",
+        "columns": [
+          "COSSts",
+          "DNDSts",
+          "RoomNo"
         ]
       },
       {
@@ -3240,6 +3458,55 @@
         ]
       },
       {
+        "name": "UserDefine2",
+        "columns": [
+          "Description",
+          "UserDefCode"
+        ]
+      },
+      {
+        "name": "UserDefine3",
+        "columns": [
+          "Description",
+          "UserDefCode"
+        ]
+      },
+      {
+        "name": "UserDefine4",
+        "columns": [
+          "Description",
+          "UserDefCode"
+        ]
+      },
+      {
+        "name": "UserDefine5",
+        "columns": [
+          "Description",
+          "UserDefCode"
+        ]
+      },
+      {
+        "name": "UserDefine6",
+        "columns": [
+          "Description",
+          "UserDefCode"
+        ]
+      },
+      {
+        "name": "UserDefine7",
+        "columns": [
+          "Description",
+          "UserDefCode"
+        ]
+      },
+      {
+        "name": "UserDefine8",
+        "columns": [
+          "Description",
+          "UserDefCode"
+        ]
+      },
+      {
         "name": "UserDefineDef",
         "columns": [
           "Content",
@@ -3329,238 +3596,6 @@
           "ParaName",
           "ParaString",
           "WSID"
-        ]
-      },
-      {
-        "name": "MemberList",
-        "columns": [
-          "BusinessType",
-          "CardType",
-          "CompanyName",
-          "HotelID",
-          "IsCancel",
-          "MasterRelation",
-          "MemberCat",
-          "MemberID",
-          "MemberName",
-          "MemberSubID",
-          "MemberType",
-          "Nationality",
-          "PaymentMethod",
-          "Status",
-          "Title"
-        ]
-      },
-      {
-        "name": "MemberRelation",
-        "columns": [
-          "Code",
-          "Description",
-          "HotelID"
-        ]
-      },
-      {
-        "name": "MemberStatus",
-        "columns": [
-          "Description",
-          "HotelID",
-          "StsCode"
-        ]
-      },
-      {
-        "name": "FloorObjects",
-        "columns": [
-          "FloorNum",
-          "HotelID",
-          "ObjectAttr2",
-          "ObjectID",
-          "ObjectText",
-          "ObjectType",
-          "ObjectX",
-          "ObjectX2",
-          "ObjectY",
-          "ObjectY2"
-        ]
-      },
-      {
-        "name": "OwnerExp",
-        "columns": [
-          "Amount",
-          "ExpCode",
-          "Notes",
-          "RoomCode"
-        ]
-      },
-      {
-        "name": "OwnerMonthExp",
-        "columns": [
-          "nSeq",
-          "OwnerID",
-          "Period",
-          "RoomCode"
-        ]
-      },
-      {
-        "name": "OwnerMonthIncome",
-        "columns": [
-          "nSeq",
-          "OwnerID",
-          "Period",
-          "RoomCode"
-        ]
-      },
-      {
-        "name": "RoomMapInfor",
-        "columns": [
-          "Floor",
-          "HotelID",
-          "RoomCode",
-          "RoomHeight",
-          "RoomLeft",
-          "RoomTop",
-          "RoomWidth"
-        ]
-      },
-      {
-        "name": "SalesActive",
-        "columns": [
-          "ActionBy",
-          "ActionCode",
-          "ActionDate",
-          "ActionNote",
-          "ActionResult",
-          "CancelBy",
-          "CancelTime",
-          "ClientFolioNum",
-          "HotelID",
-          "isCancel",
-          "LastChangeBy",
-          "LastChangeTime",
-          "RaiseBy",
-          "RaiseDate",
-          "ResultCode",
-          "ResultTime",
-          "SalesPerson",
-          "seq",
-          "TraceDate",
-          "TraceNote",
-          "TraceResult"
-        ]
-      },
-      {
-        "name": "UserDefine2",
-        "columns": [
-          "Description",
-          "UserDefCode"
-        ]
-      },
-      {
-        "name": "UserDefine3",
-        "columns": [
-          "Description",
-          "UserDefCode"
-        ]
-      },
-      {
-        "name": "UserDefine4",
-        "columns": [
-          "Description",
-          "UserDefCode"
-        ]
-      },
-      {
-        "name": "UserDefine5",
-        "columns": [
-          "Description",
-          "UserDefCode"
-        ]
-      },
-      {
-        "name": "UserDefine6",
-        "columns": [
-          "Description",
-          "UserDefCode"
-        ]
-      },
-      {
-        "name": "UserDefine7",
-        "columns": [
-          "Description",
-          "UserDefCode"
-        ]
-      },
-      {
-        "name": "UserDefine8",
-        "columns": [
-          "Description",
-          "UserDefCode"
-        ]
-      },
-      {
-        "name": "MaintainJob",
-        "columns": [
-          "CreateBy",
-          "CreateTime",
-          "Description",
-          "HotelID",
-          "IsCancel",
-          "IsFinished",
-          "isHold",
-          "IsWorking",
-          "JobDesc",
-          "JobID",
-          "LastChangeBy",
-          "LastChangeTime",
-          "nSeq",
-          "Prio",
-          "QTy",
-          "Ref",
-          "RoomCode",
-          "RqDept"
-        ]
-      },
-      {
-        "name": "RoomMaintainant",
-        "columns": [
-          "AssignDept",
-          "AssignStaff",
-          "BeginTime",
-          "CompleteTime",
-          "EndTime",
-          "HotelID",
-          "MaintainSeq",
-          "nSeq",
-          "PendingNotes"
-        ]
-      },
-      {
-        "name": "FolioVoucher",
-        "columns": [
-          "FolioNum",
-          "HotelID",
-          "IsCancel",
-          "VoucherNo"
-        ]
-      },
-      {
-        "name": "COJobConfig",
-        "columns": [
-          "HotelID",
-          "Job",
-          "nSeq",
-          "RoomType"
-        ]
-      },
-      {
-        "name": "FolioCOCheckList",
-        "columns": [
-          "ChangedClerkID",
-          "ChangedTime",
-          "COJob",
-          "Comment",
-          "FolioNum",
-          "HotelID",
-          "nSeq"
         ]
       }
     ],
@@ -3905,8 +3940,19 @@
         "fo.housekeeping.list.jobAssignments",
         "fo.room.list.places",
         "fo.reservation.search.voucherFolios",
+        "fo.reservation.list.page",
+        "fo.reservation.list.names",
+        "fo.reservation.list.balances",
         "fo.housekeeping.list.coJobs",
-        "fo.housekeeping.list.coCheckList"
+        "fo.housekeeping.list.coCheckList",
+        "fo.service.list.phonePending",
+        "fo.stay.list.guestsByStatus",
+        "fo.stay.list.guestsByFolio",
+        "fo.stay.list.phoneStays",
+        "fo.stay.list.phoneDepartures",
+        "fo.service.list.phoneRooms",
+        "fo.report.list.breakfastStays",
+        "fo.report.list.breakfastChecks"
       ]
     },
     "azolo-pur": {
@@ -4137,7 +4183,8 @@
         "bo.inventory.list.itemDefsAfter",
         "bo.po.list.headersAfter",
         "bo.storeRequisition.handoff",
-        "bo.storeRequisition.reopen"
+        "bo.storeRequisition.reopen",
+        "bo.receiving.list.reportLines"
       ]
     },
     "azolo-bo": {
@@ -7870,6 +7917,66 @@
     {
       "from": "bo.purStr.reopen",
       "to": "bo.storeRequisition.reopen",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.reservation.listPage",
+      "to": "fo.reservation.list.page",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.reservation.listNames",
+      "to": "fo.reservation.list.names",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.reservation.listBalances",
+      "to": "fo.reservation.list.balances",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purRpt.receivingLines",
+      "to": "bo.receiving.list.reportLines",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.telephone.pending",
+      "to": "fo.service.list.phonePending",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.telephone.guestsByStatus",
+      "to": "fo.stay.list.guestsByStatus",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.telephone.guestsByFolio",
+      "to": "fo.stay.list.guestsByFolio",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.telephone.stays",
+      "to": "fo.stay.list.phoneStays",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.telephone.departures",
+      "to": "fo.stay.list.phoneDepartures",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.telephone.rooms",
+      "to": "fo.service.list.phoneRooms",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.report.breakfastStays",
+      "to": "fo.report.list.breakfastStays",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.report.breakfastChecks",
+      "to": "fo.report.list.breakfastChecks",
       "until": "2027-02-28"
     }
   ],
@@ -39148,6 +39255,220 @@
       ]
     },
     {
+      "name": "fo.reservation.list.page",
+      "manifest_name": "fo.reservation.listPage",
+      "manifest_index": 645,
+      "family": "fo",
+      "area": "reservation",
+      "verb": "list",
+      "sub": "page",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "GroupCode",
+              "ArrivalDate",
+              "DepartureDate",
+              "NumRoom",
+              "NumAdult",
+              "NumChild",
+              "RoomTypeCode",
+              "OriginCode",
+              "RoomRateCode",
+              "PackageCode",
+              "RoomCode",
+              "RateAmount",
+              "BuildingCode",
+              "TravelAgent1Code",
+              "TravelAgent2Code",
+              "ARAccountNumber",
+              "CancelNum",
+              "NoShowFlag",
+              "ReservationClerkID",
+              "ReservationTime"
+            ],
+            "where": [
+              {
+                "column": "ReservationTime",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "ReservationTime",
+                "op": "<=",
+                "param": {
+                  "name": "toDate",
+                  "type": "date",
+                  "arg": "toDate"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "folioFrom",
+                  "type": "bigint",
+                  "arg": "folioFrom"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "folioTo",
+                  "type": "bigint",
+                  "arg": "folioTo"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.list.names",
+      "manifest_name": "fo.reservation.listNames",
+      "manifest_index": 646,
+      "family": "fo",
+      "area": "reservation",
+      "verb": "list",
+      "sub": "names",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "AdditionalName",
+            "columns": [
+              "FolioNum",
+              "AProfileNum",
+              "ACancelNum",
+              "LastName",
+              "FirstName",
+              "CompanyName",
+              "Address1",
+              "ArrivalTime",
+              "DepartureTime"
+            ],
+            "where": [
+              {
+                "column": "AdtStatus",
+                "op": "=",
+                "param": {
+                  "name": "active",
+                  "type": "int",
+                  "value": 1
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "folioFrom",
+                  "type": "bigint",
+                  "arg": "folioFrom"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "folioTo",
+                  "type": "bigint",
+                  "arg": "folioTo"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum",
+              "IdAddition"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.list.balances",
+      "manifest_name": "fo.reservation.listBalances",
+      "manifest_index": 647,
+      "family": "fo",
+      "area": "reservation",
+      "verb": "list",
+      "sub": "balances",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "FolioNum"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "folioFrom",
+                  "type": "bigint",
+                  "arg": "folioFrom"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "folioTo",
+                  "type": "bigint",
+                  "arg": "folioTo"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "TransactionAmount",
+                "as": "balance"
+              }
+            ],
+            "group_by": [
+              "FolioNum"
+            ],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.report.list.revenueFacts",
       "manifest_name": "fo.revenue.facts",
       "manifest_index": 556,
@@ -45209,6 +45530,496 @@
               "size": 500
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "bo.receiving.list.reportLines",
+      "manifest_name": "bo.purRpt.receivingLines",
+      "manifest_index": 648,
+      "family": "bo",
+      "area": "receiving",
+      "verb": "list",
+      "sub": "reportLines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_RptReceivingLines",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "FromDate",
+              "type": "varchar",
+              "arg": "fromDate",
+              "size": 10
+            },
+            {
+              "name": "ToDate",
+              "type": "varchar",
+              "arg": "toDate",
+              "size": 10
+            },
+            {
+              "name": "VendorCodes",
+              "type": "varchar",
+              "arg": "vendorCodes",
+              "size": 400,
+              "nullable": true
+            },
+            {
+              "name": "FromRVC",
+              "type": "int",
+              "arg": "fromRvc",
+              "nullable": true
+            },
+            {
+              "name": "ToRVC",
+              "type": "int",
+              "arg": "toRvc",
+              "nullable": true
+            },
+            {
+              "name": "MaxRows",
+              "type": "int",
+              "arg": "maxRows"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.service.list.phonePending",
+      "manifest_name": "fo.telephone.pending",
+      "manifest_index": 649,
+      "family": "fo",
+      "area": "service",
+      "verb": "list",
+      "sub": "phonePending",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "TelephonePending",
+            "columns": [
+              "SeqID",
+              "FolioNum",
+              "FolioSubNum",
+              "RoomCode",
+              "PendingFlag",
+              "InterfaceTime",
+              "IOStatus",
+              "IOTime",
+              "PendingFlag5",
+              "RmMove",
+              "NewRoom",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "InterfaceTime",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "InterfaceTime",
+                "op": "<",
+                "param": {
+                  "name": "beforeDate",
+                  "type": "date",
+                  "arg": "beforeDate"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.stay.list.guestsByStatus",
+      "manifest_name": "fo.telephone.guestsByStatus",
+      "manifest_index": 650,
+      "family": "fo",
+      "area": "stay",
+      "verb": "list",
+      "sub": "guestsByStatus",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "AdditionalName",
+            "columns": [
+              "IdAddition",
+              "AdtStatus",
+              "FolioNum",
+              "FolioSubNum",
+              "ConfirmNum",
+              "Title",
+              "LastName",
+              "FirstName",
+              "VIPLevel",
+              "NationalityCode",
+              "CompanyName",
+              "ACancelNum"
+            ],
+            "where": [
+              {
+                "column": "AdtStatus",
+                "op": "=",
+                "param": {
+                  "name": "adtStatus",
+                  "type": "int",
+                  "arg": "adtStatus"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.stay.list.guestsByFolio",
+      "manifest_name": "fo.telephone.guestsByFolio",
+      "manifest_index": 651,
+      "family": "fo",
+      "area": "stay",
+      "verb": "list",
+      "sub": "guestsByFolio",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "AdditionalName",
+            "columns": [
+              "IdAddition",
+              "AdtStatus",
+              "FolioNum",
+              "FolioSubNum",
+              "ConfirmNum",
+              "Title",
+              "LastName",
+              "FirstName",
+              "VIPLevel",
+              "NationalityCode",
+              "CompanyName",
+              "ACancelNum"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "folioFrom",
+                  "type": "bigint",
+                  "arg": "folioFrom"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "folioTo",
+                  "type": "bigint",
+                  "arg": "folioTo"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.stay.list.phoneStays",
+      "manifest_name": "fo.telephone.stays",
+      "manifest_index": 652,
+      "family": "fo",
+      "area": "stay",
+      "verb": "list",
+      "sub": "phoneStays",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "FolioSubNum",
+              "ConfirmNum",
+              "RoomCode",
+              "ArrivalDate",
+              "DepartureDate",
+              "NumAdult",
+              "NumChild",
+              "GroupCode",
+              "NoShowFlag",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "folioFrom",
+                  "type": "bigint",
+                  "arg": "folioFrom"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "folioTo",
+                  "type": "bigint",
+                  "arg": "folioTo"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.stay.list.phoneDepartures",
+      "manifest_name": "fo.telephone.departures",
+      "manifest_index": 653,
+      "family": "fo",
+      "area": "stay",
+      "verb": "list",
+      "sub": "phoneDepartures",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "FolioSubNum",
+              "ConfirmNum",
+              "RoomCode",
+              "ArrivalDate",
+              "DepartureDate",
+              "NumAdult",
+              "NumChild",
+              "GroupCode",
+              "NoShowFlag",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "DepartureDate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "DepartureDate",
+                "op": "<",
+                "param": {
+                  "name": "beforeDate",
+                  "type": "date",
+                  "arg": "beforeDate"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.service.list.phoneRooms",
+      "manifest_name": "fo.telephone.rooms",
+      "manifest_index": 654,
+      "family": "fo",
+      "area": "service",
+      "verb": "list",
+      "sub": "phoneRooms",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "TelProp",
+            "columns": [
+              "RoomNo",
+              "DNDSts",
+              "COSSts"
+            ],
+            "where": [],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.breakfastStays",
+      "manifest_name": "fo.report.breakfastStays",
+      "manifest_index": 655,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "breakfastStays",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "ConfirmNum",
+              "LastName",
+              "FirstName",
+              "RoomCode",
+              "RoomTypeCode",
+              "Booker",
+              "Notice",
+              "NumAdult",
+              "NumChild",
+              "ArrivalDate",
+              "DepartureDate",
+              "BreakfastCode",
+              "CancelNum"
+            ],
+            "where": [
+              {
+                "column": "ArrivalDate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "ArrivalDate",
+                "op": "<",
+                "param": {
+                  "name": "beforeDate",
+                  "type": "date",
+                  "arg": "beforeDate"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.breakfastChecks",
+      "manifest_name": "fo.report.breakfastChecks",
+      "manifest_index": 656,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "breakfastChecks",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "BreakFastCheck",
+            "columns": [
+              "FolioNum"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "folioFrom",
+                  "type": "bigint",
+                  "arg": "folioFrom"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "folioTo",
+                  "type": "bigint",
+                  "arg": "folioTo"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "count",
+                "as": "Checks"
+              }
+            ],
+            "group_by": [
+              "FolioNum"
+            ],
+            "date_bucket": []
+          }
         }
       ]
     }

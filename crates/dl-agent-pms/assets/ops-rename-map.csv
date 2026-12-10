@@ -290,6 +290,7 @@ bo.purRcv.postLoadBack,bo.receiving.unpost.receipt,rename: SMILE domain area <fa
 bo.purRcv.postLogs,bo.receiving.list.postLogs,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.purRcv.postReceipts,bo.receiving.list.postReceipts,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.purRcv.queue,bo.receiving.get.queue,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+bo.purRpt.receivingLines,bo.receiving.list.reportLines,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.purSec.boUsers,bo.security.list.boUsers,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.purSec.clerkHotelsApply,bo.security.apply.clerkHotels,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.purSec.clerkLevelDelete,bo.security.delete.clerkLevel,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
