@@ -14,7 +14,7 @@ Agents verify manifests against the public keys baked in at build time (`DL_AGEN
 6. Drop the old key: in a LATER release build with only the rel-2027 public key. Run the same path.
 7. Retire the old seed once the fleet is on the release from step 6: delete the seed file and any backup, record the date in the tracker.
 
-2026-12-10: step 5 done (1.4.45 stable, signed rel-2027).
+2026-12-10: step 5 done (1.4.45 stable, signed rel-2027). Step 6 done (1.4.46 stable, rel-2027 only). Step 7 done: old seed deleted from the iMac, the cloud kits, the local kit env files and SSM. Transcripts and backups were not scrubbed. Releases are signed only by the main session on the iMac; the runner has no seed.
 
 The hub serves the stored 1.4.44 bridge manifest to dl-agent agents older than 1.4.44 (`services/agent-hub/src/services/releases.ts`), so their recovery does not need the old seed.
 
@@ -23,6 +23,8 @@ Rollback: before step 6 the old key still works everywhere; if step 5 fails, sig
 ## 2. Hub product keys
 
 Admin routes (`services/agent-hub/src/routes/admin.ts`): `POST /admin/product-keys` (create, body product and label, the secret is shown once), `GET /admin/product-keys` (list with `last_used`, `revoked_at`), `DELETE /admin/product-keys/:id` (revoke).
+
+Current keys are in SSM as `/hubvn/devlibrary/DL_PRODUCT_KEY_<PRODUCT>` (arrival, backup, einvoice, hotellink); update them on every rotation.
 
 1. Create the new key with POST and hand it to the consumer by env or pipe, never in chat or a file in the repo.
 2. Overlap: both keys valid while the consumer switches.
