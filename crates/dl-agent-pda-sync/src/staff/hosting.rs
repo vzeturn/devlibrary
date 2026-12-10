@@ -101,8 +101,10 @@ pub fn services(
 /// keeps no state of its own besides the secret store, so a second instance is the same
 /// key) and `nudge`.
 pub fn cashier_support(s: &AgentServices, nudge: Arc<StaffSyncNudge>) -> CashierSupport {
-    let cloud: Arc<dyn StaffCloud> =
-        Arc::new(StaffCloudClient::new(s.http.clone(), s.tokens.clone()));
+    let cloud: Arc<dyn StaffCloud> = Arc::new(StaffCloudClient::new(
+        s.sync_http.clone(),
+        s.sync_tokens.clone(),
+    ));
     CashierSupport::new(
         Arc::new(PinKeyProvider::new(s.secrets.clone(), cloud)),
         nudge,
@@ -117,8 +119,10 @@ pub fn runner(s: &AgentServices) -> StaffSyncRunner {
         crate::config::sql::agent_connection_for(&identity, &*secrets)
             .map_err(|e| Box::new(e) as super::StaffError)
     }));
-    let cloud: Arc<dyn StaffCloud> =
-        Arc::new(StaffCloudClient::new(s.http.clone(), s.tokens.clone()));
+    let cloud: Arc<dyn StaffCloud> = Arc::new(StaffCloudClient::new(
+        s.sync_http.clone(),
+        s.sync_tokens.clone(),
+    ));
     let keys = Arc::new(PinKeyProvider::new(s.secrets.clone(), cloud.clone()));
     StaffSyncRunner::new(
         StaffSyncParts {

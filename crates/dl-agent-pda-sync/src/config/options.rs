@@ -93,6 +93,11 @@ impl Default for SessionOptions {
 pub struct AgentOptions {
     /// Cloud base URL. Normally written by `enroll`.
     pub cloud_url: Option<String>,
+    /// `site` sends ingest and commands to [`Self::edge_site_url`]; anything else (default)
+    /// keeps them on the cloud. Set in step with the tenant's `edge_authority` (RT-2352 S8).
+    pub edge_authority: Option<String>,
+    /// Base URL of the store instance, used only when the authority is `site`.
+    pub edge_site_url: Option<String>,
     /// State directory. Default [`default_data_dir`]; `None` only when configured as null.
     pub data_dir: Option<String>,
     /// Seconds between heartbeats (15).
@@ -145,6 +150,8 @@ impl Default for AgentOptions {
     fn default() -> AgentOptions {
         AgentOptions {
             cloud_url: None,
+            edge_authority: None,
+            edge_site_url: None,
             data_dir: Some(default_data_dir().to_string_lossy().into_owned()),
             heartbeat_seconds: 15,
             outbox_cap_bytes: 2 * 1024 * 1024 * 1024,
@@ -300,6 +307,8 @@ impl AgentOptions {
         b.long(&format!("{s}:OutboxCapBytes"), &mut o.outbox_cap_bytes)?;
         b.string(&format!("{s}:SiteTimeZone"), &mut o.site_time_zone);
         b.string(&format!("{s}:PictureDatabase"), &mut o.picture_database);
+        b.string(&format!("{s}:EdgeAuthority"), &mut o.edge_authority);
+        b.string(&format!("{s}:EdgeSiteUrl"), &mut o.edge_site_url);
         b.int(
             &format!("{s}:UploadBatchesPerCycle"),
             &mut o.upload_batches_per_cycle,

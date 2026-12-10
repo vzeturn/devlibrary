@@ -20,7 +20,7 @@ pub enum LinkUpdate {
     Keep,
     /// `set_cloud_link(url, ok_at)`.
     Set {
-        /// The PDA cloud URL from `agent.json`.
+        /// The URL of the sync target: the cloud, or the store instance under `edge_authority = site`.
         url: String,
         /// The last accepted heartbeat, unix seconds.
         ok_at: u64,

@@ -148,8 +148,8 @@ pub fn build(
                 )
             }),
             cloud: Arc::new(HttpCloudManifestSource::new(
-                s.http.clone(),
-                s.tokens.clone(),
+                s.sync_http.clone(),
+                s.sync_tokens.clone(),
             )),
             clock: s.clock.clone(),
             catalog: Arc::new(catalog.clone()),
@@ -219,8 +219,8 @@ pub fn build(
     }
     let channel = Arc::new(CommandChannel::new(
         CommandChannelParts {
-            http: s.http.clone(),
-            tokens: s.tokens.clone(),
+            http: s.sync_http.clone(),
+            tokens: s.sync_tokens.clone(),
             executor: Arc::new(executor),
             retry: s.retry.clone(),
             options: s.options.clone(),
@@ -276,8 +276,8 @@ fn legacy_export_env(
         work_dir: s.paths.data_dir().join("legacy-export"),
         identity: s.identity.clone(),
         secrets: s.secrets.clone(),
-        http: s.http.clone(),
-        tokens: s.tokens.clone(),
+        http: s.sync_http.clone(),
+        tokens: s.sync_tokens.clone(),
         clock: s.clock.clone(),
         zone,
         events: crate::legacy_export::events::queue_events_factory(
@@ -298,4 +298,116 @@ pub fn services(
     _capture: &Arc<dyn CaptureStatus>,
 ) -> Result<Vec<Box<dyn LoopService>>, Unhandled> {
     build(s, &CommandExtras::default())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::{AgentIdentity, AgentOptions, AgentPaths, Configuration};
+    use crate::contracts::legacy::bundle::LegacyBundleManifest;
+    use crate::contracts::legacy::bundle_files::VerifiedLegacyBundle;
+    use crate::hosting::HostContext;
+    use crate::legacy_export::upload::{BundleZip, UploadQuery};
+    use crate::security::{FileSecretStore, names};
+    use crate::util::ctx::Ctx;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::Mutex;
+
+    /// A loopback instance that rejects everything and keeps the request lines.
+    fn instance() -> (String, Arc<Mutex<Vec<String>>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}/", listener.local_addr().unwrap());
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = seen.clone();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut buf = [0u8; 8192];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let text = String::from_utf8_lossy(&buf[..n]);
+                let line = text.lines().next().unwrap_or_default().to_owned();
+                log.lock().unwrap().push(line);
+                let _ = stream.write_all(
+                    b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                );
+            }
+        });
+        (base, seen)
+    }
+
+    #[test]
+    fn the_legacy_export_upload_goes_to_the_sync_target_only() {
+        for site in [true, false] {
+            let (cloud, cloud_seen) = instance();
+            let (store, store_seen) = instance();
+            let dir = std::env::temp_dir()
+                .join("pda-sync-agent-tests")
+                .join(dl_uuid::Uuid::new_v4().simple().to_string());
+            let paths = AgentPaths::new(dir.join("data"));
+            paths.ensure_created().unwrap();
+            let host = HostContext {
+                configuration: Configuration::new(),
+                options: AgentOptions {
+                    data_dir: Some(paths.data_dir().to_string_lossy().into_owned()),
+                    edge_authority: site.then(|| "site".to_owned()),
+                    edge_site_url: Some(store),
+                    ..Default::default()
+                },
+                paths,
+            };
+            let secrets = Arc::new(FileSecretStore::new(host.paths.secrets_dir()));
+            let identity = AgentIdentity {
+                agent_id: dl_uuid::Uuid::new_v4(),
+                tenant_id: "tenant-1".into(),
+                cloud_url: cloud,
+                machine_id: "m".into(),
+                sql_instance: None,
+                sql_database: None,
+            };
+            let services = AgentServices::build(
+                &host,
+                identity,
+                "agent-test".into(),
+                Logger::none(),
+                secrets,
+            )
+            .unwrap();
+            services
+                .secrets
+                .save(names::AGENT_TOKEN, b"synthetic-token")
+                .unwrap();
+            let manifest = LegacyBundleManifest::from_json(
+                r#"{"format":"x","formatVersion":1,"files":[],"leftOut":[]}"#,
+            )
+            .unwrap()
+            .unwrap();
+            let zip = BundleZip {
+                bundle: VerifiedLegacyBundle {
+                    dir: dir.clone(),
+                    manifest,
+                    manifest_sha256: "0".repeat(64),
+                },
+                path: dir.join("bundle.zip"),
+                sha256: "0".repeat(64),
+                length: 0,
+                rows: 0,
+            };
+            let env = legacy_export_env(&services, Arc::new(LogOnlyEvents(Logger::none())));
+            let sent = env.uploader.send(
+                &zip,
+                true,
+                UploadQuery::new(false, false),
+                &Ctx::background(),
+            );
+            assert!(sent.is_err(), "site={site}");
+            let (target, other) = if site {
+                (&store_seen, &cloud_seen)
+            } else {
+                (&cloud_seen, &store_seen)
+            };
+            assert!(!target.lock().unwrap().is_empty(), "site={site}");
+            assert!(other.lock().unwrap().is_empty(), "site={site}");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
 }
