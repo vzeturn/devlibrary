@@ -1,6 +1,6 @@
 //! Runs `sync.verify` (`Commands/VerifyCommandHandler.cs`, ADR 0126/0128): rebuilds each
 //! mirrored table's cloud manifest from the agent's shadow
-//! ([`shadow_manifest`](crate::capture::shadow_manifest)), fetches the cloud's own manifest
+//! ([`shadow_manifest`]), fetches the cloud's own manifest
 //! and reports the buckets whose row count or digest differ. It reads only the agent's
 //! state and the cloud: no store query, no store write, so it needs no command-log row (a
 //! redelivery simply compares again).
@@ -191,6 +191,7 @@ impl VerifyCommandHandler {
                 result: None,
                 at_utc: utc_now(&self.p.clock),
                 exec_ms: None,
+                hops: Default::default(),
             });
         };
         let state = (self.p.open_state)().map_err(capture_error)?;
@@ -203,6 +204,7 @@ impl VerifyCommandHandler {
             result: Some(result.to_element()),
             at_utc: utc_now(&self.p.clock),
             exec_ms: None,
+            hops: Default::default(),
         })
     }
 

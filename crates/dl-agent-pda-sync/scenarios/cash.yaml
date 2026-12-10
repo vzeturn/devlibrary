@@ -1,0 +1,114 @@
+# RT-2195 wave 1a, branch A of the parity oracle (ADR 0244): SQL replay of POS WIN 6.091.
+# Citations are line numbers of ilspy-6091/SMILE_POS_Win-6091.ilspy.cs (method + line), transcribed from the
+# decompile only, not from the agent's batches*.rs. Restricted YAML: "pos_win_sql:" list of
+# "- cite:", optional "capture: <name>" (first column of the first row, used as {name}), "sql: |" block.
+# Built-ins: {rvc}=1 {clerk}=TST {wsid}=1 {y} {m} {d} (Para CurYear/CurMonth/CurDay),
+# Captures in this file: {ctrn} (cash line TrnSeq), {pno} (PaymentNo), {cno} (CloseNumber).
+# {seq} = LastCheck sequence, {check} = rvc*100000000 + {seq}, {trn} = LastTrn sequence.
+scenario: cash
+seed_sql: |
+  insert into IClassDef(ClsCode,SLevel,TaxClass) values(1,0,0);
+  insert into TransactionCode(TrnCode,TrnSubCode) values(100,0);
+  insert into TransactionCode(TrnCode,TrnSubCode) values(200,0);
+  insert into TransactionCode(TrnCode,TrnSubCode) values(200,1);
+pos_win_sql:
+  - cite: "mdlMain.CreateNewCheck 163000 (sub table)"
+    sql: |
+      select Coalesce(max(SubTableNo),0) as MSub from tmpInvoice where TableNo='T01' and RVC={rvc}
+  - cite: "mdlMain.CreateNewCheck 163010 (CurYear/CurMonth/CurDay are read from Para)"
+    sql: |
+      Select ParaStr from Para where RVC={rvc} And ParaName='CurYear'
+  - cite: "mdlMain.CreateNewCheck 163015 (exchange rate)"
+    sql: |
+      select ExRate from CurrencyDef where CrPref=1
+  - cite: "mdlMain.GetTrnSeq 161544 (LastCheck, not gTrnSeqByTS)"
+    capture: seq
+    sql: |
+      Exec GetRVCSeqNumber 'LastCheck',{rvc},'{clerk}','{wsid}'
+  - cite: "mdlMain.CreateNewCheck 163060 (tmpInvoice insert)"
+    sql: |
+      Insert Into tmpInvoice(CheckNo,OpenTime,OpenBy,SubTotal,Discount,Surcharge,BeforeTax,TaxTotal,TotalPref,TotalBase,TotalPaid,INVStatus,TaxOmit,RVC,Status,IYear,IMonth,IDay,WSID,INVType,TableNo,SubTableNo,NGuest,NChild,MealPeriod,ShiftPeriod,PONumber,ExRate,CardNumber,MemberID,MemberSubID,StsCode1,StsCode2,StsCode3,StsCode4,StsCode5,StsCode6,StsCode7,StsCode8,RoomCode,ClientCode) Values({check},GetDate(),'{clerk}',0,0,0,0,0,0,0,0,101,0,{rvc},1,{y},{m},{d},'{wsid}',0,'T01',1,2,0,1,1,'',1,'','','0','','','','','','','','','','')
+  - cite: "mdlMain.CreateNewCheck 163085 (tmpTaxTable)"
+    sql: |
+      Insert Into tmpTaxTable(TCheckNo,RVC,Company,Address,ClientVAT) Values({check},{rvc},'','','')
+  - cite: "mdlMain.CreateNewCheck 163090 (tmpInvoiceInfo)"
+    sql: |
+      Insert Into tmpInvoiceInfo(CheckNo) Values({check})
+  - cite: "mdlMain.CreateNewCheck 163103 (CheckActivities)"
+    sql: |
+      Insert into CheckActivities(AYear,AMonth,ADay,sTime,RVC,Cashier,CheckNo,Activity,ActCode) Values({y},{m},{d},getdate(),{rvc},'{clerk}',{check},'New Check',1)
+  - cite: "mdlMain.GetTrnSeq 161544 (LastTrn, called at 80320 before the post)"
+    capture: trn
+    sql: |
+      Exec GetRVCSeqNumber 'LastTrn',{rvc},'{clerk}','{wsid}'
+  - cite: "frmCheckPostItem.PostItem 60746 / tmStart_Tick 60760 (vendor proc)"
+    sql: |
+      Exec PostItem {check},{trn},'{clerk}','TST01','Test Coffee',25000,1,1,0,'',0,''
+  - cite: "frmCheck.mSendOrder 17181 (OrderHold; PrintOrder 170758 is printer/KDS work, not replayed)"
+    sql: |
+      Update OrderHold Set HoldStatus=9 From (Select nSeq as mSeq from OrderHold Where CheckNo={check} And HoldStatus=0) U Where nSeq=mSeq
+  - cite: "frmCheck.HideCheck 17099 (tax sums)"
+    sql: |
+      Exec UpdateSUMTmpInvoice {check}
+  - cite: "frmCheck.HideCheck 17120 (last change)"
+    sql: |
+      Update tmpInvoice Set LastChgTime=GetDate(),LastChgCashier='{clerk}' Where CheckNo={check}
+  - cite: "frmCheck.HideCheck 17130 (status 101 to 102)"
+    sql: |
+      Update tmpInvoice Set INVStatus=102 Where (INVStatus=101 Or INVStatus=103) And CheckNo={check}
+  - cite: "frmCheck.HideCheck 17133 (status 901 to 902)"
+    sql: |
+      Update tmpInvoice Set INVStatus=902 Where (INVStatus=901 Or INVStatus=903) And CheckNo={check}
+  - cite: "frmCheck.HideCheck 17139"
+    sql: |
+      Insert into tmpTrnInfo(CheckNo,TrnNo,ChkQty,POrderTime) select N.CheckNo,N.TrnSeq,N.TrnQty,GetDate() From tmpTrn N Left join tmpTrnInfo F on N.TrnSeq = F.TrnNo where N.CheckNo={check} And F.TrnNo is null
+  - cite: "frmCheck.HideCheck 17145"
+    phase: baseline
+    sql: |
+      Update tmpTrn Set NewTrn=0 from (Select TrnSeq as nSeq from tmpTrn Where CheckNo={check}) U Where TrnSeq=nSeq
+  - cite: "frmPayCash CASH branch 101427 -> mdlMain.Glob_Add_Trn 163117 (nTrnSeq=0 takes GetTrnSeq LastTrn, 161544)"
+    capture: ctrn
+    sql: |
+      Exec GetRVCSeqNumber 'LastTrn',{rvc},'{clerk}','{wsid}'
+  - cite: "frmPayCash 101427 Add_Trn(200,0,..,'Cash Payment',..,-MyPayBase,..) -> mdlMain.Glob_Add_Trn 163150-163205 (tmpTrn insert, TrnSub 0 as POS WIN passes it, not PaymentMode.TrnSub; UpdateSUMTmpInvoice appended with gTaxByIClass off)"
+    sql: |
+      Insert into tmpTrn(TrnSeq,CheckNo,OrgCheck,NewTrn,TrnTime,Cashier,TrnCode,TrnSub,ItemCode,ClassCode,GroupCode,ItemPrice,TrnDesc,OrgCrCode,TaxNo,SrcNo,STaxNo,TrnQty,TrnOrg,TrnBase,BaseSub,BaseTax,BaseSTax,BaseSrc,BaseTTL,NDay,NMonth,NYear,Refund,RVC,Status,OrderNo,TrnPref,OrgPrice,StsCode1,StsCode2,StsCode3,StsCode4,AuthorCashier,Rsv1,Rsv2,Rsv3,Rsv4) Values({ctrn},{check},{check},1,GetDate(),'{clerk}',200,0,'0',0,0,0,'Cash Payment',0,0,0,0,0,0,-25000,0,0,0,0,-25000,{d},{m},{y},0,{rvc},1,0,-25000,0,'','','','','','','','','')
+      Exec UpdateSUMTmpInvoice {check}
+  - cite: "frmPayCash 101434 Add_Pmt -> Add_Pmt 101026 (GetTrnSeq LastPayment)"
+    capture: pno
+    sql: |
+      Exec GetRVCSeqNumber 'LastPayment',{rvc},'{clerk}','{wsid}'
+  - cite: "Add_Pmt 101040-101071 (tmpPayment insert; PmtDesc = gBaseCur, assumed 'VND' from the seed CurrencyDef)"
+    sql: |
+      Insert into tmpPayment(PaymentNo,TrnNo,CheckNo,PayTime,Cashier,pmtCode,PmtApp,CrCode,PmtDesc,PmtRef,AmountOrg,AmountBase,AmountPref,RVC,Status,PYear,PMonth,PDay) Values({pno},{ctrn},{check},GetDate(),'{clerk}',200,1,1,'VND','',25000,25000,25000,{rvc},1,{y},{m},{d})
+  - cite: "frmPayCash 101449 (payment mode name of the CASH button)"
+    phase: tender
+    sql: |
+      Update tmpInvoice Set PaymentMode='CASH' where CheckNo={check}
+  - cite: "frmPayCash 101670 (balance check; 0 -> mdlMain.CloseCheck 163426)"
+    sql: |
+      Select Sum(BaseTTL) as TTL from tmpTrn Where CheckNo={check}
+  - cite: "mdlMain.CloseCheck 163458 (Sub2 of tmpTaxTable)"
+    sql: |
+      Select Sub2 from tmpTaxTable where TCheckNo={check}
+  - cite: "mdlMain.CloseCheck 163481 -> GetTrnSeq 161544 (CloseNumber)"
+    capture: cno
+    sql: |
+      Exec GetRVCSeqNumber 'CloseNumber',{rvc},'{clerk}','{wsid}'
+  - cite: "mdlMain.CloseCheck 163482 (row exists from CreateNewCheck 163085 with Sub2 empty, so the Update branch)"
+    sql: |
+      Update tmpTaxTable Set Sub2={cno} Where TCheckNo={check}
+  - cite: "mdlMain.CloseCheck 163490"
+    sql: |
+      Update tmpInvoice Set CloseTime = GetDate(),IDay={d},IMonth={m}, IYear={y},CloseBy = '{clerk}',InvStatus = 100 where CheckNo={check}
+  - cite: "mdlMain.CloseCheck 163570 (InterfaceSend/PostToSmile skipped: seed has no Para InterfaceControl, gInterfaceType = -1 at 162969) + 163654 vendor proc"
+    sql: |
+      Execute CloseCheck 'Y','N',{check},'{clerk}',{y},{m},{d},{y},{m}
+  - cite: "mdlMain.CloseCheck 163664-163666"
+    sql: |
+      Update tmpTrnInfo Set PToCheck=0 From (Select TrnNo as nNo from tmpTrnInfo where CheckNo={check}) U Where TrnNo=nNo
+      Update tmpInvoiceInfo set CurLine=0,CurPage=null where CheckNo={check}
+  - cite: "mdlMain.CloseCheck 163682"
+    phase: close
+    sql: |
+      Insert into CheckActivities(AYear,AMonth,ADay,sTime,RVC,Cashier,CheckNo,Activity,ActCode) Values({y},{m},{d},getdate(),{rvc},'{clerk}',{check},'Close',9)

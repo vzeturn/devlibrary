@@ -331,9 +331,20 @@ impl TdsExecutor {
 /// A `dl-tds` failure as the cloud sees it.
 pub fn exec_error(e: &dl_tds::Error) -> ExecError {
     match e {
-        dl_tds::Error::Server { number, .. } => ExecError::Sql { number: *number },
+        dl_tds::Error::Server {
+            number,
+            state,
+            procedure,
+            ..
+        } => ExecError::Sql {
+            number: *number,
+            proc: procedure.clone(),
+            state: *state,
+        },
         dl_tds::Error::Timeout => ExecError::Sql {
             number: COMMAND_TIMEOUT,
+            proc: String::new(),
+            state: 0,
         },
         dl_tds::Error::Io(_) | dl_tds::Error::Tls(_) | dl_tds::Error::Broken => {
             ExecError::Unavailable("the connection was lost".into())
@@ -509,7 +520,9 @@ mod tests {
         assert_eq!(
             exec_error(&dl_tds::Error::Timeout),
             ExecError::Sql {
-                number: COMMAND_TIMEOUT
+                number: COMMAND_TIMEOUT,
+                proc: String::new(),
+                state: 0
             }
         );
         assert_eq!(exec_error(&dl_tds::Error::Broken).wire_number(), Some(-1));

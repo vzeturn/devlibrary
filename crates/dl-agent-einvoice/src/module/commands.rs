@@ -7,8 +7,11 @@
 //! | `selftest` | the module's self-test checks, as JSON | nothing |
 //! | `collect_dry_run` | fetches and builds the bills of a date window ([`crate::dryrun`]) | nothing |
 //! | `writeback_probe` | the write-back target and the login's rights on it | nothing |
+//! | `sweep_probe` | times mode-3 pages of the select SP (the night sweep's query) | nothing |
+//! | `diagnose` | collects the sender diagnostic now and posts it to the hub ([`crate::diag`]) | the hub's stored report |
+//! | `ops` | the operation manifest ([`crate::ops`]): every Go agent operation and where it went | nothing |
 //!
-//! The last three block on SQL Server or the platform, so each runs on its own thread, one
+//! The ones that block on SQL Server or the platform (all but `status`, `collect_now` and `ops`) so each runs on its own thread, one
 //! at a time, and answers when it ends; the module thread keeps answering everything else.
 
 use std::sync::Arc;
@@ -23,7 +26,9 @@ use dl_json::{Map, Value};
 use super::collector::{Effective, Shared, report_step_down};
 use super::selftest;
 use super::settings::Settings;
+use crate::diag::Diagnoser;
 use crate::dryrun::{self, DryRun};
+use crate::platform::Platform;
 use crate::runner::sources_for;
 use crate::sql::{Sql, WritebackProbe};
 
@@ -58,7 +63,26 @@ pub(super) fn answer(ctx: &ModuleContext, cmd: &Command, env: &Env<'_>, detail: 
             None => ctx.complete(&cmd.id, false, detail),
         },
         "selftest" => spawn_check(ctx, cmd, run_selftest),
-        "collect_dry_run" | "writeback_probe" => {
+        "ops" => ctx.complete(&cmd.id, true, crate::ops::EMBEDDED),
+        "install_collectors" => {
+            let Some(eff) = env.shared.and_then(|s| s.effective()) else {
+                ctx.complete(&cmd.id, false, &format!("module not collecting: {detail}"));
+                return;
+            };
+            let (settings, args) = (env.settings.clone(), cmd.args.clone());
+            spawn_check(ctx, cmd, move |ctx| {
+                install_collectors(ctx, &settings, &eff, &args)
+            });
+        }
+        "diagnose" => {
+            let Some(eff) = env.shared.and_then(|s| s.effective()) else {
+                ctx.complete(&cmd.id, false, &format!("module not collecting: {detail}"));
+                return;
+            };
+            let settings = env.settings.clone();
+            spawn_check(ctx, cmd, move |ctx| diagnose(ctx, &settings, &eff));
+        }
+        "collect_dry_run" | "writeback_probe" | "sweep_probe" => {
             let Some(eff) = env.shared.and_then(|s| s.effective()) else {
                 ctx.complete(&cmd.id, false, &format!("module not collecting: {detail}"));
                 return;
@@ -66,6 +90,10 @@ pub(super) fn answer(ctx: &ModuleContext, cmd: &Command, env: &Env<'_>, detail: 
             let (settings, args) = (env.settings.clone(), cmd.args.clone());
             if kind == "collect_dry_run" {
                 spawn_check(ctx, cmd, move |ctx| dry_run(ctx, &settings, &eff, &args));
+            } else if kind == "sweep_probe" {
+                spawn_check(ctx, cmd, move |ctx| {
+                    sweep_probe(ctx, &settings, &eff, &args)
+                });
             } else {
                 spawn_check(ctx, cmd, move |ctx| {
                     writeback_probe(ctx, &settings, &eff, &args)
@@ -179,6 +207,50 @@ fn run_selftest(ctx: &ModuleContext) -> Result<String, String> {
     if failed { Err(out) } else { Ok(out) }
 }
 
+/// `einvoice.install_collectors` (`{"source": "FO"|"POS"}`, optional): installs the collector
+/// procedures into the database of each source through the module's own SQL session. Writes
+/// SQL objects only (idempotent `CREATE OR ALTER`); fails when a source failed.
+fn install_collectors(
+    ctx: &ModuleContext,
+    settings: &Settings,
+    eff: &Effective,
+    args: &Value,
+) -> Result<String, String> {
+    let sources = match args.get("source").and_then(Value::as_str).map(str::trim) {
+        None | Some("") => sources_for(&eff.cfg.collect_sources),
+        Some("FO") => vec!["FO"],
+        Some("POS") => vec!["POS"],
+        Some(other) => return Err(format!("source {other:?}: expected FO or POS")),
+    };
+    let sql = open(ctx, settings, eff)?;
+    let mut out = Map::new();
+    let mut failed = false;
+    for source in sources {
+        match sql.install_collectors(source) {
+            Ok(()) => out.insert(source, "installed"),
+            Err(e) => {
+                failed = true;
+                out.insert(source, e)
+            }
+        };
+    }
+    report_steps(ctx, &sql);
+    let text = dl_json::to_string(&Value::Object(out));
+    if failed { Err(text) } else { Ok(text) }
+}
+
+/// `einvoice.diagnose`: runs the sender diagnostic now and posts it to the hub.
+fn diagnose(ctx: &ModuleContext, settings: &Settings, eff: &Effective) -> Result<String, String> {
+    let hub = Platform::new(
+        &eff.cfg.platform_base_url,
+        &eff.cfg.api_key,
+        eff.cfg.device_id,
+    );
+    Diagnoser::new(hub, settings.clone(), ctx.clone())
+        .run_now(&eff.cfg, eff.pos_item_name)
+        .map(|v| dl_json::to_string(&v))
+}
+
 /// Opens the SQL connections the collector would use, on this thread.
 fn open(ctx: &ModuleContext, settings: &Settings, eff: &Effective) -> Result<Sql, String> {
     let mut sql = settings.open_sql(ctx, &eff.cfg)?;
@@ -259,6 +331,72 @@ fn writeback_probe(
     if blocked { Err(text) } else { Ok(text) }
 }
 
+/// `einvoice.sweep_probe` (`{"source": "FO"|"POS", "limit": 500, "pages": 3, "timeout_s": 120}`,
+/// all optional): runs mode-3 pages of the select SP in sequence from the top, timing each.
+/// Read-only. Fails when a page failed (the output still lists every page timed).
+fn sweep_probe(
+    ctx: &ModuleContext,
+    settings: &Settings,
+    eff: &Effective,
+    args: &Value,
+) -> Result<String, String> {
+    let source = match args.get("source").and_then(Value::as_str).map(str::trim) {
+        None | Some("") | Some("FO") => "FO",
+        Some("POS") => "POS",
+        Some(other) => return Err(format!("source {other:?}: expected FO or POS")),
+    };
+    let (limit, pages, timeout) = probe_limits(args);
+    let sql = open(ctx, settings, eff)?;
+    let mut out_pages = Vec::new();
+    let (mut after, mut failed) = (None, false);
+    for _ in 0..pages {
+        let (took, r) = sql.time_sweep_page(source, limit, after.clone(), timeout);
+        let mut m = Map::new();
+        m.insert("after", after.clone().map_or(Value::Null, Value::from));
+        m.insert("ms", took.as_millis() as u64);
+        let done = match r {
+            Ok(rows) => {
+                m.insert("rows", rows.len() as u64);
+                m.insert("changed", rows.iter().filter(|r| r.changed).count() as u64);
+                after = rows.last().map(|r| r.id.clone());
+                rows.len() < limit as usize
+            }
+            Err(e) => {
+                m.insert("error", e);
+                failed = true;
+                true
+            }
+        };
+        out_pages.push(Value::Object(m));
+        if done {
+            break;
+        }
+    }
+    report_steps(ctx, &sql);
+    let mut m = Map::new();
+    m.insert("source", source);
+    m.insert("limit", limit as u64);
+    m.insert("timeout_s", timeout.as_secs());
+    m.insert("pages", Value::Array(out_pages));
+    let text = dl_json::to_string(&Value::Object(m));
+    if failed { Err(text) } else { Ok(text) }
+}
+
+/// Clamped `sweep_probe` arguments: page size, page count, per-page timeout.
+fn probe_limits(args: &Value) -> (i64, u64, Duration) {
+    let n = |k: &str, d: u64, lo: u64, hi: u64| {
+        args.get(k)
+            .and_then(Value::as_u64)
+            .unwrap_or(d)
+            .clamp(lo, hi)
+    };
+    (
+        n("limit", 500, 1, 5000) as i64,
+        n("pages", 3, 1, 10),
+        Duration::from_secs(n("timeout_s", 120, 5, 600)),
+    )
+}
+
 fn probe_json(p: &WritebackProbe) -> Value {
     let mut m = Map::new();
     m.insert("database", p.database.as_str());
@@ -322,6 +460,16 @@ mod tests {
         assert_eq!(c.get("collect_sources").unwrap(), &Value::from("POS"));
         assert_eq!(c.get("pos_item_name").unwrap(), &Value::from("iname1"));
         assert_eq!(v.get("enrolled").unwrap(), &Value::from(true));
+    }
+
+    #[test]
+    fn sweep_probe_arguments_are_clamped() {
+        let v = dl_json::parse(r#"{"limit": 999999, "pages": 0, "timeout_s": 1}"#).unwrap();
+        assert_eq!(probe_limits(&v), (5000, 1, Duration::from_secs(5)));
+        assert_eq!(
+            probe_limits(&Value::Null),
+            (500, 3, Duration::from_secs(120))
+        );
     }
 
     #[test]

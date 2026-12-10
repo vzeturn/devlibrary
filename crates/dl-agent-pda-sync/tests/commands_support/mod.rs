@@ -6,22 +6,70 @@
 
 #![allow(dead_code)]
 
+mod ar_correction;
+mod ar_post;
+mod cashier;
+mod fo_post;
+mod master;
+mod meal;
+mod money;
+#[allow(unused_imports)]
+pub use money::FAKE_FOLIO;
+mod money_card;
+mod nudge;
+mod orders;
+mod stock;
+pub mod stock_cmd;
+mod tables;
+mod tip;
+mod txn;
+mod txn_fo;
+
+#[allow(unused_imports)]
+pub use ar_correction::{ArCorrectionBook, FakeApply, FakeDetail};
+#[allow(unused_imports)]
+pub use ar_post::{ArPostBook, FakeArInvoice};
+#[allow(unused_imports)]
+pub use cashier::{FakeCashier, cashier_key};
+#[allow(unused_imports)]
+pub use fo_post::{FakeFoPost, FakeFoPostLog, FoPostBook};
+#[allow(unused_imports)]
+pub use master::item_class_row;
+#[allow(unused_imports)]
+pub use meal::{FakeMealRow, MealBook};
+#[allow(unused_imports)]
+pub use money_card::{FakeCardAccount, FakeCardTrn, MoneyCardBook};
+#[allow(unused_imports)]
+pub use nudge::CountingNudge;
+pub use orders::{Check, Line, OrderBook};
+pub use stock::StockState;
+#[allow(unused_imports)]
+pub use tip::TipBook;
+pub use txn::TxnState;
+#[allow(unused_imports)]
+pub use txn_fo::{CounterBook, FakeFolioRow, FolioBook};
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use dl_agent_pda_sync::capture::CaptureNudge;
+use dl_agent_pda_sync::commands::master::{MasterEntity, MasterKey};
 use dl_agent_pda_sync::commands::{
-    CheckMoneyFacts, CommandError, CommandWork, EmptyBillFacts, OrderCommandUnit, OrderLineFacts,
-    OrderPostOutcome, Result, SiteCommandStore, SiteCommandUnit, StoreColumn, TableCommandUnit,
+    CashierCommandUnit, CheckMoneyFacts, CommandError, CommandWork, EmptyBillFacts, MealCheckUnit,
+    OrderCloseOutcome, OrderCommandUnit, OrderLineFacts, OrderPostOutcome, OrderReopenOutcome,
+    Result, SiteCommandStore, SiteCommandUnit, StoreColumn, TableCommandUnit, TxnCommandUnit,
+    TxnCounterUnit, TxnRoomChargeUnit, TxnStockUnit,
 };
 use dl_agent_pda_sync::config::{ManualClock, SharedClock, Timestamp};
+use dl_agent_pda_sync::contracts::mapping::VendorRow;
 use dl_agent_pda_sync::contracts::wire::{
-    CheckStateHeader, OrderCheckCancelEmptyPayload, OrderCheckLine, OrderCheckMergePayload,
-    OrderCheckOpenPayload, OrderCheckResult, OrderComboPostPayload, OrderCoversPayload,
-    OrderItemPostPayload, OrderItemVoidPayload, OrderItemsMovePayload, OrderSendPayload,
-    OrderTableChangePayload, OrderTableTransferPayload, ReservationSavePayload, SyncCommandResult,
-    kds_line_actions, order_command_reasons as reasons,
+    CheckStateHeader, OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckLine,
+    OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckReopenPayload, OrderCheckResult,
+    OrderComboPostPayload, OrderCoversPayload, OrderFocSettlePayload, OrderItemPostPayload,
+    OrderItemVoidPayload, OrderItemsMovePayload, OrderPoNumberPayload, OrderRoomChargePayload,
+    OrderSendPayload, OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload,
+    OrderTenderRemovePayload, ReservationSavePayload, SyncCommandResult, kds_line_actions,
+    order_command_reasons as reasons,
 };
 use dl_agent_pda_sync::util::ctx::Ctx;
 use dl_decimal::Decimal;
@@ -29,45 +77,6 @@ use dl_uuid::Uuid;
 
 pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// A KDS line.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Line {
-    pub accepted: bool,
-    pub accepted_by: Option<String>,
-    pub done: bool,
-}
-
-/// A `tmpInvoice` header.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Check {
-    pub table_no: String,
-    pub guests: i32,
-    pub status: i32,
-    pub children: i32,
-}
-
-/// The SMILE_POS rows the order verbs touch.
-#[derive(Debug, Clone)]
-pub struct OrderBook {
-    pub checks: HashMap<(i32, i64), Check>,
-    pub lines: BTreeMap<(i64, i64), OrderCheckLine>,
-    pub items: HashSet<String>,
-    pub next_check_no: i64,
-    pub next_trn_seq: i64,
-}
-
-impl Default for OrderBook {
-    fn default() -> Self {
-        OrderBook {
-            checks: HashMap::new(),
-            lines: BTreeMap::new(),
-            items: ["CF01", "TEA"].iter().map(|s| (*s).to_owned()).collect(),
-            next_check_no: 7001,
-            next_trn_seq: 1,
-        }
-    }
 }
 
 /// The store's rows.
@@ -80,6 +89,29 @@ pub struct State {
     /// Check state fingerprint per open check; a check without an entry reads as not open.
     pub fingerprints: HashMap<i64, String>,
     pub orders: OrderBook,
+    /// txn.snapshot rows (ADR 0159).
+    pub txn: TxnState,
+    /// SMILE_BO stock (ADR 0164, 0167, 0168, 0169).
+    pub stock: StockState,
+    /// `MoneyCardAccount` / `MoneyCardTrn` (ADR 0208).
+    pub money_cards: MoneyCardBook,
+    /// `txn.fo_post_batch` (ADR 0217): `dbo.Pda_FoPostLog` + the Front Office it posts to.
+    pub fo_post: FoPostBook,
+    /// `txn.ar_post_invoice` (RT-1558 S031): `dbo.Pda_ArPostLog` + the AR database.
+    pub ar_post: ArPostBook,
+    /// `txn.ar_unapply` / `txn.ar_folio_transfer` (RT-1772): `dbo.Pda_ArCorrectionLog` + the AR rows.
+    pub ar_correction: ArCorrectionBook,
+    /// `pos.tip_group_sync` (RT-1776 S097): the POS database's `dbo.TipGroup`.
+    pub tip: TipBook,
+    /// `pos.meal_check_post` (RT-1737 S117): `dbo.POSMealCheck` + the entitled folios.
+    pub meal: MealBook,
+    /// `dbo.IClassDef`: `ClsCode` to `ClsName`.
+    pub item_classes: BTreeMap<i32, String>,
+    /// `dbo.CashierDef` + RVC + permissions by upper-cased `Initial` ([`cashier_key`]).
+    pub cashiers: BTreeMap<String, FakeCashier>,
+    /// The other master tables (ADR 0151, 0152): (wire entity, canonical key text) to the
+    /// row as capture reads it.
+    pub masters: BTreeMap<(String, String), VendorRow>,
 }
 
 impl Default for State {
@@ -91,6 +123,17 @@ impl Default for State {
             next_reservation_id: 100,
             fingerprints: HashMap::new(),
             orders: OrderBook::default(),
+            txn: TxnState::default(),
+            stock: StockState::default(),
+            money_cards: MoneyCardBook::default(),
+            fo_post: FoPostBook::default(),
+            ar_post: ArPostBook::default(),
+            ar_correction: ArCorrectionBook::default(),
+            tip: TipBook::default(),
+            meal: MealBook::default(),
+            item_classes: BTreeMap::new(),
+            cashiers: BTreeMap::new(),
+            masters: BTreeMap::new(),
         }
     }
 }
@@ -110,6 +153,8 @@ pub struct Knobs {
     pub kds_accept_columns_missing: bool,
     pub throw_in_work: Option<Throw>,
     pub post_refusal: Option<String>,
+    /// When set, `order.check_reopen` is refused with this reason (a folio guard).
+    pub reopen_refusal: Option<String>,
     pub close_before_covers: bool,
     pub missing_columns: HashSet<String>,
     pub paid_checks: HashSet<i64>,
@@ -117,6 +162,10 @@ pub struct Knobs {
     /// ADR 0144: checks opened at or after the empty-bill cutoff; every other check is stale.
     pub fresh_checks: HashSet<i64>,
     pub move_audit_error: Option<i32>,
+    /// txn.snapshot: the replace hits another bill's key.
+    pub txn_key_conflict: bool,
+    /// When set, the cashier write is refused with this reason.
+    pub cashier_refusal: Option<String>,
 }
 
 /// The fake store.
@@ -221,7 +270,7 @@ struct Unit<'a> {
 }
 
 impl Unit<'_> {
-    fn read(&self, rvc_no: i32, check_no: i64) -> Option<OrderCheckResult> {
+    fn fake_check(&self, rvc_no: i32, check_no: i64) -> Option<OrderCheckResult> {
         let c = self.s.orders.checks.get(&(rvc_no, check_no))?;
         let lines: Vec<OrderCheckLine> = self
             .s
@@ -257,7 +306,7 @@ impl Unit<'_> {
     /// Keeps the guard's view of the check (open set + fingerprint) in step.
     fn touch(&mut self, rvc_no: i32, check_no: i64) {
         self.s.open_checks.insert((rvc_no, check_no));
-        if let Some(r) = self.read(rvc_no, check_no) {
+        if let Some(r) = self.fake_check(rvc_no, check_no) {
             self.s.fingerprints.insert(check_no, r.fingerprint_after);
         }
     }
@@ -373,6 +422,82 @@ impl SiteCommandUnit for Unit<'_> {
     fn tables(&mut self) -> &mut dyn TableCommandUnit {
         self
     }
+
+    fn txn(&mut self) -> &mut dyn TxnCommandUnit {
+        self
+    }
+
+    fn counters(&mut self) -> &mut dyn TxnCounterUnit {
+        self
+    }
+
+    fn room_charge(&mut self) -> &mut dyn TxnRoomChargeUnit {
+        self
+    }
+
+    fn fo_post(&mut self) -> &mut dyn dl_agent_pda_sync::commands::FoPostBatchUnit {
+        self
+    }
+
+    fn ar_post(&mut self) -> &mut dyn dl_agent_pda_sync::commands::ArPostUnit {
+        self
+    }
+
+    fn stock(&mut self) -> &mut dyn TxnStockUnit {
+        self
+    }
+
+    fn money_cards(&mut self) -> &mut dyn dl_agent_pda_sync::commands::MoneyCardUnit {
+        self
+    }
+
+    fn ar_correction(&mut self) -> &mut dyn dl_agent_pda_sync::commands::ArCorrectionUnit {
+        self
+    }
+
+    fn meal_check(&mut self) -> &mut dyn MealCheckUnit {
+        self
+    }
+
+    fn tip_group(&mut self) -> &mut dyn dl_agent_pda_sync::commands::TipGroupUnit {
+        self
+    }
+
+    fn cashiers(&mut self) -> &mut dyn CashierCommandUnit {
+        self
+    }
+
+    fn read_master_row(
+        &mut self,
+        entity: &MasterEntity,
+        key: &MasterKey,
+        for_create: bool,
+        exclude: &[String],
+        bytes_columns: &[String],
+        _: &Ctx,
+    ) -> Result<Option<VendorRow>> {
+        self.fake_read_master(entity, key, for_create, exclude, bytes_columns)
+    }
+
+    fn update_master_row(
+        &mut self,
+        entity: &MasterEntity,
+        key: &MasterKey,
+        values: &[(&str, &str)],
+        _: &Ctx,
+    ) -> Result<bool> {
+        self.fake_update_master(entity, key, values)
+    }
+
+    fn insert_master_row(
+        &mut self,
+        entity: &MasterEntity,
+        key: &MasterKey,
+        values: &[(&str, &str)],
+        _: &Ctx,
+    ) -> Result<bool> {
+        self.fake_insert_master(entity, key, values)
+    }
 }
 
 /// The package definitions the fake knows: combo code → (code, qty per combo, price).
@@ -434,6 +559,7 @@ impl OrderCommandUnit for Unit<'_> {
             .map(|l| OrderLineFacts {
                 transaction_code: l.transaction_code.clone(),
                 sent: l.sent,
+                discounted: false,
             }))
     }
 
@@ -589,180 +715,31 @@ impl OrderCommandUnit for Unit<'_> {
         check_no: i64,
         _: &Ctx,
     ) -> Result<Option<OrderCheckResult>> {
-        Ok(self.read(rvc_no, check_no))
-    }
-}
-
-impl TableCommandUnit for Unit<'_> {
-    fn missing_columns(&mut self, columns: &[StoreColumn], _: &Ctx) -> Result<Vec<String>> {
-        self.owner.schema_probes.fetch_add(1, Ordering::SeqCst);
-        let knobs = self.owner.knobs();
-        Ok(columns
-            .iter()
-            .map(ToString::to_string)
-            .filter(|c| knobs.missing_columns.contains(c))
-            .collect())
+        Ok(self.fake_check(rvc_no, check_no))
     }
 
-    fn lock_check(&mut self, rvc_no: i32, check_no: i64, _: &Ctx) -> Result<Option<i32>> {
-        self.owner.call(format!("lock {check_no}"));
-        Ok(self
-            .s
-            .orders
-            .checks
-            .get(&(rvc_no, check_no))
-            .map(|c| c.status))
+    fn add_tender(&mut self, p: &OrderTenderAddPayload, _: &Ctx) -> Result<OrderPostOutcome> {
+        Ok(self.fake_add_tender(p))
     }
 
-    fn money_facts(&mut self, _rvc_no: i32, check_no: i64, _: &Ctx) -> Result<CheckMoneyFacts> {
-        let k = self.owner.knobs();
-        Ok(CheckMoneyFacts {
-            has_payment: k.paid_checks.contains(&check_no),
-            has_discount: k.discounted_checks.contains(&check_no),
-        })
+    fn add_foc(&mut self, p: &OrderFocSettlePayload, _: &Ctx) -> Result<OrderPostOutcome> {
+        Ok(self.fake_add_foc(p))
     }
 
-    fn empty_bill_facts(
-        &mut self,
-        rvc_no: i32,
-        check_no: i64,
-        opened_before: &str,
-        _: &Ctx,
-    ) -> Result<Option<EmptyBillFacts>> {
-        self.owner
-            .call(format!("facts {check_no} before {opened_before}"));
-        let fresh = self.owner.knobs().fresh_checks.contains(&check_no);
-        let lines = self
-            .s
-            .orders
-            .lines
-            .keys()
-            .filter(|k| k.0 == check_no)
-            .count();
-        Ok(self
-            .s
-            .orders
-            .checks
-            .get(&(rvc_no, check_no))
-            .map(|c| EmptyBillFacts {
-                table_no: c.table_no.trim().to_owned(),
-                opened_before_cutoff: !fresh,
-                line_count: i32::try_from(lines).unwrap_or(i32::MAX),
-            }))
+    fn add_room_charge(&mut self, p: &OrderRoomChargePayload, _: &Ctx) -> Result<OrderPostOutcome> {
+        Ok(self.fake_add_room_charge(p))
     }
 
-    fn cancel_empty(&mut self, p: &OrderCheckCancelEmptyPayload, _: &Ctx) -> Result<()> {
-        self.owner
-            .call(format!("cancel-empty {} by {}", p.check_no, p.cashier));
-        self.s.orders.checks.remove(&(p.rvc_no, p.check_no));
-        self.s.open_checks.remove(&(p.rvc_no, p.check_no));
-        self.s.fingerprints.remove(&p.check_no);
-        Ok(())
+    fn remove_tender(&mut self, p: &OrderTenderRemovePayload, _: &Ctx) -> Result<Option<String>> {
+        Ok(self.fake_remove_tender(p))
     }
 
-    fn change_table(&mut self, p: &OrderTableChangePayload, _: &Ctx) -> Result<()> {
-        self.owner.call(format!(
-            "table {} {} {}",
-            p.check_no, p.table_no, p.num_guest
-        ));
-        if let Some(c) = self.s.orders.checks.get_mut(&(p.rvc_no, p.check_no)) {
-            c.table_no = p.table_no.clone();
-            c.guests = p.num_guest;
-            c.children = 0;
-        }
-        self.touch(p.rvc_no, p.check_no);
-        Ok(())
+    fn close_check(&mut self, p: &OrderCheckClosePayload, _: &Ctx) -> Result<OrderCloseOutcome> {
+        Ok(self.fake_close_check(p))
     }
 
-    fn transfer(&mut self, p: &OrderTableTransferPayload, _: &Ctx) -> Result<()> {
-        self.owner
-            .call(format!("transfer {} {}", p.check_no, p.to_table_no.trim()));
-        if let Some(c) = self.s.orders.checks.get_mut(&(p.rvc_no, p.check_no)) {
-            c.table_no = p.to_table_no.trim().to_owned();
-        }
-        self.touch(p.rvc_no, p.check_no);
-        Ok(())
-    }
-
-    fn merge(&mut self, p: &OrderCheckMergePayload, _: &Ctx) -> Result<()> {
-        self.owner.call(format!(
-            "merge {}->{}",
-            p.source_check_no, p.target_check_no
-        ));
-        let keys: Vec<(i64, i64)> = self
-            .s
-            .orders
-            .lines
-            .keys()
-            .filter(|k| k.0 == p.source_check_no)
-            .copied()
-            .collect();
-        for k in keys {
-            if let Some(mut l) = self.s.orders.lines.remove(&k) {
-                l.line_seq = k.1;
-                self.s.orders.lines.insert((p.target_check_no, k.1), l);
-            }
-        }
-        self.s.orders.checks.remove(&(p.rvc_no, p.source_check_no));
-        self.s.open_checks.remove(&(p.rvc_no, p.source_check_no));
-        self.s.fingerprints.remove(&p.source_check_no);
-        self.touch(p.rvc_no, p.target_check_no);
-        Ok(())
-    }
-
-    fn lock_item_lines(&mut self, _rvc_no: i32, check_no: i64, _: &Ctx) -> Result<Vec<i64>> {
-        self.owner.call(format!("lock-lines {check_no}"));
-        Ok(self
-            .s
-            .orders
-            .lines
-            .iter()
-            .filter(|(k, l)| k.0 == check_no && l.is_item())
-            .map(|(k, _)| k.1)
-            .collect())
-    }
-
-    fn move_items(
-        &mut self,
-        p: &OrderItemsMovePayload,
-        trn_seqs: &[i64],
-        _: &Ctx,
-    ) -> Result<Option<i32>> {
-        let list: Vec<String> = trn_seqs.iter().map(i64::to_string).collect();
-        self.owner.call(format!(
-            "move {}->{} {}",
-            p.from_check_no,
-            p.to_check_no,
-            list.join(",")
-        ));
-        for seq in trn_seqs {
-            let Some(line) = self.s.orders.lines.remove(&(p.from_check_no, *seq)) else {
-                return Err(CommandError::Invalid(format!(
-                    "Line {seq} left check {}.",
-                    p.from_check_no
-                )));
-            };
-            self.s.orders.lines.insert((p.to_check_no, *seq), line);
-        }
-        self.touch(p.rvc_no, p.from_check_no);
-        self.touch(p.rvc_no, p.to_check_no);
-        Ok(self.owner.knobs().move_audit_error)
-    }
-}
-
-/// Counts capture nudges.
-#[derive(Default)]
-pub struct CountingNudge(pub AtomicUsize);
-
-impl CountingNudge {
-    pub fn count(&self) -> usize {
-        self.0.load(Ordering::SeqCst)
-    }
-}
-
-impl CaptureNudge for CountingNudge {
-    fn nudge_open_checks(&self) {
-        self.0.fetch_add(1, Ordering::SeqCst);
+    fn reopen_check(&mut self, p: &OrderCheckReopenPayload, _: &Ctx) -> Result<OrderReopenOutcome> {
+        Ok(self.fake_reopen_check(p))
     }
 }
 

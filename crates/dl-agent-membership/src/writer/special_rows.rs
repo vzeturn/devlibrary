@@ -28,10 +28,25 @@ const FOLD_FINGERPRINT_DRIFT: &str = crate::jobs::beds::FOLD_FINGERPRINT_DRIFT;
 const SPECIAL_WRITE_COLUMNS: [&str; 6] =
     ["SpecialCode", "Qty", "Price", "FromDay", "ToDay", "SPNotes"];
 
-const NSEQ_IDENTITY_SQL: &str =
+/// The agent's special rows of a folio's room, with the `Cancelled` expression the install allows.
+pub(crate) fn current_rows_sql(cancelled: &str) -> String {
+    format!(
+        "SELECT LTRIM(RTRIM(ISNULL(SpecialCode, ''))) AS SpecialCode, CAST(ISNULL(Qty, 0) AS int) AS Qty,
+       CAST(ISNULL(Price, 0) AS decimal(18,2)) AS Price, CAST(ISNULL(FromDay, 0) AS int) AS FromDay,
+       CAST(ISNULL(ToDay, 0) AS int) AS ToDay, {cancelled} AS Cancelled
+FROM Folio_Special WITH (UPDLOCK)
+WHERE FolioNum = @FolioNum AND SPNotes LIKE @Marker"
+    )
+}
+
+/// The agent's special rows of a folio's room, removed before they are written again.
+pub(crate) const DELETE_ROWS_SQL: &str =
+    "DELETE FROM Folio_Special WHERE FolioNum = @FolioNum AND SPNotes LIKE @Marker";
+
+pub(crate) const NSEQ_IDENTITY_SQL: &str =
     "SELECT COLUMNPROPERTY(OBJECT_ID(N'dbo.Folio_Special'), 'nSeq', 'IsIdentity')";
 
-const NSEQ_NEXT: &str = "(SELECT ISNULL(MAX(s.nSeq), 0) + 1 FROM Folio_Special s WITH (UPDLOCK, HOLDLOCK) WHERE s.FolioNum = @FolioNum)";
+pub(crate) const NSEQ_NEXT: &str = "(SELECT ISNULL(MAX(s.nSeq), 0) + 1 FROM Folio_Special s WITH (UPDLOCK, HOLDLOCK) WHERE s.FolioNum = @FolioNum)";
 
 /// `SmileWriteOptions.HubExtraBedSpecialCode`: the extra-bed special the hotel's admin
 /// picked on the hub (ADR-0106), delivered with `api/agent/sync-config`. Runtime state,
@@ -168,16 +183,7 @@ impl FolioWriter {
             p("@FolioNum", decimal(folio_num)),
             p("@Marker", nvarchar(Some(&pattern))),
         ];
-        let current = s.rows(
-            &format!(
-                "SELECT LTRIM(RTRIM(ISNULL(SpecialCode, ''))) AS SpecialCode, CAST(ISNULL(Qty, 0) AS int) AS Qty,
-       CAST(ISNULL(Price, 0) AS decimal(18,2)) AS Price, CAST(ISNULL(FromDay, 0) AS int) AS FromDay,
-       CAST(ISNULL(ToDay, 0) AS int) AS ToDay, {cancelled} AS Cancelled
-FROM Folio_Special WITH (UPDLOCK)
-WHERE FolioNum = @FolioNum AND SPNotes LIKE @Marker"
-            ),
-            &params,
-        )?;
+        let current = s.rows(&current_rows_sql(cancelled), &params)?;
         let mut wanted = bed.special_rows.clone();
         wanted.sort_by_key(|r| r.from_day);
         let code = bed
@@ -202,10 +208,7 @@ WHERE FolioNum = @FolioNum AND SPNotes LIKE @Marker"
             return Ok(());
         }
         if !current.is_empty() {
-            s.execute(
-                "DELETE FROM Folio_Special WHERE FolioNum = @FolioNum AND SPNotes LIKE @Marker",
-                &params,
-            )?;
+            s.execute(DELETE_ROWS_SQL, &params)?;
         }
         if wanted.is_empty() {
             return Ok(());

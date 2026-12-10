@@ -16,13 +16,16 @@ use crate::conn::{self, ConnError};
 use crate::ctx::Ctx;
 use crate::db;
 use crate::enroll::{self, EnrollError, HostInfo, TokenProvider, TokenSource};
+use crate::exec::names::{Aliased, Renamed};
 use crate::exec::{self, Executor, SqlExecutor};
 use crate::journal::Journal;
 use crate::journal::exec::Journaled;
 use crate::keystore::{Identity, KeystoreError, Store};
 use crate::log::Logger;
 use crate::ops::Manifest;
+use crate::registry::Registry;
 use crate::telemetry::{self, Level, Telemetry};
+use crate::wire;
 
 /// Injectable parts; `None` takes the production default.
 #[derive(Default)]
@@ -352,10 +355,19 @@ pub fn run(ctx: &Ctx, cfg: &Config, d: Deps) -> Result<(), AgentError> {
     let backoff = d.backoff.unwrap_or(conn::backoff);
     let guard = d.guard.unwrap_or_else(acl::platform);
     secure_state(guard.as_ref(), cfg, &log)?;
-    // The hello lists what this build executes: the embedded manifest's ops with calls.
-    let ops = Manifest::load()
-        .map_err(AgentError::Other)?
-        .implemented_ops();
+    // The hello lists what this binding may run: its profile (every op without one) narrowed by allowed_ops,
+    // under the new names and, inside the alias window, the old ones (ADR 0013).
+    let reg = Arc::new(Registry::load().map_err(AgentError::Other)?);
+    let profile = Some(cfg.profile.as_str()).filter(|p| !p.is_empty());
+    let allowed = reg
+        .effective(profile, &cfg.allowed_ops)
+        .map_err(|e| AgentError::Other(format!("config invalid: {e}")))?;
+    let ops = reg.hello_ops(&allowed);
+    let hello_ext = wire::HelloExt {
+        profile: profile.map(str::to_owned),
+        registry_hash: reg.hash.clone(),
+        registry_ver: reg.version,
+    };
     // After secure_state: databases.json and the journal live in the restricted state
     // directory.
     let setup = match d.exec {
@@ -368,12 +380,20 @@ pub fn run(ctx: &Ctx, cfg: &Config, d: Deps) -> Result<(), AgentError> {
     let journal = d
         .journal
         .or_else(|| open_journal(cfg, &log, d.telemetry.as_deref()));
-    let exec: Arc<dyn Executor> = Arc::new(Journaled::new(
-        setup.exec.clone(),
-        journal,
-        log.clone(),
-        d.telemetry.clone(),
-    ));
+    // Outermost first: the profile (old names count as the new op), the journal (keyed by the wire name the
+    // request arrived with, so a rollback to the previous release still reads it), old name -> new name,
+    // new name -> manifest entry, SQL.
+    let renamed: Arc<dyn Executor> = Arc::new(Renamed::new(setup.exec.clone(), reg.clone()));
+    let aliased: Arc<dyn Executor> =
+        Arc::new(Aliased::new(renamed, reg.clone(), d.telemetry.clone()));
+    let mut exec: Arc<dyn Executor> = Arc::new(
+        Journaled::new(aliased, journal, log.clone(), d.telemetry.clone()).with_names(reg.clone()),
+    );
+    if profile.is_some() || !cfg.allowed_ops.is_empty() {
+        exec = Arc::new(
+            crate::exec::restrict::Restricted::new(exec, &allowed).with_names(reg.clone()),
+        );
+    }
     let res = run_with(
         ctx,
         cfg,
@@ -383,6 +403,7 @@ pub fn run(ctx: &Ctx, cfg: &Config, d: Deps) -> Result<(), AgentError> {
             backoff,
             exec,
             ops,
+            hello_ext,
             telemetry: d.telemetry,
         },
         d.store,
@@ -398,6 +419,7 @@ struct Stream {
     backoff: fn(u32) -> Duration,
     exec: Arc<dyn Executor>,
     ops: Vec<String>,
+    hello_ext: wire::HelloExt,
     telemetry: Option<Arc<Telemetry>>,
 }
 
@@ -443,6 +465,7 @@ fn run_with(
     let tokens: Arc<dyn TokenProvider> = Arc::new(TokenSource::new(client, &id.agent_id));
     let mut o = conn::Options::new(&cfg.cloud_url, st.http, tokens, st.exec);
     o.ops = st.ops;
+    o.hello_ext = Some(st.hello_ext);
     o.log = log.clone();
     o.agent_version = version.to_owned();
     o.backoff = st.backoff;

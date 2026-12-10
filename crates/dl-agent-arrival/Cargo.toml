@@ -23,7 +23,12 @@ dl-decimal.workspace = true
 dl-uuid.workspace = true
 dl-http.workspace = true
 dl-tds.workspace = true
+dl-agent-smile-shared.workspace = true
 dl-winsvc.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+# The SQL pin helpers (RT-2055 R1): builder variants are pinned by tests in this crate.
+dl-agent-ops.workspace = true

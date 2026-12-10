@@ -2,7 +2,9 @@
 //! `Bootstrap/ISqlAdmin.cs` and `Bootstrap/SqlServerAdmin.cs`).
 
 use super::error::{Error, Result, tds_failure};
-use super::models::{BootstrapStep, SqlInstance, TableSet};
+pub use super::exists_sql::exists_query;
+use super::fo_room_charge_check::usable_fo_database;
+use super::models::{BootstrapStep, SqlInstance, StepKind, TableSet};
 use super::preflight::SqlServerInfo;
 use crate::capture::failure::code_for;
 use crate::config::sql::{agent_connection, data_source};
@@ -40,6 +42,16 @@ pub trait SqlAdmin: Send + Sync {
     /// Whether the runtime login `pda_sync` signs in to `master` with `password`. A
     /// rejected sign-in (error 18456) is `false`; any other failure is an error.
     fn signs_in(&self, instance: &SqlInstance, password: &str, ctx: &Ctx) -> Result<bool>;
+    /// The `dbo` columns of `database` (RT-2329), so a column grant can be fitted to the
+    /// build at hand; `None` when unknown (the scripts then run as written).
+    fn dbo_columns(
+        &self,
+        _instance: &SqlInstance,
+        _database: &str,
+        _ctx: &Ctx,
+    ) -> Result<Option<super::grant_columns::DboColumns>> {
+        Ok(None)
+    }
 }
 
 /// SQL Server's "Login failed for user" error.
@@ -96,6 +108,20 @@ impl SqlAdminCredential {
     }
 }
 
+/// `failure` with the transport error that caused it when SQL Server never answered
+/// (`number` 0: a refused dial, a timeout, a TLS handshake or a reset connection), scrubbed,
+/// so an `SQL_UNREACHABLE` "(error 0)" names its cause (RT-2428).
+pub fn with_transport_cause(failure: AgentError, number: i32, cause: &dl_tds::Error) -> AgentError {
+    if number != 0 {
+        return failure;
+    }
+    let text = crate::reporting::scrub(&cause.to_string());
+    AgentError::new(
+        failure.code(),
+        format!("{} Cause: {text}", failure.message()),
+    )
+}
+
 /// `SqlServerAdmin.ConnectFailure`: why the setup connection failed, by cause.
 pub fn connect_failure(
     number: i32,
@@ -146,78 +172,181 @@ pub fn connect_failure(
     }
 }
 
-/// `SqlServerAdmin.ExistsAsync`'s query (CRLF line ends, as the C# raw literal built on
-/// Windows).
-pub fn exists_query() -> String {
-    EXISTS_SQL.replace('\n', "\r\n")
+/// What script 180 grants: (table, permission, columns). An empty column list is a grant
+/// on the whole table; a column grant is checked per column, so a store missing one of
+/// them is reported (a table-level `HAS_PERMS_BY_NAME` is 0 under column grants alone).
+pub const MONEY_GRANTS: &[(&str, &str, &[&str])] = &[
+    ("tmpTrn", "INSERT", &[]),
+    ("tmpTrn", "DELETE", &[]),
+    ("tmpPayment", "INSERT", &[]),
+    ("tmpPayment", "DELETE", &[]),
+    (
+        "tmpInvoice",
+        "UPDATE",
+        &["PaymentMode", "PaymentType", "PaymentInfo"],
+    ),
+    ("tmpTaxTable", "INSERT", &[]),
+    ("tmpTaxTable", "UPDATE", &["BillNo", "Sub2"]),
+    ("tmpTaxTable", "DELETE", &[]),
+    ("Trn", "INSERT", &[]),
+    ("Invoice", "INSERT", &[]),
+    ("Payment", "INSERT", &[]),
+    ("ARInv", "INSERT", &[]),
+    ("CCInv", "INSERT", &[]),
+    ("TaxTable", "INSERT", &[]),
+    ("MemberPoint", "INSERT", &[]),
+    ("tmpInvoice", "DELETE", &[]),
+    ("tmpInvoiceInfo", "DELETE", &[]),
+    ("tmpTrnInfo", "DELETE", &[]),
+    ("tmpARInv", "DELETE", &[]),
+    ("tmpCCInv", "DELETE", &[]),
+    (
+        "checkopenlog",
+        "UPDATE",
+        &["isOpen", "CloseTime", "LastAction"],
+    ),
+];
+
+/// `SqlServerAdmin.MoneyGrantsExistAsync`'s query: 1 once `@name` holds every grant of
+/// [`MONEY_GRANTS`] on every table the POS database has (a column grant: on every column
+/// of the list the table has, or on the whole table).
+pub fn money_grants_exists_query() -> String {
+    let checks: Vec<String> = MONEY_GRANTS
+        .iter()
+        .map(|(table, permission, columns)| {
+            let granted = |minor: &str| {
+                format!(
+                    "EXISTS (SELECT 1 FROM sys.database_permissions p \
+                     JOIN sys.database_principals u ON u.principal_id = p.grantee_principal_id AND u.name = @name \
+                     WHERE p.class = 1 AND p.state = 'G' AND p.permission_name = '{permission}' AND p.major_id = OBJECT_ID(N'dbo.{table}', N'U'){minor})"
+                )
+            };
+            let held = if columns.is_empty() {
+                granted("")
+            } else {
+                let per_column: Vec<String> = columns
+                    .iter()
+                    .map(|col| {
+                        format!(
+                            "(COL_LENGTH(N'dbo.{table}', N'{col}') IS NULL OR {})",
+                            granted(&format!(
+                                " AND p.minor_id IN (0, COLUMNPROPERTY(OBJECT_ID(N'dbo.{table}', N'U'), N'{col}', 'ColumnId'))"
+                            ))
+                        )
+                    })
+                    .collect();
+                format!("({})", per_column.join(" AND "))
+            };
+            format!("(OBJECT_ID(N'dbo.{table}', N'U') IS NULL OR {held})")
+        })
+        .collect();
+    format!(
+        "SELECT CASE WHEN {} THEN 1 ELSE 0 END",
+        checks.join(" AND ")
+    )
 }
 
-const EXISTS_SQL: &str = "SELECT CASE @kind
-  WHEN 'Login' THEN (SELECT COUNT(*) FROM sys.server_principals WHERE name = @name)
-  WHEN 'User'  THEN (SELECT COUNT(*) FROM sys.database_principals WHERE name = @name)
-  WHEN 'Table' THEN (SELECT COUNT(*) FROM sys.tables WHERE name = @name AND schema_id = SCHEMA_ID('dbo'))
-  WHEN 'Grants' THEN (SELECT CASE WHEN
-        EXISTS (SELECT 1 FROM sys.database_role_members m
-                JOIN sys.database_principals r ON r.principal_id = m.role_principal_id AND r.name = 'db_datareader'
-                JOIN sys.database_principals u ON u.principal_id = m.member_principal_id AND u.name = @name)
-        AND (SELECT COUNT(*) FROM sys.database_permissions p
-             JOIN sys.database_principals u ON u.principal_id = p.grantee_principal_id AND u.name = @name
-             JOIN sys.objects o ON o.object_id = p.major_id AND o.name LIKE N'Pda[_]Sync%'
-             WHERE p.class = 1 AND p.state = 'G' AND p.permission_name IN ('INSERT','UPDATE')) >= 3
-        THEN 1 ELSE 0 END)
-  WHEN 'CommandGrants' THEN (SELECT CASE WHEN
-        (SELECT COUNT(DISTINCT p.permission_name) FROM sys.database_permissions p
-           JOIN sys.database_principals u ON u.principal_id = p.grantee_principal_id AND u.name = @name
-          WHERE p.class = 1 AND p.state = 'G' AND p.minor_id = 0 AND p.major_id = OBJECT_ID(N'dbo.TableReservation')
-            AND p.permission_name IN ('INSERT','DELETE')) = 2
-        AND (SELECT COUNT(*) FROM sys.database_permissions p
-           JOIN sys.database_principals u ON u.principal_id = p.grantee_principal_id AND u.name = @name
-           JOIN sys.columns c ON c.object_id = p.major_id AND c.column_id = p.minor_id
-          WHERE p.class = 1 AND p.state = 'G' AND p.permission_name = 'UPDATE' AND p.major_id = OBJECT_ID(N'dbo.tmpTrnInfo')
-            AND c.name IN (N'IsDone', N'DoneTime', N'KdsAcceptedTime', N'KdsAcceptedBy'))
-          = (SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.tmpTrnInfo')
-              AND name IN (N'IsDone', N'DoneTime', N'KdsAcceptedTime', N'KdsAcceptedBy'))
-        THEN 1 ELSE 0 END)
-  WHEN 'OrderGrants' THEN (SELECT CASE WHEN
-        (SELECT COUNT(*) FROM sys.database_permissions p
-           JOIN sys.database_principals u ON u.principal_id = p.grantee_principal_id AND u.name = @name
-          WHERE p.class = 1 AND p.state = 'G' AND p.minor_id = 0 AND p.permission_name = 'EXECUTE'
-            AND p.major_id IN (OBJECT_ID(N'dbo.GetRVCSeqNumber'), OBJECT_ID(N'dbo.PostITrn'),
-                               OBJECT_ID(N'dbo.UpdateTmpInvoice'), OBJECT_ID(N'dbo.Unicode2TCVN'))) = 4
-        AND EXISTS (SELECT 1 FROM sys.database_permissions p
-           JOIN sys.database_principals u ON u.principal_id = p.grantee_principal_id AND u.name = @name
-          WHERE p.class = 1 AND p.state = 'G' AND p.minor_id = 0 AND p.permission_name = 'INSERT'
-            AND p.major_id = OBJECT_ID(N'dbo.VoidTrn'))
-        THEN 1 ELSE 0 END)
-  WHEN 'OrderGrantsOw1c' THEN (SELECT CASE WHEN
-        (SELECT COUNT(*) FROM sys.database_permissions p
-           JOIN sys.database_principals u ON u.principal_id = p.grantee_principal_id AND u.name = @name
-           JOIN sys.columns c ON c.object_id = p.major_id AND c.column_id = p.minor_id
-          WHERE p.class = 1 AND p.state = 'G' AND p.permission_name = 'UPDATE' AND p.major_id = OBJECT_ID(N'dbo.tmpInvoice')
-            AND c.name IN (N'NGuest', N'NChild', N'LastChgCashier', N'LastChgTime')) = 4
-        THEN 1 ELSE 0 END)
-  WHEN 'OrderGrantsOw1e' THEN (SELECT CASE WHEN
-        EXISTS (SELECT 1 FROM sys.database_permissions p
-           JOIN sys.database_principals u ON u.principal_id = p.grantee_principal_id AND u.name = @name
-           JOIN sys.columns c ON c.object_id = p.major_id AND c.column_id = p.minor_id
-          WHERE p.class = 1 AND p.state = 'G' AND p.permission_name = 'UPDATE' AND p.major_id = OBJECT_ID(N'dbo.tmpTrn')
-            AND c.name = N'CheckNo')
-        AND EXISTS (SELECT 1 FROM sys.database_permissions p
-           JOIN sys.database_principals u ON u.principal_id = p.grantee_principal_id AND u.name = @name
-          WHERE p.class = 1 AND p.state = 'G' AND p.minor_id = 0 AND p.permission_name = 'DELETE'
-            AND p.major_id = OBJECT_ID(N'dbo.tmpInvoice'))
-        THEN 1 ELSE 0 END)
-  WHEN 'SequenceGrants' THEN (SELECT CASE WHEN
-        NOT EXISTS (SELECT 1 FROM sys.objects o
-          WHERE o.schema_id = SCHEMA_ID(N'dbo') AND o.type IN ('SO', 'U')
-            AND ((o.name LIKE N'LastCheck[0-9]%' AND SUBSTRING(o.name, 10, 128) NOT LIKE N'%[^0-9]%')
-              OR (o.name LIKE N'LastTrn[0-9]%' AND SUBSTRING(o.name, 8, 128) NOT LIKE N'%[^0-9]%'))
-            AND NOT EXISTS (SELECT 1 FROM sys.database_permissions p
-               JOIN sys.database_principals u ON u.principal_id = p.grantee_principal_id AND u.name = @name
-              WHERE p.class = 1 AND p.state = 'G' AND p.minor_id = 0 AND p.permission_name = CASE o.type WHEN 'U' THEN 'INSERT' ELSE 'UPDATE' END
-                AND p.major_id = o.object_id))
-        THEN 1 ELSE 0 END)
-  ELSE 0 END";
+/// 190: the Front Office database name (`Para InterfaceDB`, default `SMILE_FO`).
+pub const FO_DATABASE_SQL: &str = "SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.Para WHERE ParaName = N'InterfaceDB' AND ParaStr IS NOT NULL AND LTRIM(RTRIM(ParaStr)) <> N'' ORDER BY RVC";
+
+/// 190: 1 when there is nothing to grant (no usable Front Office database or no
+/// `Folio`) or `@name` already holds SELECT on it. `fo` is validated by the caller.
+pub fn fo_inhouse_grants_exists_query(fo: &str) -> String {
+    format!(
+        "SELECT CASE WHEN DB_ID(@fo) IS NULL OR DB_ID(@fo) = DB_ID() THEN 1 \
+         WHEN OBJECT_ID(N'[{fo}].dbo.Folio', N'U') IS NULL THEN 1 \
+         WHEN EXISTS (SELECT 1 FROM [{fo}].sys.database_permissions p \
+         JOIN [{fo}].sys.database_principals u ON u.principal_id = p.grantee_principal_id AND u.name = @name \
+         WHERE p.class = 1 AND p.state = 'G' AND p.permission_name = 'SELECT' \
+         AND p.major_id = OBJECT_ID(N'[{fo}].dbo.Folio', N'U')) THEN 1 ELSE 0 END"
+    )
+}
+
+/// 195: 0 when the Front Office has the posting procedure, `Folio` or
+/// `FolioBalanceCode` and `@name` lacks the EXECUTE or SELECT on it (the grants of script
+/// 195); 1 otherwise, including when there is no usable Front Office database.
+pub fn post_to_smile_grants_exists_query(fo: &str) -> String {
+    let held = |perm: &str, obj: &str, kind: &str| {
+        format!(
+            "OBJECT_ID(N'[{fo}].dbo.{obj}', N'{kind}') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM [{fo}].sys.database_permissions p JOIN [{fo}].sys.database_principals u ON u.principal_id = p.grantee_principal_id AND u.name = @name WHERE p.class = 1 AND p.state = 'G' AND p.permission_name = '{perm}' AND p.major_id = OBJECT_ID(N'[{fo}].dbo.{obj}', N'{kind}')) THEN 0"
+        )
+    };
+    format!(
+        "SELECT CASE WHEN DB_ID(@fo) IS NULL OR DB_ID(@fo) = DB_ID() THEN 1\n\
+                     WHEN {}\n\
+                     WHEN {}\n\
+                     WHEN {}\n\
+                     ELSE 1 END",
+        held("EXECUTE", "PostInterfaceTransactionToFolio", "P"),
+        held("SELECT", "Folio", "U"),
+        held("SELECT", "FolioBalanceCode", "U"),
+    )
+}
+
+/// 195: done once `pda_sync` holds the grants of the script in the Front Office
+/// database; an invalid name has nothing to grant, as in the script.
+fn post_to_smile_grants_exist(c: &mut Client, step: &BootstrapStep, ctx: &Ctx) -> Result<bool> {
+    let Some(fo) = usable_fo_database(c, ctx)? else {
+        return Ok(true);
+    };
+
+    let r = run(
+        c,
+        &post_to_smile_grants_exists_query(&fo),
+        &[
+            Param::new("fo", fo.as_str()),
+            Param::new("name", step.object_name),
+        ],
+        COMMAND_TIMEOUT,
+        ctx,
+    )?;
+    Ok(matches!(
+        r.rows().first().and_then(|row| row.value(0)),
+        Some(dl_tds::Value::I32(1))
+    ))
+}
+
+/// 190: done once `pda_sync` may read `Folio` in the Front Office database; an invalid
+/// name has nothing to grant, as in the script.
+fn fo_inhouse_grants_exist(c: &mut Client, step: &BootstrapStep, ctx: &Ctx) -> Result<bool> {
+    let Some(fo) = usable_fo_database(c, ctx)? else {
+        return Ok(true);
+    };
+
+    let r = run(
+        c,
+        &fo_inhouse_grants_exists_query(&fo),
+        &[
+            Param::new("fo", fo.as_str()),
+            Param::new("name", step.object_name),
+        ],
+        COMMAND_TIMEOUT,
+        ctx,
+    )?;
+    Ok(matches!(
+        r.rows().first().and_then(|row| row.value(0)),
+        Some(dl_tds::Value::I32(1))
+    ))
+}
+
+/// 180: done once `pda_sync` holds every grant of the script on every table the POS
+/// database has.
+fn money_grants_exist(c: &mut Client, step: &BootstrapStep, ctx: &Ctx) -> Result<bool> {
+    let r = run(
+        c,
+        &money_grants_exists_query(),
+        &[Param::new("name", step.object_name)],
+        COMMAND_TIMEOUT,
+        ctx,
+    )?;
+    let n = match r.rows().first() {
+        Some(row) => row
+            .get::<Option<i64>>(0)
+            .map_err(|e| Error::unexpected("System.InvalidCastException", e.to_string()))?,
+        None => None,
+    };
+    Ok(n == Some(1))
+}
 
 /// `SELECT name FROM sys.databases ...` of `ListDatabasesAsync`.
 pub const LIST_DATABASES_SQL: &str =
@@ -289,23 +418,29 @@ impl SqlServerAdmin {
         }
     }
 
-    fn open(&self, instance: &SqlInstance, database: &str, ctx: &Ctx) -> Result<Client> {
+    /// Opens the setup connection; a failure is mapped to the agent's connection codes
+    /// ([`connect_failure`]).
+    pub(crate) fn open(&self, instance: &SqlInstance, database: &str, ctx: &Ctx) -> Result<Client> {
         if ctx.is_done() {
             return Err(Error::cancelled());
         }
-        match Client::connect(&self.admin_connection(instance, database)) {
+        match crate::config::sql::connect(&self.admin_connection(instance, database)) {
             Ok(mut c) => {
                 c.take_messages();
                 Ok(c)
             }
             Err(_) if ctx.is_done() => Err(Error::cancelled()),
             Err(e) => match tds_failure(&e, &[]) {
-                Ok(f) => Err(Error::Agent(connect_failure(
+                Ok(f) => Err(Error::Agent(with_transport_cause(
+                    connect_failure(
+                        f.number(),
+                        f.class(),
+                        &instance.server_name,
+                        database,
+                        self.credential.is_sql_login(),
+                    ),
                     f.number(),
-                    f.class(),
-                    &instance.server_name,
-                    database,
-                    self.credential.is_sql_login(),
+                    &e,
                 ))),
                 Err(ex) => Err(Error::Unexpected(ex)),
             },
@@ -351,6 +486,54 @@ impl SqlAdmin for SqlServerAdmin {
         ctx: &Ctx,
     ) -> Result<bool> {
         let mut c = self.open(instance, database, ctx)?;
+        if step.kind == StepKind::MoneyGrants {
+            return money_grants_exist(&mut c, step, ctx);
+        }
+        if step.kind == StepKind::MoneyCardGrants {
+            return super::money_card_check::money_card_grants_exist(&mut c, step.object_name, ctx);
+        }
+        if step.kind == StepKind::NarrowFullRw {
+            return super::narrow_check::narrow_full_rw_done(&mut c, step.object_name, ctx);
+        }
+        if step.kind == StepKind::FoInhouseGrants {
+            return fo_inhouse_grants_exist(&mut c, step, ctx);
+        }
+        if step.kind == StepKind::FoPictureGrants {
+            return super::fo_picture_check::fo_picture_grants_exist(&mut c, step, ctx);
+        }
+        if step.kind == StepKind::PostToSmileGrants {
+            return post_to_smile_grants_exist(&mut c, step, ctx);
+        }
+        if step.kind == StepKind::FoRoomChargeGrants {
+            return super::fo_room_charge_check::fo_room_charge_grants_exist(&mut c, step, ctx);
+        }
+        if step.kind == StepKind::FoPostGrants {
+            return super::post_grant_checks::fo_post_grants_exist(&mut c, step.object_name, ctx);
+        }
+        if step.kind == StepKind::ArPostGrants {
+            return super::post_grant_checks::ar_post_grants_exist(&mut c, step.object_name, ctx);
+        }
+        if step.kind == StepKind::ArCorrectionGrants {
+            return super::post_grant_checks::ar_correction_grants_exist(
+                &mut c,
+                step.object_name,
+                ctx,
+            );
+        }
+        if step.kind == StepKind::MealGrants {
+            return super::post_grant_checks::meal_grants_exist(&mut c, step.object_name, ctx);
+        }
+        if matches!(
+            step.kind,
+            StepKind::BoStockGrants | StepKind::BoCountGrants | StepKind::BoReceiptGrants
+        ) {
+            return super::bo_grant_checks::bo_grants_exist(
+                &mut c,
+                step.kind,
+                step.object_name,
+                ctx,
+            );
+        }
         let r = run(
             &mut c,
             &exists_query(),
@@ -382,6 +565,19 @@ impl SqlAdmin for SqlServerAdmin {
         match run(&mut c, script, &[], SCRIPT_TIMEOUT, ctx) {
             Ok(_) => Ok(()),
             Err(e) => match e.sql() {
+                Some(f) if code_for(f.number(), f.class()) == codes::SQL_SCHEMA_MISMATCH => {
+                    // RT-2329: a missing object or column is the database's shape, not a
+                    // missing right; another administrator would fail the same way.
+                    Err(Error::Agent(AgentError::new(
+                        codes::SQL_SCHEMA_MISMATCH,
+                        format!(
+                            "SQL setup failed on {}/{database} (error {}: {}). The database lacks an object or a column a setup script names; this is not a permission problem.",
+                            instance.server_name,
+                            f.number(),
+                            f.errors.first().map_or("", |x| x.message.as_str())
+                        ),
+                    )))
+                }
                 Some(f) => Err(Error::Agent(AgentError::new(
                     codes::SQL_NO_ACCESS,
                     format!(
@@ -403,6 +599,21 @@ impl SqlAdmin for SqlServerAdmin {
         c.set_timeout(Some(COMMAND_TIMEOUT))
             .map_err(|e| Error::unexpected("System.InvalidOperationException", e.to_string()))?;
         SqlServerInfo::read(&mut c)
+    }
+
+    fn dbo_columns(
+        &self,
+        instance: &SqlInstance,
+        database: &str,
+        ctx: &Ctx,
+    ) -> Result<Option<super::grant_columns::DboColumns>> {
+        let rows = self.names(
+            instance,
+            database,
+            super::grant_columns::DBO_COLUMNS_SQL,
+            ctx,
+        )?;
+        Ok(Some(super::grant_columns::DboColumns::from_rows(rows)))
     }
 
     fn signs_in(&self, instance: &SqlInstance, password: &str, ctx: &Ctx) -> Result<bool> {
@@ -462,6 +673,83 @@ mod tests {
             assert!(e.message().contains(hint), "{number}: {}", e.message());
             assert!(e.message().contains(&format!("error {number}")), "{number}");
         }
+    }
+
+    #[test]
+    fn an_unreachable_server_names_the_transport_error() {
+        let reset = dl_tds::Error::Io(std::io::Error::new(
+            std::io::ErrorKind::ConnectionReset,
+            "the server reset the TLS 1.0 session",
+        ));
+        let e = with_transport_cause(
+            connect_failure(0, 20, "localhost,1433", "SMILE_POS", false),
+            0,
+            &reset,
+        );
+        assert_eq!(e.code(), codes::SQL_UNREACHABLE);
+        assert!(e.message().contains("(error 0)"), "{}", e.message());
+        assert!(
+            e.message().contains("the server reset the TLS 1.0 session"),
+            "{}",
+            e.message()
+        );
+        // An answer from SQL Server keeps its own message.
+        let login = connect_failure(18456, 14, "SQLBOX", "SMILE_POS", false);
+        let kept = with_transport_cause(login.clone(), 18456, &reset);
+        assert_eq!(kept.message(), login.message());
+    }
+
+    #[test]
+    fn the_money_grants_query_checks_every_grant_of_script_180() {
+        let q = money_grants_exists_query();
+        assert!(q.starts_with("SELECT CASE WHEN (OBJECT_ID(N'dbo.tmpTrn', N'U') IS NULL OR EXISTS (SELECT 1 FROM sys.database_permissions p JOIN sys.database_principals u ON u.principal_id = p.grantee_principal_id AND u.name = @name WHERE p.class = 1 AND p.state = 'G' AND p.permission_name = 'INSERT' AND p.major_id = OBJECT_ID(N'dbo.tmpTrn', N'U'))) AND "));
+        assert!(q.ends_with("p.permission_name = 'UPDATE' AND p.major_id = OBJECT_ID(N'dbo.checkopenlog', N'U') AND p.minor_id IN (0, COLUMNPROPERTY(OBJECT_ID(N'dbo.checkopenlog', N'U'), N'LastAction', 'ColumnId')))))) THEN 1 ELSE 0 END"));
+        // A column grant is checked on each column of script 180's list, skipping a column the build lacks.
+        assert!(q.contains("(COL_LENGTH(N'dbo.tmpInvoice', N'PaymentInfo') IS NULL OR EXISTS ("));
+        assert_eq!(q.matches("COL_LENGTH(").count(), 8);
+        assert_eq!(
+            q.matches(" AND (OBJECT_ID(").count(),
+            MONEY_GRANTS.len() - 1
+        );
+    }
+
+    #[test]
+    fn the_fo_inhouse_grants_query_checks_select_on_folio_in_the_front_office_database() {
+        let q = fo_inhouse_grants_exists_query("SMILE_FO");
+        assert!(q.contains("OBJECT_ID(N'[SMILE_FO].dbo.Folio', N'U')"));
+        assert!(q.contains("p.permission_name = 'SELECT'"));
+        assert!(q.contains("DB_ID(@fo) = DB_ID() THEN 1"));
+        let sql = crate::bootstrap::read_script("Sql.190_fo_inhouse_grants.sql").unwrap();
+        assert!(sql.contains("GRANT SELECT ON OBJECT::dbo.Folio TO [pda_sync];"));
+        assert!(
+            !sql.contains("INSERT ON") && !sql.contains("UPDATE ON") && !sql.contains("EXECUTE ON")
+        );
+    }
+
+    #[test]
+    fn the_post_to_smile_grants_query_and_script_cover_the_posting_procedure_and_two_reads() {
+        let q = post_to_smile_grants_exists_query("SMILE_FO");
+        for obj in [
+            "PostInterfaceTransactionToFolio",
+            "Folio",
+            "FolioBalanceCode",
+        ] {
+            assert!(
+                q.contains(&format!("OBJECT_ID(N'[SMILE_FO].dbo.{obj}'")),
+                "{obj}"
+            );
+        }
+        assert!(q.contains("p.permission_name = 'EXECUTE'"));
+        assert_eq!(q.matches("p.permission_name = 'SELECT'").count(), 2);
+        assert!(q.contains("DB_ID(@fo) = DB_ID() THEN 1"));
+        let sql = crate::bootstrap::read_script("Sql.195_post_to_smile_grants.sql").unwrap();
+        assert!(sql.contains(
+            "GRANT EXECUTE ON OBJECT::dbo.PostInterfaceTransactionToFolio TO [pda_sync];"
+        ));
+        assert!(
+            !sql.contains("INSERT ON") && !sql.contains("UPDATE ON") && !sql.contains("DELETE ON")
+        );
+        assert!(!sql.contains("ALTER ") && !sql.contains("DROP "));
     }
 
     #[test]

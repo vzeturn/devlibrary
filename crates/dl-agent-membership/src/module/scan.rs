@@ -364,15 +364,16 @@ impl ScanLoop {
             "scan failed",
             &[("scanner", V::S(scanner)), ("error", V::S(msg))],
         );
-        if let Some(SmileError::Unavailable(m)) = smile {
-            let m = m.clone();
-            shared.update_health(|h| h.smile_error = Some(m));
-        }
+        // Report first, then change the health (see `SyncWorker::cycle`).
         shared.report(
             Severity::Warning,
             codes::SCAN_FAILED,
             msg,
             vec![("scanner", scanner.to_owned())],
         );
+        if let Some(SmileError::Unavailable(m)) = smile {
+            let m = m.clone();
+            shared.update_health(|h| h.smile_error = Some(m));
+        }
     }
 }

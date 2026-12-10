@@ -89,6 +89,45 @@ pub struct Attempt {
     pub requests: usize,
 }
 
+/// Whether this machine's TLS client can run: `false` where `dl_tls` has no backend at run
+/// time (macOS, wasm, a Linux without libssl, a static musl build that cannot load it). A
+/// probe connection to a fresh [`FakeServer`] that offers TLS tells; tests of the TLS
+/// transports check the "no TLS here" path instead when it is `false`.
+///
+/// # Panics
+/// The probe server cannot be started.
+pub fn tls_client_available() -> bool {
+    let srv = FakeServer::start(Script::default()).expect("start the TLS probe server");
+    let cfg: crate::Config = format!(
+        "Server=127.0.0.1,{};User ID=probe;Password=x;TrustServerCertificate=true;Connect Timeout=5",
+        srv.addr().port()
+    )
+    .parse()
+    .expect("probe connection string");
+    !matches!(
+        crate::Client::connect(&cfg),
+        Err(crate::Error::Tls(dl_tls::Error::Unsupported(_)))
+    )
+}
+
+/// Asserts that the ClientHello of `a` offered TLS 1.0. A Windows with TLS 1.0 turned off in
+/// SChannel (the default from Windows Server 2025 and Windows 11 24H2) offers only what the OS
+/// allows, however low the client's minimum: there the attempt must still offer TLS 1.2.
+///
+/// # Panics
+/// TLS 1.0 (or, on such a Windows, TLS 1.2) was not offered.
+pub fn assert_offers_tls10(a: &Attempt) {
+    if cfg!(windows) && !a.tls_versions.contains(&0x0301) {
+        eprintln!(
+            "note: TLS 1.0 is turned off in SChannel here; the TLS 1.0 minimum offered {:?}",
+            a.tls_versions
+        );
+        assert!(a.tls_versions.contains(&0x0303), "{a:?}");
+    } else {
+        assert!(a.tls_versions.contains(&0x0301), "{a:?}");
+    }
+}
+
 /// A running fake server; connections are served one at a time on a background thread.
 pub struct FakeServer {
     addr: SocketAddr,

@@ -279,6 +279,8 @@ CREATE TABLE dbo.Folio (
     CheckOutTime DATETIME NULL
 );
 GO
+CREATE TABLE dbo.TransactionCode (TransactionCode DECIMAL(18,0) NULL, TransactionSubCode DECIMAL(18,0) NULL, Description NVARCHAR(200) NULL);
+GO
 CREATE TABLE dbo.FolioTransaction (
     TransID BIGINT NOT NULL IDENTITY(1,1) PRIMARY KEY, FolioNum DECIMAL(18,0) NULL,
     ArrivalDate DATETIME NULL,
@@ -338,6 +340,11 @@ CREATE TABLE dbo.FolioTransaction (
     TraceDate DATETIME NULL,
     TraceNote NVARCHAR(200) NULL,
     TransactionAmount DECIMAL(18,4) NULL,
+    TransactionCode DECIMAL(18,0) NULL,
+    TransactionSubCode DECIMAL(18,0) NULL,
+    Qty DECIMAL(18,4) NULL,
+    UnitPrice DECIMAL(18,4) NULL,
+    RefNumber DECIMAL(18,0) NULL,
     TransactionDate DATETIME NULL,
     UnexpectedDepartureFlag DECIMAL(18,0) NULL,
     UpdateExRateAtCI NVARCHAR(200) NULL,
@@ -376,6 +383,15 @@ INSERT dbo.AutoProfileNumber VALUES (100);
 GO
 -- Folio columns that only surface once the guest tables above exist (procedures joining them are no longer deferred).
 ALTER TABLE dbo.Folio ADD CompanyName NVARCHAR(200) NULL, TravelAgent1Code INT NULL;
+-- RT-1496: what srCI_PostFolioPayment and the bill's TransactionGroup read.
+ALTER TABLE dbo.Folio ADD NoPostFlag BIT NULL, HotelID NVARCHAR(50) NULL;
+ALTER TABLE dbo.TransactionCode ADD TransactionGroup INT NULL, CurrencyCode NVARCHAR(10) NULL, HotelID NVARCHAR(50) NULL;
+-- RT-2018: the line key and breakdown srCI_InformationBill returns (LineKey, SubAmount, ServiceCharge, Tax).
+ALTER TABLE dbo.FolioTransaction ADD TransactionID DECIMAL(18,0) NULL, SubAmount DECIMAL(18,4) NULL,
+    ServiceCharge DECIMAL(18,4) NULL, TaxAmount DECIMAL(18,4) NULL, STaxAmount DECIMAL(18,4) NULL;
+GO
+-- RT-2111 (RT-2091 of the .NET agent): the line remark srCI_InformationBill prints as the folio's Note.
+IF COL_LENGTH('dbo.FolioTransaction', 'Comment') IS NULL ALTER TABLE dbo.FolioTransaction ADD Comment NVARCHAR(200) NULL;
 GO
 -- Rooms and the numbering counters, for op_sweep's rollback proof (tests/sql_live.rs): the columns the room and
 -- walk-in procedures (srCI_HousekeepingRooms, srCI_HousekeepingUpdateRoomStatus, srCI_AssignRoomToFolio,

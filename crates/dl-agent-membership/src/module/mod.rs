@@ -29,6 +29,7 @@ use crate::jobs::gate::WriteGate;
 use crate::log::{self, V};
 use crate::settings::Settings;
 use crate::smile::{SmileError, SmileHealth, TdsSmile};
+use crate::sqlreg::SqlMode;
 use crate::sync::{SyncSettings, SyncWorker};
 use crate::terms::{TermsOptions, TermsSync};
 use crate::writer::folio::{FolioWriter, WriteOptions};
@@ -174,6 +175,11 @@ type SmileHandles = (
     Option<Arc<TdsSmile>>,
 );
 
+/// A SMILE source in the configured SQL mode (`membership.sql_mode`).
+fn in_mode(smile: TdsSmile, mode: SqlMode) -> Result<TdsSmile, SmileError> {
+    smile.with_mode(mode).map_err(SmileError::Unavailable)
+}
+
 /// Runs the sync and scan threads until `ctx.stop()`.
 fn run_enrolled(ctx: &ModuleContext, cfg: AgentConfig, settings: &Settings) -> Result<(), Error> {
     let gate = Arc::new(TokenGate::new(TOKEN_RETRY));
@@ -190,9 +196,10 @@ fn run_enrolled(ctx: &ModuleContext, cfg: AgentConfig, settings: &Settings) -> R
     let hub: Arc<dyn HubApi> = hub_client.clone();
     let shared = Arc::new(Shared::default());
     let (health, probe, scan_src, write_smile): SmileHandles = match (
-        TdsSmile::new(&cfg.smile_connection_string),
+        TdsSmile::new(&cfg.smile_connection_string).and_then(|s| in_mode(s, settings.sql_mode)),
         // The scan thread only reads: its sessions carry the 2 s lock timeout (RT-0756).
-        TdsSmile::for_background_reads(&cfg.smile_connection_string),
+        TdsSmile::for_background_reads(&cfg.smile_connection_string)
+            .and_then(|s| in_mode(s, settings.sql_mode)),
     ) {
         (Ok(a), Ok(b)) => {
             let t = a.target();
@@ -366,7 +373,9 @@ fn checkout_pass(
         return None;
     }
     // The checkout scan only reads SMILE (earn goes to the hub): 2 s lock timeout (RT-0756).
-    let smile = TdsSmile::for_background_reads(&cfg.smile_connection_string).ok()?;
+    let smile = TdsSmile::for_background_reads(&cfg.smile_connection_string)
+        .and_then(|s| in_mode(s, settings.sql_mode))
+        .ok()?;
     Some(CheckoutPass {
         scanner: CheckoutScanner::new(
             settings.checkout.clone(),
@@ -405,6 +414,25 @@ fn supervise(
     loop {
         shared.set_pinned_identity(tracker.pinned());
         let h = shared.health();
+        // Metrics first, from the same reading as the detail: a status that shows this
+        // detail never carries the metrics of an older pass (smile.ok true beside
+        // "SMILE unreachable").
+        for (k, v) in shared.metrics_for(&h).iter() {
+            ctx.set_metric(k, v.clone());
+        }
+        // Then the reports: the workers queue a report before they change the health, so
+        // every report behind `h` is in the spool before the detail shows its problem.
+        let now = Instant::now();
+        for r in shared.take_reports() {
+            if limit.allow(r.code, now) {
+                let mut m = Map::new();
+                m.insert("hotel_id", hotel.as_str());
+                for (k, v) in r.context {
+                    m.insert(k, v);
+                }
+                ctx.report(r.severity, r.code, &r.message, m);
+            }
+        }
         let detail = match h.problem() {
             Some(p) => {
                 ctx.set_degraded(&p);
@@ -417,20 +445,6 @@ fn supervise(
             }
             None => "waiting for the first heartbeat".to_owned(),
         };
-        let now = Instant::now();
-        for r in shared.take_reports() {
-            if limit.allow(r.code, now) {
-                let mut m = Map::new();
-                m.insert("hotel_id", hotel.as_str());
-                for (k, v) in r.context {
-                    m.insert(k, v);
-                }
-                ctx.report(r.severity, r.code, &r.message, m);
-            }
-        }
-        for (k, v) in shared.metrics().iter() {
-            ctx.set_metric(k, v.clone());
-        }
         while let Some(cmd) = ctx.next_command() {
             answer(ctx, &cmd, Some(shared), &detail);
         }

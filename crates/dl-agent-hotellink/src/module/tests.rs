@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use dl_agent::supervisor::{ModuleContext, ModuleState};
 use dl_json::Value;
 
+use super::settings::Settings;
 use super::{LEGACY_MARKER, NAME, QUEUE_FILE, Wiring, run_configured, usable};
 use crate::config::{self, LocalConfig};
 use crate::jobqueue::FileQueue;
@@ -17,6 +18,7 @@ use crate::jobqueue::tests::temp_dir;
 use crate::reconcile::tests::{FakeRepo, day, save_job};
 use crate::run::Timings;
 use crate::run::tests::{Hub, fast, holding_hub};
+use crate::sqlreg::SqlMode;
 
 fn write_config(dir: &Path, hub_url: &str) -> PathBuf {
     let path = dir.join("config.json");
@@ -182,19 +184,91 @@ fn imports_the_go_queue_once() {
     assert!(dir.join("data").join(NAME).join(LEGACY_MARKER).exists());
 }
 
+/// What a hotel running dl-agent 1.3.105 (modules sys, sql, hotellink) has on disk: the install script's
+/// HL config.json, the module's queue.jsonl and the remote config section. The release that folds the
+/// module's SQL into the op registry loads all three unchanged and keeps `sql_mode` at `legacy`.
+#[test]
+fn recorded_1_3_105_install_loads_unchanged() {
+    const FIXTURE: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/install-1.3.105/"
+    );
+    let dir = temp_dir("rec-105");
+    let read = |f: &str| std::fs::read_to_string(format!("{FIXTURE}{f}")).expect("fixture");
+
+    // The remote config the hub sent to 1.3.105: no sql_mode key.
+    let remote = dl_json::parse(&read("remote-config.json")).expect("remote config");
+    let section = &remote["modules"]["hotellink"];
+    assert!(
+        section.get("sql_mode").is_none(),
+        "1.3.105 never wrote sql_mode"
+    );
+    let settings = Settings::from_config(section);
+    assert_eq!(
+        settings.sql_mode,
+        SqlMode::Legacy,
+        "an old section runs the legacy SQL path"
+    );
+    assert_eq!(
+        settings.config_path,
+        PathBuf::from("C:\\ProgramData\\SMILE-HL-Agent\\config.json")
+    );
+
+    // The HL config.json: same fields, same meaning; the extras the module does not use survive.
+    let path = dir.join("config.json");
+    std::fs::write(&path, read("config.json")).expect("write config");
+    let cfg = config::load(&path).expect("loads").expect("present");
+    assert_eq!(cfg.problem(), None);
+    assert_eq!(cfg.hub_url, "https://hub.example-hl.test");
+    assert_eq!(
+        cfg.hub_url_fallbacks,
+        vec!["https://hub2.example-hl.test".to_owned()]
+    );
+    assert_eq!(
+        (cfg.hotel_id.as_str(), cfg.instance_id.as_str()),
+        ("h1", "inst-0001")
+    );
+    assert_eq!(cfg.token, "tok-1.3.105-fixture");
+    assert_eq!(cfg.sql.server, ".");
+    assert_eq!(cfg.sql.database, "SMILE_FO");
+    assert_eq!(cfg.sql.user, "hlagent");
+    assert_eq!(cfg.sql.password, "pw-1.3.105-fixture");
+    let rewritten =
+        dl_json::parse(&std::fs::read_to_string(&path).expect("read back")).expect("json");
+    assert_eq!(rewritten["ui"]["listen"].as_str(), Some("127.0.0.1:8088"));
+    assert_eq!(rewritten["update"]["channel"].as_str(), Some("stable"));
+    assert_eq!(rewritten["configToken"].as_str(), Some("cfg-fixture"));
+    // A second load (secrets now sealed) reads the same config.
+    assert_eq!(config::load(&path).expect("again").expect("present"), cfg);
+    // The module builds its repository from it in the default mode.
+    assert!(usable(&path, SqlMode::Legacy).is_ok());
+
+    // The queue the old binary left: pending, applied and acked entries read the same.
+    let queue_path = dir.join(QUEUE_FILE);
+    std::fs::write(&queue_path, read("queue.jsonl")).expect("write queue");
+    let q = FileQueue::open(&queue_path).expect("open the old queue");
+    let ids = |v: Vec<crate::jobqueue::Entry>| v.into_iter().map(|e| e.job_id).collect::<Vec<_>>();
+    assert_eq!(ids(q.pending()), vec!["0000000000001001-123457".to_owned()]);
+    assert_eq!(ids(q.unacked()), vec!["0000000000001002-123458".to_owned()]);
+    assert_eq!(q.depth(), 2, "the acked job is not counted");
+    q.mark_acked("0000000000001002-123458")
+        .expect("ack replay still works");
+    assert_eq!(q.depth(), 1);
+}
+
 #[test]
 fn not_configured_reasons() {
     let dir = temp_dir("mod-cfg");
     let missing = dir.join("none.json");
     assert!(
-        usable(&missing)
+        usable(&missing, SqlMode::Legacy)
             .err()
             .unwrap_or_default()
             .starts_with("not configured: no config")
     );
     let path = dir.join("config.json");
     std::fs::write(&path, r#"{"hubUrl":"http://x","hotelId":"h1","token":""}"#).expect("write");
-    let e = usable(&path).err().unwrap_or_default();
+    let e = usable(&path, SqlMode::Legacy).err().unwrap_or_default();
     assert!(e.starts_with("not configured: config has no token"), "{e}");
 }
 

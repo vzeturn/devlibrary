@@ -33,7 +33,9 @@ const NONE: DeployStatus = { state: 'unknown', product: null, site: null, expire
 export async function deployStatus(env: Env, rawCode: string, now: number): Promise<DeployStatus> {
   const code = await findCodeByHash(env.DB, await sha256Hex(normaliseCode(rawCode)));
   if (!code) return NONE;
-  const base = { product: code.minted_by, site: code.site_id, expires_at: code.expires_at, agent: null };
+  // A code the RT hub minted names its operator (`rt:<user>`): never shown on the public page.
+  const product = code.minted_by?.startsWith('rt:') ? null : code.minted_by;
+  const base = { product, site: code.site_id, expires_at: code.expires_at, agent: null };
   if (code.used_by_agent === null) {
     if (code.revoked_at !== null) return { ...base, state: 'revoked' };
     return { ...base, state: code.expires_at <= now ? 'expired' : 'waiting' };

@@ -21,6 +21,7 @@ use dl_agent::selftest::Status;
 use dl_agent::supervisor::ModuleContext;
 use dl_json::{Map, Value, json};
 
+use super::lane::Lane;
 use super::prepare::{Prepared, prepare};
 use super::selftest::{self, PROBE_OP};
 use super::settings::Settings;
@@ -31,6 +32,7 @@ use crate::exec::{Executor, Limits, SqlExecutor};
 use crate::journal;
 use crate::log::Logger;
 use crate::ops::{self, Manifest};
+use crate::registry::Registry;
 use crate::telemetry::{Level, Reporter, Telemetry};
 use crate::wire::{self, Frame, Op};
 
@@ -44,11 +46,12 @@ pub enum Answer {
 }
 
 /// Answers one command addressed to the module.
-pub fn answer(ctx: &ModuleContext, cmd: &Command, tel: &Telemetry, detail: &str) -> Answer {
+pub fn answer(lane: &Lane, cmd: &Command, tel: &Telemetry, detail: &str) -> Answer {
+    let ctx = &lane.module;
     let kind = cmd.kind.strip_prefix("pms.").unwrap_or(&cmd.kind);
     match kind {
         "status" => {
-            ctx.complete(&cmd.id, true, &status_json(ctx, tel, detail));
+            ctx.complete(&cmd.id, true, &status_json(lane, tel, detail));
             Answer::Done
         }
         "reconnect" => {
@@ -56,8 +59,8 @@ pub fn answer(ctx: &ModuleContext, cmd: &Command, tel: &Telemetry, detail: &str)
             Answer::Reconnect
         }
         "selftest" => {
-            background(ctx, cmd, |c, _| {
-                let checks = selftest::run(c);
+            background(lane, cmd, |l, _| {
+                let checks = selftest::run_binding(&l.module, &l.settings);
                 let failed = checks.iter().any(|ch| ch.status == Status::Fail);
                 let rows: Vec<Value> = checks.iter().map(|ch| ch.to_json()).collect();
                 (!failed, dl_json::to_string(&json!({ "checks": rows })))
@@ -65,7 +68,7 @@ pub fn answer(ctx: &ModuleContext, cmd: &Command, tel: &Telemetry, detail: &str)
             Answer::Done
         }
         "op_dry_run" => {
-            background(ctx, cmd, dry_run);
+            background(lane, cmd, dry_run);
             Answer::Done
         }
         _ => {
@@ -78,16 +81,17 @@ pub fn answer(ctx: &ModuleContext, cmd: &Command, tel: &Telemetry, detail: &str)
 
 /// Runs `f` on its own thread and completes `cmd` with its answer.
 fn background(
-    ctx: &ModuleContext,
+    lane: &Lane,
     cmd: &Command,
-    f: impl FnOnce(&ModuleContext, &Value) -> (bool, String) + Send + 'static,
+    f: impl FnOnce(&Lane, &Value) -> (bool, String) + Send + 'static,
 ) {
-    let (c, id, args) = (ctx.clone(), cmd.id.clone(), cmd.args.clone());
+    let ctx = &lane.module;
+    let (l, id, args) = (lane.clone(), cmd.id.clone(), cmd.args.clone());
     let spawned = std::thread::Builder::new()
         .name("pms-site-command".into())
         .spawn(move || {
-            let (ok, out) = f(&c, &args);
-            c.complete(&id, ok, &out);
+            let (ok, out) = f(&l, &args);
+            l.module.complete(&id, ok, &out);
         });
     if let Err(e) = spawned {
         ctx.complete(&cmd.id, false, &format!("start the command: {e}"));
@@ -95,27 +99,55 @@ fn background(
 }
 
 /// The site config the module's settings point at, or why there is none.
-fn site_config(ctx: &ModuleContext) -> Result<Config, String> {
-    match prepare(&Settings::from_config(ctx.config())) {
+fn site_config(settings: &Settings) -> Result<Config, String> {
+    match prepare(settings) {
         Prepared::Ready(cfg) => Ok(*cfg),
         Prepared::Waiting { detail, .. } => Err(detail),
     }
 }
 
 /// The `pms.status` answer.
-pub fn status_json(ctx: &ModuleContext, tel: &Telemetry, detail: &str) -> String {
+pub fn status_json(lane: &Lane, tel: &Telemetry, detail: &str) -> String {
+    let ctx = &lane.module;
     let mut m = tel.snapshot().to_map();
     m.insert("detail", detail);
+    if lane.name != super::binding::DEFAULT {
+        m.insert("binding", lane.name.as_str());
+    }
+    let peers = lane.peers();
+    if peers.len() > 1 {
+        let rows: Vec<Value> = peers
+            .iter()
+            .map(|(n, d)| json!({ "name": n.as_str(), "detail": d.as_str() }))
+            .collect();
+        m.insert("bindings", Value::Array(rows));
+    }
     if let Ok(man) = Manifest::load() {
-        m.insert("ops", Value::from(man.implemented_ops()));
         m.insert("contract_max", man.contract_max());
     }
-    match site_config(ctx) {
+    let reg = Registry::load();
+    if let Ok(reg) = &reg
+        && let Ok(all) = reg.effective(None, &[])
+    {
+        m.insert("ops", Value::from(reg.hello_ops(&all)));
+    }
+    match site_config(&lane.settings) {
         Err(why) => {
             m.insert("site", why);
         }
         Ok(cfg) => {
             m.insert("databases", databases_json(ctx, &cfg));
+            if !cfg.profile.is_empty() {
+                m.insert("profile", cfg.profile.as_str());
+            }
+            if let Ok(reg) = &reg
+                && let Ok(set) = reg.effective(
+                    Some(cfg.profile.as_str()).filter(|p| !p.is_empty()),
+                    &cfg.allowed_ops,
+                )
+            {
+                m.insert("ops", Value::from(reg.hello_ops(&set)));
+            }
             let j = match journal::inspect(&cfg.state_dir) {
                 Ok(h) => h.to_json(),
                 Err(e) => json!({ "error": e.to_string() }),
@@ -145,7 +177,8 @@ fn databases_json(ctx: &ModuleContext, cfg: &Config) -> Value {
 }
 
 /// `pms.op_dry_run`: one read op through the local executor.
-fn dry_run(ctx: &ModuleContext, args: &Value) -> (bool, String) {
+fn dry_run(lane: &Lane, args: &Value) -> (bool, String) {
+    let ctx = &lane.module;
     let fail = |m: String| (false, dl_json::to_string(&json!({ "error": m })));
     let name = match args.get("op") {
         None | Some(Value::Null) => PROBE_OP,
@@ -161,7 +194,12 @@ fn dry_run(ctx: &ModuleContext, args: &Value) -> (bool, String) {
         Ok(m) => Arc::new(m),
         Err(e) => return fail(e),
     };
-    let Some(spec) = manifest.lookup(name) else {
+    // The new name or an old one: the manifest holds the call plan under its own name.
+    let manifest_name = Registry::load().ok().and_then(|reg| {
+        let canonical = reg.canonical(name).to_owned();
+        reg.manifest_name(&canonical).map(str::to_owned)
+    });
+    let Some(spec) = manifest.lookup(manifest_name.as_deref().unwrap_or(name)) else {
         return fail(format!("unknown op {name:?}"));
     };
     if spec.kind != ops::KIND_READ || spec.calls.is_empty() {
@@ -172,7 +210,7 @@ fn dry_run(ctx: &ModuleContext, args: &Value) -> (bool, String) {
     let Some(target_db) = spec.target_db.clone() else {
         return fail(format!("{name} has no site database"));
     };
-    let cfg = match site_config(ctx) {
+    let cfg = match site_config(&lane.settings) {
         Ok(c) => c,
         Err(why) => return fail(why),
     };
@@ -229,25 +267,27 @@ fn dry_run(ctx: &ModuleContext, args: &Value) -> (bool, String) {
     (ok, dl_json::to_string(&Value::Object(out)))
 }
 
-/// Publishes the counters as module metrics.
-pub fn publish_metrics(ctx: &ModuleContext, tel: &Telemetry) {
-    for (k, v) in tel.snapshot().to_map().iter() {
-        ctx.set_metric(k, v.clone());
-    }
+/// Hands the counters to the lane; the module publishes them (prefixed with the binding name
+/// unless it is the only one).
+pub fn publish_metrics(lane: &Lane, tel: &Telemetry) {
+    lane.set_metrics(tel.snapshot().to_map());
 }
 
-/// Sends telemetry reports to dl-agent's report spool.
-pub struct CtxReporter(Mutex<ModuleContext>);
+/// Sends telemetry reports to dl-agent's report spool; a named binding's reports say which.
+pub struct CtxReporter(Mutex<ModuleContext>, Option<String>);
 
 impl CtxReporter {
-    /// A reporter for `ctx`.
-    pub fn new(ctx: ModuleContext) -> CtxReporter {
-        CtxReporter(Mutex::new(ctx))
+    /// A reporter for `ctx`; `binding` is the name of a named binding.
+    pub fn new(ctx: ModuleContext, binding: Option<String>) -> CtxReporter {
+        CtxReporter(Mutex::new(ctx), binding)
     }
 }
 
 impl Reporter for CtxReporter {
-    fn report(&self, level: Level, code: &str, message: &str, context: Map) {
+    fn report(&self, level: Level, code: &str, message: &str, mut context: Map) {
+        if let Some(b) = &self.1 {
+            context.insert("binding", b.as_str());
+        }
         let sev = match level {
             Level::Warning => Severity::Warning,
             Level::Error => Severity::Error,

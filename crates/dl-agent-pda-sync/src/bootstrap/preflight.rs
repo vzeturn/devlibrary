@@ -168,13 +168,13 @@ impl SqlPreflight {
     }
 }
 
-/// `SqlServerSupport.MinMajor`: the scripts need SQL Server 2012 (`ALTER ROLE ... ADD
-/// MEMBER`).
-pub const MIN_MAJOR: i32 = 11;
+/// `SqlServerSupport.MinMajor`: the scripts run on SQL Server 2008 (10.0) and 2008 R2 (10.50) as
+/// well (`sp_addrolemember`, no 2012+ T-SQL; guarded by `tests/sql_2008_compat.rs`).
+pub const MIN_MAJOR: i32 = 10;
 /// `SqlServerSupport.MinName`.
-pub const MIN_NAME: &str = "SQL Server 2012 (11.x)";
+pub const MIN_NAME: &str = "SQL Server 2008 (10.x)";
 
-/// `SqlServerSupport.Check`: Windows-only authentication and a server below 2012 block
+/// `SqlServerSupport.Check`: Windows-only authentication and a server below 2008 block
 /// the bootstrap.
 pub fn check_server(instance: &SqlInstance, server: &SqlServerInfo) -> Vec<PreflightFinding> {
     let mut findings = Vec::new();
@@ -222,7 +222,7 @@ mod tests {
         let i = SqlInstance::new(r".\SQLEXPRESS", "test");
         let ok = SqlServerInfo::new("11.0.7001.0", "Express", "SP4", false);
         assert!(check_server(&i, &ok).is_empty());
-        let both = SqlServerInfo::new("10.50.6000.34", "Express", "SP3", true);
+        let both = SqlServerInfo::new("9.0.5000.0", "Express", "SP4", true);
         let f = check_server(&i, &both);
         assert_eq!(
             f.iter().map(|f| f.code.as_str()).collect::<Vec<_>>(),
@@ -230,7 +230,9 @@ mod tests {
         );
         assert!(f.iter().all(PreflightFinding::is_error));
         assert!(f[0].message.contains("Windows Authentication"));
-        assert!(f[1].message.contains("2012"));
+        assert!(f[1].message.contains("2008"));
+        let r2 = SqlServerInfo::new("10.50.6000.34", "Standard", "SP3", false);
+        assert!(check_server(&i, &r2).is_empty());
         assert_eq!(ok.to_string(), "11.0.7001.0 SP4 (Express)");
     }
 }

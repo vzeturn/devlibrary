@@ -9,6 +9,33 @@ use crate::util::ctx::Ctx;
 
 pub use crate::contracts::mapping::VendorRow;
 
+/// One column of a vendor table as the site has it (RT-2416).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SiteColumn {
+    /// Column name.
+    pub name: String,
+    /// SQL Server type name (`sys.types.name`), empty when the source cannot tell.
+    pub sql_type: String,
+}
+
+impl SiteColumn {
+    /// A column of type `sql_type`.
+    pub fn new(name: impl Into<String>, sql_type: impl Into<String>) -> SiteColumn {
+        SiteColumn {
+            name: name.into(),
+            sql_type: sql_type.into(),
+        }
+    }
+
+    /// Whether SQL Server can compare this column: `text`, `ntext`, `image`, `xml` and
+    /// the spatial types fail an `ORDER BY` (SQL 306) and cannot key a row.
+    pub fn is_comparable(&self) -> bool {
+        !["text", "ntext", "image", "xml", "geography", "geometry"]
+            .iter()
+            .any(|t| self.sql_type.eq_ignore_ascii_case(t))
+    }
+}
+
 /// Read-only view of the vendor database. The only operations are existence checks and
 /// SELECTs; there is deliberately no write method, so a capture bug cannot touch vendor
 /// tables.
@@ -20,6 +47,26 @@ pub trait CaptureSource: Send + Sync {
     /// Runs one bounded SELECT and returns the rows (column name to raw value; look
     /// columns up ignoring case).
     fn query(&self, query: &SourceQuery, ctx: &Ctx) -> Result<Vec<VendorRow>>;
+
+    /// The table's columns on this site, in column order, or `None` when the source
+    /// cannot tell (RT-2416: a table whose catalog key the site lacks is re-keyed on them).
+    /// Default: unknown.
+    fn columns(&self, table: &str, ctx: &Ctx) -> Result<Option<Vec<SiteColumn>>> {
+        let _ = (table, ctx);
+        Ok(None)
+    }
+
+    /// Tells the source the initial load is running (`true`) or over (`false`), so it can
+    /// allow its statements more time for the big first-pass scans. Default: no change.
+    fn set_snapshot_mode(&self, on: bool) {
+        let _ = on;
+    }
+
+    /// Selects the cheaper signature statement (RT-1318 S25). The signature text must not
+    /// change. Default: no change.
+    fn set_cheap_signature(&self, on: bool) {
+        let _ = on;
+    }
 
     /// A cheap change signature per check of an open-check table (one small row per
     /// check, not the check's rows), keyed by the invariant string of the check value, or

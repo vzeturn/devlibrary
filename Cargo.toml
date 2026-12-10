@@ -3,12 +3,12 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.2.1"
+version = "0.2.3"
 edition = "2024"
 rust-version = "1.88"
 authors = ["vzeturn"]
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/vzeturn/DevLibrary"
+repository = "https://github.com/vzeturn/devlibrary"
 publish = false
 
 # Internal crates. Every crate in this workspace depends only on these
@@ -31,6 +31,7 @@ dl-bench = { path = "crates/dl-bench" }
 dl-ffi = { path = "crates/dl-ffi" }
 dl-tls = { path = "crates/dl-tls" }
 dl-http = { path = "crates/dl-http" }
+dl-edge = { path = "crates/dl-edge" }
 dl-winsvc = { path = "crates/dl-winsvc" }
 dl-tds = { path = "crates/dl-tds" }
 dl-ws = { path = "crates/dl-ws" }
@@ -45,13 +46,18 @@ dl-pcsc = { path = "crates/dl-pcsc" }
 dl-agent = { path = "crates/dl-agent" }
 dl-agent-einvoice = { path = "crates/dl-agent-einvoice" }
 dl-agent-membership = { path = "crates/dl-agent-membership" }
+dl-agent-ops = { path = "crates/dl-agent-ops" }
 dl-agent-pms = { path = "crates/dl-agent-pms" }
 dl-agent-pms-device = { path = "crates/dl-agent-pms-device" }
 dl-agent-backup = { path = "crates/dl-agent-backup" }
+dl-agent-schema = { path = "crates/dl-agent-schema" }
 dl-agent-hotellink = { path = "crates/dl-agent-hotellink" }
 dl-agent-arrival = { path = "crates/dl-agent-arrival" }
 dl-agent-pda-sync = { path = "crates/dl-agent-pda-sync" }
+dl-agent-rt = { path = "crates/dl-agent-rt" }
+dl-agent-smile-shared = { path = "crates/dl-agent-smile-shared" }
 dl-agent-speaker = { path = "crates/dl-agent-speaker" }
+dl-parity-oracle = { path = "crates/dl-parity-oracle" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

@@ -349,9 +349,18 @@ impl CollectedInvoice {
                     continue;
                 }
                 if merged != total {
+                    // RT-2531: the item amounts (numbers only) show how the detail
+                    // disagrees (a duplicated row, a scaled price) without a bill dump.
+                    let items: Vec<String> = ln
+                        .detail
+                        .iter()
+                        .take(8)
+                        .map(|d| d.amount.to_string())
+                        .collect();
                     return Err(format!(
-                        "agent: {} line {i} {bucket} mismatch: merged={merged}, sum(detail)={total}",
-                        self.source_ref
+                        "agent: {} line {i} {bucket} mismatch: merged={merged}, sum(detail)={total}, items=[{}]",
+                        self.source_ref,
+                        items.join(",")
                     ));
                 }
             }

@@ -47,6 +47,9 @@ pub mod codes {
     pub const LOCAL_STORE_FAILED: &str = "LOCAL_STORE_FAILED";
     /// `Agent:SiteTimeZone` names no known zone.
     pub const SITE_TIME_ZONE_INVALID: &str = "SITE_TIME_ZONE_INVALID";
+    /// Capture: a statement ran past its timeout on a slow POS (not an outage): the first
+    /// pass keeps its place and tries again; the detail carries the progress.
+    pub const CAPTURE_SLOW: &str = "CAPTURE_SLOW";
     /// Capture failed for another reason.
     pub const CAPTURE_FAILED: &str = "CAPTURE_FAILED";
 
@@ -57,6 +60,10 @@ pub mod codes {
     pub const LEGACY_SITE_UNRESOLVED: &str = "LEGACY_SITE_UNRESOLVED";
     /// legacy-export `take_offline`: `app_offline.htm` could not be written or removed.
     pub const LEGACY_SITE_OFFLINE_FAILED: &str = "LEGACY_SITE_OFFLINE_FAILED";
+    /// legacy-export: no verified backup before the commit (RT-1930); nothing was committed.
+    pub const LEGACY_BACKUP_FAILED: &str = "LEGACY_BACKUP_FAILED";
+    /// legacy-export: item images could not all be migrated and verified (RT-1930).
+    pub const LEGACY_IMAGES_FAILED: &str = "LEGACY_IMAGES_FAILED";
     /// legacy-export failed.
     pub const LEGACY_EXPORT_FAILED: &str = "LEGACY_EXPORT_FAILED";
     /// No `pda.db` at the given path (ADR 0093).
@@ -107,6 +114,8 @@ pub mod codes {
     pub const SQL_GRANTS_MISSING: &str = "SQL_GRANTS_MISSING";
     /// The service applied the missing grants itself (AG1).
     pub const SQL_GRANTS_REPAIRED: &str = "SQL_GRANTS_REPAIRED";
+    /// One SQL setup step the service self-repair applied (RT-1425), one event per step.
+    pub const SQL_GRANT_APPLIED: &str = "SQL_GRANT_APPLIED";
     /// A verb was refused because a store column is missing (OW1e, ADR 0112).
     pub const SCHEMA_UNSUPPORTED: &str = "SCHEMA_UNSUPPORTED";
 
@@ -122,12 +131,29 @@ pub mod codes {
     pub const SYNC_STREAM_RECOVERY_FAILED: &str = "SYNC_STREAM_RECOVERY_FAILED";
     /// A stream waited for parent rows of another stream (ADR 0102).
     pub const SYNC_PARENT_PENDING: &str = "SYNC_PARENT_PENDING";
+    /// The outbox holds a backlog of batches waiting for upload (RT-1309).
+    pub const SYNC_OUTBOX_BACKLOG: &str = "SYNC_OUTBOX_BACKLOG";
+    /// A closed bill was reopened by `order.check_reopen` with no folio posting to reverse
+    /// (RT-1766 S085).
+    pub const CHECK_REOPEN: &str = "CHECK_REOPEN";
+    /// A closed bill was reopened by `order.check_reopen` and its SMILE_FO posting was
+    /// reversed (negated) in the same transaction (RT-1766 S085).
+    pub const CHECK_REOPEN_FO_REVERSE: &str = "CHECK_REOPEN_FO_REVERSE";
     /// A targeted resnapshot was scheduled (ADR 0102).
     pub const SYNC_STREAM_RESNAPSHOT: &str = "SYNC_STREAM_RESNAPSHOT";
     /// One capture table fails with a schema error and is skipped (AD1).
     pub const CAPTURE_TABLE_SKIPPED: &str = "CAPTURE_TABLE_SKIPPED";
     /// A skipped capture table reads again (AD1).
     pub const CAPTURE_TABLE_RECOVERED: &str = "CAPTURE_TABLE_RECOVERED";
+    /// SQL Server Change Tracking is on for every captured table with a primary key: the
+    /// tables and the identity that enabled it (RT-1318).
+    pub const CAPTURE_CT_ENABLED: &str = "CAPTURE_CT_ENABLED";
+    /// Change Tracking is on, but captured tables are left out and why (`no_pk`,
+    /// `missing`, `refused`, `lock_timeout`) (RT-1318).
+    pub const CAPTURE_CT_PARTIAL: &str = "CAPTURE_CT_PARTIAL";
+    /// Change Tracking could not be enabled: the outcome of each identity, never a password
+    /// (RT-1318).
+    pub const CAPTURE_CT_FAILED: &str = "CAPTURE_CT_FAILED";
 }
 
 /// The .NET type name of `AgentException`, used where an exception is written to a log.

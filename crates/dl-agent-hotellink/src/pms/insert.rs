@@ -11,12 +11,7 @@ use crate::gofmt::quote;
 pub fn build_insert(table: &str, fields: &[(&'static str, Val)]) -> (String, Vec<Param>) {
     let cols: Vec<&str> = fields.iter().map(|(c, _)| *c).collect();
     let names: Vec<String> = (1..=fields.len()).map(|i| format!("@p{i}")).collect();
-    let sql = format!(
-        "INSERT INTO {} ({}) VALUES ({})",
-        table,
-        cols.join(", "),
-        names.join(", ")
-    );
+    let sql = super::sql::insert_sql(table, &cols.join(", "), &names.join(", "));
     let params = fields
         .iter()
         .enumerate()

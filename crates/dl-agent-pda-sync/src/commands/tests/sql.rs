@@ -101,7 +101,7 @@ fn expr(src: &str, mut i: usize, known: &HashMap<String, String>) -> (String, us
 }
 
 /// Every `const string Name = ...;` of a C# file (CRLF normalised).
-fn cs_consts(file: &str) -> HashMap<String, String> {
+pub(super) fn cs_consts(file: &str) -> HashMap<String, String> {
     let src = file.replace("\r\n", "\n");
     let mut known = HashMap::new();
     let mut from = 0;
@@ -139,14 +139,11 @@ fn every_batch_is_the_csharp_text_byte_for_byte() {
     cs.extend(cs_consts(CS_OW1D));
     cs.extend(cs_consts(CS_OW1E));
     let rust: &[(&str, &str)] = &[
-        ("OpenCheck", b::OPEN_CHECK),
-        ("PostItem", b::POST_ITEM),
         ("PendingSendSeqs", b::PENDING_SEND_SEQS),
         ("SendOrder", b::SEND_ORDER),
         ("VoidUnsent", b::VOID_UNSENT),
         ("VoidSent", b::VOID_SENT),
         ("SetCovers", b::SET_COVERS),
-        ("PostCombo", b::POST_COMBO),
         ("TableInfo", b::TABLE_INFO),
         ("TransferHeader", b::TRANSFER_HEADER),
         ("TransferLineInfo", b::TRANSFER_LINE_INFO),
@@ -158,9 +155,15 @@ fn every_batch_is_the_csharp_text_byte_for_byte() {
         ("MoveSourceLines", b::MOVE_SOURCE_LINES),
         ("MoveLine", b::MOVE_LINE),
         ("MoveLineInfo", b::MOVE_LINE_INFO),
-        ("LogTrnMove", b::LOG_TRN_MOVE),
     ];
-    assert_eq!(cs.len(), rust.len(), "every C# batch has its Rust constant");
+    // OpenCheck, PostItem, PostCombo and LogTrnMove moved past the C# text (SQL Server 2008 R2:
+    // no TRY_CONVERT / THROW / STRING_SPLIT): the pin files hold them, and `sql_2008_compat`
+    // guards their constructs.
+    assert_eq!(
+        cs.len(),
+        rust.len() + 4,
+        "every C# batch has its Rust constant"
+    );
     for (name, text) in rust {
         assert_eq!(cs.get(*name).map(String::as_str), Some(*text), "{name}");
     }
@@ -233,10 +236,6 @@ fn multi_line_batches_are_the_legacy_text_byte_for_byte() {
             b::RE_CALC_BILL,
             "736AB5355BCF4BB451EEC589BF32E709C502EA2E7FB8FAA48035F011BC751388",
         ),
-        (
-            b::LOG_TRN_MOVE,
-            "CA4CA9D915054C631E22B85453A52AC3D4E44A3A9C4120B045B12E3B878539DA",
-        ),
     ] {
         assert_eq!(sha256(text), pin);
     }
@@ -247,14 +246,6 @@ fn covers_batch_is_the_legacy_text_byte_for_byte() {
     assert_eq!(
         sha256(b::SET_COVERS),
         "EB4B222AE41DC0F32E4731310D6832870B3F9E847F7779CC2045E27CDB2C1387"
-    );
-}
-
-#[test]
-fn combo_batch_is_pinned() {
-    assert_eq!(
-        sha256(b::POST_COMBO),
-        "45B5FD454EC1C43BB1579FAD4B263F48EC011CB5813D800EC18ED860BB93C908"
     );
 }
 
@@ -331,6 +322,7 @@ fn strip(sql: &str) -> String {
 }
 
 const TYPES: &[&str] = &[
+    "SYSNAME",
     "TABLE",
     "INT",
     "BIGINT",
@@ -339,6 +331,7 @@ const TYPES: &[&str] = &[
     "BIT",
     "DECIMAL",
     "NUMERIC",
+    "FLOAT",
     "MONEY",
     "VARCHAR",
     "NVARCHAR",
@@ -400,7 +393,7 @@ fn declared_at(s: &[u8], at: usize, end: usize) -> bool {
 
 /// The free `@variables` of a batch (case-insensitive); `exclude_declared` drops the
 /// ones the batch declares itself.
-fn free(sql: &str, exclude_declared: bool) -> BTreeSet<String> {
+pub(super) fn free(sql: &str, exclude_declared: bool) -> BTreeSet<String> {
     let text = strip(sql);
     let s = text.as_bytes();
     let mut referenced = Vec::new();
@@ -428,14 +421,14 @@ fn free(sql: &str, exclude_declared: bool) -> BTreeSet<String> {
         .collect()
 }
 
-fn bound(params: &[Param]) -> BTreeSet<String> {
+pub(super) fn bound(params: &[Param]) -> BTreeSet<String> {
     params
         .iter()
         .map(|p| p.name().to_ascii_lowercase())
         .collect()
 }
 
-fn param<'a>(params: &'a [Param], name: &str) -> &'a ParamValue {
+pub(super) fn param<'a>(params: &'a [Param], name: &str) -> &'a ParamValue {
     params
         .iter()
         .find(|p| p.name() == name)
@@ -674,6 +667,7 @@ fn each_order_batch_is_bound_exactly_its_free_parameters() {
         check_no: 1,
         table_no: None,
         cashier: "c".into(),
+        pda_handled: None,
     };
     let covers = OrderCoversPayload {
         rvc_no: RVC,
@@ -767,7 +761,7 @@ fn strip_comments(sql: &str) -> String {
 }
 
 /// `NotMatchRegex(@"(?i)\b(WORD|...)\b")`.
-fn has_word(sql: &str, words: &[&str]) -> bool {
+pub(super) fn has_word(sql: &str, words: &[&str]) -> bool {
     let upper = sql.to_ascii_uppercase();
     let s = upper.as_bytes();
     words.iter().any(|w| {

@@ -52,6 +52,7 @@ fn args(cfg: &Path, state: Option<&Path>, force: bool) -> Args {
         config: Some(cfg.to_owned()),
         state_dir: state.map(Path::to_owned),
         force,
+        ..Args::default()
     }
 }
 
@@ -82,7 +83,17 @@ fn grammar_takes_the_documented_flags() {
     assert_eq!(a.code, "C1");
     assert_eq!(a.state_dir, Some(PathBuf::from("s")));
     assert!(a.force && a.config.is_none());
-    assert!(cmd.parse_from([NAME, "--code", "C1"]).is_err());
+    // The URL is checked when the tool runs (it is optional for `--remove`).
+    let m = cmd.parse_from([NAME, "--code", "C1"]).unwrap();
+    let mut out = Vec::new();
+    let err = run_args(
+        &Args::from_matches(&m),
+        &mut out,
+        &FakeGuard::default(),
+        &no_env,
+    )
+    .unwrap_err();
+    assert!(err.contains("cloud_url is required"), "{err}");
 }
 
 #[test]
@@ -98,10 +109,10 @@ fn the_code_may_come_from_the_environment_and_the_argument_wins() {
         .parse_from_with_env([&[NAME][..], &url, &["--code", "C1"]].concat(), env)
         .unwrap();
     assert_eq!(Args::from_matches(&m).code, "C1");
-    assert!(
-        cmd.parse_from_with_env([&[NAME][..], &url].concat(), |_| None)
-            .is_err()
-    );
+    let m = cmd
+        .parse_from_with_env([&[NAME][..], &url].concat(), |_| None)
+        .unwrap();
+    assert!(Args::from_matches(&m).code.is_empty());
 }
 
 #[test]
@@ -251,4 +262,121 @@ fn refuses_a_bad_url_an_empty_code_and_a_broken_config() {
     assert!(r.unwrap_err().contains("not a JSON object"));
     assert!(out.is_empty());
     assert!(!cfg.exists() || std::fs::read_to_string(&cfg).unwrap() == "[1]");
+}
+
+// ---- bindings (RT-2016) ----
+
+fn bargs(cfg: &Path, name: &str) -> Args {
+    Args {
+        binding: Some(name.to_owned()),
+        ..args(cfg, None, false)
+    }
+}
+
+#[test]
+fn a_binding_gets_its_own_config_and_state_and_leaves_the_default_alone() {
+    let d = TempDir::new("bind");
+    let cfg = d.0.join("config.json");
+    let g = FakeGuard::default();
+    run_with(&args(&cfg, Some(&d.0.join("state")), false), &g)
+        .0
+        .unwrap();
+    let before = std::fs::read_to_string(&cfg).unwrap();
+
+    let mut a = bargs(&cfg, "pur");
+    a.cloud_url = "https://pur.example.com".into();
+    a.code = "PUR-CODE".into();
+    a.ops = vec!["fo.hotelDate.get".into()];
+    let (r, out) = run_with(&a, &g);
+    r.unwrap();
+    assert!(!out.contains("PUR-CODE"), "{out}");
+    assert_eq!(
+        std::fs::read_to_string(&cfg).unwrap(),
+        before,
+        "default untouched"
+    );
+    let dir = d.0.join("bindings").join("pur");
+    let s = binding::named_settings(&dir);
+    let c = config::load(s.config_path.as_deref(), &no_env).unwrap();
+    assert_eq!(c.cloud_url, "https://pur.example.com");
+    assert_eq!(c.enrollment_code, "PUR-CODE");
+    assert_eq!(c.allowed_ops, ["fo.hotelDate.get"]);
+    assert!(dir.join("state").is_dir());
+}
+
+#[test]
+fn force_on_a_binding_keeps_every_other_binding_enrolled() {
+    let d = TempDir::new("bind-force");
+    let cfg = d.0.join("config.json");
+    let state = d.0.join("state");
+    std::fs::create_dir_all(&state).unwrap();
+    std::fs::write(state.join(IDENTITY_FILE), "{}").unwrap();
+    std::fs::write(state.join(KEY_FILE), "{}").unwrap();
+    let pur = d.0.join("bindings/pur/state");
+    std::fs::create_dir_all(&pur).unwrap();
+    std::fs::write(pur.join(IDENTITY_FILE), "{}").unwrap();
+    std::fs::write(pur.join(KEY_FILE), "{}").unwrap();
+    let mut a = bargs(&cfg, "pur");
+    a.force = true;
+    run_with(&a, &FakeGuard::default()).0.unwrap();
+    assert!(!pur.join(IDENTITY_FILE).exists() && !pur.join(KEY_FILE).exists());
+    assert!(state.join(IDENTITY_FILE).exists() && state.join(KEY_FILE).exists());
+}
+
+#[test]
+fn an_enrolled_binding_is_left_alone_without_force() {
+    let d = TempDir::new("bind-enrolled");
+    let cfg = d.0.join("config.json");
+    let st = d.0.join("bindings/pur/state");
+    std::fs::create_dir_all(&st).unwrap();
+    std::fs::write(st.join(IDENTITY_FILE), "{}").unwrap();
+    let (r, out) = run_with(&bargs(&cfg, "pur"), &FakeGuard::default());
+    r.unwrap();
+    assert!(out.contains("already enrolled"), "{out}");
+}
+
+#[test]
+fn remove_deletes_only_that_binding() {
+    let d = TempDir::new("bind-remove");
+    let cfg = d.0.join("config.json");
+    std::fs::write(&cfg, "{}").unwrap();
+    for n in ["pur", "bo"] {
+        let dir = d.0.join("bindings").join(n);
+        std::fs::create_dir_all(dir.join("state")).unwrap();
+        std::fs::write(dir.join("config.json"), "{}").unwrap();
+    }
+    let mut a = bargs(&cfg, "pur");
+    a.remove = true;
+    a.cloud_url = String::new();
+    a.code = String::new();
+    let (r, out) = run_with(&a, &FakeGuard::default());
+    r.unwrap();
+    assert!(out.contains("removed binding pur"), "{out}");
+    assert!(!d.0.join("bindings/pur").exists());
+    assert!(d.0.join("bindings/bo/config.json").exists());
+    assert!(cfg.exists());
+    // Again: nothing to do, still success (the hub may retry).
+    let (r, out) = run_with(&a, &FakeGuard::default());
+    r.unwrap();
+    assert!(out.contains("nothing changed"), "{out}");
+}
+
+#[test]
+fn bad_binding_requests_are_refused() {
+    let d = TempDir::new("bind-bad");
+    let cfg = d.0.join("config.json");
+    let g = FakeGuard::default();
+    for name in ["../x", "A", "a b", ""] {
+        assert!(run_with(&bargs(&cfg, name), &g).0.is_err(), "{name:?}");
+    }
+    let mut a = bargs(&cfg, "pur");
+    a.state_dir = Some(d.0.join("s"));
+    assert!(run_with(&a, &g).0.unwrap_err().contains("--state-dir"));
+    let mut a = bargs(&cfg, "pur");
+    a.ops = vec!["nope.op".into()];
+    assert!(run_with(&a, &g).0.unwrap_err().contains("nope.op"));
+    let mut a = args(&cfg, None, false);
+    a.remove = true;
+    assert!(run_with(&a, &g).0.unwrap_err().contains("--binding"));
+    assert!(!d.0.join("bindings").exists());
 }

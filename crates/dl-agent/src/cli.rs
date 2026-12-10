@@ -163,6 +163,11 @@ pub fn command(app: &App) -> Command {
                 .arg(data()),
         )
         .subcommand(
+            Command::new(crate::relaunch::COMMAND)
+                .about("Starts the service again once it has stopped for a planned restart (run by the agent itself)")
+                .arg(data()),
+        )
+        .subcommand(
             Command::new("status")
                 .about("Prints the local state as JSON")
                 .arg(data()),
@@ -192,6 +197,7 @@ pub fn command(app: &App) -> Command {
         )
         .subcommand(crate::cli_sql::grammar(data()))
         .subcommand(crate::cli_attach::grammar(data()))
+        .subcommand(crate::pda_edge::cli::grammar(data()))
         .subcommand(crate::selftest::cli::grammar(data()));
     app.tools.iter().fold(cmd, |cmd, t| {
         cmd.subcommand((t.grammar)(Command::new(t.name)).arg(data()))
@@ -210,6 +216,9 @@ pub fn main(app: App) -> i32 {
     let result = match name {
         "enroll" => enroll(&app, &dir, sub),
         crate::cli_attach::COMMAND => return crate::cli_attach::main(&app.service, &dir, sub),
+        crate::pda_edge::cli::COMMAND => {
+            return crate::pda_edge::cli::main(&app.service, &dir, sub);
+        }
         "run" => return run(&app, &dir),
         "install" => return crate::cli_install::main_install(&app, &dir, sub),
         "update" => return crate::cli_install::main_update(&app, &dir, sub),
@@ -225,6 +234,12 @@ pub fn main(app: App) -> i32 {
             }
             init_logging(&app, &dir, true, "watchdog.log");
             let code = crate::service_watch::run(&app, &dir);
+            dl_log::shutdown();
+            return code;
+        }
+        crate::relaunch::COMMAND => {
+            init_logging(&app, &dir, true, "relaunch.log");
+            let code = crate::relaunch::run(&app.service);
             dl_log::shutdown();
             return code;
         }
@@ -434,7 +449,7 @@ fn run(app: &App, dir: &Path) -> i32 {
         let (app, dir) = (app.clone(), dir.to_path_buf());
         crate::service_watch::ensure(&app, &dir);
         let result = dl_winsvc::run_service_with_exit_code(&app.service.clone(), move |stop| {
-            run_agent(&app, &dir, &stop) as u32
+            run_agent(&app, &dir, &stop, true) as u32
         });
         dl_log::shutdown();
         return match result {
@@ -445,13 +460,14 @@ fn run(app: &App, dir: &Path) -> i32 {
             }
         };
     }
-    let code = run_agent(app, dir, &StopSignal::new());
+    let code = run_agent(app, dir, &StopSignal::new(), false);
     dl_log::shutdown();
     code
 }
 
-/// Runs the agent until it stops; returns the process exit code.
-fn run_agent(app: &App, dir: &Path, stop: &StopSignal) -> i32 {
+/// Runs the agent until it stops; returns the process exit code. A planned restart of the
+/// service hands over to the `relaunch` helper and stops cleanly ([`crate::relaunch`]).
+fn run_agent(app: &App, dir: &Path, stop: &StopSignal, as_service: bool) -> i32 {
     let identity = match Identity::load(dir) {
         Ok(id) => id,
         Err(e) => {
@@ -466,12 +482,12 @@ fn run_agent(app: &App, dir: &Path, stop: &StopSignal) -> i32 {
             return EXIT_CONFIG;
         }
     };
-    crate::selftest::post_install::spawn_if_needed(app, dir);
-    let mut opts = Options::new(dir.to_path_buf(), exe);
+    let mut opts = Options::new(dir.to_path_buf(), exe.clone());
     opts.product = app.product.clone();
     opts.version = app.version.clone();
     opts.selftest = Some(crate::selftest::hook(app, dir));
     opts.attach = Some(crate::remote_attach::hook(app, dir));
+    opts.own_service = Some(app.service.clone());
     match Agent::new(
         opts,
         identity,
@@ -480,7 +496,15 @@ fn run_agent(app: &App, dir: &Path, stop: &StopSignal) -> i32 {
     ) {
         Ok(mut agent) => {
             dl_log::info!("agent started"; data_dir = %dir.display());
-            agent.run(stop).code() as i32
+            let exit = agent.run(stop);
+            let code = exit.code() as i32;
+            if !as_service {
+                return code;
+            }
+            let planned = exit == crate::agent::Exit::Restart;
+            crate::relaunch::service_exit_code(code, planned, || {
+                crate::relaunch::spawn_helper(&exe, dir)
+            })
         }
         Err(e) => {
             dl_log::error!("agent cannot start"; error = %e);

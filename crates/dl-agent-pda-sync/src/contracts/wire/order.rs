@@ -23,8 +23,14 @@ pub mod order_command_types {
     pub const COVERS: &str = "order.covers";
     /// Post a combo.
     pub const COMBO_POST: &str = "order.combo.post";
+    /// Set the kitchen note of one item line (RT-2107 slice 2).
+    pub const ITEM_NOTE: &str = "order.item_note";
+    /// Change the quantity of one item line (RT-2107 slice 2).
+    pub const ITEM_QTY: &str = "order.item_qty";
     /// All order verbs.
-    pub const ALL: &[&str] = &[CHECK_OPEN, ITEM_POST, SEND, ITEM_VOID, COVERS, COMBO_POST];
+    pub const ALL: &[&str] = &[
+        CHECK_OPEN, ITEM_POST, SEND, ITEM_VOID, COVERS, COMBO_POST, ITEM_NOTE, ITEM_QTY,
+    ];
 }
 
 /// Rejection reasons of the order verbs both sides key on (ADR 0104).
@@ -47,6 +53,14 @@ pub mod order_command_reasons {
     pub const SQL_GRANTS_MISSING: &str = "SQL_GRANTS_MISSING";
     /// A void on a check whose `tmpInvoice.Status` is not open.
     pub const BILL_NOT_OPEN: &str = "bill_not_open";
+    /// A void of an item line a discount line names (`DscRef`): POS WIN's "Please void Discount on this item first!"
+    /// (RT-2107); remove the discount first (`order.discount_remove`).
+    pub const DISCOUNT_ON_LINE: &str = "discount_on_line";
+    /// `order.item_qty` asked to lower a line the kitchen already has (RT-2107 slice 2): a sent line only grows
+    /// (the extra units are a new line); handing units back is a void.
+    pub const SENT_QTY_DECREASE: &str = "sent_qty_decrease";
+    /// `order.item_note` on a store without the `CGTrn` note table (RT-2107 slice 2): nothing written.
+    pub const NOTES_UNSUPPORTED: &str = "notes_unsupported";
 }
 
 fn blank(s: &str) -> bool {
@@ -229,6 +243,8 @@ pub struct OrderSendPayload {
     pub table_no: Option<String>,
     /// Cashier.
     pub cashier: String,
+    /// The cloud printed the kitchen ticket: flag the `PDASendOrder` row as printed (RT-1371).
+    pub pda_handled: Option<bool>,
 }
 
 impl OrderSendPayload {
@@ -255,6 +271,7 @@ impl WireJson for OrderSendPayload {
         w.key("check_no").int(self.check_no);
         json::opt_str(w, "table_no", &self.table_no);
         w.key("cashier").string(&self.cashier);
+        json::opt_bool(w, "pda_handled", self.pda_handled);
         w.end_object();
     }
 
@@ -264,6 +281,7 @@ impl WireJson for OrderSendPayload {
             check_no: o.int("check_no")?,
             table_no: o.opt_string("table_no")?,
             cashier: o.string("cashier")?,
+            pda_handled: o.opt_bool("pda_handled")?,
         })
     }
 }

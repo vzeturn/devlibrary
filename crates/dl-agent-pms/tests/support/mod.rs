@@ -25,6 +25,27 @@ use dl_ws::{CloseFrame, Config, Message, Role, WebSocket};
 /// The agent id the fake cloud hands out on enroll.
 pub const AGENT_ID: &str = "agent-1";
 
+/// How a fake cloud advertises `hello_ext: 1` (ADR 0013 section 5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ext {
+    /// An old cloud: never; any hello extension key it sees is a protocol error.
+    Never,
+    /// In every token answer.
+    Token,
+    /// In every cfg frame (so only from the second hello of a process on).
+    Cfg,
+}
+
+/// The keys of the hello before the extension.
+const OLD_HELLO_KEYS: [&str; 6] = [
+    "type",
+    "protocol",
+    "agent_version",
+    "schema_version",
+    "contract_max",
+    "ops",
+];
+
 const CFG_FRAME: &str = include_str!("../../testdata/agent-protocol/cfg.json");
 const OP_FRAME: &str = include_str!("../../testdata/agent-protocol/op.json");
 
@@ -181,6 +202,9 @@ pub struct FakeCloud {
 }
 
 struct Plan {
+    ext: Ext,
+    /// A cfg with `hello_ext` was sent: later hellos may carry the extension.
+    ext_sent: std::sync::atomic::AtomicBool,
     code: String,
     sessions: Mutex<Vec<Session>>,
     seen: Arc<Mutex<Seen>>,
@@ -189,10 +213,17 @@ struct Plan {
 impl FakeCloud {
     /// Accepts `code` on enroll and runs `sessions` in order (later streams just hold).
     pub fn start(code: &str, sessions: Vec<Session>) -> FakeCloud {
+        FakeCloud::start_ext(code, sessions, Ext::Never)
+    }
+
+    /// [`FakeCloud::start`] for a cloud that advertises `hello_ext` as `ext` says.
+    pub fn start_ext(code: &str, sessions: Vec<Session>, ext: Ext) -> FakeCloud {
         let l = TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", l.local_addr().unwrap());
         let seen: Arc<Mutex<Seen>> = Arc::default();
         let plan = Arc::new(Plan {
+            ext,
+            ext_sent: std::sync::atomic::AtomicBool::new(false),
             code: code.into(),
             sessions: Mutex::new(sessions.into_iter().rev().collect()),
             seen: seen.clone(),
@@ -315,7 +346,10 @@ fn serve(mut s: TcpStream, plan: &Plan) {
                 g.tokens += 1;
                 g.tokens
             };
-            let out = json!({"token": format!("tok-{n}"), "expiresAt": "2099-01-01T00:00:00Z"});
+            let mut out = json!({"token": format!("tok-{n}"), "expiresAt": "2099-01-01T00:00:00Z"});
+            if plan.ext == Ext::Token {
+                out.as_object_mut().unwrap().insert("hello_ext", 1);
+            }
             respond(&mut s, "200 OK", &dl_json::to_string(&out));
         }
         wire::STREAM_PATH => {
@@ -350,6 +384,7 @@ fn serve(mut s: TcpStream, plan: &Plan) {
                 WebSocket::from_raw(s, Role::Server, Config::default()),
                 &session,
                 seen,
+                plan,
             );
         }
         _ => respond(&mut s, "404 Not Found", "{}"),
@@ -365,7 +400,7 @@ fn op_frame(id: &str) -> String {
     dl_json::to_string(&v)
 }
 
-fn stream(mut ws: WebSocket<TcpStream>, plan: &Session, seen: &Mutex<Seen>) {
+fn stream(mut ws: WebSocket<TcpStream>, plan: &Session, seen: &Mutex<Seen>, cloud: &Plan) {
     let hello = match ws.read() {
         Ok(Message::Text(t)) => dl_json::parse(&t).unwrap_or(Value::Null),
         other => {
@@ -390,10 +425,30 @@ fn stream(mut ws: WebSocket<TcpStream>, plan: &Session, seen: &Mutex<Seen>) {
         .to_owned();
     {
         let mut s = seen.lock().unwrap();
+        // Strict like a cloud that predates the extension: a key it never advertised is a protocol error.
+        let ext_ok =
+            cloud.ext == Ext::Token || cloud.ext_sent.load(std::sync::atomic::Ordering::SeqCst);
+        if !ext_ok && let Some(o) = hello.as_object() {
+            for (k, _) in o.iter() {
+                if !OLD_HELLO_KEYS.contains(&k.as_str()) {
+                    s.bad.push(format!("hello key {k:?} before hello_ext"));
+                }
+            }
+        }
         s.hellos.push(version);
         s.hello_frames.push(hello.clone());
     }
-    if ws.send_text(CFG_FRAME).is_err() {
+    let cfg = if cloud.ext == Ext::Cfg {
+        let mut v = dl_json::parse(CFG_FRAME).unwrap();
+        v.as_object_mut().unwrap().insert("hello_ext", 1);
+        cloud
+            .ext_sent
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        dl_json::to_string(&v)
+    } else {
+        CFG_FRAME.to_owned()
+    };
+    if ws.send_text(&cfg).is_err() {
         return;
     }
     let mut pending: HashSet<String> = plan.ops.iter().cloned().collect();
@@ -475,6 +530,7 @@ pub fn module(exec: Arc<FakeExec>) -> Factory {
         exec: Some(exec),
         http: Some(http()),
         backoff: Some(fast),
+        rescan: Some(Duration::from_millis(200)),
     })
 }
 
@@ -491,6 +547,22 @@ pub fn write_config(dir: &TestDir, cloud: &str, code: Option<&str>) -> PathBuf {
         m.insert("enrollment_code", c);
     }
     std::fs::write(&path, dl_json::to_string(&Value::Object(m))).unwrap();
+    path
+}
+
+/// [`write_config`] plus extra top-level keys (`profile`, `allowed_ops`).
+pub fn write_config_with(
+    dir: &TestDir,
+    cloud: &str,
+    code: Option<&str>,
+    extra: &[(&str, Value)],
+) -> PathBuf {
+    let path = write_config(dir, cloud, code);
+    let mut v = dl_json::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    for (k, x) in extra {
+        v.as_object_mut().unwrap().insert(*k, x.clone());
+    }
+    std::fs::write(&path, dl_json::to_string(&v)).unwrap();
     path
 }
 

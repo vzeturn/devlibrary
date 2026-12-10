@@ -130,7 +130,7 @@ fn hello_ops_and_replay_fixtures() {
             for op in &theirs {
                 assert!(ours.contains(op), "this build advertises {op}: {ours:?}");
             }
-            assert_eq!(h.contract_max, m.contract_max());
+            assert!(h.contract_max <= m.contract_max());
             assert_eq!(h.schema_version, 0);
         }
         other => panic!("{other:?}"),

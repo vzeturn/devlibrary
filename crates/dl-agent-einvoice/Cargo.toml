@@ -12,6 +12,7 @@ readme = "README.md"
 
 [dependencies]
 dl-agent.workspace = true
+dl-agent-smile-shared.workspace = true
 dl-json.workspace = true
 dl-hash.workspace = true
 dl-encoding.workspace = true
@@ -23,6 +24,11 @@ dl-winsvc.workspace = true
 dl-log.workspace = true
 dl-cli.workspace = true
 dl-winos.workspace = true
+dl-agent-ops.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+# The scripted TDS server behind the recorded-wire diff test (RT-2055 R2).
+dl-tds = { workspace = true, features = ["fake-server"] }

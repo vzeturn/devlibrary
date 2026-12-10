@@ -12,6 +12,7 @@ pub mod cli_attach;
 pub mod cli_install;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod cli_install_sql;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod cli_install_sql_auto;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod cli_install_win;
@@ -28,24 +29,42 @@ pub mod host;
 pub mod hub;
 pub mod hub_urls;
 pub mod identity;
+pub mod iis_maint;
+pub mod iis_maint_queries;
+pub mod iis_survey;
 pub mod legacy_sql;
+pub mod logs_tail;
 pub mod manifest;
+pub mod migrate_cmd;
 pub mod optout;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+pub mod pda_edge;
+pub mod pda_enroll_cmd;
 pub mod proxy;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+pub mod relaunch;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod remote_attach;
 pub mod report;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod selftest;
+pub mod service_cmd;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod service_watch;
+pub mod site_survey;
 pub mod sql;
+pub mod sql_backup;
+pub mod sql_restore_test;
 pub mod store;
 pub mod supervisor;
 pub mod sys_module;
+pub mod sys_verbs;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod tool;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+pub mod trust_roots;
 pub mod update;
+pub mod update_timing;
 pub mod version;
 pub mod watchdog;
 

@@ -2,6 +2,7 @@ import type { AgentRow, Channel, Env } from '../env';
 import { evaluateGate, type GateResult } from '../domain/gate';
 import { gateRules } from '../domain/lanes';
 import { manifest as manifestSchema, type Manifest } from '../domain/schemas';
+import { compareVersions } from '../domain/version';
 import { uuidv7 } from '../lib/crypto';
 import { HttpError, parseJson, validate } from '../lib/http';
 import {
@@ -52,12 +53,24 @@ export async function publishCanary(env: Env, product: string, version: string, 
   return m;
 }
 
+/** RT-2129: the last dl-agent signed rel-2026 that also trusts rel-2027; older agents cannot verify anything newer. */
+const BRIDGE_VERSION = '1.4.44';
+
+const needsBridge = (agent: AgentRow, product: string): boolean =>
+  product === 'dl-agent' && /^\d+\.\d+/.test(agent.version) && compareVersions(agent.version, BRIDGE_VERSION) < 0;
+
+async function bridgeRelease(env: Env, product: string, channel: Channel) {
+  if (await releasePause(env, product, BRIDGE_VERSION)) return null;
+  return getRelease(env.DB, product, BRIDGE_VERSION, channel);
+}
+
 /** The manifest text exactly as published; the signature covers the agent's canonical form of it. */
 export async function manifestText(env: Env, product: string, channel: Channel, agent?: AgentRow, now = 0): Promise<string> {
   if (agent && (await agentHeld(env, agent, product)) && !(await updateNowActive(env, agent.id, now))) {
     throw new HttpError(404, 'no_release');
   }
-  const row = await latestRelease(env.DB, product, channel);
+  const row =
+    agent && needsBridge(agent, product) ? await bridgeRelease(env, product, channel) : await latestRelease(env.DB, product, channel);
   if (!row) throw new HttpError(404, 'no_release');
   return row.manifest;
 }
@@ -99,8 +112,26 @@ export interface PromoteAnswer {
   gate: GateStatus;
 }
 
+/**
+ * Targets whose stable artifact is not the one the canary soaked (url, sha256 and size). A
+ * stable manifest signed from another build of the same version fails every agent's integrity
+ * check (RT-1315), so it is refused even when the promotion is forced.
+ */
+export function artifactsDiffer(canary: Manifest, stable: Manifest): string[] {
+  const key = (a: Manifest['artifacts'][number]): string => `${a.url}|${a.sha256.toLowerCase()}|${a.size}`;
+  const soaked = new Map(canary.artifacts.map((a) => [a.target, key(a)]));
+  const differ = stable.artifacts.filter((a) => soaked.get(a.target) !== key(a)).map((a) => a.target);
+  const missing = canary.artifacts.filter((a) => !stable.artifacts.some((s) => s.target === a.target)).map((a) => a.target);
+  return [...differ, ...missing];
+}
+
 export async function promote(env: Env, product: string, version: string, req: PromoteRequest, now: number): Promise<PromoteAnswer> {
   const stable = checkManifest(req.manifest, product, version, 'stable');
+  const canaryRow = await getRelease(env.DB, product, version, 'canary');
+  if (canaryRow) {
+    const differ = artifactsDiffer(checkManifest(canaryRow.manifest, product, version, 'canary'), stable);
+    if (differ.length > 0) throw new HttpError(409, 'artifacts_differ_from_canary', { targets: differ });
+  }
   const gate = await gateStatus(env, product, version, now);
   const forced = !gate.pass;
   if (forced) {

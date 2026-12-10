@@ -37,6 +37,9 @@ fn cases<'a>(g: &'a Value, k: &str) -> &'a [Value] {
         .unwrap_or(&[])
 }
 
+/// Scripts the Rust agent added that the Go agent never had (no Go vector to compare).
+const RUST_ONLY: &[&str] = &["00a_marker_hash_type.sql"];
+
 #[test]
 fn every_embedded_script_rewrites_like_go() {
     let g = golden();
@@ -55,6 +58,9 @@ fn every_embedded_script_rewrites_like_go() {
         has_tax_rate: true,
     };
     for (name, body) in SCRIPTS {
+        if RUST_ONLY.contains(name) {
+            continue;
+        }
         let mine: Vec<String> = [FoProbe::default(), all]
             .iter()
             .map(|p| lf(&substitute_fo_tokens(body, *p)))

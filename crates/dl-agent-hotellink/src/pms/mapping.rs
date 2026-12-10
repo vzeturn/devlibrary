@@ -1,11 +1,13 @@
 //! `RoomTypeMapped` validation and CRUD (Go `mapping.go`). Rows have no key: a row is
 //! identified by all of its columns, compared NULL-safely.
 
-use dl_tds::{Client, Param};
+use dl_tds::Param;
 
 use super::repo::{SqlRepo, count, exec};
+use super::sql;
 use crate::error::{Error, Kind, Result};
 use crate::jobmodel::MappingRow;
+use crate::sqlreg::Db;
 
 /// `ErrMappingDuplicate`.
 pub const DUPLICATE: &str = "cặp RoomId+RoomTypeCode đã tồn tại";
@@ -52,10 +54,6 @@ pub fn validate_mapping(m: &MappingRow) -> Result<()> {
     Ok(())
 }
 
-const MATCH_ORIG: &str = "RoomId=@p1 AND RoomTypeCode=@p2 AND IsBooking=@p3
-  AND ((SplitPart=@p4) OR (SplitPart IS NULL AND @p4 IS NULL))
-  AND ((TotalPart=@p5) OR (TotalPart IS NULL AND @p5 IS NULL))";
-
 /// The five identity parameters of `m`, numbered from `first`.
 fn ident(m: &MappingRow, first: usize) -> Vec<Param> {
     let n = |i: usize| format!("p{}", first + i);
@@ -79,13 +77,9 @@ fn row_params(m: &MappingRow) -> Vec<Param> {
 }
 
 /// `SELECT COUNT(1)` of the rows equal to `orig`, mapped to not-found / ambiguous.
-fn require_single(c: &mut Client, orig: &MappingRow, what: &str) -> Result<()> {
-    let n = count(
-        c,
-        &format!("SELECT COUNT(1) FROM RoomTypeMapped WHERE {MATCH_ORIG}"),
-        &ident(orig, 1),
-    )
-    .map_err(|e| e.context(format!("{what}: ")))?;
+fn require_single(c: &mut Db<'_>, orig: &MappingRow, what: &str) -> Result<()> {
+    let n = count(c, &sql::mapping_count_orig_sql(), &ident(orig, 1))
+        .map_err(|e| e.context(format!("{what}: ")))?;
     match n {
         0 => Err(not_found()),
         1 => Ok(()),
@@ -107,7 +101,7 @@ impl SqlRepo {
         self.with_tx(|c| {
             let n = count(
                 c,
-                "SELECT COUNT(1) FROM RoomTypeMapped WHERE RoomId=@p1 AND RoomTypeCode=@p2",
+                sql::MAPPING_DUP_PAIR_SQL,
                 &[
                     Param::new("p1", m.room_id.as_str()),
                     Param::new("p2", m.room_type_code.as_str()),
@@ -120,7 +114,7 @@ impl SqlRepo {
             if m.is_booking {
                 let n = count(
                     c,
-                    "SELECT COUNT(1) FROM RoomTypeMapped WHERE RoomId=@p1 AND IsBooking=1",
+                    sql::MAPPING_DUP_BOOKING_SQL,
                     &[Param::new("p1", m.room_id.as_str())],
                 )
                 .map_err(|e| e.context("kiểm tra booking row trùng: "))?;
@@ -128,12 +122,7 @@ impl SqlRepo {
                     return Err(duplicate());
                 }
             }
-            exec(
-                c,
-                "INSERT INTO RoomTypeMapped (RoomId, RoomTypeCode, SplitPart, TotalPart, IsBooking) VALUES (@p1, @p2, @p3, @p4, @p5)",
-                &row_params(m),
-            )
-            .map_err(|e| {
+            exec(c, sql::MAPPING_INSERT_SQL, &row_params(m)).map_err(|e| {
                 e.context(format!(
                     "insert mapping {}/{}: ",
                     m.room_id, m.room_type_code
@@ -153,52 +142,24 @@ impl SqlRepo {
                 Param::new("p2", m.room_type_code.as_str()),
             ];
             p.extend(ident(orig, 3));
-            let n = count(
-                c,
-                "SELECT COUNT(1) FROM RoomTypeMapped
-WHERE RoomId=@p1 AND RoomTypeCode=@p2
-  AND NOT (
-    RoomId=@p3 AND RoomTypeCode=@p4 AND IsBooking=@p5
-    AND ((SplitPart=@p6) OR (SplitPart IS NULL AND @p6 IS NULL))
-    AND ((TotalPart=@p7) OR (TotalPart IS NULL AND @p7 IS NULL))
-  )",
-                &p,
-            )
-            .map_err(|e| e.context("kiểm tra (RoomId,RoomTypeCode) conflict: "))?;
+            let n = count(c, sql::MAPPING_CONFLICT_SQL, &p)
+                .map_err(|e| e.context("kiểm tra (RoomId,RoomTypeCode) conflict: "))?;
             if n > 0 {
                 return Err(duplicate());
             }
             if m.is_booking {
                 let mut p = vec![Param::new("p1", m.room_id.as_str())];
                 p.extend(ident(orig, 2));
-                let n = count(
-                    c,
-                    "SELECT COUNT(1) FROM RoomTypeMapped
-WHERE RoomId=@p1 AND IsBooking=1
-  AND NOT (
-    RoomId=@p2 AND RoomTypeCode=@p3 AND IsBooking=@p4
-    AND ((SplitPart=@p5) OR (SplitPart IS NULL AND @p5 IS NULL))
-    AND ((TotalPart=@p6) OR (TotalPart IS NULL AND @p6 IS NULL))
-  )",
-                    &p,
-                )
-                .map_err(|e| e.context("kiểm tra booking conflict: "))?;
+                let n = count(c, sql::MAPPING_CONFLICT_BOOKING_SQL, &p)
+                    .map_err(|e| e.context("kiểm tra booking conflict: "))?;
                 if n > 0 {
                     return Err(duplicate());
                 }
             }
             let mut p = row_params(m);
             p.extend(ident(orig, 6));
-            let n = exec(
-                c,
-                "UPDATE RoomTypeMapped
-SET RoomId=@p1, RoomTypeCode=@p2, SplitPart=@p3, TotalPart=@p4, IsBooking=@p5
-WHERE RoomId=@p6 AND RoomTypeCode=@p7 AND IsBooking=@p8
-  AND ((SplitPart=@p9) OR (SplitPart IS NULL AND @p9 IS NULL))
-  AND ((TotalPart=@p10) OR (TotalPart IS NULL AND @p10 IS NULL))",
-                &p,
-            )
-            .map_err(|e| e.context("update mapping: "))?;
+            let n =
+                exec(c, sql::MAPPING_UPDATE_SQL, &p).map_err(|e| e.context("update mapping: "))?;
             affected_one(n)
         })
     }
@@ -206,12 +167,8 @@ WHERE RoomId=@p6 AND RoomTypeCode=@p7 AND IsBooking=@p8
     pub(super) fn delete_mapping_sql(&self, orig: &MappingRow) -> Result<()> {
         self.with_tx(|c| {
             require_single(c, orig, "kiểm tra orig row (delete)")?;
-            let n = exec(
-                c,
-                &format!("DELETE FROM RoomTypeMapped WHERE {MATCH_ORIG}"),
-                &ident(orig, 1),
-            )
-            .map_err(|e| e.context("delete mapping: "))?;
+            let n = exec(c, &sql::mapping_delete_orig_sql(), &ident(orig, 1))
+                .map_err(|e| e.context("delete mapping: "))?;
             affected_one(n)
         })
     }

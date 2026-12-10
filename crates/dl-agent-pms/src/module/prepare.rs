@@ -35,6 +35,9 @@ impl Prepared {
 
 /// [`prepare_with`] over the process environment.
 pub fn prepare(s: &Settings) -> Prepared {
+    if s.isolated {
+        return prepare_with(s, &|_| String::new());
+    }
     prepare_with(s, &|k| std::env::var(k).unwrap_or_default())
 }
 
@@ -60,6 +63,18 @@ pub fn prepare_with(s: &Settings, getenv: &dyn Fn(&str) -> String) -> Prepared {
     };
     if let Some(d) = &s.state_dir {
         cfg.state_dir.clone_from(d);
+    }
+    // The profile and allowed_ops must name ops this agent runs; allowed_ops may only narrow the profile.
+    let profile = Some(cfg.profile.as_str()).filter(|p| !p.is_empty());
+    let checked = match crate::registry::Registry::load() {
+        Ok(reg) => reg.effective(profile, &cfg.allowed_ops).map(|_| ()),
+        Err(e) => Err(e),
+    };
+    if let Err(why) = checked {
+        return Prepared::Waiting {
+            detail: format!("config invalid: {why}"),
+            invalid: true,
+        };
     }
     if !cfg.state_dir.join(IDENTITY_FILE).exists() && cfg.enrollment_code.is_empty() {
         return Prepared::Waiting {

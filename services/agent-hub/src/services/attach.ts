@@ -49,7 +49,13 @@ export function mergeModules(body: unknown, modules: Json): Json {
 /** The `modules` object of the code's config, `{}` when it carries none. */
 function codeModules(code: EnrollCodeRow): Json {
   if (code.config === null) return {};
-  const parsed = JSON.parse(code.config) as unknown;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(code.config) as unknown;
+  } catch (err) {
+    logError('enroll_code_config_unreadable', err, { code_id: code.id });
+    return {};
+  }
   return isObject(parsed) && isObject(parsed.modules) ? parsed.modules : {};
 }
 

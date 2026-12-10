@@ -157,7 +157,8 @@ fn run_enrolled(
         .name("pda-sync host".into())
         .spawn(move || agent_host.run(&stop))
         .map_err(|e| Error::Io("spawn pda-sync host", e))?;
-    let mut link = CloudLinkPublisher::new(&identity.cloud_url);
+    // The watched link is the one the heartbeat uses (the store under edge_authority=site).
+    let mut link = CloudLinkPublisher::new(&services.sync_http.base_url().to_string());
     let rt = Runtime::enrolled(&host, identity, &services);
     ctx.set_running("starting");
     let mut last = Published::default();

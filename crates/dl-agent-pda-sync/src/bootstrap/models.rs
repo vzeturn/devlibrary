@@ -51,6 +51,68 @@ pub enum StepKind {
     /// `dbo.LastTrn<rvc>` that `dbo.GetRVCSeqNumber` reaches through dynamic SQL on some
     /// builds (RT-0654).
     SequenceGrants,
+    /// The column grant of `master.upsert` on `dbo.IClassDef` (ADR 0147).
+    MasterGrants,
+    /// The grants of `master.upsert` entity `cashier` on `dbo.CashierDef`,
+    /// `dbo.CashierRVC` and `dbo.ClerkPermission` (ADR 0150).
+    CashierMasterGrants,
+    /// The agent-owned `dbo.Pda_TxnApplied` with its `pda_sync` grant (ADR 0159).
+    TxnApplied,
+    /// `INSERT, DELETE` on the six bill tables for `txn.snapshot` (ADR 0159).
+    TxnGrants,
+    /// The nullable `StoreKey` column of `dbo.Pda_TxnApplied`, the identity a shift got in
+    /// the store (ADR 0160, script 145; RT-1427 for this agent).
+    TxnStoreKey,
+    /// The `CashierShift`, `ShiftMoney` and `DailyCashLog` grants of the shift and cash
+    /// verbs (ADR 0160, script 150; RT-1427 for this agent).
+    TxnShiftGrants,
+    /// The Front Office database user and folio grants of `txn.room_charge` (ADR 0162,
+    /// script 160; RT-1427 for this agent); acts in the database `Para InterfaceDB` names.
+    FoRoomChargeGrants,
+    /// The SMILE_BO stock voucher grants of `txn.stock_deplete` / `txn.stock_restore` /
+    /// `txn.stock_issue` (ADR 0164, script 175; RT-1427 for this agent).
+    BoStockGrants,
+    /// The SMILE_BO count session grants of `txn.stock_count` (ADR 0167, script 176).
+    BoCountGrants,
+    /// The SMILE_BO goods receipt grants of `txn.stock_receipt` (ADR 0169, script 177).
+    BoReceiptGrants,
+    /// The tender and close table writes of `order.tender_*` / `order.check_close`
+    /// (ADR 0174, RT-1297).
+    MoneyGrants,
+    /// The read of `dbo.Folio` in the Front Office database by `fo.inhouse_search`
+    /// (RT-1296, ADR 0172 §7).
+    FoInhouseGrants,
+    /// The Front Office reads and the posting procedure of the close and the room charge
+    /// (`195_post_to_smile_grants.sql`, ADR 0179, RT-1297).
+    PostToSmileGrants,
+    /// The column grant of `order.po_number` on `dbo.tmpInvoice (PONumber)` (RT-1413,
+    /// script 200; RT-1425 for this agent).
+    PoNumberGrants,
+    /// SELECT on the Front Office `CurrencyDef` and `HotelParameter` of `txn.fo_post_batch`
+    /// (RT-1558 S027, ADR 0217, script 245; unverified on a real store).
+    FoPostGrants,
+    /// SELECT on `CLIENT`, SELECT/INSERT/DELETE on `ARInvoicePayment`/`ARTransactionDetail` and
+    /// EXECUTE on `ARReCalculateBalance` in the AR database of `txn.ar_post_invoice`
+    /// (RT-1558 S031, script 255; unverified on a real store).
+    ArPostGrants,
+    /// SELECT/DELETE on `ARApply`, SELECT on `CLIENT`/`ARInvoicePayment`/`ARTransactionDetail`, UPDATE
+    /// of `ARTransactionDetail.ClientFolioNum` and EXECUTE on `ARReCalculateBalance` in the AR
+    /// database of `txn.ar_unapply` / `txn.ar_folio_transfer` (RT-1772, script 285; unverified
+    /// on a real store).
+    ArCorrectionGrants,
+    /// `fo.guest_picture` (RT-1558 S032, ADR 0207, script 230; unverified on a real store).
+    FoPictureGrants,
+    /// SELECT on the Front Office `Folio`/`BreakfastCode`/`GroupFolio` and SELECT/INSERT/DELETE on
+    /// `dbo.POSMealCheck` of `fo.meal_package`, `fo.meal_groups` and `pos.meal_check_post`
+    /// (RT-1751, ADR 0233 / 0235, script 260; unverified on a real store).
+    MealGrants,
+    /// Back to the narrow grants (RT-1429, script 270): `pda_sync` leaves `db_datawriter` and loses
+    /// the database-wide EXECUTE on the POS database, `SMILE_FO` and `SMILE_BO`, and leaves
+    /// `db_datareader` on the last two (the wide grant of RT-1425, script 210, is gone).
+    NarrowFullRw,
+    /// The money card table and column grants of `moneycard.issue` / `moneycard.topup` /
+    /// `moneycard.balance` (ADR 0208, script 220).
+    MoneyCardGrants,
 }
 
 impl StepKind {
@@ -66,6 +128,27 @@ impl StepKind {
             StepKind::OrderGrantsOw1c => "OrderGrantsOw1c",
             StepKind::OrderGrantsOw1e => "OrderGrantsOw1e",
             StepKind::SequenceGrants => "SequenceGrants",
+            StepKind::MasterGrants => "MasterGrants",
+            StepKind::CashierMasterGrants => "CashierMasterGrants",
+            StepKind::TxnApplied => "TxnApplied",
+            StepKind::TxnGrants => "TxnGrants",
+            StepKind::TxnStoreKey => "TxnStoreKey",
+            StepKind::TxnShiftGrants => "TxnShiftGrants",
+            StepKind::FoRoomChargeGrants => "FoRoomChargeGrants",
+            StepKind::BoStockGrants => "BoStockGrants",
+            StepKind::BoCountGrants => "BoCountGrants",
+            StepKind::BoReceiptGrants => "BoReceiptGrants",
+            StepKind::MoneyGrants => "MoneyGrants",
+            StepKind::FoInhouseGrants => "FoInhouseGrants",
+            StepKind::PostToSmileGrants => "PostToSmileGrants",
+            StepKind::PoNumberGrants => "PoNumberGrants",
+            StepKind::FoPostGrants => "FoPostGrants",
+            StepKind::ArPostGrants => "ArPostGrants",
+            StepKind::ArCorrectionGrants => "ArCorrectionGrants",
+            StepKind::FoPictureGrants => "FoPictureGrants",
+            StepKind::MealGrants => "MealGrants",
+            StepKind::NarrowFullRw => "NarrowFullRw",
+            StepKind::MoneyCardGrants => "MoneyCardGrants",
         }
     }
 }

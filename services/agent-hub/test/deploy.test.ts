@@ -156,7 +156,7 @@ describe('/deploy guided install', () => {
     expect(productCommands(boot, true)).toEqual({ main: `irm ${boot} | iex`, legacy: bootCommand(boot) });
     expect(productCommands(alt, true)).toEqual({ main: `irm ${alt} | iex`, legacy: bootCommand(alt) });
     expect(productCommands(alt, true).main.length).toBeLessThanOrEqual(60);
-    expect(productCommands(boot, true).legacy).toMatch(/^\[Net\.ServicePointManager\]::SecurityProtocol = .* -bor 3072; .*New-Object Net\.WebClient\)\.DownloadString\('https:\/\/checkin\.mmsolutions\.vn\/i\/K7QM4XPA'\)/);
+    expect(productCommands(boot, true).legacy).toMatch(/^try \{ \[Net\.ServicePointManager\]::SecurityProtocol = .* -bor 3072 \} catch \{ \}; .*New-Object Net\.WebClient\)\.DownloadString\('https:\/\/checkin\.mmsolutions\.vn\/i\/K7QM4XPA'\)/);
     // Without irm=1 the page keeps today's line and no fallback.
     expect(productCommands(boot, false)).toEqual({ main: bootCommand(boot), legacy: '' });
     // The page's inline copy gives the same lines and turns the flag on for "1" only.

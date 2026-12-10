@@ -13,6 +13,9 @@ here=$(dirname "$0")
 v=${1:?usage: canary.sh <version> [targets...]}
 shift
 if [ $# -gt 0 ]; then export REL_TARGETS="$*"; fi
+# Speed gate (RT-2078, docs/perf/dl-agent-budgets.md): PERF_GATE=1 refuses a build whose loop
+# timings are over budget, before anything is built or published.
+if [ "${PERF_GATE:-0}" = 1 ]; then "$here/../perf/run.sh"; fi
 # shellcheck disable=SC2086 # REL_TARGETS is word-split on purpose
 "$here/fly-build.sh" "$v" ${REL_TARGETS:-}
 "$here/rel.sh" fetch "$v"

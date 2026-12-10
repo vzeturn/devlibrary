@@ -9,6 +9,7 @@ use super::error::Result;
 use super::pipeline::{ChangeSet, TombChange};
 use super::plan::PlanTable;
 use super::report::CaptureReport;
+use super::site_keys::site_keyed;
 use super::source::{SourceQuery, value_or_null};
 use crate::contracts::mapping::RawValue;
 use crate::contracts::wire::SyncTombstone;
@@ -30,10 +31,24 @@ impl<'a> MasterScanCapture<'a> {
         let mut report = CaptureReport::new();
         for p in tables {
             if !self.cx.exists(p.name(), ctx)? {
-                report.table_missing(p.name());
+                report.table_missing(p.name(), p.table.optional_on_site);
                 continue;
             }
-            CaptureContext::guard_table(p, &mut report, ctx, |r| self.scan_table(p, r, ctx))?;
+            CaptureContext::guard_table(p, &mut report, ctx, |r| {
+                let keyed = match self.cx.source.columns(p.name(), ctx)? {
+                    Some(columns) => site_keyed(p, &columns),
+                    None => None,
+                };
+                if let Some(k) = &keyed {
+                    r.notes.push(format!(
+                        "{}: catalog key {:?} missing on site, keyed on {:?} (RT-2416)",
+                        p.name(),
+                        p.table.keys(),
+                        k.order_columns
+                    ));
+                }
+                self.scan_table(keyed.as_ref().unwrap_or(p), r, ctx)
+            })?;
         }
         Ok(report)
     }

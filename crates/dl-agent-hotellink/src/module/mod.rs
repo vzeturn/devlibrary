@@ -34,6 +34,7 @@ use crate::jobqueue::FileQueue;
 use crate::log::{self, V};
 use crate::pms::{FullRepo, SqlRepo};
 use crate::run::{Parts, Runner, Timings};
+use crate::sqlreg::SqlMode;
 use health::{Limiter, Signals, Verdict};
 use settings::Settings;
 
@@ -73,7 +74,8 @@ impl Module for HotellinkModule {
 
     fn run(&mut self, ctx: &ModuleContext) -> Result<(), Error> {
         let settings = Settings::from_config(ctx.config());
-        let Some((cfg, repo)) = wait_for_config(ctx, &settings.config_path) else {
+        let Some((cfg, repo)) = wait_for_config(ctx, &settings.config_path, settings.sql_mode)
+        else {
             return Ok(());
         };
         let wiring = Wiring {
@@ -93,7 +95,10 @@ pub(crate) struct Wiring {
 }
 
 /// Why the config cannot run, or the config and its SQL repository.
-pub(crate) fn usable(path: &Path) -> Result<(LocalConfig, Arc<dyn FullRepo>), String> {
+pub(crate) fn usable(
+    path: &Path,
+    mode: SqlMode,
+) -> Result<(LocalConfig, Arc<dyn FullRepo>), String> {
     let cfg = match config::load(path) {
         Ok(Some(c)) => c,
         Ok(None) => return Err(format!("not configured: no config at {}", path.display())),
@@ -102,25 +107,32 @@ pub(crate) fn usable(path: &Path) -> Result<(LocalConfig, Arc<dyn FullRepo>), St
     if let Some(p) = cfg.problem() {
         return Err(format!("not configured: {p}"));
     }
-    let repo = sql_repo(&cfg).map_err(|e| format!("not configured: {e}"))?;
+    let repo = sql_repo(&cfg, mode).map_err(|e| format!("not configured: {e}"))?;
     Ok((cfg, repo))
 }
 
 /// The SQL Server repository on dl-agent's TDS stack (old-TLS / unencrypted ladder included).
-fn sql_repo(cfg: &LocalConfig) -> Result<Arc<dyn FullRepo>, Error> {
+fn sql_repo(cfg: &LocalConfig, mode: SqlMode) -> Result<Arc<dyn FullRepo>, Error> {
     let connector = TdsConnector::parse(&cfg.sql.conn_string())?;
     let pool = Pool::new(NAME, connector, PoolOptions::default());
-    Ok(Arc::new(SqlRepo::new(Arc::new(pool))))
+    let repo = SqlRepo::new(Arc::new(pool))
+        .with_mode(mode)
+        .map_err(|e| Error::Module(format!("sql_mode {}: {e}", mode.as_str())))?;
+    Ok(Arc::new(repo))
 }
 
 /// Stays degraded until the config is usable; `None` when stopped.
-fn wait_for_config(ctx: &ModuleContext, path: &Path) -> Option<(LocalConfig, Arc<dyn FullRepo>)> {
+fn wait_for_config(
+    ctx: &ModuleContext,
+    path: &Path,
+    mode: SqlMode,
+) -> Option<(LocalConfig, Arc<dyn FullRepo>)> {
     let mut detail = String::new();
     let mut next_check = Instant::now();
     loop {
         if Instant::now() >= next_check {
             next_check = Instant::now() + RECHECK;
-            match usable(path) {
+            match usable(path, mode) {
                 Ok(found) => return Some(found),
                 Err(now) => {
                     if now != detail {

@@ -3,6 +3,7 @@
 //! the only intended differences are listed in the crate report.
 
 mod build;
+mod cancel;
 mod diff;
 mod history;
 #[cfg(test)]
@@ -23,7 +24,7 @@ use crate::pms::{ClientSts, Folio, PmsRepo, SmileClient};
 
 pub(crate) use build::{
     build_folio, folios_to_pms, item_key, merge_rooms_by_item, merge_rooms_conflicts, next_seq,
-    parse_day, pick_to_cancel, room_item_key,
+    parse_day, pick_to_cancel, room_key,
 };
 
 /// A clock returning the current instant.
@@ -200,59 +201,6 @@ impl Reconciler {
         }
     }
 
-    fn apply_cancel(&self, job: &Job) -> Result<PmsResult> {
-        let folios = self.find_existing_folios(job)?;
-        let synced_at = self.now_utc_rfc3339();
-        if folios.is_empty() {
-            log::info(
-                "cancel: không có folio để hủy",
-                &[("bookingId", V::S(&job.booking_id))],
-            );
-            return Ok(PmsResult {
-                action: "cancel".into(),
-                completed: true,
-                folios: Vec::new(),
-                synced_at,
-                ..PmsResult::default()
-            });
-        }
-        if self.has_conflicting_folios(&folios, self.op_cancel())? {
-            return Ok(PmsResult {
-                action: "cancel".into(),
-                completed: false,
-                needs_manual: true,
-                reason: format!(
-                    "booking {}: folio đang xung đột (đã nhận phòng/đổi trạng thái), không hủy tự động",
-                    job.booking_id
-                ),
-                folios: folios_to_pms(&folios),
-                synced_at,
-                ..PmsResult::default()
-            });
-        }
-        let mut snapshot = folios.clone();
-        self.cancel_folios_logged(job, &folios, "HL cancel")?;
-        for f in &mut snapshot {
-            if f.cancel_num == 0.0 {
-                f.cancel_num = f.folio_num;
-            }
-        }
-        log::info(
-            "đã hủy folio",
-            &[
-                ("bookingId", V::S(&job.booking_id)),
-                ("count", V::I(snapshot.len() as i64)),
-            ],
-        );
-        Ok(PmsResult {
-            action: "cancel".into(),
-            completed: true,
-            folios: folios_to_pms(&snapshot),
-            synced_at,
-            ..PmsResult::default()
-        })
-    }
-
     fn apply_save(&self, job: &Job) -> Result<PmsResult> {
         let existing = self.find_existing_folios(job)?;
         let check_in = parse_day(&job.check_in).map_err(|e| {
@@ -272,10 +220,21 @@ impl Reconciler {
         let (ta, sts) = self.lookup_travel_agent(&job.source_name)?;
 
         if existing.is_empty() {
-            if self
+            let mut cancelled_before = self
                 .repo
-                .has_user_cancelled_folio(&job.booker, &job.booking_id)?
-            {
+                .has_user_cancelled_folio(&job.booker, &job.booking_id)?;
+            if cancelled_before && job.force_recreate {
+                // RT-1306: HL still holds the booking, the hub asked to book it again.
+                log::warn(
+                    "hub ép tạo lại booking đã bị user hủy",
+                    &[
+                        ("bookingId", V::S(&job.booking_id)),
+                        ("booker", V::S(&job.booker)),
+                    ],
+                );
+                cancelled_before = false;
+            }
+            if cancelled_before {
                 let reason = format!(
                     "booking {}: đã từng bị hủy ở PMS trước đó (bởi user), từ chối tạo lại — cần xử lý tay",
                     job.booking_id
@@ -385,7 +344,7 @@ impl Reconciler {
         for key in merge_rooms_conflicts(job.rooms()) {
             log::warn(
                 "HL gửi nhiều room-item cùng loại nhưng khác thông tin (số khách/giá) — \
-                 các folio trong nhóm sẽ dùng thông tin của item đầu, cần kiểm tra tay",
+                 mỗi biến thể được giữ thành nhóm folio riêng (khóa |v:<hash>)",
                 &[
                     ("bookingId", V::S(&job.booking_id)),
                     ("itemKey", V::S(&key)),

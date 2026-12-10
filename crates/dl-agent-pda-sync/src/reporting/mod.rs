@@ -1,7 +1,7 @@
 //! Logging, site events, health and tool runs (port of `Reporting/`).
 //!
 //! Ported so far: the structured logger ([`log`]), Serilog message templates
-//! ([`template`]), the JSON-lines line format ([`format`], `JsonLogFormatter.cs`), the
+//! ([`template`]), the JSON-lines line format ([`mod@format`], `JsonLogFormatter.cs`), the
 //! rolling log file ([`file_sink`]), `AgentLogging.cs` ([`agent_logging`]),
 //! `SecretScrubber.cs` ([`scrubber`]), `SqlErrorDetail.cs` ([`sql_error`]) and
 //! `RunStages.cs` ([`run_stages`]), the site event queue ([`site_event_store`]), reporter,

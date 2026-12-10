@@ -142,6 +142,7 @@ fn a_redelivered_post_send_or_void_answers_from_the_journal_without_writing_agai
         check_no: check,
         table_no: None,
         cashier: "clerk-7".to_owned(),
+        pda_handled: None,
     };
     let sent = t.twice(&command(o::SEND, send.to_element(), &key(check)));
     assert_eq!(sent.sent_seqs, Some(vec![1, 2]));
@@ -163,6 +164,36 @@ fn a_redelivered_post_send_or_void_answers_from_the_journal_without_writing_agai
             format!("void-unsent {check} 3"),
         ]
     );
+}
+
+#[test]
+fn an_applied_line_verb_asks_capture_to_re_read_its_own_check() {
+    // RT-1309: the check the command wrote is re-read whatever its signature says.
+    let t = T {
+        store: FakeStore::new(),
+        nudge: Arc::new(CountingNudge::default()),
+    };
+    let open = OrderCheckOpenPayload {
+        rvc_no: RVC,
+        table_no: "T6".to_owned(),
+        num_guest: 1,
+        cashier: "clerk-7".to_owned(),
+    };
+    let opened = t.exec(&command(
+        o::CHECK_OPEN,
+        open.to_element(),
+        &order_aggregate::open(RVC, Uuid::new_v4()),
+    ));
+    let check = OrderCheckResult::result_from(opened.result.as_ref())
+        .unwrap()
+        .check_no;
+    assert!(t.nudge.checks().is_empty(), "an open has no check key yet");
+
+    let posted = t.exec(&post(check, "CF01"));
+
+    assert_eq!(posted.status, CommandStatus::Applied, "{:?}", posted.reason);
+    assert_eq!(t.nudge.checks(), [check.to_string()]);
+    assert_eq!(t.nudge.count(), 2, "both verbs still make the open job due");
 }
 
 #[test]

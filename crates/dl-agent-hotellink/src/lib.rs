@@ -20,6 +20,9 @@ pub mod policycache;
 mod reconcile;
 pub mod run;
 #[cfg(test)]
+mod sql_variants;
+pub mod sqlreg;
+#[cfg(test)]
 mod testhub;
 
 pub use enroll::hl_enroll_tool;

@@ -29,8 +29,13 @@ customer database (no `MM_OpLog`, no migrations, no retention job).
   other value is a bad frame, close 4400). The executor refuses an op whose manifest
   `target_db` differs (`rejected`, `target_db_mismatch`) and one whose database is not
   configured (`failed`, `DB_UNAVAILABLE`).
-- **`hello`**: `schema_version: 0`, `contract_max` and `ops: ["fo.hotelDate.get@1", …]`,
-  the ops of the embedded manifest that have agent calls (what this build runs). The cloud
+- **`hello`**: `schema_version: 0`, `contract_max` and `ops: ["fo.hotel.get.date@1", "fo.hotelDate.get@1", …]`:
+  the new names of the binding's profile (`profile` in the binding config: `smile-pms`, `azolo-pur` or
+  `azolo-bo`; `allowed_ops` may only narrow it; no profile: every op this build runs) and, until the alias
+  date in `ops-registry.json`, the old names that lead to the same ops. An old name in an op frame runs the
+  new op and counts `alias_hit{from}` in `pms.status`; an op outside the profile is `rejected`
+  `op_not_allowed_for_this_cloud`. `profile`, `registry_hash` and `registry_ver` join the hello only after the
+  cloud sent `hello_ext: 1` (token answer or `cfg`); an older cloud never sees them (ADR 0013). The cloud
   gates on that list; the agent still answers a `contract_ver` it does not run `rejected`
   `CONTRACT_UNSUPPORTED`, and an op it does not know or that runs in the cloud only
   `rejected` `OP_REJECTED` (`unknown_op` / `in_process_only`), as SMILE-PMS's shared
@@ -60,6 +65,13 @@ customer database (no `MM_OpLog`, no migrations, no retention job).
 | `fo.availability.contractStatus@1` (read) | `SMILE_FO` | one `select` on `AllotmentContract` (`TANo`, `ContractNo`, `ALMStatus`) for contracts overlapping `startDate`..`endDate` | the contract status rows; fails on a SMILE_FO without `ALMStatus`, which the cloud treats as "no status" (RT-0474). |
 | `fo.reservation.list@1` (read) | `SMILE_FO` | vendor `rptReservMasterList` (`fromDate`, `toDate`) | reservation rows (guest names). |
 | `fo.reservation.listFigures@1` (read) | `SMILE_FO` | three `select` calls (ADR 0007) on `Folio`: reservations made on `date`, cancellations on `date`, no-shows of the previous day (`date`, `nextDate`, `prevDate`) | `RoomTypeCode` (and `NoShowFlag`) per row; the cloud counts. |
+| `fo.dashboard.today@1` (read) | `SMILE_FO` | three `select` calls (ADR 0007) on `Folio`: arrivals, departures and check-outs of `date` (`date`, `nextDate`) | folio status, cancel, room type, flags and guest counts; the cloud counts rooms and guests (no names). |
+| `fo.dashboard.houseMix@1` (read) | `SMILE_FO` | three `select` calls: in-house `Folio` rows of `date`, those staying past it, and the `Profile` rows with a VIP level | counts only after the cloud's tally. |
+| `fo.dashboard.rooms@1` (read) | `SMILE_FO` | seven `select` calls: `Room` (housekeeping bits) and in-house, out-of-inventory (4) and out-of-order (5) `Folio` blocks of `date` | the cloud derives the GetCurrentStatus counts and the room board. |
+| `fo.dashboard.forecast@1` (read) | `SMILE_FO` | three grouped `select` calls (RT-1129) on `Folio`: reserved/in-house, out-of-inventory (4) and out-of-order (5) blocks overlapping `from`..`to`, `COUNT` and `SUM(RateAmount)` per (`ArrivalDate`, `DepartureDate`) day pair | the cloud spreads each pair over its nights (occupied, ooi, ooo, rate per day; arrivals and departures from the pair ends); total rooms come from `fo.dashboard.rooms`. |
+| `fo.dashboard.segments@1` (read) | `SMILE_FO` | one grouped `select` on `Folio`: in-house rooms staying the night of `date`, `COUNT` and `SUM(RateAmount)` per `MarketSegmentCode` | counts and rate only. |
+| `fo.dashboard.revenue@1` (read) | `SMILE_FO` | one grouped `select` on `FolioTransaction`: `SUM(TransactionAmount)` per day, `TransactionCode` and void flag in `from`..`toExclusive` | the cloud keeps non-void postings and splits room and other revenue by code. |
+| `pos.dashboard.revenue@1` (read) | `SMILE_POS` | one grouped `select` on `Trn`: `SUM(BaseTTL)` per day, `RVC` and `ClassCode` in `from`..`toExclusive` | F&B revenue per day and outlet. |
 | `fo.departures.onDate@1` (read) | `SMILE_FO` | two `select` calls (ADR 0007): `AdditionalName` guests departing on `date` and the main `Folio` rows of that day | guest and folio columns the manifest declares; the cloud joins them. |
 | `fo.arrivals.expected@1`, `fo.departures.expected@1`, `fo.inhouse.list@1` (read) | `SMILE_FO` | vendor `HSKPArrivalExpected`, `HSKPDepartureExpected`, `HSKPCurrentOccupied` (`date`) | room/guest rows. |
 
@@ -97,9 +109,12 @@ columns the manifest declares in its top-level `tables` list:
   without `ReturnValue`. `allowlist_hash` still covers `procs` only. The site's SQL login needs
   `SELECT` on the declared tables.
 
-`assets/ops-manifest.json` is a byte copy of SMILE-PMS `packages/shared/src/ops/ops-manifest.json`
-(manifest v2). `tests/ops_manifest_drift.rs` fails when it differs from the file named by
-`PMS_OPS_MANIFEST`.
+`assets/ops-manifest.json` is the union of the SMILE-PMS manifest
+(`packages/shared/src/ops/ops-manifest.json`, manifest v2), the Azolo BO manifest (`bo.*`: reads, inventory,
+cash and bank edits, AR/AP and fixed-asset posting; azolo-bo `packages/shared/src/ops/ops-manifest.json`) and the Azolo PUR
+manifest (`bo.pur*`). Build it with azolo-pur `tools/demo/union-agent-manifest.mjs` (existing ops win, 0 differing ops expected). `tests/ops_manifest_drift.rs` fails when a source file named in
+`OPS_MANIFEST_SOURCES` (`:` separated) is not a subset of it or when it holds an op or proc that no
+source declares.
 
 ## Turning it on
 
@@ -226,4 +241,4 @@ cargo test -p dl-agent-pms
 - `sql_integration`: set `PMS_AGENT_TEST_SQL=sqlserver://sa:<pw>@127.0.0.1:14333?encrypt=disable`
   (SQL Server 2017 and 2022 containers); skipped without it. It creates `pms_agent_it_fo` and
   `pms_agent_it_pos` with the vendor's `HotelParameter` and `GetHotelDate1`.
-- `ops_manifest_drift`: set `PMS_OPS_MANIFEST` to SMILE-PMS's manifest; skipped without it.
+- `ops_manifest_drift`: set `OPS_MANIFEST_SOURCES` to the source manifests (`:` separated); skipped without it.

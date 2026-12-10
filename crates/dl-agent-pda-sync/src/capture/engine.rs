@@ -4,16 +4,18 @@
 
 use std::sync::Arc;
 
-use super::context::CaptureContext;
+use super::context::{CaptureContext, SnapshotProgress};
+use super::ct_reader::{CtCycle, CtReader};
 use super::error::Result;
 use super::governor::CycleDeadline;
 use super::key_repair::{KeyRepairCapture, KeyRepairList};
 use super::ledger::{LedgerCapture, reopen_exclude, watermark_cursor};
 use super::master::MasterScanCapture;
+use super::modes::{CaptureModeSettings, CaptureModes};
 use super::open_check::{self, OpenCheckCapture};
 use super::options::CaptureOptions;
 use super::pipeline::blob_table;
-use super::plan::CapturePlan;
+use super::plan::{CapturePlan, PlanTable};
 use super::report::CaptureReport;
 use super::sinks::{BatchSink, BlobSink, EchoSuppressor, NoEchoSuppressor};
 use super::snapshot::{InitialSnapshotRunner, SnapshotResult, cursors_of};
@@ -21,8 +23,25 @@ use super::source::CaptureSource;
 use super::state::{CaptureState, StateCommit};
 use crate::config::time::{SharedClock, SystemClock};
 use crate::contracts::catalog::SyncCatalog;
+use crate::contracts::mapping::RawValue;
 use crate::contracts::mapping::{CatalogRowMapper, MapperOptions};
 use crate::util::ctx::Ctx;
+
+/// Keeps the source in snapshot mode (longer statement timeout) while the initial load runs.
+struct SnapshotMode(Arc<dyn CaptureSource>);
+
+impl SnapshotMode {
+    fn on(source: &Arc<dyn CaptureSource>) -> SnapshotMode {
+        source.set_snapshot_mode(true);
+        SnapshotMode(Arc::clone(source))
+    }
+}
+
+impl Drop for SnapshotMode {
+    fn drop(&mut self) {
+        self.0.set_snapshot_mode(false);
+    }
+}
 
 /// Wire stream shared by every open-check table, so one check's changes stay in order.
 pub const OPEN_STREAM: &str = open_check::STREAM;
@@ -40,6 +59,7 @@ pub struct CaptureEngine {
     plan: CapturePlan,
     reopen_exclude: Vec<String>,
     repairs: Option<Arc<dyn KeyRepairList>>,
+    modes: Option<Arc<CaptureModes>>,
 }
 
 impl std::fmt::Debug for CaptureEngine {
@@ -83,6 +103,7 @@ impl CaptureEngine {
             plan,
             reopen_exclude,
             repairs: None,
+            modes: None,
         })
     }
 
@@ -91,6 +112,19 @@ impl CaptureEngine {
     pub fn with_key_repairs(mut self, repairs: Option<Arc<dyn KeyRepairList>>) -> CaptureEngine {
         self.repairs = repairs;
         self
+    }
+
+    /// The capture mode of every table (RT-1318 S10), resolved from `settings` over the
+    /// plan. With the flag off, or no candidate, there are no modes and every job runs
+    /// exactly as before.
+    pub fn with_change_tracking(mut self, settings: &CaptureModeSettings) -> CaptureEngine {
+        self.modes = CaptureModes::resolve(settings, &self.plan);
+        self
+    }
+
+    /// The capture modes; `None` when every table is polled.
+    pub fn capture_modes(&self) -> Option<&Arc<CaptureModes>> {
+        self.modes.as_ref()
     }
 
     /// The capture plan.
@@ -102,22 +136,52 @@ impl CaptureEngine {
         CycleDeadline::new(self.cx.options.budget.max_cycle_duration)
     }
 
+    /// Has the next open-check cycle re-read check `check_key` (the invariant text of its
+    /// `CheckNo`) even when its phase-1 signature did not move (RT-1309).
+    pub fn force_open_check(&self, check_key: &str) {
+        let mut forced = self
+            .cx
+            .open_forced
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if !forced.iter().any(|k| k == check_key) {
+            forced.push(check_key.to_owned());
+        }
+    }
+
     /// One open-check cycle.
     pub fn run_open_checks(&self, ctx: &Ctx) -> Result<CaptureReport> {
         OpenCheckCapture::new(&self.cx).run(&self.plan.open, ctx)
     }
 
-    /// The ledger tail pass.
-    pub fn run_ledger_tail(&self, ctx: &Ctx) -> Result<CaptureReport> {
-        LedgerCapture::new(&self.cx, &self.reopen_exclude).tail(
-            &self.plan.ledger,
-            &self.deadline(),
-            ctx,
-        )
+    /// One pass over just the open checks Change Tracking woke (RT-1318 S28), by their
+    /// `CheckNo` values. It runs on the scheduler's thread like the open-check job, so the
+    /// two never diff `$open` at the same time (the open-check tables are never Change
+    /// Tracking candidates, so no gate is involved).
+    pub fn run_open_wake(&self, checks: &[RawValue], ctx: &Ctx) -> Result<CaptureReport> {
+        OpenCheckCapture::new(&self.cx).run_woken(&self.plan.open, checks, ctx)
     }
 
-    /// The ledger rescan pass.
+    /// The ledger tail pass; a table Change Tracking reads is skipped (RT-1318 S10).
+    pub fn run_ledger_tail(&self, ctx: &Ctx) -> Result<CaptureReport> {
+        let ledger = LedgerCapture::new(&self.cx, &self.reopen_exclude);
+        let Some(m) = &self.modes else {
+            return ledger.tail(&self.plan.ledger, &self.deadline(), ctx);
+        };
+        let tables = m.polled(&self.plan.ledger);
+        let _gate = m.gate_for(&tables);
+        let tables = m.polled(&tables);
+        let report = ledger.tail(&tables, &self.deadline(), ctx)?;
+        Ok(hand_over(m, &tables, report))
+    }
+
+    /// The ledger rescan pass, over every ledger table: the safety net of the tables
+    /// Change Tracking reads too (RT-1318 S10), held apart from the reader.
     pub fn run_ledger_rescan(&self, ctx: &Ctx) -> Result<CaptureReport> {
+        let _gate = self
+            .modes
+            .as_ref()
+            .and_then(|m| m.gate_for(&self.plan.ledger));
         LedgerCapture::new(&self.cx, &self.reopen_exclude).rescan(
             &self.plan.ledger,
             &self.deadline(),
@@ -125,9 +189,31 @@ impl CaptureEngine {
         )
     }
 
-    /// The master scan.
+    /// The master scan; a table Change Tracking reads is skipped (RT-1318 S10).
     pub fn run_masters(&self, ctx: &Ctx) -> Result<CaptureReport> {
-        MasterScanCapture::new(&self.cx).run(&self.plan.masters, ctx)
+        let Some(m) = &self.modes else {
+            return MasterScanCapture::new(&self.cx).run(&self.plan.masters, ctx);
+        };
+        let tables = m.polled(&self.plan.masters);
+        let _gate = m.gate_for(&tables);
+        let tables = m.polled(&tables);
+        let report = MasterScanCapture::new(&self.cx).run(&tables, ctx)?;
+        Ok(hand_over(m, &tables, report))
+    }
+
+    /// The safety net of the masters Change Tracking reads (RT-1318 S10): a full scan of
+    /// them, run at the ledger rescan's interval (the ledger rescan covers the ledger
+    /// tables). Nothing without modes.
+    pub fn run_ct_rescan(&self, ctx: &Ctx) -> Result<CaptureReport> {
+        let Some(m) = &self.modes else {
+            return Ok(CaptureReport::new());
+        };
+        let _gate = m.gate();
+        let tables = m.tracked(&self.plan.masters);
+        if tables.is_empty() {
+            return Ok(CaptureReport::new());
+        }
+        MasterScanCapture::new(&self.cx).run(&tables, ctx)
     }
 
     /// Sends again, or tombstones, the rows `sync.verify` queued by key (ADR 0128); nothing
@@ -135,18 +221,40 @@ impl CaptureEngine {
     pub fn run_key_repairs(&self, ctx: &Ctx) -> Result<CaptureReport> {
         match &self.repairs {
             None => Ok(CaptureReport::new()),
-            Some(q) => KeyRepairCapture::new(&self.cx, &**q).run(&self.plan, &self.deadline(), ctx),
+            Some(q) => {
+                let _gate = self.modes.as_ref().map(|m| m.gate());
+                KeyRepairCapture::new(&self.cx, &**q).run(&self.plan, &self.deadline(), ctx)
+            }
         }
+    }
+
+    /// One Change Tracking cycle of `reader` (RT-1318 S9) over the engine's capture modes
+    /// (S10); with `capture.change_tracking` off the reader issues no statement and
+    /// answers an empty cycle.
+    pub fn run_change_tracking(&self, reader: &CtReader, ctx: &Ctx) -> Result<CtCycle> {
+        reader.cycle(&self.cx, &self.plan, self.modes.as_deref(), ctx)
     }
 
     /// Finishes the initial load of ledger tables that were skipped after a schema error (AD1).
     pub fn run_ledger_load_resume(&self, ctx: &Ctx) -> Result<CaptureReport> {
+        let _snapshot = SnapshotMode::on(&self.cx.source);
+        let _gate = self.modes.as_ref().map(|m| m.gate());
         InitialSnapshotRunner::new(&self.cx).resume_ledger(&self.plan, &self.deadline(), ctx)
     }
 
     /// Runs (or resumes) the initial load until it completes or the cycle budget is spent.
     pub fn run_initial_snapshot(&self, ctx: &Ctx) -> Result<SnapshotResult> {
+        let _snapshot = SnapshotMode::on(&self.cx.source);
         InitialSnapshotRunner::new(&self.cx).run(&self.plan, &self.deadline(), ctx)
+    }
+
+    /// Where the initial load stands (`None` before its ledger phase started).
+    pub fn snapshot_progress(&self) -> Option<SnapshotProgress> {
+        self.cx
+            .snapshot_progress
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
     }
 
     /// Drops the remembered open-check signatures so the next cycle reads everything.
@@ -278,4 +386,33 @@ impl CaptureEngine {
             .insert(TEXT_REVISION_CURSOR, Some(TEXT_REVISION.to_owned()));
         self.cx.state.commit(&commit, ctx)
     }
+}
+
+/// After a polling pass over `tables` (RT-1318): the tables that took a Change Tracking
+/// baseline before it and were read whole by it leave polling, noted in the report. A pass
+/// cut by its deadline hands nothing over, nor does a table skipped after a schema error.
+fn hand_over(
+    modes: &CaptureModes,
+    tables: &[PlanTable],
+    mut report: CaptureReport,
+) -> CaptureReport {
+    if report.deadline_hit {
+        return report;
+    }
+    let whole: Vec<PlanTable> = tables
+        .iter()
+        .filter(|p| {
+            !report
+                .table_faults
+                .iter()
+                .any(|f| f.table.eq_ignore_ascii_case(p.name()))
+        })
+        .cloned()
+        .collect();
+    for table in modes.poll_passed(&whole) {
+        report.notes.push(format!(
+            "{table}: polled once after its change tracking baseline, change tracking reads it from now on"
+        ));
+    }
+    report
 }

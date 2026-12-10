@@ -1,0 +1,30 @@
+[package]
+name = "dl-parity-oracle"
+description = "POS WIN parity oracle (ADR 0244, RT-2195): snapshots every user table of a SQL Server database to JSON lines and diffs two snapshots table by table and column by column under reasoned ignore rules."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+readme = "README.md"
+
+[lib]
+name = "dl_parity_oracle"
+path = "src/lib.rs"
+
+[[bin]]
+name = "parity-oracle"
+path = "src/main.rs"
+
+[dependencies]
+dl-tds.workspace = true
+dl-json.workspace = true
+dl-hash.workspace = true
+dl-cli.workspace = true
+dl-decimal.workspace = true
+dl-flate.workspace = true
+
+[lints]
+workspace = true

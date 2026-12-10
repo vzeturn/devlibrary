@@ -35,6 +35,8 @@ pub struct TokenProvider {
     paths: AgentPaths,
     clock: SharedClock,
     log: Logger,
+    /// `http` is the store instance, not the cloud the agent is enrolled with.
+    store_instance: bool,
     state: Mutex<State>,
     /// Serialises exchanges (`SemaphoreSlim(1, 1)`).
     gate: Mutex<()>,
@@ -63,9 +65,17 @@ impl TokenProvider {
             paths,
             clock,
             log: log.for_category(CATEGORY),
+            store_instance: false,
             state: Mutex::new(State::default()),
             gate: Mutex::new(()),
         }
+    }
+
+    /// Marks `http` as the store instance (`edge_authority=site`): its refusal says
+    /// nothing about the cloud enrollment, so it never writes `reenroll_required`.
+    pub fn for_store_instance(mut self) -> TokenProvider {
+        self.store_instance = true;
+        self
     }
 
     fn state(&self) -> std::sync::MutexGuard<'_, State> {
@@ -137,6 +147,14 @@ impl TokenProvider {
         scrubber::register(Some(&token));
         let body = format!("{{\"agentToken\":{}}}", crate::util::stj::quote(&token));
         let resp = self.http.post_json(ctx, TOKEN_PATH, &body, None)?;
+        if self.store_instance && matches!(resp.status, 401 | 403 | 404) {
+            let reason = format!(
+                "The store instance rejected the agent token (HTTP {}); check that it knows this agent. The cloud enrollment is unchanged.",
+                resp.status
+            );
+            self.log.error("{Reason}", &[reason.as_str().into()]);
+            return Err(AgentError::new(codes::CLOUD_UNREACHABLE, reason).into());
+        }
         if matches!(resp.status, 401 | 403 | 404) {
             return Err(self.reenroll(&format!(
                 "Cloud rejected the agent token (HTTP {}); the agent was revoked or the enrollment expired.",

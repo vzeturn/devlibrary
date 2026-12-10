@@ -16,7 +16,7 @@ import { listProductKeys, revokeProductKey } from '../repo/productKeys';
 import { listReleases, listPromotions } from '../repo/releases';
 import { listReports } from '../repo/reports';
 import { listTenants, upsertTenant } from '../repo/tenants';
-import { remoteAttach, remoteAttachBody } from '../services/remoteAttach';
+import { remoteAttach, remoteAttachBody, remoteDetach, remoteDetachBody } from '../services/remoteAttach';
 import { agentsView, agentView, commandsView, createEnrollCode, enqueueCommand, revoke, setChannel } from '../services/admin';
 import { setConfig } from '../services/config';
 import { benchView, createBench, revokeBenchBundle } from '../services/bench';
@@ -25,9 +25,12 @@ import { diagnosticsObject } from '../services/diagnostics';
 import { createProductKey } from '../services/productKeys';
 import { removeRequirement, requirementOf, setRequirement, siteReadiness, surveyOf } from '../services/sites';
 import { allowRelease, disallowRelease } from '../services/lanes';
+import { addCanarySite, canarySites, removeCanarySite } from '../services/watch';
 import { holdsView, holdTenant, pauseRelease, releaseHold, resumeRelease } from '../services/holds';
 import { gateStatus, promote, publishCanary } from '../services/releases';
 import { selftestView } from '../services/selftest';
+import { coverage, snapshotDetail, snapshotList } from '../services/schemaDict';
+import { coverageBody } from '../domain/schemaDict';
 import { MAX_TEST_RUN_BYTES, storeTestRun, suiteName, testRunBody, testRunsView } from '../services/testRuns';
 import { renderStatusPage } from './statusPage';
 
@@ -144,8 +147,16 @@ adminRoutes.post('/agents/:id/attach', async (c) => {
   const body = validate(remoteAttachBody, await jsonBody(c.req));
   return c.json(await remoteAttach(c.env, c.req.param('id'), body, nowSeconds()), 202);
 });
+/** Remove one cloud (binding) from an agent without touching the others (RT-2016). */
+adminRoutes.post('/agents/:id/detach', async (c) => {
+  const body = validate(remoteDetachBody, await jsonBody(c.req));
+  return c.json(await remoteDetach(c.env, c.req.param('id'), body, nowSeconds()), 202);
+});
 adminRoutes.get('/agents/:id/survey', async (c) => c.json(await surveyOf(c.env, c.req.param('id'))));
 adminRoutes.get('/agents/:id/selftest', async (c) => c.json(await selftestView(c.env, c.req.param('id'))));
+adminRoutes.get('/schema/snapshots', async (c) => c.json(await snapshotList(c.env, c.req.query('agent_id') ?? null)));
+adminRoutes.get('/schema/snapshots/:id', async (c) => c.json(await snapshotDetail(c.env, c.req.param('id'))));
+adminRoutes.post('/schema/coverage', async (c) => c.json(await coverage(c.env, validate(coverageBody, await jsonBody(c.req)))));
 adminRoutes.put('/agents/:id/config', async (c) => {
   const body = validate(configBody, await jsonBody(c.req));
   return c.json(await setConfig(c.env.DB, c.req.param('id'), body.body, nowSeconds()));
@@ -203,6 +214,18 @@ adminRoutes.delete('/releases/:product/:version/allow', async (c) => {
   const body = validate(allowBody, await jsonBody(c.req));
   const { product, version } = c.req.param();
   await disallowRelease(c.env, product, version, body);
+  return c.json({});
+});
+
+/** Site canary lane (RT-1106): sites that take a stable release first and are watched. */
+adminRoutes.get('/site-canaries', async (c) => c.json({ site_canaries: await canarySites(c.env) }));
+adminRoutes.post('/site-canaries', async (c) => {
+  const body = validate(allowBody, await jsonBody(c.req));
+  return c.json(await addCanarySite(c.env, body.tenant_id, body.site_id, nowSeconds()), 201);
+});
+adminRoutes.delete('/site-canaries', async (c) => {
+  const body = validate(allowBody, await jsonBody(c.req));
+  await removeCanarySite(c.env, body.tenant_id, body.site_id);
   return c.json({});
 });
 

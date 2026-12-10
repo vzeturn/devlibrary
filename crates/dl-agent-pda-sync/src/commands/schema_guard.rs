@@ -76,6 +76,13 @@ const CHECK_CANCEL_EMPTY: &[StoreColumn] = &[
     c("checkopenlog", "RVC"),
 ];
 
+// RT-1413: the guest of a check, written to the header only.
+const PO_NUMBER: &[StoreColumn] = &[
+    c("tmpInvoice", "PONumber"),
+    c("tmpInvoice", "CheckNo"),
+    c("tmpInvoice", "RVC"),
+];
+
 const ITEMS_MOVE: &[StoreColumn] = &[
     c("TmpInvoice", "CheckNo"),
     c("TmpInvoice", "RVC"),
@@ -95,8 +102,10 @@ pub fn columns(verb: &str) -> Option<&'static [StoreColumn]> {
         t::TABLE_CHANGE => Some(TABLE_CHANGE),
         t::TABLE_TRANSFER => Some(TABLE_TRANSFER),
         t::CHECK_MERGE => Some(CHECK_MERGE),
-        t::ITEMS_MOVE => Some(ITEMS_MOVE),
+        // RT-2107 S3: the split opens with the order verbs' own batch and moves with the move batches.
+        t::ITEMS_MOVE | t::CHECK_SPLIT => Some(ITEMS_MOVE),
         t::CHECK_CANCEL_EMPTY => Some(CHECK_CANCEL_EMPTY),
+        t::PO_NUMBER => Some(PO_NUMBER),
         _ => None,
     }
 }

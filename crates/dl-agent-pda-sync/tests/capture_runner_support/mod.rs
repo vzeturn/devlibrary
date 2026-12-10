@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use dl_agent_pda_sync::capture::source::value_or_null;
+use dl_agent_pda_sync::capture::source::{SiteColumn, value_or_null};
 use dl_agent_pda_sync::capture::{
     BatchStore, BlobStore, CaptureError, CaptureRunnerDependencies, CaptureSource, CaptureState,
     CaptureTimings, InMemoryCaptureState, PollBudget, Result, RuntimeConfigSource, SourceQuery,
@@ -35,6 +35,8 @@ pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 pub struct FakeVendorSource {
     tables: Mutex<Vec<(String, Vec<VendorRow>)>>,
     pub fail: Mutex<Option<CaptureError>>,
+    /// Reads of these tables fail with a marked schema error (a column the site lacks).
+    pub schema_broken: Mutex<Vec<String>>,
     queries: Mutex<usize>,
 }
 
@@ -138,6 +140,15 @@ impl FakeVendorSource {
 }
 
 impl CaptureSource for FakeVendorSource {
+    fn columns(&self, table: &str, _ctx: &Ctx) -> Result<Option<Vec<SiteColumn>>> {
+        self.check()?;
+        Ok(lock(&self.tables)
+            .iter()
+            .find(|(t, _)| eq_ignore_case(t, table))
+            .and_then(|(_, r)| r.first())
+            .map(|r| r.iter().map(|(k, _)| SiteColumn::new(k, "")).collect()))
+    }
+
     fn table_exists(&self, table: &str, _ctx: &Ctx) -> Result<bool> {
         self.check()?;
         Ok(lock(&self.tables)
@@ -151,7 +162,33 @@ impl CaptureSource for FakeVendorSource {
         }
         self.check()?;
         *lock(&self.queries) += 1;
+        if lock(&self.schema_broken)
+            .iter()
+            .any(|t| eq_ignore_case(t, &q.table))
+        {
+            let mut e = CaptureError::invalid_operation(format!(
+                "Invalid column name 'rID' in dbo.{}.",
+                q.table
+            ));
+            e.mark_schema_fault(&q.table);
+            return Err(e);
+        }
         let tables = lock(&self.tables);
+        // SQL Server rejects an ORDER BY on a column the table lacks (SQL 207, RT-2416).
+        let first = tables
+            .iter()
+            .find(|(t, _)| eq_ignore_case(t, &q.table))
+            .and_then(|(_, r)| r.first());
+        if let Some(c) =
+            first.and_then(|f| q.order_by.iter().find(|c| f.get_ignore_case(c).is_none()))
+        {
+            let mut e = CaptureError::invalid_operation(format!(
+                "Invalid column name '{c}' in dbo.{}.",
+                q.table
+            ));
+            e.mark_schema_fault(&q.table);
+            return Err(e);
+        }
         let key = |r: &VendorRow| -> Vec<RawValue> {
             q.order_by.iter().map(|c| value_or_null(r, c)).collect()
         };
@@ -407,6 +444,10 @@ pub fn fast_timings() -> CaptureTimings {
         ledger_rescan_interval: Duration::from_millis(300),
         min_open_interval: Duration::from_millis(20),
         min_master_interval: Duration::from_millis(50),
+        open_slow_signature: None,
+        open_slow_min_reuse: Duration::ZERO,
+        open_full_read_min_interval: Duration::ZERO,
+        open_vanish_min_window: Duration::ZERO,
     }
 }
 
@@ -416,6 +457,10 @@ pub fn fast_config() -> RuntimeConfig {
         master_scan_seconds: 1,
         closed_rescan_days: 3,
         history_months: 24,
+        open_check_duty_pct: 20,
+        open_slow_min_reuse_ms: None,
+        open_cheap_signature: false,
+        open_ct_wake: false,
         table_allowlist: None,
     }
 }
@@ -448,6 +493,17 @@ pub fn runner_with(
     blobs: Arc<dyn BlobStore>,
     zone: Option<ZoneFactory>,
 ) -> SqlCaptureRunner {
+    runner_logged(source, state, blobs, zone, &Logger::none())
+}
+
+/// `runner_with` writing to `log`.
+pub fn runner_logged(
+    source: Arc<dyn Fn() -> Result<Arc<dyn CaptureSource>> + Send + Sync>,
+    state: StateFactory,
+    blobs: Arc<dyn BlobStore>,
+    zone: Option<ZoneFactory>,
+    log: &Logger,
+) -> SqlCaptureRunner {
     SqlCaptureRunner::new(
         CaptureRunnerDependencies {
             source,
@@ -458,10 +514,12 @@ pub fn runner_with(
             site_time_zone: zone.unwrap_or_else(utc_zone),
             timings: fast_timings(),
             upload_wake: None,
+            change_tracking: None,
+            pass_stats: Arc::default(),
         },
         fast_retry(),
         SystemClock::shared(),
-        &Logger::none(),
+        log,
     )
     .unwrap()
 }

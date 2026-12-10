@@ -1,5 +1,5 @@
 //! The write side of `PmsWriteGate`: `EvaluateAsync`, the 60 s sync-config cache, the
-//! log-on-change and `Denied`. The decision itself is [`identity::gate::decide`], shared
+//! log-on-change and `Denied`. The decision itself is `identity::gate::decide`, shared
 //! with the push gate.
 
 use std::sync::{Arc, Mutex, PoisonError};

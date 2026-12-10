@@ -7,6 +7,7 @@ use super::admin::SqlAdmin;
 use super::discovery::SqlInstanceDiscovery;
 use super::error::{Error, Result};
 use super::fingerprint::SchemaFingerprint;
+use super::grant_columns::fit_step;
 use super::models::{BootstrapReport, BootstrapStep, SqlInstance, StepKind, StepOutcome};
 use super::preflight::{SqlPreflight, check_server};
 use crate::config::{AgentError, codes};
@@ -43,7 +44,7 @@ const fn step(
 }
 
 /// The steps in order (`SqlBootstrapper.Steps`).
-pub const STEPS: [BootstrapStep; 10] = [
+pub const STEPS: [BootstrapStep; 35] = [
     step(
         "login",
         StepKind::Login,
@@ -114,10 +115,205 @@ pub const STEPS: [BootstrapStep; 10] = [
         "Sql.100_sequence_grants.sql",
         false,
     ),
+    // RT-1427: the master.upsert grants (ADR 0147) and those of its entity cashier
+    // (ADR 0150), as the .NET agent.
+    step(
+        "master_grants",
+        StepKind::MasterGrants,
+        LOGIN_NAME,
+        "Sql.110_master_grants.sql",
+        false,
+    ),
+    step(
+        "cashier_master_grants",
+        StepKind::CashierMasterGrants,
+        LOGIN_NAME,
+        "Sql.120_cashier_master_grants.sql",
+        false,
+    ),
+    // RT-1427: the txn.snapshot table and grants (ADR 0159) and the keyed StoreKey column
+    // (ADR 0160) the shift verbs use, as the .NET agent.
+    step(
+        "txn_applied",
+        StepKind::TxnApplied,
+        "Pda_TxnApplied",
+        "Sql.130_txn_applied.sql",
+        false,
+    ),
+    step(
+        "txn_grants",
+        StepKind::TxnGrants,
+        LOGIN_NAME,
+        "Sql.140_txn_grants.sql",
+        false,
+    ),
+    step(
+        "txn_store_key",
+        StepKind::TxnStoreKey,
+        "Pda_TxnApplied",
+        "Sql.145_txn_store_key.sql",
+        false,
+    ),
+    // RT-1427: the shift, cash and room-charge verbs' 150 and 160, as the .NET agent.
+    step(
+        "txn_shift_grants",
+        StepKind::TxnShiftGrants,
+        LOGIN_NAME,
+        "Sql.150_txn_shift_grants.sql",
+        false,
+    ),
+    step(
+        "fo_room_charge_grants",
+        StepKind::FoRoomChargeGrants,
+        LOGIN_NAME,
+        "Sql.160_fo_room_charge_grants.sql",
+        false,
+    ),
+    // RT-1427: the stock verbs' table and SMILE_BO grants (170..177), as the .NET agent.
+    step(
+        "txn_stock",
+        StepKind::Table,
+        "Pda_TxnStockHeld",
+        "Sql.170_txn_stock.sql",
+        false,
+    ),
+    step(
+        "bo_stock_grants",
+        StepKind::BoStockGrants,
+        LOGIN_NAME,
+        "Sql.175_bo_stock_grants.sql",
+        false,
+    ),
+    step(
+        "bo_count_grants",
+        StepKind::BoCountGrants,
+        LOGIN_NAME,
+        "Sql.176_bo_count_grants.sql",
+        false,
+    ),
+    step(
+        "bo_receipt_grants",
+        StepKind::BoReceiptGrants,
+        LOGIN_NAME,
+        "Sql.177_bo_receipt_grants.sql",
+        false,
+    ),
+    step(
+        "money_grants",
+        StepKind::MoneyGrants,
+        LOGIN_NAME,
+        "Sql.180_money_grants.sql",
+        false,
+    ),
+    step(
+        "fo_inhouse_grants",
+        StepKind::FoInhouseGrants,
+        LOGIN_NAME,
+        "Sql.190_fo_inhouse_grants.sql",
+        false,
+    ),
+    step(
+        "post_to_smile_grants",
+        StepKind::PostToSmileGrants,
+        LOGIN_NAME,
+        "Sql.195_post_to_smile_grants.sql",
+        false,
+    ),
+    // RT-1425: order.po_number (RT-1413) writes the check guest to tmpInvoice.PONumber.
+    step(
+        "po_number_grants",
+        StepKind::PoNumberGrants,
+        LOGIN_NAME,
+        "Sql.200_po_number_grants.sql",
+        false,
+    ),
+    // RT-1558 S033b (ADR 0208): the money card verbs' table and column grants.
+    step(
+        "money_card_grants",
+        StepKind::MoneyCardGrants,
+        LOGIN_NAME,
+        "Sql.220_money_card_grants.sql",
+        false,
+    ),
+    // RT-1558 S032 (ADR 0207): fo.guest_picture reads AdditionalName and ProfilePicture.
+    step(
+        "fo_picture_grants",
+        StepKind::FoPictureGrants,
+        LOGIN_NAME,
+        "Sql.230_fo_picture_grants.sql",
+        false,
+    ),
+    // RT-1558 S027 (ADR 0217): txn.fo_post_batch keeps its post keys in the agent's own table
+    // and reads the Front Office base currency and hotel date.
+    step(
+        "fo_post_log",
+        StepKind::Table,
+        "Pda_FoPostLog",
+        "Sql.240_fo_post_log.sql",
+        false,
+    ),
+    step(
+        "fo_post_grants",
+        StepKind::FoPostGrants,
+        LOGIN_NAME,
+        "Sql.245_fo_post_grants.sql",
+        false,
+    ),
+    // RT-1558 S031: txn.ar_post_invoice keeps its post keys in the agent's own table and writes
+    // the A/R invoice in the AR database.
+    step(
+        "ar_post_log",
+        StepKind::Table,
+        "Pda_ArPostLog",
+        "Sql.250_ar_post_log.sql",
+        false,
+    ),
+    step(
+        "ar_post_grants",
+        StepKind::ArPostGrants,
+        LOGIN_NAME,
+        "Sql.255_ar_post_grants.sql",
+        false,
+    ),
+    // RT-1751 (ADR 0233 / 0235): the meal verbs read the Front Office package and group tables
+    // and write dbo.POSMealCheck.
+    step(
+        "meal_grants",
+        StepKind::MealGrants,
+        LOGIN_NAME,
+        "Sql.260_meal_grants.sql",
+        false,
+    ),
+    // RT-1772 (ADR 0239): the A/R corrections. Numbered 280/285 here: script 260 is the meal
+    // grants in this agent (the PDA repo agent numbers its copies 260/265).
+    step(
+        "ar_correction_log",
+        StepKind::Table,
+        "Pda_ArCorrectionLog",
+        "Sql.280_ar_correction_log.sql",
+        false,
+    ),
+    step(
+        "ar_correction_grants",
+        StepKind::ArCorrectionGrants,
+        LOGIN_NAME,
+        "Sql.285_ar_correction_grants.sql",
+        false,
+    ),
+    // RT-1429 (reverts RT-1425): last, after every narrow grant above, drops pda_sync from
+    // db_datawriter (and db_datareader on SMILE_FO / SMILE_BO) and revokes the database-wide EXECUTE on the POS
+    // database, SMILE_FO and SMILE_BO (agent-run, idempotent, no data touched).
+    step(
+        "narrow_full_rw",
+        StepKind::NarrowFullRw,
+        LOGIN_NAME,
+        "Sql.270_narrow_full_rw.sql",
+        false,
+    ),
 ];
 
 /// The embedded scripts by C# resource name.
-const SCRIPTS: [(&str, &str); 10] = [
+const SCRIPTS: [(&str, &str); 35] = [
     (
         "Sql.010_login.sql",
         include_str!("../../assets/sql/010_login.sql"),
@@ -157,6 +353,106 @@ const SCRIPTS: [(&str, &str); 10] = [
     (
         "Sql.100_sequence_grants.sql",
         include_str!("../../assets/sql/100_sequence_grants.sql"),
+    ),
+    (
+        "Sql.110_master_grants.sql",
+        include_str!("../../assets/sql/110_master_grants.sql"),
+    ),
+    (
+        "Sql.120_cashier_master_grants.sql",
+        include_str!("../../assets/sql/120_cashier_master_grants.sql"),
+    ),
+    (
+        "Sql.130_txn_applied.sql",
+        include_str!("../../assets/sql/130_txn_applied.sql"),
+    ),
+    (
+        "Sql.140_txn_grants.sql",
+        include_str!("../../assets/sql/140_txn_grants.sql"),
+    ),
+    (
+        "Sql.145_txn_store_key.sql",
+        include_str!("../../assets/sql/145_txn_store_key.sql"),
+    ),
+    (
+        "Sql.150_txn_shift_grants.sql",
+        include_str!("../../assets/sql/150_txn_shift_grants.sql"),
+    ),
+    (
+        "Sql.160_fo_room_charge_grants.sql",
+        include_str!("../../assets/sql/160_fo_room_charge_grants.sql"),
+    ),
+    (
+        "Sql.170_txn_stock.sql",
+        include_str!("../../assets/sql/170_txn_stock.sql"),
+    ),
+    (
+        "Sql.175_bo_stock_grants.sql",
+        include_str!("../../assets/sql/175_bo_stock_grants.sql"),
+    ),
+    (
+        "Sql.176_bo_count_grants.sql",
+        include_str!("../../assets/sql/176_bo_count_grants.sql"),
+    ),
+    (
+        "Sql.177_bo_receipt_grants.sql",
+        include_str!("../../assets/sql/177_bo_receipt_grants.sql"),
+    ),
+    (
+        "Sql.180_money_grants.sql",
+        include_str!("../../assets/sql/180_money_grants.sql"),
+    ),
+    (
+        "Sql.190_fo_inhouse_grants.sql",
+        include_str!("../../assets/sql/190_fo_inhouse_grants.sql"),
+    ),
+    (
+        "Sql.195_post_to_smile_grants.sql",
+        include_str!("../../assets/sql/195_post_to_smile_grants.sql"),
+    ),
+    (
+        "Sql.200_po_number_grants.sql",
+        include_str!("../../assets/sql/200_po_number_grants.sql"),
+    ),
+    (
+        "Sql.230_fo_picture_grants.sql",
+        include_str!("../../assets/sql/230_fo_picture_grants.sql"),
+    ),
+    (
+        "Sql.240_fo_post_log.sql",
+        include_str!("../../assets/sql/240_fo_post_log.sql"),
+    ),
+    (
+        "Sql.245_fo_post_grants.sql",
+        include_str!("../../assets/sql/245_fo_post_grants.sql"),
+    ),
+    (
+        "Sql.250_ar_post_log.sql",
+        include_str!("../../assets/sql/250_ar_post_log.sql"),
+    ),
+    (
+        "Sql.255_ar_post_grants.sql",
+        include_str!("../../assets/sql/255_ar_post_grants.sql"),
+    ),
+    (
+        "Sql.260_meal_grants.sql",
+        include_str!("../../assets/sql/260_meal_grants.sql"),
+    ),
+    (
+        "Sql.280_ar_correction_log.sql",
+        include_str!("../../assets/sql/280_ar_correction_log.sql"),
+    ),
+    (
+        "Sql.285_ar_correction_grants.sql",
+        include_str!("../../assets/sql/285_ar_correction_grants.sql"),
+    ),
+    (
+        "Sql.270_narrow_full_rw.sql",
+        include_str!("../../assets/sql/270_narrow_full_rw.sql"),
+    ),
+    (
+        "Sql.220_money_card_grants.sql",
+        include_str!("../../assets/sql/220_money_card_grants.sql"),
     ),
 ];
 
@@ -365,6 +661,7 @@ impl SqlBootstrapper {
             ],
         );
         let mut outcomes = Vec::new();
+        let mut columns = None;
         for step in &STEPS {
             let db = if step.server_level {
                 "master"
@@ -384,6 +681,15 @@ impl SqlBootstrapper {
                 self.execute_login(instance, db, step, ctx)?;
             } else {
                 let script = self.render(step)?;
+                let script = fit_step(
+                    &*self.admin,
+                    &self.log,
+                    instance,
+                    db,
+                    script,
+                    &mut columns,
+                    ctx,
+                )?;
                 self.admin.execute(instance, db, &script, ctx)?;
             }
             outcomes.push(StepOutcome {
@@ -521,55 +827,5 @@ fn order<'a>(databases: &'a [String], preferred: &str) -> Vec<&'a str> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_step_has_its_embedded_script_in_order() {
-        let ids: Vec<&str> = STEPS.iter().map(|s| s.id).collect();
-        assert_eq!(
-            ids,
-            [
-                "login",
-                "user",
-                "command_log",
-                "sync_state",
-                "grants",
-                "command_grants",
-                "order_grants",
-                "order_grants_ow1c",
-                "order_grants_ow1e",
-                "sequence_grants"
-            ]
-        );
-        for s in &STEPS {
-            let sql = read_script(s.resource_name).unwrap();
-            assert!(!sql.is_empty(), "{}", s.id);
-        }
-        assert!(
-            read_script("Sql.010_login.sql")
-                .unwrap()
-                .contains("{{PASSWORD}}")
-        );
-        assert!(read_script("Sql.999.sql").is_none());
-        assert!(STEPS[0].server_level && STEPS[1..].iter().all(|s| !s.server_level));
-    }
-
-    #[test]
-    fn passwords_are_long_and_from_the_alphabet() {
-        let p = generate_password().unwrap();
-        assert_eq!(p.len(), 35);
-        assert!(p.starts_with("Aa1"));
-        assert!(p[3..].chars().all(|c| PASSWORD_ALPHABET.contains(c)));
-        assert_ne!(p, generate_password().unwrap());
-    }
-
-    #[test]
-    fn the_preferred_database_comes_first_and_system_databases_never() {
-        let dbs: Vec<String> = ["master", "A_POS", "smile_pos", "tempdb", "Z"]
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
-        assert_eq!(order(&dbs, "SMILE_POS"), ["smile_pos", "A_POS", "Z"]);
-    }
-}
+#[path = "bootstrapper_tests.rs"]
+mod tests;

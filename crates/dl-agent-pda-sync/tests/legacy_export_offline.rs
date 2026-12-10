@@ -232,6 +232,7 @@ impl Fx {
             exporter: "PdaSyncAgent test".to_owned(),
             max_bytes: 95 * 1024 * 1024,
             app_version: Arc::new(|_| None),
+            images: Arc::new(dl_agent_pda_sync::legacy_export::image_sync::NoImageUploader),
         };
         let h = LegacyExportCommandHandler::new(env, &self.env.log);
         let live = if extra.contains("allow_live") {

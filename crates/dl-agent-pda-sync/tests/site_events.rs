@@ -819,6 +819,21 @@ fn a_capture_error_is_reported_once_and_its_clearing_once() {
 }
 
 #[test]
+fn a_slow_first_pass_is_one_warning_not_an_outage() {
+    let k = HealthKit::new();
+    k.set(true, Some(codes::CAPTURE_SLOW));
+    k.check();
+    k.check();
+    k.set(true, None);
+    k.check();
+    assert_eq!(
+        k.events.codes(),
+        [codes::CAPTURE_SLOW, site_health::CAPTURE_ERROR_CLEARED]
+    );
+    assert_eq!(k.events.all()[0].0, lv::WARN);
+}
+
+#[test]
 fn a_first_capture_stop_carries_the_code_and_the_failure_facts() {
     let k = HealthKit::new();
     k.set(true, Some(codes::SQL_SCHEMA_MISMATCH));

@@ -13,6 +13,7 @@ use dl_json::{Map, Value};
 use dl_winsvc::StopSignal;
 
 use crate::agent_config::AgentConfig;
+use crate::diag::Diagnoser;
 use crate::log::{self, V};
 use crate::profile::PosItemName;
 use crate::runner::{CycleResult, Runner};
@@ -125,6 +126,7 @@ pub struct Collector {
     stop: StopSignal,
     shared: Arc<Shared>,
     ctx: ModuleContext,
+    diagnoser: Option<Arc<Diagnoser>>,
 }
 
 impl Collector {
@@ -142,7 +144,15 @@ impl Collector {
             stop,
             shared,
             ctx,
+            diagnoser: None,
         }
+    }
+
+    /// Runs the sender diagnostic (RT-0437) after cycles, on its own thread, when it is due or
+    /// the hub asks for it.
+    pub fn with_diagnoser(mut self, d: Arc<Diagnoser>) -> Collector {
+        self.diagnoser = Some(d);
+        self
     }
 
     /// Runs until stopped or replaced.
@@ -157,6 +167,15 @@ impl Collector {
                 let mut runner = self.runner.lock().unwrap_or_else(PoisonError::into_inner);
                 let res = runner.run_cycle();
                 self.record(&mut runner, &res);
+                if let Some(d) = &self.diagnoser
+                    && !res.replaced()
+                {
+                    d.step(
+                        runner.diagnose_requested(),
+                        &runner.cfg,
+                        runner.sql.pos_item_name(),
+                    );
+                }
                 drop(runner);
                 if res.replaced() {
                     self.shared.replaced.store(true, Ordering::Relaxed);
@@ -272,6 +291,72 @@ fn with_count(n: usize) -> Map {
     m
 }
 
+/// Most distinct collect-failure classes reported per cycle.
+const MAX_COLLECT_FAILURE_CLASSES: usize = 10;
+/// Most source refs listed in one collect-failure report.
+const MAX_COLLECT_FAILURE_REFS: usize = 20;
+
+/// One report per distinct class of a cycle's item errors (RT-2324: only the first was
+/// reported, so bills that fail behind an edit-detection timeout never got a hub
+/// fingerprint). A class is the message with its digits removed, the key the hub
+/// fingerprint uses, so each class keeps one stable fingerprint. Each report carries
+/// the class size (`count`), the cycle's total (`cycle_errors`) and up to
+/// [`MAX_COLLECT_FAILURE_REFS`] bill refs (`bills`). Classes keep first-seen order;
+/// past [`MAX_COLLECT_FAILURE_CLASSES`] the first report says how many were left out.
+fn collect_failure_reports(errors: &[String]) -> Vec<(String, Map)> {
+    let mut classes: Vec<(String, &String, Vec<&String>)> = Vec::new();
+    for e in errors {
+        let key: String = e.chars().filter(|c| !c.is_ascii_digit()).collect();
+        match classes.iter_mut().find(|(k, _, _)| *k == key) {
+            Some((_, _, all)) => all.push(e),
+            None => classes.push((key, e, vec![e])),
+        }
+    }
+    let left_out = classes.len().saturating_sub(MAX_COLLECT_FAILURE_CLASSES);
+    classes
+        .into_iter()
+        .take(MAX_COLLECT_FAILURE_CLASSES)
+        .enumerate()
+        .map(|(i, (_, first, all))| {
+            let mut m = with_count(all.len());
+            m.insert("cycle_errors", errors.len() as u64);
+            let mut refs: Vec<&str> = Vec::new();
+            for r in all.iter().filter_map(|e| source_ref(e)) {
+                if !refs.contains(&r) && refs.len() < MAX_COLLECT_FAILURE_REFS {
+                    refs.push(r);
+                }
+            }
+            if !refs.is_empty() {
+                m.insert("bills", refs.join(","));
+            }
+            if i == 0 && left_out > 0 {
+                m.insert("classes_left_out", left_out as u64);
+            }
+            (first.clone(), m)
+        })
+        .collect()
+}
+
+/// The first `FO:<id>` or `POS:<id>` bill ref in an item error, if any.
+fn source_ref(msg: &str) -> Option<&str> {
+    let b = msg.as_bytes();
+    for p in ["FO:", "POS:"] {
+        let mut from = 0;
+        while let Some(i) = msg[from..].find(p) {
+            let s = from + i;
+            let id = b[s + p.len()..]
+                .iter()
+                .take_while(|c| c.is_ascii_alphanumeric() || **c == b'-' || **c == b'_')
+                .count();
+            if id > 0 && (s == 0 || !b[s - 1].is_ascii_alphanumeric()) {
+                return Some(&msg[s..s + p.len() + id]);
+            }
+            from = s + p.len();
+        }
+    }
+    None
+}
+
 /// Turns a cycle's failures into problem reports; returns the one that degrades the module.
 pub fn report_cycle(ctx: &ModuleContext, res: &CycleResult, config_stale: u32) -> Option<String> {
     if res.replaced() {
@@ -298,13 +383,8 @@ pub fn report_cycle(ctx: &ModuleContext, res: &CycleResult, config_stale: u32) -
             with_count(res.outbox_errors.len()),
         );
     }
-    if let Some(e) = res.item_errors.first() {
-        ctx.report(
-            Severity::Warning,
-            "einvoice_collect_failed",
-            e,
-            with_count(res.item_errors.len()),
-        );
+    for (e, m) in collect_failure_reports(&res.item_errors) {
+        ctx.report(Severity::Warning, "einvoice_collect_failed", &e, m);
     }
     if let Some(e) = &res.poll_failed {
         ctx.report(
@@ -385,6 +465,77 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(report_cycle(&ctx(), &res, 0), None);
+    }
+
+    // RT-2324 Victory SG: an edit-detection timeout came first every cycle, so six bills
+    // failing behind it never reached the hub. Each class now has its own report.
+    #[test]
+    fn every_collect_failure_class_is_reported_with_its_bills() {
+        let errs: Vec<String> = [
+            "agent: edit detection failed (FO): night sweep after \"37883\" (page 25): agent: select pending collect (FO, mode 3): request timed out and was cancelled",
+            "agent: apportion fo detail tax (FO:32700): line 426972 item 38171: VAT ratio 2625/22375 not in legal band {0,5,8,10}",
+            "agent: derive fo vat (FO:26586) line 289250: VAT ratio 1110/13890 not in legal band {0,5,8,10}",
+            "agent: derive fo vat (FO:18438) line 138112: VAT ratio 1332/16668 not in legal band {0,5,8,10}",
+            "agent: derive fo vat (FO:17799) line 130186: VAT ratio 1/7 not in legal band {0,5,8,10}",
+            "agent: derive fo vat (FO:16599) line 111042: VAT ratio 1/7 not in legal band {0,5,8,10}",
+            "agent: FO:24821 line 6 amount mismatch: merged=30000, sum(detail)=51960",
+            "agent: FO:14764 line 3 amount mismatch: merged=47500, sum(detail)=82270",
+        ]
+        .map(String::from)
+        .to_vec();
+        let reps = collect_failure_reports(&errs);
+        let got: Vec<(&str, Option<&Value>, Option<&Value>)> = reps
+            .iter()
+            .map(|(e, m)| (e.as_str(), m.get("count"), m.get("bills")))
+            .collect();
+        assert_eq!(got.len(), 4, "{got:?}");
+        assert_eq!(got[0].0, errs[0]);
+        assert_eq!(got[0].1, Some(&Value::from(1u64)));
+        assert_eq!(got[0].2, None, "no bill ref in an edit-detection error");
+        assert_eq!(got[1].2, Some(&Value::from("FO:32700")));
+        assert_eq!(got[2].0, errs[2]);
+        assert_eq!(got[2].1, Some(&Value::from(4u64)));
+        assert_eq!(
+            got[2].2,
+            Some(&Value::from("FO:26586,FO:18438,FO:17799,FO:16599"))
+        );
+        assert_eq!(got[3].2, Some(&Value::from("FO:24821,FO:14764")));
+        for (_, m) in &reps {
+            assert_eq!(m.get("cycle_errors"), Some(&Value::from(8u64)));
+        }
+        // Each class keeps the hub fingerprint its digit-free message gives.
+        let fp = |i: usize| {
+            dl_agent::report::fingerprint("einvoice", "einvoice_collect_failed", &reps[i].0)
+        };
+        assert_ne!(fp(1), fp(2));
+        assert_eq!(
+            fp(2),
+            dl_agent::report::fingerprint("einvoice", "einvoice_collect_failed", &errs[5])
+        );
+        assert!(
+            report_cycle(
+                &ctx(),
+                &CycleResult {
+                    item_errors: errs,
+                    ..Default::default()
+                },
+                0
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn collect_failure_classes_are_capped() {
+        let errs: Vec<String> = (0..13)
+            .map(|i| format!("FO:{i}: {} failed", "x".repeat(i + 1)))
+            .collect();
+        let reps = collect_failure_reports(&errs);
+        assert_eq!(reps.len(), MAX_COLLECT_FAILURE_CLASSES);
+        assert_eq!(reps[0].1.get("classes_left_out"), Some(&Value::from(3u64)));
+        assert_eq!(reps[1].1.get("classes_left_out"), None);
+        assert_eq!(source_ref("xFO:1 then (POS:A-7)"), Some("POS:A-7"));
+        assert_eq!(source_ref("no ref"), None);
     }
 
     #[test]

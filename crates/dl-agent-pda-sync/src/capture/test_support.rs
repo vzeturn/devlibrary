@@ -10,7 +10,9 @@ use super::engine::CaptureEngine;
 use super::error::{CaptureError, ErrorKind, Result};
 use super::options::CaptureOptions;
 use super::sinks::{BatchSink, BlobItem, BlobSink, EchoSuppressor};
-use super::source::{CaptureSource, CheckSignature, SourceQuery, VendorRow, value_or_null};
+use super::source::{
+    CaptureSource, CheckSignature, SiteColumn, SourceQuery, VendorRow, value_or_null,
+};
 use super::state::{CaptureState, InMemoryCaptureState};
 use super::util::{DotNetDict, add_days, contains_ignore_case, invariant_string};
 use crate::config::time::{ManualClock, Timestamp};
@@ -87,12 +89,18 @@ pub struct FakeCaptureSource {
     pub queries: Mutex<Vec<SourceQuery>>,
     /// Fails every query with a busy error once this many have run.
     pub busy_after: Mutex<Option<usize>>,
+    /// The query with this 1-based number times out (once): busy with SQL error -2 inside.
+    pub timeout_at: Mutex<Option<usize>>,
+    /// Every snapshot-mode change the engine made, in order.
+    pub snapshot_modes: Mutex<Vec<bool>>,
     /// Reads of these tables fail with a marked schema error.
     pub schema_broken: Mutex<Vec<String>>,
     /// Set to model a source that cannot compute signatures (another engine).
     pub no_signatures: Mutex<bool>,
     /// Signature reads run.
     pub signature_queries: Mutex<usize>,
+    /// Tables whose signature statement takes this long (a big table).
+    pub slow_signatures: Mutex<Vec<(String, std::time::Duration)>>,
     /// Per-table signatures reported instead of the live ones (a checksum collision).
     pub frozen_signatures: Mutex<Vec<(String, DotNetDict<CheckSignature>)>>,
 }
@@ -275,6 +283,10 @@ fn schema_fault(table: &str, message: String) -> CaptureError {
 }
 
 impl CaptureSource for FakeCaptureSource {
+    fn set_snapshot_mode(&self, on: bool) {
+        lock(&self.snapshot_modes).push(on);
+    }
+
     fn check_signatures(
         &self,
         table: &str,
@@ -285,6 +297,13 @@ impl CaptureSource for FakeCaptureSource {
         if *lock(&self.no_signatures) {
             return Ok(None);
         }
+        let delay = lock(&self.slow_signatures)
+            .iter()
+            .find(|(t, _)| eq_ignore_case(t, table))
+            .map(|(_, d)| *d);
+        if let Some(d) = delay {
+            std::thread::sleep(d);
+        }
         if let Some((_, frozen)) = lock(&self.frozen_signatures)
             .iter()
             .find(|(t, _)| eq_ignore_case(t, table))
@@ -292,6 +311,14 @@ impl CaptureSource for FakeCaptureSource {
             return Ok(Some(frozen.clone()));
         }
         Ok(Some(self.live_signatures(table, check_column)))
+    }
+
+    fn columns(&self, table: &str, _ctx: &Ctx) -> Result<Option<Vec<SiteColumn>>> {
+        Ok(lock(&self.db)
+            .schemas
+            .iter()
+            .find(|(t, _)| eq_ignore_case(t, table))
+            .map(|(_, cols)| cols.iter().map(|c| SiteColumn::new(c, "")).collect()))
     }
 
     fn table_exists(&self, table: &str, _ctx: &Ctx) -> Result<bool> {
@@ -307,6 +334,18 @@ impl CaptureSource for FakeCaptureSource {
             qs.push(q.clone());
             qs.len()
         };
+        if lock(&self.timeout_at).is_some_and(|t| t == n) {
+            *lock(&self.timeout_at) = None;
+            let timeout = crate::reporting::sql_error::SqlFailure::single(
+                -2,
+                11,
+                "Execution Timeout Expired.",
+            );
+            return Err(CaptureError::busy(
+                "Read abandoned (SQL error -2).",
+                Some(CaptureError::sql(timeout)),
+            ));
+        }
         if lock(&self.busy_after).is_some_and(|b| n > b) {
             return Err(CaptureError::busy("busy", None));
         }

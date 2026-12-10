@@ -11,6 +11,17 @@ time and wraps its C API in a small, rusqlite-like interface.
 | macOS | `/usr/lib/libsqlite3.dylib` |
 | WebAssembly, others | none: every call returns `Error::Unsupported` |
 
+**Bundled build (cargo feature `bundled`).** Windows 7 and Server 2008 R2 have no
+`winsqlite3.dll`, so the Windows 7 agent builds (`scripts/build-dl-agent.sh`, targets
+`windows7-x86_64` and `windows7-x86`, feature `dl-agent-bin/bundled-sqlite`) compile the vendored
+SQLite amalgamation (`vendor/sqlite3.c`, SQLite 3.50.4, SHA-256 in `vendor/SHA256SUMS`; the
+download `sqlite-amalgamation-3500400.zip` from sqlite.org has SHA-256
+`1d3049dd0f830a025a53105fc79fd2ab9431aea99e137809d064d8ee8356b032`) into the executable with
+the target's C compiler (mingw gcc, driven by `build.rs`; flags `SQLITE_THREADSAFE=1`,
+`SQLITE_OMIT_LOAD_EXTENSION`, `SQLITE_ENABLE_MATH_FUNCTIONS`, `_WIN32_WINNT=0x0601`). Nothing is
+installed on site and `DL_SQLITE_LIBRARY` is ignored. Without the feature nothing changes: the
+OS library is loaded as above.
+
 `DL_SQLITE_LIBRARY=<full path>` loads that library instead, for sites that ship their
 own SQLite build. The library is loaded once, all symbols are resolved up front, and a
 missing library or symbol is reported as `Error::Unsupported("symbol sqlite3_... not found

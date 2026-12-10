@@ -57,13 +57,32 @@ pub fn apportion(total: i64, weights: &[i64]) -> Result<Vec<i64>, String> {
 }
 
 /// Largest VAT rounding step seen at a source (VND), mirrored from the Go agent.
-const FO_VAT_STEP_VND: i64 = 50;
+pub(crate) const FO_VAT_STEP_VND: i64 = 50;
 /// Smallest base (VND) the wider 50-VND margin applies to.
-const FO_VAT_STEP_MIN_BASE: i64 = 20000;
+pub(crate) const FO_VAT_STEP_MIN_BASE: i64 = 20000;
+/// Base (VND) per 50-VND step of margin on a large FO folio line: it merges rows that
+/// each may round their VAT down to the step, so the shortfall grows with the base
+/// (RT-2324, Victory SG FO:38832: 1717730 / 21472270 is 51.6 VND short of 8%).
+/// FO line margin (VND) on a base under [`FO_VAT_STEP_MIN_BASE`] (RT-2531).
+const FO_VAT_SMALL_MARGIN_VND: i64 = 2;
+const FO_VAT_STEP_BASE_PER_STEP: i64 = 1_000_000;
 
-/// The legal VAT percent {0,5,8,10} from a row's raw |tax|/|net| ratio, with the lower-edge margin of the Go rule
-/// (1 VND, or 50 VND on a base of at least 20000 VND). Out-of-band ratios are errors.
+/// The legal VAT percent {0,5,8,10} from a row's raw |tax|/|net| ratio, with the lower-edge
+/// margin of Go's `deriveLegalRate` (1 VND, or 50 VND on a base of at least 20000 VND).
+/// Out-of-band ratios are errors. POS and the FO net checks use this exact Go band.
 pub fn derive_legal_rate(base_sub: i64, base_tax: i64) -> Result<i64, String> {
+    derive_rate(base_sub, base_tax, false)
+}
+
+/// `derive_legal_rate` for an FO line's VAT (`deriveFOLineVAT` only): on a base of at
+/// least 20000 VND the lower margin is max(50 VND, 0.005% of the base), one 50-VND step
+/// per 1,000,000 VND (1073 VND on 21.47M), still about 600x below the 3-point gap to the
+/// neighbouring rate (RT-2324).
+pub fn derive_fo_line_rate(base_sub: i64, base_tax: i64) -> Result<i64, String> {
+    derive_rate(base_sub, base_tax, true)
+}
+
+fn derive_rate(base_sub: i64, base_tax: i64, scale_with_base: bool) -> Result<i64, String> {
     let an = abs64(base_sub);
     let at = abs64(base_tax);
     if an == 0 {
@@ -80,15 +99,39 @@ pub fn derive_legal_rate(base_sub: i64, base_tax: i64) -> Result<i64, String> {
     // 12964 stored as 12950). On a base of at least 20000 VND, 50 VND is under
     // 0.25% of the base, far below the gap to the neighbouring rate, so the wider
     // floor cannot turn one rate into another. Small bases keep the 1-VND margin.
-    let round_vnd: i64 = if an >= FO_VAT_STEP_MIN_BASE {
-        FO_VAT_STEP_VND * 100
+    let round_vnd: i64 = if an < FO_VAT_STEP_MIN_BASE {
+        // FO line only: a merged line sums rows that each round their VAT down by up to
+        // 1 VND (RT-2531, Victory SG FO:26586 1110/13890 and FO:18438 1332/16668 are
+        // 1.2 and 1.4 VND short of 8%), so two rows' worth is allowed.
+        if scale_with_base {
+            FO_VAT_SMALL_MARGIN_VND * 100
+        } else {
+            100
+        }
+    } else if scale_with_base {
+        FO_VAT_STEP_VND.max(an / (FO_VAT_STEP_BASE_PER_STEP / FO_VAT_STEP_VND)) * 100
     } else {
-        100
+        FO_VAT_STEP_VND * 100
     };
     for r in [5i64, 8, 10] {
         let lo = (100i64.wrapping_mul(at)).wrapping_add(round_vnd) >= r.wrapping_mul(an);
         let hi = 10000i64.wrapping_mul(at) <= r.wrapping_mul(an).wrapping_mul(115);
         if lo && hi {
+            return Ok(r);
+        }
+    }
+    // RT-2531 (FO line only): on a base under 20000 a row's VAT rounds up to a whole
+    // đồng too, so 1 VND over the upper edge is allowed (Victory SG FO:17799 and FO:16599:
+    // 1 VND on a 7 VND base). The rate is then ambiguous; take the closest one.
+    if scale_with_base && an < FO_VAT_STEP_MIN_BASE {
+        let near = [5i64, 8, 10]
+            .into_iter()
+            .filter(|&r| {
+                100 * at + FO_VAT_SMALL_MARGIN_VND * 100 >= r * an
+                    && 10000 * (at - 1) <= r * an * 115
+            })
+            .min_by_key(|&r| (100 * at - r * an).abs());
+        if let Some(r) = near {
             return Ok(r);
         }
     }
@@ -192,6 +235,39 @@ mod tests {
         assert!(derive_legal_rate(10000, 750).is_err());
         // Still 1 VND short is accepted at any base.
         assert_eq!(derive_legal_rate(10012, 800).unwrap(), 8);
+        // RT-2324 SG FO:38832: a 21.47M folio line 51.6 VND short of 8% (merged rows each
+        // rounded down) is 8 on the FO line path only; the margin scales with the base,
+        // never to a neighbour rate. The shared Go band (POS, FO net checks) still refuses it.
+        assert_eq!(derive_fo_line_rate(21472270, 1717730).unwrap(), 8);
+        assert_eq!(derive_fo_line_rate(-21472270, -1717730).unwrap(), 8);
+        assert!(derive_legal_rate(21472270, 1717730).is_err());
+        assert!(derive_fo_line_rate(21472270, 1716600).is_err()); // 1181.6 VND short
+        assert!(derive_fo_line_rate(1000000, 79940).is_err()); // 60 VND short of 8%
+        // Below 1M the FO margin equals the Go one; small bases keep 1 VND.
+        assert_eq!(derive_fo_line_rate(162050, 12950).unwrap(), 8);
+        assert!(derive_fo_line_rate(10000, 750).is_err());
+        // RT-2531 Victory SG band bills: merged rows 1.2 / 1.4 VND short of 8%, and a
+        // 7 VND base whose VAT rounded up to 1 VND. FO line path only.
+        assert_eq!(derive_fo_line_rate(13890, 1110).unwrap(), 8); // FO:26586
+        assert_eq!(derive_fo_line_rate(16668, 1332).unwrap(), 8); // FO:18438
+        assert_eq!(derive_fo_line_rate(7, 1).unwrap(), 10); // FO:17799, FO:16599
+        assert!(derive_legal_rate(13890, 1110).is_err());
+        assert!(derive_legal_rate(7, 1).is_err());
+        assert!(derive_fo_line_rate(13890, 1100).is_err()); // 11 VND short
+        assert!(derive_fo_line_rate(100, 30).is_err());
+        // RT-2324b: Go's deriveLegalRate (azolo-einvoice 214e071a) refuses the raw
+        // Wyndham (~0.0775) and Victory (~0.117) item ratios; the FO path collects
+        // them through the folio realign instead (fo_realign_tests.rs), so this
+        // band stays exactly Go's.
+        assert_eq!(
+            derive_legal_rate(97503, 7556).unwrap_err(),
+            "VAT ratio 7556/97503 not in legal band {0,5,8,10}"
+        );
+        assert!(derive_legal_rate(13174, 1545).is_err());
+        assert_eq!(
+            derive_legal_rate(100, 30).unwrap_err(),
+            "VAT ratio 30/100 not in legal band {0,5,8,10}"
+        );
     }
 
     #[test]

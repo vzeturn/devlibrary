@@ -27,9 +27,20 @@ pub struct Recorder {
     /// Every statement, in order.
     pub log: Vec<Stmt>,
     replies: Vec<(String, Reply)>,
+    /// Statements the registry does not know are let through (a test of something else).
+    ungated: bool,
 }
 
 impl Recorder {
+    /// Lets statements the op registry does not know through. Every other statement a
+    /// recorder sees must be a registered one (RT-2055 R3), so the writer tests double as the
+    /// proof that the registry mode accepts every statement of every scenario.
+    #[must_use]
+    pub fn ungated(mut self) -> Recorder {
+        self.ungated = true;
+        self
+    }
+
     /// Answers statements whose text contains `needle` (the last matching rule wins).
     pub fn on(
         &mut self,
@@ -98,6 +109,20 @@ impl Recorder {
                 })
                 .collect(),
         };
+        if !self.ungated && kind != "batch" {
+            let proc_call = kind == "proc";
+            if let Err(why) = crate::sqlreg::resolver().find(text, params, proc_call) {
+                let head: String = text
+                    .chars()
+                    .rev()
+                    .take(500)
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .rev()
+                    .collect();
+                panic!("not a registered statement ({why}): {head}");
+            }
+        }
         self.log.push(stmt.clone());
         let reply = self
             .replies

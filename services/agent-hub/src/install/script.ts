@@ -19,24 +19,34 @@ import { demoModulesPs } from '../domain/demo';
 import { ARRIVAL_LEGACY_SQL_BODY } from './arrival';
 import { DEMO_BLOCK } from './demo';
 import { legacyInstallScript } from './legacyScript';
+import { prereqBlock } from './prereq';
+import { rootCertsBlock } from './rootCerts';
 
 const SCRIPT = String.raw`# DevLibrary Agent installer. PowerShell as Administrator:
 #   Windows 10 / Server 2016 and newer:   irm __HUB__/install.ps1 | iex
 #   With options:   & ([scriptblock]::Create((irm __HUB__/install.ps1))) -Code XXXX-XXXX -Channel canary
 #   Windows 7 / Server 2008 R2 (PowerShell 2.0):
-#     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
+#     try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }
 #     & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('__HUB__/install.ps1'))) -Code 'XXXX-XXXX'
 # What is missing is asked: enrolment code, SQL login [1] Windows [2] SQL, server, user and the
 # password (typed hidden; never a parameter, echoed or logged). Unattended: env DL_AGENT_ENROLL_CODE,
 # DL_AGENT_CHANNEL, DL_AGENT_SQL_AUTH (windows|sql), DL_AGENT_SQL_SERVER, DL_AGENT_SQL_USER and
 # DL_AGENT_SQL_PASSWORD. Running it again repairs or updates the agent and keeps its identity.
 # Target (first argument): stable or canary makes this machine follow that channel; a version
-# (1.4.2) holds it there until "dl-agent install stable"; auto drops both and follows the hub.
+# (major.minor.patch) holds it there until "dl-agent install stable"; auto drops both and follows the hub.
 # -Channel only picks the build installed now (the hub keeps assigning the channel).
+# The build is always the latest release of the lane at run time (the hub's /install/info), never a version
+# written into this script. Running it over an older agent upgrades it in place (identity and config kept);
+# over a newer one it stops, unless -AllowDowngrade (or env DL_AGENT_ALLOW_DOWNGRADE=1) says so.
 # Options: -SqlPrompt (SQL Server on another machine), -SqlName/-SqlConnection, -Reenroll (new
 #   identity), -NoDefender, -LinkTimeout <seconds>, -Setup <sub-command> (its secrets through env
 #   DL_AGENT_SETUP_ARGS, removed afterwards), -Replace <service name pattern> (an older per-product
 #   agent: its services are stopped and deleted, its files and config stay).
+# Windows 7 / Server 2008 R2 (RT-2454): TLS 1.2 is switched on and .NET Framework 4.8 installed when
+#   no 4.5+ is there; if Windows wants a restart the script exits 3010 and says so: restart, then run the
+#   same line again. -NoPrereq (or env DL_AGENT_NO_PREREQ=1) skips this step.
+#   Build 7600 (no SP1): SP1 is installed first; -SkipSP1 (or env DL_AGENT_SKIP_SP1=1), -NoPrereq or a
+#   failed SP1 install skips SP1 and .NET 4.8 with one line and installs the windows7 build anyway.
 # Demo bench (a test PC, canary, every product module on its demo tenant, then the self test):
 #   & ([scriptblock]::Create((irm __HUB__/install.ps1))) -Demo -Code XXXX-XXXX
 #   or env DL_AGENT_DEMO=1 (and DL_AGENT_ENROLL_CODE) with the short form. Module codes and URLs come
@@ -57,7 +67,10 @@ param(
   [string]$SqlServer = $env:DL_AGENT_SQL_SERVER,
   [string]$SqlUser = $env:DL_AGENT_SQL_USER,
   [switch]$Reenroll,
+  [switch]$AllowDowngrade,
   [switch]$NoDefender,
+  [switch]$NoPrereq,
+  [switch]$SkipSP1,
   [int]$LinkTimeout = 120,
   [string]$Setup = '',
   [string[]]$Replace = @(),
@@ -226,6 +239,36 @@ function Get-InstalledChannel([string]$data) {
   return 'stable'
 }
 
+# The version of the agent installed here: its last heartbeat's, '' when no agent is installed.
+function Get-InstalledVersion([string]$exe, [string]$data) {
+  if (-not (Test-Path $exe)) { return '' }
+  $beat = Join-Path $data 'heartbeat.json'
+  if (-not (Test-Path $beat)) { return '' }
+  $m = [regex]::Match([IO.File]::ReadAllText($beat), '"version"\s*:\s*"(\d+\.\d+\.\d+[-+0-9A-Za-z.]*)"')
+  if ($m.Success) { return $m.Groups[1].Value }
+  return ''
+}
+
+# SemVer precedence of two versions: -1, 0 or 1 (a pre-release is older than its release).
+function Compare-Version([string]$a, [string]$b) {
+  $pa = $a -split '[-+]', 3
+  $pb = $b -split '[-+]', 3
+  $na = $pa[0] -split '\.'
+  $nb = $pb[0] -split '\.'
+  for ($i = 0; $i -lt 3; $i++) {
+    $x = [long]$na[$i]
+    $y = [long]$nb[$i]
+    if ($x -lt $y) { return -1 }
+    if ($x -gt $y) { return 1 }
+  }
+  $ra = ($a -match '^[^-+]+-')
+  $rb = ($b -match '^[^-+]+-')
+  if ($ra -and -not $rb) { return -1 }
+  if ($rb -and -not $ra) { return 1 }
+  if ($ra -and $rb) { return [Math]::Sign([string]::CompareOrdinal($pa[1], $pb[1])) }
+  return 0
+}
+
 # The previous installer, for a build without the installer verbs; same options.
 function Invoke-Legacy([string]$lane) {
   $p = @{ Hub = $Hub; Channel = $lane; Product = $Product; LinkTimeout = $LinkTimeout; Replace = $Replace }
@@ -241,6 +284,8 @@ function Invoke-Legacy([string]$lane) {
   & ([scriptblock]::Create($text)) @p
 }
 
+__PREREQ_BLOCK__
+__ROOT_CERTS_BLOCK__
 function Install-Agent {
   Set-StrictMode -Version 2.0
   $ErrorActionPreference = 'Stop'
@@ -249,7 +294,7 @@ function Install-Agent {
   $mf = ''
   try {
     if ($DlState.Extra.Count -gt 0) { Stop-Install 78 ('Unknown argument: ' + ($DlState.Extra -join ' ')) 'Options are named (-Code, -Channel, -SqlAuth ...); the only positional one is the target: stable, canary or a version.' }
-    if ($Target -notmatch '^(|stable|latest|canary|auto|\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?)$') { Stop-Install 78 ('Unknown target ' + $Target) 'Use stable, canary, auto or a version such as 1.4.2.' }
+    if ($Target -notmatch '^(|stable|latest|canary|auto|\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?)$') { Stop-Install 78 ('Unknown target ' + $Target) 'Use stable, canary, auto or an exact version (major.minor.patch).' }
     if ($Channel -notmatch '^(|stable|canary)$') { Stop-Install 78 ('Unknown channel ' + $Channel) 'Use -Channel stable or -Channel canary.' }
     if ($SqlAuth -notmatch '^(|windows|sql)$') { Stop-Install 78 ('Unknown SQL login mode ' + $SqlAuth) 'Use -SqlAuth windows or -SqlAuth sql.' }
     if ($DlState.Demo) {
@@ -263,15 +308,19 @@ function Install-Agent {
     $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
     if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Stop-Install 77 'Not running as Administrator.' 'Open PowerShell with "Run as administrator" and paste the command again.' }
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 }
-    catch { Warn 'TLS 1.2 is not available: install .NET Framework 4.5 or newer if the download fails.' }
+    catch { Write-Verbose ('This PowerShell cannot ask for TLS 1.2 (old .NET runtime): ' + $_.Exception.Message) }
 
     $v = [Environment]::OSVersion.Version
     if ($v.Major -lt 6 -or ($v.Major -eq 6 -and $v.Minor -lt 1)) { Stop-Install 78 ('Windows NT ' + $v + ' is too old.') 'Windows 7 / Server 2008 R2 or newer is needed.' }
+    # NT 6.1 build 7600 (no SP1): install SP1 before any download of the agent; skipped or failed, go on without SP1 and .NET 4.8 (RT-2454 7600 bypass).
+    Confirm-ServicePack $v
     $os = 'windows'
     if ($v.Major -lt 10) { $os = 'windows7' }
     $arch = 'x86'
     if ($env:PROCESSOR_ARCHITECTURE -eq 'AMD64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'AMD64' -or $env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { $arch = 'x86_64' }
     $os = $os + '-' + $arch
+    Confirm-Prereq $v ([Environment]::OSVersion.ServicePack)
+    Confirm-RootCerts $v
 
     $pf = $env:ProgramW6432
     if (-not $pf) { $pf = $env:ProgramFiles }
@@ -295,6 +344,15 @@ function Install-Agent {
       $info = Get-Info $lane $os $version
       $skew = (UnixNow) - [long]$info['server_time']
       if ([Math]::Abs($skew) -gt $MaxSkew) { Stop-Install 78 ('The clock is off by ' + $skew + ' s; the hub refuses agents more than 5 min off.') 'Set the date, time and time zone of this PC, then run again.' }
+    }
+    # Latest of the lane over what is installed: upgrade in place, repair on the same version, no silent downgrade.
+    $installed = Get-InstalledVersion $Exe $Data
+    if ($installed) {
+      $cmp = Compare-Version $info['version'] $installed
+      if ($cmp -gt 0) { Say ('Upgrading ' + $Product + ' ' + $installed + ' to ' + $info['version'] + ' (' + $info['channel'] + '); identity and settings are kept.') }
+      elseif ($cmp -eq 0) { Say ($Product + ' ' + $installed + ' is already the latest ' + $info['channel'] + ' build; reinstalling to repair.') }
+      elseif ($AllowDowngrade -or $env:DL_AGENT_ALLOW_DOWNGRADE -eq '1') { Warn ('Downgrading ' + $Product + ' ' + $installed + ' to ' + $info['version'] + ' (' + $info['channel'] + ') as asked.') }
+      else { Stop-Install 78 ($Product + ' ' + $installed + ' is newer than the ' + $info['channel'] + ' build ' + $info['version'] + '; it was not replaced.') 'Run again with -Channel canary for the newer build, or add -AllowDowngrade to go back.' }
     }
     # The download lands in the install folder (Administrators only), not %TEMP%: an unsigned
     # program run from %TEMP% that installs a service is a dropper to behaviour engines (RT-0361).
@@ -356,13 +414,15 @@ function Install-Agent {
     }
     & $tmp @argv
     $rc = $LASTEXITCODE
+    if ($rc -eq 73) { Stop-Install 73 'Windows con giu service cu (dang cho xoa) / Windows still holds the old service (marked for deletion).' 'Dong Services/Task Manager hoac khoi dong lai may roi chay lai lenh / Close Services and Task Manager or restart the PC, then run the same command again.' }
     if ($rc -ne 0) { Stop-Install $rc ('The install stopped (exit ' + $rc + ').') 'Fix what the agent named above, then run the same command again: it keeps this machine''s identity.' }
     $DlState.Done = $true
   } catch {
     $rc = 1
     $next = 'Run the same command again; it keeps this machine''s identity.'
     if ($_.Exception.Data.Contains('code')) { $rc = [int]$_.Exception.Data['code']; $next = [string]$_.Exception.Data['next'] }
-    Write-Host ('[dl-agent] FAILED: ' + $_.Exception.Message) -ForegroundColor Red
+    if ($rc -eq 3010) { Write-Host ('[dl-agent] ' + $_.Exception.Message) -ForegroundColor Yellow }
+    else { Write-Host ('[dl-agent] FAILED: ' + $_.Exception.Message) -ForegroundColor Red }
     if ($next) { Write-Host ('[dl-agent] Next: ' + $next) -ForegroundColor Yellow }
     $DlState.Exit = $rc
   } finally {
@@ -404,7 +464,11 @@ const ARRIVAL_END = '#</arrival-sql>\n';
  * agent's connection reader from `./arrival`).
  */
 export function installScript(origin: string, hubs: readonly string[] = [], arrivalSql: string = ARRIVAL_LEGACY_SQL_BODY): string {
-  return SCRIPT.split('__DEMO_BLOCK__')
+  return SCRIPT.split('__PREREQ_BLOCK__')
+    .join(prereqBlock())
+    .split('__ROOT_CERTS_BLOCK__')
+    .join(rootCertsBlock())
+    .split('__DEMO_BLOCK__')
     .join(DEMO_BLOCK.split('__DEMO_MODULES__').join(demoModulesPs()))
     .split('__ARRIVAL_SQL__')
     .join(arrivalSql)
@@ -429,10 +493,10 @@ export function legacyScript(origin: string, hubs: readonly string[] = []): stri
   return legacyInstallScript(origin, hubs, arrivalSqlOf(installScript(origin, hubs)));
 }
 
-/** The one-liner an admin pastes (PowerShell 2.0 safe; the code stays out of the URL). */
+/** The one-liner an admin pastes (PowerShell 2.0 safe, also on .NET 3.5 where 3072 is refused; the code stays out of the URL). */
 export function installCommand(origin: string, code: string): string {
   return (
-    '[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; ' +
+    'try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; ' +
     `& ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('${origin}/install.ps1'))) -Code '${code}'`
   );
 }

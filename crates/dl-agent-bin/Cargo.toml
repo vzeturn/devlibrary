@@ -25,5 +25,9 @@ dl-agent-arrival.workspace = true
 dl-agent-pda-sync.workspace = true
 dl-agent-speaker.workspace = true
 
+[features]
+# Windows 7 builds (scripts/build-dl-agent.sh): SQLite is compiled in, there is no winsqlite3.dll.
+bundled-sqlite = ["dl-agent-pda-sync/bundled-sqlite"]
+
 [lints]
 workspace = true

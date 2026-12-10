@@ -136,6 +136,7 @@ mod tests {
             probation_until: 500,
             boots: 1,
             unhealthy_before: Vec::new(),
+            net_flaky_before: Vec::new(),
         });
         s.save(&d.0).unwrap();
         let c = update_state(&d.0, &v, None);

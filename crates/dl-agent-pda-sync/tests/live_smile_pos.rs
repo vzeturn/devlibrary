@@ -49,9 +49,6 @@ use dl_json::Value;
 use live_support::{SmilePos, admin_url};
 use support::TestEnv;
 
-/// The bootstrap steps, in order (`assets/sql/010..090`).
-const STEPS: usize = 9;
-
 fn dec(s: &str) -> Decimal {
     Decimal::from_str(s).unwrap()
 }
@@ -164,8 +161,16 @@ fn smile_pos_bootstraps_captures_and_applies_one_kds_command_exactly_once() {
     );
     let ctx = Ctx::background();
     let env = TestEnv::new();
+    // What the later grant scripts expect of a vendor database and the generated fixture
+    // lacks: the loyalty table of script 180 (skipped by the catalog; the grants probe
+    // reads a table the database lacks as a missing grant) and the CashEnd column the
+    // existence check of script 150 looks for.
+    pos.exec(
+        "IF OBJECT_ID(N'dbo.MemberPoint', N'U') IS NULL CREATE TABLE dbo.MemberPoint (RefNo int NULL);
+         IF OBJECT_ID(N'dbo.CashierShift', N'U') IS NOT NULL AND COL_LENGTH(N'dbo.CashierShift', N'CashEnd') IS NULL ALTER TABLE dbo.CashierShift ADD CashEnd money NULL;",
+    );
 
-    // 010–090 as the administrator, on the vendor-shaped database.
+    // The bootstrap steps as the administrator, on the vendor-shaped database.
     let bootstrapper = SqlBootstrapper::new(
         Arc::new(LocalSqlDiscovery::new(&Logger::none())),
         Arc::new(SqlServerAdmin::new(pos.admin_credential())),
@@ -176,9 +181,14 @@ fn smile_pos_bootstraps_captures_and_applies_one_kds_command_exactly_once() {
     let report = bootstrapper
         .run(false, Some(&pos.instance), Some(&pos.database), &ctx)
         .unwrap_or_else(|e| panic!("bootstrap on SQL {major}: {e}"));
-    assert_eq!(report.steps.len(), STEPS, "{:?}", report.steps);
+    assert_eq!(
+        report.steps.len(),
+        dl_agent_pda_sync::bootstrap::STEPS.len(),
+        "one outcome per bootstrap step: {:?}",
+        report.steps
+    );
     assert!(
-        report.steps.iter().all(|s| s.executed),
+        report.steps.iter().all(|s| s.executed || s.skipped),
         "{:?}",
         report.steps
     );

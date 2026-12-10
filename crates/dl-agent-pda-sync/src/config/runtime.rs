@@ -27,6 +27,24 @@ pub struct RuntimeConfig {
     pub closed_rescan_days: i32,
     /// Months of history captured (24).
     pub history_months: i32,
+    /// Largest share of wall time, in percent, the open-check job may spend reading (20 =
+    /// the gap after a pass is at least 4x its duration). Raised per site to cut the
+    /// detection gap (RT-1318); clamped to 1..=90.
+    pub open_check_duty_pct: i32,
+    /// Per-site override, in ms, of how long a slow open-check signature may be reused
+    /// before a re-read (RT-1318 S24). `None` keeps the agent default (1 s); 0 re-reads
+    /// every pass. Clamped to 0..=60000. Omitted from the JSON while unset.
+    pub open_slow_min_reuse_ms: Option<i32>,
+    /// Per-site flag (RT-1318 S25): sign open checks with the cheaper statement that
+    /// computes each row's checksum once. Same signature text, so it is safe to flip
+    /// live. Default off; omitted from the JSON while off.
+    pub open_cheap_signature: bool,
+    /// Per-site flag (RT-1318 S28): Change Tracking on the open-check (Tmp*) tables wakes an
+    /// immediate open pass for just the changed check. The `$open` shadow and the polling
+    /// job stay the source of truth; a table that is not tracked or has no primary key stays
+    /// polled only. Needs `Agent:Capture:ChangeTracking`. Default off; omitted from the JSON
+    /// while off.
+    pub open_ct_wake: bool,
     /// Tables to capture, `None` for all. A JSON `null` entry is kept as `None`, as the C#
     /// list keeps it.
     pub table_allowlist: Option<Vec<Option<String>>>,
@@ -39,6 +57,10 @@ impl Default for RuntimeConfig {
             master_scan_seconds: 120,
             closed_rescan_days: 3,
             history_months: 24,
+            open_check_duty_pct: 20,
+            open_slow_min_reuse_ms: None,
+            open_cheap_signature: false,
+            open_ct_wake: false,
             table_allowlist: None,
         }
     }
@@ -52,6 +74,10 @@ impl PartialEq for RuntimeConfig {
             && self.master_scan_seconds == other.master_scan_seconds
             && self.closed_rescan_days == other.closed_rescan_days
             && self.history_months == other.history_months
+            && self.open_check_duty_pct == other.open_check_duty_pct
+            && self.open_slow_min_reuse_ms == other.open_slow_min_reuse_ms
+            && self.open_cheap_signature == other.open_cheap_signature
+            && self.open_ct_wake == other.open_ct_wake
             && self.table_allowlist.is_none()
             && other.table_allowlist.is_none()
     }
@@ -76,6 +102,17 @@ impl RuntimeConfig {
         w.key("closedRescanDays")
             .int(i64::from(self.closed_rescan_days));
         w.key("historyMonths").int(i64::from(self.history_months));
+        w.key("openCheckDutyPct")
+            .int(i64::from(self.open_check_duty_pct));
+        if let Some(ms) = self.open_slow_min_reuse_ms {
+            w.key("openSlowMinReuseMs").int(i64::from(ms));
+        }
+        if self.open_cheap_signature {
+            w.key("openCheapSignature").bool(true);
+        }
+        if self.open_ct_wake {
+            w.key("openCtWake").bool(true);
+        }
         w.key("tableAllowlist");
         match &self.table_allowlist {
             None => {
@@ -112,6 +149,16 @@ impl RuntimeConfig {
         int("masterScanSeconds", &mut c.master_scan_seconds)?;
         int("closedRescanDays", &mut c.closed_rescan_days)?;
         int("historyMonths", &mut c.history_months)?;
+        int("openCheckDutyPct", &mut c.open_check_duty_pct)?;
+        c.open_slow_min_reuse_ms = match stj_read::get_ci(m, "openSlowMinReuseMs") {
+            None | Some(Value::Null) => None,
+            Some(v) => Some(stj_read::int32(v, "openSlowMinReuseMs")?),
+        };
+        c.open_cheap_signature = match stj_read::get_ci(m, "openCheapSignature") {
+            Some(Value::Bool(b)) => *b,
+            _ => false,
+        };
+        c.open_ct_wake = matches!(stj_read::get_ci(m, "openCtWake"), Some(Value::Bool(true)));
         c.table_allowlist = match stj_read::get_ci(m, "tableAllowlist") {
             None | Some(Value::Null) => None,
             Some(Value::Array(items)) => Some(
@@ -245,14 +292,14 @@ mod tests {
         assert_eq!(store.current().open_check_poll_ms, 2000);
         store
             .apply(&parse(
-                r#"{"openCheckPollMs":500,"TableAllowlist":["a","b"],"unknown":1}"#,
+                r#"{"openCheckPollMs":500,"openCheckDutyPct":20,"TableAllowlist":["a","b"],"unknown":1}"#,
             ))
             .unwrap();
         let nl = NEWLINE;
         assert_eq!(
             std::fs::read_to_string(paths.runtime_config_file()).unwrap(),
             format!(
-                "{{{nl}  \"openCheckPollMs\": 500,{nl}  \"masterScanSeconds\": 120,{nl}  \"closedRescanDays\": 3,{nl}  \"historyMonths\": 24,{nl}  \"tableAllowlist\": [{nl}    \"a\",{nl}    \"b\"{nl}  ]{nl}}}"
+                "{{{nl}  \"openCheckPollMs\": 500,{nl}  \"masterScanSeconds\": 120,{nl}  \"closedRescanDays\": 3,{nl}  \"historyMonths\": 24,{nl}  \"openCheckDutyPct\": 20,{nl}  \"tableAllowlist\": [{nl}    \"a\",{nl}    \"b\"{nl}  ]{nl}}}"
             )
         );
         for bad in [
@@ -265,7 +312,30 @@ mod tests {
             store.apply(&parse(bad)).unwrap();
             assert_eq!(store.current().open_check_poll_ms, 500, "{bad}");
         }
+        store.apply(&parse(r#"{"openSlowMinReuseMs":0}"#)).unwrap();
+        assert_eq!(store.current().open_slow_min_reuse_ms, Some(0));
+        assert!(!store.current().open_cheap_signature);
+        store
+            .apply(&parse(r#"{"openCheapSignature":true}"#))
+            .unwrap();
+        assert!(store.current().open_cheap_signature);
+        assert!(
+            store
+                .current()
+                .to_json()
+                .contains("\"openCheapSignature\": true")
+        );
+        assert!(!store.current().to_json().contains("openCtWake"));
+        store.apply(&parse(r#"{"openCtWake":true}"#)).unwrap();
+        assert!(store.current().open_ct_wake);
+        assert!(store.current().to_json().contains("\"openCtWake\": true"));
         store.apply(&parse(r#"{"historyMonths":"5"}"#)).unwrap();
+        assert_eq!(store.current().open_slow_min_reuse_ms, None);
+        assert!(!store.current().open_cheap_signature);
+        assert!(
+            !store.current().open_ct_wake,
+            "off unless the cloud says so"
+        );
         assert_eq!(store.current().history_months, 5);
         assert_eq!(store.current().open_check_poll_ms, 2000);
         assert_eq!(

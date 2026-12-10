@@ -7,9 +7,9 @@
 //! probe. Errors carry the SQL Server error number, never the statement text or data.
 
 pub(crate) mod folio_sql;
-mod occupancy_sql;
+pub(crate) mod occupancy_sql;
 mod rows;
-mod tds;
+pub(crate) mod tds;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -17,6 +17,7 @@ use std::fmt;
 use dl_decimal::Decimal;
 use dl_time::{Date, DateTime, Offset, OffsetDateTime};
 
+pub(crate) use tds::lock_timeout_sql;
 pub use tds::{SmileTarget, TdsSmile, normalize_connection_string};
 
 use crate::folio::earn::EarnPair;

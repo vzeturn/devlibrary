@@ -5,12 +5,14 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 
 use dl_agent::sql::SqlPool;
-use dl_tds::{Client, Param, Row};
+use dl_tds::{Param, Row};
 use dl_time::{Date, DateTime};
 
+use super::audit::{AuditQuery, AuditResult};
 use super::entities::{Folio, Val, ymd};
 use super::insert::{build_insert, truncation_message};
 use super::rows::{AdditionalName, ClientContact, ClientSts, FolioRate, SmileClient};
+use super::sql;
 use super::{
     AGENT_CANCEL_CLERK_ID, AGENT_CLERK_ID, ALLOWED_UPDATE_COLS, FullRepo,
     LEGACY_AGENT_CANCEL_CLERK_ID, PmsRepo, compute_available,
@@ -19,27 +21,43 @@ use crate::error::{Error, Result};
 use crate::gofmt::{f0, scan_int};
 use crate::jobmodel::{AvailRow, MappingRow};
 use crate::log;
+use crate::sqlreg::path::RegistryPath;
+use crate::sqlreg::{Db, SqlMode, WireLog};
 
 /// The SMILE FO repository.
 pub struct SqlRepo {
     pool: Arc<SqlPool>,
     /// `columnMaxLens` cache: table → lower-case column → max length (below 0 = MAX).
     col_lens: Mutex<HashMap<String, HashMap<String, i64>>>,
+    /// How the statements run (`hotellink.sql_mode`).
+    path: Path,
+    /// Where a test collects what every statement sent.
+    wire: Option<WireLog>,
+}
+
+/// The path of a statement to SQL Server.
+enum Path {
+    /// Straight on a session of the pool.
+    Legacy,
+    /// Through the dl-agent-ops executor, which only checks and runs.
+    Registry(RegistryPath),
+    /// Resolves every statement against the registry and answers nothing (tests).
+    Check,
 }
 
 /// Runs a statement, returning the rows affected.
-pub(super) fn exec(c: &mut Client, sql: &str, params: &[Param]) -> Result<u64> {
-    Ok(c.execute(sql, params)?)
+pub(super) fn exec(c: &mut Db<'_>, sql: &str, params: &[Param]) -> Result<u64> {
+    c.execute(sql, params)
 }
 
 /// The rows of the first result set.
-pub(super) fn rows(c: &mut Client, sql: &str, params: &[Param]) -> Result<Vec<Row>> {
+pub(super) fn rows(c: &mut Db<'_>, sql: &str, params: &[Param]) -> Result<Vec<Row>> {
     let res = c.query(sql, params)?;
     Ok(res.rows().to_vec())
 }
 
 /// `SELECT COUNT(..)`'s value.
-pub(super) fn count(c: &mut Client, sql: &str, params: &[Param]) -> Result<i64> {
+pub(super) fn count(c: &mut Db<'_>, sql: &str, params: &[Param]) -> Result<i64> {
     let r = rows(c, sql, params)?;
     match r.first() {
         Some(row) => Ok(row.get::<i64>(0)?),
@@ -51,6 +69,52 @@ pub(super) fn count(c: &mut Client, sql: &str, params: &[Param]) -> Result<i64> 
 pub(super) const FOLIO_LOG_FIELD_MAX: usize = 50;
 pub(super) const FOLIO_LOG_VALUE_MAX: usize = 1000;
 
+/// Widths of one FolioLog row's columns (RT-1483: Sea Sense's value columns are narrower
+/// than the stock nvarchar(1000), so a long rates summary overflowed and the row was lost).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct FolioLogLimits {
+    pub field: usize,
+    pub old: usize,
+    pub new: usize,
+    pub clerk: usize,
+}
+
+impl FolioLogLimits {
+    /// The stock widths, narrowed by the site's real column widths (`<= 0` = MAX: no change).
+    pub(super) fn from_column_lens(m: Option<&HashMap<String, i64>>) -> Self {
+        let mut l = Self {
+            field: FOLIO_LOG_FIELD_MAX,
+            old: FOLIO_LOG_VALUE_MAX,
+            new: FOLIO_LOG_VALUE_MAX,
+            clerk: 3,
+        };
+        let Some(m) = m else { return l };
+        let narrow = |col: &str, dst: &mut usize| {
+            if let Some(&n) = m.get(col)
+                && n > 0
+                && (n as usize) < *dst
+            {
+                *dst = n as usize;
+            }
+        };
+        narrow("fieldname", &mut l.field);
+        narrow("oldvalue", &mut l.old);
+        narrow("newvalue", &mut l.new);
+        narrow("changedclerk", &mut l.clerk);
+        l
+    }
+}
+
+/// `clip_chars` that marks the cut with an ellipsis while staying within `n` characters.
+pub(super) fn clip_mark(s: &str, n: usize) -> String {
+    if n <= 1 || s.chars().count() <= n {
+        return clip_chars(s, n).to_owned();
+    }
+    let mut out: String = s.chars().take(n - 1).collect();
+    out.push('…');
+    out
+}
+
 /// `clipRunes`: at most `n` characters of `s` (avoids SQL Server's truncation error).
 pub(super) fn clip_chars(s: &str, n: usize) -> &str {
     match s.char_indices().nth(n) {
@@ -59,7 +123,7 @@ pub(super) fn clip_chars(s: &str, n: usize) -> &str {
     }
 }
 
-fn opt_str(row: &Row, i: usize) -> Result<String> {
+pub(super) fn opt_str(row: &Row, i: usize) -> Result<String> {
     Ok(row.get::<Option<String>>(i)?.unwrap_or_default())
 }
 
@@ -69,43 +133,90 @@ impl SqlRepo {
         SqlRepo {
             pool,
             col_lens: Mutex::new(HashMap::new()),
+            path: Path::Legacy,
+            wire: None,
         }
     }
 
-    pub(super) fn with_conn<T>(&self, f: impl FnOnce(&mut Client) -> Result<T>) -> Result<T> {
-        let mut c = self.pool.get()?;
-        f(&mut c)
+    /// The repository in `mode` (`hotellink.sql_mode`).
+    ///
+    /// # Errors
+    /// The registry executor cannot start (the embedded op manifest does not load).
+    pub fn with_mode(mut self, mode: SqlMode) -> std::result::Result<SqlRepo, String> {
+        self.path = match mode {
+            SqlMode::Legacy => Path::Legacy,
+            SqlMode::Registry => Path::Registry(RegistryPath::new(&self.pool)?),
+        };
+        Ok(self)
+    }
+
+    /// The mode this repository runs in.
+    pub fn mode(&self) -> SqlMode {
+        match self.path {
+            Path::Registry(_) => SqlMode::Registry,
+            Path::Legacy | Path::Check => SqlMode::Legacy,
+        }
+    }
+
+    /// Collects what every statement sends (text, parameter name, declared type, value, order),
+    /// for the recorded-wire diff.
+    #[must_use]
+    pub fn with_wire_recorder(mut self, log: WireLog) -> SqlRepo {
+        self.wire = Some(log);
+        self
+    }
+
+    /// A repository that resolves every statement against the registry and answers nothing.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn checking(mut self) -> SqlRepo {
+        self.path = Path::Check;
+        self
+    }
+
+    /// Runs `f` on a session. Legacy: a pooled connection, each statement auto-committed.
+    /// Registry: one transaction that commits at the end; what `f` did before it failed is kept,
+    /// as legacy keeps it.
+    pub(super) fn with_conn<T>(&self, f: impl FnOnce(&mut Db<'_>) -> Result<T>) -> Result<T> {
+        match &self.path {
+            Path::Legacy => {
+                let mut c = self.pool.get()?;
+                f(&mut Db::client(&mut c, self.wire.as_ref()))
+            }
+            Path::Registry(rp) => rp.run(false, self.wire.as_ref(), f),
+            Path::Check => f(&mut Db::check(self.wire.as_ref())),
+        }
     }
 
     /// Runs `f` inside `BEGIN TRANSACTION` … `COMMIT`, rolling back on error. A connection
-    /// returned while still in a transaction is discarded by the pool.
-    pub(super) fn with_tx<T>(&self, f: impl FnOnce(&mut Client) -> Result<T>) -> Result<T> {
-        let mut c = self.pool.get()?;
-        exec(&mut c, "BEGIN TRANSACTION", &[])?;
-        match f(&mut c) {
-            Ok(v) => {
-                exec(&mut c, "COMMIT TRANSACTION", &[])?;
-                Ok(v)
-            }
-            Err(e) => {
-                if let Err(rb) = exec(&mut c, "IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION", &[]) {
-                    log::warn("rollback lỗi", &[("error", log::V::S(rb.message()))]);
+    /// returned while still in a transaction is discarded by the pool. The registry mode runs it
+    /// as one transaction of the executor that rolls back the same way.
+    pub(super) fn with_tx<T>(&self, f: impl FnOnce(&mut Db<'_>) -> Result<T>) -> Result<T> {
+        match &self.path {
+            Path::Legacy => {
+                let mut c = self.pool.get()?;
+                c.execute("BEGIN TRANSACTION", &[])?;
+                let out = f(&mut Db::client(&mut c, self.wire.as_ref()));
+                match out {
+                    Ok(v) => {
+                        c.execute("COMMIT TRANSACTION", &[])?;
+                        Ok(v)
+                    }
+                    Err(e) => {
+                        if let Err(rb) = c.execute("IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION", &[]) {
+                            log::warn("rollback lỗi", &[("error", log::V::S(&rb.to_string()))]);
+                        }
+                        Err(e)
+                    }
                 }
-                Err(e)
             }
+            Path::Registry(rp) => rp.run(true, self.wire.as_ref(), f),
+            Path::Check => f(&mut Db::check(self.wire.as_ref())),
         }
     }
 
     fn query_live_folios(&self, key_col: &str, key: &str) -> Result<Vec<Folio>> {
-        let sql = format!(
-            "SELECT Id, FolioNum, ConfirmNum, BookStatus, RoomCode, FolioStatus, Booker,
-       UserInfo1, RoomTypeCode, ArrivalDate, DepartureDate,
-       NumAdult, NumChild, RateAmount, IncludeBF, BreakfastCode, NumGuestBF, NumChildBF,
-       LastName, TelNumM, MailM
-FROM Folio
-WHERE {key_col} = @p1
-  AND ISNULL(CancelNum, 0) = 0"
-        );
+        let sql = sql::live_folios_sql(key_col);
         self.with_conn(|c| {
             rows(c, &sql, &[Param::new("p1", key)])?
                 .iter()
@@ -141,9 +252,8 @@ WHERE {key_col} = @p1
         })
     }
 
-    fn scalar_proc(c: &mut Client, proc: &str) -> Result<f64> {
-        let r = rows(c, &format!("EXEC {proc}"), &[])
-            .map_err(|e| e.context(format!("proc {proc}: ")))?;
+    fn scalar_proc(c: &mut Db<'_>, proc: &str, sql: &str) -> Result<f64> {
+        let r = rows(c, sql, &[]).map_err(|e| e.context(format!("proc {proc}: ")))?;
         match r.first() {
             Some(row) => row
                 .get::<f64>(0)
@@ -154,21 +264,18 @@ WHERE {key_col} = @p1
         }
     }
 
+    fn folio_log_limits(&self, c: &mut Db<'_>) -> FolioLogLimits {
+        FolioLogLimits::from_column_lens(self.column_max_lens(c, "FolioLog").as_ref())
+    }
+
     /// `columnMaxLens`, read on `c` (the failed transaction's connection) and cached.
-    fn column_max_lens(&self, c: &mut Client, table: &str) -> Option<HashMap<String, i64>> {
+    fn column_max_lens(&self, c: &mut Db<'_>, table: &str) -> Option<HashMap<String, i64>> {
         if let Ok(cache) = self.col_lens.lock()
             && let Some(m) = cache.get(table)
         {
             return Some(m.clone());
         }
-        let res = rows(
-            c,
-            "SELECT COLUMN_NAME, CHARACTER_MAXIMUM_LENGTH
-FROM INFORMATION_SCHEMA.COLUMNS
-WHERE TABLE_NAME = @p1 AND CHARACTER_MAXIMUM_LENGTH IS NOT NULL",
-            &[Param::new("p1", table)],
-        )
-        .and_then(|rs| {
+        let res = rows(c, sql::COLUMN_LENGTHS_SQL, &[Param::new("p1", table)]).and_then(|rs| {
             rs.iter()
                 .map(|r| {
                     let name: String = r.get(0)?;
@@ -199,7 +306,7 @@ WHERE TABLE_NAME = @p1 AND CHARACTER_MAXIMUM_LENGTH IS NOT NULL",
 
     fn insert_row(
         &self,
-        c: &mut Client,
+        c: &mut Db<'_>,
         table: &str,
         fields: &[(&'static str, Val)],
         prefix: String,
@@ -225,7 +332,7 @@ WHERE TABLE_NAME = @p1 AND CHARACTER_MAXIMUM_LENGTH IS NOT NULL",
                 .map(|row| {
                     Ok(SmileClient {
                         client_folio_num: row.get(0)?,
-                        client_name: row.get(1)?,
+                        client_name: opt_str(row, 1)?,
                     })
                 })
                 .transpose()
@@ -258,15 +365,7 @@ impl PmsRepo for SqlRepo {
         }
         let ph: Vec<String> = (1..=keys.len()).map(|i| format!("@p{i}")).collect();
         let ph = ph.join(",");
-        let sql = format!(
-            "SELECT TOP 1 1 FROM Folio
-WHERE (Booker IN ({ph})
-    OR ExternalConfirmNumber IN ({ph}))
-  AND ISNULL(CancelNum, 0) <> 0
-  AND ISNULL(LastChangeClerkID, '') NOT IN (@p{}, @p{})",
-            keys.len() + 1,
-            keys.len() + 2
-        );
+        let sql = sql::user_cancelled_sql(&ph, keys.len() + 1, keys.len() + 2);
         let mut params: Vec<Param> = keys
             .iter()
             .enumerate()
@@ -300,16 +399,7 @@ WHERE (Booker IN ({ph})
             .map(|i| format!("@p{i}"))
             .collect::<Vec<_>>()
             .join(",");
-        let sql = format!(
-            "SELECT TOP 50 FolioNum FROM Folio
-WHERE (Booker IN ({ph})
-    OR ExternalConfirmNumber IN ({ph}))
-  AND ISNULL(CancelNum, 0) <> 0
-  AND ISNULL(LastChangeClerkID, '') IN (@p{}, @p{})
-ORDER BY FolioNum",
-            n + 1,
-            n + 2
-        );
+        let sql = sql::agent_cancelled_sql(&ph, n + 1, n + 2);
         let mut params: Vec<Param> = keys
             .iter()
             .enumerate()
@@ -330,12 +420,12 @@ ORDER BY FolioNum",
     }
 
     fn get_new_confirm_num(&self) -> Result<f64> {
-        self.with_conn(|c| Self::scalar_proc(c, "GetConfirmNum"))
+        self.with_conn(|c| Self::scalar_proc(c, "GetConfirmNum", sql::CONFIRM_NUM_SQL))
     }
 
     fn get_next_folio_num(&self) -> Result<f64> {
         self.with_conn(|c| {
-            let res = c.query("EXEC GetFolioNum", &[])?;
+            let res = c.query(sql::FOLIO_NUM_SQL, &[])?;
             let missing = || Error::other("stored proc GetFolioNum không trả FolioNum");
             let set = res.first().ok_or_else(missing)?;
             let idx = set
@@ -385,10 +475,10 @@ ORDER BY FolioNum",
     fn cancel_folios(&self, folios: &[Folio]) -> Result<()> {
         self.with_tx(|c| {
             for f in folios {
-                let cancel_num = Self::scalar_proc(c, "GetCancelNum")?;
+                let cancel_num = Self::scalar_proc(c, "GetCancelNum", sql::CANCEL_NUM_SQL)?;
                 exec(
                     c,
-                    "UPDATE Folio SET CancelNum = @p1, LastChangeClerkID = @p3, LastChangeTime = GETDATE() WHERE Id = @p2",
+                    sql::CANCEL_FOLIO_SQL,
                     &[
                         Param::new("p1", cancel_num),
                         Param::new("p2", f.id),
@@ -398,7 +488,7 @@ ORDER BY FolioNum",
                 .map_err(|e| e.context(format!("cancel folio {}: ", f.id)))?;
                 exec(
                     c,
-                    "UPDATE AdditionalName SET ACancelNum = @p1 WHERE FolioNum = @p2",
+                    sql::CANCEL_NAME_SQL,
                     &[Param::new("p1", cancel_num), Param::new("p2", f.folio_num)],
                 )
                 .map_err(|e| e.context(format!("cancel additionalname {}: ", f0(f.folio_num))))?;
@@ -422,18 +512,15 @@ ORDER BY FolioNum",
         // BTreeMap iterates in sorted order, like Go's sort.Strings(cols). The clerk is
         // never NULL: triggerFolioUpdate concatenates it into its FolioLog insert, and a
         // NULL turns the whole statement NULL so no history row is written (RT-0651).
-        let mut sql =
-            String::from("UPDATE Folio SET LastChangeTime = GETDATE(), LastChangeClerkID = @p1");
+        let mut set_sql = String::new();
         let mut params = Vec::with_capacity(set.len() + 2);
         params.push(Param::new("p1", AGENT_CLERK_ID));
         for (i, (col, v)) in set.iter().enumerate() {
-            sql.push_str(&format!(", {col} = @p{}", i + 2));
+            set_sql.push_str(&format!(", {col} = @p{}", i + 2));
             params.push(v.param(&format!("p{}", i + 2)));
         }
         let n = set.len() + 2;
-        sql.push_str(&format!(
-            " WHERE FolioNum = @p{n} AND ISNULL(CancelNum, 0) = 0"
-        ));
+        let sql = sql::update_fields_sql(&set_sql, &n.to_string());
         params.push(Param::new(&format!("p{n}"), folio_num));
         self.with_conn(|c| exec(c, &sql, &params))
             .map(|_| ())
@@ -442,34 +529,26 @@ ORDER BY FolioNum",
 
     fn get_folio_rates(&self, folio_num: f64) -> Result<Vec<FolioRate>> {
         self.with_conn(|c| {
-            rows(
-                c,
-                "SELECT FolioNum, hDate, RateAmount, ToDate, RateOverride FROM FolioRate WHERE FolioNum = @p1 ORDER BY hDate",
-                &[Param::new("p1", folio_num)],
-            )?
-            .iter()
-            .map(|r| {
-                Ok(FolioRate {
-                    folio_num: r.get(0)?,
-                    h_date: r.get(1)?,
-                    rate_amount: r.get(2)?,
-                    to_date: r.get(3)?,
-                    rate_override: r.get(4)?,
-                    ..FolioRate::default()
+            rows(c, sql::FOLIO_RATES_SQL, &[Param::new("p1", folio_num)])?
+                .iter()
+                .map(|r| {
+                    Ok(FolioRate {
+                        folio_num: r.get(0)?,
+                        h_date: r.get(1)?,
+                        rate_amount: r.get(2)?,
+                        to_date: r.get(3)?,
+                        rate_override: r.get(4)?,
+                        ..FolioRate::default()
+                    })
                 })
-            })
-            .collect()
+                .collect()
         })
     }
 
     fn replace_folio_rates(&self, folio_num: f64, rates: &[FolioRate]) -> Result<()> {
         self.with_tx(|c| {
-            exec(
-                c,
-                "DELETE FROM FolioRate WHERE FolioNum = @p1",
-                &[Param::new("p1", folio_num)],
-            )
-            .map_err(|e| e.context(format!("xóa FolioRate {}: ", f0(folio_num))))?;
+            exec(c, sql::DELETE_RATES_SQL, &[Param::new("p1", folio_num)])
+                .map_err(|e| e.context(format!("xóa FolioRate {}: ", f0(folio_num))))?;
             for rate in rates {
                 let (sql, params) = build_insert("FolioRate", &rate.fields());
                 exec(c, &sql, &params)
@@ -492,7 +571,7 @@ ORDER BY FolioNum",
         self.with_conn(|c| {
             exec(
                 c,
-                "UPDATE AdditionalName SET LastName = @p1, Email = @p2, ArrivalTime = @p3, DepartureTime = @p4 WHERE FolioNum = @p5 AND ACancelNum = 0",
+                sql::UPDATE_NAME_SQL,
                 &[
                     Param::new("p1", last_name),
                     Param::new("p2", email),
@@ -510,7 +589,7 @@ ORDER BY FolioNum",
         self.with_conn(|c| {
             exec(
                 c,
-                "UPDATE Folio SET LastChangeTime = GETDATE(), LastChangeClerkID = @p1 WHERE FolioNum = @p2 AND ISNULL(CancelNum, 0) = 0",
+                sql::STAMP_SQL,
                 &[
                     Param::new("p1", AGENT_CLERK_ID),
                     Param::new("p2", folio_num),
@@ -524,16 +603,15 @@ ORDER BY FolioNum",
     fn append_folio_log(&self, folio_num: f64, field: &str, old: &str, new: &str) -> Result<()> {
         // Same row shape as triggerFolioUpdate writes, for the live folio only.
         self.with_conn(|c| {
+            let lim = self.folio_log_limits(c);
             exec(
                 c,
-                "INSERT INTO FolioLog (FolioID, FolioNum, FolioSubNum, FieldName, OldValue, NewValue, ChangedClerk, ChangedTime)
-SELECT Id, FolioNum, ISNULL(FolioSubNum, 0), @p1, @p2, @p3, @p4, GETDATE()
-FROM Folio WHERE FolioNum = @p5 AND ISNULL(CancelNum, 0) = 0",
+                sql::LOG_LIVE_SQL,
                 &[
-                    Param::new("p1", clip_chars(field, FOLIO_LOG_FIELD_MAX)),
-                    Param::new("p2", clip_chars(old, FOLIO_LOG_VALUE_MAX)),
-                    Param::new("p3", clip_chars(new, FOLIO_LOG_VALUE_MAX)),
-                    Param::new("p4", AGENT_CLERK_ID),
+                    Param::new("p1", clip_mark(field, lim.field)),
+                    Param::new("p2", clip_mark(old, lim.old)),
+                    Param::new("p3", clip_mark(new, lim.new)),
+                    Param::new("p4", clip_chars(AGENT_CLERK_ID, lim.clerk)),
                     Param::new("p5", folio_num),
                 ],
             )
@@ -550,16 +628,15 @@ FROM Folio WHERE FolioNum = @p5 AND ISNULL(CancelNum, 0) = 0",
         new: &str,
     ) -> Result<()> {
         self.with_conn(|c| {
+            let lim = self.folio_log_limits(c);
             exec(
                 c,
-                "INSERT INTO FolioLog (FolioID, FolioNum, FolioSubNum, FieldName, OldValue, NewValue, ChangedClerk, ChangedTime)
-SELECT TOP 1 Id, FolioNum, ISNULL(FolioSubNum, 0), @p1, @p2, @p3, @p4, GETDATE()
-FROM Folio WHERE FolioNum = @p5 ORDER BY Id DESC",
+                sql::LOG_ANY_SQL,
                 &[
-                    Param::new("p1", clip_chars(field, FOLIO_LOG_FIELD_MAX)),
-                    Param::new("p2", clip_chars(old, FOLIO_LOG_VALUE_MAX)),
-                    Param::new("p3", clip_chars(new, FOLIO_LOG_VALUE_MAX)),
-                    Param::new("p4", AGENT_CANCEL_CLERK_ID),
+                    Param::new("p1", clip_mark(field, lim.field)),
+                    Param::new("p2", clip_mark(old, lim.old)),
+                    Param::new("p3", clip_mark(new, lim.new)),
+                    Param::new("p4", clip_chars(AGENT_CANCEL_CLERK_ID, lim.clerk)),
                     Param::new("p5", folio_num),
                 ],
             )
@@ -570,11 +647,7 @@ FROM Folio WHERE FolioNum = @p5 ORDER BY Id DESC",
 
     fn get_global_param_int(&self, name: &str) -> Result<i64> {
         self.with_conn(|c| {
-            let r = rows(
-                c,
-                "SELECT ParaString FROM GlobalParameter WHERE ParaName = @p1",
-                &[Param::new("p1", name)],
-            )?;
+            let r = rows(c, sql::GLOBAL_PARAM_SQL, &[Param::new("p1", name)])?;
             let Some(row) = r.first() else {
                 return Ok(0);
             };
@@ -586,8 +659,7 @@ FROM Folio WHERE FolioNum = @p5 ORDER BY Id DESC",
         self.with_conn(|c| {
             exec(
                 c,
-                "IF NOT EXISTS (SELECT 1 FROM GlobalParameter WHERE ParaName=@p1)
-    INSERT INTO GlobalParameter (ParaName, ParaString) VALUES (@p1, @p2)",
+                sql::SEED_PARAM_SQL,
                 &[Param::new("p1", name), Param::new("p2", value)],
             )
         })
@@ -601,31 +673,21 @@ FROM Folio WHERE FolioNum = @p5 ORDER BY Id DESC",
     }
 
     fn get_client_by_name(&self, name: &str) -> Result<Option<SmileClient>> {
-        self.scan_client(
-            "SELECT TOP 1 ClientFolioNum, ClientName FROM CLIENT WHERE ClientName = @p1",
-            Param::new("p1", name),
-        )
+        self.scan_client(sql::CLIENT_BY_NAME_SQL, Param::new("p1", name))
     }
 
     fn get_client_by_folio_num(&self, num: f64) -> Result<Option<SmileClient>> {
-        self.scan_client(
-            "SELECT TOP 1 ClientFolioNum, ClientName FROM CLIENT WHERE ClientFolioNum = @p1",
-            Param::new("p1", num),
-        )
+        self.scan_client(sql::CLIENT_BY_NUM_SQL, Param::new("p1", num))
     }
 
     fn get_client_contact_by_name(&self, name: &str) -> Result<Option<ClientContact>> {
         self.with_conn(|c| {
-            let r = rows(
-                c,
-                "SELECT TOP 1 ClientFolioNum, ContactName FROM ClientContacts WHERE ContactName = @p1",
-                &[Param::new("p1", name)],
-            )?;
+            let r = rows(c, sql::CONTACT_SQL, &[Param::new("p1", name)])?;
             r.first()
                 .map(|row| {
                     Ok(ClientContact {
                         client_folio_num: row.get(0)?,
-                        contact_name: row.get(1)?,
+                        contact_name: opt_str(row, 1)?,
                     })
                 })
                 .transpose()
@@ -634,23 +696,17 @@ FROM Folio WHERE FolioNum = @p5 ORDER BY Id DESC",
 
     fn get_client_sts(&self, code: f64) -> Result<Option<ClientSts>> {
         self.with_conn(|c| {
-            let r = rows(
-                c,
-                "SELECT TOP 1 ClientCode, Origin, MSegment,
-       UDef1, UDef2, UDef3, UDef4, UDef5, UDef6, UDef7, UDef8
-FROM ClientSts WHERE ClientCode = @p1",
-                &[Param::new("p1", code)],
-            )?;
+            let r = rows(c, sql::CLIENT_STS_SQL, &[Param::new("p1", code)])?;
             r.first()
                 .map(|row| {
                     let mut u_def: [String; 8] = Default::default();
                     for (i, u) in u_def.iter_mut().enumerate() {
-                        *u = row.get(3 + i)?;
+                        *u = opt_str(row, 3 + i)?;
                     }
                     Ok(ClientSts {
                         client_code: row.get(0)?,
-                        origin: row.get(1)?,
-                        m_segment: row.get(2)?,
+                        origin: opt_str(row, 1)?,
+                        m_segment: opt_str(row, 2)?,
                         u_def,
                     })
                 })
@@ -660,8 +716,7 @@ FROM ClientSts WHERE ClientCode = @p1",
 
     fn get_hotel_date(&self) -> Result<DateTime> {
         self.with_conn(|c| {
-            let r = rows(c, "SELECT TOP 1 HotelDate FROM HotelParameter", &[])
-                .map_err(|e| e.context("GetHotelDate: "))?;
+            let r = rows(c, sql::HOTEL_DATE_SQL, &[]).map_err(|e| e.context("GetHotelDate: "))?;
             let Some(row) = r.first() else {
                 return Err(Error::other("HotelDate không có (HotelParameter rỗng)"));
             };
@@ -677,40 +732,24 @@ FROM ClientSts WHERE ClientCode = @p1",
 }
 
 impl FullRepo for SqlRepo {
+    fn audit_folios(&self, q: &AuditQuery) -> Result<AuditResult> {
+        self.audit_folios_impl(q)
+    }
+
     fn test_connection(&self) -> Result<()> {
-        self.with_conn(|c| rows(c, "SELECT 1", &[]).map(|_| ()))
+        self.with_conn(|c| rows(c, sql::PING_SQL, &[]).map(|_| ()))
     }
 
     fn ensure_room_type_mapped(&self) -> Result<i64> {
         self.with_conn(|c| {
-            exec(
-                c,
-                "IF OBJECT_ID('RoomTypeMapped') IS NULL
-    CREATE TABLE RoomTypeMapped (
-        RoomId NVARCHAR(50) NULL,
-        RoomTypeCode NVARCHAR(50) NOT NULL,
-        SplitPart INT NULL,
-        TotalPart INT NULL,
-        IsBooking BIT NOT NULL DEFAULT 0
-    )",
-                &[],
-            )
-            .map_err(|e| e.context("tạo bảng RoomTypeMapped: "))?;
-            let existing = count(c, "SELECT COUNT(*) FROM RoomTypeMapped", &[])
+            exec(c, sql::MAPPING_TABLE_SQL, &[])
+                .map_err(|e| e.context("tạo bảng RoomTypeMapped: "))?;
+            let existing = count(c, sql::MAPPING_COUNT_SQL, &[])
                 .map_err(|e| e.context("đếm RoomTypeMapped: "))?;
             if existing > 0 {
                 return Ok(0); // keep the hotel's mapping, never seed over it
             }
-            match exec(
-                c,
-                "INSERT INTO RoomTypeMapped (RoomId, RoomTypeCode, SplitPart, TotalPart, IsBooking)
- SELECT '', rt.RoomTypeCode, NULL, NULL, 0
-   FROM RoomType rt
-  WHERE LTRIM(RTRIM(rt.RoomTypeCode)) <> ''
-    AND rt.RoomTypeCode <> '**'
-    AND NOT EXISTS (SELECT 1 FROM RoomTypeMapped m WHERE m.RoomTypeCode = rt.RoomTypeCode)",
-                &[],
-            ) {
+            match exec(c, sql::MAPPING_SEED_SQL, &[]) {
                 Ok(n) => Ok(n as i64),
                 Err(e) => {
                     // Go ignores this (a site without RoomType); the table exists, so go on.
@@ -726,22 +765,18 @@ impl FullRepo for SqlRepo {
 
     fn get_room_type_mapped(&self) -> Result<Vec<MappingRow>> {
         self.with_conn(|c| {
-            rows(
-                c,
-                "SELECT RoomId, RoomTypeCode, SplitPart, TotalPart, IsBooking FROM RoomTypeMapped",
-                &[],
-            )?
-            .iter()
-            .map(|r| {
-                Ok(MappingRow {
-                    room_id: opt_str(r, 0)?,
-                    room_type_code: r.get(1)?,
-                    split_part: r.get(2)?,
-                    total_part: r.get(3)?,
-                    is_booking: r.get(4)?,
+            rows(c, sql::MAPPING_LIST_SQL, &[])?
+                .iter()
+                .map(|r| {
+                    Ok(MappingRow {
+                        room_id: opt_str(r, 0)?,
+                        room_type_code: opt_str(r, 1)?,
+                        split_part: r.get(2)?,
+                        total_part: r.get(3)?,
+                        is_booking: r.get(4)?,
+                    })
                 })
-            })
-            .collect()
+                .collect()
         })
     }
 
@@ -754,7 +789,7 @@ impl FullRepo for SqlRepo {
         );
         self.with_conn(|c| {
             let res = c.query(
-                "EXEC AvailabilityChart @RoomType, @sDate, @NumDate",
+                sql::AVAILABILITY_SQL,
                 &[
                     Param::new("RoomType", "Availability"),
                     Param::new("sDate", s_date.as_str()),
@@ -827,7 +862,23 @@ impl FullRepo for SqlRepo {
 
 #[cfg(test)]
 mod tests {
-    use super::clip_chars;
+    use super::{FolioLogLimits, clip_chars, clip_mark};
+    use std::collections::HashMap;
+
+    #[test]
+    fn folio_log_limits_follow_the_site_columns() {
+        let m: HashMap<String, i64> = [("newvalue", 255), ("oldvalue", -1), ("fieldname", 50)]
+            .into_iter()
+            .map(|(k, v)| (k.to_owned(), v))
+            .collect();
+        let l = FolioLogLimits::from_column_lens(Some(&m));
+        assert_eq!((l.field, l.old, l.new, l.clerk), (50, 1000, 255, 3));
+        assert_eq!(FolioLogLimits::from_column_lens(None).new, 1000);
+        let cut = clip_mark(&"x".repeat(400), l.new);
+        assert_eq!(cut.chars().count(), 255);
+        assert!(cut.ends_with('…'));
+        assert_eq!(clip_mark("short", l.new), "short");
+    }
 
     #[test]
     fn clip_chars_counts_characters_not_bytes() {

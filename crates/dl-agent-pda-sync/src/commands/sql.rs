@@ -8,6 +8,7 @@ use dl_tds::{Client, Param, ResultSet, Results, Row, Value};
 use super::error::{CommandError, Result, check_ctx};
 use crate::contracts::time::{DateTime, DateTimeOffset, TICKS_PER_SECOND, UNIX_EPOCH_TICKS};
 use crate::util::ctx::Ctx;
+use crate::util::store_text;
 
 /// `SqlCommand.CommandTimeout` of the command units.
 pub const COMMAND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
@@ -15,6 +16,8 @@ pub const COMMAND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(
 /// Runs `sql` with `params` and reads every result set.
 pub fn query(c: &mut Client, sql: &str, params: &[Param], ctx: &Ctx) -> Result<Results> {
     check_ctx(ctx)?;
+    // Registry mode of a covered verb (RT-2017 R6a): the registry admits the statement first.
+    super::sqlreg::guard::admit(sql, params)?;
     c.take_messages();
     c.query(sql, params).map_err(|e| failed(c, e))
 }
@@ -24,8 +27,15 @@ pub fn execute(c: &mut Client, sql: &str, params: &[Param], ctx: &Ctx) -> Result
     Ok(query(c, sql, params, ctx)?.rows_affected())
 }
 
-/// Runs a parameterless statement (transaction control) as a plain batch.
+/// Runs a parameterless statement (a savepoint) as a plain batch; a covered verb's batch is
+/// admitted by the registry like any statement (RT-2017 R6a).
 pub fn batch(c: &mut Client, sql: &str) -> Result<()> {
+    super::sqlreg::guard::admit(sql, &[])?;
+    control(c, sql)
+}
+
+/// Transaction control of the store's frame: the same in both modes, never admitted.
+fn control(c: &mut Client, sql: &str) -> Result<()> {
     c.take_messages();
     c.batch(sql).map(|_| ()).map_err(|e| failed(c, e))
 }
@@ -36,7 +46,7 @@ fn failed(c: &mut Client, e: dl_tds::Error) -> CommandError {
 
 /// `BeginTransaction(IsolationLevel.ReadCommitted)`.
 pub fn begin(c: &mut Client) -> Result<()> {
-    batch(
+    control(
         c,
         "SET TRANSACTION ISOLATION LEVEL READ COMMITTED; BEGIN TRANSACTION;",
     )
@@ -44,12 +54,12 @@ pub fn begin(c: &mut Client) -> Result<()> {
 
 /// `Commit`.
 pub fn commit(c: &mut Client) -> Result<()> {
-    batch(c, "COMMIT TRANSACTION;")
+    control(c, "COMMIT TRANSACTION;")
 }
 
 /// Disposing an uncommitted `SqlTransaction`: rolls back whatever is still open.
 pub fn rollback(c: &mut Client) -> Result<()> {
-    batch(c, "IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;")
+    control(c, "IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;")
 }
 
 /// `ExecuteScalar`: the first column of the first row of the first result set.
@@ -126,10 +136,17 @@ pub fn to_decimal(v: &Value) -> Result<Decimal> {
     })
 }
 
-/// `r.IsDBNull(i) ? null : Convert.ToString(r.GetValue(i), InvariantCulture)`.
+/// `r.IsDBNull(i) ? null : Convert.ToString(r.GetValue(i), InvariantCulture)`, cleaned by
+/// [`value_text`].
 pub fn text(row: &Row, i: usize) -> Option<String> {
-    let v = value(row, i)?;
-    Some(match v {
+    value(row, i).map(value_text)
+}
+
+/// `Convert.ToString(value, InvariantCulture)` of a non-NULL store value, without NUL
+/// characters and trailing padding ([`store_text::clean`], RT-1309), so it can go into a
+/// command result the cloud stores in PostgreSQL.
+pub fn value_text(v: &Value) -> String {
+    store_text::clean(match v {
         Value::String(s) => s.clone(),
         Value::Decimal(d) => d.to_string(),
         Value::Bool(b) => if *b { "True" } else { "False" }.to_owned(),
@@ -226,4 +243,18 @@ pub fn text_param(name: &str, value: Option<&str>) -> Param {
 pub fn money_param(name: &str, value: Decimal) -> Param {
     let v = value.rescale(4, RoundingMode::HalfUp).unwrap_or(value);
     Param::new(name, v)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn value_text_drops_nul_characters_and_char_padding() {
+        // RT-1309: a name with NULs and a padded CHAR(n) code, as SMILE stores them.
+        assert_eq!(value_text(&Value::String("C\0\0\0".into())), "C");
+        assert_eq!(value_text(&Value::String("100001      ".into())), "100001");
+        assert_eq!(value_text(&Value::String(" T1 ".into())), " T1");
+        assert_eq!(value_text(&Value::Bool(true)), "True");
+    }
 }

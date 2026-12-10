@@ -7,7 +7,11 @@ use crate::agent_config::AgentConfig;
 use crate::log::{self, V};
 use crate::outbox::Outbox;
 use crate::platform::{ApiError, Heartbeat, Platform};
-use crate::sql::{CollectKey, Sql, WritebackApply};
+use crate::sql::{CollectKey, Sql};
+
+mod recollect_step;
+mod writeback;
+pub use writeback::writeback_apply_from;
 
 /// Errors of one cycle, and whether the platform said this install was replaced.
 #[derive(Debug, Default, Clone)]
@@ -153,6 +157,8 @@ pub struct Runner {
     pub cfg: AgentConfig,
     device_name: String,
     config_stale_streak: u32,
+    /// The hub's latest `diagnose_requested` flag (an operator asked for a sender diagnostic).
+    diagnose_requested: bool,
     /// Whether every collected database has the agent's write-back procedure (checked
     /// until it succeeds once per run).
     writeback_ensured: bool,
@@ -163,12 +169,38 @@ pub struct Runner {
     /// When the FO catalog + schema probe last ran (None = never): startup, then
     /// every `CATALOG_EVERY` (RT-0758; the probe scans FolioTransaction).
     catalog_at: Option<Instant>,
+    /// When the collection procedures were last reinstalled after a "not found" drift check.
+    reinstall_at: Option<Instant>,
+    /// Refs whose collected marker the hub's `recollect` list already cleared (RT-2334).
+    recollect: crate::recollect::Recollect,
 }
 
 const CONFIG_STALE_ESCALATE_AFTER: u32 = 5;
 
 /// Gap between two FO catalog (trn-types) / schema-probe runs after the first.
 const CATALOG_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+
+/// Gap between two attempts to reinstall the collection procedures after the drift check
+/// found them missing (RT-2058: an install that failed at enrolment was never retried).
+const REINSTALL_EVERY: Duration = Duration::from_secs(10 * 60);
+
+/// True when a reinstall may be attempted at `now`; records the attempt in `last`.
+fn reinstall_due(last: &mut Option<Instant>, now: Instant) -> bool {
+    if let Some(at) = *last
+        && now.saturating_duration_since(at) < REINSTALL_EVERY
+    {
+        return false;
+    }
+    *last = Some(now);
+    true
+}
+
+/// True when the drift check failed because an installed object is absent (the bundle never
+/// installed or was dropped), as opposed to a read failure or a real predicate drift.
+fn collect_missing(err: &str) -> bool {
+    err.starts_with("agent: drift check: installed ")
+        && err.ends_with("not found in sys.sql_modules")
+}
 
 /// True when the FO catalog and schema probe should run at `now`; records the
 /// attempt in `last` so a failing probe is not retried every cycle either.
@@ -192,10 +224,13 @@ impl Runner {
             cfg,
             device_name: device_name(),
             config_stale_streak: 0,
+            diagnose_requested: false,
             writeback_ensured: false,
             writeback_worker: false,
             writeback_pending: CycleResult::default(),
             catalog_at: None,
+            reinstall_at: None,
+            recollect: Default::default(),
         }
     }
 
@@ -212,7 +247,8 @@ impl Runner {
     fn read_source(&self, source: &str, deadline: Instant) -> (Vec<Found>, ReadFailures) {
         let mut failed = ReadFailures::default();
         let timeout = deadline.saturating_duration_since(Instant::now());
-        let keys = match self.sql.select_pending(
+        let due = self.recollect.due(source);
+        let selected = match self.sql.select_pending(
             source,
             self.cfg.batch_size,
             self.cfg.collect_from,
@@ -220,12 +256,14 @@ impl Runner {
         ) {
             Ok(p) => {
                 if let Some(e) = p.edit_error {
-                    // Edit detection failed; the never-sent keys are still valid.
-                    log::error(
-                        "read: select pending collect failed",
+                    // Edit detection failed; the never-sent keys are still valid and the
+                    // sweep retries with a smaller page or later (RT-1101), so this is a
+                    // warning (item_errors -> einvoice_collect_failed), not an SQL error.
+                    log::warn(
+                        "read: edit detection failed, will retry",
                         &[("source", V::S(source)), ("error", V::S(&e))],
                     );
-                    failed.sql.push(e);
+                    failed.items.push(e);
                 }
                 p.keys
             }
@@ -235,9 +273,14 @@ impl Runner {
                     &[("source", V::S(source)), ("error", V::S(&e))],
                 );
                 failed.sql.push(e);
-                return (Vec::new(), failed);
+                if due.is_empty() {
+                    return (Vec::new(), failed);
+                }
+                // RT-2334: a hub-listed recollect key is read even when the select fails.
+                Vec::new()
             }
         };
+        let keys = crate::recollect::merge_keys(due, selected);
         let mut out = Vec::new();
         for ck in keys {
             let timeout = deadline.saturating_duration_since(Instant::now());
@@ -246,6 +289,15 @@ impl Runner {
             }
             let inv = match self.fetch_collected(&ck, timeout) {
                 Ok(inv) => inv,
+                Err(e) if e == crate::fo::NO_HEADER => {
+                    // RT-2198: skip, never send an empty header (not an item error).
+                    log::warn(
+                        "read: bill skipped, empty header",
+                        &[("key", V::S(&ck.source_ref())), ("reason", V::S(&e))],
+                    );
+                    failed.no_header.push(ck);
+                    continue;
+                }
                 Err(e) => {
                     log::error(
                         "read: fetch collected failed",
@@ -306,11 +358,37 @@ impl Runner {
             self.writeback_ensured = self.ensure_writeback(&sources, timeout, res);
         }
         let mut fo_ok = sources.contains(&"FO");
-        if fo_ok
-            && let Err(e) = self
-                .sql
+        let mut drift = if fo_ok {
+            self.sql
                 .verify_fo_charge_code_sync(&self.cfg.charge_codes(), timeout)
+        } else {
+            Ok(())
+        };
+        if let Err(e) = &drift
+            && collect_missing(e)
+            && reinstall_due(&mut self.reinstall_at, Instant::now())
         {
+            log::warn(
+                "read: collection procedures missing, reinstalling them",
+                &[("error", V::S(e))],
+            );
+            match self.sql.reinstall_collect(&sources, timeout) {
+                Ok(()) => {
+                    log::info("read: collection procedures reinstalled", &[]);
+                    drift = self
+                        .sql
+                        .verify_fo_charge_code_sync(&self.cfg.charge_codes(), timeout);
+                }
+                Err(ie) => {
+                    log::error(
+                        "read: reinstalling the collection procedures failed",
+                        &[("error", V::S(&ie))],
+                    );
+                    res.sql_errors.push(ie);
+                }
+            }
+        }
+        if let Err(e) = drift {
             fo_ok = false;
             log::error(
                 "read: FO charge-code drift check failed, skipping FO collection",
@@ -383,6 +461,7 @@ impl Runner {
             found.extend(items);
             res.sql_errors.extend(failed.sql);
             res.item_errors.extend(failed.items);
+            recollect_step::after_read(&mut self.recollect, &failed.no_header);
         }
         let mut seen: Vec<String> = Vec::new();
         for f in found {
@@ -462,11 +541,7 @@ impl Runner {
                 res.push_errors.list.push(e);
                 continue;
             }
-            if failed {
-                res.errored += 1;
-            } else {
-                res.pushed += 1;
-            }
+            recollect_step::after_push(&mut self.recollect, res, &key, failed, &pr.message);
             if let Err(e) = self.outbox.remove(&pr.source_ref) {
                 log::error(
                     "push: remove from outbox failed",
@@ -474,83 +549,6 @@ impl Runner {
                 );
                 res.outbox_errors.push(e.clone());
                 res.push_errors.list.push(e);
-            }
-        }
-    }
-
-    /// `WritebackCycle`.
-    pub fn writeback_cycle(&mut self, deadline: Instant, res: &mut CycleResult) {
-        let cmds = match self.cli.poll(deadline) {
-            Ok(c) => c,
-            Err(e) => {
-                if e != ApiError::DeviceReplaced {
-                    res.poll_failed = Some(e.to_string());
-                }
-                res.writeback_errors.api(e);
-                return;
-            }
-        };
-        self.apply_commands(cmds, deadline, res);
-    }
-
-    /// Applies polled write-back commands to SQL Server and acks the applied ones.
-    fn apply_commands(
-        &mut self,
-        cmds: Vec<crate::platform::WritebackCommand>,
-        deadline: Instant,
-        res: &mut CycleResult,
-    ) {
-        res.polled += cmds.len() as i64;
-        let mut to_ack = Vec::new();
-        for cmd in cmds {
-            let id = cmd.id.to_string();
-            if self.outbox.is_applied(&id) {
-                res.skipped += 1;
-                to_ack.push(cmd.id);
-                continue;
-            }
-            let apply = match writeback_apply_from(&cmd) {
-                Ok(a) => a,
-                Err(e) => {
-                    log::error(
-                        "writeback: map command failed",
-                        &[("command_id", V::S(&id)), ("error", V::S(&e))],
-                    );
-                    res.writeback_errors.list.push(e);
-                    continue;
-                }
-            };
-            let timeout = deadline.saturating_duration_since(Instant::now());
-            if let Err(e) = self.sql.apply_writeback(&apply, timeout) {
-                log::error(
-                    "writeback: apply failed",
-                    &[("command_id", V::S(&id)), ("error", V::S(&e))],
-                );
-                res.sql_errors.push(e.clone());
-                res.writeback_errors.list.push(e);
-                continue;
-            }
-            if let Err(e) = self.outbox.mark_applied(&id) {
-                log::error(
-                    "writeback: mark applied failed",
-                    &[("command_id", V::S(&id)), ("error", V::S(&e))],
-                );
-                res.outbox_errors.push(e.clone());
-                res.writeback_errors.list.push(e);
-                continue;
-            }
-            res.applied += 1;
-            to_ack.push(cmd.id);
-        }
-        if !to_ack.is_empty() {
-            match self.cli.ack(&to_ack, deadline) {
-                Ok(()) => res.acked += to_ack.len() as i64,
-                Err(e) => {
-                    if e != ApiError::DeviceReplaced {
-                        res.poll_failed = Some(e.to_string());
-                    }
-                    res.writeback_errors.api(e);
-                }
             }
         }
     }
@@ -573,41 +571,6 @@ impl Runner {
             res.writeback_ms = ms_since(started);
         }
         res
-    }
-
-    /// Hands write-back to a dedicated worker (RT-0785): from now on the cycle reports
-    /// what the worker did instead of polling itself.
-    pub fn hand_writeback_to_worker(&mut self) {
-        self.writeback_worker = true;
-    }
-
-    /// Applies commands the write-back worker polled, under the cycle timeout. The
-    /// outcome is returned and also kept for the next cycle's log, heartbeat and problems.
-    pub fn apply_polled_writeback(
-        &mut self,
-        cmds: Vec<crate::platform::WritebackCommand>,
-    ) -> CycleResult {
-        let started = Instant::now();
-        let mut res = CycleResult::default();
-        self.apply_commands(cmds, started + self.cfg.cycle_timeout, &mut res);
-        res.writeback_ms = ms_since(started);
-        self.writeback_pending.absorb_writeback(res.clone());
-        res
-    }
-
-    /// What the write-back worker did since the last cycle (tests).
-    #[cfg(test)]
-    pub fn take_writeback_pending(&mut self) -> CycleResult {
-        std::mem::take(&mut self.writeback_pending)
-    }
-
-    /// Records a failed write-back poll of the worker for the next cycle's report.
-    pub fn note_writeback_poll_error(&mut self, e: ApiError) {
-        let w = &mut self.writeback_pending;
-        if e != ApiError::DeviceReplaced {
-            w.poll_failed = Some(e.to_string());
-        }
-        w.writeback_errors.api(e);
     }
 
     /// `refreshHubConfig`.
@@ -636,6 +599,8 @@ impl Runner {
             }
             Ok(remote) => {
                 self.config_stale_streak = 0;
+                self.diagnose_requested = remote.diagnose_requested;
+                self.recollect.apply_sql(&self.sql, &remote.recollect);
                 let same = match (self.cfg.collect_from, remote.collect_from) {
                     (Some(a), Some(b)) => a.unix_nanos() == b.unix_nanos(),
                     (None, None) => true,
@@ -704,6 +669,11 @@ impl Runner {
         }
     }
 
+    /// Whether the hub's latest config asked for a fresh sender diagnostic.
+    pub fn diagnose_requested(&self) -> bool {
+        self.diagnose_requested
+    }
+
     /// Consecutive failed hub-config refreshes.
     pub fn config_stale_streak(&self) -> u32 {
         self.config_stale_streak
@@ -755,41 +725,13 @@ pub fn heartbeat_version() -> String {
 struct ReadFailures {
     sql: Vec<String>,
     items: Vec<String>,
-}
-
-/// `writebackApplyFrom`.
-pub fn writeback_apply_from(
-    cmd: &crate::platform::WritebackCommand,
-) -> Result<WritebackApply, String> {
-    let Some((bill_type, bill_id)) = cmd.source_ref.split_once(':') else {
-        return Err(format!("agent: malformed source_ref {:?}", cmd.source_ref));
-    };
-    let mut a = WritebackApply {
-        bill_id: bill_id.to_owned(),
-        bill_type: bill_type.to_owned(),
-        issued_at: cmd.issued_at,
-        ..Default::default()
-    };
-    match cmd.kind.as_str() {
-        "SET_INVOICE_NUMBER" => {
-            a.invoice_number = cmd.invoice_number.clone();
-            a.ky_hieu = cmd.ky_hieu.clone();
-        }
-        "SET_MA_CQT" => a.ma_cqt = cmd.ma_cqt.clone(),
-        other => {
-            return Err(format!(
-                "agent: unknown writeback command type {other:?} for {}",
-                cmd.source_ref
-            ));
-        }
-    }
-    Ok(a)
+    /// Keys skipped for an empty folio header (RT-2198).
+    no_header: Vec<CollectKey>,
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::platform::WritebackCommand;
 
     #[test]
     fn heartbeat_names_the_host_binary() {
@@ -816,33 +758,40 @@ mod tests {
     }
 
     #[test]
+    fn missing_collect_objects_are_recognised_from_the_drift_error() {
+        // RT-2058: Wyndham enrolled while the bundle failed; the module stayed degraded forever.
+        assert!(collect_missing(
+            "agent: drift check: installed sp_FetchFO not found in sys.sql_modules"
+        ));
+        assert!(collect_missing(
+            "agent: drift check: installed dbo.MMEI_SourceHash not found in sys.sql_modules"
+        ));
+        // A real drift (charge codes differ) is not repaired by reinstalling over it.
+        assert!(!collect_missing(
+            "agent: sp_FetchFO charge-code predicate drifted from the config"
+        ));
+        assert!(!collect_missing(
+            "agent: drift check: read sp_FetchFO definition: timeout"
+        ));
+    }
+
+    #[test]
+    fn collect_reinstall_is_tried_at_startup_then_every_ten_minutes() {
+        let t0 = Instant::now();
+        let mut last = None;
+        assert!(reinstall_due(&mut last, t0));
+        assert!(!reinstall_due(&mut last, t0 + Duration::from_secs(30)));
+        assert!(!reinstall_due(
+            &mut last,
+            t0 + REINSTALL_EVERY - Duration::from_secs(1)
+        ));
+        assert!(reinstall_due(&mut last, t0 + REINSTALL_EVERY));
+    }
+
+    #[test]
     fn sources() {
         assert_eq!(sources_for(""), vec!["FO", "POS"]);
         assert_eq!(sources_for("POS"), vec!["POS"]);
         assert_eq!(sources_for("x"), vec!["FO", "POS"]);
-    }
-
-    #[test]
-    fn writeback_mapping() {
-        let mut c = WritebackCommand {
-            source_ref: "FO:123".into(),
-            kind: "SET_INVOICE_NUMBER".into(),
-            invoice_number: "7".into(),
-            ky_hieu: "1C26TAA".into(),
-            ..Default::default()
-        };
-        let a = writeback_apply_from(&c).unwrap();
-        assert_eq!(
-            (
-                a.bill_type.as_str(),
-                a.bill_id.as_str(),
-                a.invoice_number.as_str()
-            ),
-            ("FO", "123", "7")
-        );
-        c.kind = "SET_SOMETHING".into();
-        assert!(writeback_apply_from(&c).is_err());
-        c.source_ref = "nocolon".into();
-        assert!(writeback_apply_from(&c).is_err());
     }
 }

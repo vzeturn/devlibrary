@@ -1,9 +1,10 @@
 import type { Env } from '../env';
 import { limited, parseCommitFeed, parsePatch } from './githubFallback';
 import { testRunsView } from './testRuns';
+import { AUDIT_DEFAULT_LIMIT, AUDIT_MAX_LIMIT, auditView } from './mcpAudit';
 
 /** The repository the console reads (public on GitHub; no token involved). */
-export const REPO = 'vzeturn/DevLibrary';
+export const REPO = 'vzeturn/devlibrary';
 /** Largest file or admin answer handed back to the caller, in characters. */
 export const MAX_TEXT = 200_000;
 
@@ -19,6 +20,8 @@ export interface ToolContext {
 interface ToolDef {
   name: string;
   description: string;
+  /** What calling it can do; get_project_ops reports it. */
+  access: 'read' | 'write';
   inputSchema: Record<string, unknown>;
   run: (ctx: ToolContext, args: Record<string, unknown>) => Promise<unknown>;
 }
@@ -34,10 +37,19 @@ function arg(args: Record<string, unknown>, name: string, pattern?: RegExp): str
   return v;
 }
 
+function optInt(args: Record<string, unknown>, name: string, min: number): number | undefined {
+  const v = args[name];
+  if (v === undefined || v === null) return undefined;
+  if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < min) throw new ToolError(`invalid ${name}`);
+  return v;
+}
+
 function optArg(args: Record<string, unknown>, name: string, pattern?: RegExp): string | undefined {
   return args[name] === undefined || args[name] === null || args[name] === '' ? undefined : arg(args, name, pattern);
 }
 
+const NO_RT =
+  'agent-hub has no client or credential that reads Request Tracking (RT_API_TOKEN only authenticates calls from RT to this hub). Read it in Request Tracking.';
 const ID = /^[A-Za-z0-9._-]{1,64}$/;
 const REF = /^[A-Za-z0-9._/-]{1,100}$/;
 const REPO_PATH = /^(?!.*\.\.)[A-Za-z0-9._/@ -]{0,300}$/;
@@ -182,6 +194,7 @@ export function surveySummary(survey: Record<string, unknown>): unknown {
 const TOOLS: ToolDef[] = [
   {
     name: 'hub_test_results',
+    access: 'read',
     description: 'Latest published test runs: suite agent-hub (pnpm typecheck + vitest) or cargo (clippy + cargo test --workspace of the Rust crates, any commit). Commit, counts, typecheck (clippy for cargo), failures. Newest first.',
     inputSchema: obj({ suite: str('Suite name: agent-hub (pnpm typecheck + vitest, default) or cargo (cargo clippy -D warnings as typecheck + cargo test --workspace, run isolated: no secrets, no network).'), limit: { type: 'integer', minimum: 1, maximum: 20, description: 'Runs to return (default 1).' } }),
     run: async (ctx, a) => {
@@ -193,6 +206,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'repo_file',
+    access: 'read',
     description: `Reads one file of the ${REPO} repository at a ref (default main), as text.`,
     inputSchema: obj({ path: str('Path from the repository root, e.g. crates/dl-agent/README.md.'), ref: str('Branch, tag or commit (default main).') }, ['path']),
     run: async (ctx, a) => {
@@ -207,6 +221,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'repo_list',
+    access: 'read',
     description: `Lists a directory of the ${REPO} repository at a ref (default main).`,
     inputSchema: obj({ path: str('Directory from the repository root ("" = root).'), ref: str('Branch, tag or commit (default main).') }),
     run: async (ctx, a) => {
@@ -224,6 +239,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'repo_commits',
+    access: 'read',
     description: `Latest commits on a branch of ${REPO} (default main): sha, date, subject.`,
     inputSchema: obj({ ref: str('Branch (default main).'), limit: { type: 'integer', minimum: 1, maximum: 30 } }),
     run: async (ctx, a) => {
@@ -238,6 +254,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'repo_pull',
+    access: 'read',
     description: `One pull request of ${REPO}: title, state, merged, head and base commits, description, and the files it changes (status, line counts, patch excerpt).`,
     inputSchema: obj({ number: { type: 'integer', minimum: 1, description: 'Pull request number, e.g. 65.' } }, ['number']),
     run: async (ctx, a) => {
@@ -265,6 +282,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'repo_commit',
+    access: 'read',
     description: `One commit of ${REPO} (full or short sha): message, author date, parents and the files it changes (status, line counts, patch excerpt).`,
     inputSchema: obj({ sha: str('Commit sha, e.g. f241daf.') }, ['sha']),
     run: async (ctx, a) => {
@@ -279,6 +297,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'admin_get',
+    access: 'read',
     description:
       'Read-only call of any GET route of the hub admin API (services/agent-hub/README.md lists them), e.g. /admin/agents, /admin/releases, /admin/reports?tenant_id=…. Bundle downloads and the HTML status page are refused.',
     inputSchema: obj({ path: str('Path starting with /admin/, query string included.') }, ['path']),
@@ -286,6 +305,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'list_agents',
+    access: 'read',
     description: 'Agents with version, channel, last heartbeat, modules and the products attached; optionally one tenant.',
     inputSchema: obj({ tenant_id: str('Tenant id (optional).'), include_revoked: str('"1" also lists revoked agents (default: live machines only).') }),
     run: (ctx, a) =>
@@ -293,18 +313,21 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'get_agent',
+    access: 'read',
     description: 'One agent: identity, heartbeat, modules, products.',
     inputSchema: obj({ agent_id: str('Agent id.') }, ['agent_id']),
     run: (ctx, a) => adminJson(ctx, `/admin/agents/${arg(a, 'agent_id', ID)}`),
   },
   {
     name: 'agent_selftest',
+    access: 'read',
     description: 'Last self-test runs an agent uploaded (pass/warn/fail per check).',
     inputSchema: obj({ agent_id: str('Agent id.') }, ['agent_id']),
     run: (ctx, a) => adminJson(ctx, `/admin/agents/${arg(a, 'agent_id', ID)}/selftest`),
   },
   {
     name: 'agent_survey',
+    access: 'read',
     description:
       'Last site survey an agent sent (PROTOCOL §9.5; facts, never a secret), with a summary first: where its SQL login came from (login_source / sql_source) and, per database, how it signed in (session.auth_scheme, tds, server_port, instance, encryption, tls), engine and warnings.',
     inputSchema: obj({ agent_id: str('Agent id.') }, ['agent_id']),
@@ -317,22 +340,58 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'list_releases',
+    access: 'read',
     description: 'Published releases per product and channel.',
     inputSchema: obj({}),
     run: (ctx) => adminJson(ctx, '/admin/releases'),
   },
   {
     name: 'release_gate',
+    access: 'read',
     description: 'Whether a canary release may be promoted to stable, with the reasons.',
     inputSchema: obj({ product: str('Product, e.g. dl-agent.'), version: str('Version x.y.z.') }, ['product', 'version']),
     run: (ctx, a) => adminJson(ctx, `/admin/releases/${arg(a, 'product', /^[a-z][a-z0-9-]{1,31}$/)}/${arg(a, 'version', /^\d+\.\d+\.\d+$/)}/gate`),
   },
   {
     name: 'list_reports',
+    access: 'read',
     description: 'Problem reports from agents, grouped by fingerprint; filter by tenant or severity.',
     inputSchema: obj({ tenant_id: str('Tenant id (optional).'), severity: { type: 'string', enum: ['info', 'warning', 'error', 'critical'] } }),
     run: (ctx, a) =>
       adminJson(ctx, `/admin/reports${qs({ tenant_id: optArg(a, 'tenant_id', ID), severity: optArg(a, 'severity', /^(info|warning|error|critical)$/) })}`),
+  },
+  {
+    name: 'list_admin_audit',
+    access: 'read',
+    description:
+      "Who changed what through this hub's admin API (e.g. path \"promote\"), newest first: time, actor (e-mail and service token masked), method, path, HTTP status, error code and a few request fields (force, product, version, channel, kind, tenant_id, site_id). Reads are not recorded. Does not cover Request Tracking actions such as handover_project: RT records those, not this hub.",
+    inputSchema: obj({
+      path: str('Only paths containing this text, e.g. promote (optional).'),
+      actor: str('Exact actor, unmasked: admin-token, a full e-mail or service-token:<id> (optional).'),
+      since: { type: 'integer', minimum: 0, description: 'Unix seconds; only entries at or after it (optional).' },
+      limit: { type: 'integer', minimum: 1, description: `Rows, default ${AUDIT_DEFAULT_LIMIT}, at most ${AUDIT_MAX_LIMIT}.` },
+    }),
+    run: (ctx, a) =>
+      auditView(ctx.env.DB, {
+        path: optArg(a, 'path'),
+        actor: optArg(a, 'actor'),
+        since: optInt(a, 'since', 0),
+        limit: optInt(a, 'limit', 1) ?? AUDIT_DEFAULT_LIMIT,
+      }),
+  },
+  {
+    name: 'get_project_ops',
+    access: 'read',
+    description:
+      'What this MCP server can do now for project dev-library: every tool with its access class (read or write). It cannot read the Request Tracking handover text or handover_project history, and says why.',
+    inputSchema: obj({}),
+    run: async () => ({
+      project: 'dev-library',
+      source: 'live tool registry of the agent-hub MCP server',
+      mcp_tools: TOOLS.map(({ name, access }) => ({ name, access })),
+      handover: { available: false, reason: NO_RT },
+      handover_history: { available: false, reason: `handover_project calls are recorded by Request Tracking, not by this hub. ${NO_RT}` },
+    }),
   },
 ];
 

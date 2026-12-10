@@ -70,7 +70,7 @@ pub(crate) fn connect(cfg: &dl_tds::Config, ctx: &Ctx) -> std::result::Result<Cl
     if ctx.is_done() {
         return Err(Error::cancelled());
     }
-    match Client::connect(cfg) {
+    match crate::config::sql::connect(cfg) {
         Ok(mut c) => {
             c.take_messages();
             Ok(c)
@@ -136,13 +136,42 @@ pub trait OrderGrantsProbe: Send + Sync {
 }
 
 /// The permissions that stand for the order scripts (`SqlOrderGrantsProbe.Checked`):
-/// object, permission, column.
-pub const CHECKED: [(&str, &str, Option<&str>); 4] = [
+/// object, permission, column; with the shift and cash-log writes of script 150 (RT-1427).
+/// `PONumber` is script 200 (RT-1413, RT-1425); a column the build lacks is probed as NULL
+/// ([`MONEY_COLUMN_PROBE_SQL`]) and not reported.
+pub const CHECKED: [(&str, &str, Option<&str>); 9] = [
     ("dbo.PostITrn", "EXECUTE", None),
     ("dbo.tmpInvoice", "INSERT", None),
     ("dbo.tmpInvoice", "UPDATE", Some("NGuest")),
     ("dbo.tmpTrn", "UPDATE", Some("CheckNo")),
+    ("dbo.CashierShift", "INSERT", None),
+    ("dbo.CashierShift", "UPDATE", Some("CashEnd")),
+    ("dbo.ShiftMoney", "DELETE", None),
+    ("dbo.DailyCashLog", "INSERT", None),
+    ("dbo.tmpInvoice", "UPDATE", Some("PONumber")),
 ];
+
+/// The wide grant left over from RT-1425 (script 210, gone), read as `pda_sync` in the POS
+/// database as `1 - flag`: `0` is a writer-role membership or the database-wide EXECUTE still
+/// held. It makes the service self-repair apply script 270 (RT-1429), which removes both.
+pub const FULL_RW_SQL: &str = "SELECT 1 - IS_MEMBER(N'db_datawriter'), \
+     1 - HAS_PERMS_BY_NAME(NULL, N'DATABASE', N'EXECUTE');";
+
+/// The still-wide entries of [`FULL_RW_SQL`]'s row: `0` is still held (to revoke), `NULL`
+/// (unknown) is not reported.
+pub fn full_rw_missing(
+    writer: Option<&dl_tds::Value>,
+    execute: Option<&dl_tds::Value>,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    if writer == Some(&dl_tds::Value::I32(0)) {
+        out.push("REVOKE ROLE db_datawriter".to_owned());
+    }
+    if execute == Some(&dl_tds::Value::I32(0)) {
+        out.push("REVOKE EXECUTE DATABASE".to_owned());
+    }
+    out
+}
 
 /// The per-RVC counters of `100_sequence_grants.sql` (RT-0654) that `pda_sync` may not
 /// update, as `dbo.LastCheck4` (`SqlOrderGrantsProbe.CounterGrantsSql`). The candidates are
@@ -174,6 +203,40 @@ pub fn counter_grants_missing(rows: &[dl_tds::Value]) -> Vec<String> {
         .collect()
 }
 
+/// One column grant of [`super::admin::MONEY_GRANTS`]: NULL (not reported) when the table is
+/// visible but has no such column, else `HAS_PERMS_BY_NAME` on the column.
+pub const MONEY_COLUMN_PROBE_SQL: &str = "SELECT CASE WHEN OBJECT_ID(@obj, N'U') IS NOT NULL AND COL_LENGTH(@obj, @column) IS NULL THEN NULL ELSE HAS_PERMS_BY_NAME(@obj, N'OBJECT', @permission, @column, N'COLUMN') END;";
+
+/// The tables script 150 grants on only when `OBJECT_ID(obj, N'U')` finds a user table (and
+/// that the `TxnShiftGrants` exists check skips the same way). RT-2406: at An Lâm Ninh Vân Bay
+/// `dbo.DailyCashLog` is not a user table, so the setup granted nothing, the exists check read
+/// "applied" and `HAS_PERMS_BY_NAME` on the other object read 0: SQL_GRANTS_MISSING
+/// (fingerprint 2c662a12016d4291) on every service start for a grant no script can give.
+pub const USER_TABLE_GUARDED: [&str; 3] =
+    ["dbo.CashierShift", "dbo.ShiftMoney", "dbo.DailyCashLog"];
+
+/// A [`USER_TABLE_GUARDED`] permission: NULL (not reported, as script 150 grants nothing) when
+/// the object is seen and is not a user table.
+pub const USER_TABLE_PROBE_SQL: &str = "SELECT CASE WHEN OBJECT_ID(@obj) IS NOT NULL AND OBJECT_ID(@obj, N'U') IS NULL THEN NULL ELSE HAS_PERMS_BY_NAME(@obj, N'OBJECT', @permission) END;";
+
+/// A [`USER_TABLE_GUARDED`] column permission: NULL when the object is seen and is not a user
+/// table, or is a user table that lacks the column (script 150 guards each column with
+/// `COL_LENGTH`).
+pub const USER_TABLE_COLUMN_PROBE_SQL: &str = "SELECT CASE WHEN (OBJECT_ID(@obj) IS NOT NULL AND OBJECT_ID(@obj, N'U') IS NULL) OR (OBJECT_ID(@obj, N'U') IS NOT NULL AND COL_LENGTH(@obj, @column) IS NULL) THEN NULL ELSE HAS_PERMS_BY_NAME(@obj, N'OBJECT', @permission, @column, N'COLUMN') END;";
+
+/// The probe of one [`CHECKED`] entry.
+pub fn checked_probe_sql(obj: &str, column: Option<&str>) -> &'static str {
+    let guarded = USER_TABLE_GUARDED.contains(&obj);
+    match (column, guarded) {
+        (None, false) => "SELECT HAS_PERMS_BY_NAME(@obj, N'OBJECT', @permission);",
+        (None, true) => USER_TABLE_PROBE_SQL,
+        // HAS_PERMS_BY_NAME reads 0 for a column the build lacks (PONumber on an
+        // old build, RT-1425): such a column has nothing to grant and is NULL here.
+        (Some(_), false) => MONEY_COLUMN_PROBE_SQL,
+        (Some(_), true) => USER_TABLE_COLUMN_PROBE_SQL,
+    }
+}
+
 /// The real grants probe (`SqlOrderGrantsProbe`).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SqlOrderGrantsProbe;
@@ -190,13 +253,10 @@ impl OrderGrantsProbe for SqlOrderGrantsProbe {
         let mut missing = Vec::new();
         for (obj, permission, column) in CHECKED {
             let mut params = vec![Param::new("obj", obj), Param::new("permission", permission)];
-            let sql = match column {
-                None => "SELECT HAS_PERMS_BY_NAME(@obj, N'OBJECT', @permission);",
-                Some(col) => {
-                    params.push(Param::new("column", col));
-                    "SELECT HAS_PERMS_BY_NAME(@obj, N'OBJECT', @permission, @column, N'COLUMN');"
-                }
-            };
+            if let Some(col) = column {
+                params.push(Param::new("column", col));
+            }
+            let sql = checked_probe_sql(obj, column);
             let r = run(&mut c, sql, &params, PROBE_TIMEOUT, ctx)?;
             let granted = r.rows().first().and_then(|row| row.value(0)).cloned();
             // NULL: the object is not in this build, which no grant can fix.
@@ -207,6 +267,40 @@ impl OrderGrantsProbe for SqlOrderGrantsProbe {
                 });
             }
         }
+        // The money verbs (180_money_grants.sql, ADR 0174): a store enrolled before 1.3.48
+        // lacks them, and the old four checks above would call its grants complete.
+        for (table, permission, columns) in super::admin::MONEY_GRANTS {
+            let obj = format!("dbo.{table}");
+            // A column grant is probed per column: on the table it reads 0 although every
+            // column the batches write is granted. NULL (no such column) is not reported.
+            let targets: Vec<Option<&str>> = if columns.is_empty() {
+                vec![None]
+            } else {
+                columns.iter().map(|c| Some(*c)).collect()
+            };
+            for column in targets {
+                let mut params = vec![
+                    Param::new("obj", obj.as_str()),
+                    Param::new("permission", *permission),
+                ];
+                let sql = match column {
+                    None => "SELECT HAS_PERMS_BY_NAME(@obj, N'OBJECT', @permission);",
+                    // HAS_PERMS_BY_NAME reads 0, not NULL, for a column the build lacks:
+                    // a visible table without the column has nothing to grant (as script 180).
+                    Some(col) => {
+                        params.push(Param::new("column", col));
+                        MONEY_COLUMN_PROBE_SQL
+                    }
+                };
+                let r = run(&mut c, sql, &params, PROBE_TIMEOUT, ctx)?;
+                if r.rows().first().and_then(|row| row.value(0)) == Some(&dl_tds::Value::I32(0)) {
+                    missing.push(match column {
+                        None => format!("{permission} {obj}"),
+                        Some(col) => format!("{permission} {obj}({col})"),
+                    });
+                }
+            }
+        }
         let r = run(&mut c, COUNTER_GRANTS_SQL, &[], PROBE_TIMEOUT, ctx)?;
         let names: Vec<dl_tds::Value> = r
             .rows()
@@ -214,6 +308,12 @@ impl OrderGrantsProbe for SqlOrderGrantsProbe {
             .filter_map(|row| row.value(0).cloned())
             .collect();
         missing.extend(counter_grants_missing(&names));
+        let r = run(&mut c, FULL_RW_SQL, &[], PROBE_TIMEOUT, ctx)?;
+        let row = r.rows().first();
+        missing.extend(full_rw_missing(
+            row.and_then(|row| row.value(0)),
+            row.and_then(|row| row.value(1)),
+        ));
         Ok(missing)
     }
 }
@@ -226,6 +326,70 @@ pub fn is_permission_denied(f: &SqlFailure) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn guarded_probes_still_report_an_object_the_login_cannot_see() {
+        const SEEN_NOT_USER_TABLE: &str =
+            "OBJECT_ID(@obj) IS NOT NULL AND OBJECT_ID(@obj, N'U') IS NULL";
+        // Review of PR #385: pda_sync reads OBJECT_ID(@obj, N'U') as NULL on a table it has
+        // no rights on, so the skip needs the object seen (OBJECT_ID(@obj)) and not a table.
+        for sql in [USER_TABLE_PROBE_SQL, USER_TABLE_COLUMN_PROBE_SQL] {
+            assert!(sql.contains(SEEN_NOT_USER_TABLE), "{sql}");
+            assert!(!sql.contains("WHEN OBJECT_ID(@obj, N'U') IS NULL"), "{sql}");
+            assert!(!sql.contains("OR COL_LENGTH"), "{sql}");
+        }
+        assert!(
+            USER_TABLE_COLUMN_PROBE_SQL.contains(
+                "OBJECT_ID(@obj, N'U') IS NOT NULL AND COL_LENGTH(@obj, @column) IS NULL"
+            )
+        );
+    }
+
+    #[test]
+    fn shift_and_cash_log_probes_skip_what_script_150_cannot_grant() {
+        // RT-2406: every object script 150 guards with OBJECT_ID(.., N'U') is probed the same
+        // way, so a non-table DailyCashLog reads NULL instead of a permanent 0.
+        let script = include_str!("../../assets/sql/150_txn_shift_grants.sql");
+        for obj in USER_TABLE_GUARDED {
+            assert!(
+                script.contains(&format!("IF OBJECT_ID(N'{obj}', N'U') IS NOT NULL")),
+                "{obj}"
+            );
+        }
+        for (obj, _, column) in CHECKED {
+            let sql = checked_probe_sql(obj, column);
+            let in_150 = script.contains(&format!("ON OBJECT::{obj} "));
+            assert_eq!(
+                sql.contains("OBJECT_ID(@obj, N'U') IS NULL"),
+                in_150,
+                "{obj}"
+            );
+            if column.is_some() {
+                assert!(sql.contains("COL_LENGTH(@obj, @column) IS NULL"), "{obj}");
+            }
+        }
+        assert_eq!(
+            checked_probe_sql("dbo.DailyCashLog", None),
+            USER_TABLE_PROBE_SQL
+        );
+        assert_eq!(
+            checked_probe_sql("dbo.PostITrn", None),
+            "SELECT HAS_PERMS_BY_NAME(@obj, N'OBJECT', @permission);"
+        );
+    }
+
+    #[test]
+    fn full_rw_probe_reports_only_a_wide_writer_role_or_execute_still_held() {
+        assert!(FULL_RW_SQL.contains("1 - IS_MEMBER(N'db_datawriter')"));
+        assert!(FULL_RW_SQL.contains("HAS_PERMS_BY_NAME(NULL, N'DATABASE', N'EXECUTE')"));
+        let (no, yes) = (dl_tds::Value::I32(0), dl_tds::Value::I32(1));
+        assert_eq!(
+            full_rw_missing(Some(&no), Some(&no)),
+            ["REVOKE ROLE db_datawriter", "REVOKE EXECUTE DATABASE"]
+        );
+        assert!(full_rw_missing(Some(&yes), Some(&yes)).is_empty());
+        assert!(full_rw_missing(Some(&dl_tds::Value::Null), None).is_empty());
+    }
 
     #[test]
     fn counter_grants_probe_names_each_counter_pda_sync_may_not_update() {

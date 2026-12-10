@@ -38,9 +38,29 @@ pub fn pms_site_selftest() -> SelfTest {
     SelfTest { module: NAME, run }
 }
 
-/// Runs every row (the `selftest` command calls it too).
+/// Runs every row of every binding (the `selftest` command calls it too). The default
+/// binding's rows keep their ids; a named binding's rows are `<name>.<id>` and titled
+/// `[<name>] ...`.
 pub fn run(ctx: &ModuleContext) -> Vec<Check> {
-    let settings = Settings::from_config(ctx.config());
+    let base = Settings::from_config(ctx.config());
+    let all = super::binding::discover(&base, &|k| std::env::var(k).unwrap_or_default());
+    let mut out = Vec::new();
+    for b in all {
+        let mut rows = run_binding(ctx, &b.settings);
+        if !b.is_default() {
+            for r in &mut rows {
+                r.id = format!("{}.{}", b.name, r.id);
+                r.title = format!("[{}] {}", b.name, r.title);
+            }
+        }
+        out.extend(rows);
+    }
+    out
+}
+
+/// The rows of one binding.
+pub fn run_binding(ctx: &ModuleContext, settings: &Settings) -> Vec<Check> {
+    let settings = settings.clone();
     let title = "Enroll config present";
     let cfg = match prepare(&settings) {
         Prepared::Waiting {

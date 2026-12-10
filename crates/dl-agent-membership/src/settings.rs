@@ -18,6 +18,11 @@
 //! default_breakfast_code ("BFF", "" = not written), extra_bed_write_mode (SMILE_SPECIAL)
 //! ```
 //!
+//! `sql_mode` (RT-2055 R3) picks how the module's SQL runs: `legacy` (default) sends each
+//! statement on the module's own session, `registry` runs each session as one transaction
+//! through the dl-agent-ops executor and refuses any statement the op registry does not
+//! register. An unknown value keeps `legacy`. See `docs/runbooks/membership-registry-switch.md`.
+//!
 //! `enabled` is read by the supervisor (the module is opt-in). The other keys mirror the
 //! .NET `appsettings.json` sections (`Worker`, `CheckoutScan`, `AvailabilityScan`,
 //! `FolioObservationScan`, `Smile`, `Earn`) with the same defaults; absent or wrongly typed
@@ -31,6 +36,7 @@ use dl_json::Value;
 
 use crate::config;
 use crate::jobs::beds::{MODE_FOLD_LEGACY, MODE_SMILE_SPECIAL};
+use crate::sqlreg::SqlMode;
 
 /// The .NET `FullCapabilities`: what the agent tells the hub it understands.
 pub const FULL_CAPABILITIES: [&str; 7] = [
@@ -71,6 +77,8 @@ pub struct Settings {
     pub rooms: RoomSettings,
     /// `Smile`, write side.
     pub write: WriteSettings,
+    /// `sql_mode`: how the module's SQL runs.
+    pub sql_mode: SqlMode,
     /// `Smile` and `Earn` (read side only).
     pub smile: SmileSettings,
     /// `CheckoutScan`.
@@ -296,6 +304,11 @@ impl Settings {
                 earn_charge_codes: strings(v, "earn_charge_codes").unwrap_or_default(),
                 member_discount_code: str_or(v, "member_discount_code", ""),
             },
+            sql_mode: v
+                .get("sql_mode")
+                .and_then(Value::as_str)
+                .and_then(SqlMode::parse)
+                .unwrap_or_default(),
             write: WriteSettings {
                 write_lock_timeout_ms: v
                     .get("write_lock_timeout_ms")
@@ -323,6 +336,17 @@ mod tests {
     use dl_json::json;
 
     use super::*;
+
+    #[test]
+    fn sql_mode_defaults_to_legacy_and_reads_registry() {
+        let s = |v: Value| Settings::from_config(&v, Path::new("/data")).sql_mode;
+        assert_eq!(s(Value::Null), SqlMode::Legacy);
+        assert_eq!(s(json!({"sql_mode": "registry"})), SqlMode::Registry);
+        assert_eq!(s(json!({"sql_mode": " legacy "})), SqlMode::Legacy);
+        // An unknown value or a wrong type is not a switch.
+        assert_eq!(s(json!({"sql_mode": "turbo"})), SqlMode::Legacy);
+        assert_eq!(s(json!({"sql_mode": true})), SqlMode::Legacy);
+    }
 
     #[test]
     fn defaults_follow_the_dotnet_appsettings() {

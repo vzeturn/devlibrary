@@ -30,6 +30,7 @@ fn settings(cfg: &Path, state: Option<&Path>) -> Settings {
     Settings {
         config_path: Some(cfg.to_owned()),
         state_dir: state.map(Path::to_owned),
+        isolated: false,
     }
 }
 

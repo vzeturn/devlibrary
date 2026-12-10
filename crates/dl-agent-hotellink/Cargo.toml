@@ -22,6 +22,12 @@ dl-winsvc.workspace = true
 dl-log.workspace = true
 dl-cli.workspace = true
 dl-winos.workspace = true
+# The op registry and its executor (RT-2055 R4): the registry SQL mode runs through it.
+dl-agent-ops.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+# The scripted TDS server behind the recorded-wire diff test (RT-2055 R4).
+dl-tds = { workspace = true, features = ["fake-server"] }

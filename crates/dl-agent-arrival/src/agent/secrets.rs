@@ -5,7 +5,7 @@
 
 use std::io::Write;
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{Arc, PoisonError, RwLock};
 
 use crate::contracts::values::parse_base64;
 use dl_json::Value;
@@ -198,14 +198,57 @@ impl Identity {
 }
 
 /// `TenantKeyStore`: `TenantKey` from the settings when set, else the key file. Loaded on first
-/// use and kept (a failure too, as `Lazy` does). Unlike the .NET store it never makes a key on
+/// use and kept (a failure too, as `Lazy` does); [`TenantKeyStore::import`] swaps it at run
+/// time (RT-2112) so the next wrap/unwrap uses the restored key without a restart. Unlike the .NET store it never makes a key on
 /// its own: a new key would leave the legal vault and the cloud data sealed by the old one
 /// unreadable. Only the enrol of a fresh install ([`TenantKeyStore::create`]) makes one.
 #[derive(Debug)]
 pub struct TenantKeyStore {
     configured: String,
     file: std::path::PathBuf,
-    vault: OnceLock<Result<TenantKeyVault, String>>,
+    vault: RwLock<Option<Result<Arc<TenantKeyVault>, String>>>,
+    record_install: Option<std::path::PathBuf>,
+}
+
+/// What [`TenantKeyStore::import`] did (fingerprints only, never the key).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ImportOutcome {
+    /// The current key already has this fingerprint: nothing written.
+    Unchanged {
+        /// The key's fingerprint.
+        fingerprint: String,
+    },
+    /// The key file was replaced and the vault swapped.
+    Imported {
+        /// The new key's fingerprint.
+        fingerprint: String,
+        /// The replaced key's fingerprint (`none` when there was no key).
+        previous: String,
+        /// The copy of the replaced key file (`None` when there was no file).
+        backup: Option<std::path::PathBuf>,
+    },
+}
+
+/// Why [`TenantKeyStore::import`] refused (fixed codes, safe to send to the cloud).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ImportRefusal {
+    /// `Agent:TenantKey` is set and would win over the file: the operator must clear it.
+    ConfigKeySet,
+    /// The key is not 32 bytes.
+    BadKey,
+    /// The current key file cannot be read, backed up or replaced.
+    WriteFailed,
+}
+
+impl ImportRefusal {
+    /// The code sent back.
+    pub fn code(&self) -> &'static str {
+        match self {
+            ImportRefusal::ConfigKeySet => "config-key-set",
+            ImportRefusal::BadKey => "bad-key",
+            ImportRefusal::WriteFailed => "write-failed",
+        }
+    }
 }
 
 impl TenantKeyStore {
@@ -214,8 +257,17 @@ impl TenantKeyStore {
         TenantKeyStore {
             configured: configured.to_string(),
             file,
-            vault: OnceLock::new(),
+            vault: RwLock::new(None),
+            record_install: None,
         }
+    }
+
+    /// Keeps the enrol record of `install` (`data/dl-enroll.json`) in step with an import, so
+    /// `status` and the metrics report the restored key's source (`imported`).
+    #[must_use]
+    pub fn with_enroll_record(mut self, install: &Path) -> TenantKeyStore {
+        self.record_install = Some(install.to_path_buf());
+        self
     }
 
     /// The key vault, loading the key on first use (never creating one).
@@ -223,17 +275,106 @@ impl TenantKeyStore {
     /// # Errors
     /// [`Error::Crypto`] with why the key could not be had (never the key), [`missing`] when
     /// there is none.
-    pub fn vault(&self) -> Result<&TenantKeyVault, Error> {
-        self.vault
-            .get_or_init(|| {
-                let key = self
-                    .load_existing()
-                    .map_err(|e| e.to_string())?
-                    .ok_or_else(|| missing(&self.file))?;
-                TenantKeyVault::new(&key).map_err(|e| e.to_string())
-            })
+    pub fn vault(&self) -> Result<Arc<TenantKeyVault>, Error> {
+        if let Some(loaded) = self
+            .vault
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
             .as_ref()
-            .map_err(|e| Error::Crypto(e.clone()))
+        {
+            return loaded.clone().map_err(Error::Crypto);
+        }
+        let mut slot = self.vault.write().unwrap_or_else(PoisonError::into_inner);
+        slot.get_or_insert_with(|| self.load_vault())
+            .clone()
+            .map_err(Error::Crypto)
+    }
+
+    fn load_vault(&self) -> Result<Arc<TenantKeyVault>, String> {
+        let key = self
+            .load_existing()
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| missing(&self.file))?;
+        TenantKeyVault::new(&key)
+            .map(Arc::new)
+            .map_err(|e| e.to_string())
+    }
+
+    /// The key file this store reads.
+    pub fn file(&self) -> &Path {
+        &self.file
+    }
+
+    /// `crypto.import-key` (RT-2112): puts `key` (already checked by the caller against its
+    /// fingerprint and a probe) in place of the current key. The current key file is copied to
+    /// `<file>.replaced-<UTC yyyyMMddHHmmss>.bak` (kept as it is, same DPAPI seal, never
+    /// deleted), the new key written beside it and renamed over the file, and the in-memory
+    /// vault swapped. Refused when `Agent:TenantKey` is set: it would win over the file, and
+    /// the config is never edited here.
+    ///
+    /// # Errors
+    /// [`ImportRefusal`]; the detail of a write failure goes to the local log only.
+    pub fn import(&self, key: &[u8]) -> Result<ImportOutcome, ImportRefusal> {
+        if !self.configured.trim().is_empty() {
+            return Err(ImportRefusal::ConfigKeySet);
+        }
+        let new = Arc::new(TenantKeyVault::new(key).map_err(|_| ImportRefusal::BadKey)?);
+        // One import at a time, and no wrap/unwrap loads the old key halfway through.
+        let mut slot = self.vault.write().unwrap_or_else(PoisonError::into_inner);
+        let fail = |what: &str, e: &dyn std::fmt::Display| {
+            dl_log::error!("tenant key import failed"; step = %what, file = %self.file.display(), error = %e);
+            ImportRefusal::WriteFailed
+        };
+        // A key file that exists but does not open here (corrupt, another machine's DPAPI) is
+        // no reason to refuse: its raw bytes are still kept as the backup below.
+        let current = match self.load_existing().and_then(|k| {
+            k.map(|k| TenantKeyVault::new(&k).map(|v| v.fingerprint()))
+                .transpose()
+        }) {
+            Ok(fp) => fp,
+            Err(e) => {
+                dl_log::warn!("the current tenant key does not open; importing over it, its file kept as the backup"; file = %self.file.display(), error = %e);
+                Some(UNREADABLE.to_string())
+            }
+        };
+        let fingerprint = new.fingerprint();
+        if current.as_deref() == Some(fingerprint.as_str()) {
+            *slot = Some(Ok(new));
+            return Ok(ImportOutcome::Unchanged { fingerprint });
+        }
+        let backup = if self.file.exists() {
+            Some(backup_file(&self.file).map_err(|e| fail("back up current key file", &e))?)
+        } else {
+            if let Some(dir) = self.file.parent() {
+                std::fs::create_dir_all(dir).map_err(|e| fail("create key folder", &e))?;
+            }
+            None
+        };
+        let blob = protect(key, TENANT_KEY_ENTROPY).map_err(|e| fail("protect", &e))?;
+        let tmp = sibling(&self.file, ".import-tmp");
+        if let Err(e) = write_secret(&tmp, &blob, "tenant key") {
+            let refusal = fail("write temp key file", &e);
+            remove_tmp(&tmp);
+            return Err(refusal);
+        }
+        if let Err(e) = std::fs::rename(&tmp, &self.file) {
+            let refusal = fail("replace key file", &e);
+            remove_tmp(&tmp);
+            return Err(refusal);
+        }
+        *slot = Some(Ok(new));
+        let previous = current.unwrap_or_else(|| "none".into());
+        if let Some(install) = &self.record_install
+            && let Err(e) = record_import(install, &fingerprint, &previous, backup.as_deref())
+        {
+            // The key is in place; only the record's "source" lags until the next enrol.
+            dl_log::warn!("enrol record not updated after the tenant key import"; error = %e);
+        }
+        Ok(ImportOutcome::Imported {
+            fingerprint,
+            previous,
+            backup,
+        })
     }
 
     /// The configured key or the key file, without creating one: `None` when neither
@@ -291,6 +432,101 @@ impl TenantKeyStore {
         )?;
         Ok(key.to_vec())
     }
+}
+
+/// Marks the enrol record's key as `imported` (fingerprints and paths only). No record: nothing.
+fn record_import(
+    install: &Path,
+    fingerprint: &str,
+    previous: &str,
+    backup: Option<&Path>,
+) -> Result<(), String> {
+    use crate::tools::files;
+    let Some(Value::Object(mut root)) = files::read_record(install) else {
+        return Ok(());
+    };
+    let mut key = match root.get("tenant_key") {
+        Some(Value::Object(k)) => k.clone(),
+        _ => dl_json::Map::new(),
+    };
+    key.insert("source", "imported");
+    key.insert("fingerprint", fingerprint);
+    key.insert("previous_fingerprint", previous);
+    key.insert(
+        "imported_at",
+        dl_time::OffsetDateTime::now_utc().to_rfc3339(),
+    );
+    if let Some(b) = backup {
+        key.insert("backup", files::path_text(b));
+    }
+    root.insert("tenant_key", Value::Object(key));
+    let mut text = dl_json::to_string_pretty(&Value::Object(root));
+    text.push('\n');
+    files::write_file(&install.join(files::ENROLL_RECORD), text.as_bytes(), true)
+}
+
+/// `previous` of an import over a key file that exists but does not open.
+pub const UNREADABLE: &str = "unreadable";
+
+/// Removes a leftover temp key file (absent is fine).
+fn remove_tmp(tmp: &Path) {
+    match std::fs::remove_file(tmp) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => dl_log::warn!("temp key file not removed"; file = %tmp.display(), error = %e),
+    }
+}
+
+/// `path` with `suffix` added to its file name.
+fn sibling(path: &Path, suffix: &str) -> std::path::PathBuf {
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(suffix);
+    path.with_file_name(name)
+}
+
+/// Copies `file` byte for byte to `<file>.replaced-<UTC yyyyMMddHHmmss>.bak` (a free name:
+/// `-2`, `-3`... before `.bak` when an import ran in the same second); never overwrites.
+fn backup_file(file: &Path) -> Result<std::path::PathBuf, Error> {
+    let now = dl_time::OffsetDateTime::now_utc();
+    let stamp = format!(
+        "{:04}{:02}{:02}{:02}{:02}{:02}",
+        now.year(),
+        now.month().number(),
+        now.day(),
+        now.hour(),
+        now.minute(),
+        now.second()
+    );
+    let blob = std::fs::read(file).map_err(|e| Error::io("tenant key", e))?;
+    for n in 1..=100u32 {
+        let suffix = if n == 1 {
+            format!(".replaced-{stamp}.bak")
+        } else {
+            format!(".replaced-{stamp}-{n}.bak")
+        };
+        let path = sibling(file, &suffix);
+        let mut opts = std::fs::OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        match opts.open(&path) {
+            Ok(mut f) => {
+                f.write_all(&blob)
+                    .map_err(|e| Error::io("tenant key backup", e))?;
+                f.sync_all()
+                    .map_err(|e| Error::io("tenant key backup", e))?;
+                return Ok(path);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(Error::io("tenant key backup", e)),
+        }
+    }
+    Err(Error::Config(
+        "no free name for the tenant key backup".into(),
+    ))
 }
 
 /// Why a store has no key, for the operator and the problem report.

@@ -26,13 +26,13 @@ const REQUIRED_COLUMNS: [&str; 6] = [
 ];
 
 /// `SchemaSql`.
-const SCHEMA_SQL: &str = "SELECT OBJECT_NAME(c.object_id) AS TableName, c.name AS ColumnName, TYPE_NAME(c.system_type_id) AS TypeName
+pub(crate) const SCHEMA_SQL: &str = "SELECT OBJECT_NAME(c.object_id) AS TableName, c.name AS ColumnName, TYPE_NAME(c.system_type_id) AS TypeName
 FROM sys.columns c
 WHERE c.object_id IN (OBJECT_ID(N'dbo.SpecialService'), OBJECT_ID(N'dbo.TransactionCode'),
                       OBJECT_ID(N'dbo.TaxDef'), OBJECT_ID(N'dbo.ServiceCharge'))";
 
 /// `SpecialsSql`: the description column is one of two constants.
-fn specials_sql(has_description: bool) -> String {
+pub(crate) fn specials_sql(has_description: bool) -> String {
     let name = if has_description {
         "NULLIF(LTRIM(RTRIM(Description)), '')"
     } else {
@@ -53,7 +53,7 @@ ORDER BY LTRIM(RTRIM(SpecialServiceCode))"
 }
 
 /// `CodeTaxSql` (before Dapper expands `IN @Codes`).
-fn code_tax_sql(has_s_tax: bool, codes: &str) -> String {
+pub(crate) fn code_tax_sql(has_s_tax: bool, codes: &str) -> String {
     let s_tax = if has_s_tax {
         "LTRIM(RTRIM(CONVERT(nvarchar(20), STaxCode)))"
     } else {
@@ -71,12 +71,12 @@ WHERE LTRIM(RTRIM(TransactionCode)) IN {codes}"
 }
 
 /// `TaxRatesSql`.
-const TAX_RATES_SQL: &str =
+pub(crate) const TAX_RATES_SQL: &str =
     "SELECT DISTINCT LTRIM(RTRIM(TaxCode)) AS Code, TRY_CONVERT(decimal(9, 6), TaxRate) AS Rate
 FROM dbo.TaxDef WHERE LTRIM(RTRIM(TaxCode)) IN {codes}";
 
 /// `ServiceRatesSql`.
-const SERVICE_RATES_SQL: &str = "SELECT DISTINCT LTRIM(RTRIM(ServiceChargeCode)) AS Code, TRY_CONVERT(decimal(9, 6), ServiceRate) AS Rate
+pub(crate) const SERVICE_RATES_SQL: &str = "SELECT DISTINCT LTRIM(RTRIM(ServiceChargeCode)) AS Code, TRY_CONVERT(decimal(9, 6), ServiceRate) AS Rate
 FROM dbo.ServiceCharge WHERE LTRIM(RTRIM(ServiceChargeCode)) IN {codes}";
 
 /// `AgentSpecialServiceItem`.

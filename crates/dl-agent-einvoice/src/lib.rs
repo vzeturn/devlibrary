@@ -12,6 +12,7 @@
 
 pub mod agent_config;
 pub mod config;
+pub mod diag;
 pub mod domain;
 pub mod dryrun;
 pub mod dsn;
@@ -25,12 +26,14 @@ pub mod legacy_sql;
 pub mod log;
 pub mod module;
 pub mod money;
+pub mod ops;
 pub mod outbox;
 pub mod pending;
 pub mod platform;
 pub mod pos;
 pub mod pos_names;
 pub mod profile;
+pub mod recollect;
 pub mod relay;
 pub mod runner;
 pub mod sql;

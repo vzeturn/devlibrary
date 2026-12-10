@@ -80,7 +80,7 @@ describe('POST /v1/agent/diagnostics', () => {
       r2_key: stored.key,
       size: 300,
       command_id: command,
-      agent_version: '1.0.0',
+      agent_version: '1.5.0',
       created_at: T0,
     });
 

@@ -5,7 +5,7 @@
 mod bootstrap_support;
 mod support;
 
-use bootstrap_support::{FakeSqlAdmin, new_bootstrapper};
+use bootstrap_support::{FakeSqlAdmin, agent_owned, code, expect, new_bootstrapper, sorted};
 use dl_agent_pda_sync::bootstrap::{STEPS, StepKind, TableSet, read_script};
 use dl_agent_pda_sync::config::codes;
 use dl_agent_pda_sync::security::names;
@@ -37,7 +37,32 @@ fn first_run_creates_login_user_tables_and_grants_in_order() {
             "order_grants",
             "order_grants_ow1c",
             "order_grants_ow1e",
-            "sequence_grants"
+            "sequence_grants",
+            "master_grants",
+            "cashier_master_grants",
+            "txn_applied",
+            "txn_grants",
+            "txn_store_key",
+            "txn_shift_grants",
+            "fo_room_charge_grants",
+            "txn_stock",
+            "bo_stock_grants",
+            "bo_count_grants",
+            "bo_receipt_grants",
+            "money_grants",
+            "fo_inhouse_grants",
+            "post_to_smile_grants",
+            "po_number_grants",
+            "money_card_grants",
+            "fo_picture_grants",
+            "fo_post_log",
+            "fo_post_grants",
+            "ar_post_log",
+            "ar_post_grants",
+            "meal_grants",
+            "ar_correction_log",
+            "ar_correction_grants",
+            "narrow_full_rw"
         ]
     );
     assert!(report.steps.iter().all(|s| s.executed));
@@ -337,19 +362,6 @@ fn script(kind: StepKind) -> &'static str {
     read_script(step.resource_name).unwrap()
 }
 
-fn sorted(mut v: Vec<(String, String, String)>) -> Vec<(String, String, String)> {
-    v.sort();
-    v
-}
-
-fn expect(rows: &[(&str, &str, &str)]) -> Vec<(String, String, String)> {
-    sorted(
-        rows.iter()
-            .map(|(a, b, c)| ((*a).to_owned(), (*b).to_owned(), (*c).to_owned()))
-            .collect(),
-    )
-}
-
 #[test]
 fn embedded_scripts_only_create_agent_owned_objects_and_never_touch_vendor_tables() {
     for step in STEPS.iter().filter(|s| {
@@ -360,6 +372,26 @@ fn embedded_scripts_only_create_agent_owned_objects_and_never_touch_vendor_table
                 | StepKind::OrderGrantsOw1c
                 | StepKind::OrderGrantsOw1e
                 | StepKind::SequenceGrants
+                | StepKind::MasterGrants
+                | StepKind::CashierMasterGrants
+                | StepKind::TxnGrants
+                | StepKind::TxnStoreKey
+                | StepKind::TxnShiftGrants
+                | StepKind::FoRoomChargeGrants
+                | StepKind::BoStockGrants
+                | StepKind::BoCountGrants
+                | StepKind::BoReceiptGrants
+                | StepKind::MoneyGrants
+                | StepKind::FoInhouseGrants
+                | StepKind::PostToSmileGrants
+                | StepKind::PoNumberGrants
+                | StepKind::MoneyCardGrants
+                | StepKind::FoPostGrants
+                | StepKind::ArPostGrants
+                | StepKind::ArCorrectionGrants
+                | StepKind::MealGrants
+                | StepKind::FoPictureGrants
+                | StepKind::NarrowFullRw
         )
     }) {
         let sql = read_script(step.resource_name).unwrap();
@@ -375,10 +407,10 @@ fn embedded_scripts_only_create_agent_owned_objects_and_never_touch_vendor_table
         );
         assert!(!squash(sql).contains("ALTER TABLE"), "{}", step.id);
         for t in idents_after(sql, "CREATE TABLE dbo.") {
-            assert!(t.starts_with("Pda_Sync"), "{}: {t}", step.id);
+            assert!(agent_owned(&t), "{}: {t}", step.id);
         }
         for t in idents_after(sql, "ON OBJECT::dbo.") {
-            assert!(t.starts_with("Pda_Sync"), "{}: {t}", step.id);
+            assert!(agent_owned(&t), "{}: {t}", step.id);
         }
     }
 }
@@ -417,6 +449,7 @@ fn order_grants_script_only_grants_the_documented_vendor_writes() {
         assert!(
             l.starts_with("GRANT ")
                 || l.starts_with("IF OBJECT_ID(")
+                || l.starts_with("IF COL_LENGTH(")
                 || l.starts_with("EXECUTE sys.sp_executesql N'GRANT "),
             "{l}"
         );
@@ -448,6 +481,8 @@ fn order_grants_script_only_grants_the_documented_vendor_writes() {
             ("INSERT", "VoidTrn", ""),
             ("INSERT, DELETE", "CGTrn", ""),
             ("INSERT", "PDASendOrder", ""),
+            ("INSERT", "CheckActivities", ""),
+            ("UPDATE", "tmpInvoiceInfo", "CurLine"),
         ])
     );
 }
@@ -478,14 +513,6 @@ fn order_grants_ow1c_script_only_grants_the_documented_vendor_writes() {
     );
 }
 
-/// The code of a script without its `--` comments.
-fn code(sql: &str) -> String {
-    sql.split('\n')
-        .map(|l| l.find("--").map_or(l, |at| &l[..at]))
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
 #[test]
 fn sequence_grants_script_grants_only_the_per_rvc_counters_by_their_kind() {
     let step = STEPS
@@ -494,7 +521,15 @@ fn sequence_grants_script_grants_only_the_per_rvc_counters_by_their_kind() {
         .unwrap();
     assert_eq!(step.id, "sequence_grants");
     assert_eq!(step.resource_name, "Sql.100_sequence_grants.sql");
-    assert_eq!(STEPS.last(), Some(step), "a new grant script runs last");
+    // RT-1427: the master grants (110, 120), the txn steps (130, 140, 145, 150, 160) run
+    // after the sequence grants, then the stock steps (170..177) and the money grants (180,
+    // ADR 0174).
+    let at = STEPS.iter().position(|s| s == step).unwrap();
+    assert_eq!(STEPS[at + 1].kind, StepKind::MasterGrants);
+    assert_eq!(STEPS[at + 2].kind, StepKind::CashierMasterGrants);
+    assert_eq!(STEPS[at + 3].kind, StepKind::TxnApplied);
+    assert_eq!(STEPS[at + 8].kind, StepKind::Table);
+    assert_eq!(STEPS[at + 12].kind, StepKind::MoneyGrants);
     let sql = code(read_script(step.resource_name).unwrap());
     // RT-0654: grants only; the counter name comes from sys.objects (prefix and digits)
     // and is quoted, and the grant follows the object's kind.
@@ -518,4 +553,235 @@ fn sequence_grants_script_grants_only_the_per_rvc_counters_by_their_kind() {
         assert!(sql.contains(needle), "{needle}");
     }
     assert_eq!(sql.matches("GRANT ").count(), 2);
+}
+
+#[test]
+fn master_grants_script_grants_only_the_master_columns() {
+    let step = STEPS
+        .iter()
+        .find(|s| s.kind == StepKind::MasterGrants)
+        .unwrap();
+    assert_eq!(step.id, "master_grants");
+    assert_eq!(step.resource_name, "Sql.110_master_grants.sql");
+    // RT-1427: after the sequence grants (100); the cashier grants (120) and the txn steps
+    // (130..) follow it.
+    let at = STEPS.iter().position(|s| s == step).unwrap();
+    assert_eq!(STEPS[at - 1].kind, StepKind::SequenceGrants);
+    assert_eq!(STEPS[at + 1].kind, StepKind::CashierMasterGrants);
+    let sql = code(read_script(step.resource_name).unwrap());
+    // ADR 0147, 0152: grants only; column-scoped UPDATE, INSERT only on the outlet and menu
+    // tables, no SELECT (reading comes from db_datareader).
+    assert!(!has_word(
+        &sql,
+        &[
+            "CREATE", "ALTER", "DROP", "TRUNCATE", "DENY", "REVOKE", "MERGE", "DELETE"
+        ]
+    ));
+    assert!(!a_line_starts_with(&sql, &["UPDATE", "INSERT"]));
+    assert_eq!(
+        sorted(grants(&sql)),
+        expect(&[
+            ("UPDATE", "IClassDef", "ClsName, LastChangeTime"),
+            ("UPDATE", "PaymentMode", "PDesc"),
+            ("UPDATE", "TaxClassDef", "TaxRate"),
+            ("UPDATE", "STaxDef", "STaxRate"),
+            ("UPDATE", "CurrencyDef", "ExRate"),
+            ("INSERT", "TableArea", ""),
+            ("UPDATE", "TableArea", "TableAreaName"),
+            ("INSERT", "TableList", ""),
+            (
+                "UPDATE",
+                "TableList",
+                "Description, TableArea, IsActive, LastChangedBy, LastChangedTime",
+            ),
+            ("INSERT", "Para", ""),
+            ("UPDATE", "Para", "ParaStr"),
+            // RT-1557 S019/S020/S021: FO posting links, update only.
+            ("UPDATE", "RVCLinkCode", "LinkCode, LinkFolio, SubAccNo"),
+            (
+                "UPDATE",
+                "TrnLinkByRVC",
+                "LinkCode, LinkFolio, LinkSrcCode, LinkSTaxCode, LinkTaxCode",
+            ),
+            (
+                "UPDATE",
+                "DiscountDtl",
+                "LinkCode, LinkFolio, AccountCode, SrcAccount, STaxAccount, TaxAccount",
+            ),
+            // RT-1557 S022/S023: the FO links of rates, item classes, currencies and card types.
+            (
+                "UPDATE",
+                "TaxClassDef",
+                "PreAccLink, MidAccLink, PostAccLink"
+            ),
+            ("UPDATE", "STaxDef", "LinkCode"),
+            ("UPDATE", "SurChgDef", "PreAccLink, MidAccLink, PostAccLink"),
+            ("UPDATE", "IClassDef", "PreAccLink, MidAccLink, PostAccLink"),
+            (
+                "UPDATE",
+                "CurrencyDef",
+                "PreAccLink, MidAccLink, PostAccLink"
+            ),
+            ("UPDATE", "CCardDef", "PreAccLink, MidAccLink, PostAccLink"),
+            // RT-1557 S018: the FO interface fields of a payment mode.
+            (
+                "UPDATE",
+                "PaymentMode",
+                "Interface, IntFolio, TrnCode, TrnSub, VoidTax, VoidSTax, VoidSrc, ZeroPayment"
+            ),
+            // ADR 0157: the six menu entities can be created too (INSERT, no column list).
+            ("INSERT", "ItemDef", ""),
+            ("INSERT", "IGroupDef", ""),
+            ("INSERT", "ItemMenu", ""),
+            ("INSERT", "RVCItemMenu", ""),
+            ("INSERT", "DiscountCode", ""),
+            ("INSERT", "MealPeriod", ""),
+            // ADR 0160: combo components (PkgDef) are created and edited too.
+            ("INSERT", "PkgDef", ""),
+            ("UPDATE", "IGroupDef", "GName"),
+            (
+                "UPDATE",
+                "ItemDef",
+                "IName, Price, IGroup, IClass, IActive, OpenPrice, isPkg, LastChangeBy, LastChangeTime",
+            ),
+            (
+                "UPDATE",
+                "PkgDef",
+                "IQty, IPrice, UseItemPrice, DisplayOrder"
+            ),
+            ("UPDATE", "ItemMenu", "MenuName, MenuActive, MenuOrder"),
+            ("UPDATE", "RVCItem", "Price"),
+            ("UPDATE", "RVCItem", "WPrice"),
+            ("UPDATE", "RVCItemMenu", "ItemShow"),
+            ("UPDATE", "MealPeriod", "MealName, FromTime, ToTime, Status"),
+            (
+                "UPDATE",
+                "DiscountCode",
+                "DscName, DscByAmount, DscAmount, isOpen, IsVoided, VoidedBy, VoidedAt",
+            ),
+        ])
+    );
+    // 35 before RT-2108; 37 with the two RVCItem price grants.
+    assert_eq!(sql.matches("GRANT ").count(), 37);
+}
+
+#[test]
+fn cashier_master_grants_script_grants_only_what_the_cashier_write_uses() {
+    let step = STEPS
+        .iter()
+        .find(|s| s.kind == StepKind::CashierMasterGrants)
+        .unwrap();
+    assert_eq!(step.id, "cashier_master_grants");
+    assert_eq!(step.resource_name, "Sql.120_cashier_master_grants.sql");
+    let at = STEPS.iter().position(|s| s == step).unwrap();
+    assert_eq!(
+        STEPS[at + 1].kind,
+        StepKind::TxnApplied,
+        "130 to 210 follow it"
+    );
+    let sql = code(read_script(step.resource_name).unwrap());
+    // ADR 0150: grants only; no SELECT (db_datareader) and no EXECUTE (Unicode2TCVN from 070).
+    assert!(!has_word(
+        &sql,
+        &[
+            "CREATE", "ALTER", "DROP", "TRUNCATE", "DENY", "REVOKE", "MERGE", "SELECT"
+        ]
+    ));
+    for line in sql.lines().map(str::trim) {
+        let upper = line.to_ascii_uppercase();
+        assert!(
+            !upper.starts_with("UPDATE")
+                && !upper.contains("INSERT INTO")
+                && !upper.contains("DELETE FROM")
+                && !upper.contains("EXECUTE ON"),
+            "{line}"
+        );
+    }
+    let found = grants(&sql);
+    assert_eq!(
+        sorted(found.clone()),
+        expect(&[
+            ("INSERT", "CashierDef", ""),
+            ("UPDATE", "CashierDef", "FullName"),
+            ("UPDATE", "CashierDef", "TouchID"),
+            ("UPDATE", "CashierDef", "IsDisable"),
+            ("UPDATE", "CashierDef", "Security"),
+            ("INSERT, DELETE", "CashierRVC", ""),
+            ("INSERT", "ClerkPermission", ""),
+            ("UPDATE", "ClerkPermission", "Allowed"),
+        ])
+    );
+    assert_eq!(
+        sql.matches("GRANT ").count(),
+        found.len(),
+        "every grant is one of the listed ones"
+    );
+}
+
+#[test]
+fn txn_scripts_grant_only_the_bill_tables_and_the_applied_table() {
+    use dl_agent_pda_sync::contracts::wire::txn_scopes;
+    let at = STEPS
+        .iter()
+        .position(|s| s.kind == StepKind::TxnApplied)
+        .unwrap();
+    let ids: Vec<_> = STEPS[at..at + 5]
+        .iter()
+        .map(|s| (s.id, s.kind, s.resource_name))
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            (
+                "txn_applied",
+                StepKind::TxnApplied,
+                "Sql.130_txn_applied.sql"
+            ),
+            ("txn_grants", StepKind::TxnGrants, "Sql.140_txn_grants.sql"),
+            (
+                "txn_store_key",
+                StepKind::TxnStoreKey,
+                "Sql.145_txn_store_key.sql"
+            ),
+            (
+                "txn_shift_grants",
+                StepKind::TxnShiftGrants,
+                "Sql.150_txn_shift_grants.sql"
+            ),
+            (
+                "fo_room_charge_grants",
+                StepKind::FoRoomChargeGrants,
+                "Sql.160_fo_room_charge_grants.sql"
+            )
+        ]
+    );
+    let code: String = read_script("Sql.140_txn_grants.sql")
+        .unwrap()
+        .lines()
+        .map(|l| l.split("--").next().unwrap_or(""))
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert_eq!(code.matches("GRANT").count(), 6);
+    for table in txn_scopes::BILL_TABLES {
+        assert!(
+            code.contains(&format!("IF OBJECT_ID(N'dbo.{table}', N'U') IS NOT NULL")),
+            "{table}"
+        );
+        assert!(
+            code.contains(&format!(
+                "GRANT INSERT, DELETE ON OBJECT::dbo.{table} TO [pda_sync];"
+            )),
+            "{table}"
+        );
+    }
+    for word in [
+        "CREATE", "ALTER", "DROP", "TRUNCATE", "DENY", "REVOKE", "MERGE", "UPDATE", "SELECT",
+    ] {
+        assert!(!code.to_ascii_uppercase().contains(word), "{word}");
+    }
+    let applied = read_script("Sql.130_txn_applied.sql").unwrap();
+    assert_eq!(idents_after(applied, "ON OBJECT::dbo."), ["Pda_TxnApplied"]);
+    // ADR 0160: 145 alters only the agent-owned applied table.
+    let key = read_script("Sql.145_txn_store_key.sql").unwrap();
+    assert_eq!(idents_after(key, "ALTER TABLE dbo."), ["Pda_TxnApplied"]);
 }

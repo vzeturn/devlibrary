@@ -133,7 +133,7 @@ password; in place, renamed `.bench-old-*` by the bench, or where a bench record
 DPAPI LocalMachine; a secret sealed for one Windows user (DPAPI CurrentUser) is skipped with a
 warning, since the service could never open it), then Windows sign-in to the local SQL Server. The first that signs in to
 every SMILE database is saved with `login_source` (shown by `selftest` and sent in the survey).
-Only when none works does it show the menu ([1] Windows, [2] SQL; server, user and a hidden
+Only when none works does it show the menu (\[1\] Windows, \[2\] SQL; server, user and a hidden
 password); an unattended run then installs and enrols without SQL, files one
 `sql_login_not_found` report listing each login tried and why it failed, and exits 1. SRBackup
 keeps no SQL login on the machine (the hub hands it one), so it has nothing to reuse.
@@ -146,8 +146,14 @@ Options go through the scriptblock form:
 PowerShell 2.0 (Windows 7 / Server 2008 R2):
 
 ```text
-[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://agent.pms.id.vn/install.ps1'))) -Code 'XXXX-XXXX'
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://agent.pms.id.vn/install.ps1'))) -Code 'XXXX-XXXX'
 ```
+
+On 2008 R2 SP1 / Windows 7 the script installs its own prerequisites (RT-2454): TLS 1.2 registry
+switches (Schannel, .NET `SchUseStrongCrypto`) and .NET Framework 4.8 (offline installer through the
+hub, size and SHA-256 checked) when no 4.5+ is registered. After the .NET install it prints
+"Restart this PC, then run the same command again" and exits 3010; the rerun finds the prerequisites
+and carries on. `-NoPrereq` (or `DL_AGENT_NO_PREREQ=1`) skips this step.
 
 The same install line works for a second product: on a machine already enrolled (for example
 for Check-In), running the install line of another product (for example PDAOrder) keeps the
@@ -199,7 +205,7 @@ the module codes, then run the line:
 ```text
 $env:DL_AGENT_DEMO_EINVOICE_TOKEN = '…'   # one line per module, from operator_env
 $env:DL_AGENT_DEMO_PDA_CODE = '…'
-[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://agent.pms.id.vn/install.ps1'))) -Code 'XXXX-XXXX' -Demo
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://agent.pms.id.vn/install.ps1'))) -Code 'XXXX-XXXX' -Demo
 ```
 
 (Or `$env:DL_AGENT_DEMO = '1'; $env:DL_AGENT_ENROLL_CODE = 'XXXX-XXXX'` and the short
@@ -378,7 +384,7 @@ export FLY_API_TOKEN=…           # deploy token of the Fly app dl-xbuild (FLY_
 export CLOUDFLARE_API_TOKEN=…    # R2 edit on the hub's account
 export DL_AGENT_RELEASE_SEED=…   # release seed (base64), or DL_AGENT_RELEASE_SEED_FILE
 export AGENT_HUB_ADMIN_TOKEN=… AGENT_HUB_ACCESS_CLIENT_ID=… AGENT_HUB_ACCESS_CLIENT_SECRET=…
-export MMEI_BUILD_DEFAULT_SQL_PASSWORD=…   # optional, compiled into einvoice-enroll
+export MMEI_BUILD_DEFAULT_SQL_PASSWORD=…   # compiled in (pda-sync grant self-repair, einvoice-enroll); see below
 scripts/release/canary.sh 1.3.17           # build + sign + upload + publish canary
 scripts/release/rel.sh gate 1.3.17         # later: the canary gate
 scripts/release/rel.sh promote 1.3.17      # once the gate passes (stable manifest signed already)
@@ -399,6 +405,18 @@ publishes. Every credential is read from the environment and handed to `curl` th
 process-substitution config, never argv; the machine sees the Cloudflare token for staging
 only while it lives. `FLY_BUILD_DRY_RUN=1 scripts/release/fly-build.sh <version>` prints the
 machine config with secrets masked.
+
+**Warm build machine (RT-1340).** One-time: `scripts/release/warm-setup.sh` builds the toolchain image
+on Fly's remote builder, creates the 30 GB volume `dlxcache` and the stopped machine `dl-xbuild-warm`
+(re-run it after `scripts/xbuild/` changes; the volume is kept). `fly-build.sh` then uses it
+automatically: it updates the machine's environment, starts it, waits for it to stop and stops it
+again (so only the volume is billed between releases), and clears the Cloudflare token from the
+machine config. The machine keeps a git checkout in `/cache/src` (unchanged files keep their mtimes,
+so cargo recompiles only what changed), `/cache/registry`, `/cache/git` and `/cache/target`.
+`FLY_BUILD_MODE=oneshot` forces the old create-and-destroy path. Measured with all five targets at one
+commit: one-shot 824 s, warm cold cache 741 s, warm filled cache 29 s. The iMac native build
+(`scripts/build-dl-agent.sh` with `DL_XBUILD_NATIVE=1`) is not an option here: the Windows and Win7
+targets need mingw and wine, which the iMac lacks.
 
 `--data DIR` (or `DL_AGENT_DATA`) picks the state directory; the default is
 `%ProgramData%\dl-agent` or `/var/lib/dl-agent`.

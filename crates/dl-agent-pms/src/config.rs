@@ -65,6 +65,12 @@ pub struct Config {
     pub log_level: String,
     /// Old migrator settings, parsed and ignored.
     pub migration: Migration,
+    /// The ops this cloud may call (names from the union manifest, e.g. `fo.hotelDate.get`);
+    /// empty: every op this build executes (RT-2016).
+    pub allowed_ops: Vec<String>,
+    /// The op profile of this binding (`smile-pms`, `azolo-pur`, `azolo-bo`; ADR 0013): the ops its cloud may
+    /// call. `allowed_ops` may only narrow it. Empty: no profile, every op this build runs.
+    pub profile: String,
     /// The file this config was read from (`None` when there was none).
     pub path: Option<PathBuf>,
     /// The enrollment code came from the file, not the environment.
@@ -148,6 +154,8 @@ fn decode(raw: &[u8]) -> Result<Config, String> {
             "enrollment_code",
             "log_level",
             "migration",
+            "allowed_ops",
+            "profile",
         ],
     )?;
     let mut cfg = Config {
@@ -155,8 +163,26 @@ fn decode(raw: &[u8]) -> Result<Config, String> {
         state_dir: PathBuf::from(get_str(&obj, "state_dir", "Config")?),
         enrollment_code: get_str(&obj, "enrollment_code", "Config")?,
         log_level: get_str(&obj, "log_level", "Config")?,
+        profile: get_str(&obj, "profile", "Config")?.trim().to_owned(),
         ..Config::default()
     };
+    match json::field_ci(&obj, "allowed_ops") {
+        None | Some(Value::Null) => {}
+        Some(Value::Array(items)) => {
+            for it in items {
+                match it.as_str() {
+                    Some(s) if !s.trim().is_empty() => cfg.allowed_ops.push(s.trim().to_owned()),
+                    _ => return Err("allowed_ops: every entry must be an op name".into()),
+                }
+            }
+        }
+        Some(v) => {
+            return Err(format!(
+                "json: cannot unmarshal {} into Go struct field Config.allowed_ops of type []string",
+                v.type_name()
+            ));
+        }
+    }
     if let Some(m) = get_obj(&obj, "migration", "Config")? {
         unknown_keys(
             m,

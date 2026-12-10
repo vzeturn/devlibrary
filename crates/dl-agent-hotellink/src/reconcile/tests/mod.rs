@@ -2,9 +2,11 @@
 //! repository and the reconciler cases.
 
 mod cancel;
+mod cancel_split;
 mod history;
 mod lookup;
 mod modify;
+mod multirate;
 mod policy;
 mod save;
 mod split;
@@ -46,6 +48,8 @@ pub(crate) struct State {
     pub folios: Vec<Folio>,
     pub folios_by_ext: Option<HashMap<String, Vec<Folio>>>,
     pub folios_by_booker: Option<HashMap<String, Vec<Folio>>>,
+    /// When set, `GetFoliosByBooker` fails with it (RT-1754).
+    pub get_folios_by_booker_err: Option<String>,
     pub global_params: HashMap<String, i64>,
     /// By `ClientName`, in insertion order.
     pub clients: Vec<SmileClient>,
@@ -94,6 +98,10 @@ pub(crate) struct State {
     pub mapping_write_err: Option<Error>,
     /// `TestConnection` fails while this is above zero (counts down per call).
     pub sql_down_calls: usize,
+    /// What `audit_folios` returns (RT-0702); `None` = the default "cannot audit" error.
+    pub audit_result: Option<crate::pms::AuditResult>,
+    /// The queries `audit_folios` saw.
+    pub audit_queries: Vec<crate::pms::AuditQuery>,
     /// How long `InsertFolioWithRates` takes (module tests: a job in flight at stop).
     pub insert_delay: std::time::Duration,
 }
@@ -128,6 +136,9 @@ impl PmsRepo for FakeRepo {
     }
     fn get_folios_by_booker(&self, booker: &str) -> Result<Vec<Folio>> {
         let s = self.st();
+        if let Some(e) = &s.get_folios_by_booker_err {
+            return Err(Error::other(e.clone()));
+        }
         Ok(s.folios_by_booker
             .as_ref()
             .and_then(|m| m.get(booker).cloned())
@@ -439,6 +450,22 @@ pub(crate) fn repo_with(folios: Vec<Folio>) -> Arc<FakeRepo> {
         s.folios = folios;
     }
     repo
+}
+
+/// Makes the inserted folios the live ones and clears the recorded writes.
+pub(crate) fn reset_to_inserted(repo: &FakeRepo, want: usize) {
+    let mut s = repo.st();
+    assert_eq!(s.inserted.len(), want, "inserted");
+    let ins = std::mem::take(&mut s.inserted);
+    s.folios = ins.iter().map(|i| i.f.clone()).collect();
+    s.folio_rates = ins
+        .iter()
+        .map(|i| (i.f.folio_num as i64, i.rates.clone()))
+        .collect();
+    s.cancelled.clear();
+    s.updates.clear();
+    s.replaced_rates.clear();
+    s.confirm_num_calls = 0;
 }
 
 /// `(updates, inserted, cancelled, replacedRates)` counts.

@@ -487,7 +487,7 @@ pub(crate) fn start_module(dir: &Path, hub_url: &str, conn: &str) -> Running {
     root.insert("instanceId", "i-e2e");
     root.insert("sql", Value::Object(sql));
     std::fs::write(&path, dl_json::to_string(&Value::Object(root))).expect("write config");
-    let (cfg, repo) = usable(&path).expect("usable config");
+    let (cfg, repo) = usable(&path, crate::sqlreg::SqlMode::Legacy).expect("usable config");
     let ctx = ModuleContext::standalone(NAME, Value::Null, dir.join("data"));
     let c = ctx.clone();
     let h = std::thread::spawn(move || {

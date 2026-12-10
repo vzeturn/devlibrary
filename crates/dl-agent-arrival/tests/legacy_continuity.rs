@@ -2,7 +2,9 @@
 //! removes the .NET agent (service deleted, folder renamed `.bench-old-*`, nothing deleted),
 //! `arrival-enroll` enrolls afresh, and every vault file the old agent sealed still opens
 //! through the module's own resolution. A key it cannot prove is refused before anything is
-//! written. Off Windows key files are the raw 32 bytes (DPAPI is the Windows path).
+//! written. Key files are what the .NET agent writes: DPAPI LocalMachine with the tenant-key
+//! entropy on Windows (sealed at test time, a blob only opens on the machine that made it), the
+//! raw 32 bytes elsewhere.
 
 mod common;
 
@@ -13,7 +15,9 @@ use std::sync::Arc;
 
 use common::TempDir;
 use dl_agent_arrival::agent::layout::Layout;
-use dl_agent_arrival::agent::secrets::{Identity, TenantKeyStore};
+use dl_agent_arrival::agent::secrets::{
+    Identity, TENANT_KEY_ENTROPY, TenantKeyStore, protect, unprotect,
+};
 use dl_agent_arrival::agent::settings::Settings;
 use dl_agent_arrival::agent::vault::LegalVault;
 use dl_agent_arrival::contracts::key_vault::TenantKeyVault;
@@ -170,6 +174,12 @@ fn fingerprint(k: &[u8; 32]) -> String {
     TenantKeyVault::new(k).expect("key").fingerprint()
 }
 
+/// A tenant key file as the .NET agent writes it on this OS ([`protect`]).
+fn write_key(file: &Path, k: &[u8; 32]) {
+    let sealed = protect(k, TENANT_KEY_ENTROPY).expect("seal key");
+    std::fs::write(file, sealed).expect("key");
+}
+
 /// A vault file the .NET `LegalVault` sealed with `k` (path bound as AAD).
 fn seal(vault: &Path, k: &[u8; 32], path: &str, data: &[u8]) {
     let file = vault.join(path);
@@ -199,7 +209,7 @@ fn key_source(install: &Path) -> String {
 fn a_stock_install_keeps_its_system32_key_and_the_vault_opens() {
     let m = Machine::new("cont-stock");
     let k = key(11);
-    std::fs::write(m.system32.join("agent-tenant-key.bin"), k).expect("key");
+    write_key(&m.system32.join("agent-tenant-key.bin"), &k);
     seal(&m.system32.join("vault"), &k, DOC, b"passport scan");
     m.old_install(STAMP, "");
 
@@ -254,7 +264,7 @@ fn a_key_file_inside_the_renamed_folder_is_imported_alone() {
         ),
     );
     assert_eq!(original, m.program_files.join("MM-Arrival Agent"));
-    std::fs::write(renamed.join("data/tmk.bin"), k).expect("key");
+    write_key(&renamed.join("data/tmk.bin"), &k);
     seal(&renamed.join("legal"), &k, DOC, b"contract");
     let (result, out) = m.enroll(&m.args(), &[]);
     result.unwrap_or_else(|e| panic!("{e}\n{out}"));
@@ -269,7 +279,11 @@ fn a_key_file_inside_the_renamed_folder_is_imported_alone() {
         Path::new(&s.vault_directory),
         renamed.join("legal").as_path()
     );
-    assert_eq!(std::fs::read(&imported).expect("imported"), k.to_vec());
+    let imported_blob = std::fs::read(&imported).expect("imported");
+    assert_eq!(
+        unprotect(&imported_blob, TENANT_KEY_ENTROPY).expect("unseal"),
+        k.to_vec()
+    );
     assert!(renamed.join("data/tmk.bin").exists(), "the old file stays");
     assert_eq!(
         m.module_vault().get(DOC).expect("open"),
@@ -324,8 +338,8 @@ fn two_different_old_keys_are_refused_until_one_folder_is_named() {
     );
     let (_, older) = m.old_install("20261101000000", &abs);
     let (_, newer) = m.old_install(STAMP, &abs);
-    std::fs::write(older.join("data/k.bin"), k1).expect("key");
-    std::fs::write(newer.join("data/k.bin"), k2).expect("key");
+    write_key(&older.join("data/k.bin"), &k1);
+    write_key(&newer.join("data/k.bin"), &k2);
 
     let (result, out) = m.enroll(&m.args(), &[]);
     let err = result.expect_err("ambiguous");
@@ -367,7 +381,7 @@ fn an_unreadable_old_key_stops_and_creates_nothing() {
 fn sealed_files_under_another_key_or_no_key_are_refused() {
     let m = Machine::new("cont-foreign");
     let (k, other) = (key(55), key(56));
-    std::fs::write(m.system32.join("agent-tenant-key.bin"), k).expect("key");
+    write_key(&m.system32.join("agent-tenant-key.bin"), &k);
     seal(&m.system32.join("vault"), &k, DOC, b"a");
     seal(&m.system32.join("vault"), &other, "guests/x.pdf", b"b");
     m.old_install(STAMP, "");

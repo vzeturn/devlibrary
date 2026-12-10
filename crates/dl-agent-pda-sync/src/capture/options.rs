@@ -48,6 +48,29 @@ pub struct CaptureOptions {
     pub open_full_read_every: i32,
     /// Polls an open check must be missing before it is tombstoned (2).
     pub vanish_confirm_polls: i32,
+    /// Least time an open check must be missing too, so faster passes do not shrink the
+    /// guard against a NOLOCK read that misses a check being rewritten (zero: none).
+    pub open_vanish_min_window: Duration,
+    /// A table whose signature statement takes longer than this is not signed again until
+    /// [`Self::open_slow_reuse`] times that long has passed; the last signature is reused
+    /// meanwhile (RT-1318). `None`: every table is signed every cycle.
+    pub open_slow_signature: Option<Duration>,
+    /// See [`Self::open_slow_signature`] (4, a quarter of the time at most).
+    pub open_slow_reuse: u32,
+    /// Least time a slow signature is reused. The duty-cycle cap makes the pause after a
+    /// pass as long as the pass, so a multiple of the cost alone has run out by the next
+    /// pass (zero: the multiple alone decides).
+    pub open_slow_min_reuse: Duration,
+    /// Sign with the cheaper statement (checksum computed once per row; same signature
+    /// text). Per-site hub flag, default off (RT-1318 S25).
+    pub open_cheap_signature: bool,
+    /// Change Tracking on the open-check tables wakes an immediate pass over just the
+    /// changed check (per-site hub flag `openCtWake`, default off, RT-1318 S28). Polling
+    /// stays the source of truth.
+    pub open_ct_wake: bool,
+    /// Least time between two full open-check reads, on top of
+    /// [`Self::open_full_read_every`] (zero: cycles alone decide).
+    pub open_full_read_min_interval: Duration,
     /// Snapshot window in months (24).
     pub snapshot_window_months: i32,
     /// Snapshot window of log tables in months (6).
@@ -60,6 +83,9 @@ pub struct CaptureOptions {
     pub day_column_overrides: Vec<(String, String)>,
     /// Open checks poll interval (2 s).
     pub open_interval: Duration,
+    /// Duty-cycle cap of the open-check job alone (0.2, as [`PollBudget`]); the cloud
+    /// raises it per site so the gap after a pass shrinks (RT-1318).
+    pub open_max_duty_cycle: f64,
     /// Ledger tail interval (10 s).
     pub ledger_tail_interval: Duration,
     /// Ledger rescan interval (5 min).
@@ -84,12 +110,20 @@ impl CaptureOptions {
             stable_read_retries: 3,
             open_full_read_every: 30,
             vanish_confirm_polls: 2,
+            open_vanish_min_window: Duration::ZERO,
+            open_slow_signature: None,
+            open_slow_reuse: 4,
+            open_slow_min_reuse: Duration::ZERO,
+            open_cheap_signature: false,
+            open_ct_wake: false,
+            open_full_read_min_interval: Duration::ZERO,
             snapshot_window_months: 24,
             log_snapshot_window_months: 6,
             include_backfill: true,
             log_tables: DEFAULT_LOG_TABLES.iter().map(|s| (*s).to_owned()).collect(),
             day_column_overrides: Vec::new(),
             open_interval: Duration::from_secs(2),
+            open_max_duty_cycle: PollBudget::default().max_duty_cycle,
             ledger_tail_interval: Duration::from_secs(10),
             ledger_rescan_interval: Duration::from_secs(300),
             master_interval: Duration::from_secs(120),

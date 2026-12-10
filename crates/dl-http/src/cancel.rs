@@ -4,8 +4,13 @@ use std::fmt;
 use std::io;
 use std::net::{Shutdown, TcpStream};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
 
 use crate::Error;
+
+/// How often a read watched by a [`Cancel`] wakes up to check it. Shutting the socket down
+/// ends a blocking read at once on Linux and macOS, not on Windows.
+pub(crate) const POLL: Duration = Duration::from_millis(100);
 
 #[derive(Default)]
 struct State {
@@ -19,7 +24,8 @@ struct State {
 ///
 /// Clone it, give one copy to the thread that sends requests and keep the other. After
 /// [`cancel`](Cancel::cancel), a request in flight returns [`Error::Cancelled`] as soon as
-/// its socket wakes up (the socket is shut down, which ends a blocking read at once), and
+/// its socket wakes up (the socket is shut down, and a read waiting on it checks the handle
+/// every 100 ms, so it ends even where a shutdown does not wake a blocking read), and
 /// every later request with this handle fails with [`Error::Cancelled`] before connecting.
 /// A DNS lookup or a TCP connect already started is not interrupted: it ends within
 /// [`ClientOptions::connect_timeout`](crate::ClientOptions::connect_timeout).
@@ -164,6 +170,39 @@ mod tests {
         assert!(took < Duration::from_secs(2), "took {took:?}");
         server.join().expect("server thread");
         assert!(cancel.lock().streams.is_empty());
+    }
+
+    /// Windows does not end a blocking read on shutdown; a server that keeps the socket
+    /// open after the client's FIN must not hold a cancelled request.
+    #[test]
+    fn cancel_ends_a_request_the_server_holds_open() {
+        let l = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let url = format!("http://{}/poll", l.local_addr().expect("addr"));
+        let (release, held) = std::sync::mpsc::channel::<()>();
+        let server = std::thread::spawn(move || {
+            let (mut s, _) = l.accept().expect("accept");
+            let mut buf = [0u8; 1024];
+            let n = s.read(&mut buf).expect("read the request");
+            assert!(n > 0, "request");
+            // Holds the socket open, unread, until the test is done.
+            held.recv_timeout(Duration::from_secs(30)).ok();
+        });
+        let cancel = Cancel::new();
+        let c2 = cancel.clone();
+        let req =
+            Request::get(Url::parse(&url).expect("url")).with_timeout(Duration::from_secs(30));
+        let t = std::thread::spawn(move || {
+            let started = Instant::now();
+            let r = Client::new().request_with_cancel(&req, &c2);
+            (r, started.elapsed())
+        });
+        std::thread::sleep(Duration::from_millis(200));
+        cancel.cancel().expect("cancel");
+        let (r, took) = t.join().expect("client thread");
+        release.send(()).expect("release");
+        server.join().expect("server thread");
+        assert!(matches!(r, Err(Error::Cancelled)), "{r:?}");
+        assert!(took < Duration::from_secs(2), "took {took:?}");
     }
 
     #[test]

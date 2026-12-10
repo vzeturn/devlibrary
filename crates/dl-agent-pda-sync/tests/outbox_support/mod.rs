@@ -21,9 +21,17 @@ use dl_hash::{Digest, Sha256};
 
 use super::support::TestEnv;
 
+/// Takes over an accepted `GET /sync/v1/session` connection (RT-1318 S5): the stream,
+/// the upgrade request's headers and whether its bearer token and nonce were valid.
+pub type SessionHandler = Arc<dyn Fn(TcpStream, Vec<(String, String)>, bool) + Send + Sync>;
+
 /// What the fake cloud saw and how it answers.
 #[derive(Default)]
 pub struct Cloud {
+    /// The dl-rt/1 session endpoint; `None` answers 404 like a cloud without the route.
+    pub session: Option<SessionHandler>,
+    /// `POST /sync/v1/batches` requests seen.
+    pub batch_posts: u32,
     pub token_counter: u32,
     pub token_lifetime_seconds: i64,
     pub nonces: HashSet<String>,
@@ -32,6 +40,9 @@ pub struct Cloud {
     pub fail_status: u16,
     pub fail_body: Option<String>,
     pub parent_pending: HashMap<String, String>,
+    /// child stream -> parent stream: the child's next batch is answered 424 once, as when
+    /// the cloud reads it while its parent's batch is still in flight (RT-1318 review).
+    pub parent_race: HashMap<String, String>,
     pub honor_skip_orphans: bool,
     pub orphan_skips: Vec<SyncBatch>,
     pub parent_pending_answers: u32,
@@ -141,6 +152,48 @@ fn authorized(st: &mut Cloud, req: &Req) -> bool {
     true
 }
 
+/// The batch semantics of `POST /sync/v1/batches` once the request is authorized: a seen
+/// seq is a duplicate (acked), a gap is 409 `expected_seq`, a stream with a pending parent
+/// is 424 `SYNC_PARENT_PENDING`, the next seq is applied. The session server answers its
+/// capture frames with it too (RT-1318 S6).
+pub fn ingest(st: &mut Cloud, text: &str, query: &str) -> (u16, String) {
+    let Ok(batch) = SyncBatch::from_json(text) else {
+        return (400, "{\"result\":400}".into());
+    };
+    let skip = st.honor_skip_orphans && query == "orphans=skip";
+    if skip {
+        st.orphan_skips.push(batch.clone());
+    }
+    let raced = st.parent_race.remove(&batch.stream);
+    if let Some(parent) = raced.or_else(|| {
+        (!skip)
+            .then(|| st.parent_pending.get(&batch.stream).cloned())
+            .flatten()
+    }) {
+        st.parent_pending_answers += 1;
+        return (
+            424,
+            format!(
+                "{{\"result\":424,\"code\":\"SYNC_PARENT_PENDING\",\"message\":\"{}: waiting for rows of stream {parent}\",\"stream\":\"{}\",\"parent_stream\":\"{parent}\"}}",
+                batch.table, batch.stream
+            ),
+        );
+    }
+    let last = st.last_seq.get(&batch.stream).copied().unwrap_or(0);
+    if batch.seq <= last {
+        return ok("{\"ack\":true,\"duplicate\":true}");
+    }
+    if batch.seq != last + 1 {
+        return (
+            409,
+            format!("{{\"result\":409,\"expected_seq\":{}}}", last + 1),
+        );
+    }
+    st.last_seq.insert(batch.stream.clone(), batch.seq);
+    st.applied.push(batch);
+    ok("{\"ack\":true}")
+}
+
 fn handle(st: &mut Cloud, agent_id: dl_uuid::Uuid, agent_token: &str, req: &Req) -> (u16, String) {
     let text = String::from_utf8_lossy(&req.body).into_owned();
     let (path, query) = req
@@ -164,6 +217,7 @@ fn handle(st: &mut Cloud, agent_id: dl_uuid::Uuid, agent_token: &str, req: &Req)
             ))
         }
         ("POST", "/sync/v1/batches") => {
+            st.batch_posts += 1;
             if !authorized(st, req) {
                 return (401, String::new());
             }
@@ -171,36 +225,7 @@ fn handle(st: &mut Cloud, agent_id: dl_uuid::Uuid, agent_token: &str, req: &Req)
                 st.fail_next_batches -= 1;
                 return (st.fail_status, st.fail_body.clone().unwrap_or_default());
             }
-            let Ok(batch) = SyncBatch::from_json(&text) else {
-                return (400, "{\"result\":400}".into());
-            };
-            let skip = st.honor_skip_orphans && query == "orphans=skip";
-            if skip {
-                st.orphan_skips.push(batch.clone());
-            }
-            if !skip && let Some(parent) = st.parent_pending.get(&batch.stream).cloned() {
-                st.parent_pending_answers += 1;
-                return (
-                    424,
-                    format!(
-                        "{{\"result\":424,\"code\":\"SYNC_PARENT_PENDING\",\"message\":\"{}: waiting for rows of stream {parent}\",\"stream\":\"{}\",\"parent_stream\":\"{parent}\"}}",
-                        batch.table, batch.stream
-                    ),
-                );
-            }
-            let last = st.last_seq.get(&batch.stream).copied().unwrap_or(0);
-            if batch.seq <= last {
-                return ok("{\"ack\":true,\"duplicate\":true}");
-            }
-            if batch.seq != last + 1 {
-                return (
-                    409,
-                    format!("{{\"result\":409,\"expected_seq\":{}}}", last + 1),
-                );
-            }
-            st.last_seq.insert(batch.stream.clone(), batch.seq);
-            st.applied.push(batch);
-            ok("{\"ack\":true}")
+            ingest(st, &text, query)
         }
         ("POST", "/sync/v1/blobs/refs") => {
             if !authorized(st, req) {
@@ -294,6 +319,15 @@ impl FakeCloud {
                 let Some(req) = read_request(&stream) else {
                     continue;
                 };
+                if req.method == "GET" && req.target == "/sync/v1/session" {
+                    let mut cloud = st.lock().unwrap();
+                    if let Some(h) = cloud.session.clone() {
+                        let ok = authorized(&mut cloud, &req);
+                        drop(cloud);
+                        std::thread::spawn(move || h(stream, req.headers, ok));
+                        continue;
+                    }
+                }
                 let (status, body) = handle(&mut st.lock().unwrap(), agent_id, &tok, &req);
                 respond(&mut stream, status, &body);
             }

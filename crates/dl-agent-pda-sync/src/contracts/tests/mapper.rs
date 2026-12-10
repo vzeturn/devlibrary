@@ -584,6 +584,23 @@ fn the_catalog_targets_no_table_or_column_renamed_by_0230() {
     );
 }
 
+#[test]
+fn recipe_dtl_lands_raw_keyed_on_rid_with_vendor_column_names() {
+    // RT-2008, pinned to the C# MapperTests case of the same name.
+    let line = row([
+        ("rID", RawValue::I32(11)),
+        ("RecipeCode", "R1".into()),
+        ("ICode", "BEEF".into()),
+        ("IQty", dec("0.15")),
+        ("StkUnitIdx", RawValue::I32(1)),
+    ]);
+    let m = mapper().map("RecipeDtl", &line).unwrap();
+    assert_eq!(m.pg_target, "sync.raw_rows");
+    assert_eq!(sorted(&m.key), sorted(&smap([("rID", Some("11"))])));
+    assert_eq!(col(&m.columns, "IQty"), Some("0.15"));
+    assert_eq!(col(&m.columns, "RecipeCode"), Some("R1"));
+}
+
 // ---- NullKeyDefaultsTests --------------------------------------------------------------
 
 fn glob_para(rvc: RawValue) -> VendorRow {
@@ -607,7 +624,10 @@ fn only_glob_para_currency_def_and_discount_code_opt_in_to_rvc_0_for_a_null_outl
         .map(|t| t.table.as_str())
         .collect();
     with.sort();
-    assert_eq!(with, ["CurrencyDef", "DiscountCode", "GlobPara"]);
+    assert_eq!(
+        with,
+        ["CurrencyDef", "DiscountCode", "DiscountDtl", "GlobPara"]
+    );
     let d = catalog()
         .find("GlobPara")
         .unwrap()
@@ -676,6 +696,25 @@ fn discount_code_with_null_rvc_maps_to_rvc_0() {
         sorted(&m.key),
         sorted(&smap([("rvc_no", Some("0")), ("dsc_code", Some("VIP10"))]))
     );
+    assert_eq!(m.defaulted_keys, ["rvc_no"]);
+}
+
+#[test]
+fn discount_dtl_with_null_rvc_maps_to_rvc_0() {
+    let m = mapper()
+        .map(
+            "DiscountDtl",
+            &row([
+                ("RVC", RawValue::Null),
+                ("MealPeriod", RawValue::I32(1)),
+                ("DscCode", "VIP10".into()),
+                ("ClsCode", RawValue::I32(3)),
+                ("Discount", dec("10")),
+            ]),
+        )
+        .unwrap();
+    assert_eq!(col(&m.key, "rvc_no"), Some("0"));
+    assert_eq!(col(&m.columns, "rvc_no"), Some("0"));
     assert_eq!(m.defaulted_keys, ["rvc_no"]);
 }
 

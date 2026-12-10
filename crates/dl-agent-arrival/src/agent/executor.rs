@@ -20,6 +20,10 @@ pub enum ExecError {
     Sql {
         /// The error number.
         number: i32,
+        /// Stored procedure that raised it (empty for a batch or a client-side error).
+        proc: String,
+        /// Error state (`ERROR_STATE()`), 0 when unknown.
+        state: u8,
     },
     /// The database cannot be reached (connect failed, connection lost). Sent as error `-1`.
     Unavailable(String),
@@ -31,7 +35,7 @@ impl ExecError {
     /// The SQL error number the cloud sees.
     pub fn wire_number(&self) -> Option<i32> {
         match self {
-            ExecError::Sql { number } => Some(*number),
+            ExecError::Sql { number, .. } => Some(*number),
             ExecError::Unavailable(_) => Some(-1),
             ExecError::Other(_) => None,
         }
@@ -41,7 +45,7 @@ impl ExecError {
 impl std::fmt::Display for ExecError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ExecError::Sql { number } => write!(f, "SQL error {number}"),
+            ExecError::Sql { number, .. } => write!(f, "SQL error {number}"),
             ExecError::Unavailable(m) => write!(f, "PMS unavailable: {m}"),
             ExecError::Other(m) => f.write_str(m),
         }

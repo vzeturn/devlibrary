@@ -17,13 +17,14 @@
 //!   timeout; a statement in flight is not interrupted early.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use dl_tds::{Client, Param, ParamValue};
 
 use super::error::{CaptureError, ErrorKind, Result};
-use super::source::{CaptureSource, CheckSignature, SourceQuery, VendorRow};
+use super::source::{CaptureSource, CheckSignature, SiteColumn, SourceQuery, VendorRow};
 use super::sql_builder::{self, ReadHintPolicy};
 use super::util::{DotNetDict, contains_ignore_case, distinct_ignore_case, invariant_string};
 use crate::contracts::mapping::RawValue;
@@ -40,6 +41,13 @@ const LOCK_TIMEOUT_ERROR: i32 = 1222;
 /// Chosen as deadlock victim.
 const DEADLOCK_VICTIM_ERROR: i32 = 1205;
 
+/// Default [`SqlServerSourceOptions::command_timeout_seconds`].
+pub const DEFAULT_COMMAND_TIMEOUT_SECONDS: u32 = 15;
+/// Default [`SqlServerSourceOptions::snapshot_command_timeout_seconds`].
+pub const DEFAULT_SNAPSHOT_COMMAND_TIMEOUT_SECONDS: u32 = 300;
+/// Upper bound of a configured statement timeout (one hour).
+pub const MAX_COMMAND_TIMEOUT_SECONDS: u32 = 3600;
+
 /// `SqlServerCaptureSource.CaptureTableDataKey` (= `SourceSchemaFault.TableKey`).
 pub const CAPTURE_TABLE_DATA_KEY: &str = "pda.capture_table";
 
@@ -51,6 +59,10 @@ pub struct SqlServerSourceOptions {
     /// Hard cap per statement (15 s). A slow read is abandoned (and the governor backs
     /// off) rather than queued behind POS Win.
     pub command_timeout_seconds: u32,
+    /// Hard cap per statement while the initial load runs (300 s): on a POS with millions
+    /// of rows one first-pass statement scans 1-2M pages and never fits in 15 s. Reads stay
+    /// read-only with the same hints; only the wait is longer.
+    pub snapshot_command_timeout_seconds: u32,
     /// `SET LOCK_TIMEOUT` for each read (2000 ms), so a blocked read gives up quickly.
     pub lock_timeout_ms: i32,
     /// NOLOCK policy.
@@ -62,7 +74,8 @@ impl SqlServerSourceOptions {
     pub fn new(connection: dl_tds::Config) -> SqlServerSourceOptions {
         SqlServerSourceOptions {
             connection,
-            command_timeout_seconds: 15,
+            command_timeout_seconds: DEFAULT_COMMAND_TIMEOUT_SECONDS,
+            snapshot_command_timeout_seconds: DEFAULT_SNAPSHOT_COMMAND_TIMEOUT_SECONDS,
             lock_timeout_ms: 2000,
             hint_policy: ReadHintPolicy::Auto,
         }
@@ -88,6 +101,10 @@ pub struct SqlServerCaptureSource {
     schemas: Mutex<HashMap<String, Vec<ColumnInfo>>>,
     rcsi: Mutex<Option<bool>>,
     conn: Mutex<Option<Client>>,
+    /// True while the initial load runs: statements get the longer snapshot timeout.
+    snapshot_mode: AtomicBool,
+    /// RT-1318 S25: use [`Self::signature_sql`]'s cheaper form.
+    cheap_signature: AtomicBool,
 }
 
 impl std::fmt::Debug for SqlServerCaptureSource {
@@ -219,7 +236,20 @@ impl SqlServerCaptureSource {
             schemas: Mutex::new(HashMap::new()),
             rcsi: Mutex::new(None),
             conn: Mutex::new(None),
+            snapshot_mode: AtomicBool::new(false),
+            cheap_signature: AtomicBool::new(false),
         }
+    }
+
+    /// The statement timeout now in force (steady state or initial load), clamped to
+    /// 1 s .. [`MAX_COMMAND_TIMEOUT_SECONDS`].
+    fn statement_timeout(&self) -> Duration {
+        let secs = if self.snapshot_mode.load(Ordering::Relaxed) {
+            self.options.snapshot_command_timeout_seconds
+        } else {
+            self.options.command_timeout_seconds
+        };
+        Duration::from_secs(u64::from(secs.clamp(1, MAX_COMMAND_TIMEOUT_SECONDS)))
     }
 
     /// `SET LOCK_TIMEOUT n; `: metadata probes get the same lock timeout as row reads.
@@ -239,7 +269,15 @@ impl SqlServerCaptureSource {
     /// Runs one statement on the cached connection (opened on demand) and returns its
     /// first result set.
     fn run(&self, sql: &str, params: &[Param], ctx: &Ctx) -> Result<Option<dl_tds::ResultSet>> {
-        self.run_phased(sql, params, ctx).map_err(|(e, _)| e)
+        // A statement that ran out of time is the POS being slow, not unreachable: busy
+        // (a failed connect keeps its own error).
+        self.run_phased(sql, params, ctx).map_err(|(e, opening)| {
+            if opening {
+                e
+            } else {
+                Self::busy_or(e, "Metadata read")
+            }
+        })
     }
 
     /// [`Self::run`], telling whether a failure happened while opening the connection
@@ -253,7 +291,7 @@ impl SqlServerCaptureSource {
         if ctx.is_done() {
             return Err((CaptureError::cancelled(), false));
         }
-        let mut timeout = Duration::from_secs(u64::from(self.options.command_timeout_seconds));
+        let mut timeout = self.statement_timeout();
         if let Some(r) = ctx.remaining() {
             timeout = timeout.min(r.max(Duration::from_millis(1)));
         }
@@ -264,7 +302,7 @@ impl SqlServerCaptureSource {
             let reused = guard.as_ref().is_some_and(|c| !c.is_broken());
             if !reused {
                 *guard = None;
-                let mut c = Client::connect(&self.options.connection)
+                let mut c = crate::config::sql::connect(&self.options.connection)
                     .map_err(|e| (tds_error(&e, None), true))?;
                 c.take_messages();
                 *guard = Some(c);
@@ -416,6 +454,23 @@ impl SqlServerCaptureSource {
         }
     }
 
+    /// The signature statement. The cheap form computes each row's checksum once in a
+    /// derived table instead of twice; both give the same `count:checksum:sum` text.
+    fn signature_sql(col: &str, tbl: &str, cheap: bool) -> String {
+        if cheap {
+            format!(
+                "SELECT {col}, COUNT_BIG(*), CHECKSUM_AGG(cs), SUM(CAST(cs AS bigint)) FROM \
+                 (SELECT {col}, BINARY_CHECKSUM(*) AS cs FROM dbo.{tbl} WHERE {col} IS NOT NULL) AS s \
+                 GROUP BY {col}"
+            )
+        } else {
+            format!(
+                "SELECT {col}, COUNT_BIG(*), CHECKSUM_AGG(BINARY_CHECKSUM(*)), \
+                 SUM(CAST(BINARY_CHECKSUM(*) AS bigint)) FROM dbo.{tbl} WHERE {col} IS NOT NULL GROUP BY {col}"
+            )
+        }
+    }
+
     /// `CheckSignaturesAsync` before the per-table error marking.
     fn signatures_core(
         &self,
@@ -427,10 +482,7 @@ impl SqlServerCaptureSource {
         let tbl = sql_builder::quote(table)?;
         let no_lock = self.use_no_lock(ctx)?;
         let sql = self.preamble(no_lock)
-            + &format!(
-                "SELECT {col}, COUNT_BIG(*), CHECKSUM_AGG(BINARY_CHECKSUM(*)), \
-                 SUM(CAST(BINARY_CHECKSUM(*) AS bigint)) FROM dbo.{tbl} WHERE {col} IS NOT NULL GROUP BY {col}"
-            );
+            + &Self::signature_sql(&col, &tbl, self.cheap_signature.load(Ordering::Relaxed));
         let set = match self.run_phased(&sql, &[], ctx) {
             Ok(set) => set,
             Err((e, true)) => return Err(e),
@@ -475,6 +527,10 @@ impl SqlServerCaptureSource {
 }
 
 impl CaptureSource for SqlServerCaptureSource {
+    fn set_snapshot_mode(&self, on: bool) {
+        self.snapshot_mode.store(on, Ordering::Relaxed);
+    }
+
     fn table_exists(&self, table: &str, ctx: &Ctx) -> Result<bool> {
         sql_builder::quote(table)?;
         let n = self.scalar_i32(
@@ -490,6 +546,22 @@ impl CaptureSource for SqlServerCaptureSource {
             .map_err(|e| mark_table(e, &query.table))
     }
 
+    fn columns(&self, table: &str, ctx: &Ctx) -> Result<Option<Vec<SiteColumn>>> {
+        let schema = self
+            .get_schema(table, ctx)
+            .map_err(|e| mark_table(e, table))?;
+        Ok(Some(
+            schema
+                .into_iter()
+                .map(|c| SiteColumn::new(c.name, c.type_))
+                .collect(),
+        ))
+    }
+
+    fn set_cheap_signature(&self, on: bool) {
+        self.cheap_signature.store(on, Ordering::Relaxed);
+    }
+
     fn check_signatures(
         &self,
         table: &str,
@@ -499,6 +571,48 @@ impl CaptureSource for SqlServerCaptureSource {
         self.signatures_core(table, check_column, ctx)
             .map(Some)
             .map_err(|e| mark_table(e, table))
+    }
+}
+
+// RT-1318 S9: the Change Tracking port (`ct_sql`) runs its statements through these.
+impl SqlServerCaptureSource {
+    /// The select list of `q` and the columns to read as bytes (schema cached).
+    pub(super) fn ct_columns(
+        &self,
+        q: &SourceQuery,
+        ctx: &Ctx,
+    ) -> Result<(Vec<String>, Vec<String>)> {
+        self.resolve_columns(q, ctx)
+    }
+
+    /// Runs `sql` after the lock timeout, LOW deadlock priority and `isolation` (a fixed
+    /// level name), returning its rows. A timeout, lock timeout or deadlock abandons the
+    /// read (busy); a SQL error names `table` when given.
+    pub(super) fn ct_rows(
+        &self,
+        sql: &str,
+        params: &[Param],
+        isolation: &'static str,
+        table: Option<&str>,
+        ctx: &Ctx,
+    ) -> Result<Vec<VendorRow>> {
+        let sql = format!(
+            "{}SET DEADLOCK_PRIORITY LOW; SET TRANSACTION ISOLATION LEVEL {isolation}; {sql}",
+            self.lock_timeout()
+        );
+        let what = table.map_or_else(
+            || "Change Tracking read".to_owned(),
+            |t| format!("Change Tracking read of {t}"),
+        );
+        let rows = match self.run_phased(&sql, params, ctx) {
+            Ok(set) => Ok(set.map(read_rows).unwrap_or_default()),
+            Err((e, true)) => Err(e),
+            Err((e, false)) => Err(Self::busy_or(e, &what)),
+        };
+        match table {
+            Some(t) => rows.map_err(|e| mark_table(e, t)),
+            None => rows,
+        }
     }
 }
 
@@ -555,6 +669,44 @@ mod tests {
             to_param("@x", &RawValue::U64(1)).unwrap_err().kind,
             ErrorKind::Argument
         );
+    }
+
+    #[test]
+    fn the_statement_timeout_is_15_s_and_300_s_during_the_initial_load() {
+        let mut o = SqlServerSourceOptions::new(dl_tds::Config::new("localhost"));
+        assert_eq!(o.command_timeout_seconds, 15);
+        assert_eq!(o.snapshot_command_timeout_seconds, 300);
+        o.command_timeout_seconds = 0;
+        o.snapshot_command_timeout_seconds = 99_999;
+        let s = SqlServerCaptureSource::new(o);
+        assert_eq!(s.statement_timeout(), Duration::from_secs(1), "clamped up");
+        s.set_snapshot_mode(true);
+        assert_eq!(
+            s.statement_timeout(),
+            Duration::from_secs(u64::from(MAX_COMMAND_TIMEOUT_SECONDS)),
+            "clamped down"
+        );
+        s.set_snapshot_mode(false);
+        assert_eq!(s.statement_timeout(), Duration::from_secs(1));
+    }
+
+    #[test]
+    fn the_cheap_signature_statement_is_opt_in_and_the_default_is_unchanged() {
+        let old = "SELECT [C], COUNT_BIG(*), CHECKSUM_AGG(BINARY_CHECKSUM(*)), \
+                   SUM(CAST(BINARY_CHECKSUM(*) AS bigint)) FROM dbo.[T] WHERE [C] IS NOT NULL GROUP BY [C]";
+        assert_eq!(
+            SqlServerCaptureSource::signature_sql("[C]", "[T]", false),
+            old
+        );
+        let cheap = SqlServerCaptureSource::signature_sql("[C]", "[T]", true);
+        assert_eq!(cheap.matches("BINARY_CHECKSUM(*)").count(), 1);
+        assert!(cheap.contains("WHERE [C] IS NOT NULL") && cheap.ends_with("GROUP BY [C]"));
+        let s = SqlServerCaptureSource::new(SqlServerSourceOptions::new(dl_tds::Config::new(
+            "localhost",
+        )));
+        assert!(!s.cheap_signature.load(Ordering::Relaxed));
+        s.set_cheap_signature(true);
+        assert!(s.cheap_signature.load(Ordering::Relaxed));
     }
 
     #[test]

@@ -13,6 +13,15 @@ work of the SMILE-HLAPI Go agent (`go/internal/...`) inside the shared agent:
 The Go service host, self-update, log file and `cmd/agent` are not ported: dl-agent
 supplies the service, updates and logs. The local config UI (`configui`) is not ported yet.
 
+## SQL mode (RT-2055 R4)
+
+`modules.hotellink.sql_mode` is `legacy` (default) or `registry`. `legacy` sends each statement on a
+session of the module's pool. `registry` runs each repository call as one transaction through the
+dl-agent-ops executor on sessions of the same pool and refuses any statement or parameter the op
+registry does not register (43 ops on `SMILE_FO`, profile `azolo-hotellink`). The SQL text is the same in
+both modes (sha256 pins in `dl-agent-ops/pins/hotellink*.tsv`). Switching a site:
+[`docs/runbooks/hotellink-registry-switch.md`](../../docs/runbooks/hotellink-registry-switch.md).
+
 ## Turning it on
 
 The `dl-agent` executable (package `dl-agent-bin`) registers the module. It is opt-in and

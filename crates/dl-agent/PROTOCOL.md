@@ -41,6 +41,7 @@ does not verify.
 | `POST /v1/commands/{id}/result` | `{ok:bool, output:string, finished_at}` → `{}` |
 | `POST /v1/agent/selftest` | self-test run → `{accepted, run_id}` |
 | `POST /v1/agent/diagnostics?command_id=` | zip (§4.1, at most 8 MB) → `{id, key, size, sha256}` |
+| `POST /v1/agent/schema-snapshot` | structure-only schema of one declared database (§9.10, at most 1.9 MB) → `{accepted, databases}` |
 | `GET  /v1/releases/{product}/{channel}` | → signed Manifest (§5); `404` when no release |
 | `GET  <artifact url>` | binary, size and SHA-256 come from the manifest |
 
@@ -124,6 +125,25 @@ the failure cap; the output says why nothing was installed), `retry_update {vers
 `collect_diagnostics`, `reload_config`, `revoke` (wipe identity and stop). Any other kind with a `module` is
 passed to that module. Expired commands are answered `{ok:false, output:"expired"}`.
 Every command gets exactly one result.
+
+### 4.3 Signed service control (RT-1105)
+
+`{kind:"service", args:{action, service, startup?, key_id, signature}, expires_at}` stops or
+starts a Windows service, or sets its startup type, with nobody at the machine. The `sys`
+module answers it (no `module` needed). It is the one command the hub cannot send on its own
+authority: `signature` is an Ed25519 signature, made offline with a release key this binary
+was built with (`key_id`), over the compact JSON `{id, kind, action, service, startup?,
+expires_at}`. So a signature is bound to one command id, one service and one expiry.
+
+- `action`: `stop` (waits up to 30 s for the service to stop; already stopped is success),
+  `start` (waits for running), `set_startup` with `startup` `automatic`, `manual` or `disabled`.
+- Refused before the service manager is touched (`{ok:false, output:"service: refused: …"}`):
+  no `key_id`/`signature` (`unsigned command`), unknown key, malformed or bad signature,
+  `expires_at` missing, in the past or more than 24 h ahead, an unknown action, a bad
+  `startup`, a service name that is empty, over 256 characters or holds a control character,
+  `/` or `\`, and the agent's own service (`dl-agent` and the name the CLI installed it under).
+- A failure of the service manager is answered `{ok:false, output:"service: <name>: <error>"}`.
+- One service command runs at a time per agent. On other platforms the answer is an error.
 
 ### 4.1 Diagnostics bundle
 
@@ -446,10 +466,15 @@ recovery actions) and renaming a running `.exe`; those need the canary machine.
 
 ```json
 {"fingerprint":"9f2c…","severity":"info|warning|error|critical","module":"pda-sync",
- "code":"sql_login_failed","message":"…","context":{"server":"FO\\SQL2019"},
+ "code":"sql_login_failed","command":"","message":"…","context":{"server":"FO\\SQL2019"},
  "first_seen":1763460000,"last_seen":1763463600,"count":12,
  "agent_version":"1.4.0","os":"windows","hostname":"FO-SERVER"}
 ```
+
+`command` names the command or operation that failed (`update.install`, `update.rollback`,
+`hub.heartbeat`, or the kind of a hub command the agent could not run, e.g. `restart_module`);
+it is always present and empty when no command was running (agents before it send none and the
+hub stores `""`). The hub keeps it per report and lists it in `GET /admin/reports`.
 
 The fingerprint is `hex(sha256(module|code|message with digits removed))[0..16]`, so the
 same fault coalesces. Reports are kept in an on-disk spool (bounded) while the hub is
@@ -467,6 +492,23 @@ A module runs when its section says `"enabled": true`. Without an `enabled` key,
 modules (`sys`, `sql`) run and opt-in product modules (`Module::enabled_by_default` false,
 e.g. `einvoice`) stay `disabled`, so one binary can carry every product module and each site
 turns on only its own.
+
+### `modules.pda_edge`: local DNS probe
+
+Opt-in. `{"enabled": true, "site": "<label>", "lan_ip": "<IPv4>", "resolver": "<IPv4>"}`
+(`resolver` is optional; without it the agent asks the DNS servers the host was given). Every
+5 minutes the agent asks the LAN DNS server over UDP port 53 for `<site>.lan.azolo.vn` and
+expects `lan_ip`. Public DNS servers are never asked. Nothing is probed while `site` or
+`lan_ip` is unset.
+
+| Heartbeat metric `local_dns` | Meaning | Problem report (sent on change) |
+| --- | --- | --- |
+| `EDGE_LOCAL_DNS_OK` | the LAN resolver answers with `lan_ip` | info |
+| `EDGE_LOCAL_DNS_MISSING` | no record, wrong address or no usable LAN resolver | warning, with the fix in the message |
+| `disabled` | `site` or `lan_ip` unset, or the section is unusable | warning `EDGE_CONFIG_INVALID` if unusable |
+
+The module detail in the heartbeat carries the same text. A missing record never marks the
+module degraded. Runbook: `docs/runbooks/pda-edge-local-dns.md`.
 
 ## 9. SQL Server bridge (on-prem)
 
@@ -716,3 +758,14 @@ database (`{"<name>":{"ok":true,…}}`; a refusal is `{"ok":false,"code","error"
   `elapsed_ms`) and `blocked` (requests blocked by another session: ids, wait type and
   time). No SQL text. A refused DMV (`VIEW SERVER STATE`) only marks that part `ok: false`.
 
+### 9.10 Schema dictionary (RT-1215)
+
+Ten minutes after start, then once a day (an hour after a round where nothing reached the hub),
+the agent reads the structure of every database declared in `sql.json` with the
+`dl-agent-schema` collector: tables with estimated row counts, columns, keys, indexes, foreign
+keys and the names of views, procedures, functions and triggers. Only five fixed `sys.*`
+catalog queries can be sent (byte-for-byte allowlist); no table row and no definition text is
+read. Each database goes in its own `POST /v1/agent/schema-snapshot` with its `schema_hash`;
+the hub keeps one row per (agent, database, hash) and only moves `last_seen` for an unchanged
+structure. A database that cannot be read is reported as `schema_collect_failed`, an upload
+that fails as `schema_upload_failed` (warnings); a 404 means a hub older than the route.

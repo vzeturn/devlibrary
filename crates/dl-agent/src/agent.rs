@@ -1,7 +1,7 @@
 //! The agent runtime: boot and probation, supervisor ticks, heartbeat, remote config,
 //! commands, self-update and report delivery (PROTOCOL.md §3–§8).
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use dl_hash::{Digest, Sha256};
@@ -26,6 +26,9 @@ pub const PRODUCT: &str = "dl-agent";
 pub const PROBATION_SECONDS: u64 = 600;
 /// Probation on the canary channel (test machines, the fast lane of PROTOCOL.md §6.4).
 pub const CANARY_PROBATION_SECONDS: u64 = 120;
+/// How far back a module's cloud-network failures count as the site's baseline when an update
+/// installs (`Pending::net_flaky_before`, RT-2428).
+pub const NET_BASELINE_SECONDS: u64 = 24 * 3600;
 /// Retry interval while the hub is unreachable, in seconds.
 pub const RETRY_SECONDS: u64 = 30;
 /// An unchanged site survey is sent again after this long (PROTOCOL.md §3).
@@ -77,6 +80,8 @@ pub struct Options {
     /// Answers the `attach` command, a product's enrol tool run from the hub (set by the CLI;
     /// `None` answers "cannot attach").
     pub attach: Option<crate::sys_module::SelfTestHook>,
+    /// The agent's own service name, which the `service` command never touches (set by the CLI).
+    pub own_service: Option<String>,
     /// How long each module gets to finish in-flight work before an update swaps the binary.
     pub drain_wait: Duration,
     /// A fault compiled in for the rollback smoke test ([`crate::fault`]); `None` normally.
@@ -95,32 +100,16 @@ impl Options {
             probation_seconds: PROBATION_SECONDS,
             selftest: None,
             attach: None,
+            own_service: None,
             drain_wait: DRAIN_WAIT,
             fault: crate::fault::COMPILED,
         }
     }
 }
 
-/// Why the run loop ended.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Exit {
-    /// Asked to stop (service stop, Ctrl-C).
-    Stopped,
-    /// Restart me: an update was installed or rolled back, or a `restart` command came.
-    Restart,
-    /// The hub revoked this agent; the identity is wiped.
-    Revoked,
-}
-
-impl Exit {
-    /// Process / service exit code: 75 makes the service manager restart the agent.
-    pub fn code(self) -> u32 {
-        match self {
-            Exit::Restart => crate::update::RESTART_EXIT_CODE as u32,
-            Exit::Stopped | Exit::Revoked => 0,
-        }
-    }
-}
+#[path = "agent_exit.rs"]
+mod exit;
+pub use exit::Exit;
 
 /// One running agent.
 pub struct Agent {
@@ -137,15 +126,21 @@ pub struct Agent {
     heartbeat_seconds: u64,
     next_heartbeat: u64,
     hub_ok: bool,
+    /// Earliest time a between-heartbeat result flush may run again after a failed one.
+    results_retry_at: u64,
     last_update_check: u64,
     update_status: (&'static str, String),
     trial_restarts: Vec<(String, u64)>,
     sql: Site,
     host: Value,
     survey_sent: Option<(String, u64)>,
+    schema_next: Option<u64>,
+    post_selftest: bool,
     hub_ok_at: u64,
     beat_at: u64,
     ignored_hub_urls: Vec<String>,
+    /// When the pending update first waited for the modules to go idle (RT-1750).
+    busy_since: Option<u64>,
 }
 
 impl Agent {
@@ -160,9 +155,14 @@ impl Agent {
         let spool = Spool::open(opts.data_dir.join("reports.json"));
         let outbox = Outbox::default();
         let mut supervisor = Supervisor::new(opts.data_dir.clone(), outbox.clone(), spool.clone());
-        supervisor.add(crate::sys_module::factory_with_hooks(
+        supervisor.add(crate::sys_module::factory_with_service(
             opts.selftest.clone(),
             opts.attach.clone(),
+            Some(crate::sys_module::ServiceHook {
+                trusted: opts.trusted.clone(),
+                control: std::sync::Arc::new(crate::service_cmd::Scm),
+                own_service: opts.own_service.clone(),
+            }),
         ));
         let sql = Site::load(&opts.data_dir);
         supervisor.set_sql(sql.pools.clone());
@@ -194,15 +194,19 @@ impl Agent {
             heartbeat_seconds: 60,
             next_heartbeat: 0,
             hub_ok: false,
+            results_retry_at: 0,
             last_update_check: 0,
             update_status,
             trial_restarts: Vec::new(),
             sql,
             host: crate::host::info(),
             survey_sent: None,
+            schema_next: None,
+            post_selftest: false,
             hub_ok_at: 0,
             beat_at: 0,
             ignored_hub_urls: Vec::new(),
+            busy_since: None,
             opts,
         })
         .inspect(|agent| {
@@ -262,6 +266,10 @@ impl Agent {
         }
         let action = on_boot(&mut self.update, &self.opts.version);
         self.update.save(&self.opts.data_dir)?;
+        #[cfg(windows)]
+        if !matches!(action, BootAction::RollBack) {
+            crate::trust_roots::spawn();
+        }
         match action {
             BootAction::RollBack => {
                 let reason = format!(
@@ -294,7 +302,7 @@ impl Agent {
             Err(e) => {
                 // Without update state the agent still runs its modules; the problem is reported.
                 self.report(Severity::Critical, "boot_failed", &e.to_string());
-                Exit::Restart
+                Exit::Retry
             }
         };
         dl_log::info!("agent stopping"; reason = ?exit);
@@ -308,6 +316,7 @@ impl Agent {
         self.write_beat(now);
         self.tune_sql();
         self.supervisor.tick(&self.config.current);
+        self.supervisor.note_net_failures(now);
         self.watch_config(now);
         if let Some(exit) = self.watch_probation(now) {
             return Some(exit);
@@ -315,10 +324,24 @@ impl Agent {
         if let Some(exit) = self.local_update(now) {
             return Some(exit);
         }
+        self.schema_upload(now);
         if now >= self.next_heartbeat {
             return self.heartbeat(now);
         }
+        self.flush_ready_results(now);
         None
+    }
+
+    /// Sends results that modules finished since the last heartbeat, without waiting for the
+    /// next one (up to `heartbeat_seconds` away). A failed upload waits [`RETRY_SECONDS`], so a
+    /// hub that is down is not hit every second; the results stay queued.
+    fn flush_ready_results(&mut self, now: u64) {
+        if !self.hub_ok || now < self.results_retry_at || self.outbox.is_empty() {
+            return;
+        }
+        if !self.flush_results() {
+            self.results_retry_at = now + RETRY_SECONDS;
+        }
     }
 
     /// Liveness for the external watchdog, once a minute.
@@ -424,7 +447,18 @@ impl Agent {
     fn watch_probation(&mut self, now: u64) -> Option<Exit> {
         let pending = self.update.pending.as_ref()?;
         let until = pending.probation_until;
-        let skip = pending.unhealthy_before.clone();
+        let mut skip = pending.unhealthy_before.clone();
+        // Once this process has reached the hub, its TLS roots and HTTP stack work: a module
+        // that only times out or cannot reach its cloud is a site link problem, not the new
+        // version's (RT-2467: An Lam rolled back 1.4.42 three times on a flaky link, with
+        // pda-sync newly running and so absent from the pre-update baseline). Before any hub
+        // contact only the baseline excuses a module. Certificate and protocol errors still count.
+        let excused = if self.hub_ok {
+            self.supervisor.module_names()
+        } else {
+            pending.net_flaky_before.clone()
+        };
+        skip.extend(self.supervisor.net_unhealthy_among(&excused));
         let fault = crate::fault::probation_failure(self.opts.fault);
         if fault.is_none()
             && try_commit(
@@ -511,7 +545,8 @@ impl Agent {
                 }
                 self.next_heartbeat = now + RETRY_SECONDS.min(self.heartbeat_seconds);
                 dl_log::warn!("heartbeat failed"; error = %e);
-                self.report(Severity::Warning, "hub_unreachable", &e.to_string());
+                let m = e.to_string();
+                self.report_cmd(Severity::Warning, "hub.heartbeat", "hub_unreachable", &m);
                 return None;
             }
         };
@@ -520,6 +555,8 @@ impl Agent {
             self.hub_ok_at = now;
             self.put_beat(now); // tell the watchdog at once
         }
+        // After the beat: the self-test reads it to see that the service reached the hub.
+        self.post_install_selftest();
         if let Some((_, hash)) = survey {
             self.survey_sent = Some((hash, now));
         }
@@ -545,7 +582,10 @@ impl Agent {
             match self.try_update(now, false) {
                 Ok(update_flow::Checked::Installed) => return Some(Exit::Restart),
                 Ok(_) => {}
-                Err(e) => self.report(Severity::Error, "update_failed", &e.to_string()),
+                Err(e) => {
+                    let m = e.to_string();
+                    self.report_cmd(Severity::Error, "update.install", "update_failed", &m);
+                }
             }
         }
         self.flush_reports();
@@ -572,13 +612,7 @@ impl Agent {
             return None;
         }
         if !cmd.is_built_in() {
-            let cmd = crate::sys_module::route(cmd);
-            if cmd.module.is_none() {
-                self.answer(&cmd.id, false, format!("unknown command {}", cmd.kind));
-            } else if let Err(c) = self.supervisor.deliver(cmd) {
-                let target = c.module.as_deref().unwrap_or_default();
-                self.answer(&c.id, false, format!("module {target} is not running"));
-            }
+            self.route_to_module(cmd);
             return None;
         }
         let arg = |k: &str| cmd.args.get(k).and_then(Value::as_str).map(str::to_string);
@@ -721,7 +755,7 @@ impl Agent {
     }
 
     /// Sends command results; keeps the ones that could not be delivered.
-    fn flush_results(&mut self) {
+    fn flush_results(&mut self) -> bool {
         let mut pending = self.outbox.take().into_iter();
         while let Some(r) = pending.next() {
             match self.hub.command_result(&r) {
@@ -736,10 +770,11 @@ impl Agent {
                     let mut rest = vec![r];
                     rest.extend(pending);
                     self.outbox.requeue(rest);
-                    return;
+                    return false;
                 }
             }
         }
+        true
     }
 }
 
@@ -754,28 +789,6 @@ pub fn set_log_level(name: &str) -> bool {
     }
 }
 
-/// The last `lines` lines of the newest file in `dir`.
-pub fn log_tail(dir: &Path, lines: usize) -> Vec<String> {
-    let newest = std::fs::read_dir(dir).ok().and_then(|rd| {
-        rd.filter_map(Result::ok)
-            .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
-            .filter(|(_, p)| p.is_file())
-            .max()
-            .map(|(_, p)| p)
-    });
-    let Some(path) = newest else {
-        return Vec::new();
-    };
-    let text = std::fs::read(&path)
-        .map(|b| String::from_utf8_lossy(&b).into_owned())
-        .unwrap_or_default();
-    let all: Vec<&str> = text.lines().collect();
-    all[all.len().saturating_sub(lines)..]
-        .iter()
-        .map(|s| s.to_string())
-        .collect()
-}
-
 #[path = "agent_status.rs"]
 mod status;
 pub use status::local_status;
@@ -786,18 +799,27 @@ mod update_flow;
 #[path = "agent_hub.rs"]
 mod hub_list;
 
+#[path = "agent_post_install.rs"]
+mod post_install_run;
+
 #[path = "agent_diag.rs"]
 mod diag;
-pub use diag::{diagnostic_file_allowed, diagnostic_folder_allowed};
-
-#[cfg(test)]
-#[path = "agent_tests.rs"]
-mod tests;
+#[path = "agent_schema.rs"]
+mod schema_upload;
+pub use diag::{diagnostic_file_allowed, diagnostic_folder_allowed, log_tail};
 
 #[cfg(test)]
 #[path = "agent_lane_tests.rs"]
 mod lane_tests;
-
+#[cfg(test)]
+#[path = "agent_perf_tests.rs"]
+mod perf_tests;
+#[cfg(test)]
+#[path = "agent_post_install_tests.rs"]
+mod post_install_tests;
 #[cfg(test)]
 #[path = "agent_rollback_tests.rs"]
 mod rollback_tests;
+#[cfg(test)]
+#[path = "agent_tests.rs"]
+mod tests;

@@ -784,3 +784,24 @@ fn append_folio_log_writes_one_clipped_row() {
         )]
     );
 }
+
+/// RT-1928: NULL text columns of the client and mapping lookups read as "" instead of
+/// failing the job with "column N is NULL; read it as Option<T>".
+#[test]
+fn null_text_columns_read_as_empty() {
+    let Some(db) = db() else { return };
+    run(&db.repo, "INSERT INTO CLIENT VALUES (88, NULL)");
+    run(&db.repo, "INSERT INTO ClientContacts VALUES (88, NULL)");
+    run(
+        &db.repo,
+        "INSERT INTO ClientSts (ClientCode, Origin, MSegment, UDef1, UDef2) VALUES (88, NULL, NULL, NULL, NULL)",
+    );
+    let sts = db
+        .repo
+        .get_client_sts(88.0)
+        .expect("client sts")
+        .expect("found");
+    assert_eq!(sts.origin, "");
+    assert_eq!(sts.m_segment, "");
+    assert!(sts.u_def.iter().all(String::is_empty));
+}

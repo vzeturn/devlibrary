@@ -592,9 +592,12 @@
    "class": "A",
    "rows": 10,
    "used_by_pda": true,
-   "pg_target": null,
-   "note": "master/config; no PG home yet",
+   "pg_target": "app.acc_links",
+   "note": "card types (VISA, MC, ...); lands raw, migration 0403 copies the FO links to app.acc_links kind CARD (RT-1557 S023)",
    "source_keys": [
+    "CCardNo"
+   ],
+   "pg_keys": [
     "CCardNo"
    ],
    "capture": "scan-diff",
@@ -604,23 +607,25 @@
    "hash_columns": "all-columns",
    "transforms": {
     "tcvn3_decode": [
-     "Address1",
-     "Address2",
-     "Address3",
      "Company",
-     "Contact",
      "PostAccLink",
-     "PreAccLink",
-     "Tel"
+     "PreAccLink"
     ],
     "tcvn3_policy": "decode every char/varchar free-text column (names, descriptions, addresses); detected columns listed",
     "money_decimal_string": null,
     "local_time_to_utc": null
    },
+   "unmapped_vendor_columns": [],
+   "pg_raw": true,
+   "pg_raw_reason": "vendor card type config; app.acc_links is filled from the raw row by trigger (kind CARD)",
    "exclude_columns": [
-    "CCardNo"
+    "Address1",
+    "Address2",
+    "Address3",
+    "Contact",
+    "Tel"
    ],
-   "exclude_reason": "PAN/credential/token: never leaves the site"
+   "exclude_reason": "acquirer contact details, not needed in the cloud. CCardNo is the card type number (tmpTrn.ItemCode of a card tender, PaymentRequest.CardType), not a PAN: it was excluded by a name match until RT-1557"
   },
   {
    "table": "CCBatch",
@@ -1409,6 +1414,9 @@
     "DscCode": "dsc_code",
     "ClsCode": "cls_code",
     "Discount": "discount_pct"
+   },
+   "null_key_defaults": {
+    "rvc_no": "0"
    }
   },
   {
@@ -1466,6 +1474,8 @@
    "class": "D",
    "rows": 12,
    "used_by_pda": true,
+   "optional_on_site": true,
+   "optional_reason": "clock in/out log created by the legacy on-prem PDA app (sync S0 probe), not a SMILE vendor table; lands only in sync.raw_rows (pg_raw) and no cloud feature reads it: staff shifts are cloud-owned app.employee_shifts (migration 0243). Absent where the legacy PDA never ran: nothing to sync.",
    "pg_target": "app.cash_shifts",
    "note": "cashier shift; confirm vs app.cash_shifts",
    "source_keys": [
@@ -2290,6 +2300,8 @@
    "class": "unclassified",
    "rows": 5489,
    "used_by_pda": true,
+   "optional_on_site": true,
+   "optional_reason": "check-number archive; read only as a floor for txn.counters, which guards it with OBJECT_ID, and never captured (unclassified). Absent on SMILE builds without the archive: no feature loss.",
    "note": "not referenced by PDA; rows>0 (vendor module: AR/AP/GL/INV/HR/reporting/web)",
    "pk": [
     "CheckNo"
@@ -2653,6 +2665,8 @@
    "class": "A",
    "rows": 0,
    "used_by_pda": true,
+   "optional_on_site": true,
+   "optional_reason": "configured prep times with no PG home; the cloud reads kitchen targets from cloud-owned app.kds_item_sla. Absent on SMILE builds without it: nothing to sync.",
    "pg_target": null,
    "note": "master/config; no PG home yet",
    "source_keys": [
@@ -3040,6 +3054,8 @@
    "class": "E",
    "rows": 0,
    "used_by_pda": true,
+   "optional_on_site": true,
+   "optional_reason": "member table created by the legacy on-prem PDA app (its migration 295), not a SMILE vendor table; where present its rows land in app.members, but the POS members come from MemberList (class A, synced on every site) and the cloud adds its own. Absent where the legacy PDA never ran: no feature loss.",
    "pg_target": "app.members",
    "note": "PDA-created dbo table (migration 295), SQL Server resident",
    "source_keys": [
@@ -3408,6 +3424,8 @@
    "class": "B",
    "rows": 5348,
    "used_by_pda": true,
+   "optional_on_site": true,
+   "optional_reason": "open-check hold satellite with no PG home and no cloud reader; the cloud course hold is cloud-owned app.site_held_lines (migration 0329). Absent on SMILE builds without the hold module: nothing to sync.",
    "pg_target": null,
    "note": "open-check satellite; no PG home yet",
    "source_keys": [
@@ -3734,6 +3752,8 @@
    "class": "E",
    "rows": 0,
    "used_by_pda": true,
+   "optional_on_site": true,
+   "optional_reason": "per-line reopen audit created by the legacy on-prem PDA app (its migration 293), not a SMILE vendor table; lands only in sync.raw_rows (pg_raw) and no cloud feature reads it: reopen history is cloud-owned app.reopen_log. Absent where the legacy PDA never ran: nothing to sync.",
    "pg_target": "app.reopen_log",
    "note": "PDA-created dbo table (migration 293); per-line reopen audit, PG has only app.reopen_log.lines json",
    "source_keys": [
@@ -4142,11 +4162,19 @@
    "class": "A",
    "rows": 12319,
    "used_by_pda": true,
-   "pg_target": null,
-   "note": "master/config; no PG home yet",
+   "pg_target": "sync.raw_rows",
+   "pg_raw": true,
+   "pg_raw_reason": "no typed recipe table in the cloud; the recipe usage and item list reports read the vendor row from sync.raw_rows (RT-2008)",
+   "optional_on_site": true,
+   "optional_reason": "RecipeDtl read-only mirror for the PDAOrder recipe reports; the SMILE build may lack it or carry another shape. A schema fault skips only this table and the module stays healthy.",
+   "note": "recipe lines, read-only mirror",
    "source_keys": [
     "rID"
    ],
+   "pg_keys": [
+    "rID"
+   ],
+   "unmapped_vendor_columns": [],
    "capture": "scan-diff",
    "watermark_candidates": [
     "rID",
@@ -5528,6 +5556,8 @@
    "class": "C",
    "rows": 0,
    "used_by_pda": true,
+   "optional_on_site": true,
+   "optional_reason": "item-request log with no PG home and no cloud reader (cloud app.item_requests is cloud-owned, migration 0013). Absent on SMILE builds without it: nothing to sync.",
    "pg_target": null,
    "source_keys": [
     "ID"
@@ -5859,6 +5889,8 @@
    "class": "B",
    "rows": 0,
    "used_by_pda": true,
+   "optional_on_site": true,
+   "optional_reason": "open-check satellite with no PG home and no cloud reader; the open-check bill is carried by TmpInvoice/TmpTrn. Absent on SMILE builds without it: nothing to sync.",
    "pg_target": null,
    "note": "open-check satellite; no PG home yet",
    "source_keys": null,
@@ -6605,6 +6637,8 @@
    "class": "A",
    "rows": 2150,
    "used_by_pda": true,
+   "optional_on_site": true,
+   "optional_reason": "second raw source of app.rvc_items; the typed source RVCItem carries the menu, so the menu and ordering work without it. Only the TRVCItem touch-menu extras (ImageItem photo, SoldOut) are not mirrored; the cloud sold-out flag is cloud-owned.",
    "pg_target": "app.rvc_items",
    "source_keys": [
     "ID"
@@ -6676,11 +6710,31 @@
   },
   {
    "table": "UserMenu",
-   "class": "unclassified",
+   "class": "A",
    "rows": 294,
-   "used_by_pda": false,
-   "note": "not referenced by PDA; rows>0 (vendor module: AR/AP/GL/INV/HR/reporting/web)",
-   "pk": []
+   "used_by_pda": true,
+   "optional_on_site": true,
+   "optional_reason": "POS WIN per-user menu rights (frmUserMenuAssign), mirrored read-only for reference (RT-1556 S007, ADR 0191); the cloud assignment lives in cloud-owned app.staff_menus. Absent on SMILE builds without it: nothing to sync.",
+   "pg_target": "app.staff_menus",
+   "note": "read-only mirror; never written back: no key (RVC mostly NULL) and desktop function ids mixed with ItemMenu ids",
+   "pk": [],
+   "source_keys": null,
+   "pg_keys": [],
+   "capture": "scan-diff",
+   "key_note": "no PK and no identity: logical key (UserID, MenuID, MenuType, RVC) from logical-keys.json, duplicates tolerated (RVC NULL, small table read whole)",
+   "watermark_candidates": null,
+   "monotonic_key": null,
+   "datetime_columns": null,
+   "hash_columns": "all-columns",
+   "transforms": {
+    "tcvn3_decode": null,
+    "tcvn3_policy": "decode every char/varchar free-text column (names, descriptions, addresses); detected columns listed",
+    "money_decimal_string": null,
+    "local_time_to_utc": null
+   },
+   "unmapped_vendor_columns": [],
+   "pg_raw": true,
+   "pg_raw_reason": "UserMenu has no key, a NULL RVC on most rows and desktop function ids beside menu ids, so it cannot feed app.staff_menus (cloud-owned, keyed on rvc_no, clerk_id, menu_no): it lands raw for reference only"
   },
   {
    "table": "VATBillInfor",

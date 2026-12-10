@@ -3,17 +3,23 @@
 //! [`super::sql_text`] and [`super::batches`]; all SQL is parameterized.
 
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use dl_tds::{Client, Param};
 use dl_uuid::Uuid;
 
 use super::error::{CommandError, Result, check_ctx};
+use super::master::{self, MasterEntity, MasterKey};
 use super::sql::{self, COMMAND_TIMEOUT};
 use super::sql_text as q;
+use super::sqlreg::{Db, RegistryCell, SqlMode, WireLog};
+use super::txn::TxnCommandUnit;
 use super::units::{
-    CommandWork, OrderCommandUnit, SiteCommandStore, SiteCommandUnit, TableCommandUnit,
+    CashierCommandUnit, CommandWork, OrderCommandUnit, SiteCommandStore, SiteCommandUnit,
+    TableCommandUnit,
 };
 use crate::contracts::WireJson;
+use crate::contracts::mapping::VendorRow;
 use crate::contracts::wire::{
     CheckStateFingerprint, CheckStateHeader, CheckStateLine, CommandStatus, ReservationSavePayload,
     SyncCommandResult,
@@ -23,11 +29,25 @@ use crate::util::ctx::Ctx;
 /// Builds the connection settings of each command (`Func<string> connectionString`).
 pub type ConfigSource = Arc<dyn Fn() -> Result<dl_tds::Config> + Send + Sync>;
 
-/// The SQL Server command store. One idle connection is kept for the next command, as
-/// SqlClient's pool would.
+/// SQL Server's deadlock victim (1205) and lock request time-out (1222): SMILE's own
+/// writers hold the check rows, so a command that meets them is run again (RT-1318).
+const BUSY: [i32; 2] = [1205, 1222];
+/// Runs of a command that meets a busy store, the first included.
+const BUSY_ATTEMPTS: u32 = 3;
+/// The wait before the next run, times the runs so far.
+const BUSY_BACKOFF: Duration = Duration::from_millis(100);
+
+/// The SQL Server command store. Idle connections are kept for the next commands, as
+/// SqlClient's pool would: up to one per command worker (RT-1318), so commands running
+/// side by side never open more connections than there are workers.
 pub struct SqlSiteCommandStore {
     config: ConfigSource,
-    idle: Mutex<Option<Client>>,
+    idle: Mutex<Vec<Client>>,
+    max_idle: usize,
+    /// How the read-only verbs send their SQL (`modules.pda-sync.sql_mode`, RT-2017 R5).
+    mode: SqlMode,
+    registry: RegistryCell,
+    wire: Option<WireLog>,
 }
 
 impl SqlSiteCommandStore {
@@ -35,32 +55,121 @@ impl SqlSiteCommandStore {
     pub fn new(config: ConfigSource) -> SqlSiteCommandStore {
         SqlSiteCommandStore {
             config,
-            idle: Mutex::new(None),
+            idle: Mutex::new(Vec::new()),
+            max_idle: 1,
+            mode: SqlMode::initial(),
+            registry: RegistryCell::default(),
+            wire: None,
         }
     }
 
-    fn open(&self, ctx: &Ctx) -> Result<Client> {
+    /// The store sending its read-only verbs' SQL as `mode` says (RT-2017 R5); in registry mode
+    /// the money verbs' statements are admitted by the registry on the legacy connection and
+    /// transaction (RT-2017 R6a, [`super::sqlreg::guard`]).
+    #[must_use]
+    pub fn with_sql_mode(mut self, mode: SqlMode) -> SqlSiteCommandStore {
+        self.mode = mode;
+        self
+    }
+
+    /// The store using `cell` for its registry executor, shared with the module's other sources
+    /// (RT-2017 R5 review L4: one pool per SMILE family for the whole module).
+    #[must_use]
+    pub fn with_registry(mut self, cell: RegistryCell) -> SqlSiteCommandStore {
+        self.registry = cell;
+        self
+    }
+
+    /// The SQL mode of the read-only verbs.
+    pub fn sql_mode(&self) -> SqlMode {
+        self.mode
+    }
+
+    /// Records every statement the read-only verbs send (the recorded-wire test).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_wire_recorder(mut self, wire: WireLog) -> SqlSiteCommandStore {
+        self.wire = Some(wire);
+        self
+    }
+
+    /// Runs one statement as a read-only verb would (the recorded-wire test sends the texts that
+    /// need an answer row first through here).
+    ///
+    /// # Errors
+    /// As the verb's own read.
+    #[doc(hidden)]
+    pub fn read_statement(
+        &self,
+        text: &str,
+        params: &[Param],
+        ctx: &Ctx,
+    ) -> Result<dl_tds::Results> {
+        self.reading(ctx, |db| super::sqlreg::Reader::read(db, text, params, ctx))
+    }
+
+    /// Runs one read-only verb's statements: on a pooled connection that goes back afterwards
+    /// (legacy, exactly as before), or through the registry executor.
+    pub(super) fn reading<T>(
+        &self,
+        ctx: &Ctx,
+        f: impl FnOnce(&mut Db<'_>) -> Result<T>,
+    ) -> Result<T> {
+        match self.mode {
+            SqlMode::Legacy => {
+                let mut c = self.open(ctx)?;
+                let r = {
+                    let mut db = Db::client(&mut c, self.wire.as_ref());
+                    f(&mut db)
+                };
+                // A read leaves no transaction behind, so the connection is kept unless it broke.
+                self.release(c);
+                r
+            }
+            SqlMode::Registry => {
+                check_ctx(ctx)?;
+                let path = self.registry.get(&self.config)?;
+                let mut db = Db::registry(&path, self.wire.as_ref());
+                f(&mut db)
+            }
+        }
+    }
+
+    /// The store keeping up to `max_idle` (at least 1) idle connections.
+    #[must_use]
+    pub fn with_max_idle(mut self, max_idle: usize) -> SqlSiteCommandStore {
+        self.max_idle = max_idle.max(1);
+        self
+    }
+
+    /// A pooled (or new) connection; hand it back with [`release`](Self::release).
+    pub(super) fn open(&self, ctx: &Ctx) -> Result<Client> {
         check_ctx(ctx)?;
-        let pooled = self
-            .idle
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take();
-        if let Some(c) = pooled
-            && !c.is_broken()
-            && !c.in_transaction()
-        {
-            return Ok(c);
+        loop {
+            let pooled = self
+                .idle
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .pop();
+            match pooled {
+                Some(c) if !c.is_broken() && !c.in_transaction() => return Ok(c),
+                Some(_) => continue,
+                None => break,
+            }
         }
         let cfg = (self.config)()?;
-        let mut c = Client::connect(&cfg)?;
+        let mut c = crate::config::sql::connect(&cfg)?;
         c.set_timeout(Some(COMMAND_TIMEOUT))?;
         Ok(c)
     }
 
-    fn release(&self, c: Client) {
+    /// Keeps `c` for the next command unless it broke or holds a transaction.
+    pub(super) fn release(&self, c: Client) {
         if !c.is_broken() && !c.in_transaction() {
-            *self.idle.lock().unwrap_or_else(PoisonError::into_inner) = Some(c);
+            let mut idle = self.idle.lock().unwrap_or_else(PoisonError::into_inner);
+            if idle.len() < self.max_idle {
+                idle.push(c);
+            }
         }
     }
 
@@ -106,6 +215,7 @@ impl SqlSiteCommandStore {
             result: None,
             at_utc: at,
             exec_ms: None,
+            hops: Default::default(),
         }))
     }
 
@@ -116,13 +226,29 @@ impl SqlSiteCommandStore {
         ctx: &Ctx,
     ) -> Result<SyncCommandResult> {
         sql::begin(c)?;
-        if let Some(recorded) = Self::read_log(c, q::LOCK_LOG, command_id, ctx)? {
+        // The command log row is the store's frame, the same in both modes (RT-2017 R6a).
+        let logged =
+            super::sqlreg::guard::frame(|| Self::read_log(c, q::LOCK_LOG, command_id, ctx));
+        if let Some(recorded) = logged? {
             sql::commit(c)?;
             return Ok(recorded);
         }
         let result = {
-            let mut unit = SqlSiteCommandUnit { c: &mut *c };
-            work(&mut unit, ctx)?
+            let mut unit = SqlSiteCommandUnit {
+                c: &mut *c,
+                cashier_schema: None,
+                long_timeout: false,
+            };
+            let done = work(&mut unit, ctx);
+            // The stock unit runs at SqlClient's default 30 s; the pooled connection goes back
+            // to the command timeout (a failed restore only matters when the command succeeded).
+            if unit.long_timeout && !unit.c.is_broken() {
+                let restored = unit.c.set_timeout(Some(COMMAND_TIMEOUT));
+                if done.is_ok() {
+                    restored?;
+                }
+            }
+            done?
         };
         if result.command_id != command_id {
             return Err(CommandError::invalid(format!(
@@ -130,23 +256,27 @@ impl SqlSiteCommandStore {
                 result.command_id
             )));
         }
-        sql::execute(
-            c,
-            q::INSERT_LOG,
-            &[
-                Param::new("CommandId", command_id),
-                Param::new("Status", result.status.name()),
-                Param::new("ResultJson", result.to_json()),
-                Param::new("AtUtc", sql::utc_datetime(result.at_utc)?),
-            ],
-            ctx,
-        )?;
+        let log_row = [
+            Param::new("CommandId", command_id),
+            Param::new("Status", result.status.name()),
+            Param::new("ResultJson", result.to_json()),
+            Param::new("AtUtc", sql::utc_datetime(result.at_utc)?),
+        ];
+        super::sqlreg::guard::frame(|| sql::execute(c, q::INSERT_LOG, &log_row, ctx))?;
         sql::commit(c)?;
         Ok(result)
     }
 }
 
 impl SiteCommandStore for SqlSiteCommandStore {
+    fn sql_scope(&self, command_type: &str) -> Option<(bool, Option<WireLog>)> {
+        if !super::sqlreg::covered(command_type) {
+            return None;
+        }
+        let check = self.mode == SqlMode::Registry;
+        (check || self.wire.is_some()).then(|| (check, self.wire.clone()))
+    }
+
     fn find_recorded(&self, command_id: Uuid, ctx: &Ctx) -> Result<Option<SyncCommandResult>> {
         let mut c = self.open(ctx)?;
         let r = Self::read_log(&mut c, q::READ_LOG, command_id, ctx);
@@ -160,15 +290,25 @@ impl SiteCommandStore for SqlSiteCommandStore {
         work: CommandWork<'_>,
         ctx: &Ctx,
     ) -> Result<SyncCommandResult> {
-        let mut c = self.open(ctx)?;
-        let r = Self::run_in(&mut c, command_id, work, ctx);
-        // An error leaves neither the business write nor the log row: roll back what is
-        // still open; a connection that cannot is dropped.
-        if r.is_err() && (c.is_broken() || sql::rollback(&mut c).is_err()) {
-            return r;
+        let mut runs = 1;
+        loop {
+            let mut c = self.open(ctx)?;
+            let r = Self::run_in(&mut c, command_id, work, ctx);
+            // An error leaves neither the business write nor the log row: roll back what is
+            // still open; a connection that cannot is dropped.
+            if r.is_ok() || !(c.is_broken() || sql::rollback(&mut c).is_err()) {
+                self.release(c);
+            }
+            // A busy store committed nothing, and the log row read first makes a second
+            // run of a command that did commit return its logged result.
+            let busy = matches!(&r, Err(e) if e.sql_number().is_some_and(|n| BUSY.contains(&n)));
+            if !busy || runs >= BUSY_ATTEMPTS {
+                return r;
+            }
+            std::thread::sleep(BUSY_BACKOFF * runs);
+            check_ctx(ctx)?;
+            runs += 1;
         }
-        self.release(c);
-        r
     }
 }
 
@@ -176,6 +316,10 @@ impl SiteCommandStore for SqlSiteCommandStore {
 /// [`SqlSiteCommandStore`] (`SqlSiteCommandUnit`).
 pub struct SqlSiteCommandUnit<'c> {
     pub(crate) c: &'c mut Client,
+    /// The probed `CashierDef` (ADR 0150), once per unit.
+    pub(crate) cashier_schema: Option<super::sql_cashier::CashierSchema>,
+    /// The connection runs at the stock unit's 30 s timeout (`sql_stock`, RT-1427).
+    pub(crate) long_timeout: bool,
 }
 
 impl SqlSiteCommandUnit<'_> {
@@ -317,11 +461,87 @@ impl SiteCommandUnit for SqlSiteCommandUnit<'_> {
         Ok(n > 0)
     }
 
+    fn read_master_row(
+        &mut self,
+        entity: &MasterEntity,
+        key: &MasterKey,
+        for_create: bool,
+        exclude: &[String],
+        bytes_columns: &[String],
+        ctx: &Ctx,
+    ) -> Result<Option<VendorRow>> {
+        master::read_row(self.c, entity, key, for_create, exclude, bytes_columns, ctx)
+    }
+
+    fn update_master_row(
+        &mut self,
+        entity: &MasterEntity,
+        key: &MasterKey,
+        values: &[(&str, &str)],
+        ctx: &Ctx,
+    ) -> Result<bool> {
+        master::update_row(self.c, entity, key, values, ctx)
+    }
+
+    fn insert_master_row(
+        &mut self,
+        entity: &MasterEntity,
+        key: &MasterKey,
+        values: &[(&str, &str)],
+        ctx: &Ctx,
+    ) -> Result<bool> {
+        master::insert_row(self.c, entity, key, values, ctx)
+    }
+
     fn orders(&mut self) -> &mut dyn OrderCommandUnit {
         self
     }
 
     fn tables(&mut self) -> &mut dyn TableCommandUnit {
+        self
+    }
+
+    fn txn(&mut self) -> &mut dyn TxnCommandUnit {
+        self
+    }
+
+    fn cashiers(&mut self) -> &mut dyn CashierCommandUnit {
+        self
+    }
+
+    fn counters(&mut self) -> &mut dyn super::txn_counters::TxnCounterUnit {
+        self
+    }
+
+    fn room_charge(&mut self) -> &mut dyn super::txn_room_charge::TxnRoomChargeUnit {
+        self
+    }
+
+    fn stock(&mut self) -> &mut dyn super::stock_unit::TxnStockUnit {
+        self
+    }
+
+    fn money_cards(&mut self) -> &mut dyn super::money_card::MoneyCardUnit {
+        self
+    }
+
+    fn fo_post(&mut self) -> &mut dyn super::fo_post_batch::FoPostBatchUnit {
+        self
+    }
+
+    fn ar_post(&mut self) -> &mut dyn super::ar_post_invoice::ArPostUnit {
+        self
+    }
+
+    fn ar_correction(&mut self) -> &mut dyn super::ar_correction::ArCorrectionUnit {
+        self
+    }
+
+    fn meal_check(&mut self) -> &mut dyn super::meal_check::MealCheckUnit {
+        self
+    }
+
+    fn tip_group(&mut self) -> &mut dyn super::tip_group::TipGroupUnit {
         self
     }
 }

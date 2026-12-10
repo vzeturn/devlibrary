@@ -2,7 +2,7 @@
 //! `AgentLogging.cs`): `logs/<prefix>.log` becomes `<prefix>yyyyMMdd.log` for the local
 //! day, then `<prefix>yyyyMMdd_001.log`, `_002`, ... once a file reaches the size limit;
 //! the 14 newest files are kept. The file is opened in shared append mode, one
-//! [`format_line`](super::format::format_line) per write.
+//! [`format_line`] per write.
 //!
 //! As in Serilog, the file is opened at the first event of a period; when it cannot be
 //! opened, events are dropped until the next period (the next local midnight).

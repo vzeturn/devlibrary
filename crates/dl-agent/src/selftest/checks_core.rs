@@ -168,9 +168,11 @@ fn recovery_note(app: &App) -> Outcome {
     match crate::service_watch::recovery(app) {
         Ok(None) => Outcome::pass("running (systemd restarts it)"),
         Ok(Some((actions, reset, non_crash))) => {
-            let (want, want_reset) = crate::service_watch::expected_recovery();
-            if actions.as_slice() == want && reset == want_reset && non_crash {
-                Outcome::pass("running; recovery restarts after 5 s, 10 s, 60 s")
+            if crate::service_watch::recovery_is_expected(&actions, reset, non_crash) {
+                Outcome::pass(format!(
+                    "running; recovery {}",
+                    crate::service_watch::RECOVERY_LABEL
+                ))
             } else {
                 Outcome::warn(format!(
                     "running, but recovery is {actions:?} (reset {} s, non-crash failures {non_crash})",

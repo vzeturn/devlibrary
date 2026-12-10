@@ -61,6 +61,19 @@ fn failures_map_to_stable_status_codes() {
             None,
         ),
     ];
+    let slow = CaptureError::busy(
+        "Read abandoned (SQL error -2).",
+        Some(CaptureError::sql(SqlFailure::single(
+            -2,
+            11,
+            "Timeout expired",
+        ))),
+    );
+    assert_eq!(
+        classify_failure(&slow),
+        info(codes::CAPTURE_SLOW, Some(true)),
+        "a statement timeout is slow, not unreachable"
+    );
     for (e, code, reachable) in cases {
         assert_eq!(classify_failure(&e), info(code, reachable), "{e:?}");
     }
@@ -280,6 +293,27 @@ fn a_new_plan_drops_streams_that_left_it_and_keeps_the_lag_of_the_rest() {
 }
 
 #[test]
+fn open_slow_min_reuse_is_per_site_and_defaults_unchanged() {
+    let build = |ms: Option<i32>| {
+        options_for(
+            &RuntimeConfig {
+                open_slow_min_reuse_ms: ms,
+                ..RuntimeConfig::default()
+            },
+            Arc::new(TimeZone::utc()),
+            "agent-test",
+            &CaptureTimings::default(),
+        )
+        .open_slow_min_reuse
+    };
+    assert_eq!(build(None), Duration::from_secs(1));
+    assert_eq!(build(Some(0)), Duration::ZERO);
+    assert_eq!(build(Some(200)), Duration::from_millis(200));
+    assert_eq!(build(Some(-5)), Duration::ZERO);
+    assert_eq!(build(Some(9_999_999)), Duration::from_secs(60));
+}
+
+#[test]
 fn runtime_config_is_clamped_to_safe_capture_options() {
     let options = options_for(
         &RuntimeConfig {
@@ -287,6 +321,10 @@ fn runtime_config_is_clamped_to_safe_capture_options() {
             master_scan_seconds: 0,
             closed_rescan_days: 900,
             history_months: 3,
+            open_check_duty_pct: 95,
+            open_slow_min_reuse_ms: None,
+            open_cheap_signature: false,
+            open_ct_wake: false,
             table_allowlist: None,
         },
         Arc::new(TimeZone::utc()),
@@ -304,6 +342,7 @@ fn runtime_config_is_clamped_to_safe_capture_options() {
     assert_eq!(options.rescan_days, 31);
     assert_eq!(options.snapshot_window_months, 3);
     assert_eq!(options.log_snapshot_window_months, 3);
+    assert!((options.open_max_duty_cycle - 0.9).abs() < 1e-9);
 }
 
 #[test]
@@ -333,6 +372,7 @@ fn batch(stream: &str, seq: i64) -> SyncBatch {
         rows: vec![],
         tombstones: vec![],
         watermark: None,
+        hops: Default::default(),
     }
 }
 

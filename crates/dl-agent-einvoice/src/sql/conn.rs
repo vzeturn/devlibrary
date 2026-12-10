@@ -17,6 +17,7 @@ use std::time::Duration;
 
 use dl_agent::sql::SqlPool;
 use dl_agent::sql::transport::{self, Rung};
+use dl_agent_ops::db::{Connector, Pool};
 use dl_json::Value;
 use dl_tds::{Client, Config, Encrypt, TlsVersion};
 
@@ -141,7 +142,7 @@ pub(crate) struct Conn {
 }
 
 enum Kind {
-    Sealed(Box<Sealed>),
+    Sealed(Arc<Sealed>),
     Site(Arc<SqlPool>),
 }
 
@@ -160,7 +161,7 @@ impl Conn {
             .unwrap_or_else(|| fallback.to_owned());
         Conn {
             database,
-            kind: Kind::Sealed(Box::new(Sealed {
+            kind: Kind::Sealed(Arc::new(Sealed {
                 dsn: dsn.to_owned(),
                 state: Mutex::new(SealedState::default()),
             })),
@@ -199,6 +200,23 @@ impl Conn {
                     )))),
                 }
             }
+        }
+    }
+
+    /// The executor's pool over this connection (registry mode, RT-2055 R2): the module keeps
+    /// its own login, its sealed-DSN transport ladder and its `sql.json` pool, and the
+    /// executor only borrows sessions from them. `None` for a sealed connection without a
+    /// usable DSN.
+    pub(crate) fn pool(&self, family: &str) -> Option<Arc<Pool>> {
+        match &self.kind {
+            Kind::Sealed(s) => {
+                let cfg: Config = s.dsn.parse().ok()?;
+                let (sealed, database) = (Arc::clone(s), self.database.clone());
+                let open: Connector = Arc::new(move |cfg: &Config| sealed.connect(&database, cfg));
+                // One session, as the single `Client` the legacy path keeps.
+                Some(Arc::new(Pool::with_connector(family, cfg, 1, open)))
+            }
+            Kind::Site(p) => Some(Arc::new(Pool::shared(family, Arc::clone(p)))),
         }
     }
 
@@ -258,6 +276,25 @@ fn sealed_transport(c: &Config) -> &'static str {
 }
 
 impl Sealed {
+    /// Opens a session down the transport ladder (the executor's pool calls this).
+    fn connect(&self, database: &str, cfg: &Config) -> Result<Client, dl_tds::Error> {
+        let mut st = lock(&self.state);
+        let st = &mut *st;
+        let ladder = st
+            .ladder
+            .get_or_insert_with(|| Ladder::new(transport::rungs(cfg, None)));
+        let (r, step) = ladder.connect(|rung| Client::connect(&rung.apply(cfg)));
+        if let Some((from, to, cause)) = step {
+            st.steps.push(StepDown {
+                database: database.to_owned(),
+                from,
+                to,
+                cause,
+            });
+        }
+        r
+    }
+
     fn with<T>(
         &self,
         database: &str,

@@ -212,7 +212,8 @@ impl Shared {
         *lock(&self.pinned_identity) = fp;
     }
 
-    /// Queues a report.
+    /// Queues a report. Call it before the matching health change: the module thread reads
+    /// the health, then drains the reports, then shows the health's problem.
     pub fn report(
         &self,
         severity: Severity,
@@ -235,8 +236,13 @@ impl Shared {
 
     /// The metrics.
     pub fn metrics(&self) -> Map {
+        self.metrics_for(&self.health())
+    }
+
+    /// The metrics with the health part taken from `h`, so a caller that also shows `h`
+    /// (the module's detail line) publishes one consistent reading.
+    pub fn metrics_for(&self, h: &Health) -> Map {
         let s = self.stats();
-        let h = self.health();
         let mut m = Map::new();
         m.insert("heartbeat.count", s.heartbeats);
         m.insert("heartbeat.failures", s.heartbeat_failures);

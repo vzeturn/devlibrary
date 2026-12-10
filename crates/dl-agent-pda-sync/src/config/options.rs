@@ -18,8 +18,11 @@ pub const APPLICATION_NAME: &str = "PdaSyncAgent";
 pub struct PrintRelayOptions {
     /// Join the order hub's print relay. Default on.
     pub enabled: bool,
-    /// CIDR ranges the relay may print to; a null entry (JSON `null` in an array) is kept
-    /// as `None` like the C# list keeps it.
+    /// CIDR ranges the relay may print to. Empty (the default) allows every private LAN
+    /// range: 10/8, 172.16/12, 192.168/16 and fc00::/7 (RT-1309, ADR 0010); entries narrow
+    /// that and must themselves be private. Public and loopback addresses are never
+    /// allowed. A null entry (JSON `null` in an array) is kept as `None` like the C# list
+    /// keeps it, and makes the relay configuration invalid.
     pub printer_subnets: Vec<Option<String>>,
     /// TCP ports a job may target. Default `[9100]`; configured entries are appended
     /// (`ConfigurationBinder` adds to the initialised list).
@@ -45,12 +48,56 @@ impl Default for PrintRelayOptions {
     }
 }
 
+#[path = "capture_flags.rs"]
+mod capture_flags;
+pub use capture_flags::{CaptureFlags, DEFAULT_CHANGE_TRACKING_RETRY_SECONDS};
+
+/// The dl-rt/1 session to the cloud, section `Agent:Session` (RT-1318, ADR 0011 D3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionOptions {
+    /// `session.enabled` (`Agent:Session:Enabled`; keys are case-insensitive):
+    /// send capture batches as data frames over one long-lived `GET /sync/v1/session`
+    /// socket instead of one `POST /sync/v1/batches` each. Default off; while it is off,
+    /// or the session is down or refused, the uploader posts exactly as before.
+    pub enabled: bool,
+    /// Seconds a sent frame (or a resume, or a send waiting for credit) may wait for the
+    /// cloud before the link is dropped and its batches go by POST (5).
+    pub ack_timeout_seconds: i32,
+    /// Payload bytes the agent grants the cloud per channel when the cloud resumes
+    /// (1 MiB - 24, one largest frame payload).
+    pub initial_credit_bytes: i64,
+    /// Largest frame in bytes, header and extension included (1 MiB, the dl-rt/1 default).
+    pub max_frame_bytes: i32,
+    /// `Agent:Session:Commands` (RT-1318 S7): advertise `MM-Session-Caps: commands` on the
+    /// session upgrade and take cloud commands on channel 2, answering on channel 3. Default
+    /// off; while it is off (or the session is down) commands use the command socket and
+    /// long-poll exactly as before.
+    pub commands: bool,
+}
+
+impl Default for SessionOptions {
+    fn default() -> SessionOptions {
+        SessionOptions {
+            enabled: false,
+            ack_timeout_seconds: 5,
+            initial_credit_bytes: 1024 * 1024 - 24,
+            max_frame_bytes: 1024 * 1024,
+            commands: false,
+        }
+    }
+}
+
 /// Static agent settings (`AgentOptions`); cloud-pushed values live in
 /// [`RuntimeConfig`](super::RuntimeConfig).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgentOptions {
     /// Cloud base URL. Normally written by `enroll`.
     pub cloud_url: Option<String>,
+    /// `site` sends ingest and commands to [`Self::edge_site_url`]; anything else (default)
+    /// keeps them on the cloud. Set in step with the tenant's `edge_authority` (RT-2352 S8).
+    pub edge_authority: Option<String>,
+    /// Base URL of the store instance, used only when the authority is `site`.
+    pub edge_site_url: Option<String>,
     /// State directory. Default [`default_data_dir`]; `None` only when configured as null.
     pub data_dir: Option<String>,
     /// Seconds between heartbeats (15).
@@ -59,6 +106,9 @@ pub struct AgentOptions {
     pub outbox_cap_bytes: i64,
     /// Time zone of SMILE_POS's naive datetimes (Windows or IANA id); `None` = the machine's.
     pub site_time_zone: Option<String>,
+    /// The SMILE picture database `fo.guest_picture` reads (RT-1558 S032); `None` or blank =
+    /// `SMILE_Picture` (no `GlobPara`/`Para` key names it).
+    pub picture_database: Option<String>,
     /// Batches uploaded per cycle (8).
     pub upload_batches_per_cycle: i32,
     /// Minutes a stream may wait for parent rows before escalating (15).
@@ -71,31 +121,57 @@ pub struct AgentOptions {
     pub upload_backlog_alert_batches: i32,
     /// Websocket failures before the command channel falls back to long-poll (3).
     pub web_socket_failures_before_poll: i32,
+    /// Commands of different aggregates run side by side on at most this many workers, each
+    /// with its own store connection; one aggregate's commands stay serial (8, RT-1318).
+    pub command_workers: i32,
+    /// Streams whose next batch is posted at the same time; one stream stays in seq order
+    /// (4, RT-1318).
+    pub upload_parallel_streams: i32,
     /// Self-update (ADR 0097). Default on.
     pub auto_update: bool,
+    /// The agent migrates a lone old PDA IIS install by itself (RT-1930). Default OFF: the cloud-import
+    /// path (bundle and item images into the cloud Postgres) is wrong for a site_sync tenant, whose data stays on the
+    /// hotel SQL Server. Only an explicit `modules.pda-sync.LegacyAutoMigrate` true (Bong Spa style, cloud Postgres)
+    /// turns it on. A `legacy-auto/hold` file on the machine also stops it.
+    pub legacy_auto_migrate: bool,
     /// Minutes between self-update checks (45).
     pub auto_update_check_minutes: i32,
     /// The print relay endpoint.
     pub print_relay: PrintRelayOptions,
+    /// Capture switches.
+    pub capture: CaptureFlags,
+    /// The dl-rt/1 session (off by default).
+    pub session: SessionOptions,
+    /// `modules.pda-sync.sql_mode` (RT-2017 R5): how the read-only verbs send their SQL.
+    pub sql_mode: crate::commands::sqlreg::SqlMode,
 }
 
 impl Default for AgentOptions {
     fn default() -> AgentOptions {
         AgentOptions {
             cloud_url: None,
+            edge_authority: None,
+            edge_site_url: None,
             data_dir: Some(default_data_dir().to_string_lossy().into_owned()),
             heartbeat_seconds: 15,
             outbox_cap_bytes: 2 * 1024 * 1024 * 1024,
             site_time_zone: None,
+            picture_database: None,
             upload_batches_per_cycle: 8,
             parent_pending_escalate_minutes: 15,
             blob_queue_cap_bytes: 512 * 1024 * 1024,
             upload_blobs_per_cycle: 4,
             upload_backlog_alert_batches: 500,
             web_socket_failures_before_poll: 3,
+            command_workers: 8,
+            upload_parallel_streams: 4,
             auto_update: true,
+            legacy_auto_migrate: false,
             auto_update_check_minutes: 45,
             print_relay: PrintRelayOptions::default(),
+            capture: CaptureFlags::default(),
+            session: SessionOptions::default(),
+            sql_mode: crate::commands::sqlreg::SqlMode::Legacy,
         }
     }
 }
@@ -230,6 +306,9 @@ impl AgentOptions {
         b.int(&format!("{s}:HeartbeatSeconds"), &mut o.heartbeat_seconds)?;
         b.long(&format!("{s}:OutboxCapBytes"), &mut o.outbox_cap_bytes)?;
         b.string(&format!("{s}:SiteTimeZone"), &mut o.site_time_zone);
+        b.string(&format!("{s}:PictureDatabase"), &mut o.picture_database);
+        b.string(&format!("{s}:EdgeAuthority"), &mut o.edge_authority);
+        b.string(&format!("{s}:EdgeSiteUrl"), &mut o.edge_site_url);
         b.int(
             &format!("{s}:UploadBatchesPerCycle"),
             &mut o.upload_batches_per_cycle,
@@ -254,7 +333,16 @@ impl AgentOptions {
             &format!("{s}:WebSocketFailuresBeforePoll"),
             &mut o.web_socket_failures_before_poll,
         )?;
+        b.int(&format!("{s}:CommandWorkers"), &mut o.command_workers)?;
+        b.int(
+            &format!("{s}:UploadParallelStreams"),
+            &mut o.upload_parallel_streams,
+        )?;
         b.bool(&format!("{s}:AutoUpdate"), &mut o.auto_update)?;
+        b.bool(
+            &format!("{s}:LegacyAutoMigrate"),
+            &mut o.legacy_auto_migrate,
+        )?;
         b.int(
             &format!("{s}:AutoUpdateCheckMinutes"),
             &mut o.auto_update_check_minutes,
@@ -267,6 +355,26 @@ impl AgentOptions {
         b.string(&format!("{p}:QueueDir"), &mut pr.queue_dir);
         b.bool(&format!("{p}:DiscoverQueues"), &mut pr.discover_queues)?;
         b.int(&format!("{p}:DiscoveryMinutes"), &mut pr.discovery_minutes)?;
+        capture_flags::bind(&b, s, &mut o.capture)?;
+        let n = format!("{s}:Session");
+        b.bool(&format!("{n}:Enabled"), &mut o.session.enabled)?;
+        b.int(
+            &format!("{n}:AckTimeoutSeconds"),
+            &mut o.session.ack_timeout_seconds,
+        )?;
+        b.long(
+            &format!("{n}:InitialCreditBytes"),
+            &mut o.session.initial_credit_bytes,
+        )?;
+        b.int(
+            &format!("{n}:MaxFrameBytes"),
+            &mut o.session.max_frame_bytes,
+        )?;
+        b.bool(&format!("{n}:Commands"), &mut o.session.commands)?;
+        let (path, mut v) = (format!("{s}:sql_mode"), None);
+        b.string(&path, &mut v);
+        let bad = || convert_error(v.as_deref().unwrap_or_default(), &path, "SqlMode");
+        o.sql_mode = crate::commands::sqlreg::SqlMode::setting(v.as_deref()).ok_or_else(bad)?;
         Ok(o)
     }
 
@@ -500,6 +608,15 @@ mod tests {
         assert_eq!(o.upload_batches_per_cycle, 16);
         assert_eq!(o.upload_blobs_per_cycle, 7);
         assert!(o.auto_update);
+        assert!(
+            !o.legacy_auto_migrate,
+            "auto migrate is off unless the hub turns it on"
+        );
+        assert!(
+            load(&[("Agent:LegacyAutoMigrate", Some("true"))])
+                .unwrap()
+                .legacy_auto_migrate
+        );
         assert_eq!(o.blob_queue_cap_bytes, 255);
         assert!(
             !load(&[("Agent:AutoUpdate", Some("false\0\0"))])
@@ -535,6 +652,34 @@ mod tests {
                 .to_string(),
             "Failed to convert configuration value 'abc' at 'Agent:HeartbeatSeconds' to type 'System.Int32'."
         );
+    }
+
+    #[test]
+    fn session_is_off_unless_configured() {
+        // RT-1318 S5 brief: session.enabled defaults to false; the tunables bind.
+        let o = load(&[]).unwrap();
+        assert_eq!(o.session, SessionOptions::default());
+        assert!(!o.session.enabled);
+        assert_eq!(o.session.ack_timeout_seconds, 5);
+        assert_eq!(o.session.initial_credit_bytes, 1_048_552);
+        assert_eq!(o.session.max_frame_bytes, 1_048_576);
+        assert!(
+            !o.session.commands,
+            "RT-1318 S7: commands on the session default off"
+        );
+        let o = load(&[
+            ("agent:session:enabled", Some("true")),
+            ("Agent:Session:AckTimeoutSeconds", Some("9")),
+            ("Agent:Session:InitialCreditBytes", Some("4096")),
+            ("Agent:Session:MaxFrameBytes", Some("65536")),
+            ("agent:session:commands", Some("true")),
+        ])
+        .unwrap();
+        assert!(o.session.enabled);
+        assert!(o.session.commands);
+        assert_eq!(o.session.ack_timeout_seconds, 9);
+        assert_eq!(o.session.initial_credit_bytes, 4096);
+        assert_eq!(o.session.max_frame_bytes, 65536);
     }
 
     #[test]
@@ -608,6 +753,7 @@ mod tests {
             "--Agent:DataDir",
             "D:\\x",
             "/Agent:WebSocketFailuresBeforePoll=7",
+            "--Agent:CommandWorkers=3",
             "--agent:HEARTBEATSECONDS=30",
             "--Agent:AutoUpdateCheckMinutes",
         ];
@@ -625,6 +771,8 @@ mod tests {
         assert_eq!(o.blob_queue_cap_bytes, 1000);
         assert_eq!(o.upload_blobs_per_cycle, 7);
         assert_eq!(o.web_socket_failures_before_poll, 7);
+        assert_eq!(o.command_workers, 3);
+        assert_eq!(o.upload_parallel_streams, 4);
         assert!(!o.auto_update);
         assert_eq!(o.auto_update_check_minutes, 45);
         assert!(!o.print_relay.enabled);

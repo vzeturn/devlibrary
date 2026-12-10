@@ -50,9 +50,10 @@ helpers (amount in words, tax codes, VietQR).
 | [`dl-rand`](crates/dl-rand) | OS CSPRNG and fast xoshiro256** | RandomNumberGenerator, crypto.getRandomValues, rand | – | [README](crates/dl-rand/README.md) |
 | [`dl-bench`](crates/dl-bench) | Tiny benchmark harness used by the other crates | criterion | – | [README](crates/dl-bench/README.md) |
 | [`dl-ffi`](crates/dl-ffi) | C ABI for .NET, Go (cgo), Flutter and WebAssembly hosts: the rules stay in Rust | hand-ported rules in every language | – | [README](crates/dl-ffi/README.md) |
-| [`dl-tls`](crates/dl-tls) | TLS 1.2/1.3 client over the OS stack: SChannel on Windows, system OpenSSL (loaded at run time) on Linux | rustls, native-tls, Go `crypto/tls` client | – | [README](crates/dl-tls/README.md) |
+| [`dl-tls`](crates/dl-tls) | TLS 1.2/1.3 client and server over the OS stack: SChannel on Windows, system OpenSSL (loaded at run time) on Linux | rustls, native-tls, Go `crypto/tls` | – | [README](crates/dl-tls/README.md) |
 | [`dl-http`](crates/dl-http) | HTTP/1.1 client: URLs, keep-alive pool, deadlines, chunked bodies, `HTTP(S)_PROXY` and CONNECT; sans-I/O message layer | Go `net/http` client, `HttpClient`, axios, ureq | – | [README](crates/dl-http/README.md) |
 | [`dl-ws`](crates/dl-ws) | WebSocket (RFC 6455): `ws://`/`wss://` client over dl-http (TLS, proxies, deadlines), frame codec, server-side framing | nhooyr.io/websocket, coder/websocket, `ClientWebSocket`, ws, tungstenite | – | [README](crates/dl-ws/README.md) |
+| [`dl-edge`](crates/dl-edge) | LAN edge server core: HTTP/1.1 + WebSocket upgrade over dl-tls server mode, LAN-only bind, Host/SNI check, CORS with Private Network Access, rate limits, connection cap, offline Ed25519 edge tokens | ASP.NET Core/Kestrel (as a LAN edge), Go `net/http` server, hyper | – | [README](crates/dl-edge/README.md) |
 | [`dl-tds`](crates/dl-tds) | SQL Server client (TDS 7.4/8): SQL login and Windows integrated authentication (SSPI), `sp_executesql` parameters, stored procedure calls with OUTPUT parameters and return status, every common type, collation code pages, login-only/required/strict TLS; conversions match go-mssqldb | go-mssqldb, Microsoft.Data.SqlClient, tedious, tiberius | – | [README](crates/dl-tds/README.md) |
 | [`dl-winsvc`](crates/dl-winsvc) | Windows services (dispatcher, exit codes, SCM install/start/stop/delete, recovery actions, delayed start), DPAPI with entropy, owner-only file ACLs; stubs elsewhere | `x/sys/windows/svc` + `mgr`, `ProtectedData`, windows-service | – | [README](crates/dl-winsvc/README.md) |
 | [`dl-agent`](crates/dl-agent) | Shared on-prem agent runtime: Windows service / systemd install, hub enrolment with Ed25519-signed requests, signed self-update on a canary → stable channel with probation and rollback, supervised modules with restart backoff, spooled problem reports, remote config with last-known-good, remote commands. Control plane: [`services/agent-hub`](services/agent-hub) (Cloudflare Worker) | PDAOrder site agent, SMILE-PMS on-prem agent, MMEI agent, wifi-hub router agent ([inventory](crates/dl-agent/INVENTORY.md)) | – | [README](crates/dl-agent/README.md) |
@@ -74,12 +75,13 @@ dl-uuid ─► dl-hash, dl-rand
 dl-log ──► dl-time, dl-json
 dl-http ─► dl-tls, dl-encoding
 dl-ws ───► dl-http, dl-hash, dl-encoding, dl-rand
+dl-edge ─► dl-tls, dl-http, dl-ws, dl-hash, dl-time, dl-ed25519, dl-encoding
 dl-tds ──► dl-tls, dl-decimal, dl-time, dl-uuid
 dl-ed25519, dl-flate ─► dl-hash
 dl-zip ──► dl-flate, dl-hash
 dl-signalr ─► dl-ws, dl-http, dl-json
 dl-sqlite, dl-serial, dl-pcsc, dl-winos: OS libraries only (loaded at run time where optional)
-dl-tls, dl-winsvc: OS libraries only (secur32/crypt32/advapi32 on Windows, libssl at run time on Linux)
+dl-tls, dl-winsvc: OS libraries only (secur32/crypt32/ncrypt/advapi32 on Windows, libssl at run time on Linux)
 dl-json, dl-decimal, dl-time, dl-qr, dl-vn, dl-cli, dl-hash, dl-encoding, dl-rand: no dependencies
 ```
 
@@ -90,15 +92,15 @@ package by name inside the repository:
 
 ```toml
 [dependencies]
-dl-json    = { git = "https://github.com/vzeturn/DevLibrary" }
-dl-decimal = { git = "https://github.com/vzeturn/DevLibrary" }
-dl-time    = { git = "https://github.com/vzeturn/DevLibrary" }
+dl-json    = { git = "https://github.com/vzeturn/devlibrary" }
+dl-decimal = { git = "https://github.com/vzeturn/devlibrary" }
+dl-time    = { git = "https://github.com/vzeturn/devlibrary" }
 ```
 
 For reproducible builds, pin a tag or commit and update deliberately:
 
 ```toml
-dl-json = { git = "https://github.com/vzeturn/DevLibrary", tag = "v0.1.0" }
+dl-json = { git = "https://github.com/vzeturn/devlibrary", tag = "v0.1.0" }
 # or: rev = "<commit sha>"
 ```
 
@@ -149,7 +151,7 @@ error tables, benchmarks and a list of known limitations.
 ## Building and testing
 
 ```sh
-git clone https://github.com/vzeturn/DevLibrary
+git clone https://github.com/vzeturn/devlibrary
 cd DevLibrary
 cargo test --workspace                       # unit tests + every README example
 cargo clippy --workspace --all-targets -- -D warnings
@@ -228,8 +230,8 @@ thanh toán. Mỗi crate thay thế một gói quen thuộc trên NuGet, npm, Go
 
 ```toml
 [dependencies]
-dl-vn      = { git = "https://github.com/vzeturn/DevLibrary" }
-dl-decimal = { git = "https://github.com/vzeturn/DevLibrary" }
+dl-vn      = { git = "https://github.com/vzeturn/devlibrary" }
+dl-decimal = { git = "https://github.com/vzeturn/devlibrary" }
 ```
 
 ```rust,ignore
@@ -239,5 +241,5 @@ assert_eq!(vnd_to_words(1_250_000), "Một triệu hai trăm năm mươi nghìn 
 
 Hướng dẫn chi tiết, ví dụ chạy được và bảng API nằm trong README của từng crate (viết bằng
 tiếng Anh để cộng đồng quốc tế cùng dùng). Báo lỗi hoặc đề xuất tính năng tại
-[Issues](https://github.com/vzeturn/DevLibrary/issues); xem
+[Issues](https://github.com/vzeturn/devlibrary/issues); xem
 [CONTRIBUTING.md](CONTRIBUTING.md) trước khi gửi pull request.

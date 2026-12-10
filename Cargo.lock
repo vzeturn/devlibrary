@@ -4,8 +4,9 @@ version = 4
 
 [[package]]
 name = "dl-agent"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
+ "dl-agent-schema",
  "dl-cli",
  "dl-ed25519",
  "dl-encoding",
@@ -23,9 +24,11 @@ dependencies = [
 
 [[package]]
 name = "dl-agent-arrival"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-agent",
+ "dl-agent-ops",
+ "dl-agent-smile-shared",
  "dl-cli",
  "dl-decimal",
  "dl-encoding",
@@ -42,7 +45,7 @@ dependencies = [
 
 [[package]]
 name = "dl-agent-backup"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-agent",
  "dl-cli",
@@ -60,7 +63,7 @@ dependencies = [
 
 [[package]]
 name = "dl-agent-bin"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-agent",
  "dl-agent-arrival",
@@ -76,9 +79,11 @@ dependencies = [
 
 [[package]]
 name = "dl-agent-einvoice"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-agent",
+ "dl-agent-ops",
+ "dl-agent-smile-shared",
  "dl-cli",
  "dl-encoding",
  "dl-hash",
@@ -94,9 +99,10 @@ dependencies = [
 
 [[package]]
 name = "dl-agent-hotellink"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-agent",
+ "dl-agent-ops",
  "dl-cli",
  "dl-encoding",
  "dl-hash",
@@ -111,9 +117,11 @@ dependencies = [
 
 [[package]]
 name = "dl-agent-membership"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-agent",
+ "dl-agent-ops",
+ "dl-agent-smile-shared",
  "dl-cli",
  "dl-decimal",
  "dl-encoding",
@@ -129,10 +137,27 @@ dependencies = [
 ]
 
 [[package]]
-name = "dl-agent-pda-sync"
-version = "0.2.1"
+name = "dl-agent-ops"
+version = "0.2.3"
 dependencies = [
  "dl-agent",
+ "dl-encoding",
+ "dl-flate",
+ "dl-hash",
+ "dl-json",
+ "dl-log",
+ "dl-rand",
+ "dl-tds",
+ "dl-time",
+]
+
+[[package]]
+name = "dl-agent-pda-sync"
+version = "0.2.3"
+dependencies = [
+ "dl-agent",
+ "dl-agent-ops",
+ "dl-agent-rt",
  "dl-cli",
  "dl-decimal",
  "dl-ed25519",
@@ -141,12 +166,14 @@ dependencies = [
  "dl-hash",
  "dl-http",
  "dl-json",
+ "dl-parity-oracle",
  "dl-rand",
  "dl-signalr",
  "dl-sqlite",
  "dl-tds",
  "dl-time",
  "dl-uuid",
+ "dl-vn",
  "dl-winos",
  "dl-winsvc",
  "dl-ws",
@@ -155,9 +182,10 @@ dependencies = [
 
 [[package]]
 name = "dl-agent-pms"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-agent",
+ "dl-agent-ops",
  "dl-cli",
  "dl-decimal",
  "dl-ed25519",
@@ -177,7 +205,7 @@ dependencies = [
 
 [[package]]
 name = "dl-agent-pms-device"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-agent",
  "dl-cli",
@@ -196,8 +224,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "dl-agent-rt"
+version = "0.2.3"
+
+[[package]]
+name = "dl-agent-schema"
+version = "0.2.3"
+dependencies = [
+ "dl-encoding",
+ "dl-hash",
+ "dl-json",
+]
+
+[[package]]
+name = "dl-agent-smile-shared"
+version = "0.2.3"
+dependencies = [
+ "dl-tds",
+]
+
+[[package]]
 name = "dl-agent-speaker"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-agent",
  "dl-agent-pda-sync",
@@ -212,18 +260,18 @@ dependencies = [
 
 [[package]]
 name = "dl-bench"
-version = "0.2.1"
+version = "0.2.3"
 
 [[package]]
 name = "dl-cli"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-bench",
 ]
 
 [[package]]
 name = "dl-decimal"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-bench",
  "dl-rand",
@@ -231,29 +279,42 @@ dependencies = [
 
 [[package]]
 name = "dl-ed25519"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-encoding",
  "dl-hash",
 ]
 
 [[package]]
+name = "dl-edge"
+version = "0.2.3"
+dependencies = [
+ "dl-ed25519",
+ "dl-encoding",
+ "dl-hash",
+ "dl-http",
+ "dl-time",
+ "dl-tls",
+ "dl-ws",
+]
+
+[[package]]
 name = "dl-encoding"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-bench",
 ]
 
 [[package]]
 name = "dl-ffi"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-vn",
 ]
 
 [[package]]
 name = "dl-flate"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-encoding",
  "dl-hash",
@@ -261,7 +322,7 @@ dependencies = [
 
 [[package]]
 name = "dl-hash"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-bench",
  "dl-encoding",
@@ -269,7 +330,7 @@ dependencies = [
 
 [[package]]
 name = "dl-http"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-encoding",
  "dl-tls",
@@ -277,14 +338,14 @@ dependencies = [
 
 [[package]]
 name = "dl-json"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-bench",
 ]
 
 [[package]]
 name = "dl-jwt"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-bench",
  "dl-encoding",
@@ -294,7 +355,7 @@ dependencies = [
 
 [[package]]
 name = "dl-log"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-bench",
  "dl-json",
@@ -303,7 +364,7 @@ dependencies = [
 
 [[package]]
 name = "dl-otp"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-bench",
  "dl-encoding",
@@ -313,30 +374,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "dl-parity-oracle"
+version = "0.2.3"
+dependencies = [
+ "dl-cli",
+ "dl-decimal",
+ "dl-flate",
+ "dl-hash",
+ "dl-json",
+ "dl-tds",
+]
+
+[[package]]
 name = "dl-pcsc"
-version = "0.2.1"
+version = "0.2.3"
 
 [[package]]
 name = "dl-qr"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-bench",
 ]
 
 [[package]]
 name = "dl-rand"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-bench",
 ]
 
 [[package]]
 name = "dl-serial"
-version = "0.2.1"
+version = "0.2.3"
 
 [[package]]
 name = "dl-signalr"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-http",
  "dl-json",
@@ -345,11 +418,11 @@ dependencies = [
 
 [[package]]
 name = "dl-sqlite"
-version = "0.2.1"
+version = "0.2.3"
 
 [[package]]
 name = "dl-tds"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-decimal",
  "dl-hash",
@@ -361,18 +434,18 @@ dependencies = [
 
 [[package]]
 name = "dl-time"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-bench",
 ]
 
 [[package]]
 name = "dl-tls"
-version = "0.2.1"
+version = "0.2.3"
 
 [[package]]
 name = "dl-uuid"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-bench",
  "dl-hash",
@@ -381,22 +454,22 @@ dependencies = [
 
 [[package]]
 name = "dl-vn"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-bench",
 ]
 
 [[package]]
 name = "dl-winos"
-version = "0.2.1"
+version = "0.2.3"
 
 [[package]]
 name = "dl-winsvc"
-version = "0.2.1"
+version = "0.2.3"
 
 [[package]]
 name = "dl-ws"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-encoding",
  "dl-hash",
@@ -406,7 +479,7 @@ dependencies = [
 
 [[package]]
 name = "dl-zip"
-version = "0.2.1"
+version = "0.2.3"
 dependencies = [
  "dl-flate",
  "dl-hash",

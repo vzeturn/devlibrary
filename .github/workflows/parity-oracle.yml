@@ -1,0 +1,62 @@
+name: parity-oracle
+
+# RT-2195 (pda-order ADR 0244): the POS WIN parity oracle as a PR gate for the pda-sync SQL.
+# - parity-static runs on every PR: the oracle crate tests and the static scenario checks
+#   (every replayed statement is cited, every insert has one value per column).
+# - parity-live replays the scenarios on SQL Server 2022 when a PR changes the agent SQL
+#   (commands, sql assets, scenarios, the live test support, the oracle or dl-tds), and always on main.
+#   PDA_SYNC_TEST_SQL_REQUIRED=1 turns a missing SQL server into a failed test, never a skip,
+#   and live-sql-host.sh exits 2 when the container does not come up.
+#   A PR outside the filter gets a visible notice that the live replay did not run.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  parity-static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show
+      - run: cargo test -p dl-parity-oracle --no-fail-fast
+      - run: cargo test -p dl-agent-pda-sync --test parity_replay_live scenario_
+
+  parity-live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: pda-sync SQL path filter
+        id: filter
+        env:
+          BASE: ${{ github.base_ref }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          changed=$(git diff --name-only "origin/$BASE...HEAD")
+          if printf '%s\n' "$changed" | grep -E '^(crates/dl-agent-pda-sync/(src/commands/|assets/sql/|scenarios/|testdata/sql/|tests/parity_|tests/live_support/|scripts/live-sql-host\.sh)|crates/dl-parity-oracle/|crates/dl-tds/|\.github/workflows/parity-oracle\.yml)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: live replay not needed
+        if: steps.filter.outputs.run != 'true'
+        run: echo "::notice title=parity-live::no pda-sync SQL change in this PR; the live POS WIN replay did not run"
+      - run: rustup show
+        if: steps.filter.outputs.run == 'true'
+      - name: live replay on SQL Server 2022
+        if: steps.filter.outputs.run == 'true'
+        env:
+          PDA_SYNC_TEST_SQL_REQUIRED: "1"
+        run: crates/dl-agent-pda-sync/scripts/live-sql-host.sh parity_replay_live parity_oracle_live

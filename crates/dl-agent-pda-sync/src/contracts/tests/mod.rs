@@ -1,12 +1,38 @@
 //! Ports of `tests/MM.PdaOrder.Sync.Tests/*.cs` (same cases, same expected values) and the
 //! byte-for-byte cross-checks against System.Text.Json output captured from .NET 10.
 
+mod cashier;
 mod catalog;
 mod dotnet;
 mod hashing;
+mod hops;
 mod legacy;
 mod mapper;
 mod wire;
+mod wire_check_split;
+mod wire_discount;
+mod wire_fo_ar;
+mod wire_fo_guest_picture;
+mod wire_fo_hotel_date;
+mod wire_foc;
+mod wire_line_edit;
+mod wire_meal_check;
+mod wire_meal_groups;
+mod wire_money_card;
+mod wire_other_pay;
+mod wire_po_number;
+mod wire_pos_order_residue;
+mod wire_pos_po_number_read;
+mod wire_pos_reads;
+mod wire_pos_stock;
+mod wire_rvc_item_price;
+mod wire_txn;
+mod wire_txn_counters;
+mod wire_txn_fo_post;
+mod wire_txn_room_charge;
+mod wire_txn_shift;
+mod wire_txn_stock;
+mod wire_txn_stock_issue;
 
 use super::catalog::SyncCatalog;
 use super::map::{OrderedMap, StrMap};

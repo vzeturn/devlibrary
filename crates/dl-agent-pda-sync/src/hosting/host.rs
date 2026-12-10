@@ -8,6 +8,7 @@
 //! through [`RuntimeHooks`] ([`hooks`] lists this build's).
 
 use super::cli::{EXIT_FAILED, EXIT_OK, Unhandled, unhandled};
+use super::edge_target;
 use super::services::{
     BlobUploaderService, CaptureService, HeartbeatService, IdleWait, LoopService, SiteEventsLoop,
     UploaderService, run_resilient,
@@ -17,9 +18,9 @@ use super::{SERVICE_NAME, agent_version};
 use crate::capture::error::time_zone_not_found;
 use crate::capture::{
     BatchStore, CaptureNudge, CaptureRunnerDependencies, CaptureSource, CaptureState,
-    CaptureTimings, OutboxBatchStore, RuntimeConfigSource, SourceFactory, SqlCaptureRunner,
-    SqlServerCaptureSource, SqlServerSourceOptions, SqliteCaptureState, StateFactory, UploadWake,
-    ZoneFactory,
+    CaptureTimings, ChangeTrackingDependencies, OutboxBatchStore, PassStats, RuntimeConfigSource,
+    SourceFactory, SqlCaptureRunner, SqlOptionsFactory, SqlServerCaptureSource,
+    SqlServerSourceOptions, SqliteCaptureState, StateFactory, UploadWake, ZoneFactory,
 };
 use crate::config::time::{SharedClock, SystemClock, Timestamp, local_offset_minutes};
 use crate::config::{
@@ -87,6 +88,11 @@ pub struct AgentServices {
     pub http: Arc<SyncHttpClient>,
     /// Access tokens.
     pub tokens: Arc<TokenProvider>,
+    /// Where ingest, heartbeat and commands go: [`Self::http`], or the store instance when
+    /// `edge_authority` is `site` ([`edge_target`]).
+    pub sync_http: Arc<SyncHttpClient>,
+    /// Access tokens of [`Self::sync_http`]'s instance.
+    pub sync_tokens: Arc<TokenProvider>,
     /// `outbox.db`.
     pub outbox: Arc<SqliteOutbox>,
     /// `blobs.db`.
@@ -95,6 +101,8 @@ pub struct AgentServices {
     pub runtime_config: Arc<RuntimeConfigStore>,
     /// `status.json` writer.
     pub health: Arc<AgentHealth>,
+    /// Capture pass timings, published as module metrics (RT-1318).
+    pub pass_stats: Arc<PassStats>,
 }
 
 impl std::fmt::Debug for AgentServices {
@@ -136,6 +144,29 @@ impl AgentServices {
             clock.clone(),
             &log,
         ));
+        let (sync_http, sync_tokens) = match edge_target::store_url(&options)? {
+            None => (http.clone(), tokens.clone()),
+            Some(url) => {
+                let store = Arc::new(SyncHttpClient::new(
+                    url,
+                    SERVICE_TIMEOUT,
+                    Some(RequestSigner::new(key.clone(), clock.clone())),
+                    retry.clone(),
+                    &log,
+                )?);
+                let store_tokens = Arc::new(
+                    TokenProvider::new(
+                        store.clone(),
+                        secrets.clone(),
+                        paths.clone(),
+                        clock.clone(),
+                        &log,
+                    )
+                    .for_store_instance(),
+                );
+                (store, store_tokens)
+            }
+        };
         let outbox = Arc::new(SqliteOutbox::open(
             paths.outbox_db(),
             options.outbox_cap_bytes,
@@ -167,10 +198,13 @@ impl AgentServices {
             key,
             http,
             tokens,
+            sync_http,
+            sync_tokens,
             outbox,
             blobs,
             runtime_config,
             health,
+            pass_stats: Arc::default(),
         })
     }
 }
@@ -202,6 +236,12 @@ pub struct RuntimeParts {
     pub site_events: Arc<dyn SiteEvents>,
     /// The capture runner's nudge; `None` without a capture runner.
     pub capture_nudge: Option<Arc<dyn CaptureNudge>>,
+    /// The staff sync's wake-up (`StaffSyncNudge`, ADR 0150): the cashier write pulses
+    /// it, the staff sync loop waits on it.
+    pub staff_nudge: Arc<crate::staff::StaffSyncNudge>,
+    /// The command channel for session commands (RT-1318 S7): the command service puts
+    /// it here, the uploader's session client takes commands from it.
+    pub session_commands: crate::session::CommandSlot,
 }
 
 impl std::fmt::Debug for RuntimeParts {
@@ -259,6 +299,8 @@ pub fn command_services(
         &crate::commands::service::CommandExtras {
             events: Some(rt.site_events.clone()),
             nudge: rt.capture_nudge.clone(),
+            staff_nudge: Some(rt.staff_nudge.clone()),
+            session_commands: Some(rt.session_commands.clone()),
         },
     )
 }
@@ -268,7 +310,7 @@ pub fn staff_services(
     s: &AgentServices,
     rt: &RuntimeParts,
 ) -> Result<Vec<Box<dyn LoopService>>, Unhandled> {
-    crate::staff::hosting::services(s, &rt.capture)
+    crate::staff::hosting::services(s, &rt.capture, rt.staff_nudge.clone())
 }
 
 impl IdleWait for UploadWake {
@@ -294,18 +336,49 @@ pub fn site_time_zone(configured: Option<&str>) -> crate::capture::Result<Arc<Ti
 /// up on the next retry), diff state in `capture.db`, blobs to `blobs.db`, and a shared
 /// upload wake for read-your-writes.
 pub fn sql_capture(s: &AgentServices) -> Result<CapturePlugin, Unhandled> {
-    let identity = s.identity.clone();
-    let secrets = s.secrets.clone();
-    let source: SourceFactory = Arc::new(move || {
+    let (identity, secrets) = (s.identity.clone(), s.secrets.clone());
+    let (steady, snapshot) = (
+        s.options.capture.command_timeout_seconds,
+        s.options.capture.snapshot_command_timeout_seconds,
+    );
+    let sql: SqlOptionsFactory = Arc::new(move || {
         let cfg = crate::config::sql::agent_connection_for(&identity, &*secrets)?;
-        let src = SqlServerCaptureSource::new(SqlServerSourceOptions::new(cfg));
-        Ok(Arc::new(src) as Arc<dyn CaptureSource>)
+        let mut o = SqlServerSourceOptions::new(cfg);
+        // Hub-set timeouts (RT: Victory SG first pass); below 1 keeps the default.
+        if let Ok(n) = u32::try_from(steady)
+            && n > 0
+        {
+            o.command_timeout_seconds = n;
+        }
+        if let Ok(n) = u32::try_from(snapshot)
+            && n > 0
+        {
+            o.snapshot_command_timeout_seconds = n;
+        }
+        Ok(o)
     });
-    capture_with(s, source)
+    let options = sql.clone();
+    let source: SourceFactory = Arc::new(move || {
+        Ok(Arc::new(SqlServerCaptureSource::new(options()?)) as Arc<dyn CaptureSource>)
+    });
+    // RT-1318 S10: None while capture.change_tracking is off.
+    capture_over(
+        s,
+        source,
+        ChangeTrackingDependencies::over_sql(&s.options.capture, sql),
+    )
 }
 
-/// [`sql_capture`] over another POS reader (tests).
+/// [`sql_capture`] over another POS reader (tests), every table polled.
 pub fn capture_with(s: &AgentServices, source: SourceFactory) -> Result<CapturePlugin, Unhandled> {
+    capture_over(s, source, None)
+}
+
+fn capture_over(
+    s: &AgentServices,
+    source: SourceFactory,
+    change_tracking: Option<ChangeTrackingDependencies>,
+) -> Result<CapturePlugin, Unhandled> {
     let path = s.paths.capture_state_db();
     let state: StateFactory =
         Arc::new(move || Ok(Arc::new(SqliteCaptureState::open(&path)?) as Arc<dyn CaptureState>));
@@ -323,15 +396,16 @@ pub fn capture_with(s: &AgentServices, source: SourceFactory) -> Result<CaptureP
             site_time_zone: zone,
             timings: CaptureTimings::default(),
             upload_wake: Some(wake.clone()),
+            change_tracking,
+            pass_stats: s.pass_stats.clone(),
         },
         s.retry.clone(),
         s.clock.clone(),
         &s.log,
     )?;
-    let store: Arc<dyn BatchStore> = Arc::new(OutboxBatchStore::new(
-        s.outbox.clone(),
-        Some(s.clock.clone()),
-    ));
+    let store: Arc<dyn BatchStore> = Arc::new(
+        OutboxBatchStore::new(s.outbox.clone(), Some(s.clock.clone())).with_wake(wake.clone()),
+    );
     let config: Arc<dyn RuntimeConfigSource> = s.runtime_config.clone();
     Ok(CapturePlugin {
         service: Box::new(CaptureService::new(runner.clone(), store, config)),
@@ -400,7 +474,7 @@ impl SqlServerInfoSource for AgentSqlServerInfoSource {
         if ctx.is_done() {
             return Err(cancelled());
         }
-        let mut c = match dl_tds::Client::connect(&cfg) {
+        let mut c = match crate::config::sql::connect(&cfg) {
             Ok(c) => c,
             Err(_) if ctx.is_done() => return Err(cancelled()),
             Err(e) => return Err(tds_exception(&e)),
@@ -699,13 +773,13 @@ fn build_site_events(
         &s.log.for_category(FLUSHER_CATEGORY),
     ));
     let transport = Arc::new(CloudSiteEventTransport::new(
-        s.http.clone(),
-        s.tokens.clone(),
+        s.sync_http.clone(),
+        s.sync_tokens.clone(),
         &s.identity.agent_id_text(),
         &agent_version(),
     ));
     let outbox = s.outbox.clone();
-    let tokens = s.tokens.clone();
+    let tokens = s.sync_tokens.clone();
     let monitor = Arc::new(SiteHealthMonitor::new(
         reporter.clone(),
         capture.clone(),
@@ -762,6 +836,8 @@ pub fn build_host(
         capture: status.clone(),
         site_events: site.reporter.clone(),
         capture_nudge: capture.as_ref().and_then(|c| c.nudge.clone()),
+        staff_nudge: Arc::new(crate::staff::StaffSyncNudge::new()),
+        session_commands: crate::session::command_slot(),
     };
     let mut loops: Vec<Box<dyn LoopService>> = Vec::new();
     if let Some(service) = site.service {
@@ -771,12 +847,21 @@ pub fn build_host(
     loops.push(Box::new(UploaderService {
         uploader: BatchUploader::new(
             services.outbox.clone(),
-            services.http.clone(),
-            services.tokens.clone(),
+            services.sync_http.clone(),
+            services.sync_tokens.clone(),
             &services.log,
             Some(services.clock.clone()),
             Some(o.parent_pending_escalate_minutes),
-        ),
+        )
+        .with_parallel_streams(usize::try_from(o.upload_parallel_streams).unwrap_or(1))
+        .with_session(crate::session::client_for(
+            &o.session,
+            &services.sync_http,
+            &services.sync_tokens,
+            &services.retry,
+            &services.log,
+            &parts.session_commands,
+        )),
         batches_per_cycle: o.upload_batches_per_cycle,
         retry: services.retry.clone(),
         wake: capture.as_ref().and_then(|c| c.upload_wake.clone()),
@@ -785,8 +870,8 @@ pub fn build_host(
         uploader: BlobUploader::new(
             services.blobs.clone(),
             &services.identity,
-            services.http.clone(),
-            services.tokens.clone(),
+            services.sync_http.clone(),
+            services.sync_tokens.clone(),
             &services.log,
         ),
         blobs_per_cycle: o.upload_blobs_per_cycle,
@@ -798,8 +883,8 @@ pub fn build_host(
             outbox: services.outbox.clone(),
             blobs: services.blobs.clone(),
             capture: status.clone(),
-            http: services.http.clone(),
-            tokens: services.tokens.clone(),
+            http: services.sync_http.clone(),
+            tokens: services.sync_tokens.clone(),
             config: services.runtime_config.clone(),
             clock: services.clock.clone(),
             health: services.health.clone(),

@@ -44,7 +44,7 @@ export function safeBootUrl(raw: unknown, suffixes: readonly string[]): string {
 /** The line that runs a product's own install script (PowerShell 2.0 safe, TLS 1.2 on). */
 export function bootCommand(url: string): string {
   return (
-    '[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; ' +
+    'try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; ' +
     "& ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('" + url + "')))"
   );
 }

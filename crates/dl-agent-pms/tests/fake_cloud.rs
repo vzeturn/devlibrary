@@ -11,7 +11,7 @@ use dl_agent_pms::keystore::IDENTITY_FILE;
 use dl_agent_pms::wire;
 use dl_json::Value;
 use support::{
-    End, FakeCloud, FakeExec, Session, TestDir, custom_op, metric, module, op_id, rig, section,
+    End, Ext, FakeCloud, FakeExec, Session, TestDir, custom_op, metric, module, op_id, rig, section,
 };
 
 const MIGRATE_FRAME: &str = include_str!("../testdata/agent-protocol/migrate.json");
@@ -202,43 +202,19 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
         .iter()
         .filter_map(Value::as_str)
         .collect();
-    assert_eq!(
-        ops,
-        [
-            "fo.arrivals.expected@1",
-            "fo.availability.chart@1",
-            "fo.availability.contractStatus@1",
-            "fo.availability.source@1",
-            "fo.availability.sourceV2@1",
-            "fo.clerk.login@1",
-            "fo.clerk.rights.get@1",
-            "fo.departures.expected@1",
-            "fo.departures.onDate@1",
-            "fo.hotelDate.get@1",
-            "fo.inhouse.list@1",
-            "fo.pos.post@1",
-            "fo.reservation.list@1",
-            "fo.reservation.listFigures@1",
-            "pos.cashier.byInitial@1",
-            "pos.cashier.login@1",
-            "pos.check.close@1",
-            "pos.check.detail@1",
-            "pos.check.list@1",
-            "pos.check.open@1",
-            "pos.check.pay@1",
-            "pos.check.postItem@1",
-            "pos.check.send@1",
-            "pos.clerk.permissions@1",
-            "pos.menu.tree@1",
-            "pos.outbox.claim@1",
-            "pos.outbox.complete@1",
-            "pos.outbox.source@1",
-            "pos.outlets.list@1",
-            "pos.shift.payments@1",
-            "pos.tender.modes@1",
-        ]
-    );
-
+    // The registry's hello: the new names, then the old ones inside the alias window.
+    let reg = dl_agent_pms::registry::Registry::load().unwrap();
+    let all = reg.effective(None, &[]).unwrap();
+    assert_eq!(ops, reg.hello_ops(&all));
+    assert_eq!(ops.len(), 624 + reg.aliases().len());
+    assert!(ops.contains(&"fo.hotel.get.date@1") && ops.contains(&"fo.hotelDate.get@1"));
+    // An old cloud never sees the extension keys.
+    for k in ["profile", "registry_hash", "registry_ver"] {
+        assert!(
+            hello.get(k).is_none(),
+            "{k} sent to a cloud that never advertised hello_ext"
+        );
+    }
     let f = &seen.result_frames;
     assert_eq!(f.len(), 4, "{f:?}");
     let first = result(f, &op_id(1));
@@ -260,7 +236,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
     assert_eq!(journal.get("entries").and_then(Value::as_u64), Some(1));
     assert_eq!(journal.get("full").and_then(Value::as_bool), Some(false));
     let ops = status.get("ops").and_then(Value::as_array).expect("ops");
-    assert_eq!(ops.len(), 31);
+    assert_eq!(ops.len(), 624 + reg.aliases().len());
 
     // An op for a database outside SMILE_FO/POS/BO is a bad frame: the agent closes.
     assert!(r.command("pms.reconnect").ok);
@@ -272,5 +248,133 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
     );
     assert_eq!(seen.results.len(), 4);
     assert_eq!(exec.started(), 2);
+    r.stop();
+}
+
+/// The hello of a session as the keys it carries.
+fn hello_keys(v: &Value) -> Vec<String> {
+    v.as_object()
+        .unwrap()
+        .iter()
+        .map(|(k, _)| k.to_string())
+        .collect()
+}
+
+const EXT_KEYS: [&str; 3] = ["profile", "registry_hash", "registry_ver"];
+
+/// The extension keys of a hello, checked against the registry the agent carries.
+fn assert_ext(hello: &Value, profile: Option<&str>) {
+    let reg = dl_agent_pms::registry::Registry::load().unwrap();
+    assert_eq!(
+        hello.get("registry_hash").and_then(Value::as_str),
+        Some(reg.hash.as_str())
+    );
+    assert_eq!(
+        hello.get("registry_ver").and_then(Value::as_i64),
+        Some(reg.version)
+    );
+    assert_eq!(hello.get("profile").and_then(Value::as_str), profile);
+}
+
+#[test]
+fn a_cloud_that_never_advertised_hello_ext_never_sees_the_extension() {
+    let dir = TestDir::new("ext-never");
+    // Two sessions: the strict fake cloud counts any extra hello key as a protocol error (seen.bad).
+    let cloud = FakeCloud::start_ext(
+        "CODE-1",
+        vec![
+            Session::new(&[op_id(1)], End::Close(1011)),
+            Session::new(&[op_id(2)], End::Hold),
+        ],
+        Ext::Never,
+    );
+    let cfg = support::write_config_with(
+        &dir,
+        &cloud.base,
+        Some("CODE-1"),
+        &[("profile", "smile-pms".into())],
+    );
+    let mut r = rig(module(FakeExec::new(Duration::ZERO)), section(&cfg));
+    r.tick_until(5000, |s| s.state == ModuleState::Running);
+    let seen = cloud.wait(10_000, |s| {
+        s.hello_frames.len() == 2 && s.results.len() == 2
+    });
+    assert_eq!(seen.hello_frames.len(), 2, "{seen:?}");
+    assert!(seen.bad.is_empty(), "{:?}", seen.bad);
+    for h in &seen.hello_frames {
+        assert_eq!(
+            hello_keys(h),
+            [
+                "type",
+                "protocol",
+                "agent_version",
+                "schema_version",
+                "contract_max",
+                "ops"
+            ]
+        );
+        for k in EXT_KEYS {
+            assert!(h.get(k).is_none(), "{k}");
+        }
+    }
+    r.stop();
+}
+
+#[test]
+fn the_extension_is_sent_once_the_token_answer_advertised_it() {
+    let dir = TestDir::new("ext-token");
+    let cloud = FakeCloud::start_ext(
+        "CODE-1",
+        vec![Session::new(&[op_id(1)], End::Hold)],
+        Ext::Token,
+    );
+    let cfg = support::write_config_with(
+        &dir,
+        &cloud.base,
+        Some("CODE-1"),
+        &[("profile", "smile-pms".into())],
+    );
+    let mut r = rig(module(FakeExec::new(Duration::ZERO)), section(&cfg));
+    r.tick_until(5000, |s| s.state == ModuleState::Running);
+    let seen = cloud.wait(10_000, |s| !s.hello_frames.is_empty());
+    assert!(seen.bad.is_empty(), "{:?}", seen.bad);
+    assert_ext(&seen.hello_frames[0], Some("smile-pms"));
+    // The hello lists the profile only: 305 new names plus their old names.
+    let ops = seen.hello_frames[0]
+        .get("ops")
+        .and_then(Value::as_array)
+        .unwrap();
+    let reg = dl_agent_pms::registry::Registry::load().unwrap();
+    assert_eq!(
+        ops.len(),
+        reg.hello_ops(&reg.effective(Some("smile-pms"), &[]).unwrap())
+            .len()
+    );
+    r.stop();
+}
+
+#[test]
+fn the_extension_is_sent_after_a_cfg_advertised_it() {
+    let dir = TestDir::new("ext-cfg");
+    let cloud = FakeCloud::start_ext(
+        "CODE-1",
+        vec![
+            Session::new(&[op_id(1)], End::Close(1011)),
+            Session::new(&[op_id(2)], End::Hold),
+        ],
+        Ext::Cfg,
+    );
+    let cfg = support::write_config(&dir, &cloud.base, Some("CODE-1"));
+    let mut r = rig(module(FakeExec::new(Duration::ZERO)), section(&cfg));
+    r.tick_until(5000, |s| s.state == ModuleState::Running);
+    let seen = cloud.wait(10_000, |s| s.hello_frames.len() == 2);
+    assert_eq!(seen.hello_frames.len(), 2, "{seen:?}");
+    assert!(seen.bad.is_empty(), "{:?}", seen.bad);
+    // The cfg comes after the first hello, so the first one is plain; the reconnect carries the extension.
+    for k in EXT_KEYS {
+        assert!(seen.hello_frames[0].get(k).is_none());
+    }
+    assert_ext(&seen.hello_frames[1], None);
+    assert!(seen.hello_frames[1].get("profile").is_none());
     r.stop();
 }

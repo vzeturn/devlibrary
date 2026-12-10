@@ -16,17 +16,34 @@ use crate::{Error, Type, ValueRef, codes};
 type Ptr = *mut c_void;
 
 /// Environment variable with the full path of an SQLite library to load instead.
-#[cfg(any(windows, unix))]
+#[cfg(all(any(windows, unix), not(feature = "bundled")))]
 const ENV: &str = "DL_SQLITE_LIBRARY";
 
 macro_rules! api {
     ($($name:ident : fn($($arg:ty),*) -> $ret:ty;)*) => {
-        #[cfg(windows)]
+        #[cfg(all(windows, not(feature = "bundled")))]
         struct Api { $($name: unsafe extern "system" fn($($arg),*) -> $ret,)* }
-        #[cfg(not(windows))]
+        #[cfg(not(all(windows, not(feature = "bundled"))))]
         struct Api { $($name: unsafe extern "C" fn($($arg),*) -> $ret,)* }
 
+        /// The statically linked amalgamation (feature `bundled`, compiled by build.rs).
+        #[cfg(feature = "bundled")]
+        mod ffi {
+            use super::*;
+            unsafe extern "C" {
+                $(pub(super) fn $name($(_: $arg),*) -> $ret;)*
+            }
+        }
+
+        #[cfg(feature = "bundled")]
         impl Api {
+            fn bundled() -> Api {
+                Api { $($name: ffi::$name,)* }
+            }
+        }
+
+        impl Api {
+            #[cfg(not(feature = "bundled"))]
             fn load(handle: Ptr, library: &str) -> Result<Api, String> {
                 Ok(Api { $($name: {
                     const NAME: &CStr =
@@ -34,9 +51,9 @@ macro_rules! api {
                             Ok(c) => c,
                             Err(_) => panic!("symbol name with NUL"),
                         };
-                    #[cfg(windows)]
+                    #[cfg(all(windows, not(feature = "bundled")))]
                     type F = unsafe extern "system" fn($($arg),*) -> $ret;
-                    #[cfg(not(windows))]
+                    #[cfg(not(all(windows, not(feature = "bundled"))))]
                     type F = unsafe extern "C" fn($($arg),*) -> $ret;
                     let p = os::symbol(handle, NAME);
                     if p.is_null() {
@@ -124,8 +141,13 @@ unsafe fn copy_cstr(p: *const c_char) -> String {
 }
 
 fn load() -> Result<Lib, String> {
-    let (handle, name) = os::open()?;
-    let api = Api::load(handle, &name)?;
+    #[cfg(feature = "bundled")]
+    let (api, name) = (Api::bundled(), "the bundled SQLite".to_owned());
+    #[cfg(not(feature = "bundled"))]
+    let (api, name) = {
+        let (handle, name) = os::open()?;
+        (Api::load(handle, &name)?, name)
+    };
     // SAFETY: no arguments; returns a compile-time constant of the library.
     let threadsafe = unsafe { (api.sqlite3_threadsafe)() };
     if threadsafe == 0 {
@@ -487,7 +509,7 @@ unsafe fn slice<'a>(p: *const u8, n: c_int) -> &'a [u8] {
     }
 }
 
-#[cfg(windows)]
+#[cfg(all(windows, not(feature = "bundled")))]
 mod os {
     use super::{ENV, Ptr};
     use core::ffi::{CStr, c_char};
@@ -543,7 +565,7 @@ mod os {
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(feature = "bundled")))]
 mod os {
     use super::{ENV, Ptr};
     use core::ffi::{CStr, c_char, c_int};
@@ -608,7 +630,7 @@ mod os {
     }
 }
 
-#[cfg(not(any(windows, unix)))]
+#[cfg(all(not(any(windows, unix)), not(feature = "bundled")))]
 mod os {
     use super::Ptr;
     use core::ffi::CStr;

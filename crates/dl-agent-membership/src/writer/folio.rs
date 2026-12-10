@@ -27,7 +27,7 @@ use crate::smile::SmileError;
 /// `FolioWriter.NoteColumn`.
 pub const NOTE_COLUMN: &str = "UserInfo3";
 
-const DUPE_SQL: &str = "SELECT TOP 1 FolioNum, ISNULL(ConfirmNum, 0) AS ConfirmNum
+pub(crate) const DUPE_SQL: &str = "SELECT TOP 1 FolioNum, ISNULL(ConfirmNum, 0) AS ConfirmNum
 FROM Folio
 WHERE ExternalConfirmNumber = @Ext AND UserInfo1 = @Room AND ISNULL(CancelNum, 0) = 0";
 
@@ -217,13 +217,15 @@ impl FolioWriter {
         if !ctx.force_create {
             lookup::refuse_hand_entered_duplicate(s, room)?;
         }
-        let counter = first(s.call("GetFolioNumber", &[])?.rows, "FolioNumber")?;
+        let counter = first(s.call(PROC_FOLIO_NUMBER, &[])?.rows, "FolioNumber")?;
         let folio_num = counter.dec("FolioNumber")?;
         let sub = i32::try_from(counter.int("FolioSubNumber")?)
             .map_err(|_| WriteError::Smile(SmileError::Decode("FolioSubNumber")))?;
         let confirm = match shared_confirm {
             Some(c) => c,
-            None => first(s.call("GetConfirmNum", &[])?.rows, "ConfNumber")?.dec("ConfNumber")?,
+            None => {
+                first(s.call(PROC_CONFIRM_NUMBER, &[])?.rows, "ConfNumber")?.dec("ConfNumber")?
+            }
         };
         let origin = ctx
             .travel_agent
@@ -450,17 +452,8 @@ impl FolioWriter {
                 Mode::KeepWhenNull,
             );
         let c = add_last_change(c).param("@FolioNum", decimal(folio_num));
-        s.execute(
-            &format!(
-                "UPDATE Folio SET {} WHERE FolioNum = @FolioNum",
-                c.set_clause()?
-            ),
-            c.params(),
-        )?;
-        s.execute(
-            "DELETE FROM FolioRate WHERE FolioNum = @FolioNum",
-            &[p("@FolioNum", decimal(folio_num))],
-        )?;
+        s.execute(&update_sql(&c.set_clause()?), c.params())?;
+        s.execute(DELETE_RATES_SQL, &[p("@FolioNum", decimal(folio_num))])?;
         self.insert_rates(s, &sc.rate, folio_num, room, bed.use_net_excl_bed)?;
         additional_name::update(s, &sc.add_name, folio_num, room)?;
         if sc.special.has("SPNotes") {
@@ -523,21 +516,15 @@ impl FolioWriter {
         folio_num: Decimal,
     ) -> Result<Decimal, WriteError> {
         let cancel =
-            first(s.call("GetCancelNum", &[])?.rows, "CancelNumber")?.dec("CancelNumber")?;
+            first(s.call(PROC_CANCEL_NUMBER, &[])?.rows, "CancelNumber")?.dec("CancelNumber")?;
         let c = ColumnList::new(schema)
             .core("CancelNum", decimal(cancel))
             .opt_lit("CancelTime", "GETDATE()")
             .opt("CancelClerkID", varchar(Some(CLERK_APP)));
         let c = add_last_change(c).param("@FolioNum", decimal(folio_num));
+        s.execute(&cancel_sql(&c.set_clause()?), c.params())?;
         s.execute(
-            &format!(
-                "UPDATE Folio SET {} WHERE FolioNum = @FolioNum",
-                c.set_clause()?
-            ),
-            c.params(),
-        )?;
-        s.execute(
-            "UPDATE AdditionalName SET ACancelNum = @CancelNum WHERE FolioNum = @FolioNum",
+            CANCEL_NAMES_SQL,
             &[
                 p("@FolioNum", decimal(folio_num)),
                 p("@CancelNum", decimal(cancel)),
@@ -605,10 +592,7 @@ impl FolioWriter {
         if !folio.has(NOTE_COLUMN) {
             return Ok(());
         }
-        let rows = s.rows(
-            "SELECT UserInfo3 FROM Folio WHERE FolioNum = @FolioNum",
-            &[p("@FolioNum", decimal(folio_num))],
-        )?;
+        let rows = s.rows(NOTE_SQL, &[p("@FolioNum", decimal(folio_num))])?;
         let current = match rows.first() {
             Some(r) => r.opt_str("UserInfo3")?,
             None => None,
@@ -636,16 +620,40 @@ impl FolioWriter {
         }
         let c = ColumnList::new(folio).opt(NOTE_COLUMN, varchar(wanted.as_deref()));
         let c = add_last_change(c).param("@FolioNum", decimal(folio_num));
-        s.execute(
-            &format!(
-                "UPDATE Folio SET {} WHERE FolioNum = @FolioNum",
-                c.set_clause()?
-            ),
-            c.params(),
-        )?;
+        s.execute(&note_sql(&c.set_clause()?), c.params())?;
         Ok(())
     }
 }
+
+/// The update of a stay's folio, with the `SET` items of its column list.
+pub(crate) fn update_sql(set: &str) -> String {
+    format!("UPDATE Folio SET {} WHERE FolioNum = @FolioNum", set)
+}
+
+/// The cancellation of a folio.
+pub(crate) fn cancel_sql(set: &str) -> String {
+    format!("UPDATE Folio SET {} WHERE FolioNum = @FolioNum", set)
+}
+
+/// The note of a folio.
+pub(crate) fn note_sql(set: &str) -> String {
+    format!("UPDATE Folio SET {} WHERE FolioNum = @FolioNum", set)
+}
+
+/// SMILE's folio, confirm and cancel counters.
+pub(crate) const PROC_FOLIO_NUMBER: &str = "GetFolioNumber";
+pub(crate) const PROC_CONFIRM_NUMBER: &str = "GetConfirmNum";
+pub(crate) const PROC_CANCEL_NUMBER: &str = "GetCancelNum";
+
+/// A stay's nightly rates, replaced on update.
+pub(crate) const DELETE_RATES_SQL: &str = "DELETE FROM FolioRate WHERE FolioNum = @FolioNum";
+
+/// The guest rows of a cancelled folio.
+pub(crate) const CANCEL_NAMES_SQL: &str =
+    "UPDATE AdditionalName SET ACancelNum = @CancelNum WHERE FolioNum = @FolioNum";
+
+/// The note of a folio, read before it is composed.
+pub(crate) const NOTE_SQL: &str = "SELECT UserInfo3 FROM Folio WHERE FolioNum = @FolioNum";
 
 fn warn_if_nights_mismatch(folio_num: Decimal, room: &Room) {
     let stay = i64::from(room.arrival.days_until(room.departure));

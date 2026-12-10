@@ -100,6 +100,10 @@ Rule and background: [ADR 0004](../../docs/decisions/0004-customers-on-stable.md
 5. After a test round, `POST /admin/agents/:id/revoke` the offline test agents so `GET /admin/agents`
    shows only live machines (`include_revoked=1` lists the rest).
 
+## Key rotation (RT-2129)
+
+Release signing key and product keys: [runbook](../../docs/runbooks/key-rotation.md). Its "Subagent briefs" section forbids opening, listing or searching the hub config folder, seed/key/pem files and `deploy/secrets`; secrets go through env or a pipe.
+
 ## Demo bench (one command, RT-0261)
 
 `POST /admin/demo-bench` `{tenant_id, site_id, modules?, expires_hours? (1–72, default 24), settings?}`
@@ -226,6 +230,35 @@ Live at **https://agent.pms.id.vn** since 2026-11-18 (owner chose the host, RT-0
 - Artifacts: `wrangler r2 object put agent-hub-artifacts/<product>/<version>/<target>/<file> --remote`,
   served to agents at `/v1/artifacts/<key>`.
 
+## Schema dictionary and coverage matrix (RT-1215)
+
+Agents upload a structure-only snapshot of each SMILE database (`SMILE_FO`, `SMILE_POS`,
+`SMILE_BO`) once a day to `POST /v1/agent/schema-snapshot` (catalog views only, no row data;
+see `crates/dl-agent/PROTOCOL.md` §9.10). The hub keeps one row per agent, database and schema
+hash in `schema_snapshots`, so each SMILE version seen on a site stays on record.
+
+- `GET /admin/schema/snapshots[?agent_id=]` lists them; `GET /admin/schema/snapshots/:id` returns one.
+- `POST /admin/schema/coverage` compares a list of expected objects with the newest snapshot
+  of each database per agent: `present`, `drift` (table there, columns missing) or `missing`,
+  with a percent per site. The expected list is generated from the manifests the agents ship
+  (PMS ops procedures and SELECTs, the PDAOrder sync catalog):
+- An expected item may carry `optional_reason` (1-500 chars): an object some SMILE builds lack by
+  design, such as a PDAOrder catalog table marked `optional_on_site` (PDAOrder ADR 0184). When a
+  snapshotted database lacks it the cell is `optional_absent` with that `reason`, counted in
+  `optional_absent` and left out of the percent (`present` over the objects the site needs); a
+  database never snapshotted stays `missing`, and an optional table that is there but short of
+  columns is still `drift`.
+- `scripts/schema/coverage-gaps.mjs` turns the answer into `{gaps, batches, explained}`: file ONE request per
+  batch (project; marker `[schema-gap-batch:<project>]`, the object markers listed inside) so a family of
+  same-cause gaps is decided together, not table by table (RT-1573); file nothing for `explained` (the
+  optional objects, with reason). Accept a gap request only after the matrix was re-run on every snapshotted site.
+
+```sh
+node scripts/schema/expected-objects.mjs [agent_id ...] > coverage.json
+( . scripts/release/lib.sh; admin POST /admin/schema/coverage -H 'content-type: application/json' --data-binary @coverage.json ) \
+  | node scripts/schema/coverage-gaps.mjs
+```
+
 ## Guided install page (RT-0292)
 
 Product consoles (Azolo E-Invoice, Check-In, Membership, PMS, PDAOrder, Hotel Link, SRBackup) should not
@@ -258,6 +291,30 @@ no tenant config, no other agent). The page runs one nonce'd inline script under
 be framed and is served on the primary host only. "Gặp lỗi khi cài?" lists the usual fixes (rights,
 proxy, antivirus, re-run is safe, adding a product to an existing agent).
 
+## RT deploy API (`/rt/v1`, RT-1931)
+
+The Request Tracking hub deploys dl-agent to a customer through `/rt/v1/*` (primary host only).
+A call needs both a valid Cloudflare Access token (`Cf-Access-Jwt-Assertion`, the RT hub's service
+token) for the Access application whose audience is `RT_ACCESS_AUD` (team `ACCESS_TEAM_DOMAIN`), else
+**403** `access_required` (also when either setting is missing: fails closed), and
+`Authorization: Bearer RT_API_TOKEN` (`wrangler secret put RT_API_TOKEN`), else **401** `unauthorized`
+(also when the secret is unset or equals `ADMIN_TOKEN`/`MCP_TOKEN`). The admin token never opens
+`/rt/v1` and the RT token opens nothing else. RT reads and drives only tenants `rt-<customer>`.
+
+| Route | Does |
+|---|---|
+| `POST /rt/v1/bundles {customer, site, modules[], ttl_seconds?}` | one one-time enrol code for tenant `rt-<customer>` (created when missing), site `site`, first config enabling `modules` (demo-bench module names); TTL 24 h default, 7 days max. 201 `{bundle_id, install_command, deploy_url, expires_at, …}`: the code is in this answer only, never again. A new mint for the same tenant + site revokes the earlier unused code |
+| `GET /rt/v1/bundles/:id` | `{used, expires_at, revoked, agent_id, version, last_seen, modules: [{module, health}]}` of the agent that used the code (`health` = heartbeat state, `not_reported`, or `not_enrolled` before use) |
+| `POST /rt/v1/agents/:id/attach {module, external_id?, secret?, options?, flags?, reenroll?}` | remote attach (ADR 0003); product codes only in `secret`, which rides in the command secret; `flags` and `reenroll` as the module's catalog row lists them (`GET /rt/v1/modules`), pda-sync takes `--sql-admin-saved` and the option `--sql-instance` (RT-2172) |
+| `POST /rt/v1/agents/:id/commands {kind, module?, args, secret?}` | queues `iis.survey`, `migrate.run`, `migrate.status`, `pda.enroll`, `update_now` or, with strict args and no secret (RT-2172, fixture `docs/contracts/rt-verbs.json`), `site.survey`, `sql.backup {database, dir?}`, `sql.restore_test {backup_path, database, scratch_db?, drop_scratch?, tables?}` (RT-2205), `iis.maintenance {mode on|off, site}`, `module.logs_tail {module, lines?}`, `collect_diagnostics`, `selftest {module?}` and `restart_module` (the only one with a top-level `module`); any other kind is 400 `command_not_allowed`. `secret` (`{DL_AGENT_*: value}`, only for `migrate.run` and `pda.enroll`, else 400 `secret_not_allowed`) rides in the command secret and reaches the agent once as `args.env` (ADR 0014, fixture `docs/contracts/migrate-run.json`). `pda.enroll` (RT-2172, fixture `docs/contracts/pda-enroll.json`): strict `args {url, dry_run (default true), sql_admin_saved (default false)}`, no `module`, `secret` only `DL_AGENT_PDA_CODE`, required for a real run (400 `missing_secret`) and dropped for a dry run; after an `enrolled` answer the hub switches `modules.pda-sync` on in the agent's config |
+| `GET /rt/v1/modules` | `{modules: [{module, product, setup, secrets:[{from, required, what}], options:[{from, flag, required, what}], flags, reenroll, dirs, note}]}`, the module catalog from `DEMO_MODULES` (RT-2176); variable names only, never a value |
+| `GET /rt/v1/commands/:id` | `{id, agent_id, kind, status, created_at, expires_at, delivered_at, finished_at, result?}` of one command of an `rt-` tenant (else 404 `command_not_found`); `status` is `queued`, `leased` (handed to the agent, no answer yet), `succeeded`, `failed` or `expired`. `result` only for `migrate.run`/`migrate.status` answers: state word (`dry_run_ok`, `running`, `done`, `failed`, `partial`), `dry_run`, `at` and numeric `counts` (RT-2153), and for `pda.enroll` answers: `{module: pda-sync, state (enrolled, preflight_ok, preflight_failed, failed), dry_run, codes}` with error codes such as `SQL_WINDOWS_AUTH_ONLY` or `SQL_SERVER_TOO_OLD` (RT-2172); never the message, env or tool output; the RT-2172 verbs instead return `exit_code` and a redacted `result_output` (secret-named fields and secrets in text replaced, at most 60 000 characters) |
+| `GET /rt/v1/agents/:id/survey/iis` | the newest successful `iis.survey` result, secret-named fields, connection strings and `Password=` values redacted; `{survey: null}` when none |
+
+Every authenticated call (reads and refusals too) writes an `admin_audit` row with actor
+`rt:<X-RT-User>` (`^[A-Za-z0-9._@-]{1,64}$`, else `rt:unknown`) and the scrubbed request body; answers
+are never stored. When the row cannot be written the call is refused with 503 `audit_unavailable`.
+
 ## Ops console (MCP, read-only, RT-0300)
 
 `POST /mcp` speaks MCP over HTTP (JSON-RPC answered as JSON) for the Request Tracking hub's ops
@@ -267,11 +324,13 @@ is not the admin token, and every tool only reads:
 | Tool | Reads |
 |---|---|
 | `hub_test_results {suite?, limit?}` | last published runs (commit, typecheck, counts, failures): suite `agent-hub` (`pnpm test`, default) or `cargo` (clippy as `typecheck`, `cargo test --workspace` counts per test binary) |
-| `repo_file {path, ref?}`, `repo_list {path?, ref?}`, `repo_commits {ref?, limit?}` | the public repository `vzeturn/DevLibrary`, default `main` |
+| `repo_file {path, ref?}`, `repo_list {path?, ref?}`, `repo_commits {ref?, limit?}` | the public repository `vzeturn/devlibrary`, default `main` |
 | `repo_pull {number}`, `repo_commit {sha}` | one pull request (title, state, merged, head/base sha, description) or one commit (message, parents), each with its changed files and a patch excerpt (4000 characters per file; read a whole file with `repo_file` at that sha). When the unauthenticated API is rate-limited (403/429, Worker IPs are shared), `repo_commits` reads github.com's commit Atom feed (last 20) and `repo_pull` / `repo_commit` the `.patch` (commits, files, patch; a pull request counts as merged when main's feed has its `Merge pull request #n`); each answer then says `source` |
 | `admin_get {path}` | any `GET /admin/...` route, run in-process with the admin token (never handed out); `/admin/diagnostics/:id/download` and the HTML page are refused |
 | `list_agents`, `get_agent`, `agent_selftest`, `list_releases`, `release_gate`, `list_reports` | the same admin reads by name |
 | `agent_survey {agent_id}` | the agent's last site survey (`GET /admin/agents/:id/survey`) with a summary first: `login_source`, and per database `auth_scheme`, `tds`, `server_port`, `instance`, `encryption`, `tls`, engine, warnings (RT-0307) |
+| `list_admin_audit {path?, actor?, since?, limit?}` | the admin audit trail, newest first (`path` substring such as `promote`, `since` in Unix seconds, default 20 rows, at most 100): actor with e-mail and service-token id masked, method, path, status, error code and only the body fields `force`, `product`, `version`, `channel`, `kind`, `tenant_id`, `site_id`. Request Tracking actions such as `handover_project` are recorded by RT, not here (RT-2649) |
+| `get_project_ops` | every tool of this server with its access class, from the live registry. The RT handover text and history are not readable: the hub has no credential for RT (RT-2649) |
 
 Publish a run after testing: `AGENT_HUB_ADMIN_TOKEN=… AGENT_HUB_ACCESS_CLIENT_ID=… AGENT_HUB_ACCESS_CLIENT_SECRET=…
 TEST_RUNNER=cloud pnpm test:publish` (typecheck + vitest, then `PUT /admin/test-runs/agent-hub`; the hub

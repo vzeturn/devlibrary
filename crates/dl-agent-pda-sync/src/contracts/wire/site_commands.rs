@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use crate::contracts::json::{self, WireJson};
+use crate::contracts::map::StrMap;
 use crate::contracts::time::DateTime;
 use crate::contracts::utf16_len;
 use crate::util::stj::{Obj, ReadError, Writer};
@@ -40,6 +41,38 @@ pub mod site_command_types {
     /// Store-cloud reconciliation (ADR 0126): compare the agent's shadow with the cloud
     /// manifest per bucket.
     pub const SYNC_VERIFY: &str = "sync.verify";
+    /// Cloud-originated master-data write (ADR 0147).
+    pub const MASTER_UPSERT: &str = "master.upsert";
+    /// Read-only daily revenue totals of one RVC from SMILE_POS (ADR 0149, RT-0843).
+    pub const POS_REVENUE_SUMMARY: &str = "pos.revenue_summary";
+    /// Read-only POS WIN bills of one RVC and business date (RT-0842).
+    pub const POS_BILL_LIST: &str = "pos.bill_list";
+    /// Read-only search of the in-house guests of an RVC's Front Office database (RT-1296).
+    pub const FO_INHOUSE_SEARCH: &str = "fo.inhouse_search";
+    /// Read-only search of the A/R (city ledger) accounts of the store's AR database by
+    /// account number, VAT code, name or invoice name (RT-1558 S030, ADR 0200). Interactive.
+    pub const FO_AR_SEARCH: &str = "fo.ar_search";
+    /// Read-only avatar of one in-house folio's guest (RT-1558 S032, ADR 0207). Interactive.
+    pub const FO_GUEST_PICTURE: &str = "fo.guest_picture";
+    /// Read-only POS business date and Front Office hotel date of one RVC (RT-1610 S102).
+    /// Interactive: a manager waits for it on the close-day screen.
+    pub const FO_HOTEL_DATE: &str = "fo.hotel_date";
+    /// Read-only meal packages of the folios in house in one room (RT-1737 S117). Interactive.
+    pub const FO_MEAL_PACKAGE: &str = "fo.meal_package";
+    /// Read-only Front Office groups in house with a meal package, or one group's entitled
+    /// folios (RT-1738 S121). Interactive.
+    pub const FO_MEAL_GROUPS: &str = "fo.meal_groups";
+    /// One used meal written to (or, reversing, deleted from) `dbo.POSMealCheck` (RT-1737 S117).
+    pub const POS_MEAL_CHECK_POST: &str = "pos.meal_check_post";
+    /// The cloud's active tip groups written to `dbo.TipGroup` as one full snapshot (RT-1776 S097,
+    /// ADR 0219).
+    pub const POS_TIP_GROUP_SYNC: &str = "pos.tip_group_sync";
+    /// Read-only reconcile of the order rows the agent's commands left in SMILE_POS
+    /// (RT-1365, ADR 0182). Check numbers only.
+    pub const POS_ORDER_RESIDUE: &str = "pos.order_residue";
+    /// Read-only, masked look at `tmpInvoice.PONumber`, the guest `order.po_number` writes
+    /// (RT-1501); the raw text never leaves the store.
+    pub const POS_PO_NUMBER_READ: &str = "pos.po_number_read";
 }
 
 /// Values of [`KdsLineStatePayload::action`].
@@ -60,12 +93,19 @@ pub mod kds_line_actions {
 pub mod site_command_reasons {
     /// The check no longer matches the state the user saw.
     pub const CHECK_CHANGED: &str = "check_changed";
+    /// The master row changed on the site since the editor read it (ADR 0147).
+    pub const MASTER_CHANGED: &str = "master_changed";
 }
 
 /// Cloud to site command contract (ADR 0029).
 pub mod site_command_contract {
     use super::*;
-    use crate::contracts::wire::{order_command_types as o, table_command_types as t};
+    use crate::contracts::wire::{
+        money_card_types, money_command_types as m, order_command_types as o, pos_stock_types,
+        table_command_types as t, txn_ar_correction_types, txn_ar_post_types,
+        txn_command_types as x, txn_fo_post_types, txn_stock_count_types, txn_stock_issue_types,
+        txn_stock_receipt_types, txn_stock_types,
+    };
 
     /// Contract version.
     pub const VERSION: i32 = 1;
@@ -101,19 +141,95 @@ pub mod site_command_contract {
         spec(site_command_types::KDS_LINE_STATE, Interactive, 3),
         spec(site_command_types::RESERVATION_SAVE, Durable, 8),
         spec(site_command_types::RESERVATION_CANCEL, Durable, 8),
+        spec(site_command_types::MASTER_UPSERT, Durable, 3),
         spec(site_command_types::SYNC_RESNAPSHOT, Durable, 8),
         spec(site_command_types::SYNC_VERIFY, Durable, 3),
+        // RT-1427: the read-only SMILE_POS reads, ported from the PDAOrder agent.
+        spec(site_command_types::POS_REVENUE_SUMMARY, Durable, 3),
+        spec(site_command_types::POS_BILL_LIST, Durable, 3),
+        spec(site_command_types::FO_INHOUSE_SEARCH, Interactive, 1),
+        // RT-1558 S030: a clerk waits for the A/R account search too.
+        spec(site_command_types::FO_AR_SEARCH, Interactive, 1),
+        spec(site_command_types::FO_GUEST_PICTURE, Interactive, 1),
+        spec(site_command_types::FO_HOTEL_DATE, Interactive, 1),
+        // RT-1737 S117: the meal check waits for the package read; the write-back waits for the store.
+        spec(site_command_types::FO_MEAL_PACKAGE, Interactive, 1),
+        // RT-1738 S121: the group search and a group's lookup are a cashier's wait too.
+        spec(site_command_types::FO_MEAL_GROUPS, Interactive, 1),
+        spec(site_command_types::POS_MEAL_CHECK_POST, Durable, 8),
+        spec(site_command_types::POS_ORDER_RESIDUE, Durable, 3),
+        spec(site_command_types::POS_PO_NUMBER_READ, Durable, 3),
+        // RT-1776 S097 (ADR 0219): the tip groups snapshot into dbo.TipGroup.
+        spec(site_command_types::POS_TIP_GROUP_SYNC, Durable, 8),
+        // RT-1024 (ADR 0165): read-only SMILE_BO stock balance; ported to Rust by RT-1427.
+        spec(pos_stock_types::STOCK_BALANCE, Durable, 3),
         spec(o::CHECK_OPEN, Interactive, 3),
         spec(o::ITEM_POST, Interactive, 3),
         spec(o::SEND, Interactive, 3),
         spec(o::ITEM_VOID, Interactive, 3),
         spec(o::COVERS, Interactive, 3),
         spec(o::COMBO_POST, Interactive, 3),
+        // RT-2107 slice 2: the clerk waits for a note or quantity edit like an item post.
+        spec(o::ITEM_NOTE, Interactive, 3),
+        spec(o::ITEM_QTY, Interactive, 3),
         spec(t::TABLE_CHANGE, Interactive, 3),
         spec(t::TABLE_TRANSFER, Interactive, 3),
         spec(t::CHECK_MERGE, Interactive, 3),
         spec(t::ITEMS_MOVE, Interactive, 3),
+        spec(t::CHECK_SPLIT, Interactive, 3),
+        // ADR 0174 (RT-1297): tenders and close; a cashier waits for them.
+        spec(m::TENDER_ADD, Interactive, 3),
+        spec(m::TENDER_REMOVE, Interactive, 3),
+        spec(m::CHECK_CLOSE, Interactive, 3),
+        spec(m::ROOM_CHARGE, Interactive, 3),
+        spec(m::CHECK_REOPEN, Interactive, 3), // RT-1766 S085
+        // RT-2107: a cashier waits for the discount like a tender.
+        spec(m::DISCOUNT_APPLY, Interactive, 3),
+        spec(m::DISCOUNT_REMOVE, Interactive, 3),
+        // RT-2107 S5: tip and rounding lines answer the till like a tender.
+        spec(m::TIP_ADD, Interactive, 3),
+        spec(m::ROUNDING_SET, Interactive, 3),
+        spec(m::FOC_SETTLE, Interactive, 3), // RT-2107 S6
+        // ADR 0208: the money card verbs; the command log dedupes a write, a read is tried once.
+        spec(money_card_types::ISSUE, Interactive, 3),
+        spec(money_card_types::TOPUP, Interactive, 3),
+        spec(money_card_types::BALANCE, Interactive, 1),
         spec(t::CHECK_CANCEL_EMPTY, Durable, 8),
+        // RT-1413: the guest of a check; waits for the store like the empty-bill cleanup.
+        spec(t::PO_NUMBER, Durable, 8),
+        // ADR 0160 (RT-0935): shift and cash verbs of a cloud-authoritative tenant, same delivery
+        // as the snapshot (RT-1427: ported from the PDAOrder agent).
+        spec(x::SHIFT_OPEN, Durable, 10),
+        spec(x::SHIFT_CLOSE, Durable, 10),
+        spec(x::CASH_IN, Durable, 10),
+        spec(x::CASH_OUT, Durable, 10),
+        spec(x::COUNTERS, Durable, 10),
+        // ADR 0162 (RT-0908): room charge and its void into the Front Office folio, same
+        // delivery as the other txn verbs.
+        spec(x::ROOM_CHARGE, Durable, 10),
+        spec(x::ROOM_CHARGE_VOID, Durable, 10),
+        // ADR 0164 (RT-1022): recipe stock depletion and its restore into SMILE_BO, same delivery
+        // as the other txn verbs (RT-1427: ported from the PDAOrder agent).
+        spec(txn_stock_types::DEPLETE, Durable, 10),
+        spec(txn_stock_types::RESTORE, Durable, 10),
+        // ADR 0167 (RT-1114): the physical count voucher into SMILE_BO, same delivery as the
+        // other stock verbs.
+        spec(txn_stock_count_types::STOCK_COUNT, Durable, 10),
+        // ADR 0169 (RT-1113): the goods receipt (100 / 10) into SMILE_BO, same delivery as the
+        // other stock verbs.
+        spec(txn_stock_receipt_types::STOCK_RECEIPT, Durable, 10),
+        // ADR 0168 (RT-1112): the stock issue voucher (200 / 50) into SMILE_BO, same delivery as
+        // the other stock verbs.
+        spec(txn_stock_issue_types::STOCK_ISSUE, Durable, 10),
+        // ADR 0217 (RT-1558 S027): one Front Office batch of a closed cloud bill (or its
+        // reversal), same delivery as the room charge.
+        spec(txn_fo_post_types::FO_POST_BATCH, Durable, 10),
+        // RT-1558 S031: the A/R invoice of a closed cloud bill (or its deletion on reopen), same
+        // delivery as the FO batch.
+        spec(txn_ar_post_types::AR_POST_INVOICE, Durable, 10),
+        // RT-1772 (ADR 0239): the A/R corrections, same delivery as the A/R invoice.
+        spec(txn_ar_correction_types::AR_UNAPPLY, Durable, 10),
+        spec(txn_ar_correction_types::AR_FOLIO_TRANSFER, Durable, 10),
     ];
 
     /// The spec of a type (ordinal).
@@ -454,6 +570,97 @@ impl WireJson for SyncResnapshotResult {
             full: o.bool("full")?,
             cooldown_bypassed: o.bool("cooldown_bypassed")?,
             already_pending: o.bool("already_pending")?,
+        })
+    }
+}
+
+/// Payload of [`site_command_types::MASTER_UPSERT`] (ADR 0147): `entity` is a master
+/// entity wire name, `key` its store key, `fields` the new column values. A `None`
+/// `expected_hash` means "create".
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct MasterUpsertPayload {
+    /// Entity wire name (e.g. `item_class`).
+    pub entity: String,
+    /// Store key.
+    pub key: String,
+    /// New column values.
+    pub fields: StrMap,
+    /// The row hash the editor read; `None` when creating.
+    pub expected_hash: Option<String>,
+    /// Who edited.
+    pub actor: String,
+}
+
+impl MasterUpsertPayload {
+    /// The validation problem, `None` when valid (`MasterUpsertPayload.Problem`).
+    pub fn problem(&self) -> Option<&'static str> {
+        if self.entity.trim().is_empty() {
+            return Some("Entity is required.");
+        }
+        if self.key.trim().is_empty() {
+            return Some("Key is required.");
+        }
+        if self.fields.is_empty() {
+            return Some("At least one field is required.");
+        }
+        if self.actor.trim().is_empty() {
+            Some("Actor is required.")
+        } else {
+            None
+        }
+    }
+}
+
+impl WireJson for MasterUpsertPayload {
+    fn write_json(&self, w: &mut Writer) {
+        w.begin_object();
+        w.key("entity").string(&self.entity);
+        w.key("key").string(&self.key);
+        w.key("fields");
+        json::write_str_map(w, &self.fields);
+        json::opt_str(w, "expected_hash", &self.expected_hash);
+        w.key("actor").string(&self.actor);
+        w.end_object();
+    }
+
+    fn read_json(o: Obj<'_>) -> Result<Self, ReadError> {
+        Ok(MasterUpsertPayload {
+            entity: o.string("entity")?,
+            key: o.string("key")?,
+            fields: json::str_map(&o, "fields")?,
+            expected_hash: o.opt_string("expected_hash")?,
+            actor: o.string("actor")?,
+        })
+    }
+}
+
+/// Result of an applied master upsert: the row hash re-read after the write, in the same
+/// transaction, so the editor's next edit is based on it. Snake_case on the wire like every
+/// result, as the C# `MasterUpsertResult`: `{"entity":..,"key":..,"row_hash":..}`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct MasterUpsertResult {
+    /// Entity wire name.
+    pub entity: String,
+    /// Store key.
+    pub key: String,
+    /// Hash of the row after the update.
+    pub row_hash: String,
+}
+
+impl WireJson for MasterUpsertResult {
+    fn write_json(&self, w: &mut Writer) {
+        w.begin_object();
+        w.key("entity").string(&self.entity);
+        w.key("key").string(&self.key);
+        w.key("row_hash").string(&self.row_hash);
+        w.end_object();
+    }
+
+    fn read_json(o: Obj<'_>) -> Result<Self, ReadError> {
+        Ok(MasterUpsertResult {
+            entity: o.string("entity")?,
+            key: o.string("key")?,
+            row_hash: o.string("row_hash")?,
         })
     }
 }

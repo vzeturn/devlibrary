@@ -107,6 +107,22 @@ fn heartbeat_applies_config_and_answers_commands() {
     };
     assert!(ok(0) && out(0) == "log level debug");
     assert!(!ok(1) && out(1).contains("unknown command"));
+    // A command that could not run is also a structured report naming that command.
+    let sent: Vec<Value> = hub
+        .seen()
+        .iter()
+        .filter(|s| s.url.ends_with("/v1/reports"))
+        .flat_map(|s| {
+            let v = dl_json::parse_slice(&s.body).unwrap();
+            v["reports"].as_array().cloned().unwrap_or_default()
+        })
+        .collect();
+    assert!(
+        sent.iter()
+            .any(|r| r["code"].as_str() == Some("command_unknown")
+                && r["command"].as_str() == Some("frobnicate")),
+        "{sent:?}"
+    );
     assert!(!ok(2) && out(2) == "expired");
     assert!(!ok(3) && out(3).contains("nope is not running"));
     // The fake hub's `{}` is no upload answer: the command fails but carries the diagnostics.
@@ -130,7 +146,7 @@ fn unreachable_hub_is_spooled_and_retried() {
         a.spool()
             .peek(10)
             .iter()
-            .any(|r| r.code == "hub_unreachable")
+            .any(|r| r.code == "hub_unreachable" && r.command == "hub.heartbeat")
     );
     hub.push(200, HB_OK).push(200, r#"{"accepted": 1}"#);
     assert_eq!(a.step(1000 + RETRY_SECONDS), None);
@@ -191,7 +207,14 @@ fn badly_signed_release_is_refused_and_reported() {
         .into_iter()
         .find(|s| s.url.ends_with("/v1/reports"))
         .expect("reports sent");
-    assert!(String::from_utf8_lossy(&reports.body).contains("update_failed"));
+    let body = dl_json::parse_slice(&reports.body).unwrap();
+    let failed = body["reports"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["code"].as_str() == Some("update_failed"))
+        .expect("update_failed report");
+    assert_eq!(failed["command"].as_str(), Some("update.install"));
     assert!(
         !urls(&hub).iter().any(|u| u.contains("/artifacts/")),
         "nothing downloaded"
@@ -210,6 +233,7 @@ fn healthy_probation_commits() {
         probation_until: 500,
         boots: 1,
         unhealthy_before: Vec::new(),
+        net_flaky_before: Vec::new(),
     });
     wait_running(&mut a);
     a.hub_ok = true;
@@ -251,6 +275,7 @@ fn unhealthy_probation_rolls_back() {
         probation_until: 500,
         boots: 1,
         unhealthy_before: Vec::new(),
+        net_flaky_before: Vec::new(),
     });
     let end = std::time::Instant::now() + Duration::from_secs(3);
     while a.supervisor.restart_counts().iter().all(|(_, n)| *n == 0)
@@ -287,6 +312,7 @@ fn module_unhealthy_before_the_update_does_not_roll_it_back() {
         probation_until: 500,
         boots: 1,
         unhealthy_before: vec!["broken".into()],
+        net_flaky_before: Vec::new(),
     });
     let end = std::time::Instant::now() + Duration::from_secs(3);
     while a.supervisor.restart_counts().iter().all(|(_, n)| *n == 0)
@@ -319,6 +345,7 @@ fn boot_rolls_back_after_too_many_probation_starts() {
         probation_until: 0,
         boots: crate::update::MAX_PROBATION_BOOTS,
         unhealthy_before: Vec::new(),
+        net_flaky_before: Vec::new(),
     });
     assert_eq!(a.boot().unwrap(), Some(Exit::Restart));
     assert_eq!(std::fs::read(&a.opts.exe).unwrap(), b"good");
@@ -676,6 +703,7 @@ fn update_checks_resume_once_probation_commits() {
         probation_until: 500,
         boots: 1,
         unhealthy_before: Vec::new(),
+        net_flaky_before: Vec::new(),
     });
     assert!(matches!(
         a.try_update(400, false),

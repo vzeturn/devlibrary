@@ -67,6 +67,48 @@ describe('/mcp ops console', () => {
     expect((await rpc('not json at all')).status).toBe(400);
   });
 
+  it('list_admin_audit filters by path, actor and since, newest first, with a hard limit cap (RT-2649)', async () => {
+    const add = (at: number, actor: string, path: string) =>
+      env.DB.raw.prepare("INSERT INTO admin_audit (at, actor, method, path, body, status) VALUES (?, ?, 'POST', ?, NULL, 200)").run(at, actor, path);
+    add(T0 - 100, 'admin-token', '/admin/releases/dl-agent/1.0.0/promote');
+    add(T0 - 50, 'jane.doe@example.com', '/admin/releases/dl-agent/1.0.1/promote');
+    add(T0 - 10, 'admin-token', '/admin/commands');
+    const rows = async (args: Record<string, unknown>) => ((await call('list_admin_audit', args)).json() as { audit: { at: number; actor: string }[] }).audit;
+    expect((await rows({ path: 'promote' })).map((r) => r.at)).toEqual([T0 - 50, T0 - 100]);
+    expect((await rows({ actor: 'jane.doe@example.com' })).map((r) => r.actor)).toEqual(['j***@example.com']);
+    expect((await rows({ since: T0 - 50 })).map((r) => r.at)).toEqual([T0 - 10, T0 - 50]);
+    expect(await rows({ limit: 1 })).toHaveLength(1);
+    for (let i = 0; i < 120; i++) add(T0, 'admin-token', '/admin/commands');
+    expect(await rows({})).toHaveLength(20);
+    expect(await rows({ limit: 100000 })).toHaveLength(100);
+    for (const bad of [{ limit: 0 }, { limit: 'all' }, { since: 'yesterday' }, { since: -1 }]) expect((await call('list_admin_audit', bad)).isError).toBe(true);
+  });
+
+  it('list_admin_audit returns only allow-listed fields: no secrets, free text or e-mail addresses (RT-2649)', async () => {
+    const body = JSON.stringify({ force: true, tenant_id: 't1', reason: 'call Jane 0901234567', manifest: 'SIGNED', password: 'hunter2', site_id: 'bob@example.com' });
+    const insert = env.DB.raw.prepare("INSERT INTO admin_audit (at, actor, method, path, body, status, error) VALUES (?, ?, 'POST', ?, ?, ?, ?)");
+    insert.run(T0 - 3, 'service-token:0123456789abcdef.access', '/admin/tenants/bob@example.com/hold', body, 409, 'gate_failed');
+    insert.run(T0 - 2, 'jane.doe@example.com', '/admin/commands', '{"manifest":"SIGNED…[cut]', 500, 'D1_ERROR: row bob@example.com Bearer abc.def');
+    insert.run(T0 - 1, 'somebody else', '/admin/commands', null, null, null);
+    const out = await call('list_admin_audit');
+    for (const leak of ['hunter2', 'SIGNED', '0901234567', 'bob@', 'jane.doe', '89abcdef', 'abc.def', 'somebody']) expect(out.text).not.toContain(leak);
+    expect((out.json() as { audit: unknown[] }).audit).toMatchObject([
+      { actor: '[redacted]', body: null, body_omitted: false, error: null, status: null },
+      { actor: 'j***@example.com', body: null, body_omitted: true, error: '[omitted]', status: 500 },
+      { actor: 'service-token:01234567…', path: '/admin/tenants/b***@example.com/hold', body: { force: true, tenant_id: 't1' }, body_omitted: true, error: 'gate_failed' },
+    ]);
+  });
+
+  it('get_project_ops lists the live tools with their access class and says what it cannot read (RT-2649)', async () => {
+    const out = await call('get_project_ops');
+    const ops = out.json() as { mcp_tools: { name: string; access: string }[]; handover: { available: boolean }; handover_history: { available: boolean } };
+    expect(ops.mcp_tools.map((t) => t.name)).toEqual(READ_TOOLS);
+    expect(ops.mcp_tools.every((t) => t.access === 'read')).toBe(true);
+    expect(ops.handover.available).toBe(false);
+    expect(ops.handover_history.available).toBe(false);
+    for (const secret of [MCP, 'test-admin-token']) expect(out.text).not.toContain(secret);
+  });
+
   it('hub_test_results reads the runs published with the admin API, newest first', async () => {
     expect(await (await call('hub_test_results')).json()).toMatchObject({ runs: [], note: expect.stringContaining('test:publish') });
     expect((await admin(env, 'PUT', '/admin/test-runs/agent-hub', RUN)).status).toBe(201);
@@ -114,7 +156,7 @@ describe('/mcp ops console', () => {
       return new Response('nope', { status: 404 });
     });
     expect(await (await call('repo_file', { path: 'README.md' })).json()).toMatchObject({ ref: 'main', text: '# DevLibrary\n' });
-    expect(seen[0]).toBe('https://raw.githubusercontent.com/vzeturn/DevLibrary/main/README.md');
+    expect(seen[0]).toBe('https://raw.githubusercontent.com/vzeturn/devlibrary/main/README.md');
     expect(await (await call('repo_list', { path: 'crates' })).json()).toMatchObject({ entries: [{ name: 'dl-agent', type: 'dir' }] });
     expect(await (await call('repo_commits', { limit: 1 })).json()).toEqual([{ sha: 'abc', date: '2026-11-20T00:00:00Z', subject: 'feat: x' }]);
     expect((await call('repo_file', { path: 'missing.md' })).isError).toBe(true);
@@ -122,7 +164,7 @@ describe('/mcp ops console', () => {
     vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.startsWith('https://api.github.com/')) return new Response('rate limited', { status: 403 });
-      if (url.startsWith('https://data.jsdelivr.com/v1/packages/gh/vzeturn/DevLibrary@main')) {
+      if (url.startsWith('https://data.jsdelivr.com/v1/packages/gh/vzeturn/devlibrary@main')) {
         return Response.json({ files: [{ name: '/crates/dl-agent/README.md', size: 9 }, { name: '/crates/dl-agent/src/lib.rs', size: 5 }, { name: '/crates/Cargo.toml', size: 3 }, { name: '/README.md', size: 1 }] });
       }
       return new Response('nope', { status: 404 });
@@ -158,7 +200,7 @@ describe('/mcp ops console', () => {
     expect(pr).toMatchObject({ number: 65, merged: true, head: { sha: 'h1' }, base: { ref: 'main' } });
     expect(pr.files[0]?.path).toBe('docs/report.md');
     expect(pr.files[0]?.patch.endsWith('…[truncated]')).toBe(true);
-    expect(seen).toContain('https://api.github.com/repos/vzeturn/DevLibrary/pulls/65/files?per_page=100');
+    expect(seen).toContain('https://api.github.com/repos/vzeturn/devlibrary/pulls/65/files?per_page=100');
     expect(await (await call('repo_commit', { sha: 'f241daf' })).json()).toMatchObject({ sha: 'f241daf000', message: 'fix: y', parents: ['p1'], files: [{ path: 'a.rs', patch: '@@ -1 +1 @@' }] });
     expect((await call('repo_pull', { number: 9 })).isError).toBe(true);
     expect((await call('repo_pull', { number: 'x' })).isError).toBe(true);
@@ -184,9 +226,9 @@ describe('/mcp ops console', () => {
       const url = String(input);
       seen.push(url);
       if (url.startsWith('https://api.github.com/')) return new Response('rate limited', { status: 403 });
-      if (url === 'https://github.com/vzeturn/DevLibrary/commits/main.atom') return new Response(feed);
-      if (url === 'https://patch-diff.githubusercontent.com/raw/vzeturn/DevLibrary/pull/65.patch') return new Response(patch);
-      if (url === 'https://github.com/vzeturn/DevLibrary/commit/f241daf.patch') return new Response(patch);
+      if (url === 'https://github.com/vzeturn/devlibrary/commits/main.atom') return new Response(feed);
+      if (url === 'https://patch-diff.githubusercontent.com/raw/vzeturn/devlibrary/pull/65.patch') return new Response(patch);
+      if (url === 'https://github.com/vzeturn/devlibrary/commit/f241daf.patch') return new Response(patch);
       return new Response('nope', { status: 404 });
     });
     expect(await (await call('repo_commits', { limit: 2 })).json()).toEqual([

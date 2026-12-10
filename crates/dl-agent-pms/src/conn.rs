@@ -85,6 +85,9 @@ pub struct Options {
     pub exec: Arc<dyn Executor>,
     /// `name@contract_ver` of every op the executor runs: the hello's `ops`.
     pub ops: Vec<String>,
+    /// The hello extension keys, sent only once the cloud has said it understands them (`hello_ext: 1` in the
+    /// token answer or in a `cfg`); an older cloud never sees them. `None`: never sent.
+    pub hello_ext: Option<wire::HelloExt>,
     /// Logger.
     pub log: Logger,
     /// Build version.
@@ -117,6 +120,7 @@ impl Options {
             tokens,
             exec,
             ops: Vec::new(),
+            hello_ext: None,
             log: Logger::discard(),
             agent_version: String::new(),
             inflight_cap: wire::INFLIGHT_CAP,
@@ -145,10 +149,17 @@ pub fn backoff(attempt: u32) -> Duration {
 /// worker's result can see on an otherwise idle stream.
 const READ_SLICE: Duration = Duration::from_millis(25);
 
+/// The read wait while ops are in flight (RT-1162): a finished op's result is written at
+/// the next turn of the session loop, so a short wait there cuts the idle-stream delay
+/// (up to [`READ_SLICE`]) every result used to pay. Idle streams keep the long wait.
+const BUSY_READ_SLICE: Duration = Duration::from_millis(2);
+
 /// The stream loop.
 pub struct Client {
     o: Options,
     started: Instant,
+    /// A `cfg` said `hello_ext: 1`: every later hello of this process carries the extension.
+    ext_learned: AtomicBool,
 }
 
 type Ws = WebSocket<Upgraded>;
@@ -210,6 +221,15 @@ fn send_ws(ws: &mut Ws, f: &Frame) -> Result<(), String> {
     r.map_err(|e| format!("write {}: {e}", f.frame_type()))
 }
 
+/// The socket read wait for `inflight` running ops.
+fn read_slice(inflight: usize) -> Duration {
+    if inflight > 0 {
+        BUSY_READ_SLICE
+    } else {
+        READ_SLICE
+    }
+}
+
 fn pump(ws: &mut Ws, rx: &Receiver<(Frame, Reply)>, wait: Duration) {
     let mut first = true;
     loop {
@@ -236,6 +256,7 @@ impl Client {
         Client {
             o,
             started: Instant::now(),
+            ext_learned: AtomicBool::new(false),
         }
     }
 
@@ -273,6 +294,8 @@ impl Client {
             };
             let kind = if err == TOKEN_REFUSED {
                 DownKind::Auth
+            } else if err == format!("stream closed with code {}", wire::CLOSE_SHUTDOWN) {
+                DownKind::Shutdown
             } else {
                 DownKind::Stream
             };
@@ -345,13 +368,17 @@ impl Client {
         };
         let _ = ws.set_read_timeout(Some(READ_SLICE));
         let _ = ws.set_write_timeout(Some(self.o.write_timeout));
-        let hello = Frame::Hello(wire::Hello {
-            protocol: wire::PROTOCOL_VERSION,
-            agent_version: self.o.agent_version.clone(),
-            schema_version: wire::SCHEMA_VERSION_UNKNOWN,
-            contract_max: self.o.exec.contract_max(),
-            ops: Some(self.o.ops.clone()),
-        });
+        let hello =
+            Frame::Hello(wire::Hello {
+                protocol: wire::PROTOCOL_VERSION,
+                agent_version: self.o.agent_version.clone(),
+                schema_version: wire::SCHEMA_VERSION_UNKNOWN,
+                contract_max: self.o.exec.contract_max(),
+                ops: Some(self.o.ops.clone()),
+                ext: self.o.hello_ext.clone().filter(|_| {
+                    self.o.tokens.hello_ext() || self.ext_learned.load(Ordering::SeqCst)
+                }),
+            });
         if let Err(e) = send_ws(&mut ws, &hello) {
             return (false, Err(other(e)));
         }
@@ -406,10 +433,16 @@ impl Client {
         ready: &mut bool,
     ) -> Option<ConnError> {
         let mut last = Instant::now();
+        let mut slice = READ_SLICE;
         loop {
             pump(ws, rx, Duration::ZERO);
             if ctx.is_done() {
                 return None;
+            }
+            let want = read_slice(shared.inflight.load(Ordering::SeqCst));
+            if want != slice {
+                slice = want;
+                let _ = ws.set_read_timeout(Some(slice));
             }
             let (data, binary) = match ws.read() {
                 Ok(Message::Text(s)) => (s.into_bytes(), false),
@@ -453,10 +486,15 @@ impl Client {
                         return Some(other(e));
                     }
                 }
-                Frame::Cfg(c) => self.o.log.info(
-                    "agent.stream.cfg",
-                    attrs!["inflight_cap" => c.inflight_cap, "heartbeat_ms" => c.heartbeat_ms],
-                ),
+                Frame::Cfg(c) => {
+                    if c.hello_ext >= wire::HELLO_EXT {
+                        self.ext_learned.store(true, Ordering::SeqCst);
+                    }
+                    self.o.log.info(
+                        "agent.stream.cfg",
+                        attrs!["inflight_cap" => c.inflight_cap, "heartbeat_ms" => c.heartbeat_ms, "hello_ext" => c.hello_ext],
+                    );
+                }
                 Frame::Op(op) => self.dispatch(ws, shared, op),
                 Frame::Update(u) => self.o.log.info(
                     "agent.update.ignored",
@@ -601,6 +639,14 @@ fn run_op(shared: &Arc<Shared>, exec: Arc<dyn Executor>, log: &Logger, tel: &Tel
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn busy_stream_reads_in_short_slices() {
+        assert_eq!(read_slice(0), READ_SLICE);
+        assert_eq!(read_slice(1), BUSY_READ_SLICE);
+        assert_eq!(read_slice(8), BUSY_READ_SLICE);
+        assert!(BUSY_READ_SLICE < READ_SLICE);
+    }
 
     #[test]
     fn backoff_doubles_with_jitter_and_caps() {

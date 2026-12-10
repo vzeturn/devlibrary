@@ -88,6 +88,7 @@ impl Fx {
             }],
             tombstones: vec![],
             watermark: watermark.map(str::to_owned),
+            hops: Default::default(),
         }
     }
 
@@ -320,6 +321,32 @@ fn permanently_rejected_batch_reports_the_cloud_code_reason_and_table() {
     assert_eq!(e.property("Stream"), Some(&s("open_checks")));
     assert_eq!(e.property("Seq"), Some(&Value::Int(1)));
     assert_eq!(e.property("Status"), Some(&Value::Int(400)));
+}
+
+#[test]
+fn a_forbidden_upload_names_the_cloud_refusal_and_keeps_the_batch_queued() {
+    // An Lâm (2026-12-07): a tenant left in cloud_pg mode answered every batch 403
+    // SYNC_NOT_ACCEPTING while the heartbeat stayed 200; the log said only "HTTP 403".
+    let mut fx = Fx::new();
+    fx.enqueue();
+    fx.cloud.with(|c| {
+        c.fail_next_batches = 100;
+        c.fail_status = 403;
+        c.fail_body = Some(
+            r#"{"result":403,"code":"SYNC_NOT_ACCEPTING","message":"Tenant is not in site_sync mode."}"#.into(),
+        );
+    });
+    assert_eq!(fx.cycle(), UploadCycleResult::Blocked);
+    assert_eq!(fx.outbox.depth().unwrap(), 1);
+    assert_eq!(fx.outbox.quarantined_count().unwrap(), 0);
+    let errors = fx.errors();
+    let e = errors.first().expect("the 403 is logged");
+    assert_eq!(e.property("Status"), Some(&Value::Int(403)));
+    assert_eq!(e.property("RejectCode"), Some(&s("SYNC_NOT_ACCEPTING")));
+    assert_eq!(
+        e.property("Reason"),
+        Some(&s("Tenant is not in site_sync mode."))
+    );
 }
 
 #[test]
@@ -741,6 +768,71 @@ fn a_stream_whose_orphans_were_skipped_skips_them_again_after_a_short_wait() {
     assert_eq!(fx.outbox.quarantined_count().unwrap(), 0);
 }
 
+// ---- RT awaken 05/12: a parent that cannot arrive any more is not waited for 45 minutes ----
+
+#[test]
+fn a_stream_whose_parent_is_its_own_stream_skips_orphans_after_one_short_wait() {
+    let mut fx = Fx::new();
+    fx.cloud.with(|c| {
+        c.parent_pending.insert(CHILD.into(), CHILD.into());
+        c.honor_skip_orphans = true;
+    });
+    fx.enqueue_stream(CHILD);
+    fx.cycle();
+    assert!(
+        orphan_skip_seqs(&fx).is_empty(),
+        "not before the short wait"
+    );
+
+    fx.wait_parked(STEP);
+
+    assert_eq!(orphan_skip_seqs(&fx), [1]);
+    assert_eq!(fx.outbox.depth().unwrap(), 0);
+    assert_eq!(fx.outbox.quarantined_count().unwrap(), 0);
+    assert!(
+        fx.outbox.pending_stream_resnapshot().unwrap().is_empty(),
+        "no resend of a stream that is itself parked"
+    );
+    assert!(fx.errors().is_empty());
+}
+
+#[test]
+fn a_stream_whose_parent_stream_is_delivered_and_idle_skips_orphans_after_five_minutes() {
+    let mut fx = Fx::new();
+    fx.cloud.with(|c| {
+        c.parent_pending.insert(CHILD.into(), PARENT.into());
+        c.honor_skip_orphans = true;
+    });
+    fx.enqueue_stream(PARENT);
+    fx.cycle(); // the parent stream reached the cloud and nothing of it is queued any more
+    assert_eq!(fx.outbox.depth().unwrap(), 0);
+    fx.enqueue_stream(CHILD);
+    fx.cycle();
+    fx.wait_parked(Duration::from_secs(4 * 60));
+    assert!(orphan_skip_seqs(&fx).is_empty(), "inside the grace");
+
+    fx.wait_parked(STEP * 2);
+
+    assert_eq!(orphan_skip_seqs(&fx), [1]);
+    assert_eq!(fx.outbox.depth().unwrap(), 0);
+    assert_eq!(fx.outbox.quarantined_count().unwrap(), 0);
+    assert!(fx.errors().is_empty());
+}
+
+#[test]
+fn a_stream_whose_parent_stream_never_sent_anything_still_waits_for_the_escalation() {
+    let mut fx = Fx::new();
+    fx.cloud.with(|c| {
+        c.parent_pending.insert(CHILD.into(), PARENT.into());
+        c.honor_skip_orphans = true;
+    });
+    fx.enqueue_stream(CHILD);
+    fx.cycle();
+    fx.wait_parked(Duration::from_secs(14 * 60));
+    assert!(orphan_skip_seqs(&fx).is_empty());
+    assert_eq!(fx.outbox.depth().unwrap(), 1);
+}
+
 #[test]
 fn a_424_without_the_parent_pending_code_is_still_quarantined() {
     assert!(
@@ -1096,6 +1188,19 @@ mod heartbeat {
         assert_eq!(beat.capture_error.as_deref(), Some("SQL_LOGIN_FAILED"));
         assert_eq!(beat.agent_id, hb.fx.cloud.agent_id.to_string());
         assert_eq!(beat.resnapshots, None);
+        // RT-1327: the command types this agent runs, so the PDA offers order.room_charge only to a store that can.
+        let commands = beat
+            .commands
+            .as_deref()
+            .expect("the heartbeat lists its commands");
+        for verb in [
+            "order.room_charge",
+            "order.tender_add",
+            "order.check_close",
+            "order.check_open",
+        ] {
+            assert!(commands.iter().any(|c| c == verb), "{verb}");
+        }
         let st = hb.status();
         assert_eq!(
             (st.state.as_str(), st.error_code.as_deref()),

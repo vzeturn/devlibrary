@@ -6,6 +6,7 @@
 
 use dl_agent_pda_sync::bootstrap::cloud_probe::{CloudProbe, CloudProbeResult};
 use dl_agent_pda_sync::bootstrap::error::Result;
+use dl_agent_pda_sync::bootstrap::grant_columns::DboColumns;
 use dl_agent_pda_sync::bootstrap::workflow::{EnrollParts, EnrollWorkflow, HttpFactory};
 use dl_agent_pda_sync::bootstrap::{
     AgentLoginProbe, BootstrapStep, Error, OrderGrantsProbe, STEPS, SchemaFingerprint, SqlAdmin,
@@ -34,6 +35,8 @@ pub struct SqlState {
     pub deny_login_step: bool,
     /// SQL Server 2022, mixed-mode authentication by default.
     pub server: SqlServerInfo,
+    /// The `dbo` columns as `table<TAB>column` rows (RT-2329); `None`: not known.
+    pub dbo_columns: Option<Vec<String>>,
 }
 
 /// In-memory SQL admin + discovery.
@@ -62,6 +65,7 @@ impl FakeSqlAdmin {
             login_password: None,
             deny_login_step: false,
             server: SqlServerInfo::new("16.0.4135.4", "Developer Edition (64-bit)", "RTM", false),
+            dbo_columns: None,
         })))
     }
 
@@ -101,13 +105,66 @@ fn matches(step: &BootstrapStep, script: &str) -> bool {
     let grant = script.contains("GRANT");
     match step.kind {
         StepKind::Login => script.contains("CREATE LOGIN"),
-        StepKind::User => script.contains("CREATE USER"),
+        StepKind::User => {
+            script.contains("CREATE USER")
+                && !script.contains("dbo.Folio")
+                && !script.contains("db_datawriter")
+                && !script.contains("INVUpdateGLAvg")
+                && !script.contains("dbo.InvSession")
+                && !script.contains("dbo.RCVUpdateGL")
+                && !script.contains("dbo.HotelParameter")
+                && !script.contains("dbo.ARReCalculateBalance")
+                && !script.contains("dbo.AdditionalName")
+        }
         StepKind::Grants => grant && script.contains("Pda_SyncState"),
         StepKind::CommandGrants => grant && script.contains("dbo.TableReservation"),
         StepKind::OrderGrants => grant && script.contains("dbo.PostITrn"),
         StepKind::OrderGrantsOw1c => grant && script.contains("dbo.tmpInvoice (NGuest"),
         StepKind::OrderGrantsOw1e => grant && script.contains("dbo.tmpTrn (CheckNo"),
         StepKind::SequenceGrants => grant && script.contains("dbo.LastCheck"),
+        StepKind::MasterGrants => grant && script.contains("dbo.IClassDef"),
+        StepKind::CashierMasterGrants => grant && script.contains("dbo.CashierDef (TouchID"),
+        StepKind::TxnApplied => grant && script.contains("CREATE TABLE dbo.Pda_TxnApplied"),
+        StepKind::TxnGrants => grant && script.contains("dbo.TmpPayment"),
+        StepKind::TxnStoreKey => script.contains("ADD StoreKey BIGINT NULL"),
+        StepKind::BoStockGrants => {
+            grant && script.contains("GRANT EXECUTE ON OBJECT::dbo.INVUpdateGLAvg")
+        }
+        StepKind::BoCountGrants => {
+            grant && script.contains("GRANT SELECT, INSERT ON OBJECT::dbo.InvSession")
+        }
+        StepKind::BoReceiptGrants => {
+            grant && script.contains("GRANT EXECUTE ON OBJECT::dbo.RCVUpdateGL")
+        }
+        StepKind::TxnShiftGrants => grant && script.contains("dbo.DailyCashLog TO"),
+        StepKind::FoRoomChargeGrants => {
+            script.contains("PostInterfaceTransactionToFolio") && !script.contains("ADR 0179")
+        }
+        StepKind::MoneyGrants => grant && script.contains("ADR 0174"),
+        StepKind::FoInhouseGrants => {
+            grant
+                && script.contains("dbo.Folio")
+                && !script.contains("dbo.POSMealCheck")
+                && !script.contains("ADR 0179")
+                && !script.contains("PostInterfaceTransactionToFolio")
+        }
+        StepKind::PostToSmileGrants => {
+            grant
+                && script.contains("ADR 0179")
+                && script.contains("PostInterfaceTransactionToFolio")
+        }
+        StepKind::PoNumberGrants => grant && script.contains("dbo.tmpInvoice (PONumber)"),
+        StepKind::FoPostGrants => grant && script.contains("dbo.HotelParameter"),
+        StepKind::ArPostGrants => {
+            grant && script.contains("dbo.ARReCalculateBalance") && !script.contains("dbo.ARApply")
+        }
+        StepKind::ArCorrectionGrants => grant && script.contains("dbo.ARApply"),
+        StepKind::MealGrants => grant && script.contains("dbo.POSMealCheck"),
+        StepKind::FoPictureGrants => {
+            grant && script.contains("dbo.AdditionalName") && script.contains("dbo.ProfilePicture")
+        }
+        StepKind::NarrowFullRw => script.contains("sp_droprolemember"),
+        StepKind::MoneyCardGrants => grant && script.contains("N'MoneyCardTrn'"),
         StepKind::Table => script.contains(&format!("CREATE TABLE dbo.{}", step.object_name)),
     }
 }
@@ -178,6 +235,15 @@ impl SqlAdmin for FakeSqlAdmin {
 
     fn signs_in(&self, _i: &SqlInstance, password: &str, _ctx: &Ctx) -> Result<bool> {
         Ok(self.st().login_password.as_deref() == Some(password))
+    }
+
+    fn dbo_columns(
+        &self,
+        _i: &SqlInstance,
+        _database: &str,
+        _ctx: &Ctx,
+    ) -> Result<Option<DboColumns>> {
+        Ok(self.st().dbo_columns.clone().map(DboColumns::from_rows))
     }
 }
 
@@ -293,4 +359,35 @@ pub fn new_bootstrapper(sql: &FakeSqlAdmin, secrets: &SharedSecretStore) -> SqlB
         secrets.clone(),
         &Logger::none(),
     )
+}
+
+pub fn sorted(mut v: Vec<(String, String, String)>) -> Vec<(String, String, String)> {
+    v.sort();
+    v
+}
+
+pub fn expect(rows: &[(&str, &str, &str)]) -> Vec<(String, String, String)> {
+    sorted(
+        rows.iter()
+            .map(|(a, b, c)| ((*a).to_owned(), (*b).to_owned(), (*c).to_owned()))
+            .collect(),
+    )
+}
+
+/// An agent-owned table: `Pda_Sync*` or `Pda_TxnApplied` (ADR 0159).
+pub fn agent_owned(t: &str) -> bool {
+    t.starts_with("Pda_Sync")
+        || t == "Pda_TxnApplied"
+        || t.starts_with("Pda_TxnStock")
+        || t == "Pda_FoPostLog"
+        || t == "Pda_ArPostLog"
+        || t == "Pda_ArCorrectionLog"
+}
+
+/// The code of a script without its `--` comments.
+pub fn code(sql: &str) -> String {
+    sql.split('\n')
+        .map(|l| l.find("--").map_or(l, |at| &l[..at]))
+        .collect::<Vec<_>>()
+        .join("\n")
 }

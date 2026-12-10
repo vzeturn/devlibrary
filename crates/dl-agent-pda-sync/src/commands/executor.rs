@@ -13,12 +13,16 @@ use dl_json::Value as Json;
 use dl_uuid::Uuid;
 
 use super::error::{CommandError, Result};
+use super::money_card::MoneyCardSource;
+use super::po_number_read::PoNumberReadSource;
 use super::resnapshot::ResnapshotCommandHandler;
+use super::schema_guard::LogOnlyEvents;
 use super::schema_guard::TableSchemaGuard;
 use super::units::{CommandWork, SiteCommandStore, SiteCommandUnit};
 use crate::capture::CaptureNudge;
 use crate::config::time::SharedClock;
 use crate::contracts::WireJson;
+use crate::contracts::mapping::CatalogRowMapper;
 use crate::contracts::time::DateTimeOffset;
 use crate::contracts::wire::{
     CheckStateFingerprint, CommandStatus, KdsLineStatePayload, KdsLineStateResult,
@@ -27,12 +31,39 @@ use crate::contracts::wire::{
     OrderItemPostPayload, OrderItemVoidPayload, OrderItemsMovePayload, OrderMultiCheckResult,
     OrderSendPayload, OrderTableChangePayload, OrderTableTransferPayload, ReservationCancelPayload,
     ReservationSavePayload, ReservationSavedResult, SyncCommand, SyncCommandResult,
-    check_aggregate, kds_line_actions, order_command_reasons as order, order_command_types,
-    site_command_reasons, site_command_types, table_command_reasons as table, table_command_types,
+    check_aggregate, kds_line_actions, money_card_types, money_command_types,
+    order_command_reasons as order, order_command_types, pos_stock_types, site_command_reasons,
+    site_command_types, table_command_reasons as table, table_command_types,
+    txn_ar_correction_types, txn_ar_post_types, txn_command_types, txn_fo_post_types,
+    txn_stock_count_types, txn_stock_issue_types, txn_stock_receipt_types, txn_stock_types,
 };
 use crate::legacy_export::{LEGACY_EXPORT, LegacyExportCommandHandler};
-use crate::reporting::{Logger, Value};
+use crate::reporting::{Logger, SiteEvents, Value};
 use crate::util::ctx::Ctx;
+
+mod ar_correction;
+mod ar_post_invoice;
+mod cashier;
+mod check_split;
+mod discount;
+mod fo_post_batch;
+mod fo_reads;
+mod line_edit;
+mod master;
+mod meal_check_post;
+mod money;
+mod other_pay;
+mod pos_reads;
+mod stock_bill;
+mod stock_count;
+mod stock_issue;
+mod stock_receipt;
+mod stock_run;
+mod tip_group;
+mod txn;
+mod txn_counters;
+mod txn_room_charge;
+mod txn_shift;
 
 /// Rejection reasons the cloud stores in `sync.commands.last_error`
 /// (`SiteCommandExecutor.Reasons`).
@@ -95,6 +126,7 @@ impl CommandExecutor for RejectingCommandExecutor {
             result: None,
             at_utc: utc_now(&self.clock),
             exec_ms: None,
+            hops: Default::default(),
         })
     }
 }
@@ -115,20 +147,83 @@ pub(crate) fn utc_now(clock: &SharedClock) -> DateTimeOffset {
 /// Whether `type_` is an order verb: refused at once on a missing grant and nudging
 /// capture.
 pub fn is_order_verb(type_: &str) -> bool {
-    order_command_types::ALL.contains(&type_) || table_command_types::ALL.contains(&type_)
+    order_command_types::ALL.contains(&type_)
+        || table_command_types::ALL.contains(&type_)
+        || money_command_types::ALL.contains(&type_)
+}
+
+/// The read verbs advertised next to the order verbs (RT-1501), so the cloud can tell an agent
+/// that answers them; they are not order verbs ([`is_order_verb`]). The money card verbs
+/// (ADR 0208) are advertised too since RT-1751 ([`money_card_types::ALL`], chained in
+/// [`runnable_order_types`]): the PDAOrder cloud queues them only for an agent that lists
+/// them. They touch no check, so they stay out of [`is_order_verb`].
+const ADVERTISED_READS: &[&str] = &[
+    site_command_types::POS_PO_NUMBER_READ,
+    // RT-1610 S102: the close-day screen tells an agent without the date read from a failure.
+    site_command_types::FO_HOTEL_DATE,
+    // RT-1737 S117: the meal check tells an agent without the package read from a failure.
+    site_command_types::FO_MEAL_PACKAGE,
+    // RT-1738 S121: the group search tells an agent without the group read from a failure.
+    site_command_types::FO_MEAL_GROUPS,
+    // RT-1751: the A/R lookup and the guest picture, so the cloud queues them only for an agent that answers.
+    site_command_types::FO_AR_SEARCH,
+    site_command_types::FO_GUEST_PICTURE,
+];
+
+/// The `txn.*` posting verbs advertised next to the order verbs: the cloud queues them only for
+/// an agent that lists them (RT-1558 S027 Front Office batch, S031 A/R invoice, else the rows
+/// stay pending). They are not order verbs ([`is_order_verb`]).
+const ADVERTISED_TXN: &[&str] = &[
+    txn_fo_post_types::FO_POST_BATCH,
+    txn_ar_post_types::AR_POST_INVOICE,
+    // RT-1737 S117: the meal check write-back into dbo.POSMealCheck.
+    site_command_types::POS_MEAL_CHECK_POST,
+    // RT-1772 (ADR 0239): the A/R corrections; the cloud refuses a correction while an agent
+    // does not advertise them.
+    txn_ar_correction_types::AR_UNAPPLY,
+    txn_ar_correction_types::AR_FOLIO_TRANSFER,
+    // RT-1776 S097: queued only for an agent that advertises the tip group snapshot.
+    site_command_types::POS_TIP_GROUP_SYNC,
+];
+
+/// The order, table and money command types this agent runs: its heartbeat `commands`
+/// (`SiteCommandExecutor.RunnableOrderTypes`, RT-1327), from which the PDA offers a verb
+/// only some agents build, such as `order.room_charge`.
+pub fn runnable_order_types() -> Vec<String> {
+    order_command_types::ALL
+        .iter()
+        .chain(table_command_types::ALL)
+        .chain(money_command_types::ALL)
+        .chain(ADVERTISED_READS)
+        .chain(money_card_types::ALL)
+        .chain(ADVERTISED_TXN)
+        .map(|t| (*t).to_owned())
+        .collect()
 }
 
 /// The site command executor.
 pub struct SiteCommandExecutor {
     store: Arc<dyn SiteCommandStore>,
     clock: SharedClock,
-    log: Logger,
+    pub(super) log: Logger,
     resnapshot: Option<Arc<ResnapshotCommandHandler>>,
     verify: Option<Arc<super::verify::VerifyCommandHandler>>,
     legacy_export: Option<Arc<LegacyExportCommandHandler>>,
+    fo_inhouse: Option<Arc<super::fo_inhouse::FoInHouseSearchCommandHandler>>,
+    fo_reads: fo_reads::FoReads,
+    pub(super) residue: Option<Arc<dyn super::order_residue::OrderResidueSource>>,
+    pub(super) po_number_reads: Option<Arc<dyn PoNumberReadSource>>,
+    pub(super) money_card_reads: Option<Arc<dyn MoneyCardSource>>,
     nudge: Option<Arc<dyn CaptureNudge>>,
     grants: Option<Arc<dyn GrantsCheck>>,
     schema: Arc<TableSchemaGuard>,
+    /// The host's site events (the reopen audit, RT-1766); log only until `with_events`.
+    events: Arc<dyn SiteEvents>,
+    reads: pos_reads::PosReads,
+    /// The SMILE_BO databases the stock verbs already checked in this run.
+    stock_caches: stock_run::StockCaches,
+    mapper: Option<Arc<CatalogRowMapper>>,
+    pub(super) cashiers: Option<Arc<dyn super::cashier::CashierCommandSupport>>,
 }
 
 struct LockedCheck {
@@ -144,6 +239,7 @@ impl SiteCommandExecutor {
     pub fn new(store: Arc<dyn SiteCommandStore>, clock: SharedClock, log: &Logger) -> Self {
         let log = log.for_category(CATEGORY);
         let schema = Arc::new(TableSchemaGuard::log_only(&log));
+        let events: Arc<dyn SiteEvents> = Arc::new(LogOnlyEvents(log.clone()));
         SiteCommandExecutor {
             store,
             clock,
@@ -151,9 +247,19 @@ impl SiteCommandExecutor {
             resnapshot: None,
             verify: None,
             legacy_export: None,
+            fo_inhouse: None,
+            fo_reads: fo_reads::FoReads::default(),
+            residue: None,
+            po_number_reads: None,
+            money_card_reads: None,
             nudge: None,
             grants: None,
             schema,
+            events,
+            reads: pos_reads::PosReads::default(),
+            stock_caches: stock_run::StockCaches::default(),
+            mapper: None,
+            cashiers: None,
         }
     }
 
@@ -166,6 +272,36 @@ impl SiteCommandExecutor {
     /// Runs `sync.verify` with `handler` (without one the type is unknown).
     pub fn with_verify(mut self, handler: Arc<super::verify::VerifyCommandHandler>) -> Self {
         self.verify = Some(handler);
+        self
+    }
+
+    /// Runs `pos.order_residue` reading from `source` (without one the type is unknown).
+    pub fn with_residue(
+        mut self,
+        source: Arc<dyn super::order_residue::OrderResidueSource>,
+    ) -> Self {
+        self.residue = Some(source);
+        self
+    }
+
+    /// Runs `pos.po_number_read` reading from `source` (without one the type is unknown).
+    pub fn with_po_number_reads(mut self, source: Arc<dyn PoNumberReadSource>) -> Self {
+        self.po_number_reads = Some(source);
+        self
+    }
+
+    /// Runs `moneycard.balance` reading from `source` (without one the type is unknown).
+    pub fn with_money_card_reads(mut self, source: Arc<dyn MoneyCardSource>) -> Self {
+        self.money_card_reads = Some(source);
+        self
+    }
+
+    /// Runs `fo.inhouse_search` with `handler` (without one the type is unknown).
+    pub fn with_fo_inhouse(
+        mut self,
+        handler: Arc<super::fo_inhouse::FoInHouseSearchCommandHandler>,
+    ) -> Self {
+        self.fo_inhouse = Some(handler);
         self
     }
 
@@ -187,17 +323,47 @@ impl SiteCommandExecutor {
         self
     }
 
+    /// Runs `master.upsert` entity `cashier` (ADR 0150) with the staff sync's PIN key and
+    /// nudge (without one the entity is unsupported).
+    pub fn with_cashiers(
+        mut self,
+        support: Arc<dyn super::cashier::CashierCommandSupport>,
+    ) -> Self {
+        self.cashiers = Some(support);
+        self
+    }
+
     /// The host's schema guard (reports `SCHEMA_UNSUPPORTED` site events).
     pub fn with_schema(mut self, schema: Arc<TableSchemaGuard>) -> Self {
         self.schema = schema;
         self
     }
 
+    /// Reports the reopen audit through `events` (the host's site events).
+    pub fn with_events(mut self, events: Arc<dyn SiteEvents>) -> Self {
+        self.events = events;
+        self
+    }
+
     /// Runs `command` (`ExecuteAsync`).
     pub fn execute(&self, command: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
-        let result = match self.dispatch(command, ctx) {
+        // RT-2017 R6a: a covered verb's statements are admitted by the registry in registry mode.
+        let dispatched = match self.store.sql_scope(&command.type_) {
+            Some((check, wire)) => {
+                super::sqlreg::guard::scoped(check, wire, || self.dispatch(command, ctx))
+            }
+            None => self.dispatch(command, ctx),
+        };
+        let result = match dispatched {
             Ok(r) => r,
-            Err(e) if is_order_verb(&command.type_) && e.is_permission_denied() => {
+            Err(e)
+                if (is_order_verb(&command.type_)
+                    || txn_command_types::is_txn(Some(&command.type_))
+                    || money_card_types::WRITES.contains(&command.type_.as_str())
+                    || command.type_ == site_command_types::POS_MEAL_CHECK_POST
+                    || command.type_ == site_command_types::POS_TIP_GROUP_SYNC)
+                    && e.is_permission_denied() =>
+            {
                 // Terminal, not retried to dead (GR1): the transaction rolled back and
                 // nothing was written, so a replay after `grants` applies normally.
                 self.log.warn_ex(
@@ -227,11 +393,15 @@ impl SiteCommandExecutor {
         );
         // Read-your-writes (ADR 0104 §4): an applied order verb asks capture to read the
         // open checks now, so the cloud mirror reaches the result's fingerprint quickly.
+        // RT-1309: the command's own check is re-read whatever its signature says.
         if result.status == CommandStatus::Applied
             && is_order_verb(&command.type_)
             && let Some(n) = &self.nudge
         {
-            n.nudge_open_checks();
+            match check_aggregate::try_parse(Some(&command.aggregate_key)) {
+                Some((_, check_no)) => n.nudge_open_check(&check_no.to_string()),
+                None => n.nudge_open_checks(),
+            }
         }
         Ok(result)
     }
@@ -249,6 +419,7 @@ impl SiteCommandExecutor {
             s::KDS_LINE_STATE => self.kds_line_state(c, ctx),
             s::RESERVATION_SAVE => self.reservation_save(c, ctx),
             s::RESERVATION_CANCEL => self.reservation_cancel(c, ctx),
+            s::MASTER_UPSERT => self.master_upsert(c, ctx),
             s::SYNC_RESNAPSHOT => match &self.resnapshot {
                 Some(h) => h.execute(c),
                 None => Ok(self.reject(c, reasons::UNKNOWN_TYPE)),
@@ -257,6 +428,25 @@ impl SiteCommandExecutor {
                 Some(h) => h.execute(c, ctx),
                 None => Ok(self.reject(c, reasons::UNKNOWN_TYPE)),
             },
+            s::FO_INHOUSE_SEARCH => match &self.fo_inhouse {
+                Some(h) => h.execute(c, ctx),
+                None => Ok(self.reject(c, reasons::UNKNOWN_TYPE)),
+            },
+            s::FO_AR_SEARCH => self.fo_ar_search(c, ctx),
+            s::FO_GUEST_PICTURE => self.fo_guest_picture(c, ctx),
+            s::FO_HOTEL_DATE => self.fo_hotel_date(c, ctx),
+            s::FO_MEAL_PACKAGE => self.fo_meal_package(c, ctx),
+            s::FO_MEAL_GROUPS => self.fo_meal_groups(c, ctx),
+            s::POS_MEAL_CHECK_POST => self.pos_meal_check_post(c, ctx),
+            s::POS_ORDER_RESIDUE => self.pos_order_residue(c, ctx),
+            s::POS_PO_NUMBER_READ => self.pos_po_number_read(c, ctx),
+            s::POS_TIP_GROUP_SYNC => self.pos_tip_group_sync(c, ctx),
+            money_card_types::ISSUE => self.money_card_issue(c, ctx),
+            money_card_types::TOPUP => self.money_card_top_up(c, ctx),
+            money_card_types::BALANCE => self.money_card_balance(c, ctx),
+            s::POS_REVENUE_SUMMARY => self.pos_revenue(c, ctx),
+            s::POS_BILL_LIST => self.pos_bills(c, ctx),
+            pos_stock_types::STOCK_BALANCE => self.pos_stock_balance(c, ctx),
             LEGACY_EXPORT => match &self.legacy_export {
                 Some(h) => h.execute(c, ctx),
                 None => Ok(self.reject(c, reasons::UNKNOWN_TYPE)),
@@ -267,18 +457,49 @@ impl SiteCommandExecutor {
             o::ITEM_VOID => self.item_void(c, ctx),
             o::COVERS => self.covers(c, ctx),
             o::COMBO_POST => self.combo_post(c, ctx),
+            o::ITEM_NOTE => self.item_note(c, ctx),
+            o::ITEM_QTY => self.item_qty(c, ctx),
             t::TABLE_CHANGE => self.table_change(c, ctx),
             t::TABLE_TRANSFER => self.table_transfer(c, ctx),
             t::CHECK_MERGE => self.check_merge(c, ctx),
             t::ITEMS_MOVE => self.items_move(c, ctx),
+            t::CHECK_SPLIT => self.check_split(c, ctx),
+            money_command_types::TENDER_ADD => self.tender_add(c, ctx),
+            money_command_types::TENDER_REMOVE => self.tender_remove(c, ctx),
+            money_command_types::ROOM_CHARGE => self.room_charge(c, ctx),
+            money_command_types::CHECK_CLOSE => self.check_close(c, ctx),
+            money_command_types::CHECK_REOPEN => self.check_reopen(c, ctx),
+            money_command_types::FOC_SETTLE => self.foc_settle(c, ctx),
+            money_command_types::DISCOUNT_APPLY => self.discount_apply(c, ctx),
+            money_command_types::DISCOUNT_REMOVE => self.discount_remove(c, ctx),
+            money_command_types::TIP_ADD => self.tip_add(c, ctx),
+            money_command_types::ROUNDING_SET => self.rounding_set(c, ctx),
             t::CHECK_CANCEL_EMPTY => self.check_cancel_empty(c, ctx),
+            t::PO_NUMBER => self.po_number(c, ctx),
+            txn_command_types::SNAPSHOT => self.txn_snapshot(c, ctx),
+            txn_stock_types::DEPLETE => self.txn_stock_deplete(c, ctx),
+            txn_stock_types::RESTORE => self.txn_stock_restore(c, ctx),
+            txn_stock_count_types::STOCK_COUNT => self.txn_stock_count(c, ctx),
+            txn_stock_receipt_types::STOCK_RECEIPT => self.txn_stock_receipt(c, ctx),
+            txn_stock_issue_types::STOCK_ISSUE => self.txn_stock_issue(c, ctx),
+            txn_command_types::SHIFT_OPEN | txn_command_types::SHIFT_CLOSE => {
+                self.txn_shift(c, ctx)
+            }
+            txn_command_types::CASH_IN | txn_command_types::CASH_OUT => self.txn_cash(c, ctx),
+            txn_command_types::COUNTERS => self.txn_counters(c, ctx),
+            txn_command_types::ROOM_CHARGE => self.txn_room_charge(c, ctx),
+            txn_command_types::ROOM_CHARGE_VOID => self.txn_room_charge_void(c, ctx),
+            txn_fo_post_types::FO_POST_BATCH => self.txn_fo_post_batch(c, ctx),
+            txn_ar_post_types::AR_POST_INVOICE => self.txn_ar_post_invoice(c, ctx),
+            txn_ar_correction_types::AR_UNAPPLY => self.txn_ar_unapply(c, ctx),
+            txn_ar_correction_types::AR_FOLIO_TRANSFER => self.txn_ar_folio_transfer(c, ctx),
             _ => Ok(self.reject(c, reasons::UNKNOWN_TYPE)),
         }
     }
 
     // ---- results
 
-    fn applied(&self, c: &SyncCommand, result: Option<Json>) -> SyncCommandResult {
+    pub(super) fn applied(&self, c: &SyncCommand, result: Option<Json>) -> SyncCommandResult {
         SyncCommandResult {
             command_id: c.command_id,
             status: CommandStatus::Applied,
@@ -286,10 +507,11 @@ impl SiteCommandExecutor {
             result,
             at_utc: utc_now(&self.clock),
             exec_ms: None,
+            hops: Default::default(),
         }
     }
 
-    fn reject(&self, c: &SyncCommand, reason: &str) -> SyncCommandResult {
+    pub(super) fn reject(&self, c: &SyncCommand, reason: &str) -> SyncCommandResult {
         SyncCommandResult {
             command_id: c.command_id,
             status: CommandStatus::Rejected,
@@ -297,6 +519,7 @@ impl SiteCommandExecutor {
             result: None,
             at_utc: utc_now(&self.clock),
             exec_ms: None,
+            hops: Default::default(),
         }
     }
 
@@ -305,16 +528,18 @@ impl SiteCommandExecutor {
     }
 
     /// The payload of `c`, or the `invalid_payload` rejection.
-    fn payload<T: WireJson>(
+    pub(super) fn payload<T: WireJson>(
         &self,
         c: &SyncCommand,
         what: &str,
         problem: impl Fn(&T) -> Option<&'static str>,
-    ) -> std::result::Result<T, SyncCommandResult> {
+    ) -> std::result::Result<T, Box<SyncCommandResult>> {
         match T::from_element(&c.payload) {
-            None => Err(self.invalid(c, &format!("payload is not {what} object"))),
+            None => Err(Box::new(
+                self.invalid(c, &format!("payload is not {what} object")),
+            )),
             Some(p) => match problem(&p) {
-                Some(why) => Err(self.invalid(c, why)),
+                Some(why) => Err(Box::new(self.invalid(c, why))),
                 None => Ok(p),
             },
         }
@@ -323,7 +548,7 @@ impl SiteCommandExecutor {
     /// Runs `work` exactly once per command id. When the command carries an expected
     /// check state, the check is fingerprinted first inside the same transaction and a
     /// mismatch is a logged `check_changed` rejection.
-    fn run_guarded(
+    pub(super) fn run_guarded(
         &self,
         c: &SyncCommand,
         work: CommandWork<'_>,
@@ -360,7 +585,7 @@ impl SiteCommandExecutor {
     fn kds_line_state(&self, c: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
         let p = match self.payload(c, "a kds.line_state", KdsLineStatePayload::problem) {
             Ok(p) => p,
-            Err(r) => return Ok(r),
+            Err(r) => return Ok(*r),
         };
         self.run_guarded(
             c,
@@ -399,7 +624,7 @@ impl SiteCommandExecutor {
     fn reservation_save(&self, c: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
         let p = match self.payload(c, "a reservation.save", ReservationSavePayload::problem) {
             Ok(p) => p,
-            Err(r) => return Ok(r),
+            Err(r) => return Ok(*r),
         };
         self.run_guarded(
             c,
@@ -414,7 +639,7 @@ impl SiteCommandExecutor {
     fn reservation_cancel(&self, c: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
         let p = match self.payload(c, "a reservation.cancel", ReservationCancelPayload::problem) {
             Ok(p) => p,
-            Err(r) => return Ok(r),
+            Err(r) => return Ok(*r),
         };
         self.run_guarded(
             c,
@@ -457,7 +682,7 @@ impl SiteCommandExecutor {
     fn check_open(&self, c: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
         let p = match self.payload(c, "an order.check_open", OrderCheckOpenPayload::problem) {
             Ok(p) => p,
-            Err(r) => return Ok(r),
+            Err(r) => return Ok(*r),
         };
         self.run_guarded(
             c,
@@ -472,7 +697,7 @@ impl SiteCommandExecutor {
     fn item_post(&self, c: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
         let p = match self.payload(c, "an order.item_post", OrderItemPostPayload::problem) {
             Ok(p) => p,
-            Err(r) => return Ok(r),
+            Err(r) => return Ok(*r),
         };
         self.run_guarded(
             c,
@@ -501,7 +726,7 @@ impl SiteCommandExecutor {
     fn send(&self, c: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
         let p = match self.payload(c, "an order.send", OrderSendPayload::problem) {
             Ok(p) => p,
-            Err(r) => return Ok(r),
+            Err(r) => return Ok(*r),
         };
         self.run_guarded(
             c,
@@ -524,7 +749,7 @@ impl SiteCommandExecutor {
     fn item_void(&self, c: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
         let p = match self.payload(c, "an order.item_void", OrderItemVoidPayload::problem) {
             Ok(p) => p,
-            Err(r) => return Ok(r),
+            Err(r) => return Ok(*r),
         };
         self.run_guarded(
             c,
@@ -545,6 +770,10 @@ impl SiteCommandExecutor {
                 if !line.is_item() {
                     return Ok(self.reject(c, order::NOT_AN_ITEM_LINE));
                 }
+                // frmCheck.cmdVoid_Click: "Please void Discount on this item first!" (RT-2107).
+                if line.discounted {
+                    return Ok(self.reject(c, order::DISCOUNT_ON_LINE));
+                }
                 // ADR 0104 §5: the unsent removal never deletes a line the kitchen has.
                 if !p.sent && line.sent {
                     return Ok(self.reject(c, order::ITEM_ALREADY_SENT));
@@ -564,7 +793,7 @@ impl SiteCommandExecutor {
     fn covers(&self, c: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
         let p = match self.payload(c, "an order.covers", OrderCoversPayload::problem) {
             Ok(p) => p,
-            Err(r) => return Ok(r),
+            Err(r) => return Ok(*r),
         };
         self.run_guarded(
             c,
@@ -597,7 +826,7 @@ impl SiteCommandExecutor {
     fn combo_post(&self, c: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
         let p = match self.payload(c, "an order.combo.post", OrderComboPostPayload::problem) {
             Ok(p) => p,
-            Err(r) => return Ok(r),
+            Err(r) => return Ok(*r),
         };
         self.run_guarded(
             c,
@@ -621,7 +850,7 @@ impl SiteCommandExecutor {
 
     // ---- table and multi-check verbs (OW1e, ADR 0112)
 
-    fn schema_refusal(
+    pub(super) fn schema_refusal(
         &self,
         c: &SyncCommand,
         unit: &mut dyn SiteCommandUnit,
@@ -631,7 +860,7 @@ impl SiteCommandExecutor {
         Ok((!missing.is_empty()).then(|| self.reject(c, table::SCHEMA_UNSUPPORTED)))
     }
 
-    fn open_refusal(
+    pub(super) fn open_refusal(
         &self,
         c: &SyncCommand,
         unit: &mut dyn SiteCommandUnit,
@@ -649,7 +878,7 @@ impl SiteCommandExecutor {
     fn table_change(&self, c: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
         let p = match self.payload(c, "an order.table_change", OrderTableChangePayload::problem) {
             Ok(p) => p,
-            Err(r) => return Ok(r),
+            Err(r) => return Ok(*r),
         };
         self.run_guarded(
             c,
@@ -674,7 +903,7 @@ impl SiteCommandExecutor {
             OrderTableTransferPayload::problem,
         ) {
             Ok(p) => p,
-            Err(r) => return Ok(r),
+            Err(r) => return Ok(*r),
         };
         self.run_guarded(
             c,
@@ -724,7 +953,7 @@ impl SiteCommandExecutor {
             },
         ) {
             Ok(p) => p,
-            Err(r) => return Ok(r),
+            Err(r) => return Ok(*r),
         };
         self.store.run_once(
             c.command_id,
@@ -790,7 +1019,7 @@ impl SiteCommandExecutor {
             p.problem().or_else(|| Self::multi_check_problem(c))
         }) {
             Ok(p) => p,
-            Err(r) => return Ok(r),
+            Err(r) => return Ok(*r),
         };
         self.store.run_once(
             c.command_id,
@@ -836,7 +1065,7 @@ impl SiteCommandExecutor {
             p.problem().or_else(|| Self::multi_check_problem(c))
         }) {
             Ok(p) => p,
-            Err(r) => return Ok(r),
+            Err(r) => return Ok(*r),
         };
         // The legacy service refuses a move onto the source itself before it reads.
         if p.from_check_no == p.to_check_no {
@@ -958,7 +1187,7 @@ impl SiteCommandExecutor {
 
     /// Read-your-writes (ADR 0112 §4): every still-open touched check, read in the
     /// command's transaction.
-    fn applied_checks(
+    pub(super) fn applied_checks(
         &self,
         c: &SyncCommand,
         unit: &mut dyn SiteCommandUnit,

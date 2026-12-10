@@ -153,6 +153,18 @@ fn not_enrolled_idles_degraded_answers_commands_and_stops_promptly() {
     );
     let unknown = r.command("einvoice.reboot");
     assert!(!unknown.ok);
+    // Every kind the operation manifest lists as a hub command is answered (RT-2019).
+    for kind in dl_agent_einvoice::ops::COMMAND_KINDS {
+        let answer = r.command(&format!("einvoice.{kind}"));
+        assert!(
+            !answer.output.starts_with("unknown einvoice command"),
+            "einvoice.{kind} is in the manifest but not answered: {}",
+            answer.output
+        );
+    }
+    let ops = r.command("einvoice.ops");
+    assert!(ops.ok);
+    assert_eq!(ops.output, dl_agent_einvoice::ops::EMBEDDED);
     for kind in ["einvoice.collect_dry_run", "einvoice.writeback_probe"] {
         let check = r.command(kind);
         assert!(!check.ok, "{kind}");
@@ -249,18 +261,33 @@ fn fake_platform() -> (String, Seen) {
     (base, seen)
 }
 
+/// A SQL Server address that fails at once on every OS: it accepts and drops each connection.
+/// (A closed port does not: Windows retries a refused connect for about 2 s, and the transport
+/// ladder tries several rungs for each of the two databases.)
+fn dropping_sql_server() -> u16 {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for s in l.incoming() {
+            drop(s);
+        }
+    });
+    port
+}
+
 #[test]
 fn enrolled_runs_both_workers_reports_sql_failure_and_stops_promptly() {
     let (base, seen) = fake_platform();
+    let sql = dropping_sql_server();
     let dir = TestDir::new("enrolled");
     let cfg = AgentConfig::from_json(
         &dl_json::to_string(&json!({
             "platform_base_url": base,
             "api_key": "agent-key",
             "device_id": "6f9619ff-8b86-d011-b42d-00c04fc964ff",
-            // Nothing listens on port 1: the SQL read fails at once.
-            "sql_dsn": "sqlserver://einvoice@127.0.0.1:1?database=SMILE_FO",
-            "pos_sql_dsn": "sqlserver://einvoice@127.0.0.1:1?database=SMILE_POS",
+            // The server drops every connection: the SQL read fails at once.
+            "sql_dsn": format!("sqlserver://einvoice@127.0.0.1:{sql}?database=SMILE_FO"),
+            "pos_sql_dsn": format!("sqlserver://einvoice@127.0.0.1:{sql}?database=SMILE_POS"),
         })),
         &dir.0,
     )

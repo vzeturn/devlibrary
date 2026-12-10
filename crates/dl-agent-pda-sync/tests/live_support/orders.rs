@@ -77,7 +77,7 @@ pub fn command(
 }
 
 /// `value` as the C# tests print it: trimmed text, `1`/`0` for bits, empty for NULL.
-fn cell(value: Option<&Value>) -> String {
+pub fn cell(value: Option<&Value>) -> String {
     match value {
         None | Some(Value::Null) => String::new(),
         Some(Value::Bool(b)) => if *b { "1" } else { "0" }.to_owned(),
@@ -103,15 +103,46 @@ fn number(value: Option<&Value>) -> Decimal {
     }
 }
 
+/// RT-2195 gate: with `PDA_SYNC_TEST_SQL_REQUIRED=1` (the CI live parity job) a missing SQL
+/// server fails the test instead of skipping it, so the gate never passes on a silent skip.
+fn skip_or_fail(why: &str) {
+    if std::env::var("PDA_SYNC_TEST_SQL_REQUIRED").as_deref() == Ok("1") {
+        panic!("PDA_SYNC_TEST_SQL_REQUIRED=1 but {why}");
+    }
+    eprintln!("skipped: {why}");
+}
+
 impl Live {
     /// The fixture, bootstrapped; `None` (skipped) without `PDA_SYNC_TEST_SQL` or when the
     /// server already has a `pda_sync` login.
     pub fn start() -> Option<Live> {
+        Live::start_with(|_| {})
+    }
+
+    /// [`Live::start`] with `prepare` run on the fixture before the bootstrap, so the
+    /// grant scripts see what it creates (a FO or BO database).
+    pub fn start_with(prepare: impl FnOnce(&SmilePos)) -> Option<Live> {
+        Live::start_from(SmilePos::create, prepare)
+    }
+
+    /// The fixture over the full vendor schema-only database (RT-2195 parity replay).
+    pub fn start_vendor() -> Option<Live> {
+        Live::start_from(SmilePos::create_vendor, |_| {})
+    }
+
+    fn start_from(
+        create: fn(&str) -> Option<SmilePos>,
+        prepare: impl FnOnce(&SmilePos),
+    ) -> Option<Live> {
         let Some(url) = admin_url() else {
-            eprintln!("skipped: PDA_SYNC_TEST_SQL is not set");
+            skip_or_fail("PDA_SYNC_TEST_SQL is not set");
             return None;
         };
-        let pos = SmilePos::create(&url)?;
+        let Some(pos) = create(&url) else {
+            skip_or_fail("the SQL fixture could not be created (see the line above)");
+            return None;
+        };
+        prepare(&pos);
         let dir = std::env::temp_dir()
             .join("pda-sync-agent-tests")
             .join(dl_uuid::Uuid::new_v4().simple().to_string());
@@ -134,7 +165,7 @@ impl Live {
         )
         .unwrap_or_else(|e| panic!("bootstrap: {e}"));
         assert!(
-            report.steps.iter().all(|s| s.executed),
+            report.steps.iter().all(|s| s.executed || s.skipped),
             "{:?}",
             report.steps
         );
@@ -272,7 +303,12 @@ impl Live {
     /// The check state as the cloud saw it last (ADR 0100), read as the administrator:
     /// what a user who looks at the check now would send as its expected state.
     pub fn seen(&self, check: i64) -> String {
-        let mut c = self.admin_client();
+        self.seen_on(&self.pos.database.clone(), check)
+    }
+
+    /// [`Live::seen`] on the database `db` of the same server (a parity-oracle clone).
+    pub fn seen_on(&self, db: &str, check: i64) -> String {
+        let mut c = dl_tds::Client::connect(&self.pos.admin.clone().with_database(db)).unwrap();
         let r = c
             .query(
                 "SELECT CAST(CheckNo AS bigint), TableNo, CAST(ISNULL(NGuest, 0) AS int), SubTotal, TotalPaid \

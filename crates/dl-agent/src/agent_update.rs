@@ -8,6 +8,7 @@ use crate::current_target;
 use crate::manifest::Manifest;
 use crate::report::{ProblemReport, Severity};
 use crate::update::{Decision, Pending, Policy};
+use crate::update_timing::{Gate, Timing};
 
 /// How an update check ended when it did not fail.
 #[derive(Debug, PartialEq, Eq)]
@@ -85,6 +86,9 @@ impl Agent {
         if let Some(reason) = policy.hold(&m, now, forced || self.fast_lane()) {
             return Ok(self.defer(format!("{version} waits: {reason}")));
         }
+        if let Some(reason) = self.wait_for_idle(now) {
+            return Ok(self.defer(format!("{version} waits: {reason}")));
+        }
         let bytes = self.hub.download(&artifact.url)?;
         // Record the probation before the swap: a crash in between then rolls back
         // or (if the swap never happened) is forgotten at the next boot.
@@ -95,6 +99,9 @@ impl Agent {
             probation_until: now + self.probation_seconds(),
             boots: 0,
             unhealthy_before: self.supervisor.unhealthy_names(),
+            net_flaky_before: self
+                .supervisor
+                .net_failures_since(now.saturating_sub(super::NET_BASELINE_SECONDS)),
         });
         self.update.save(&self.opts.data_dir)?;
         self.drain();
@@ -109,13 +116,10 @@ impl Agent {
         }
         let msg = format!("installed {version} over {current}, restarting");
         dl_log::info!("{}", msg);
-        self.report_with(ProblemReport::new(
-            Severity::Info,
-            "agent",
-            "update_installed",
-            &msg,
-            now,
-        ));
+        self.report_with(
+            ProblemReport::new(Severity::Info, "agent", "update_installed", &msg, now)
+                .with_command("update.install"),
+        );
         Ok(Checked::Installed)
     }
 
@@ -130,10 +134,63 @@ impl Agent {
         dl_log::info!("modules drained before the update"; ms = ms);
     }
 
+    /// `Some(reason)` while a module has PMS work in flight or just finished some, so the
+    /// restart does not cut a request (RT-1750); on every channel and for `update_now` too.
+    /// After the configured cap the update goes ahead, with a warning.
+    fn wait_for_idle(&mut self, now: u64) -> Option<String> {
+        let (timing, bad) = Timing::from_config(&self.config.current.body);
+        if let Some(e) = bad {
+            self.report(Severity::Warning, "update_policy_invalid", &e.to_string());
+        }
+        match timing.gate(self.supervisor.activity(), now, self.busy_since) {
+            Gate::Go => {
+                self.busy_since = None;
+                None
+            }
+            Gate::Wait(why) => {
+                self.busy_since.get_or_insert(now);
+                Some(why)
+            }
+            Gate::GiveUp(why) => {
+                self.busy_since = None;
+                self.report_cmd(
+                    Severity::Warning,
+                    "update.install",
+                    "update_busy_timeout",
+                    &why,
+                );
+                None
+            }
+        }
+    }
+
     fn defer(&mut self, reason: String) -> Checked {
         dl_log::info!("update deferred"; reason = reason.as_str());
         self.update_status = ("deferred", reason.clone());
         Checked::Held(reason)
+    }
+
+    /// An agent report that names the command or operation that failed.
+    pub(super) fn report_cmd(&self, severity: Severity, command: &str, code: &str, message: &str) {
+        self.report_with(
+            ProblemReport::new(severity, "agent", code, message, now()).with_command(command),
+        );
+    }
+
+    /// Hands a command the runtime does not handle itself to its module; one that cannot
+    /// run is answered and reported with its kind as `command`.
+    pub(super) fn route_to_module(&mut self, cmd: crate::command::Command) {
+        let cmd = crate::sys_module::route(cmd);
+        if cmd.module.is_none() {
+            let msg = format!("unknown command {}", cmd.kind);
+            self.report_cmd(Severity::Warning, &cmd.kind, "command_unknown", &msg);
+            self.answer(&cmd.id, false, msg);
+        } else if let Err(c) = self.supervisor.deliver(cmd) {
+            let target = c.module.as_deref().unwrap_or_default();
+            let msg = format!("module {target} is not running");
+            self.report_cmd(Severity::Warning, &c.kind, "command_module_down", &msg);
+            self.answer(&c.id, false, msg);
+        }
     }
 
     /// Restores the previous binary and counts the failure.
@@ -142,8 +199,9 @@ impl Agent {
             return Ok(());
         };
         if let Err(e) = self.installer().rollback() {
-            self.report(
+            self.report_cmd(
                 Severity::Critical,
+                "update.rollback",
                 "rollback_failed",
                 &format!("cannot restore {}: {e}", p.previous_version),
             );
@@ -162,6 +220,7 @@ impl Agent {
             &msg,
             now(),
         )
+        .with_command("update.rollback")
         .with("version", p.version.to_string())
         .with("previous_version", p.previous_version.to_string());
         self.report_with(r);

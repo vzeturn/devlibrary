@@ -107,6 +107,14 @@ impl Outbox {
             .push(r);
     }
 
+    /// True when no result waits to be sent.
+    pub fn is_empty(&self) -> bool {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_empty()
+    }
+
     /// Takes every queued result.
     pub fn take(&self) -> Vec<CommandResult> {
         core::mem::take(&mut *self.0.lock().unwrap_or_else(PoisonError::into_inner))

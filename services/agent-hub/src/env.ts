@@ -17,6 +17,10 @@ export interface Env {
   GATE_SOAK_HOURS_MAJOR?: string;
   /** Minor rollout ramp after promotion, "hours:percent,…" (default "0:10,24:50,48:100"). */
   MINOR_RAMP?: string;
+  /** Hours the site canary list is watched before a stable release opens (default 4). */
+  SITE_CANARY_HOURS?: string;
+  /** Seconds of silence from a site canary that taking the release counts as a fault (default 900). */
+  SITE_CANARY_SILENT_SECONDS?: string;
   /** Hub base URLs handed to agents, primary first ("https://a,https://b"); also limits the fallback host to agent paths. */
   HUB_URLS?: string;
   /** Cloudflare Access team domain (`<team>.cloudflareaccess.com`); with ACCESS_AUD, names admins in the audit trail. */
@@ -29,6 +33,10 @@ export interface Env {
   MCP_ACCESS_AUD?: string;
   /** "true" makes /mcp refuse any call without a valid Access token for MCP_ACCESS_AUD (fails closed when the config is missing). */
   MCP_ACCESS_REQUIRED?: string;
+  /** Bearer token of the RT hub deploy API at /rt/v1 (secret, RT-1931); /rt/v1 is locked without it. */
+  RT_API_TOKEN?: string;
+  /** Audience tag of the Access application in front of /rt/v1; /rt/v1 refuses every call (403) without it. */
+  RT_ACCESS_AUD?: string;
 }
 
 export interface AgentRow {
@@ -54,6 +62,8 @@ export interface AppVars {
   rawBody: string;
   /** The signed body as sent (binary uploads such as diagnostics bundles). */
   rawBytes: Uint8Array;
+  /** `/rt/v1`: who the verified Access token names (`service-token:<client id>` or an e-mail). */
+  rtAccess: string;
 }
 
 export type AppEnv = { Bindings: Env; Variables: AppVars };

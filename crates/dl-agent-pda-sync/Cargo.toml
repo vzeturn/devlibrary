@@ -23,6 +23,7 @@ dl-uuid.workspace = true
 dl-ed25519.workspace = true
 dl-flate.workspace = true
 dl-http.workspace = true
+dl-agent-rt.workspace = true
 dl-ws.workspace = true
 dl-signalr.workspace = true
 dl-tds.workspace = true
@@ -30,6 +31,21 @@ dl-sqlite.workspace = true
 dl-zip.workspace = true
 dl-winsvc.workspace = true
 dl-winos.workspace = true
+dl-vn.workspace = true
+# The op registry and its executor (RT-2017 R5): the registry SQL mode of the read-only verbs runs through it.
+dl-agent-ops.workspace = true
+
+[features]
+# Test only: lets the live SQL tests choose the sql_mode of a source with PDA_SYNC_TEST_SQL_MODE.
+test-sql-mode = []
+# Windows 7 builds: SQLite is compiled in (dl-sqlite/bundled), there is no winsqlite3.dll.
+bundled-sqlite = ["dl-sqlite/bundled"]
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+# The scripted TDS server behind the recorded-wire diff test (RT-2017 R5).
+dl-tds = { workspace = true, features = ["fake-server"] }
+# The parity oracle's live test (RT-2195, ADR 0244) snapshots and diffs two fixture clones.
+dl-parity-oracle.workspace = true

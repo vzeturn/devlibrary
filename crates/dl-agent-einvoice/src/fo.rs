@@ -10,8 +10,15 @@ use crate::domain::{
     MergedLine, TaxBreakdown, VAT_STATUS_KCT, VAT_STATUS_TAXABLE,
 };
 use crate::log::{self, V};
-use crate::money::{abs64, apportion, derive_legal_rate, parse_rate_label, recalc_tax_into_sc};
+use crate::money::{
+    FO_VAT_STEP_MIN_BASE, FO_VAT_STEP_VND, abs64, apportion, derive_fo_line_rate, parse_rate_label,
+    recalc_tax_into_sc, round_mul_div_half_up,
+};
 use crate::pos::PosError;
+
+#[path = "fo_net.rs"]
+mod net;
+use net::{correct_net_gross, realign_credit_folio, split_weights, take_out_inclusive_sc};
 
 /// sp_FetchFO result set 1.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -139,7 +146,7 @@ pub fn derive_line_vat(
         return Ok(());
     }
     let base = sub_amount + t.service_charge_amount;
-    let rate = derive_legal_rate(base, t.tax_amount)?;
+    let rate = derive_fo_line_rate(base, t.tax_amount)?;
     t.vat_status = VAT_STATUS_TAXABLE.into();
     t.tax_code = rate.to_string();
     Ok(())
@@ -169,28 +176,6 @@ fn recalc_line_tax(ln: &mut InvoiceLine, rules: &Rules) -> Result<(), String> {
     Ok(())
 }
 
-/// `CorrectDetailNetGross`.
-fn correct_net_gross(d: &mut DetailItem, rate: f64) {
-    if rate <= 0.0 || d.amount <= 0 || d.tax.service_charge_amount <= 0 {
-        return;
-    }
-    let expected = d.amount as f64 * rate;
-    let actual = d.tax.service_charge_amount as f64;
-    if actual >= expected * (1.0 - SC_RATE_TOLERANCE) {
-        return;
-    }
-    let deduction = d.tax.tax_amount + d.tax.stax_amount + d.tax.service_charge_amount;
-    if deduction <= 0 || deduction >= d.amount {
-        return;
-    }
-    d.amount -= deduction;
-    if d.qty > 0.0 {
-        d.unit_price -= (deduction as f64 / d.qty + 0.5) as i64;
-    } else {
-        d.unit_price = d.amount;
-    }
-}
-
 type Bucket = fn(&mut DetailItem) -> &mut i64;
 
 /// `SnapDetailToFolio`.
@@ -199,7 +184,7 @@ fn snap_detail_to_folio(ln: &mut InvoiceLine) {
     if n == 0 {
         return;
     }
-    let weights: Vec<i64> = ln.detail.iter().map(|d| abs64(d.amount)).collect();
+    let weights = split_weights(&ln.detail);
     let buckets: [(i64, Bucket); 4] = [
         (ln.merged.amount, |d| &mut d.amount),
         (ln.merged.tax.tax_amount, |d| &mut d.tax.tax_amount),
@@ -226,10 +211,167 @@ fn snap_detail_to_folio(ln: &mut InvoiceLine) {
     }
 }
 
+/// Bounds (permille) of Σ detail NET / folio NET that a wrong net/gross call on the
+/// item group can produce: 1/1.155 (VAT 10% and SC 5% backed out of a net price) is
+/// about 0.866, SC backed out twice from a gross price leaves about 1.034; both seen
+/// live (RT-2081/RT-2324). Outside [0.80, 1.25] the detail is a real discrepancy.
+const FO_DETAIL_REALIGN_MIN_PERMILLE: i64 = 800;
+const FO_DETAIL_REALIGN_MAX_PERMILLE: i64 = 1250;
+
+/// What `realign_detail_to_folio` did, appended (numbers and words only, never SQL
+/// text) to a detail VAT error so a skipped or ineffective realign shows in the log.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Realign {
+    /// The line has no detail items.
+    NoDetail,
+    /// Folio NET <= 0 and Σ detail NET >= 0 (a credit folio realigns in fo_net.rs).
+    FolioNotPositive,
+    /// Σ detail NET is within ±n of the folio NET (already snapped).
+    WithinRounding,
+    /// Σ detail NET is outside [0.80, 1.25] of the folio NET: a real discrepancy.
+    OutOfBand,
+    /// The folio NET was re-apportioned over the items.
+    Applied,
+}
+
+impl Realign {
+    fn word(self) -> &'static str {
+        match self {
+            Realign::NoDetail => "skipped no_detail",
+            Realign::FolioNotPositive => "skipped folio_net_not_positive",
+            Realign::WithinRounding => "skipped within_rounding",
+            Realign::OutOfBand => "skipped out_of_band",
+            Realign::Applied => "applied",
+        }
+    }
+}
+
+/// `realignFODetailToFolio` (RT-2324, Go RT-2081): re-apportions the folio NET over
+/// the detail items when Σ detail NET is off by more than the ±n rounding the snap
+/// absorbs but within the band a wrong `ItemGroup.IsPriceNet` explains (Wyndham
+/// ratio ~0.0775, Victory ~0.117). Each item keeps its share ∝ its own amount; its
+/// unit price follows. Tax and SC buckets are left to the apportion that follows.
+///
+/// RT-2324b: a zero-NET item (a free modifier or comp line under the charge) is not a
+/// credit and no longer blocks the realign; it keeps 0 (weight 0) while the priced
+/// items take the folio NET. Go's `realignFODetailToFolio` still returns on
+/// `Amount <= 0` (follow-up RT for the Go agent).
+///
+/// RT-2324 negnet: a credit folio is realigned signs kept, mirrored when every item is a
+/// credit (FO:35790), by signed weight when it mixes charges and credits (FO:32700).
+///
+/// RT-2324 task 4606: a credit row no longer skips the realign. Credits (already backed
+/// out to net by [`correct_net_gross`]) keep their NET; the priced items take the folio
+/// NET plus the credits, and the band compares their sum with that target.
+/// Returns the outcome and Σ detail NET before the realign.
+fn realign_detail_to_folio(ln: &mut InvoiceLine) -> (Realign, i64) {
+    let sum: i64 = ln.detail.iter().map(|d| d.amount).sum();
+    if ln.detail.is_empty() {
+        return (Realign::NoDetail, sum);
+    }
+    if ln.merged.amount < 0 && sum < 0 {
+        return realign_credit_folio(ln, sum); // fo_net.rs; Go returns on merged <= 0
+    }
+    if ln.merged.amount <= 0 {
+        return (Realign::FolioNotPositive, sum);
+    }
+    realign_charge(ln, 1)
+}
+
+/// The realign of a positive folio NET; `sign` -1 logs a mirrored credit folio as booked.
+fn realign_charge(ln: &mut InvoiceLine, sign: i64) -> (Realign, i64) {
+    let n = ln.detail.len() as i64;
+    let merged = ln.merged.amount;
+    let sum: i64 = ln.detail.iter().map(|d| d.amount).sum();
+    let credit: i64 = ln.detail.iter().map(|d| d.amount.min(0)).sum();
+    let gap = merged - sum;
+    if gap <= n && gap >= -n {
+        return (Realign::WithinRounding, sum); // already snapped
+    }
+    let priced_sum = sum - credit;
+    let target = merged - credit;
+    if !in_realign_band(priced_sum, target) {
+        return (Realign::OutOfBand, sum); // a real discrepancy: Validate fails loud on it
+    }
+    let all_priced: Vec<usize> = (0..ln.detail.len())
+        .filter(|&j| ln.detail[j].amount > 0)
+        .collect();
+    let n_priced = all_priced.len() as i64;
+    // RT-2324 SG: an item whose own VAT already fits its own NET + SC at a legal non-zero
+    // rate was priced right; only the others take the gap, when that stays in the band.
+    let (kept, moved): (Vec<usize>, Vec<usize>) = all_priced
+        .iter()
+        .partition(|&&j| carries_own_legal_vat(&ln.detail[j]));
+    let kept_sum: i64 = kept.iter().map(|&j| ln.detail[j].amount).sum();
+    let (priced, target) = if !kept.is_empty()
+        && !moved.is_empty()
+        && in_realign_band(priced_sum - kept_sum, target - kept_sum)
+    {
+        (moved, target - kept_sum)
+    } else {
+        (all_priced, target)
+    };
+    let weights: Vec<i64> = priced.iter().map(|&j| ln.detail[j].amount).collect();
+    let Ok(shares) = apportion(target, &weights) else {
+        return (Realign::OutOfBand, sum); // unreachable: sum > 0 inside the band
+    };
+    for (&j, s) in priced.iter().zip(shares) {
+        let d = &mut ln.detail[j];
+        d.amount = s;
+        d.unit_price = if d.qty > 0.0 {
+            (d.amount as f64 / d.qty + 0.5) as i64
+        } else {
+            d.amount
+        };
+    }
+    log::warn(
+        "agent: fo detail realigned to folio net (item group net/gross setting disagrees with the folio)",
+        &[
+            ("line_key", V::S(&ln.merged.line_key)),
+            ("folio_net", V::I(sign * merged)),
+            ("detail_net", V::I(sign * sum)),
+            ("zero_items", V::I(n - n_priced)),
+            ("credit_net", V::I(sign * credit)),
+            ("kept_items", V::I(n_priced - priced.len() as i64)),
+        ],
+    );
+    (Realign::Applied, sum)
+}
+
+/// Whether Σ priced detail NET is within [0.80, 1.25] of the NET it must reach.
+fn in_realign_band(priced_sum: i64, target: i64) -> bool {
+    priced_sum * 1000 >= target * FO_DETAIL_REALIGN_MIN_PERMILLE
+        && priced_sum * 1000 <= target * FO_DETAIL_REALIGN_MAX_PERMILLE
+}
+
+/// A priced item whose own VAT is exactly a legal non-zero rate of its own NET + SC (to
+/// the đồng, or rounded down to the 50-VND step on a base of at least 20000): its NET is
+/// the one the VAT was computed on, so a realign must not move it (RT-2324, Victory SG
+/// FO:33025 item 38542: 30000 + SC 1500 at 8% = 2520, scaled to 34327 it read 0.0703).
+/// The band of [`crate::money::derive_legal_rate`] is too wide here: a misflagged item backed out of
+/// a net price (100000 / 1.155 = 86580, SC 5000, VAT 8400) still reads 9.17%, inside 8%.
+fn carries_own_legal_vat(d: &DetailItem) -> bool {
+    let tax = d.tax.tax_amount;
+    let base = d.amount + d.tax.service_charge_amount;
+    if d.amount <= 0 || tax <= 0 {
+        return false;
+    }
+    let step = if base >= FO_VAT_STEP_MIN_BASE {
+        FO_VAT_STEP_VND
+    } else {
+        1
+    };
+    [5i64, 8, 10].iter().any(|&r| {
+        let want = round_mul_div_half_up(base, r, 100);
+        tax <= want + 1 && tax >= want - step
+    })
+}
+
 /// `apportionFODetailTax`.
 fn apportion_detail_tax(lines: &mut [InvoiceLine], rules: &Rules) -> Result<(), String> {
     for ln in lines.iter_mut() {
         recalc_line_tax(ln, rules)?;
+        take_out_inclusive_sc(&mut ln.merged, rules);
         if ln.detail.is_empty() {
             continue;
         }
@@ -237,7 +379,10 @@ fn apportion_detail_tax(lines: &mut [InvoiceLine], rules: &Rules) -> Result<(), 
             correct_net_gross(d, rules.standard_service_charge_rate);
         }
         snap_detail_to_folio(ln);
-        let weights: Vec<i64> = ln.detail.iter().map(|d| abs64(d.amount)).collect();
+        // Still off the folio by more than rounding but within what a wrong
+        // net/gross call can shift: realign onto the folio net (RT-2324).
+        let (realign, detail_net) = realign_detail_to_folio(ln);
+        let weights = split_weights(&ln.detail);
         let m = ln.merged.clone();
         type Get = fn(&mut TaxBreakdown) -> &mut i64;
         let buckets: [(&str, i64, Get, Option<String>, bool); 3] = [
@@ -259,12 +404,29 @@ fn apportion_detail_tax(lines: &mut [InvoiceLine], rules: &Rules) -> Result<(), 
         ];
         for (name, merged, get, code, is_stax) in buckets {
             let sum: i64 = ln.detail.iter_mut().map(|d| *get(&mut d.tax)).sum();
-            if sum != 0 || merged == 0 {
+            // Credit rows carry their own buckets (task 4606): the charges, when they
+            // carry none, take the folio bucket less the credits' part.
+            let credit: i64 = ln
+                .detail
+                .iter_mut()
+                .filter(|d| d.amount < 0)
+                .map(|d| *get(&mut d.tax))
+                .sum();
+            let target = merged - credit;
+            if sum != credit || target == 0 {
                 continue;
             }
-            let shares = apportion(merged, &weights)
-                .map_err(|e| format!("line {} {name}: {e}", m.line_key))?;
+            let w: Vec<i64> = if credit == 0 {
+                weights.clone()
+            } else {
+                ln.detail.iter().map(|d| d.amount.max(0)).collect()
+            };
+            let shares =
+                apportion(target, &w).map_err(|e| format!("line {} {name}: {e}", m.line_key))?;
             for (d, s) in ln.detail.iter_mut().zip(shares) {
+                if credit != 0 && d.amount < 0 {
+                    continue;
+                }
                 *get(&mut d.tax) = s;
                 if let Some(c) = &code {
                     if is_stax {
@@ -275,10 +437,18 @@ fn apportion_detail_tax(lines: &mut [InvoiceLine], rules: &Rules) -> Result<(), 
                 }
             }
         }
+        let items = ln.detail.len();
         for d in &mut ln.detail {
             let amount = d.amount;
-            derive_line_vat(&mut d.tax, amount, &m.trn_code, rules)
-                .map_err(|e| format!("line {} item {}: {e}", m.line_key, d.line_key))?;
+            derive_line_vat(&mut d.tax, amount, &m.trn_code, rules).map_err(|e| {
+                format!(
+                    "line {} item {}: {e}; realign: {}, item_net={amount}, folio_net={}, detail_net={detail_net}, items={items}",
+                    m.line_key,
+                    d.line_key,
+                    realign.word(),
+                    m.amount
+                )
+            })?;
         }
     }
     Ok(())
@@ -461,6 +631,10 @@ fn enrich_pos_charges(
     (out, true)
 }
 
+/// `collect` error for a bill whose header result set is empty (RT-2198). The runner
+/// skips and logs such a bill; it is never sent with an empty header.
+pub const NO_HEADER: &str = "fo bill has no header row";
+
 /// The FO branch of `FetchCollected`, from scanned rows to the collected invoice.
 pub fn collect(
     id: &str,
@@ -468,6 +642,9 @@ pub fn collect(
     rules: &Rules,
     fetch: &mut CheckFetcher<'_>,
 ) -> Result<CollectedInvoice, String> {
+    if rows.header.is_empty() {
+        return Err(NO_HEADER.to_owned());
+    }
     let source_ref = format!("FO:{id}");
     let mut inv = CollectedInvoice {
         source: "FO".into(),
@@ -547,6 +724,7 @@ pub fn collect(
             bill_id: id.to_owned(),
             ..Default::default()
         };
+        take_out_inclusive_sc(&mut ml, rules);
         let amount = ml.amount;
         let code = ml.trn_code.clone();
         derive_line_vat(&mut ml.tax, amount, &code, rules).map_err(|e| {
@@ -612,3 +790,7 @@ pub fn collect(
     crate::tcvn3::convert_invoice(&mut inv);
     Ok(inv)
 }
+
+#[cfg(test)]
+#[path = "fo_realign_tests.rs"]
+mod realign_tests;

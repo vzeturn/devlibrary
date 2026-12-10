@@ -31,7 +31,8 @@ const SECRET_IN_TEXT = /\b((?:password|pwd)\s*=\s*)("(?:[^"]|"")*"|'(?:[^']|'')*
 const SECRET_PAIR_IN_TEXT = /\b([A-Za-z0-9_-]*(?:secret|token|key|_sealed|credential))(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s;,&"'}\]]+)/gi;
 const BEARER = /\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]+/gi;
 
-function scrubText(text: string): string {
+/** Secrets in free text redacted: `Password=`/`Pwd=`, `<secret name>=value` pairs, Bearer/Basic credentials. */
+export function scrubText(text: string): string {
   return text
     .replace(SECRET_IN_TEXT, (_m, name: string, value: string) => `${name}${quoteLike(value)}`)
     .replace(SECRET_PAIR_IN_TEXT, (m, name: string, sep: string, value: string) =>

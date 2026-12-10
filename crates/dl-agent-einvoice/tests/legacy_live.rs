@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use common::{SCHEMA, connect, exec};
 use dl_agent_einvoice::agent_config::AgentConfig;
-use dl_agent_einvoice::sql::Sql;
+use dl_agent_einvoice::sql::{Sql, SqlMode};
 use dl_tds::{Client, Config, Param};
 
 const DB: &str = "mmei_legacy_live_rs";
@@ -58,7 +58,14 @@ fn legacy_install_at_compatibility_level_100() {
     dl_agent_einvoice::install::install_into(&mut db).expect("re-install must be idempotent");
 
     let defaults = AgentConfig::default();
+    // MMEI_SQL_MODE=registry runs the same checks through the registry executor (RT-2055 R2).
+    let mode = std::env::var("MMEI_SQL_MODE")
+        .ok()
+        .and_then(|m| SqlMode::parse(&m))
+        .unwrap_or_default();
     Sql::new(&dsn, "", defaults.sp_names())
+        .with_mode(mode)
+        .expect("sql mode")
         .verify_fo_charge_code_sync(&defaults.charge_codes(), Duration::from_secs(60))
         .expect("drift check on the legacy install");
 

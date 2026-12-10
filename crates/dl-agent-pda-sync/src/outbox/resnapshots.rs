@@ -135,12 +135,18 @@ impl SqliteOutbox {
                     result.already_pending.push(stream.to_owned());
                     continue;
                 }
+                // No `ON CONFLICT` upsert: it needs SQLite 3.24 and the OS library can be older.
                 sql::exec(
                     &tx,
-                    "INSERT INTO stream_resnapshot(stream,state,ord,reason,requested_utc)
-VALUES($s,'pending',(SELECT COALESCE(MAX(ord),0)+1 FROM stream_resnapshot),$r,$t)
-ON CONFLICT(stream) DO UPDATE SET state='pending', ord=excluded.ord, reason=excluded.reason,
-  requested_utc=excluded.requested_utc, quarantined_at_start=NULL, through_seq=NULL, completed_utc=NULL",
+                    "UPDATE stream_resnapshot SET state='pending',
+  ord=(SELECT COALESCE(MAX(ord),0)+1 FROM stream_resnapshot), reason=$r, requested_utc=$t,
+  quarantined_at_start=NULL, through_seq=NULL, completed_utc=NULL WHERE stream=$s",
+                    &[("$s", &stream), ("$r", &reason), ("$t", &at)],
+                )?;
+                sql::exec(
+                    &tx,
+                    "INSERT OR IGNORE INTO stream_resnapshot(stream,state,ord,reason,requested_utc)
+VALUES($s,'pending',(SELECT COALESCE(MAX(ord),0)+1 FROM stream_resnapshot),$r,$t)",
                     &[("$s", &stream), ("$r", &reason), ("$t", &at)],
                 )?;
                 result.added.push(stream.to_owned());
@@ -181,10 +187,14 @@ ON CONFLICT(stream) DO UPDATE SET state='pending', ord=excluded.ord, reason=excl
             let q = quarantined_of(&tx, stream)?;
             sql::exec(
                 &tx,
-                "INSERT INTO stream_resnapshot(stream,state,ord,reason,requested_utc,quarantined_at_start)
-VALUES($s,'running',(SELECT COALESCE(MAX(ord),0)+1 FROM stream_resnapshot),'full resnapshot',$t,$q)
-ON CONFLICT(stream) DO UPDATE SET state='running', quarantined_at_start=excluded.quarantined_at_start,
-  through_seq=NULL, completed_utc=NULL",
+                "UPDATE stream_resnapshot SET state='running', quarantined_at_start=$q,
+  through_seq=NULL, completed_utc=NULL WHERE stream=$s",
+                &[("$s", &stream), ("$q", &q)],
+            )?;
+            sql::exec(
+                &tx,
+                "INSERT OR IGNORE INTO stream_resnapshot(stream,state,ord,reason,requested_utc,quarantined_at_start)
+VALUES($s,'running',(SELECT COALESCE(MAX(ord),0)+1 FROM stream_resnapshot),'full resnapshot',$t,$q)",
                 &[("$s", &stream), ("$t", &at), ("$q", &q)],
             )?;
         }

@@ -19,17 +19,22 @@ use std::time::Duration;
 use dl_http::Method;
 use dl_json::Value as Json;
 
+use super::backlog::BacklogReporter;
 use super::batches::{OutboxItem, SqliteOutbox};
 use super::error::{OutboxError, UploadError};
 use super::parent_pending::{ParentPendingEpisode, ParentPendingTracker};
 use crate::config::codes;
 use crate::config::time::{SharedClock, SystemClock, Timestamp};
 use crate::contracts::time::{DateTimeOffset, TICKS_PER_SECOND};
-use crate::contracts::wire::sync_streams;
+use crate::contracts::wire::{sync_streams, with_t_sent};
 use crate::reporting::{Exception, Logger, Value};
 use crate::transport::retry::is_transient;
 use crate::transport::{SyncHttpClient, SyncResponse, TokenProvider};
 use crate::util::ctx::Ctx;
+use crate::util::hop_clock;
+
+mod drain;
+mod session;
 
 /// `MM.PdaOrder.SyncAgent.Outbox.BatchUploader`: the log category.
 pub const BATCH_CATEGORY: &str = "MM.PdaOrder.SyncAgent.Outbox.BatchUploader";
@@ -181,6 +186,11 @@ pub struct BatchUploader {
     log: Logger,
     clock: SharedClock,
     parents: ParentPendingTracker,
+    backlog: BacklogReporter,
+    parallel: usize,
+    session: Option<session::SessionLane>,
+    /// Streams renumbered by a 409 since the session lane last looked (RT-1318 S6).
+    renumbered: Vec<String>,
 }
 
 impl std::fmt::Debug for BatchUploader {
@@ -211,65 +221,86 @@ impl BatchUploader {
             log: log.for_category(BATCH_CATEGORY),
             clock: clock.unwrap_or_else(SystemClock::shared),
             parents: ParentPendingTracker::new(escalate),
+            backlog: BacklogReporter::default(),
+            parallel: 1,
+            session: None,
+            renumbered: Vec::new(),
         }
+    }
+
+    /// The uploader posting the next batch of up to `streams` (at least 1) streams at the
+    /// same time (RT-1318); one stream's batches still go one after the other, in seq order.
+    #[must_use]
+    pub fn with_parallel_streams(mut self, streams: usize) -> BatchUploader {
+        self.parallel = streams.max(1);
+        self
+    }
+
+    /// The uploader sending batches as frames over the dl-rt/1 session while it is up
+    /// (RT-1318 S5); `None` (the `Agent:Session:Enabled` default) keeps it POST only.
+    #[must_use]
+    pub fn with_session(mut self, client: Option<crate::session::SessionClient>) -> BatchUploader {
+        self.session = client.map(session::SessionLane::new);
+        self
     }
 
     fn now(&self) -> DateTimeOffset {
         to_dto(self.clock.now())
     }
 
-    /// Sends up to `max_batches` queued batches, oldest first.
+    /// Sends up to `max_batches` queued batches: the live open-check stream first, then the
+    /// rest oldest first (RT-1309). A batch that parks its stream does not end the cycle
+    /// idle while other streams still have batches: the outbox is peeked again without it.
     pub fn run_cycle(
         &mut self,
         max_batches: i32,
         ctx: &Ctx,
     ) -> Result<UploadCycleResult, UploadError> {
         self.promote_deferred_resnapshot()?;
-        let parked_now = self.parents.parked(self.now());
-        let items = self.outbox.peek(max_batches, &parked_now)?;
-        if items.is_empty() {
-            return Ok(UploadCycleResult::Idle);
-        }
-        let mut progressed = false;
-        let mut parked: Vec<String> = Vec::new();
-        for item in &items {
-            // A parked stream keeps its order: none of its later batches goes before the one that waits.
-            if parked.contains(&item.stream) {
-                continue;
-            }
-            match self.upload_one(item, ctx)? {
-                Outcome::Retry => {
-                    return Ok(if progressed {
-                        UploadCycleResult::Progress
-                    } else {
-                        UploadCycleResult::Blocked
-                    });
-                }
-                // Renumbered: the rest of this peek carries stale seqs; the next cycle peeks again.
-                Outcome::Repeek => return Ok(UploadCycleResult::Progress),
-                Outcome::Parked => parked.push(item.stream.clone()),
-                Outcome::Done => progressed = true,
-            }
-        }
-        // Only parked streams: nothing else to send until a backoff ends, so the loop idles instead of backing off.
-        Ok(if progressed {
-            UploadCycleResult::Progress
-        } else {
-            UploadCycleResult::Idle
-        })
+        let mut skip = self.parents.parked(self.now());
+        let result = match self.session_cycle(max_batches, &mut skip, ctx)? {
+            session::Lane::Done(r) => r,
+            session::Lane::Post => self.drain(max_batches, &mut skip, ctx)?,
+            session::Lane::PostToo(r) => match self.drain(max_batches, &mut skip, ctx)? {
+                UploadCycleResult::Idle => r,
+                posted => posted,
+            },
+        };
+        let now = self.now();
+        self.backlog.check(&self.outbox, &skip, now, &self.log)?;
+        Ok(result)
     }
 
-    fn upload_one(&mut self, item: &OutboxItem, ctx: &Ctx) -> Result<Outcome, UploadError> {
-        let bearer = self.tokens.get_access_token(ctx)?;
+    /// Posts one batch; the answer is read by [`Self::answer`]. Takes `&self` so the
+    /// batches of different streams can be posted side by side (RT-1318).
+    fn post(
+        &self,
+        item: &OutboxItem,
+        bearer: &str,
+        ctx: &Ctx,
+    ) -> Result<(SyncResponse, Duration), UploadError> {
         self.outbox.mark_attempt(item.id)?;
-        let resp = self.http.send(
-            ctx,
-            Method::Post,
-            BATCHES_PATH,
-            &item.payload,
-            Some(&bearer),
-        )?;
+        let sending = std::time::Instant::now();
+        // RT-1318: the batch is handed to the transport now (`t_sent`).
+        let body = with_t_sent(&item.payload, hop_clock::now_field());
+        let resp = self
+            .http
+            .send(ctx, Method::Post, BATCHES_PATH, &body, Some(bearer))?;
+        Ok((resp, sending.elapsed()))
+    }
+
+    /// What the cloud's answer to `item` means for its stream.
+    fn answer(
+        &mut self,
+        item: &OutboxItem,
+        resp: &SyncResponse,
+        took: Duration,
+        ctx: &Ctx,
+    ) -> Result<Outcome, UploadError> {
         if resp.is_success() {
+            if item.stream == sync_streams::OPEN {
+                self.log_open_timing(item, took, resp.reused)?;
+            }
             self.outbox.ack(item.id)?;
             self.parent_arrived(&item.stream);
             return Ok(Outcome::Done);
@@ -279,20 +310,57 @@ impl BatchUploader {
                 self.tokens.invalidate();
                 Ok(Outcome::Retry)
             }
-            409 => self.handle_seq_conflict(item, &resp),
+            409 => self.handle_seq_conflict(item, resp),
             403 => {
+                // The cloud's code and message say why (SYNC_NOT_ACCEPTING: tenant not in
+                // site_sync mode, agent unknown, sync fenced); the heartbeat stays 200 then.
+                let (reject_code, reason) = rejection_of(resp);
                 self.log.error(
-                    "Cloud forbids batch uploads for this agent (HTTP 403); backing off",
-                    &[],
+                    "Cloud forbids batch uploads for this agent (HTTP {Status} {RejectCode}): {Reason}; backing off",
+                    &[
+                        Value::from(i32::from(resp.status)),
+                        Value::from(reject_code.as_deref().unwrap_or("-")),
+                        Value::from(reason.as_deref().unwrap_or("no reason given")),
+                    ],
                 );
                 Ok(Outcome::Retry)
             }
-            424 => match parent_stream_of(&resp) {
+            424 => match parent_stream_of(resp) {
                 Some(parent) => self.park(item, &parent, ctx),
-                None => self.refused(item, &resp),
+                None => self.refused(item, resp),
             },
-            _ => self.refused(item, &resp),
+            _ => self.refused(item, resp),
         }
+    }
+
+    /// RT-1309: how long a live open-check batch waited in the outbox and how long its POST
+    /// took, so a site's end-to-end latency can be read from its log; RT-1318: and whether
+    /// the POST reused a warm connection or paid a new TCP+TLS handshake.
+    fn log_open_timing(
+        &self,
+        item: &OutboxItem,
+        post: Duration,
+        reused: bool,
+    ) -> Result<(), UploadError> {
+        let queued_ms = self
+            .outbox
+            .created_utc(item.id)?
+            .and_then(|t| DateTimeOffset::parse(&t))
+            .map_or(-1, |t| {
+                DateTimeOffset::now_utc().unix_millis() - t.unix_millis()
+            });
+        self.log.info(
+            "Batch {Stream}#{Seq} of {Table} applied {QueuedMs} ms after it was queued (POST {PostMs} ms, connection {Connection})",
+            &[
+                Value::from(&item.stream),
+                Value::from(item.seq),
+                Value::from(table_of(&item.payload).unwrap_or_else(|| "?".to_owned())),
+                Value::from(queued_ms),
+                Value::from(i64::try_from(post.as_millis()).unwrap_or(i64::MAX)),
+                Value::from(if reused { "reused" } else { "new" }),
+            ],
+        );
+        Ok(())
     }
 
     /// Any other refusal: retried in place when transient, else quarantined.
@@ -340,8 +408,13 @@ impl BatchUploader {
         let episode = self.parents.park(&item.stream, parent, now).clone();
         let waited = seconds(episode.waited_ticks(now));
         let resent = self.outbox.stream_resnapshot_finished_at(parent)?;
+        let parent_idle = parent != item.stream && self.parent_delivered_and_idle(parent)?;
+        self.parents
+            .note_parent_idle(&item.stream, parent_idle, now);
+        let episode = self.parents.find(&item.stream).cloned().unwrap_or(episode);
         if self.parents.parent_gone(&episode, resent, now)
             || self.parents.skip_orphans_early(&episode, now)
+            || self.parents.parent_cannot_arrive(&episode, now)
         {
             return self.skip_orphans(item, parent, waited, "was resent in full", ctx);
         }
@@ -405,6 +478,16 @@ impl BatchUploader {
         Ok(Outcome::Parked)
     }
 
+    /// The parent stream has handed capture's batches over before and none is queued now:
+    /// nothing of it is on its way to the cloud.
+    fn parent_delivered_and_idle(&self, parent: &str) -> Result<bool, UploadError> {
+        if self.outbox.last_seq(parent)? == 0 {
+            return Ok(false);
+        }
+        let queued = self.outbox.depth_by_stream(i32::MAX)?;
+        Ok(!queued.iter().any(|(s, n)| s == parent && *n > 0))
+    }
+
     /// After the escalation: why the parent resend cannot finish (full outbox or overdue).
     fn stalled_resend(
         &self,
@@ -428,9 +511,10 @@ impl BatchUploader {
     ) -> Result<Outcome, UploadError> {
         let bearer = self.tokens.get_access_token(ctx)?;
         let path = format!("{BATCHES_PATH}?{}", sync_streams::SKIP_ORPHANS_QUERY);
+        let body = with_t_sent(&item.payload, hop_clock::now_field());
         let resp = self
             .http
-            .send(ctx, Method::Post, &path, &item.payload, Some(&bearer))?;
+            .send(ctx, Method::Post, &path, &body, Some(&bearer))?;
         if resp.is_success() {
             self.outbox.ack(item.id)?;
             self.parents.resolve(&item.stream);
@@ -500,7 +584,7 @@ impl BatchUploader {
     }
 
     fn handle_seq_conflict(
-        &self,
+        &mut self,
         item: &OutboxItem,
         resp: &SyncResponse,
     ) -> Result<Outcome, UploadError> {
@@ -533,7 +617,7 @@ impl BatchUploader {
     /// No sendable batch carries the seq the cloud expects: renumber the stream's queue
     /// from it (AD1).
     fn heal_gap(
-        &self,
+        &mut self,
         item: &OutboxItem,
         expected: i64,
         quarantined: bool,
@@ -568,6 +652,7 @@ impl BatchUploader {
             }
             Err(e) => return Err(e.into()),
         };
+        self.renumbered.push(item.stream.clone());
         // A quarantined batch's rows come back through the resnapshot its quarantine requested; lost ones need one now.
         if !quarantined {
             self.recovery_resnapshot(&format!(
@@ -637,6 +722,7 @@ mod tests {
         SyncResponse {
             status,
             body: body.as_bytes().to_vec(),
+            reused: false,
         }
     }
 

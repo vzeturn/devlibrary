@@ -32,7 +32,7 @@ fn run(ctx: &ModuleContext) -> Vec<Check> {
     };
     let cfg = Arc::new(cfg);
     let mut checks = vec![check, hub(&cfg), queue(&ctx.data_dir().join(NAME))];
-    let repo = match sql_repo(&cfg) {
+    let repo = match sql_repo(&cfg, settings.sql_mode) {
         Ok(r) => r,
         Err(e) => {
             let o = Outcome::fail(format!("SQL settings do not parse: {e}"))

@@ -13,6 +13,8 @@
 #   windows-x86_64   x86_64-pc-windows-gnu      Windows 10 / Server 2016+
 #   windows-x86      i686-pc-windows-gnu        32-bit Windows 10 (x86-only SDKs)
 #   windows7-x86_64  x86_64-win7-windows-gnu    Windows 7 / Server 2008 R2 / 2012 (nightly build-std)
+#                    built with has-thread-local=false (RT-2454): no implicit TLS reads
+#                    (gs:0x58), so it also starts on 2008 R2 RTM 6.1.7600 without SP1.
 #   windows7-x86     i686-win7-windows-gnu      32-bit Windows 7
 # DL_AGENT_RELEASE_KEYS defaults to ~/.config/devlibrary-agent-hub/release.pub.
 # DL_XBUILD_NATIVE=1 builds on this host instead of in the image: the host must have run
@@ -61,24 +63,45 @@ on_bin() {
 sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi; }
 mkdir -p "$root/$out"
 for t in "${targets[@]}"; do
+  spec=
+  feat=
   case $t in
     linux-x86_64) triple=x86_64-unknown-linux-gnu; tc=+stable; std=; exe=; rf= ;;
     windows-x86_64) triple=x86_64-pc-windows-gnu; tc=+stable; std=; exe=.exe; rf="-C target-feature=+crt-static" ;;
     windows-x86) triple=i686-pc-windows-gnu; tc=+stable; std=; exe=.exe; rf="-C target-feature=+crt-static" ;;
-    windows7-x86_64) triple=x86_64-win7-windows-gnu; tc=+nightly; std="-Zbuild-std=std,panic_abort"; exe=.exe; rf="-C target-feature=+crt-static" ;;
-    windows7-x86) triple=i686-win7-windows-gnu; tc=+nightly; std="-Zbuild-std=std,panic_abort"; exe=.exe; rf="-C target-feature=+crt-static" ;;
+    windows7-x86_64) triple=x86_64-win7-windows-gnu; tc=+nightly; std="-Zbuild-std=std,panic_abort -Zjson-target-spec"; exe=.exe; rf="-C target-feature=+crt-static"; spec=1; feat="--features dl-agent-bin/bundled-sqlite" ;;
+    windows7-x86) triple=i686-win7-windows-gnu; tc=+nightly; std="-Zbuild-std=std,panic_abort"; exe=.exe; rf="-C target-feature=+crt-static"; feat="--features dl-agent-bin/bundled-sqlite" ;;
     *) echo "unknown target $t" >&2; exit 2 ;;
   esac
+  tgt=$triple
+  if [ -n "${spec:-}" ]; then
+    # RT-2454: the built-in target reads std's thread locals through the PE implicit TLS slot
+    # (gs:0x58 -> TLS[_tls_index]), which 2008 R2 RTM (6.1.7600, no SP1) leaves NULL for the
+    # exe, so 1.4.32 crashed in main (c0000005). The same target spec with has-thread-local
+    # off makes std use TlsAlloc keys instead. The file keeps the triple's name, so the output
+    # folder and CARGO_TARGET_X86_64_WIN7_WINDOWS_GNU_LINKER stay as they were.
+    mkdir -p "$root/target/xbuild/spec"
+    sj=$root/target/xbuild/spec/$triple.json
+    if [ -n "$native" ]; then
+      rustc $tc -Z unstable-options --print target-spec-json --target "$triple" >"$sj.in"
+    else
+      docker run --rm "$image" rustc $tc -Z unstable-options --print target-spec-json --target "$triple" >"$sj.in"
+    fi
+    sed 's/"has-thread-local": true/"has-thread-local": false/' "$sj.in" >"$sj"
+    rm -f "$sj.in"
+    grep -q '"has-thread-local": false' "$sj" || { echo "$t: cannot turn off has-thread-local in $sj" >&2; exit 1; }
+    if [ -n "$native" ]; then tgt=$sj; else tgt=/src/target/xbuild/spec/$triple.json; fi
+  fi
   if [ -n "$native" ]; then
     (cd "$root" && env DL_AGENT_VERSION="$version" DL_AGENT_RELEASE_KEYS="$keys" ${fault:+DL_AGENT_FAULT=$fault} \
       CARGO_TARGET_DIR="$root/target/xbuild" RUSTFLAGS="$rf" \
-      cargo $tc build -q --release -p dl-agent-bin --bin dl-agent --target "$triple" $std)
+      cargo $tc build -q --release -p dl-agent-bin --bin dl-agent --target "$tgt" $std $feat)
     bdir=$root/$out/$t
   else
     docker run --rm -v "$root:/src" -e DL_AGENT_VERSION="$version" -e DL_AGENT_RELEASE_KEYS="$keys" \
       -e MMEI_BUILD_DEFAULT_SQL_PASSWORD ${fault:+-e DL_AGENT_FAULT=$fault} \
       -e CARGO_TARGET_DIR=/src/target/xbuild -e RUSTFLAGS="$rf" "$image" \
-      cargo $tc build -q --release -p dl-agent-bin --bin dl-agent --target "$triple" $std
+      cargo $tc build -q --release -p dl-agent-bin --bin dl-agent --target "$tgt" $std $feat
     bdir=/b
   fi
   mkdir -p "$root/$out/$t"
@@ -90,12 +113,26 @@ for t in "${targets[@]}"; do
     dlls=$(on_bin x86_64-w64-mingw32-objdump -p "$bdir/dl-agent.exe" \
       | awk '/DLL Name:/ {print tolower($3)}' | sort -u | tr '\n' ' ')
     for d in $dlls; do
-      case $d in kernel32.dll|advapi32.dll|ws2_32.dll|ntdll.dll|userenv.dll|secur32.dll|crypt32.dll|bcrypt.dll|api-ms-win-core-synch-l1-2-0.dll|msvcrt.dll|shell32.dll|ole32.dll|oleaut32.dll|user32.dll|iphlpapi.dll|netapi32.dll|version.dll|wtsapi32.dll|winspool.drv) ;;
+      case $d in kernel32.dll|advapi32.dll|ws2_32.dll|ntdll.dll|userenv.dll|secur32.dll|crypt32.dll|bcrypt.dll|ncrypt.dll|api-ms-win-core-synch-l1-2-0.dll|msvcrt.dll|shell32.dll|ole32.dll|oleaut32.dll|user32.dll|iphlpapi.dll|netapi32.dll|version.dll|wtsapi32.dll|winspool.drv) ;;
         bcryptprimitives.dll) case $t in windows7-*) echo "$t imports $d (Windows 8+)" >&2; exit 1 ;; esac ;;
         *) echo "$t imports non-system DLL $d" >&2; exit 1 ;;
       esac
     done
     echo "$t imports: $dlls"
+  fi
+  if [ -n "$feat" ]; then
+    # RT-2467: Windows 7 has no winsqlite3.dll; SQLite is compiled in (dl-sqlite/bundled), so the
+    # exe must not carry the name of the OS library it would load otherwise.
+    if on_bin grep -qaF winsqlite3 "$bdir/dl-agent.exe"; then echo "$t still refers to winsqlite3.dll" >&2; exit 1; fi
+    echo "$t SQLite: bundled (no winsqlite3 reference)"
+  fi
+  if [ -n "${spec:-}" ]; then
+    # No implicit TLS read may be left anywhere (std, deps, CRT): see the spec note above.
+    # The PE still has the MinGW CRT TLS directory (callbacks + an 8-byte template), which
+    # no code reads through gs:0x58.
+    reads=$(on_bin x86_64-w64-mingw32-objdump -d --no-show-raw-insn "$bdir/dl-agent.exe" | grep -c '%gs:0x58' || true)
+    [ "$reads" = 0 ] || { echo "$t still has $reads implicit TLS reads (gs:0x58)" >&2; exit 1; }
+    echo "$t implicit TLS reads (gs:0x58): 0"
   fi
   if [ -z "$exe" ]; then
     # Must stay dynamically linked (see above) and start in the build image.
@@ -108,6 +145,10 @@ for t in "${targets[@]}"; do
     # wine 8 lacks bcryptprimitives.dll, so only the Win7 build can run under it.
     got=$(on_bin /usr/lib/wine/wine64 "$bdir/dl-agent.exe" --version 2>/dev/null | tr -d '\r' || true)
     case $got in *"$version"*) echo "$t wine smoke: $got" ;; *) echo "wine smoke failed for $t: $got" >&2; exit 1 ;; esac
+    # Threads + thread locals: `run` on an empty data dir starts the logger (its writer
+    # thread and per-thread context), then stops with 78 (not enrolled) after writing the log.
+    got=$(on_bin bash -c 'd=$(mktemp -d); /usr/lib/wine/wine64 "$1" run --data "$d" >/dev/null 2>&1; e=$?; [ -s "$d/logs/agent.log" ] && grep -q "not enrolled" "$d/logs/agent.log" && echo "exit=$e log=ok" || echo "exit=$e log=missing"; rm -rf "$d"' _ "$bdir/dl-agent.exe" || true)
+    case $got in "exit=78 log=ok") echo "$t wine run smoke: $got" ;; *) echo "wine run smoke failed for $t: $got" >&2; exit 1 ;; esac
   fi
   echo "$t $(sha256 "$root/$out/$t/dl-agent$exe" | cut -d' ' -f1)"
 done

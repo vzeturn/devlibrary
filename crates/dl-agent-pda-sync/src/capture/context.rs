@@ -49,6 +49,48 @@ pub struct CaptureContext {
     /// What the open-check strategy remembers between cycles (ADR 0153); shared by the
     /// engine's cycles and the snapshot, like the one C# `OpenCheckCapture` instance.
     pub open_signatures: Mutex<SignatureMemory>,
+    /// Checks the next open-check run re-reads whatever their signature says (RT-1309):
+    /// pushed by a nudge after an order command committed, drained by that run.
+    pub open_forced: Mutex<Vec<String>>,
+    /// Where the initial load stands (ledger phase, tables done of total), for the health
+    /// detail of a slow first pass.
+    pub snapshot_progress: Mutex<Option<SnapshotProgress>>,
+}
+
+/// Progress of the ledger phase of the initial load.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SnapshotProgress {
+    /// `win` (recent window) or `back` (older history).
+    pub phase: String,
+    /// Tables of the phase finished (or skipped).
+    pub done: i32,
+    /// Tables in the phase.
+    pub total: i32,
+}
+
+impl SnapshotProgress {
+    /// Finished share of the phase, 0..=100.
+    pub fn percent(&self) -> i32 {
+        if self.total <= 0 {
+            100
+        } else {
+            (self.done.clamp(0, self.total) * 100) / self.total
+        }
+    }
+}
+
+impl CaptureContext {
+    /// Records the progress of the initial load's ledger phase.
+    pub fn set_progress(&self, phase: &str, done: i32, total: i32) {
+        *self
+            .snapshot_progress
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(SnapshotProgress {
+            phase: phase.to_owned(),
+            done,
+            total,
+        });
+    }
 }
 
 impl std::fmt::Debug for CaptureContext {
@@ -82,6 +124,8 @@ impl CaptureContext {
             clock,
             exists: Mutex::new(HashMap::new()),
             open_signatures: Mutex::new(SignatureMemory::default()),
+            open_forced: Mutex::new(Vec::new()),
+            snapshot_progress: Mutex::new(None),
         }
     }
 

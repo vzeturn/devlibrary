@@ -169,6 +169,34 @@ Commands (`POST /admin/commands`, `module: "einvoice"`):
 | `einvoice.selftest` | SQL auth mode and rung, procedures and their version, collect profile, last collect, outbox depth | nothing |
 | `einvoice.collect_dry_run` | `{from?, to?, sources?, limit?}`: fetches and builds the bills of a window, says which would be pushed | nothing |
 | `einvoice.writeback_probe` | `{source?, bill?}`: the write-back table and procedure, the login's rights, one bill's mark | nothing |
+| `einvoice.install_collectors` | `{source?}`: installs the collector procedures into the source databases through the module's own SQL session (sealed DSN or `sql.json`); idempotent | SQL objects |
+| `einvoice.sweep_probe` | `{source?, limit?, pages?, timeout_s?}`: times the night sweep's select pages | nothing |
+| `einvoice.diagnose` | collects the sender diagnostic now and posts it to the hub (below); refused while one is running | the hub's stored report |
+| `einvoice.ops` | the operation manifest (below) | nothing |
+
+## Sender diagnostic (RT-0437, ported by RT-2019)
+
+Some hotels' SMILE PMS pushes drafts to the provider portal itself, so every bill gets two. The module lists the
+hotel-side Windows services, scheduled tasks, processes, SQL Agent jobs, database sessions and configuration URLs
+that look like an e-invoice sender (names with smile, hddt, einvoice, invoice, vnpt, hoadon, misa, bkav, viettel ...)
+and posts the report to the hub (`POST /diagnostics`, read by the ops tool `agent_diagnostics_get`): once after the
+module starts, then every 6 hours, at once (never closer than 5 minutes) when the hub's config says
+`diagnose_requested`, and on `einvoice.diagnose`. A failed run is retried after 30 minutes. It runs on its own thread.
+
+It only reads. Credentials in command lines, connection strings and URLs are redacted, every value is clipped, columns
+named like a credential are never read, no guest or bill row is read, and the encoded report stays under 512 KiB (the
+longest list is halved until it fits, the section is marked `truncated`). The JSON keeps the Go agent's shape (version 2).
+Not ported: `report.sql_perf` (RT-0926). Services and processes come from `Get-WmiObject` through `powershell.exe`
+and tasks from `schtasks /query`, both run from the system folder with fixed arguments; elsewhere those three sections
+say "not supported on this OS". Code: `src/diag/`.
+
+## Operation manifest (RT-2019)
+
+`assets/ops-manifest.json` lists every operation of the Go agent (loops, hub commands, tools, what the host does)
+and where dl-agent does it: `parity`, `replaced` (dl-agent's core does it), `new` (no Go equivalent) or `dropped`
+(test-only). `einvoice.ops` returns it; `src/ops.rs` validates it, and a test fails when its hub commands differ from
+the ones the module answers or when a Go flag or platform endpoint has no op. Moving a customer:
+`docs/runbooks/agent-to-dl-agent-migration.md` in the Azolo E-Invoice repo.
 
 ## Differences from the Go agent
 
@@ -178,6 +206,7 @@ Commands (`POST /admin/commands`, `module: "einvoice"`):
 | Updates | self-update from the platform | none; dl-agent updates itself, platform update hints are ignored |
 | Heartbeat `agent_version` | `""` | `dl-agent-<version>` |
 | Outbox | bbolt `outbox.db` | `outbox.json` in the module data dir. Items left in a Go `outbox.db` are collected again from SQL (their rows were not marked collected); write-back is idempotent. |
+| Sender diagnostic | `Diagnoser`, posts `/diagnostics` | `diag/` (no `sql_perf`); also `einvoice.diagnose` |
 | Logs | slog file | dl-agent's log (target `einvoice`); the heartbeat still carries the recent lines |
 | SQL | go-mssqldb | dl-tds, one connection per source from `config.enc` with the transport ladder at run time, or the dl-agent `sql` pools (`sql_source: site`) |
 | Enroll, `-sql-prompt`, bootstrap | yes | `einvoice-enroll` (`--sql-prompt`, `--switch`), run by `install.ps1 -Setup`; no SQL password in the source |

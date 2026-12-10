@@ -10,19 +10,23 @@
 //! state is committed only after the outbox accepted the batch.
 
 use std::borrow::Cow;
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::AtomicI32;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use super::context::SnapshotProgress;
+use super::ct_wiring::ChangeTrackingDependencies;
 use super::engine::CaptureEngine;
 use super::error::{CaptureError, ErrorKind, Result};
 use super::failure::{CaptureFailureInfo, classify};
 use super::governor::{PollBudget, PollGovernor};
-use super::nudge::{CaptureNudge, UploadWake};
+use super::nudge::UploadWake;
 use super::options::CaptureOptions;
+use super::pass_stats::PassStats;
 use super::plan::CapturePlan;
 use super::report::{CaptureReport, RejectedRow};
-use super::scheduler::{self, CaptureScheduler};
+use super::scheduler::CaptureScheduler;
+use super::schema_health::degrades_module;
 use super::sinks::NoEchoSuppressor;
 use super::sinks_bridge::{
     BatchStore, BlobStore, OutboxBatchSink, QueueBlobSink, RuntimeConfigSource,
@@ -43,6 +47,13 @@ use crate::transport::RetryPolicy;
 use crate::util::ctx::Ctx;
 use crate::util::stj::eq_ignore_case;
 
+#[path = "runner_nudge.rs"]
+mod nudge_impl;
+#[path = "runner_schedule.rs"]
+mod schedule_impl;
+
+pub use schedule_impl::CHANGE_TRACKING_JOB;
+
 /// `ILogger<SqlCaptureRunner>`: the log category.
 pub const RUNNER_CATEGORY: &str = "MM.PdaOrder.SyncAgent.Capture.SqlCaptureRunner";
 
@@ -60,10 +71,19 @@ pub struct CaptureTimings {
     pub ledger_tail_interval: Duration,
     /// Ledger rescan interval (5 min).
     pub ledger_rescan_interval: Duration,
-    /// Floor for the cloud-pushed open-check poll (500 ms).
+    /// Floor for the cloud-pushed open-check poll (50 ms; was 250 ms in RT-1309, lowered by RT-1318 S11: a POS change is seen
+    /// within the sub-second target when the cloud sets `openCheckPollMs` low).
     pub min_open_interval: Duration,
     /// Floor for the cloud-pushed master scan interval (10 s).
     pub min_master_interval: Duration,
+    /// [`CaptureOptions::open_slow_signature`] (20 ms).
+    pub open_slow_signature: Option<Duration>,
+    /// [`CaptureOptions::open_slow_min_reuse`] (1 s).
+    pub open_slow_min_reuse: Duration,
+    /// [`CaptureOptions::open_full_read_min_interval`] (60 s).
+    pub open_full_read_min_interval: Duration,
+    /// [`CaptureOptions::open_vanish_min_window`] (1 s).
+    pub open_vanish_min_window: Duration,
 }
 
 impl Default for CaptureTimings {
@@ -73,8 +93,12 @@ impl Default for CaptureTimings {
             snapshot_pass_interval: Duration::from_secs(1),
             ledger_tail_interval: Duration::from_secs(10),
             ledger_rescan_interval: Duration::from_secs(300),
-            min_open_interval: Duration::from_millis(500),
+            min_open_interval: Duration::from_millis(50),
             min_master_interval: Duration::from_secs(10),
+            open_slow_signature: Some(Duration::from_millis(20)),
+            open_slow_min_reuse: Duration::from_secs(1),
+            open_full_read_min_interval: Duration::from_secs(60),
+            open_vanish_min_window: Duration::from_secs(1),
         }
     }
 }
@@ -109,6 +133,10 @@ pub struct CaptureRunnerDependencies {
     /// Woken after an open-check run a nudge asked for (ADR 0104 §4); `None`: the uploader
     /// keeps its own pace.
     pub upload_wake: Option<Arc<UploadWake>>,
+    /// Change Tracking (RT-1318 S10); `None`: every table is polled, as before.
+    pub change_tracking: Option<ChangeTrackingDependencies>,
+    /// Where every scheduler pass's timing goes (RT-1318; the module's heartbeat metrics).
+    pub pass_stats: Arc<PassStats>,
 }
 
 #[derive(Default)]
@@ -151,6 +179,10 @@ struct ConfigKey {
     master_seconds: i32,
     rescan_days: i32,
     history_months: i32,
+    open_duty_pct: i32,
+    open_slow_min_reuse_ms: Option<i32>,
+    open_cheap_signature: bool,
+    open_ct_wake: bool,
     allowlist: String,
 }
 
@@ -177,6 +209,10 @@ impl ConfigKey {
             master_seconds: c.master_scan_seconds,
             rescan_days: c.closed_rescan_days,
             history_months: c.history_months,
+            open_duty_pct: c.open_check_duty_pct,
+            open_slow_min_reuse_ms: c.open_slow_min_reuse_ms,
+            open_cheap_signature: c.open_cheap_signature,
+            open_ct_wake: c.open_ct_wake,
             allowlist: names.join("\n"),
         })
     }
@@ -236,11 +272,22 @@ pub fn options_for(
     o.snapshot_window_months = window;
     o.log_snapshot_window_months = window.min(6);
     o.open_interval = millis(runtime.open_check_poll_ms).max(timings.min_open_interval);
+    o.open_max_duty_cycle = f64::from(runtime.open_check_duty_pct.clamp(1, 90)) / 100.0;
     o.master_interval =
         Duration::from_secs(u64::try_from(runtime.master_scan_seconds).unwrap_or(0))
             .max(timings.min_master_interval);
     o.ledger_tail_interval = timings.ledger_tail_interval;
     o.ledger_rescan_interval = timings.ledger_rescan_interval;
+    o.open_slow_signature = timings.open_slow_signature;
+    // Per-site override from the hub config; unset keeps the agent default.
+    o.open_slow_min_reuse = match runtime.open_slow_min_reuse_ms {
+        Some(ms) => Duration::from_millis(u64::try_from(ms.clamp(0, 60_000)).unwrap_or(0)),
+        None => timings.open_slow_min_reuse,
+    };
+    o.open_cheap_signature = runtime.open_cheap_signature;
+    o.open_ct_wake = runtime.open_ct_wake;
+    o.open_full_read_min_interval = timings.open_full_read_min_interval;
+    o.open_vanish_min_window = timings.open_vanish_min_window;
     o
 }
 
@@ -319,6 +366,11 @@ impl SqlCaptureRunner {
         &self.0.status
     }
 
+    /// The scheduler pass timings (RT-1318).
+    pub fn pass_stats(&self) -> &Arc<PassStats> {
+        &self.0.deps.pass_stats
+    }
+
     /// Safe facts about the current capture error for its site event.
     pub fn capture_error_detail(&self) -> Option<dl_json::Map> {
         self.0.status.error_detail()
@@ -369,20 +421,6 @@ impl CaptureStatus for SqlCaptureRunner {
 impl crate::reporting::CaptureHealth for SqlCaptureRunner {
     fn capture_error_detail(&self) -> Option<dl_json::Map> {
         self.0.status.error_detail()
-    }
-}
-
-impl CaptureNudge for SqlCaptureRunner {
-    /// ADR 0104 §4: an order command committed, so the open checks are read now and the
-    /// uploader is woken once they are queued. Two open-job runs pulse the uploader: the
-    /// run in flight may have read before the commit. Outside a scheduled session there is
-    /// nothing to hurry.
-    fn nudge_open_checks(&self) {
-        self.0.open_nudges.store(2, Ordering::SeqCst);
-        let scheduler = lock(&self.0.scheduler).clone();
-        if let Some(s) = scheduler {
-            s.nudge_open_checks();
-        }
     }
 }
 
@@ -447,7 +485,8 @@ impl Shared {
                 Some(Arc::new(NoEchoSuppressor)),
                 Some(self.clock.clone()),
             )?
-            .with_key_repairs(queue.key_repairs()),
+            .with_key_repairs(queue.key_repairs())
+            .with_change_tracking(&self.ct_settings()),
         );
         let plan = engine.plan();
         self.status.use_plan(plan);
@@ -489,8 +528,9 @@ impl Shared {
             let mut busy = false;
             match engine.run_initial_snapshot(ctx) {
                 Ok(result) => {
-                    self.on_job_completed(status::SNAPSHOT_JOB, Some(&result.report), None);
+                    self.on_job_completed(status::SNAPSHOT_JOB, Some(&result.report), None, None);
                     if result.complete {
+                        self.deps.pass_stats.set_snapshot_progress(None);
                         if pass > 1 {
                             self.log.info(
                                 "Initial load complete after {Passes} passes",
@@ -502,7 +542,12 @@ impl Shared {
                 }
                 Err(e) if e.is_busy() => {
                     busy = true;
-                    self.on_job_completed(status::SNAPSHOT_JOB, None, Some(&e));
+                    self.on_job_completed(
+                        status::SNAPSHOT_JOB,
+                        None,
+                        Some(&e),
+                        engine.snapshot_progress(),
+                    );
                 }
                 Err(e) => return Err(e),
             }
@@ -521,112 +566,35 @@ impl Shared {
         }
     }
 
-    fn schedule(
-        self: &Arc<Self>,
-        engine: &Arc<CaptureEngine>,
-        options: &CaptureOptions,
-        queue: &Arc<dyn BatchStore>,
-        config: &Arc<dyn RuntimeConfigSource>,
-        key: &ConfigKey,
-        ctx: &Ctx,
-    ) -> Result<()> {
-        let session = ctx.child();
-        let restart: Arc<Mutex<Option<&'static str>>> = Arc::default();
-        let restart_error: Arc<Mutex<Option<CaptureError>>> = Arc::default();
-        let completed: scheduler::Completed = {
-            let me = self.clone();
-            let queue = queue.clone();
-            let config = config.clone();
-            let key = key.clone();
-            let session = session.clone();
-            let restart = restart.clone();
-            let restart_error = restart_error.clone();
-            Box::new(move |job, report, busy| {
-                me.on_job_completed(job, report, busy);
-                if job == scheduler::OPEN_JOB
-                    && me.take_open_nudge()
-                    && let Some(w) = &me.deps.upload_wake
-                {
-                    w.pulse();
-                }
-                let mut r = lock(&restart);
-                if r.is_none() {
-                    match restart_reason(&*queue, &*config, &key) {
-                        Ok(reason) => *r = reason,
-                        Err(e) => {
-                            // C#: the handler's exception ends the scheduler (and the session).
-                            *r = Some("");
-                            *lock(&restart_error) = Some(e);
-                        }
-                    }
-                }
-                if r.is_some() {
-                    session.cancel();
-                }
-            })
-        };
-        let scheduler = Arc::new(CaptureScheduler::new(
-            engine.clone(),
-            options.clone(),
-            Some(completed),
-        ));
-        *lock(&self.scheduler) = Some(scheduler.clone());
-        let result = scheduler.run(&session);
-        {
-            let mut slot = lock(&self.scheduler);
-            if slot.as_ref().is_some_and(|s| Arc::ptr_eq(s, &scheduler)) {
-                *slot = None;
-            }
-        }
-        // Break the cycle scheduler -> callback -> session before returning.
-        drop(scheduler);
-        if let Some(e) = lock(&restart_error).take() {
-            return Err(e);
-        }
-        let restart = *lock(&restart);
-        match result {
-            // The handler cancelled the session to rebuild it; logged below.
-            Err(e) if e.is_cancelled() && restart.is_some() && !ctx.is_done() => {}
-            Err(e) => return Err(e),
-            Ok(()) => {}
-        }
-        if let Some(reason) = restart
-            && !ctx.is_done()
-        {
-            self.log
-                .info("Capture session restarts: {Reason}", &[Value::from(reason)]);
-        }
-        Ok(())
-    }
-
-    fn take_open_nudge(&self) -> bool {
-        let mut left = self.open_nudges.load(Ordering::SeqCst);
-        while left > 0 {
-            match self.open_nudges.compare_exchange(
-                left,
-                left - 1,
-                Ordering::SeqCst,
-                Ordering::SeqCst,
-            ) {
-                Ok(_) => return true,
-                Err(now) => left = now,
-            }
-        }
-        false
-    }
-
     fn on_job_completed(
         &self,
         job: &str,
         report: Option<&CaptureReport>,
         busy: Option<&CaptureError>,
+        progress: Option<SnapshotProgress>,
     ) {
         if let Some(b) = busy {
-            self.status
-                .failed(&CaptureFailureInfo::new(codes::SQL_BUSY, Some(true)), None);
+            // A statement that timed out is CAPTURE_SLOW (the POS answers, slowly), not
+            // an outage; the detail carries how far the first pass got.
+            let failure = classify(b);
+            let mut detail = failure_detail(b);
+            if let Some(p) = &progress {
+                detail.insert("snapshot_phase", p.phase.as_str());
+                detail.insert("tables_done", p.done);
+                detail.insert("tables_total", p.total);
+                detail.insert("progress_pct", p.percent());
+            }
+            self.status.failed(&failure, Some(&detail));
+            self.deps
+                .pass_stats
+                .set_snapshot_progress(progress.as_ref().map(SnapshotProgress::percent));
             self.log.info(
-                "Capture {Job} backed off, SMILE_POS is busy: {Reason}",
-                &[Value::from(job), Value::from(&b.message)],
+                "Capture {Job} backed off, SMILE_POS is busy or slow ({Code}): {Reason}",
+                &[
+                    Value::from(job),
+                    Value::from(&failure.code),
+                    Value::from(&b.message),
+                ],
             );
             return;
         }
@@ -694,15 +662,26 @@ impl Shared {
             } else {
                 p.skipped_tables.push((key, now));
             }
-            self.log.error_ex(
-                fault.error.to_exception(),
-                "Capture {Job}: table {Table} skipped ({Code}) after a schema error; the other tables keep capturing and it is retried on the next run",
-                &[
-                    Value::from(job),
-                    Value::from(&fault.table),
-                    Value::from(codes::CAPTURE_TABLE_SKIPPED),
-                ],
-            );
+            let args = [
+                Value::from(job),
+                Value::from(&fault.table),
+                Value::from(codes::CAPTURE_TABLE_SKIPPED),
+            ];
+            if degrades_module(&self.deps.catalog, &fault.table) {
+                self.log.error_ex(
+                    fault.error.to_exception(),
+                    "Capture {Job}: table {Table} skipped ({Code}) after a schema error; the other tables keep capturing and it is retried on the next run",
+                    &args,
+                );
+            } else {
+                // RT-2119: an optional table's skip is a warning, so it reaches no error-level
+                // problem report and the release gate sees no new error fingerprint.
+                self.log.warn_ex(
+                    fault.error.to_exception(),
+                    "Capture {Job}: optional table {Table} skipped ({Code}) after a schema error; the module stays healthy and it is retried on the next run",
+                    &args,
+                );
+            }
         }
         // A run cut short by its deadline may not have reached a skipped table: no recovery claimed then.
         if !report.deadline_hit {
@@ -725,8 +704,17 @@ impl Shared {
                 }
             }
         }
-        if !p.skipped_tables.is_empty() {
-            let mut keys: Vec<&str> = p.skipped_tables.iter().map(|(k, _)| k.as_str()).collect();
+        // An optional table (catalog `optional_on_site`) is skipped and logged above; only the
+        // others mark the module (RT-2119: Awaken pda-sync degraded on 1.4.10 and 1.4.11).
+        let mut keys: Vec<&str> = p
+            .skipped_tables
+            .iter()
+            .map(|(k, _)| k.as_str())
+            .filter(|k| {
+                degrades_module(&self.deps.catalog, k.split_once('/').map_or(*k, |(_, t)| t))
+            })
+            .collect();
+        if !keys.is_empty() {
             keys.sort_by_key(|k| k.to_uppercase());
             let mut detail = dl_json::Map::new();
             detail.insert("skipped_tables", keys.join(", "));
@@ -782,13 +770,32 @@ impl Shared {
                 Some(slot) => slot.1 = missing.clone(),
                 None => p.missing_seen.push((job.to_owned(), missing.clone())),
             }
-            if report.tables_missing() > 0 {
+            // A table the catalog marks optional_on_site is expected to be absent on some SMILE builds
+            // (RT-1381..1390): information only, never a warning.
+            let unexpected = report.unexpected_missing_tables();
+            let optional: Vec<String> = report
+                .missing_tables
+                .iter()
+                .filter(|t| !unexpected.contains(t))
+                .cloned()
+                .collect();
+            if !unexpected.is_empty() {
                 self.log.warn(
                     "Capture {Job}: {Count} planned tables do not exist in SMILE_POS and are skipped: {MissingTables}",
                     &[
                         Value::from(job),
-                        Value::from(report.tables_missing()),
-                        Value::from(missing),
+                        Value::from(unexpected.len()),
+                        Value::from(unexpected.join(", ")),
+                    ],
+                );
+            }
+            if !optional.is_empty() {
+                self.log.info(
+                    "Capture {Job}: {Count} optional tables are not in this SMILE_POS build and are skipped: {MissingTables}",
+                    &[
+                        Value::from(job),
+                        Value::from(optional.len()),
+                        Value::from(optional.join(", ")),
                     ],
                 );
             }

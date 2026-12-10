@@ -97,7 +97,7 @@ export async function enrollAgent(env: Env, tenant: string, opts: { demo?: boole
     hostname: `${tenant}-srv`,
     os: 'windows',
     arch: 'x86_64',
-    version: opts.version ?? '1.0.0',
+    version: opts.version ?? '1.5.0',
     modules: ['pda-sync'],
   });
   if (res.status !== 200) throw new Error(`enroll ${res.status} ${await res.text()}`);
@@ -105,7 +105,7 @@ export async function enrollAgent(env: Env, tenant: string, opts: { demo?: boole
   return { id: agent_id, keys, publicKey };
 }
 
-export function heartbeatBody(agent: TestAgent, version = '1.0.0', extra: Record<string, unknown> = {}): Record<string, unknown> {
+export function heartbeatBody(agent: TestAgent, version = '1.5.0', extra: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     agent_id: agent.id,
     version,
@@ -124,7 +124,7 @@ export function heartbeatBody(agent: TestAgent, version = '1.0.0', extra: Record
 /** A manifest with deliberately odd spacing, to prove the hub stores and serves text verbatim. */
 export function manifestText(version: string, channel: 'canary' | 'stable', publishedAt: number, product = 'dl-agent'): string {
   return `{"product":"${product}", "channel":"${channel}","version":"${version}","published_at":${publishedAt},
- "rollout_percent":100,"min_version":"1.0.0","allow_downgrade":false,"notes":"n",
+ "rollout_percent":100,"min_version":"1.5.0","allow_downgrade":false,"notes":"n",
  "artifacts":[{"target":"windows-x86_64","url":"https://dl.test/a.exe","sha256":"${'ab'.repeat(32)}","size":123}],
  "key_id":"rel-2026","signature":"c2ln"}`;
 }

@@ -6,16 +6,26 @@ use dl_tds::{Param, Results};
 use super::batches as b;
 use super::error::{CommandError, Result};
 use super::sql;
+use super::sql_discount;
+use super::sql_money;
+use super::sql_other_pay;
 use super::sql_store::SqlSiteCommandUnit;
 use super::sql_text as q;
-use super::units::{OrderCommandUnit, OrderLineFacts, OrderPostOutcome};
+use super::units::{
+    DiscountOutcome, LineEditFacts, OrderCloseOutcome, OrderCommandUnit, OrderLineFacts,
+    OrderPostOutcome, OrderReopenOutcome,
+};
 use crate::contracts::mapping::tcvn3;
 use crate::contracts::wire::{
-    CheckStateHeader, OrderCheckLine, OrderCheckOpenPayload, OrderCheckResult,
-    OrderComboPostPayload, OrderCoversPayload, OrderItemPostPayload, OrderItemVoidPayload,
-    OrderSendPayload, order_command_reasons as reasons,
+    CheckStateHeader, OrderCheckClosePayload, OrderCheckLine, OrderCheckOpenPayload,
+    OrderCheckReopenPayload, OrderCheckResult, OrderComboPostPayload, OrderCoversPayload,
+    OrderDiscountApplyPayload, OrderDiscountApplyResult, OrderDiscountRemovePayload,
+    OrderDiscountRemoveResult, OrderFocSettlePayload, OrderItemPostPayload, OrderItemVoidPayload,
+    OrderRoomChargePayload, OrderRoundingSetPayload, OrderSendPayload, OrderTenderAddPayload,
+    OrderTenderRemovePayload, OrderTipAddPayload, order_command_reasons as reasons,
 };
 use crate::util::ctx::Ctx;
+use crate::util::store_text;
 
 /// SQL error number the legacy post batch THROWs before any write (open name).
 pub const OPEN_NAME_REQUIRED_ERROR: i32 = 51101;
@@ -44,6 +54,21 @@ pub fn open_parameters(p: &OrderCheckOpenPayload) -> Vec<Param> {
         sql::text_param("TableNo", Some(&p.table_no)),
         sql::text_param("Cashier", Some(&p.cashier)),
         Param::new("NumGuest", p.num_guest),
+        Param::new("SplitOpen", 0i32),
+        Param::new("SplitFrom", 0i64),
+    ]
+}
+
+/// The parameters of [`b::OPEN_CHECK`] for the new check of `order.check_split`
+/// (`mdlMain.CopyCheck`): no info/tax/activity row, the source's `CurLine` restarts.
+pub fn open_split_parameters(p: &OrderCheckOpenPayload, from_check_no: i64) -> Vec<Param> {
+    vec![
+        rvc(p.rvc_no),
+        sql::text_param("TableNo", Some(&p.table_no)),
+        sql::text_param("Cashier", Some(&p.cashier)),
+        Param::new("NumGuest", p.num_guest),
+        Param::new("SplitOpen", 1i32),
+        Param::new("SplitFrom", from_check_no),
     ]
 }
 
@@ -69,6 +94,7 @@ pub fn send_parameters(p: &OrderSendPayload) -> Vec<Param> {
         rvc(p.rvc_no),
         check(p.check_no),
         sql::text_param("Cashier", Some(&p.cashier)),
+        Param::new("PdaHandled", p.pda_handled == Some(true)),
     ]
 }
 
@@ -154,7 +180,25 @@ fn status_row(r: &Results, name: &str, min_columns: usize) -> Result<Option<(i32
 }
 
 fn tcvn(row: &dl_tds::Row, i: usize) -> Option<String> {
-    sql::bytes(row, i).map(|raw| tcvn3::decode(raw).trim().to_owned())
+    sql::bytes(row, i).map(tcvn_text)
+}
+
+/// TCVN3 bytes of a store column as result text: decoded, without NUL characters
+/// ([`store_text::clean`], RT-1309) and trimmed at both ends.
+fn tcvn_text(raw: &[u8]) -> String {
+    store_text::clean(tcvn3::decode(raw)).trim().to_owned()
+}
+
+impl SqlSiteCommandUnit<'_> {
+    fn open_with(&mut self, params: &[Param], ctx: &Ctx) -> Result<i64> {
+        let r = sql::query(self.c, b::OPEN_CHECK, params, ctx)?;
+        match sql::scalar(&r) {
+            None => Err(CommandError::invalid(
+                "The open-check batch returned no check number.",
+            )),
+            Some(v) => sql::to_i64(v),
+        }
+    }
 }
 
 impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
@@ -179,13 +223,16 @@ impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
     }
 
     fn open_check(&mut self, payload: &OrderCheckOpenPayload, ctx: &Ctx) -> Result<i64> {
-        let r = sql::query(self.c, b::OPEN_CHECK, &open_parameters(payload), ctx)?;
-        match sql::scalar(&r) {
-            None => Err(CommandError::invalid(
-                "The open-check batch returned no check number.",
-            )),
-            Some(v) => sql::to_i64(v),
-        }
+        self.open_with(&open_parameters(payload), ctx)
+    }
+
+    fn open_split_check(
+        &mut self,
+        payload: &OrderCheckOpenPayload,
+        from_check_no: i64,
+        ctx: &Ctx,
+    ) -> Result<i64> {
+        self.open_with(&open_split_parameters(payload, from_check_no), ctx)
     }
 
     fn find_line(
@@ -204,10 +251,44 @@ impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
         let Some(row) = r.rows().first() else {
             return Ok(None);
         };
+        let (transaction_code, sent) = (sql::text(row, 0), sql::int32(row, 1)? == 1);
+        let d = sql::query(
+            self.c,
+            super::batches_discount::LINE_DISCOUNTED,
+            &[rvc(rvc_no), check(check_no), Param::new("TrnSeq", trn_seq)],
+            ctx,
+        )?;
+        let discounted = match d.rows().first() {
+            Some(row) => sql::int32(row, 0)? == 1,
+            None => false,
+        };
         Ok(Some(OrderLineFacts {
-            transaction_code: sql::text(row, 0),
-            sent: sql::int32(row, 1)? == 1,
+            transaction_code,
+            sent,
+            discounted,
         }))
+    }
+
+    fn line_edit_facts(
+        &mut self,
+        rvc_no: i32,
+        check_no: i64,
+        trn_seq: i64,
+        ctx: &Ctx,
+    ) -> Result<Option<LineEditFacts>> {
+        super::sql_line_edit::line_edit_facts(self, rvc_no, check_no, trn_seq, ctx)
+    }
+
+    fn set_line_note(
+        &mut self,
+        trn_seq: i64,
+        item_code: &str,
+        note: &str,
+        ctx: &Ctx,
+    ) -> Result<bool> {
+        // POS WIN leaves CGTrn.ItemCode NULL on a note (RT-2195): the code is not written.
+        let _ = item_code;
+        super::sql_line_edit::set_line_note(self, trn_seq, note, ctx)
     }
 
     fn post_item(&mut self, payload: &OrderItemPostPayload, ctx: &Ctx) -> Result<OrderPostOutcome> {
@@ -364,5 +445,89 @@ impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
             trn_seq: None,
             sent_seqs: None,
         }))
+    }
+
+    fn add_tender(
+        &mut self,
+        payload: &OrderTenderAddPayload,
+        ctx: &Ctx,
+    ) -> Result<OrderPostOutcome> {
+        sql_money::add_tender(self, payload, ctx)
+    }
+
+    fn add_foc(&mut self, payload: &OrderFocSettlePayload, ctx: &Ctx) -> Result<OrderPostOutcome> {
+        sql_money::add_foc(self, payload, ctx)
+    }
+
+    fn add_room_charge(
+        &mut self,
+        payload: &OrderRoomChargePayload,
+        ctx: &Ctx,
+    ) -> Result<OrderPostOutcome> {
+        sql_money::add_room_charge(self, payload, ctx)
+    }
+
+    fn remove_tender(
+        &mut self,
+        payload: &OrderTenderRemovePayload,
+        ctx: &Ctx,
+    ) -> Result<Option<String>> {
+        sql_money::remove_tender(self, payload, ctx)
+    }
+
+    fn add_tip(&mut self, payload: &OrderTipAddPayload, ctx: &Ctx) -> Result<OrderPostOutcome> {
+        sql_other_pay::tip_add(self, payload, ctx)
+    }
+
+    fn set_rounding(
+        &mut self,
+        payload: &OrderRoundingSetPayload,
+        ctx: &Ctx,
+    ) -> Result<OrderPostOutcome> {
+        sql_other_pay::rounding_set(self, payload, ctx)
+    }
+
+    fn close_check(
+        &mut self,
+        payload: &OrderCheckClosePayload,
+        ctx: &Ctx,
+    ) -> Result<OrderCloseOutcome> {
+        sql_money::close_check(self, payload, ctx)
+    }
+
+    fn reopen_check(
+        &mut self,
+        payload: &OrderCheckReopenPayload,
+        ctx: &Ctx,
+    ) -> Result<OrderReopenOutcome> {
+        sql_money::reopen_check(self, payload, ctx)
+    }
+
+    fn apply_discount(
+        &mut self,
+        payload: &OrderDiscountApplyPayload,
+        ctx: &Ctx,
+    ) -> Result<DiscountOutcome<OrderDiscountApplyResult>> {
+        sql_discount::apply_discount(self, payload, ctx)
+    }
+
+    fn remove_discount(
+        &mut self,
+        payload: &OrderDiscountRemovePayload,
+        ctx: &Ctx,
+    ) -> Result<DiscountOutcome<OrderDiscountRemoveResult>> {
+        sql_discount::remove_discount(self, payload, ctx)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tcvn_text;
+
+    #[test]
+    fn a_tcvn3_name_with_nul_characters_reaches_the_result_without_them() {
+        // RT-1309: `C` followed by NULs broke the cloud's jsonb (22P05).
+        assert_eq!(tcvn_text(b"C\0\0\0\0"), "C");
+        assert_eq!(tcvn_text(b" Cafe\0 sua   "), "Cafe sua");
     }
 }

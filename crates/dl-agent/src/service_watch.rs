@@ -112,22 +112,38 @@ pub fn unregister(app: &App) {
     }
 }
 
-/// The recovery settings [`set_recovery`] applies: restart after 5 s, 10 s, 60 s and reset
-/// the failure counter daily.
+/// The recovery settings [`set_recovery`] applies: restart after 1 s, 2 s, 30 s and reset
+/// the failure counter after an hour without one (RT-1750: the old 5/10/60 s with a daily
+/// reset left a hotel's PMS link down 60 s at every restart after the second of the day).
+/// Planned restarts no longer count: they stop cleanly and relaunch ([`crate::relaunch`]).
 pub(crate) fn expected_recovery() -> ([dl_winsvc::scm::RecoveryAction; 3], Duration) {
     use dl_winsvc::scm::RecoveryAction;
     (
         [
-            RecoveryAction::Restart(Duration::from_secs(5)),
-            RecoveryAction::Restart(Duration::from_secs(10)),
-            RecoveryAction::Restart(Duration::from_secs(60)),
+            RecoveryAction::Restart(Duration::from_secs(1)),
+            RecoveryAction::Restart(Duration::from_secs(2)),
+            RecoveryAction::Restart(Duration::from_secs(30)),
         ],
-        Duration::from_secs(86_400),
+        Duration::from_secs(3_600),
     )
 }
 
-/// Windows service recovery: restart after 5 s, 10 s, 60 s; counter reset daily; exit codes
-/// other than 0 (update installed = 75) count as failures.
+/// Human form of [`expected_recovery`], for the self-test.
+pub(crate) const RECOVERY_LABEL: &str = "restarts after 1 s, 2 s, 30 s";
+
+/// Whether the service's recovery settings (`actions`, `reset`, `non_crash`) are already
+/// [`expected_recovery`] with non-crash failures counted, so [`ensure`] leaves them alone.
+pub(crate) fn recovery_is_expected(
+    actions: &[dl_winsvc::scm::RecoveryAction],
+    reset: Duration,
+    non_crash: bool,
+) -> bool {
+    let (want, want_reset) = expected_recovery();
+    actions == want && reset == want_reset && non_crash
+}
+
+/// Windows service recovery (`expected_recovery`); exit codes other than 0 (a failed
+/// boot, or a planned restart whose relaunch helper could not start = 75) count as failures.
 pub fn set_recovery(service: &dl_winsvc::scm::Service) -> Result<(), Error> {
     let (restart, reset) = expected_recovery();
     service
@@ -188,7 +204,13 @@ pub fn ensure(app: &App, dir: &Path) {
     }
     let fix = || -> Result<bool, Error> {
         let manager = dl_winsvc::scm::Manager::connect().map_err(cli::svc)?;
-        set_recovery(&manager.open(&app.service).map_err(cli::svc)?)?;
+        let service = manager.open(&app.service).map_err(cli::svc)?;
+        let (actions, reset) = service.recovery_actions().map_err(cli::svc)?;
+        let non_crash = service.recovery_on_non_crash_failures().map_err(cli::svc)?;
+        if !recovery_is_expected(&actions, reset, non_crash) {
+            set_recovery(&service)?;
+            dl_log::info!("service recovery actions set"; actions = crate::service_watch::RECOVERY_LABEL);
+        }
         if run_tool("schtasks", &["/Query", "/TN", &task_name(app)]).is_ok() {
             return Ok(false);
         }
@@ -412,6 +434,49 @@ mod tests {
         );
         assert!(timer.contains("OnUnitActiveSec=5min") && timer.contains("timers.target"));
         assert_eq!(task_name(&app), "DevLibrary Agent Watchdog");
+    }
+
+    #[test]
+    fn recovery_restarts_within_seconds_and_resets_hourly() {
+        use dl_winsvc::scm::RecoveryAction;
+        let (actions, reset) = expected_recovery();
+        assert_eq!(
+            actions,
+            [
+                RecoveryAction::Restart(Duration::from_secs(1)),
+                RecoveryAction::Restart(Duration::from_secs(2)),
+                RecoveryAction::Restart(Duration::from_secs(30)),
+            ]
+        );
+        assert_eq!(reset, Duration::from_secs(3_600));
+    }
+
+    #[test]
+    fn ensure_rewrites_the_recovery_only_when_it_differs() {
+        use dl_winsvc::scm::RecoveryAction;
+        let (want, reset) = expected_recovery();
+        assert!(
+            recovery_is_expected(&want, reset, true),
+            "already set: left alone"
+        );
+        assert!(
+            !recovery_is_expected(&want, reset, false),
+            "exit 75 must count"
+        );
+        assert!(!recovery_is_expected(
+            &want,
+            Duration::from_secs(86_400),
+            true
+        ));
+        let old = [5, 10, 60].map(|s| RecoveryAction::Restart(Duration::from_secs(s)));
+        assert!(
+            !recovery_is_expected(&old, Duration::from_secs(86_400), true),
+            "pre-RT-1750"
+        );
+        assert!(
+            !recovery_is_expected(&[], reset, true),
+            "tidied by an admin"
+        );
     }
 
     #[test]

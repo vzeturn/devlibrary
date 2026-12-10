@@ -6,6 +6,7 @@
 //!     "config_dir": "C:\\ProgramData\\MM-EInvoice",
 //!     "poll_interval_seconds": 30,
 //!     "sql_source": "sealed",
+//!     "sql_mode": "legacy",
 //!     "fo_database": "SMILE_FO",
 //!     "pos_database": "SMILE_POS"
 //! }}}
@@ -13,6 +14,10 @@
 //!
 //! `enabled` is read by the supervisor (the module is opt-in). The sealed `config.enc`
 //! (platform URL, API key, SQL connection strings) lives in `config_dir`.
+//!
+//! `sql_mode` picks the path of every statement: `legacy` (default) sends it straight on the
+//! module's session, `registry` sends the same text through the dl-agent-ops executor on the
+//! same sessions (runbook `docs/runbooks/einvoice-registry-switch.md`).
 //!
 //! `sql_source` picks how SMILE_FO / SMILE_POS are reached: `sealed` (default) uses the
 //! connection strings sealed in `config.enc` at enrolment; `site` uses the databases declared
@@ -27,7 +32,7 @@ use dl_agent::supervisor::ModuleContext;
 use dl_json::Value;
 
 use crate::agent_config::AgentConfig;
-use crate::sql::Sql;
+use crate::sql::{Sql, SqlMode};
 
 /// The module's settings.
 #[derive(Debug, Clone, PartialEq)]
@@ -38,6 +43,9 @@ pub struct Settings {
     pub poll_interval: Option<Duration>,
     /// How the SMILE databases are reached.
     pub sql: SqlSource,
+    /// Whether statements go straight to the session (`legacy`, default) or through the
+    /// registry executor (`registry`); RT-2055 R2.
+    pub sql_mode: SqlMode,
 }
 
 /// How the module reaches SMILE_FO / SMILE_POS.
@@ -84,10 +92,14 @@ impl Settings {
             },
             _ => SqlSource::Sealed,
         };
+        let sql_mode = text("sql_mode")
+            .and_then(|m| SqlMode::parse(&m))
+            .unwrap_or_default();
         Settings {
             config_dir,
             poll_interval,
             sql,
+            sql_mode,
         }
     }
 }
@@ -98,6 +110,10 @@ impl Settings {
     /// # Errors
     /// A `site` database that `sql.json` does not declare.
     pub fn open_sql(&self, ctx: &ModuleContext, cfg: &AgentConfig) -> Result<Sql, String> {
+        self.open_sql_source(ctx, cfg)?.with_mode(self.sql_mode)
+    }
+
+    fn open_sql_source(&self, ctx: &ModuleContext, cfg: &AgentConfig) -> Result<Sql, String> {
         match &self.sql {
             SqlSource::Sealed => Ok(Sql::new(&cfg.sql_dsn, &cfg.pos_sql_dsn, cfg.sp_names())),
             SqlSource::Site { fo, pos } => {
@@ -167,6 +183,22 @@ mod tests {
         }));
         assert_eq!(s.config_dir, PathBuf::from("/srv/einvoice"));
         assert_eq!(s.poll_interval, Some(Duration::from_secs(45)));
+    }
+
+    #[test]
+    fn sql_mode_defaults_to_legacy_and_reads_registry() {
+        assert_eq!(
+            Settings::from_config(&Value::Null).sql_mode,
+            SqlMode::Legacy
+        );
+        let s = |v: Value| Settings::from_config(&v).sql_mode;
+        assert_eq!(s(json!({"sql_mode": "registry"})), SqlMode::Registry);
+        assert_eq!(s(json!({"sql_mode": " registry "})), SqlMode::Registry);
+        assert_eq!(s(json!({"sql_mode": "legacy"})), SqlMode::Legacy);
+        // A typo never switches a live site: it stays on the old path.
+        assert_eq!(s(json!({"sql_mode": "Registry!"})), SqlMode::Legacy);
+        assert_eq!(s(json!({"sql_mode": 1})), SqlMode::Legacy);
+        assert_eq!(SqlMode::Registry.as_str(), "registry");
     }
 
     #[test]
