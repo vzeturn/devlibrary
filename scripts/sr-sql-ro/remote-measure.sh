@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Runs on the demo host as root (sent by measure.sh, which sets MODE and WINDOWS first).
 # Runs dbo.rptReservMasterList as ai_ro. Result rows are customer-derived: only STATISTICS and row-count
 # lines (stats mode) or plan operator lines (plan mode) leave the host.

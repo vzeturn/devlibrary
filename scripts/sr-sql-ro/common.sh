@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared by provision.sh and measure.sh (RT-2698): run a script on the AWS demo SQL host through SSM.
 REGION="${AWS_REGION:-ap-southeast-1}"
 

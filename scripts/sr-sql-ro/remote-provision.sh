@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Runs on the demo host as root (sent by provision.sh, which sets PUBKEY_B64 on the first line).
 # Creates the SQL login ai_ro with EXECUTE + VIEW DEFINITION on dbo.rptReservMasterList and SHOWPLAN, nothing else.
 set -euo pipefail
