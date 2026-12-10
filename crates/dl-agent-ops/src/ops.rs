@@ -1160,6 +1160,9 @@ mod tests {
                 "bo.pur.poAfter@1",
                 "bo.purStr.handoff@1",
                 "bo.purStr.reopen@1",
+                "fo.reservation.listPage@1",
+                "fo.reservation.listNames@1",
+                "fo.reservation.listBalances@1",
             ]
         );
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its
