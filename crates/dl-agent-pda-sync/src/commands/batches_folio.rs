@@ -333,9 +333,9 @@ BEGIN
         ORDER BY d.column_id
         FOR XML PATH(N''), TYPE).value(N'.', N'NVARCHAR(MAX)'), 1, 1, N'');
     SET @RO_LogSql = N'INSERT INTO dbo.ReOpenLog (' + @RO_LogCols + N', ReOpenTime, ReOpenBy) SELECT ' + @RO_LogCols
-        + N', GETDATE(), LEFT(@By, ISNULL(COLUMNPROPERTY(OBJECT_ID(N''dbo.ReOpenLog''), N''ReOpenBy'', ''PRECISION''), 5)) '
+        + N', GETDATE(), LEFT(@ReopenBy, ISNULL(COLUMNPROPERTY(OBJECT_ID(N''dbo.ReOpenLog''), N''ReOpenBy'', ''PRECISION''), 5)) '
         + N'FROM dbo.Invoice WHERE CheckNo = @CheckNo AND RVC = @RVCNo;';
-    EXEC sys.sp_executesql @RO_LogSql, N'@By NVARCHAR(200), @CheckNo BIGINT, @RVCNo INT', @By = @ReopenBy, @CheckNo = @CheckNo, @RVCNo = @RVCNo;
+    EXEC sys.sp_executesql @RO_LogSql, N'@ReopenBy NVARCHAR(200), @CheckNo BIGINT, @RVCNo INT', @ReopenBy = @ReopenBy, @CheckNo = @CheckNo, @RVCNo = @RVCNo;
 END;
 
 -- POS WIN: tmpInvoice <- Invoice, tmpPayment <- Payment, tmpTaxTable <- TaxTable (its open row dropped first), tmpTrn <- Trn,
