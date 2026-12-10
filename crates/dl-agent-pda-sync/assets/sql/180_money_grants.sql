@@ -27,6 +27,8 @@ INSERT INTO @grants (obj, perm, col) VALUES
     (N'CCInv',          N'INSERT', NULL),
     (N'TaxTable',       N'INSERT', NULL),
     (N'MemberPoint',    N'INSERT', NULL),
+    -- check_reopen: the log row of the reopened bill.
+    (N'ReOpenLog',      N'INSERT', NULL),
     (N'tmpInvoice',     N'DELETE', NULL),
     (N'tmpInvoiceInfo', N'DELETE', NULL),
     (N'tmpTrnInfo',     N'DELETE', NULL),
