@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- dl-agent: RT-2723 release 1.4.47 from main c390bf3 (the FO mismatch source numbers below); canary published 2026-12-10, stable after the 2 h gate.
+
 - dl-agent-einvoice: RT-2723 an FO amount mismatch error now also carries the numeric source columns of that folio line, up to 10 sibling split rows and their items (one extra SELECT, only on mismatch). The amount check is unchanged.
 
 - agent-hub: RT-2129 dl-agent agents older than 1.4.44 are served the stored 1.4.44 bridge manifest (404 `no_release` if it is missing or paused on their channel), so they can still update after the signing key rotation.
