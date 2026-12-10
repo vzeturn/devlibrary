@@ -307,7 +307,7 @@ impl Runner {
                     continue;
                 }
             };
-            match crate::push_item(inv) {
+            match crate::mismatch_diag::push_item(&self.sql, inv, timeout) {
                 Ok(item) => out.push(Found {
                     source_ref: item.source_ref.clone(),
                     item_json: item.to_json(),

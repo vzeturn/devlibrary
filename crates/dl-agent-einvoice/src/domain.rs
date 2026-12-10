@@ -323,6 +323,32 @@ impl CollectedInvoice {
     /// `Validate`: for every line with detail, the merged net amount equals the sum of
     /// the details, and each tax bucket the detail carries matches too.
     pub fn validate(&self) -> Result<(), String> {
+        let Some((i, bucket, merged, total)) = self.first_mismatch() else {
+            return Ok(());
+        };
+        // RT-2531: the item amounts (numbers only) show how the detail
+        // disagrees (a duplicated row, a scaled price) without a bill dump.
+        let items: Vec<String> = self.lines[i]
+            .detail
+            .iter()
+            .take(8)
+            .map(|d| d.amount.to_string())
+            .collect();
+        Err(format!(
+            "agent: {} line {i} {bucket} mismatch: merged={merged}, sum(detail)={total}, items=[{}]",
+            self.source_ref,
+            items.join(",")
+        ))
+    }
+
+    /// The `line_key` of the line [`Self::validate`] rejects.
+    pub fn mismatch_line_key(&self) -> Option<&str> {
+        self.first_mismatch()
+            .map(|(i, ..)| self.lines[i].merged.line_key.as_str())
+    }
+
+    /// The first (line index, bucket, merged, sum of details) that disagrees.
+    fn first_mismatch(&self) -> Option<(usize, &'static str, i64, i64)> {
         for (i, ln) in self.lines.iter().enumerate() {
             if ln.detail.is_empty() {
                 continue;
@@ -349,23 +375,11 @@ impl CollectedInvoice {
                     continue;
                 }
                 if merged != total {
-                    // RT-2531: the item amounts (numbers only) show how the detail
-                    // disagrees (a duplicated row, a scaled price) without a bill dump.
-                    let items: Vec<String> = ln
-                        .detail
-                        .iter()
-                        .take(8)
-                        .map(|d| d.amount.to_string())
-                        .collect();
-                    return Err(format!(
-                        "agent: {} line {i} {bucket} mismatch: merged={merged}, sum(detail)={total}, items=[{}]",
-                        self.source_ref,
-                        items.join(",")
-                    ));
+                    return Some((i, bucket, merged, total));
                 }
             }
         }
-        Ok(())
+        None
     }
 }
 
