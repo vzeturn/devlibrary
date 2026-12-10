@@ -8,6 +8,7 @@
 pub mod diff;
 pub mod error;
 pub mod model;
+pub mod pg_import;
 pub mod report;
 pub mod rules;
 pub mod snapshot;

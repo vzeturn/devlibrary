@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- dl-parity-oracle: RT-2352 S10: `parity-oracle pg-import <EXPORT_DIR> --out DIR` turns a PDA Order tenant export (pda-order ADR 0037) into a snapshot that `diff` compares; every table file is checked against the manifest's SHA-256 and row count. The export names no primary key, so a changed cell reads as one missing plus one extra row.
+
 - dl-agent: RT-2129 dl-agent 1.4.45 is the first release signed with rel-2027 (stable 2026-12-10).
 - dl-agent: RT-2129 (ship as a dl-agent release) 1.4.46 trusts only the rel-2027 public key; release scripts default to rel-2027 and `$CFG/release-2027.seed`.
 - agent-hub: RT-2649 two read-only MCP tools: `list_admin_audit` (who ran promote etc.; allow-listed fields, actors masked) and `get_project_ops` (live tool list with access class; the RT handover is not reachable from the hub).

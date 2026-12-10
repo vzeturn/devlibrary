@@ -1,0 +1,32 @@
+{
+  "tenantId": "11111111-1111-1111-1111-111111111111",
+  "slug": "synthetic-equal",
+  "schemaVersion": 453,
+  "exportedAt": "2026-01-02T00:00:00+00:00",
+  "tables": [
+    {
+      "table": "app.config",
+      "file": "app.config.ndjson.gz",
+      "rows": 1,
+      "sha256": "750b961b5ce752e5e75d1354467423fb1e0c831a54ec76116a347de5081097fa",
+      "excludedColumns": []
+    },
+    {
+      "table": "app.empty",
+      "file": "app.empty.ndjson.gz",
+      "rows": 0,
+      "sha256": "f1b651238a58fe290baec6c5e32f3bdb1943dd2bd582f02569231f7a757c7837",
+      "excludedColumns": []
+    },
+    {
+      "table": "app.items",
+      "file": "app.items.ndjson.gz",
+      "rows": 2,
+      "sha256": "00db4f4ddd23047cb8d89d3191ebf3a656b07b3fd70ab39056bed0850938838e",
+      "excludedColumns": []
+    }
+  ],
+  "excludedTables": [
+    "ctl.tenant_secrets"
+  ]
+}
