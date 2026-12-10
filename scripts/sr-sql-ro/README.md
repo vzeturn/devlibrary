@@ -20,11 +20,15 @@ scripts/sr-sql-ro/provision.sh                          # create (if missing), g
 scripts/sr-sql-ro/measure.sh                            # STATISTICS TIME/IO, 92-day and 7-day windows
 scripts/sr-sql-ro/measure.sh 11/17/2026:11/24/2026      # another window
 scripts/sr-sql-ro/measure.sh --plan                     # estimated plan, the proc does not run
+scripts/sr-sql-ro/agent-logs.sh [YYYY-MM-DD]            # fo.reservation.list in the dl-agent log, per day and minute
 ```
 
 `provision.sh` is safe to rerun: it never changes the password of an existing login. The password is generated on the
 host and comes back encrypted with a one-time key, so it is not in SSM command text or output in clear.
 Only statistics and plan lines are returned, never result rows.
+
+`agent-logs.sh` needs no SQL login: it reads `/srv/agent/data/logs/agent*.log` of the demo dl-agent (container
+`dlagent` on the same host) and returns only counts, error codes and milliseconds, never log lines (RT-2720).
 
 ## Remove
 
