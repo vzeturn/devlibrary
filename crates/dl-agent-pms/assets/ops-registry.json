@@ -8055,6 +8055,51 @@
       "from": "fo.report.breakfastChecks",
       "to": "fo.report.list.breakfastChecks",
       "until": "2027-02-28"
+    },
+    {
+      "from": "fo.procReport.revenueDaily",
+      "to": "fo.report.list.revenueDaily",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.procReport.revenueDailyRoom",
+      "to": "fo.report.get.revenueDailyRoom",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.procReport.revenueDailyFb",
+      "to": "fo.report.list.revenueDailyFb",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.procReport.revenueDailyMod",
+      "to": "fo.report.list.revenueDailyMod",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.procReport.dailyRevenueDetail",
+      "to": "fo.report.list.dailyRevenueDetail",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.procReport.roomNightRevenue",
+      "to": "fo.report.list.roomNightRevenue",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.procReport.taRevenueStats",
+      "to": "fo.report.list.taRevenueStats",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.procReport.itemPostedByFolio",
+      "to": "fo.report.list.itemPostedByFolio",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.report.salespersonStays",
+      "to": "fo.report.list.salespersonStays",
+      "until": "2027-02-28"
     }
   ],
   "ops": [
