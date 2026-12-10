@@ -14,6 +14,8 @@ Agents verify manifests against the public keys baked in at build time (`DL_AGEN
 6. Drop the old key: in a LATER release build with only the rel-2027 public key. Run the same path.
 7. Retire the old seed once the fleet is on the release from step 6: delete the seed file and any backup, record the date in the tracker.
 
+2026-12-10: step 5 done (1.4.45 stable, signed rel-2027).
+
 Rollback: before step 6 the old key still works everywhere; if step 5 fails, sign with rel-2026 again.
 
 ## 2. Hub product keys
