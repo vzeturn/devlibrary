@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- agent-hub: RT-2129 dl-agent agents older than 1.4.44 are served the stored 1.4.44 bridge manifest (404 `no_release` if it is missing or paused on their channel), so they can still update after the signing key rotation.
+
 - ops: RT-2698 `scripts/sr-sql-ro/`: read-only SQL login `ai_ro` on the AWS demo SQL Server and STATISTICS TIME/IO of `dbo.rptReservMasterList`. `GET /reservations` is slow because the 10000-row cap makes the API read the window in 13 sequential calls.
 
 - dl-parity-oracle: RT-2352 S10: `parity-oracle pg-import <EXPORT_DIR> --out DIR` turns a PDA Order tenant export (pda-order ADR 0037) into a snapshot that `diff` compares; every table file is checked against the manifest's SHA-256 and row count. The export names no primary key, so a changed cell reads as one missing plus one extra row.

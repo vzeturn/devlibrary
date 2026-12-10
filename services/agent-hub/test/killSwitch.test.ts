@@ -9,7 +9,7 @@ interface Answer {
   update_check: boolean;
 }
 
-async function beat(agent: TestAgent, version = '1.0.0'): Promise<Answer> {
+async function beat(agent: TestAgent, version = '1.5.0'): Promise<Answer> {
   const res = await signed(env, agent, 'POST', '/v1/heartbeat', heartbeatBody(agent, version));
   expect(res.status).toBe(200);
   return (await res.json()) as Answer;
@@ -38,10 +38,10 @@ describe('kill switch', () => {
     canary = await enrollAgent(env, 'demo', { demo: true });
     acme = await enrollAgent(env, 'acme');
     other = await enrollAgent(env, 'other');
-    await publish('1.0.0', T0 - 10 * H);
-    await promote('1.0.0', T0 - 9 * H);
-    await publish('1.0.1', T0 - 2 * H);
-    await promote('1.0.1', T0 - 1 * H);
+    await publish('1.5.0', T0 - 10 * H);
+    await promote('1.5.0', T0 - 9 * H);
+    await publish('1.5.1', T0 - 2 * H);
+    await promote('1.5.1', T0 - 1 * H);
   });
   afterEach(() => vi.useRealTimers());
 
@@ -49,44 +49,44 @@ describe('kill switch', () => {
     it('is not offered on canary or stable, and resume restores it', async () => {
       expect((await beat(canary)).update_check).toBe(true);
       expect((await beat(acme)).update_check).toBe(true);
-      expect((await pause('1.0.1')).status).toBe(201);
+      expect((await pause('1.5.1')).status).toBe(201);
       expect((await beat(canary)).update_check).toBe(false);
       expect((await beat(acme)).update_check).toBe(false);
-      expect((await resume('1.0.1')).status).toBe(200);
+      expect((await resume('1.5.1')).status).toBe(200);
       expect((await beat(canary)).update_check).toBe(true);
       expect((await beat(acme)).update_check).toBe(true);
     });
 
     it('the manifest falls back to the newest non-paused release', async () => {
-      await pause('1.0.1');
+      await pause('1.5.1');
       for (const channel of ['canary', 'stable'] as const) {
         const res = await manifest(acme, channel);
         expect(res.status).toBe(200);
-        expect(JSON.parse(await res.text())).toMatchObject({ version: '1.0.0' });
+        expect(JSON.parse(await res.text())).toMatchObject({ version: '1.5.0' });
       }
-      // The fallback is not newer than an agent on 1.0.0: nothing is offered.
-      expect((await beat(acme, '1.0.0')).update_check).toBe(false);
-      await resume('1.0.1');
-      expect(JSON.parse(await (await manifest(acme, 'stable')).text())).toMatchObject({ version: '1.0.1' });
+      // The fallback is not newer than an agent on 1.5.0: nothing is offered.
+      expect((await beat(acme, '1.5.0')).update_check).toBe(false);
+      await resume('1.5.1');
+      expect(JSON.parse(await (await manifest(acme, 'stable')).text())).toMatchObject({ version: '1.5.1' });
     });
 
     it('a paused canary-only release is not served either', async () => {
-      await publish('1.0.2', T0 - 60);
-      await pause('1.0.2');
-      expect((await beat(canary, '1.0.1')).update_check).toBe(false);
-      expect(JSON.parse(await (await manifest(canary, 'canary')).text())).toMatchObject({ version: '1.0.1' });
+      await publish('1.5.2', T0 - 60);
+      await pause('1.5.2');
+      expect((await beat(canary, '1.5.1')).update_check).toBe(false);
+      expect(JSON.parse(await (await manifest(canary, 'canary')).text())).toMatchObject({ version: '1.5.1' });
     });
 
     it('shows paused in the gate and the release list; unknown or not-paused is 404', async () => {
-      await pause('1.0.1');
-      const gate = (await (await admin(env, 'GET', '/admin/releases/dl-agent/1.0.1/gate')).json()) as { paused: boolean };
+      await pause('1.5.1');
+      const gate = (await (await admin(env, 'GET', '/admin/releases/dl-agent/1.5.1/gate')).json()) as { paused: boolean };
       expect(gate.paused).toBe(true);
       const list = (await (await admin(env, 'GET', '/admin/releases')).json()) as { releases: { version: string; paused: boolean }[] };
-      expect(list.releases.filter((r) => r.version === '1.0.1').every((r) => r.paused)).toBe(true);
-      expect(list.releases.filter((r) => r.version === '1.0.0').every((r) => !r.paused)).toBe(true);
+      expect(list.releases.filter((r) => r.version === '1.5.1').every((r) => r.paused)).toBe(true);
+      expect(list.releases.filter((r) => r.version === '1.5.0').every((r) => !r.paused)).toBe(true);
       expect((await pause('9.9.9')).status).toBe(404);
-      await resume('1.0.1');
-      expect((await resume('1.0.1')).status).toBe(404);
+      await resume('1.5.1');
+      expect((await resume('1.5.1')).status).toBe(404);
     });
   });
 
