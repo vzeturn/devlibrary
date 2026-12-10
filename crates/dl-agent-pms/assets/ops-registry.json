@@ -469,6 +469,7 @@
         "name": "AdditionalName",
         "columns": [
           "ACancelNum",
+          "AProfileNum",
           "Address1",
           "AdtStatus",
           "ArrivalTime",
@@ -3905,6 +3906,9 @@
         "fo.housekeeping.list.jobAssignments",
         "fo.room.list.places",
         "fo.reservation.search.voucherFolios",
+        "fo.reservation.list.page",
+        "fo.reservation.list.names",
+        "fo.reservation.list.balances",
         "fo.housekeeping.list.coJobs",
         "fo.housekeeping.list.coCheckList"
       ]
@@ -7870,6 +7874,21 @@
     {
       "from": "bo.purStr.reopen",
       "to": "bo.storeRequisition.reopen",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.reservation.listPage",
+      "to": "fo.reservation.list.page",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.reservation.listNames",
+      "to": "fo.reservation.list.names",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.reservation.listBalances",
+      "to": "fo.reservation.list.balances",
       "until": "2027-02-28"
     }
   ],
@@ -39143,6 +39162,220 @@
             ],
             "order_by": [],
             "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.list.page",
+      "manifest_name": "fo.reservation.listPage",
+      "manifest_index": 645,
+      "family": "fo",
+      "area": "reservation",
+      "verb": "list",
+      "sub": "page",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "GroupCode",
+              "ArrivalDate",
+              "DepartureDate",
+              "NumRoom",
+              "NumAdult",
+              "NumChild",
+              "RoomTypeCode",
+              "OriginCode",
+              "RoomRateCode",
+              "PackageCode",
+              "RoomCode",
+              "RateAmount",
+              "BuildingCode",
+              "TravelAgent1Code",
+              "TravelAgent2Code",
+              "ARAccountNumber",
+              "CancelNum",
+              "NoShowFlag",
+              "ReservationClerkID",
+              "ReservationTime"
+            ],
+            "where": [
+              {
+                "column": "ReservationTime",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "ReservationTime",
+                "op": "<=",
+                "param": {
+                  "name": "toDate",
+                  "type": "date",
+                  "arg": "toDate"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "folioFrom",
+                  "type": "bigint",
+                  "arg": "folioFrom"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "folioTo",
+                  "type": "bigint",
+                  "arg": "folioTo"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.list.names",
+      "manifest_name": "fo.reservation.listNames",
+      "manifest_index": 646,
+      "family": "fo",
+      "area": "reservation",
+      "verb": "list",
+      "sub": "names",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "AdditionalName",
+            "columns": [
+              "FolioNum",
+              "AProfileNum",
+              "ACancelNum",
+              "LastName",
+              "FirstName",
+              "CompanyName",
+              "Address1",
+              "ArrivalTime",
+              "DepartureTime"
+            ],
+            "where": [
+              {
+                "column": "AdtStatus",
+                "op": "=",
+                "param": {
+                  "name": "active",
+                  "type": "int",
+                  "value": 1
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "folioFrom",
+                  "type": "bigint",
+                  "arg": "folioFrom"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "folioTo",
+                  "type": "bigint",
+                  "arg": "folioTo"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum",
+              "IdAddition"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.list.balances",
+      "manifest_name": "fo.reservation.listBalances",
+      "manifest_index": 647,
+      "family": "fo",
+      "area": "reservation",
+      "verb": "list",
+      "sub": "balances",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "FolioNum"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "folioFrom",
+                  "type": "bigint",
+                  "arg": "folioFrom"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "folioTo",
+                  "type": "bigint",
+                  "arg": "folioTo"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "TransactionAmount",
+                "as": "balance"
+              }
+            ],
+            "group_by": [
+              "FolioNum"
+            ],
+            "date_bucket": []
           }
         }
       ]

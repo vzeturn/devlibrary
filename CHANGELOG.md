@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+- ops: RT-2695 `fo.reservation.list` (the vendor proc `rptReservMasterList` whole) answered 15 s or more on the SR demo tenant: 18,750 rows over the 10,000 cap, so the cloud read the window in 13 sequential calls. Three new select ops read one `FolioNum` window (`folioFrom`..`folioTo`) of the same reservations: `fo.reservation.list.page` (Folio rows made between `fromDate` and `toDate`), `.names` (the active AdditionalName rows) and `.balances` (SUM of FolioTransaction per folio, summed by the site). The cloud joins them and narrows the window itself. `AdditionalName.AProfileNum` joins the column allowlist; Address2-4, PostalCode and the profile City / StateCode stay out of it (personal data). The old op stays until the cloud switches.
+
 - agent-hub: RT-2129 dl-agent agents older than 1.4.44 are served the stored 1.4.44 bridge manifest (404 `no_release` if it is missing or paused on their channel), so they can still update after the signing key rotation.
 
 - ops: RT-2698 `scripts/sr-sql-ro/`: read-only SQL login `ai_ro` on the AWS demo SQL Server and STATISTICS TIME/IO of `dbo.rptReservMasterList`. `GET /reservations` is slow because the 10000-row cap makes the API read the window in 13 sequential calls.
