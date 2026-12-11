@@ -316,6 +316,28 @@ END;
 
 SAVE TRANSACTION RO_Reopen;
 
+-- POS WIN logs the closed header before it moves it back (mdlMain.ReOpenCheck 164096-164112): its own column list (those both
+-- tables have), the time and the clerk (cut to the column, which is narrower than a clerk code on some builds).
+IF OBJECT_ID(N'dbo.ReOpenLog', N'U') IS NOT NULL
+BEGIN
+    DECLARE @RO_LogCols NVARCHAR(MAX), @RO_LogSql NVARCHAR(MAX);
+    SELECT @RO_LogCols = STUFF((
+        SELECT N',' + QUOTENAME(d.name)
+        FROM sys.columns d
+        JOIN sys.columns s ON s.object_id = OBJECT_ID(N'dbo.Invoice') AND s.name = d.name
+        WHERE d.object_id = OBJECT_ID(N'dbo.ReOpenLog')
+          AND d.name IN (N'CheckNo', N'IYear', N'IMonth', N'IDay', N'OpenTime', N'OpenBy', N'CloseTime', N'CloseBy', N'SubTotal', N'Discount', N'SurCharge', N'BeforeTax',
+                      N'TaxTotal', N'TotalBase', N'TotalPref', N'TotalPaid', N'ClientCode', N'PONumber', N'InvStatus', N'RVC', N'TaxOmit', N'DeliverBy', N'ReceiveBy', N'Refund',
+                      N'RefundOf', N'AuthorCashier', N'Status', N'SalesAgent1', N'Commision1', N'SalesAgent2', N'Commision2', N'StsCode1', N'StsCode2', N'StsCode3', N'StsCode4', N'StsCode5',
+                      N'StsCode6', N'StsCode7', N'StsCode8', N'WSID', N'InvType', N'MealPeriod', N'ShiftPeriod', N'TableNo', N'SubTableNo', N'NGuest', N'NChild', N'PostedToInterface', N'PrintChkSummary')
+        ORDER BY d.column_id
+        FOR XML PATH(N''), TYPE).value(N'.', N'NVARCHAR(MAX)'), 1, 1, N'');
+    SET @RO_LogSql = N'INSERT INTO dbo.ReOpenLog (' + @RO_LogCols + N', ReOpenTime, ReOpenBy) SELECT ' + @RO_LogCols
+        + N', GETDATE(), LEFT(@ReopenBy, ISNULL(COLUMNPROPERTY(OBJECT_ID(N''dbo.ReOpenLog''), N''ReOpenBy'', ''PRECISION''), 5)) '
+        + N'FROM dbo.Invoice WHERE CheckNo = @CheckNo AND RVC = @RVCNo;';
+    EXEC sys.sp_executesql @RO_LogSql, N'@ReopenBy NVARCHAR(200), @CheckNo BIGINT, @RVCNo INT', @ReopenBy = @ReopenBy, @CheckNo = @CheckNo, @RVCNo = @RVCNo;
+END;
+
 -- POS WIN: tmpInvoice <- Invoice, tmpPayment <- Payment, tmpTaxTable <- TaxTable (its open row dropped first), tmpTrn <- Trn,
 -- tmpARINV <- ARINV, tmpCCINV <- CCINV, each permanent row deleted after its copy. POS WIN copies with SELECT *; here every column
 -- both tables have (by name, no identity, computed or rowversion column), so a build whose two tables differ still reopens and
