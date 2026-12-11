@@ -18,6 +18,8 @@ EXEC (@fo_sql);
 
 -- RT-2107: the open-check VAT header in the vendor shape (oracle/smile_pos_vendor_schema.sql). The catalog lists only
 -- some of its columns, order.check_open writes ClientVAT and the close copies the row with INSERT ... SELECT *.
+-- The key is declared inside CREATE TABLE: this file runs as one batch, where a later
+-- ALTER TABLE is checked against the dropped (nullable) catalog table (error 8111).
 IF OBJECT_ID(N'dbo.TmpTaxTable', N'U') IS NOT NULL DROP TABLE dbo.TmpTaxTable;
 IF OBJECT_ID(N'dbo.TaxTable', N'U') IS NOT NULL DROP TABLE dbo.TaxTable;
 CREATE TABLE [dbo].[TaxTable] (
@@ -66,9 +68,9 @@ CREATE TABLE [dbo].[TaxTable] (
     [InvCode] varchar(100) NULL,
     [MoreInfo] varchar(100) NULL,
     [Nationality] varchar(20) NULL,
-    [PassportNo] varchar(30) NULL
+    [PassportNo] varchar(30) NULL,
+    PRIMARY KEY NONCLUSTERED (TCheckNo)
 );
-ALTER TABLE dbo.TaxTable ADD PRIMARY KEY NONCLUSTERED (TCheckNo);
 CREATE TABLE [dbo].[TmpTaxTable] (
     [TCheckNo] numeric(11,0) NOT NULL,
     [TYear] numeric(4,0) NULL,
@@ -115,6 +117,6 @@ CREATE TABLE [dbo].[TmpTaxTable] (
     [InvCode] varchar(100) NULL,
     [MoreInfo] varchar(100) NULL,
     [Nationality] varchar(20) NULL,
-    [PassportNo] varchar(30) NULL
+    [PassportNo] varchar(30) NULL,
+    PRIMARY KEY NONCLUSTERED (TCheckNo)
 );
-ALTER TABLE dbo.TmpTaxTable ADD PRIMARY KEY NONCLUSTERED (TCheckNo);
