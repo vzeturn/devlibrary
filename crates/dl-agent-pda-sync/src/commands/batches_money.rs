@@ -121,6 +121,10 @@ VALUES
      CASE WHEN @AP_IsCash = 1 THEN -ROUND(@AP_Pref * ISNULL(@AP_PrefDecDiv, 1), 0) ELSE 0 END,
      CASE WHEN @AP_IsCash = 1 THEN 0 ELSE 1 END, @RVCNo, CASE WHEN @AP_IsCash = 1 THEN 0 ELSE 1 END, 1, 0, 1, 0, @CheckNo, LEFT(ISNULL(dbo.Unicode2TCVN(@Reference), ''), 50));
 
+-- Only cash writes a payment row: frmPayCash calls Add_Pmt (101434-101447) in the cash branch alone;
+-- the card (101518-101547) and other tenders (101598-101636) are a tmpTrn line only.
+IF @AP_IsCash = 1
+BEGIN
 DECLARE @AP_NewPay TABLE (v BIGINT);
 DECLARE @AP_PaymentNo BIGINT;
 INSERT INTO @AP_NewPay(v) EXEC dbo.GetRVCSeqNumber 'LastPayment', @RVCNo, @Cashier, '';
@@ -137,6 +141,7 @@ VALUES
      ROUND(@Tendered * @AP_BaseDecDiv, 0), ROUND(@Tendered * @AP_BaseDecDiv, 0),
      CASE WHEN @AP_IsCash = 1 THEN @AP_Pref ELSE 0 END,
      @RVCNo, 1, @AP_IYear, @AP_IMonth, @AP_IDay);
+END;
 
 UPDATE dbo.tmpInvoice
    SET PaymentMode = ISNULL(@AP_PMode, @PaymentType),

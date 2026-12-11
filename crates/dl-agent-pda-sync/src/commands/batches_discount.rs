@@ -226,6 +226,12 @@ DECLARE @DR_RootText VARCHAR(50) = CAST(@DR_Root AS VARCHAR(50));
 IF EXISTS (SELECT 1 FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnCode >= 200)
 BEGIN SELECT 1 AS IsOut, 'bill_has_payment' AS Reason, CAST(0 AS DECIMAL(18,2)) AS CheckTotal; RETURN; END;
 
+-- frmCheck.cmdVoid_Click 16959-16966, 18187-18198, 18288-18296: a removed line reaches VoidTrn only
+-- when the check was reopened (ReOpenLog) or the line was printed (tmpTrnInfo PToCheck / PToOrder).
+DECLARE @DR_Reopened BIT = 0;
+IF OBJECT_ID(N'dbo.ReOpenLog', N'U') IS NOT NULL
+    IF EXISTS (SELECT 1 FROM dbo.ReOpenLog WHERE CheckNo = @CheckNo) SET @DR_Reopened = 1;
+
 INSERT INTO dbo.VoidTrn
     (NYear, NMonth, NDay, TrnSeq, CheckNo, TrnTime, Cashier, TrnCode, TrnSub, ItemCode,
      TrnDesc, ItemPrice, BaseSub, BaseTax, BaseTTL, TaxNo, TrnOrg, TrnBase, TrnPref, TrnQty,
@@ -240,7 +246,9 @@ SELECT
      Split, FromRVC, BaseSTax, STaxNo, OrderNo, OrgCheck, OrgPrice, DscRef, Rsv1, Rsv2, Rsv3, Rsv4
 FROM dbo.tmpTrn
 WHERE CheckNo = @CheckNo AND TrnCode > 100 AND TrnCode < 190
-  AND (TrnSeq IN (@TrnSeq, @DR_Root) OR RTRIM(ISNULL(Rsv1, '')) = @DR_RootText);
+  AND (TrnSeq IN (@TrnSeq, @DR_Root) OR RTRIM(ISNULL(Rsv1, '')) = @DR_RootText)
+  AND (@DR_Reopened = 1
+       OR EXISTS (SELECT 1 FROM dbo.tmpTrnInfo i WHERE i.TrnNo = tmpTrn.TrnSeq AND (i.PToCheck = 1 OR i.PToOrder = 1)));
 
 IF OBJECT_ID(N'dbo.TrnActivities', N'U') IS NOT NULL
     EXEC sys.sp_executesql
