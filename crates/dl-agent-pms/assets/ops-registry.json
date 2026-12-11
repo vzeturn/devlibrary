@@ -53511,7 +53511,7 @@
       "calls": [
         {
           "stmt": "pos.payment.add.tender",
-          "sha256": "58e64a8c10f0b0a3849e87bdf4569c68fd615f87ff3bf4ccfe940e55feeb5cd0",
+          "sha256": "23c69a1653f6de8a5b315c3e0a40ca07c2cf1c17918adb2fb077557f990689ec",
           "params": [
             {
               "name": "RVCNo",
@@ -53901,7 +53901,7 @@
       "calls": [
         {
           "stmt": "pos.check.remove.discount",
-          "sha256": "a782cbf61f6e3cb55725d72f458b98e534a22af1159b48a323c53efc15028b64",
+          "sha256": "465c8ef19e1433d05c2bccc281501f289018a5e18ee625ce617db9ea8dba9fe5",
           "params": [
             {
               "name": "RVCNo",
