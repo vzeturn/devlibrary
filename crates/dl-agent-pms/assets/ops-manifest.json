@@ -38753,7 +38753,8 @@
               "UserDefineCode3",
               "RoomCode",
               "CancelNum"
-            ]
+            ],
+            "date_bucket": []
           }
         },
         {
