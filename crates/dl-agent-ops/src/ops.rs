@@ -1178,6 +1178,15 @@ mod tests {
                 "bo.arap.memberPaymentMode@1",
                 "bo.arap.memberCategory@1",
                 "bo.arap.memberType@1",
+                "fo.procReport.revenueDaily@1",
+                "fo.procReport.revenueDailyRoom@1",
+                "fo.procReport.revenueDailyFb@1",
+                "fo.procReport.revenueDailyMod@1",
+                "fo.procReport.dailyRevenueDetail@1",
+                "fo.procReport.roomNightRevenue@1",
+                "fo.procReport.taRevenueStats@1",
+                "fo.procReport.itemPostedByFolio@1",
+                "fo.report.salespersonStays@1",
             ]
         );
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its
