@@ -213,12 +213,15 @@ fn open_post_send_and_both_voids_apply_exactly_once_as_pda_sync() {
         ),
         "2026|11|14|clerk-7|25|T7|3|0|NTPDA|2|1|0|0|clerk-7|1"
     );
+    // One info row holding the check number only, as POS WIN writes it
+    // (`mdlMain.CreateNewCheck` 163090, RT-2195): every other column stays NULL.
     assert_eq!(
         t.one(
-            "SELECT CurPage, CurLine, Printed, Ordered, PrintType FROM dbo.tmpInvoiceInfo WHERE CheckNo = @c",
+            "SELECT COUNT(*), COUNT(CurPage), COUNT(CurLine), COUNT(Printed), COUNT(Ordered), COUNT(PrintType) \
+             FROM dbo.tmpInvoiceInfo WHERE CheckNo = @c",
             &c(check)
         ),
-        "1|0|0|0|0"
+        "1|0|0|0|0|0"
     );
     assert_eq!(
         t.one(
