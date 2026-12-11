@@ -24,15 +24,14 @@ use crate::contracts::mapping::VendorRow;
 use crate::contracts::wire::StaffClerk;
 use crate::contracts::wire::{
     OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckCloseResult, OrderCheckLine,
-    OrderCheckLockPayload, OrderCheckMergePayload, OrderCheckOpenPayload,
-    OrderCheckOwnerPayload, OrderCheckReopenPayload, OrderCheckResult,
-    OrderCheckVoidClosedPayload, OrderCheckVoidClosedResult, OrderComboPostPayload,
-    OrderCoversPayload, OrderDiscountApplyPayload, OrderDiscountApplyResult,
-    OrderDiscountRemovePayload, OrderDiscountRemoveResult, OrderFocSettlePayload,
-    OrderItemPostPayload, OrderItemsMovePayload, OrderItemVoidPayload, OrderPoNumberPayload,
-    OrderRoomChargePayload, OrderRoundingSetPayload, OrderSendPayload, OrderTableChangePayload,
-    OrderTableTransferPayload, OrderTenderAddPayload, OrderTenderRemovePayload,
-    OrderTipAddPayload, ReservationSavePayload, SyncCommandResult,
+    OrderCheckLockPayload, OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckOwnerPayload,
+    OrderCheckReopenPayload, OrderCheckResult, OrderCheckVoidClosedPayload,
+    OrderCheckVoidClosedResult, OrderComboPostPayload, OrderCoversPayload,
+    OrderDiscountApplyPayload, OrderDiscountApplyResult, OrderDiscountRemovePayload,
+    OrderDiscountRemoveResult, OrderFocSettlePayload, OrderItemPostPayload, OrderItemVoidPayload,
+    OrderItemsMovePayload, OrderPoNumberPayload, OrderRoomChargePayload, OrderRoundingSetPayload,
+    OrderSendPayload, OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload,
+    OrderTenderRemovePayload, OrderTipAddPayload, ReservationSavePayload, SyncCommandResult,
 };
 use crate::util::ctx::Ctx;
 

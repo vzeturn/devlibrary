@@ -168,9 +168,9 @@ pub use txn_value::{
 };
 pub use units::{
     CashierApply, CashierCommandUnit, CheckLockOutcome, CheckMoneyFacts, CheckOwnerOutcome,
-    CommandWork, EmptyBillFacts, FolioReversal, LineEditFacts, OrderCloseOutcome,
-    OrderCommandUnit, OrderLineFacts, OrderPostOutcome, OrderReopenOutcome,
-    OrderVoidClosedOutcome, SiteCommandStore, SiteCommandUnit, StoreColumn, TableCommandUnit,
+    CommandWork, EmptyBillFacts, FolioReversal, LineEditFacts, OrderCloseOutcome, OrderCommandUnit,
+    OrderLineFacts, OrderPostOutcome, OrderReopenOutcome, OrderVoidClosedOutcome, SiteCommandStore,
+    SiteCommandUnit, StoreColumn, TableCommandUnit,
 };
 pub use verify::{VerifyCommandHandler, VerifyParts};
 pub use verify_manifest::{

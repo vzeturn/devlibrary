@@ -4682,6 +4682,7 @@
         "pos.check.remove.discount",
         "pos.check.close.bill",
         "pos.check.reopen.bill",
+        "pos.check.cancel.closedBill",
         "pos.payment.create.moneyCard",
         "pos.payment.add.moneyCardTopUp",
         "pos.payment.get.moneyCardBalance",
@@ -53945,7 +53946,7 @@
       "calls": [
         {
           "stmt": "pos.check.close.bill",
-          "sha256": "17686a836a50775e497fc5fab5b4906651c67d44f4d1349dc326eba888858951",
+          "sha256": "804ca94091be1a506e97f2c02aefcf1a1cd1fef79d29c57a7c7fa0a83c8d34a5",
           "params": [
             {
               "name": "RVCNo",
@@ -53982,7 +53983,7 @@
       "calls": [
         {
           "stmt": "pos.check.reopen.bill",
-          "sha256": "4f6c9050f5d452b3bc8ae23e084720824b2199eee07e6c5b29ec156c0df48fee",
+          "sha256": "a178bfb1ad4bd3c34dd7fab28d7ef32bd4485bce967dccabe6c370d94843d37f",
           "params": [
             {
               "name": "RVCNo",
@@ -53996,6 +53997,48 @@
             },
             {
               "name": "ReopenBy",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.cancel.closedBill",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "cancel",
+      "sub": "closedBill",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.cancel.closedBill",
+          "sha256": "8232a3aaaab30c77d141f772ce91a9d17edcb3e31d4bfc6d0b7bf44ecd75b282",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Cashier",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Reason",
               "type": "nvarchar",
               "nullable": false
             }

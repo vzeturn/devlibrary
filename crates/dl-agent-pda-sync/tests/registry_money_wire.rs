@@ -17,9 +17,10 @@ use dl_agent_pda_sync::config::SystemClock;
 use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
     MoneyCardBalancePayload, MoneyCardIssuePayload, MoneyCardTopUpPayload, OrderCheckClosePayload,
-    OrderCheckReopenPayload, OrderDiscountApplyPayload, OrderDiscountRemovePayload,
-    OrderFocSettlePayload, OrderRoomChargePayload, OrderRoundingSetPayload, OrderTenderAddPayload,
-    OrderTenderRemovePayload, OrderTipAddPayload, SyncCommand,
+    OrderCheckReopenPayload, OrderCheckVoidClosedPayload, OrderDiscountApplyPayload,
+    OrderDiscountRemovePayload, OrderFocSettlePayload, OrderRoomChargePayload,
+    OrderRoundingSetPayload, OrderTenderAddPayload, OrderTenderRemovePayload, OrderTipAddPayload,
+    SyncCommand,
 };
 use dl_agent_pda_sync::reporting::Logger;
 use dl_agent_pda_sync::util::ctx::Ctx;
@@ -101,6 +102,16 @@ fn commands() -> Vec<(&'static str, Json)> {
                 rvc_no,
                 check_no,
                 cashier: cashier.clone(),
+            }
+            .to_element(),
+        ),
+        (
+            "order.check_void_closed",
+            OrderCheckVoidClosedPayload {
+                rvc_no,
+                check_no,
+                cashier: cashier.clone(),
+                reason: "wrong table".into(),
             }
             .to_element(),
         ),

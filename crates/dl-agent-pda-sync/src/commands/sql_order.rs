@@ -13,19 +13,17 @@ use super::sql_store::SqlSiteCommandUnit;
 use super::sql_text as q;
 use super::units::{
     CheckLockOutcome, CheckOwnerOutcome, DiscountOutcome, LineEditFacts, OrderCloseOutcome,
-    OrderCommandUnit, OrderLineFacts, OrderPostOutcome, OrderReopenOutcome,
-    OrderVoidClosedOutcome,
+    OrderCommandUnit, OrderLineFacts, OrderPostOutcome, OrderReopenOutcome, OrderVoidClosedOutcome,
 };
 use crate::contracts::mapping::tcvn3;
 use crate::contracts::wire::{
     CheckStateHeader, OrderCheckClosePayload, OrderCheckLine, OrderCheckLockPayload,
     OrderCheckOpenPayload, OrderCheckOwnerPayload, OrderCheckReopenPayload, OrderCheckResult,
     OrderCheckVoidClosedPayload, OrderComboPostPayload, OrderCoversPayload,
-    OrderDiscountApplyPayload, OrderDiscountApplyResult,
-    OrderDiscountRemovePayload, OrderDiscountRemoveResult, OrderFocSettlePayload,
-    OrderItemPostPayload, OrderItemVoidPayload, OrderRoomChargePayload, OrderRoundingSetPayload,
-    OrderSendPayload, OrderTenderAddPayload, OrderTenderRemovePayload, OrderTipAddPayload,
-    order_command_reasons as reasons,
+    OrderDiscountApplyPayload, OrderDiscountApplyResult, OrderDiscountRemovePayload,
+    OrderDiscountRemoveResult, OrderFocSettlePayload, OrderItemPostPayload, OrderItemVoidPayload,
+    OrderRoomChargePayload, OrderRoundingSetPayload, OrderSendPayload, OrderTenderAddPayload,
+    OrderTenderRemovePayload, OrderTipAddPayload, order_command_reasons as reasons,
 };
 use crate::util::ctx::Ctx;
 use crate::util::store_text;
