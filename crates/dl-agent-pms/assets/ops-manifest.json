@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "0896106262a6a6215513605f81b371669b933e11ab37160ac2a4217c862c3616",
+  "allowlist_hash": "5e562f12ffa3ee2edb52fe4de9a778558faf13ab97da839ad3ef3a356db87fde",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -335,7 +335,15 @@
     "SMILE_Pur_SecReportGrantsSet",
     "SMILE_Pur_StrHandoff",
     "SMILE_Pur_StrReopen",
-    "SMILE_Pur_RptReceivingLines"
+    "SMILE_Pur_RptReceivingLines",
+    "rptRevenueDaily",
+    "rptRevenueDailyRoomRevenue",
+    "rptRevenueDailyFoodAndBeverage",
+    "rptRevenueDailyMOD",
+    "rptDailyRevInDtl",
+    "rptRoomNightAndRevenue",
+    "rptTAStatisticRev",
+    "rpt_ItemPostedByFolio"
   ],
   "tables": [
     {
@@ -38473,6 +38481,294 @@
               "TypeID"
             ],
             "max_rows": 5000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.procReport.revenueDaily",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "rptRevenueDaily",
+          "params": [
+            {
+              "name": "sReportDate",
+              "type": "varchar",
+              "arg": "date",
+              "size": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.procReport.revenueDailyRoom",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "rptRevenueDailyRoomRevenue",
+          "params": [
+            {
+              "name": "sReportDate",
+              "type": "varchar",
+              "arg": "date",
+              "size": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.procReport.revenueDailyFb",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "rptRevenueDailyFoodAndBeverage",
+          "params": [
+            {
+              "name": "sDate",
+              "type": "varchar",
+              "arg": "date",
+              "size": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.procReport.revenueDailyMod",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "rptRevenueDailyMOD",
+          "params": [
+            {
+              "name": "sDate",
+              "type": "varchar",
+              "arg": "date",
+              "size": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.procReport.dailyRevenueDetail",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "rptDailyRevInDtl",
+          "params": [
+            {
+              "name": "Day",
+              "type": "varchar",
+              "arg": "date",
+              "size": 15
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.procReport.roomNightRevenue",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "rptRoomNightAndRevenue",
+          "params": [
+            {
+              "name": "sAreaCode",
+              "type": "varchar",
+              "arg": "areaCode",
+              "size": 10
+            },
+            {
+              "name": "sFromDate",
+              "type": "varchar",
+              "arg": "fromDate",
+              "size": 20
+            },
+            {
+              "name": "sToDate",
+              "type": "varchar",
+              "arg": "toDate",
+              "size": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.procReport.taRevenueStats",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "rptTAStatisticRev",
+          "params": [
+            {
+              "name": "sSelectDate",
+              "type": "varchar",
+              "arg": "date",
+              "size": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.procReport.itemPostedByFolio",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "rpt_ItemPostedByFolio",
+          "params": [
+            {
+              "name": "sFromDate",
+              "type": "varchar",
+              "arg": "fromDate",
+              "size": 20
+            },
+            {
+              "name": "sToDate",
+              "type": "varchar",
+              "arg": "toDate",
+              "size": 20
+            },
+            {
+              "name": "sCashier",
+              "type": "varchar",
+              "arg": "cashier",
+              "size": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.report.salespersonStays",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "UserDefineCode3",
+              "RoomCode",
+              "CancelNum"
+            ],
+            "where": [
+              {
+                "column": "RoomTypeCode",
+                "op": "<>",
+                "param": {
+                  "name": "pseudo",
+                  "type": "varchar",
+                  "value": "**",
+                  "size": 10
+                }
+              },
+              {
+                "column": "ArrivalDate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "ArrivalDate",
+                "op": "<",
+                "param": {
+                  "name": "toNext",
+                  "type": "date",
+                  "arg": "toNext"
+                }
+              }
+            ],
+            "order_by": [
+              "UserDefineCode3",
+              "RoomCode",
+              "CancelNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "count",
+                "as": "stays"
+              },
+              {
+                "fn": "sum",
+                "column": "RateAmount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "UserDefineCode3",
+              "RoomCode",
+              "CancelNum"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "UserDefine3",
+            "columns": [
+              "UserDefCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [
+              "UserDefCode"
+            ],
+            "max_rows": 10000
           }
         }
       ]

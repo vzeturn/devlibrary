@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "0896106262a6a6215513605f81b371669b933e11ab37160ac2a4217c862c3616",
+    "allowlist_hash": "5e562f12ffa3ee2edb52fe4de9a778558faf13ab97da839ad3ef3a356db87fde",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -456,7 +456,15 @@
       "SMILE_Pur_SecReportGrantsSet",
       "SMILE_Pur_StrHandoff",
       "SMILE_Pur_StrReopen",
-      "SMILE_Pur_RptReceivingLines"
+      "SMILE_Pur_RptReceivingLines",
+      "rptRevenueDaily",
+      "rptRevenueDailyRoomRevenue",
+      "rptRevenueDailyFoodAndBeverage",
+      "rptRevenueDailyMOD",
+      "rptDailyRevInDtl",
+      "rptRoomNightAndRevenue",
+      "rptTAStatisticRev",
+      "rpt_ItemPostedByFolio"
     ],
     "tables": [
       {
@@ -3976,7 +3984,16 @@
         "fo.stay.list.phoneDepartures",
         "fo.service.list.phoneRooms",
         "fo.report.list.breakfastStays",
-        "fo.report.list.breakfastChecks"
+        "fo.report.list.breakfastChecks",
+        "fo.report.list.revenueDaily",
+        "fo.report.get.revenueDailyRoom",
+        "fo.report.list.revenueDailyFb",
+        "fo.report.list.revenueDailyMod",
+        "fo.report.list.dailyRevenueDetail",
+        "fo.report.list.roomNightRevenue",
+        "fo.report.list.taRevenueStats",
+        "fo.report.list.itemPostedByFolio",
+        "fo.report.list.salespersonStays"
       ]
     },
     "azolo-pur": {
@@ -8039,6 +8056,51 @@
     {
       "from": "fo.report.breakfastChecks",
       "to": "fo.report.list.breakfastChecks",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.procReport.revenueDaily",
+      "to": "fo.report.list.revenueDaily",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.procReport.revenueDailyRoom",
+      "to": "fo.report.get.revenueDailyRoom",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.procReport.revenueDailyFb",
+      "to": "fo.report.list.revenueDailyFb",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.procReport.revenueDailyMod",
+      "to": "fo.report.list.revenueDailyMod",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.procReport.dailyRevenueDetail",
+      "to": "fo.report.list.dailyRevenueDetail",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.procReport.roomNightRevenue",
+      "to": "fo.report.list.roomNightRevenue",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.procReport.taRevenueStats",
+      "to": "fo.report.list.taRevenueStats",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.procReport.itemPostedByFolio",
+      "to": "fo.report.list.itemPostedByFolio",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "fo.report.salespersonStays",
+      "to": "fo.report.list.salespersonStays",
       "until": "2027-02-28"
     }
   ],
@@ -46276,6 +46338,348 @@
           }
         }
       ]
+    },
+    {
+      "name": "fo.report.list.revenueDaily",
+      "manifest_name": "fo.procReport.revenueDaily",
+      "manifest_index": 663,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "revenueDaily",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "rptRevenueDaily",
+          "params": [
+            {
+              "name": "sReportDate",
+              "type": "varchar",
+              "arg": "date",
+              "size": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.report.get.revenueDailyRoom",
+      "manifest_name": "fo.procReport.revenueDailyRoom",
+      "manifest_index": 664,
+      "family": "fo",
+      "area": "report",
+      "verb": "get",
+      "sub": "revenueDailyRoom",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "rptRevenueDailyRoomRevenue",
+          "params": [
+            {
+              "name": "sReportDate",
+              "type": "varchar",
+              "arg": "date",
+              "size": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.revenueDailyFb",
+      "manifest_name": "fo.procReport.revenueDailyFb",
+      "manifest_index": 665,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "revenueDailyFb",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "rptRevenueDailyFoodAndBeverage",
+          "params": [
+            {
+              "name": "sDate",
+              "type": "varchar",
+              "arg": "date",
+              "size": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.revenueDailyMod",
+      "manifest_name": "fo.procReport.revenueDailyMod",
+      "manifest_index": 666,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "revenueDailyMod",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "rptRevenueDailyMOD",
+          "params": [
+            {
+              "name": "sDate",
+              "type": "varchar",
+              "arg": "date",
+              "size": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.dailyRevenueDetail",
+      "manifest_name": "fo.procReport.dailyRevenueDetail",
+      "manifest_index": 667,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "dailyRevenueDetail",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "rptDailyRevInDtl",
+          "params": [
+            {
+              "name": "Day",
+              "type": "varchar",
+              "arg": "date",
+              "size": 15
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.roomNightRevenue",
+      "manifest_name": "fo.procReport.roomNightRevenue",
+      "manifest_index": 668,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "roomNightRevenue",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "rptRoomNightAndRevenue",
+          "params": [
+            {
+              "name": "sAreaCode",
+              "type": "varchar",
+              "arg": "areaCode",
+              "size": 10
+            },
+            {
+              "name": "sFromDate",
+              "type": "varchar",
+              "arg": "fromDate",
+              "size": 20
+            },
+            {
+              "name": "sToDate",
+              "type": "varchar",
+              "arg": "toDate",
+              "size": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.taRevenueStats",
+      "manifest_name": "fo.procReport.taRevenueStats",
+      "manifest_index": 669,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "taRevenueStats",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "rptTAStatisticRev",
+          "params": [
+            {
+              "name": "sSelectDate",
+              "type": "varchar",
+              "arg": "date",
+              "size": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.itemPostedByFolio",
+      "manifest_name": "fo.procReport.itemPostedByFolio",
+      "manifest_index": 670,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "itemPostedByFolio",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "rpt_ItemPostedByFolio",
+          "params": [
+            {
+              "name": "sFromDate",
+              "type": "varchar",
+              "arg": "fromDate",
+              "size": 20
+            },
+            {
+              "name": "sToDate",
+              "type": "varchar",
+              "arg": "toDate",
+              "size": 20
+            },
+            {
+              "name": "sCashier",
+              "type": "varchar",
+              "arg": "cashier",
+              "size": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.salespersonStays",
+      "manifest_name": "fo.report.salespersonStays",
+      "manifest_index": 671,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "salespersonStays",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "UserDefineCode3",
+              "RoomCode",
+              "CancelNum"
+            ],
+            "where": [
+              {
+                "column": "RoomTypeCode",
+                "op": "<>",
+                "param": {
+                  "name": "pseudo",
+                  "type": "varchar",
+                  "value": "**",
+                  "size": 10
+                }
+              },
+              {
+                "column": "ArrivalDate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "ArrivalDate",
+                "op": "<",
+                "param": {
+                  "name": "toNext",
+                  "type": "date",
+                  "arg": "toNext"
+                }
+              }
+            ],
+            "order_by": [
+              "UserDefineCode3",
+              "RoomCode",
+              "CancelNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "count",
+                "as": "stays"
+              },
+              {
+                "fn": "sum",
+                "column": "RateAmount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "UserDefineCode3",
+              "RoomCode",
+              "CancelNum"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "UserDefine3",
+            "columns": [
+              "UserDefCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [
+              "UserDefCode"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
     }
   ],
   "retired": [
@@ -53541,7 +53945,7 @@
       "calls": [
         {
           "stmt": "pos.check.close.bill",
-          "sha256": "1cead078cc990639053a8a29ccf9d0f29d12cd3617596873b79b9ea2ce3128f4",
+          "sha256": "17686a836a50775e497fc5fab5b4906651c67d44f4d1349dc326eba888858951",
           "params": [
             {
               "name": "RVCNo",
