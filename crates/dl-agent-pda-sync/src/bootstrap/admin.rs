@@ -195,6 +195,7 @@ pub const MONEY_GRANTS: &[(&str, &str, &[&str])] = &[
     ("CCInv", "INSERT", &[]),
     ("TaxTable", "INSERT", &[]),
     ("MemberPoint", "INSERT", &[]),
+    ("ReOpenLog", "INSERT", &[]),
     ("tmpInvoice", "DELETE", &[]),
     ("tmpInvoiceInfo", "DELETE", &[]),
     ("tmpTrnInfo", "DELETE", &[]),
