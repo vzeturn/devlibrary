@@ -128,3 +128,22 @@ fn the_tender_binds_the_trimmed_type_an_empty_reference_and_no_blank_bill_number
     );
     assert_eq!(param(&params, "CardType"), &ParamValue::I32(Some(2)));
 }
+
+/// RT-2195 gap4: POS WIN calls Add_Pmt (tmpPayment + LastPayment) only in the cash branch of
+/// frmPayCash; a card or QR tender is a tmpTrn line only (frmPayCash 101518-101547, 101598-101636).
+#[test]
+fn only_a_cash_tender_writes_a_payment_row() {
+    let sql = b::TENDER_ADD;
+    let guard = sql
+        .find("IF @AP_IsCash = 1\nBEGIN")
+        .expect("the cash guard");
+    let end = guard
+        + sql[guard..]
+            .find("\nEND;")
+            .expect("the end of the cash guard");
+    for write in ["'LastPayment'", "INSERT INTO dbo.tmpPayment"] {
+        assert_eq!(sql.matches(write).count(), 1, "{write}");
+        let at = sql.find(write).unwrap();
+        assert!(guard < at && at < end, "{write} outside the cash guard");
+    }
+}

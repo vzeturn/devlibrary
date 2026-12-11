@@ -10,6 +10,7 @@
 //! `scripts/live-sql-host.sh parity_replay_live`.
 
 mod live_support;
+mod parity_allow;
 
 use std::collections::HashMap;
 
@@ -421,7 +422,7 @@ fn replay(name: &str, text: &str) {
     for db in [&a, &b] {
         exec_on(admin, db, REBIND_SMILE_POS, "rebind smile_pos (clone)");
     }
-    let known = known_diffs();
+    let known = parity_allow::parse(include_str!("../scenarios/known-diffs.txt"));
     let mut unknown: Vec<String> = Vec::new();
 
     let mut vars: HashMap<String, String> = HashMap::new();
@@ -475,27 +476,11 @@ fn replay(name: &str, text: &str) {
         report::write(&r, &dir).unwrap();
         eprintln!("{}", report::markdown(&r));
         for td in r.tables.iter().filter(|td| td.differences() > 0) {
-            let bare = dl_parity_oracle::model::bare(&td.table);
-            if !known.iter().any(|k| k.eq_ignore_ascii_case(bare)) {
-                let cols: Vec<String> = td
-                    .changed
-                    .iter()
-                    .flat_map(|c| {
-                        c.columns
-                            .iter()
-                            .map(|d| format!("{}={:?}/{:?}", d.column, d.a, d.b))
-                    })
-                    .collect();
-                unknown.push(format!(
-                    "{phase}:{bare}({}; missing {} extra {} only_a {:?} only_b {:?} changed [{}])",
-                    td.differences(),
-                    td.missing.len(),
-                    td.extra.len(),
-                    td.columns_only_a,
-                    td.columns_only_b,
-                    cols.join(" ")
-                ));
-            }
+            unknown.extend(parity_allow::violations(
+                &known,
+                &format!("{name}/{phase}"),
+                td,
+            ));
         }
         let code = exit_code(&Ok(r));
         assert!(
@@ -511,25 +496,6 @@ fn replay(name: &str, text: &str) {
         "{name}: A/B diffs not in scenarios/known-diffs.txt: {}",
         unknown.join(", ")
     );
-}
-
-/// Tables of `scenarios/known-diffs.txt` (classified agent gaps, each with its reason and evidence).
-fn known_diffs() -> Vec<String> {
-    include_str!("../scenarios/known-diffs.txt")
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(|l| {
-            let mut parts = l.split('|').map(str::trim);
-            let table = parts.next().unwrap_or_default().to_owned();
-            assert!(
-                parts.next().is_some_and(|c| !c.is_empty())
-                    && parts.next().is_some_and(|e| !e.is_empty()),
-                "known-diffs.txt: {table} needs a classification and evidence"
-            );
-            table
-        })
-        .collect()
 }
 
 /// Vendor procs name the POS database `smile_pos` outright (`spitemposted` line 11 reads

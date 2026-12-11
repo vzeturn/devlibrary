@@ -11,7 +11,8 @@ use crate::util::stj::{Obj, ReadError, Writer};
 
 /// Wire names of the money verbs.
 pub mod money_command_types {
-    /// Add one base-currency tender (`dbo.tmpTrn` + `dbo.tmpPayment` + `dbo.UpdateTmpInvoice`).
+    /// Add one base-currency tender (`dbo.tmpTrn` + `dbo.UpdateTmpInvoice`; cash also writes a
+    /// `dbo.tmpPayment` row, as POS WIN does).
     pub const TENDER_ADD: &str = "order.tender_add";
     /// Remove one tender line of an open check, with its `dbo.tmpPayment` rows.
     pub const TENDER_REMOVE: &str = "order.tender_remove";
