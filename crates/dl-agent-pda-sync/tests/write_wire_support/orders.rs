@@ -136,6 +136,20 @@ pub fn scenarios() -> Vec<Scenario> {
     );
     vec![
         framed(
+            "order.check_owner",
+            "order.check_owner",
+            r#"{"rvc_no":4,"check_no":9001,"new_owner":"BI","cashier":"AN"}"#,
+            with(vec![rows(&["IsOut"], &[&[V::I4(0)]])], read(9001)),
+            &["UPDATE dbo.TmpInvoice"],
+        ),
+        framed(
+            "order.check_lock",
+            "order.check_lock",
+            r#"{"rvc_no":4,"check_no":9001,"mode":"lock","cashier":"AN","workstation":"PDA-03"}"#,
+            with(vec![rows(&["IsOut"], &[&[V::I4(0)]])], read(9001)),
+            &["INSERT INTO dbo.CheckOpenLog"],
+        ),
+        framed(
             "order.check_open",
             "order.check_open",
             r#"{"rvc_no":4,"table_no":"12","num_guest":2,"cashier":"AN"}"#,
