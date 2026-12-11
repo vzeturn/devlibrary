@@ -19,6 +19,10 @@ INSERT INTO @grants (obj, perm, col) VALUES
     (N'tmpTaxTable',    N'INSERT', NULL),
     (N'tmpTaxTable',    N'UPDATE', N'BillNo'),
     (N'tmpTaxTable',    N'UPDATE', N'Sub2'),
+    -- check_close: the business date (Para) of the tax row before it is copied to TaxTable.
+    (N'tmpTaxTable',    N'UPDATE', N'TYear'),
+    (N'tmpTaxTable',    N'UPDATE', N'TMonth'),
+    (N'tmpTaxTable',    N'UPDATE', N'TDay'),
     -- check_close: the permanent rows, the loyalty award, then the tmp rows and the open log.
     (N'Trn',            N'INSERT', NULL),
     (N'Invoice',        N'INSERT', NULL),
@@ -29,6 +33,13 @@ INSERT INTO @grants (obj, perm, col) VALUES
     (N'MemberPoint',    N'INSERT', NULL),
     -- check_reopen: the log row of the reopened bill.
     (N'ReOpenLog',      N'INSERT', NULL),
+    -- check_reopen: the bill goes back to the tmp tables (Trn, Invoice and Payment deletes are in script 140).
+    (N'tmpARInv',       N'INSERT', NULL),
+    (N'tmpCCInv',       N'INSERT', NULL),
+    (N'ARInv',          N'DELETE', NULL),
+    (N'CCInv',          N'DELETE', NULL),
+    (N'TaxTable',       N'DELETE', NULL),
+    (N'tmpInvoice',     N'UPDATE', N'MealPeriod'),
     (N'tmpInvoice',     N'DELETE', NULL),
     (N'tmpInvoiceInfo', N'DELETE', NULL),
     (N'tmpTrnInfo',     N'DELETE', NULL),

@@ -213,6 +213,18 @@ EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 DECLARE @Close_Now DATETIME = GETDATE();
 
+-- The tax row and the Close activity carry the outlet's business date (Para), not the wall clock (as check_open).
+DECLARE @Close_Year INT, @Close_Month INT, @Close_Day INT;
+SELECT @Close_Year  = MAX(CASE WHEN ParaName = 'CurYear'  THEN CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9]%' AND LEN(v.s) <= 9 THEN CAST(v.s AS INT) END END),
+       @Close_Month = MAX(CASE WHEN ParaName = 'CurMonth' THEN CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9]%' AND LEN(v.s) <= 9 THEN CAST(v.s AS INT) END END),
+       @Close_Day   = MAX(CASE WHEN ParaName = 'CurDay'   THEN CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9]%' AND LEN(v.s) <= 9 THEN CAST(v.s AS INT) END END)
+FROM dbo.Para CROSS APPLY (SELECT LTRIM(RTRIM(ParaStr)) AS s) v
+WHERE RVC = @RVCNo AND ParaName IN ('CurYear', 'CurMonth', 'CurDay');
+
+SET @Close_Year  = ISNULL(@Close_Year,  DATEPART(YEAR,  @Close_Now));
+SET @Close_Month = ISNULL(@Close_Month, DATEPART(MONTH, @Close_Now));
+SET @Close_Day   = ISNULL(@Close_Day,   DATEPART(DAY,   @Close_Now));
+
 -- Guard 2 (SMILE parity): a bill closes iff SUM(BaseTTL) = 0 exactly (items positive, tenders and 810 rounding negative).
 DECLARE @Close_Balance NUMERIC(18,2) = (SELECT ISNULL(SUM(BaseTTL), 0) FROM dbo.tmpTrn WHERE CheckNo = @CheckNo);
 IF @Close_Balance <> 0
@@ -310,6 +322,9 @@ IF OBJECT_ID('dbo.tmpARInv') IS NOT NULL AND OBJECT_ID('dbo.ARInv') IS NOT NULL
 IF OBJECT_ID('dbo.tmpCCInv') IS NOT NULL AND OBJECT_ID('dbo.CCInv') IS NOT NULL
     INSERT INTO dbo.CCInv    SELECT * FROM dbo.tmpCCInv   WHERE CheckNo  = @CheckNo;
 
+IF OBJECT_ID('dbo.tmpTaxTable') IS NOT NULL
+    UPDATE dbo.tmpTaxTable SET TYear = @Close_Year, TMonth = @Close_Month, TDay = @Close_Day WHERE TCheckNo = @CheckNo;
+
 IF OBJECT_ID('dbo.tmpTaxTable') IS NOT NULL AND OBJECT_ID('dbo.TaxTable') IS NOT NULL
     INSERT INTO dbo.TaxTable SELECT * FROM dbo.tmpTaxTable WHERE TCheckNo = @CheckNo;
 
@@ -369,7 +384,7 @@ DELETE FROM dbo.tmpInvoice     WHERE CheckNo  = @CheckNo;
 IF OBJECT_ID('dbo.CheckActivities') IS NOT NULL
     AND HAS_PERMS_BY_NAME('dbo.CheckActivities', 'OBJECT', 'INSERT') = 1
     INSERT INTO dbo.CheckActivities (AYear, AMonth, ADay, sTime, RVC, Cashier, CheckNo, Activity, ActCode)
-    VALUES (YEAR(@Close_Now), MONTH(@Close_Now), DAY(@Close_Now), @Close_Now, @RVCNo, @CloseBy, @CheckNo, 'Close', 9);
+    VALUES (@Close_Year, @Close_Month, @Close_Day, @Close_Now, @RVCNo, @CloseBy, @CheckNo, 'Close', 9);
 
 UPDATE dbo.checkopenlog
     SET isOpen = 0, CloseTime = @Close_Now, LastAction = @Close_Now
