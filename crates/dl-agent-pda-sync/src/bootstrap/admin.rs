@@ -183,10 +183,14 @@ pub const MONEY_GRANTS: &[(&str, &str, &[&str])] = &[
     (
         "tmpInvoice",
         "UPDATE",
-        &["PaymentMode", "PaymentType", "PaymentInfo"],
+        &["PaymentMode", "PaymentType", "PaymentInfo", "MealPeriod"],
     ),
     ("tmpTaxTable", "INSERT", &[]),
-    ("tmpTaxTable", "UPDATE", &["BillNo", "Sub2"]),
+    (
+        "tmpTaxTable",
+        "UPDATE",
+        &["BillNo", "Sub2", "TYear", "TMonth", "TDay"],
+    ),
     ("tmpTaxTable", "DELETE", &[]),
     ("Trn", "INSERT", &[]),
     ("Invoice", "INSERT", &[]),
@@ -196,6 +200,11 @@ pub const MONEY_GRANTS: &[(&str, &str, &[&str])] = &[
     ("TaxTable", "INSERT", &[]),
     ("MemberPoint", "INSERT", &[]),
     ("ReOpenLog", "INSERT", &[]),
+    ("tmpARInv", "INSERT", &[]),
+    ("tmpCCInv", "INSERT", &[]),
+    ("ARInv", "DELETE", &[]),
+    ("CCInv", "DELETE", &[]),
+    ("TaxTable", "DELETE", &[]),
     ("tmpInvoice", "DELETE", &[]),
     ("tmpInvoiceInfo", "DELETE", &[]),
     ("tmpTrnInfo", "DELETE", &[]),
@@ -707,7 +716,7 @@ mod tests {
         assert!(q.ends_with("p.permission_name = 'UPDATE' AND p.major_id = OBJECT_ID(N'dbo.checkopenlog', N'U') AND p.minor_id IN (0, COLUMNPROPERTY(OBJECT_ID(N'dbo.checkopenlog', N'U'), N'LastAction', 'ColumnId')))))) THEN 1 ELSE 0 END"));
         // A column grant is checked on each column of script 180's list, skipping a column the build lacks.
         assert!(q.contains("(COL_LENGTH(N'dbo.tmpInvoice', N'PaymentInfo') IS NULL OR EXISTS ("));
-        assert_eq!(q.matches("COL_LENGTH(").count(), 8);
+        assert_eq!(q.matches("COL_LENGTH(").count(), 12);
         assert_eq!(
             q.matches(" AND (OBJECT_ID(").count(),
             MONEY_GRANTS.len() - 1
