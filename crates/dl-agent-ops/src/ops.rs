@@ -1187,6 +1187,8 @@ mod tests {
                 "fo.procReport.taRevenueStats@1",
                 "fo.procReport.itemPostedByFolio@1",
                 "fo.report.salespersonStays@1",
+                "fo.report.get.dailyRevenueSummary@1",
+                "fo.report.list.dailyRevenueReport@1",
             ]
         );
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its
