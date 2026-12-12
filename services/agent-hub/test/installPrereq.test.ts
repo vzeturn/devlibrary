@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../src/index';
-import { DOTNET48, SP1_X64 } from '../src/install/prereq';
+import { DOTNET48, prereqBlock, SP1_X64 } from '../src/install/prereq';
 import { installCommand, installScript } from '../src/install/script';
 import { setNow, T0, testEnv, type TestEnv } from './helpers';
 
@@ -273,5 +273,19 @@ describe('installer prerequisites (RT-2454)', () => {
     const w10 = run({ os: '10.0.19045.0', sp: '', releases: [0] });
     expect(w10).not.toContain('download');
     expect(w10).toMatch(/^ok \|/);
+  });
+});
+
+describe('script-scope variables under StrictMode (RT-2950)', () => {
+  it('assigns every $script: variable before its first read', () => {
+    const s = prereqBlock();
+    const names = new Set([...s.matchAll(/\$script:(\w+)/g)].map((m) => m[1]));
+    expect(names.has('Sp1Skipped')).toBe(true);
+    for (const n of names) {
+      const first = s.search(new RegExp('\\$script:' + n + '\\s*=(?!=)'));
+      const firstRead = s.search(new RegExp('\\$script:' + n + '(?!\\w)(?!\\s*=(?!=))'));
+      expect(first, n).toBeGreaterThanOrEqual(0);
+      expect(first, n).toBeLessThan(firstRead < 0 ? Infinity : firstRead);
+    }
   });
 });

@@ -18,6 +18,9 @@ export const DOTNET48 = {
 } as const;
 
 export const PREREQ_BLOCK = String.raw`# -- prerequisites (RT-2454): TLS 1.2 and .NET Framework 4.5+ on Windows 7 / Server 2008 R2.
+
+# Set-StrictMode (RT-2950): every script-scope variable is set before any read, on all paths.
+$script:Sp1Skipped = $false
 #    Idempotent: what is already there is left alone, so the same line run again after the
 #    reboot goes on to the install. Exit 3010 means "restart this PC, then run the same line".
 $DotNetMinRelease = 378389
