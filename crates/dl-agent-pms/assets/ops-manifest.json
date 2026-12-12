@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "fb65130bb127e066d81de0cce0e5eefee829ff7740765d51c62869fdd2c8a4e8",
+  "allowlist_hash": "9b9b6a735ea5e055eadb32268a709d2f80c1ae59079f9e33f95e4f0eacd7d369",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -356,7 +356,17 @@
     "SMILE_Bo_IsPosDatabaseDelete",
     "SMILE_Bo_GetTaxDefs",
     "SMILE_Bo_IsTaxCodeSave",
-    "SMILE_Bo_IsTaxTypeSave"
+    "SMILE_Bo_IsTaxTypeSave",
+    "SMILE_Bo_GetVatRates",
+    "SMILE_Bo_GetVatRateOn",
+    "SMILE_Bo_UpsertVatRate",
+    "SMILE_Bo_GetCitParams",
+    "SMILE_Bo_UpsertCitParam",
+    "SMILE_Bo_GetInterfaceSetting",
+    "SMILE_Bo_IsInterfaceSettingSave",
+    "SMILE_Bo_GetTrnAccountMaps",
+    "SMILE_Bo_IsAccountMapSave",
+    "SMILE_Bo_IsAccountMapDelete"
   ],
   "tables": [
     {
@@ -41244,6 +41254,510 @@
               "name": "Active",
               "type": "bit",
               "arg": "active"
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.is.vatRates",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GetVatRates",
+          "params": [
+            {
+              "name": "RateCode",
+              "type": "varchar",
+              "arg": "rateCode",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "OnDate",
+              "type": "date",
+              "arg": "onDate",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.is.vatRateOn",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GetVatRateOn",
+          "params": [
+            {
+              "name": "RateCode",
+              "type": "varchar",
+              "arg": "rateCode",
+              "size": 10
+            },
+            {
+              "name": "OnDate",
+              "type": "date",
+              "arg": "onDate"
+            },
+            {
+              "name": "ExclusionGroup",
+              "type": "varchar",
+              "arg": "exclusionGroup",
+              "size": 30,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.is.vatRateSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_UpsertVatRate",
+          "params": [
+            {
+              "name": "RateID",
+              "type": "int",
+              "arg": "rateID",
+              "nullable": true
+            },
+            {
+              "name": "RateCode",
+              "type": "varchar",
+              "arg": "rateCode",
+              "size": 10
+            },
+            {
+              "name": "RatePercent",
+              "type": "varchar",
+              "arg": "ratePercent",
+              "size": 10
+            },
+            {
+              "name": "EffectiveFrom",
+              "type": "date",
+              "arg": "effectiveFrom"
+            },
+            {
+              "name": "EffectiveTo",
+              "type": "date",
+              "arg": "effectiveTo",
+              "nullable": true
+            },
+            {
+              "name": "ExclusionGroup",
+              "type": "varchar",
+              "arg": "exclusionGroup",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "LegalRef",
+              "type": "nvarchar",
+              "arg": "legalRef",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.is.citParams",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GetCitParams",
+          "params": [
+            {
+              "name": "FiscalYear",
+              "type": "smallint",
+              "arg": "fiscalYear",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.is.citParamSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_UpsertCitParam",
+          "params": [
+            {
+              "name": "FiscalYear",
+              "type": "smallint",
+              "arg": "fiscalYear"
+            },
+            {
+              "name": "SizeClass",
+              "type": "varchar",
+              "arg": "sizeClass",
+              "size": 10
+            },
+            {
+              "name": "RatePercent",
+              "type": "varchar",
+              "arg": "ratePercent",
+              "size": 10
+            },
+            {
+              "name": "PriorYearRevenue",
+              "type": "varchar",
+              "arg": "priorYearRevenue",
+              "size": 24,
+              "nullable": true
+            },
+            {
+              "name": "RelatedPartyExcluded",
+              "type": "bit",
+              "arg": "relatedPartyExcluded"
+            },
+            {
+              "name": "NonDeductibleJson",
+              "type": "nvarchar",
+              "arg": "nonDeductibleJson",
+              "size": 2000
+            },
+            {
+              "name": "LegalRef",
+              "type": "nvarchar",
+              "arg": "legalRef",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.is.interfaceSetting",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GetInterfaceSetting",
+          "params": [
+            {
+              "name": "Source",
+              "type": "varchar",
+              "arg": "source",
+              "size": 10
+            },
+            {
+              "name": "HotelKey",
+              "type": "varchar",
+              "arg": "hotelKey",
+              "size": 50
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.is.interfaceSettingSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_IsInterfaceSettingSave",
+          "params": [
+            {
+              "name": "Source",
+              "type": "varchar",
+              "arg": "source",
+              "size": 10
+            },
+            {
+              "name": "HotelKey",
+              "type": "varchar",
+              "arg": "hotelKey",
+              "size": 50
+            },
+            {
+              "name": "RevenueJType",
+              "type": "varchar",
+              "arg": "revenueJType",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "PaymentJType",
+              "type": "varchar",
+              "arg": "paymentJType",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "BreakfastJType",
+              "type": "varchar",
+              "arg": "breakfastJType",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "MemberFeeJType",
+              "type": "varchar",
+              "arg": "memberFeeJType",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "MemberFeeTrnCode",
+              "type": "varchar",
+              "arg": "memberFeeTrnCode",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "MemberFeeTrnSub",
+              "type": "varchar",
+              "arg": "memberFeeTrnSub",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "BreakfastSplit",
+              "type": "bit",
+              "arg": "breakfastSplit"
+            },
+            {
+              "name": "PrintStyle",
+              "type": "varchar",
+              "arg": "printStyle",
+              "size": 20
+            },
+            {
+              "name": "TaxByDept",
+              "type": "bit",
+              "arg": "taxByDept"
+            },
+            {
+              "name": "FoDatabases",
+              "type": "nvarchar",
+              "arg": "foDatabases",
+              "size": 1000,
+              "nullable": true
+            },
+            {
+              "name": "ArJType",
+              "type": "varchar",
+              "arg": "arJType",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "PosDatabase",
+              "type": "varchar",
+              "arg": "posDatabase",
+              "size": 128,
+              "nullable": true
+            },
+            {
+              "name": "ExpectedRowVer",
+              "type": "varchar",
+              "arg": "expectedRowVer",
+              "size": 16,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.is.accountMaps",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GetTrnAccountMaps",
+          "params": [
+            {
+              "name": "Source",
+              "type": "varchar",
+              "arg": "source",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "HotelKey",
+              "type": "varchar",
+              "arg": "hotelKey",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "TransactionCode",
+              "type": "varchar",
+              "arg": "transactionCode",
+              "size": 10,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.is.accountMapSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_IsAccountMapSave",
+          "params": [
+            {
+              "name": "Source",
+              "type": "varchar",
+              "arg": "source",
+              "size": 10
+            },
+            {
+              "name": "HotelKey",
+              "type": "varchar",
+              "arg": "hotelKey",
+              "size": 50
+            },
+            {
+              "name": "TransactionCode",
+              "type": "varchar",
+              "arg": "transactionCode",
+              "size": 10
+            },
+            {
+              "name": "TransactionSubCode",
+              "type": "varchar",
+              "arg": "transactionSubCode",
+              "size": 10
+            },
+            {
+              "name": "LineRole",
+              "type": "varchar",
+              "arg": "lineRole",
+              "size": 20
+            },
+            {
+              "name": "AccountNo",
+              "type": "varchar",
+              "arg": "accountNo",
+              "size": 20
+            },
+            {
+              "name": "Description",
+              "type": "nvarchar",
+              "arg": "description",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "ExpectedRowVer",
+              "type": "varchar",
+              "arg": "expectedRowVer",
+              "size": 16,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.is.accountMapDelete",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_IsAccountMapDelete",
+          "params": [
+            {
+              "name": "MapID",
+              "type": "int",
+              "arg": "mapID"
+            },
+            {
+              "name": "ExpectedRowVer",
+              "type": "varchar",
+              "arg": "expectedRowVer",
+              "size": 16
             },
             {
               "name": "Actor",

@@ -1235,6 +1235,16 @@ mod tests {
                 "bo.is.taxDefs@1",
                 "bo.is.taxCodeSave@1",
                 "bo.is.taxTypeSave@1",
+                "bo.is.vatRates@1",
+                "bo.is.vatRateOn@1",
+                "bo.is.vatRateSave@1",
+                "bo.is.citParams@1",
+                "bo.is.citParamSave@1",
+                "bo.is.interfaceSetting@1",
+                "bo.is.interfaceSettingSave@1",
+                "bo.is.accountMaps@1",
+                "bo.is.accountMapSave@1",
+                "bo.is.accountMapDelete@1",
             ]
         );
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its
