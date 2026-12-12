@@ -252,7 +252,7 @@ fn module_ops_never_reach_a_hello_or_the_registry_hash() {
     // The hash and the op count of the registry before module ops existed.
     assert_eq!(
         r.hash,
-        "7786fb5d11d5388752c650bc7f40d2408f8879b2d07af3e1c40db80b2e076f15"
+        "46af532de9b044cea1e606e46286c8e4f4ec6847717dea92026683fdca8e0e1f"
     );
     assert_eq!(r.ops().len(), 653);
     assert_eq!(r.module_ops().len(), 32 + 79 + 43 + 165);

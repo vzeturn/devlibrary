@@ -1060,7 +1060,7 @@ mod tests {
                 "fo.masterdata.vip@1",
                 "fo.masterdata.wings@1",
                 "fo.pos.post@1",
-                "fo.procReport.birthdays@1",
+                "fo.procReport.birthdays@2",
                 "fo.procReport.checkoutToday@1",
                 "fo.procReport.inHouseGuests@1",
                 "fo.procReport.regForeigners@1",
