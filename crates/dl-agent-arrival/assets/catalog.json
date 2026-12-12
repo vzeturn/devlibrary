@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "operations": [
     {
       "name": "auth.login-user",
@@ -788,6 +788,12 @@
           "type": "String",
           "required": true,
           "maxLength": 100
+        },
+        {
+          "name": "PostGroup",
+          "type": "Int",
+          "required": false,
+          "maxLength": 0
         }
       ],
       "resultSets": [
@@ -3045,6 +3051,30 @@
       "invalidates": [
         "settings.ci-online"
       ],
+      "deferrable": false
+    },
+    {
+      "name": "settings.transaction-codes",
+      "kind": "read",
+      "procedure": "srCI_ListTransactionCodes",
+      "parameters": [],
+      "resultSets": [
+        {
+          "columns": [
+            "TransactionCode",
+            "TransactionSubCode",
+            "Description",
+            "TransactionGroup"
+          ],
+          "keyColumns": [
+            "TransactionCode",
+            "TransactionSubCode"
+          ]
+        }
+      ],
+      "cacheTtlSeconds": 600,
+      "maxRows": 2000,
+      "invalidates": null,
       "deferrable": false
     },
     {

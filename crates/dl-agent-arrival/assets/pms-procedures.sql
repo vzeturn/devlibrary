@@ -1,5 +1,5 @@
 -- MM-Arrival PMS procedure bundle (generated from DatabaseMigrator; do not edit by hand).
--- catalog-version: 7
+-- catalog-version: 8
 -- @@mmarrival:batch picture
 IF DB_ID('SMILE_PICTURE') IS NULL
             CREATE DATABASE SMILE_PICTURE
@@ -547,6 +547,24 @@ CREATE PROCEDURE dbo.srCI_GetCIOnlineSettings AS BEGIN SET NOCOUNT ON;
     SELECT SettingName, SettingValue, SettingDescription, TitleSetting FROM (VALUES
     ('CIOnlineShowRoom',(SELECT TOP 1 ISNULL(ParaString,'0') FROM dbo.GlobalParameter WITH (NOLOCK) WHERE ParaName='C.IOnlShowRoom'),'Indicates if the room number should be hidden during online check-in.','Hide Room Number')
     ) AS t(SettingName,SettingValue,SettingDescription,TitleSetting); END
+-- @@mmarrival:batch pms
+IF OBJECT_ID('dbo.srCI_ListTransactionCodes', 'P') IS NOT NULL DROP PROCEDURE dbo.srCI_ListTransactionCodes
+-- @@mmarrival:batch pms
+CREATE PROCEDURE dbo.srCI_ListTransactionCodes AS BEGIN SET NOCOUNT ON;
+    SELECT LTRIM(RTRIM(CAST(T.TransactionCode AS varchar(20)))) AS TransactionCode,
+           LTRIM(RTRIM(ISNULL(CAST(T.TransactionSubCode AS varchar(20)), ''))) AS TransactionSubCode,
+           T.Description, T.TransactionGroup
+    FROM dbo.TransactionCode T WITH (NOLOCK)
+    UNION ALL
+    -- The cashier's payment codes (dbo.Payment) resolve to a payment transaction code when posted; list them as group 2.
+    SELECT LTRIM(RTRIM(CAST(P.PaymentCode AS varchar(20)))), '', MAX(P.Description), 2
+    FROM dbo.Payment P WITH (NOLOCK)
+    WHERE LTRIM(RTRIM(ISNULL(CAST(P.PaymentCode AS varchar(20)), ''))) <> ''
+      AND NOT EXISTS (SELECT 1 FROM dbo.TransactionCode X WITH (NOLOCK)
+                      WHERE LTRIM(RTRIM(CAST(X.TransactionCode AS varchar(20)))) = LTRIM(RTRIM(CAST(P.PaymentCode AS varchar(20))))
+                        AND LTRIM(RTRIM(ISNULL(CAST(X.TransactionSubCode AS varchar(20)), ''))) = '')
+    GROUP BY LTRIM(RTRIM(CAST(P.PaymentCode AS varchar(20))))
+    ORDER BY 4, 1; END
 -- @@mmarrival:batch pms
 IF OBJECT_ID('dbo.srCI_UpdateCIOnlineSetting', 'P') IS NOT NULL DROP PROCEDURE dbo.srCI_UpdateCIOnlineSetting
 -- @@mmarrival:batch pms
@@ -3525,7 +3543,8 @@ CREATE PROCEDURE dbo.srCI_PostFolioPayment
     @PaymentTypeCode VARCHAR(20),
     @Reference       NVARCHAR(50) = NULL,
     @UserName        NVARCHAR(40) = NULL,
-    @RequestKey      VARCHAR(100)
+    @RequestKey      VARCHAR(100),
+    @PostGroup       INT = 2
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -3542,6 +3561,10 @@ BEGIN
     BEGIN RAISERROR('srCI_PostFolioPayment: the amount must be positive, nothing posted', 16, 2); RETURN; END
     IF @PayCode = '' OR @Key = ''
     BEGIN RAISERROR('srCI_PostFolioPayment: payment code and request key are required, nothing posted', 16, 3); RETURN; END
+    -- RT-2945: 2 = a payment code (default); 1 = a charge code, for City Ledger, which the PMS books as a charge-group
+    -- transaction code. Either way the line is posted as a credit on the bill.
+    IF ISNULL(@PostGroup, 0) NOT IN (1, 2)
+    BEGIN RAISERROR('srCI_PostFolioPayment: the code group must be 1 (charge) or 2 (payment), nothing posted', 16, 13); RETURN; END
 
     -- The request key is kept as the line's reference number (30 chars): a key already posted on this folio returns
     -- that first line instead of posting again, before any other check (a retry after the bill changed is a no-op).
@@ -3586,13 +3609,13 @@ BEGIN
     SELECT TOP 1 @TrnCode = LTRIM(RTRIM(P.TransactionCode)), @TrnSub = LTRIM(RTRIM(ISNULL(P.TransactionSubCode, ''))),
         @Desc = P.Description, @Cur = LTRIM(RTRIM(ISNULL(P.CurrencyCode, '')))
     FROM dbo.Payment P
-    WHERE UPPER(LTRIM(RTRIM(P.PaymentCode))) = @PayCode AND LTRIM(RTRIM(ISNULL(P.TransactionCode, ''))) <> ''
+    WHERE @PostGroup = 2 AND UPPER(LTRIM(RTRIM(P.PaymentCode))) = @PayCode AND LTRIM(RTRIM(ISNULL(P.TransactionCode, ''))) <> ''
     ORDER BY CASE WHEN P.HotelID = @HotelID THEN 0 ELSE 1 END;
     IF @TrnCode IS NULL
         SELECT TOP 1 @TrnCode = LTRIM(RTRIM(T.TransactionCode)), @TrnSub = LTRIM(RTRIM(ISNULL(T.TransactionSubCode, ''))),
             @Desc = T.Description, @Cur = LTRIM(RTRIM(ISNULL(T.CurrencyCode, '')))
         FROM dbo.TransactionCode T
-        WHERE UPPER(LTRIM(RTRIM(T.TransactionCode))) = @PayCode AND T.TransactionGroup = 2
+        WHERE UPPER(LTRIM(RTRIM(T.TransactionCode))) = @PayCode AND T.TransactionGroup = @PostGroup
         ORDER BY CASE WHEN LTRIM(RTRIM(ISNULL(T.TransactionSubCode, ''))) IN ('', '0', '00', '000') THEN 0 ELSE 1 END,
             CASE WHEN T.HotelID = @HotelID THEN 0 ELSE 1 END;
     -- The code as the transaction code table spells it (the tax lookup matches it exactly), and it must be a payment.
@@ -3601,8 +3624,8 @@ BEGIN
     WHERE UPPER(LTRIM(RTRIM(T.TransactionCode))) = UPPER(@TrnCode)
     ORDER BY CASE WHEN LTRIM(RTRIM(ISNULL(T.TransactionSubCode, ''))) = @TrnSub THEN 0
                   WHEN LTRIM(RTRIM(ISNULL(T.TransactionSubCode, ''))) IN ('', '0', '00', '000') THEN 1 ELSE 2 END;
-    IF @TrnCode IS NULL OR ISNULL(@Group, 0) <> 2
-    BEGIN ROLLBACK TRANSACTION; RAISERROR('srCI_PostFolioPayment: the payment code is not a PMS payment, nothing posted', 16, 8); RETURN; END
+    IF @TrnCode IS NULL OR ISNULL(@Group, 0) <> @PostGroup
+    BEGIN ROLLBACK TRANSACTION; RAISERROR('srCI_PostFolioPayment: the code is not a PMS payment (or City Ledger charge) code, nothing posted', 16, 8); RETURN; END
     IF @TrnSub = '' SET @TrnSub = '0';
     IF @Cur <> '' AND EXISTS (SELECT 1 FROM dbo.CurrencyDef WHERE IsBase = 1)
        AND NOT EXISTS (SELECT 1 FROM dbo.CurrencyDef WHERE IsBase = 1 AND UPPER(LTRIM(RTRIM(CurrencyCode))) = UPPER(@Cur))

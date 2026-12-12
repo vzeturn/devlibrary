@@ -7430,13 +7430,13 @@
     "journal_at": "\"2026-11-19T01:02:03.4567+00:00\""
   },
   "bundle": {
-    "bytes": 193546,
-    "bundle_hash": "a5d33ec1a8724cbe",
+    "bytes": 195243,
+    "bundle_hash": "ea7f8cc43ec08f88",
     "picture_hash": "26c979cd08417911",
-    "batches": 237,
+    "batches": 239,
     "phases": {
       "picture": 19,
-      "pms": 218
+      "pms": 220
     },
     "batch_hashes": [
       "pms:00d2c08d0a5e20af",
@@ -7444,7 +7444,7 @@
       "pms:b02f45adfa9a4b1b",
       "pms:6e4649f762f2da04",
       "pms:87d973b3ef294fd4",
-      "pms:a2aa28fc492c3518",
+      "pms:d82a3c83b4a5ccbd",
       "picture:1fcb8d964b7b2965",
       "picture:52e3a46fb3fc607d",
       "picture:0753ad033d9ec1fe",
@@ -7496,6 +7496,8 @@
       "pms:6d9103e082fead14",
       "pms:d66fb40122f4d05f",
       "pms:7c183c9c1ea1eb40",
+      "pms:898b8a41e7d17d0b",
+      "pms:1f393e313e979d02",
       "pms:93831615e417a6d3",
       "pms:5d1c50d48295b457",
       "pms:3181445d9208abf7",
@@ -7675,11 +7677,11 @@
       "pms:7971ede345eabf44",
       "pms:b45aa9deff6bc10b",
       "pms:07b4e287ec5c8a9e",
-      "pms:dc4d29645cc9d37c"
+      "pms:a244239e7366ce9d"
     ]
   },
   "catalog": {
-    "version": 7,
+    "version": 8,
     "operations": [
       {
         "name": "auth.login-user",
@@ -8468,6 +8470,12 @@
             "type": "String",
             "required": true,
             "maxLength": 100
+          },
+          {
+            "name": "PostGroup",
+            "type": "Int",
+            "required": false,
+            "maxLength": 0
           }
         ],
         "resultSets": [
@@ -10725,6 +10733,30 @@
         "invalidates": [
           "settings.ci-online"
         ],
+        "deferrable": false
+      },
+      {
+        "name": "settings.transaction-codes",
+        "kind": "read",
+        "procedure": "srCI_ListTransactionCodes",
+        "parameters": [],
+        "resultSets": [
+          {
+            "columns": [
+              "TransactionCode",
+              "TransactionSubCode",
+              "Description",
+              "TransactionGroup"
+            ],
+            "keyColumns": [
+              "TransactionCode",
+              "TransactionSubCode"
+            ]
+          }
+        ],
+        "cacheTtlSeconds": 600,
+        "maxRows": 2000,
+        "invalidates": null,
         "deferrable": false
       },
       {
