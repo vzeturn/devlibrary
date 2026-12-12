@@ -36702,7 +36702,7 @@
             {
               "name": "sBirthDate",
               "type": "varchar",
-              "arg": "date",
+              "arg": "birthDate",
               "size": 20
             }
           ]
