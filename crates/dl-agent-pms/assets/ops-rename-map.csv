@@ -611,3 +611,6 @@ pos.purRcp.recipe,pos.recipe.get,rename: SMILE domain area <family>.<area>.<verb
 pos.purRcp.recipes,pos.recipe.list,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 pos.shift.payments,pos.shift.list.payments,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 pos.tender.modes,pos.payment.list.modes,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+bo.is.foTrnEdits,bo.ar.list.foTrnEdits,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+bo.is.foTrnEditSave,bo.ar.save.foTrnEdit,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+bo.is.foTrnEditDelete,bo.ar.delete.foTrnEdit,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]

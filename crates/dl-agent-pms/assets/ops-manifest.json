@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "5e562f12ffa3ee2edb52fe4de9a778558faf13ab97da839ad3ef3a356db87fde",
+  "allowlist_hash": "16323d97f352671b5f65e33e2a6510f0f003702bb0ac2f740c4d5d289bdc98bf",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -343,7 +343,10 @@
     "rptDailyRevInDtl",
     "rptRoomNightAndRevenue",
     "rptTAStatisticRev",
-    "rpt_ItemPostedByFolio"
+    "rpt_ItemPostedByFolio",
+    "SMILE_Bo_GetFoTrnEdits",
+    "SMILE_Bo_UpsertFoTrnEditHex",
+    "SMILE_Bo_DeleteFoTrnEditHex"
   ],
   "tables": [
     {
@@ -40644,6 +40647,207 @@
             ],
             "max_rows": 10000
           }
+        }
+      ]
+    },
+    {
+      "name": "bo.is.foTrnEdits",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GetFoTrnEdits",
+          "params": [
+            {
+              "name": "HotelKey",
+              "type": "varchar",
+              "arg": "hotelKey",
+              "size": 50
+            },
+            {
+              "name": "BusinessDate",
+              "type": "date",
+              "arg": "businessDate"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.is.foTrnEditSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_UpsertFoTrnEditHex",
+          "params": [
+            {
+              "name": "HotelKey",
+              "type": "varchar",
+              "arg": "hotelKey",
+              "size": 50
+            },
+            {
+              "name": "BusinessDate",
+              "type": "date",
+              "arg": "businessDate"
+            },
+            {
+              "name": "TransactionID",
+              "type": "bigint",
+              "arg": "transactionId"
+            },
+            {
+              "name": "FolioNum",
+              "type": "int",
+              "arg": "folioNum"
+            },
+            {
+              "name": "BalanceCode",
+              "type": "varchar",
+              "arg": "balanceCode",
+              "size": 10
+            },
+            {
+              "name": "OrgTrnCode",
+              "type": "varchar",
+              "arg": "orgTrnCode",
+              "size": 10
+            },
+            {
+              "name": "OrgTrnSub",
+              "type": "varchar",
+              "arg": "orgTrnSub",
+              "size": 10
+            },
+            {
+              "name": "OrgAmount",
+              "type": "varchar",
+              "arg": "orgAmount",
+              "size": 40
+            },
+            {
+              "name": "OrgService",
+              "type": "varchar",
+              "arg": "orgService",
+              "size": 40
+            },
+            {
+              "name": "OrgSTax",
+              "type": "varchar",
+              "arg": "orgSTax",
+              "size": 40
+            },
+            {
+              "name": "OrgTax",
+              "type": "varchar",
+              "arg": "orgTax",
+              "size": 40
+            },
+            {
+              "name": "NewTrnCode",
+              "type": "varchar",
+              "arg": "newTrnCode",
+              "size": 10
+            },
+            {
+              "name": "NewTrnSub",
+              "type": "varchar",
+              "arg": "newTrnSub",
+              "size": 10
+            },
+            {
+              "name": "TrnDesc",
+              "type": "nvarchar",
+              "arg": "trnDesc",
+              "size": 150,
+              "nullable": true
+            },
+            {
+              "name": "SubAmount",
+              "type": "varchar",
+              "arg": "subAmount",
+              "size": 40
+            },
+            {
+              "name": "ServiceCharge",
+              "type": "varchar",
+              "arg": "serviceCharge",
+              "size": 40
+            },
+            {
+              "name": "STaxAmount",
+              "type": "varchar",
+              "arg": "sTaxAmount",
+              "size": 40
+            },
+            {
+              "name": "TaxAmount",
+              "type": "varchar",
+              "arg": "taxAmount",
+              "size": 40
+            },
+            {
+              "name": "ExpectedRowVer",
+              "type": "varchar",
+              "arg": "expectedRowVer",
+              "size": 16,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.is.foTrnEditDelete",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_DeleteFoTrnEditHex",
+          "params": [
+            {
+              "name": "HotelKey",
+              "type": "varchar",
+              "arg": "hotelKey",
+              "size": 50
+            },
+            {
+              "name": "TransactionID",
+              "type": "bigint",
+              "arg": "transactionId"
+            },
+            {
+              "name": "ExpectedRowVer",
+              "type": "varchar",
+              "arg": "expectedRowVer",
+              "size": 16
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
         }
       ]
     }
