@@ -5026,6 +5026,7 @@
         "pos.payment.get.memberPoints",
         "pos.payment.create.moneyCard",
         "pos.payment.add.moneyCardTopUp",
+        "pos.payment.pay.moneyCard",
         "pos.payment.get.moneyCardBalance",
         "pos.outlet.get.tableColumns",
         "pos.check.get.appliedVersion",
@@ -58059,7 +58060,7 @@
       "calls": [
         {
           "stmt": "pos.payment.add.moneyCardTopUp",
-          "sha256": "5cdff32b10e8484bf8fe10d6f9dc729044b950fd3bf10ac837f40fda7eb9c68d",
+          "sha256": "045baadeb997db6f279f0d5cd736f4dbfb5e04ef80a177f370d2db0429eabe62",
           "params": [
             {
               "name": "RVCNo",
@@ -58079,6 +58080,63 @@
             {
               "name": "Amount",
               "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.pay.moneyCard",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "pay",
+      "sub": "moneyCard",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.pay.moneyCard",
+          "sha256": "223ce1691b2c449f812faa8d08488bc705ed324942dff5c914a11e29501f67e4",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CardID",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Clerk",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Amount",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Reverse",
+              "type": "int",
               "nullable": false
             }
           ]

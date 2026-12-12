@@ -59,6 +59,8 @@ pub const COVERED_VERBS: [&str; 18] = [
     "order.rounding_set",
     "moneycard.issue",
     "moneycard.topup",
+    "moneycard.pay",
+    "moneycard.payvoid",
     "moneycard.balance",
     "order.giftcard_tender",
     "order.currency_tender",
