@@ -1060,7 +1060,7 @@ mod tests {
                 "fo.masterdata.vip@1",
                 "fo.masterdata.wings@1",
                 "fo.pos.post@1",
-                "fo.procReport.birthdays@1",
+                "fo.procReport.birthdays@2",
                 "fo.procReport.checkoutToday@1",
                 "fo.procReport.inHouseGuests@1",
                 "fo.procReport.regForeigners@1",
@@ -1235,6 +1235,8 @@ mod tests {
                 "bo.is.taxDefs@1",
                 "bo.is.taxCodeSave@1",
                 "bo.is.taxTypeSave@1",
+                "fo.report.get.dailyRevenueSummary@1",
+                "fo.report.list.dailyRevenueReport@1",
             ]
         );
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its
