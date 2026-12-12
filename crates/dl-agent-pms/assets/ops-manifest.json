@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "fb65130bb127e066d81de0cce0e5eefee829ff7740765d51c62869fdd2c8a4e8",
+  "allowlist_hash": "b3be1a5195b7aea61644731809462aca29505845d2c16ea2851a1f7558b75537",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -13,7 +13,7 @@
     "HSKPHousekeeping",
     "HSKPMovement",
     "LogIn",
-    "rpt_BirthDay",
+    "spHappyBirthDay",
     "Rpt_CheckOutToDay",
     "rptInHousedatetodate",
     "rptOccupancyForecast_General_TEST",
@@ -1089,6 +1089,23 @@
       ]
     },
     {
+      "name": "DailyRevenueReport",
+      "columns": [
+        "Alignment",
+        "cOrder",
+        "FontStyle",
+        "HotelID",
+        "MTDBudget",
+        "MTDLastYear",
+        "MTDThisYear",
+        "ReportDate",
+        "Title",
+        "Today",
+        "Y_1TD",
+        "YTD"
+      ]
+    },
+    {
       "name": "DefRVCList",
       "columns": [
         "DeptCode",
@@ -1134,6 +1151,13 @@
         "LinkCode",
         "MealPeriod",
         "RVC"
+      ]
+    },
+    {
+      "name": "DRDetailTable",
+      "columns": [
+        "HotelID",
+        "TransactionDate"
       ]
     },
     {
@@ -2659,6 +2683,14 @@
         "HotelID",
         "TypeCode",
         "TypeName"
+      ]
+    },
+    {
+      "name": "ProfileVisitDetail",
+      "columns": [
+        "ArrivalTime",
+        "HotelID",
+        "TotalRevenue"
       ]
     },
     {
@@ -30666,7 +30698,7 @@
     },
     {
       "name": "fo.procReport.birthdays",
-      "contract_ver": 1,
+      "contract_ver": 2,
       "kind": "read",
       "target": "FO",
       "target_db": "SMILE_FO",
@@ -30674,18 +30706,12 @@
       "idempotent": true,
       "calls": [
         {
-          "proc": "rpt_BirthDay",
+          "proc": "spHappyBirthDay",
           "params": [
             {
-              "name": "sFromDate",
+              "name": "sBirthDate",
               "type": "varchar",
-              "arg": "fromDate",
-              "size": 20
-            },
-            {
-              "name": "sToDate",
-              "type": "varchar",
-              "arg": "toDate",
+              "arg": "birthDate",
               "size": 20
             }
           ]
@@ -41252,6 +41278,206 @@
               "size": 30
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "fo.report.get.dailyRevenueSummary",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "DRDetailTable",
+            "columns": [
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<",
+                "param": {
+                  "name": "toExclusive",
+                  "type": "date",
+                  "arg": "toExclusive"
+                }
+              }
+            ],
+            "order_by": [
+              "HotelID"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "count",
+                "as": "lines"
+              }
+            ],
+            "group_by": [
+              "HotelID"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "ItemPosted",
+            "columns": [
+              "HotelID",
+              "FOC"
+            ],
+            "where": [
+              {
+                "column": "TrnDate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "TrnDate",
+                "op": "<",
+                "param": {
+                  "name": "toExclusive",
+                  "type": "date",
+                  "arg": "toExclusive"
+                }
+              }
+            ],
+            "order_by": [
+              "HotelID",
+              "FOC"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "count",
+                "as": "lines"
+              }
+            ],
+            "group_by": [
+              "HotelID",
+              "FOC"
+            ],
+            "date_bucket": []
+          }
+        },
+        {
+          "select": {
+            "table": "ProfileVisitDetail",
+            "columns": [
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "ArrivalTime",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "ArrivalTime",
+                "op": "<",
+                "param": {
+                  "name": "toExclusive",
+                  "type": "date",
+                  "arg": "toExclusive"
+                }
+              }
+            ],
+            "order_by": [
+              "HotelID"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "count",
+                "as": "lines"
+              },
+              {
+                "fn": "sum",
+                "column": "TotalRevenue",
+                "as": "revenue"
+              }
+            ],
+            "group_by": [
+              "HotelID"
+            ],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.dailyRevenueReport",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "DailyRevenueReport",
+            "columns": [
+              "ReportDate",
+              "cOrder",
+              "HotelID",
+              "Title",
+              "Today",
+              "MTDThisYear",
+              "MTDBudget",
+              "MTDLastYear",
+              "YTD",
+              "Y_1TD",
+              "FontStyle",
+              "Alignment"
+            ],
+            "where": [
+              {
+                "column": "ReportDate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "ReportDate",
+                "op": "<",
+                "param": {
+                  "name": "toExclusive",
+                  "type": "date",
+                  "arg": "toExclusive"
+                }
+              }
+            ],
+            "order_by": [
+              "ReportDate",
+              "cOrder"
+            ],
+            "max_rows": 10000
+          }
         }
       ]
     }
