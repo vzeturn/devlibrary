@@ -54118,7 +54118,7 @@
       "calls": [
         {
           "stmt": "pos.payment.add.currency",
-          "sha256": "b7bb1713d8c74d3cc2f71a6746b1be0669ce4b83691414b4d51c13fe9dce109c",
+          "sha256": "5a5cb17b2c38ac8099d45675319a0dfbcc67c5a855f664eacdf45f17132bd689",
           "params": [
             {
               "name": "RVCNo",
