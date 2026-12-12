@@ -47,6 +47,7 @@ ref=${DL_BUILD_REF:-$(git -C "$root" rev-parse HEAD)}
 [[ $ref =~ ^[0-9a-f]{40}$ ]] || die "DL_BUILD_REF must be a full commit sha"
 repo=${DL_BUILD_REPO:-$(git -C "$root" remote get-url origin | sed -E 's#^(https://github.com/|git@github.com:|.*/git/)##; s#\.git$##')}
 [ -n "${DL_AGENT_RELEASE_KEYS:-}" ] || DL_AGENT_RELEASE_KEYS=$(cat "$CFG/release.pub")
+"$(dirname "$0")/check-release-keys.sh" env
 export DL_AGENT_RELEASE_KEYS DL_BUILD_REF=$ref DL_BUILD_REPO=$repo DL_BUILD_VERSION=$v DL_BUILD_TARGETS="${TARGETS[*]}" \
   R2_ACCOUNT_ID R2_BUCKET FLY_BUILD_REGION=${FLY_BUILD_REGION:-sin} FLY_BUILD_IMAGE=${FLY_BUILD_IMAGE:-rust:1-bookworm} \
   FLY_BUILD_SIZE=${FLY_BUILD_SIZE:-performance-8x} FLY_BUILD_MEMORY=${FLY_BUILD_MEMORY:-16384}
