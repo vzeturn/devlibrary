@@ -18,3 +18,6 @@ POS WIN has no redeem/spend write (searched). Gap: nothing to port.
 
 ## Agent status
 Earn and reopen delete exist in CHECK_CLOSE / reopen (batches_money.rs, batches_folio.rs). Balance read not yet a verb. Spec only.
+
+## Known limits (RT-2107 implementation)
+Implemented as read-only `member.points_balance` (`pos.payment.get.memberPoints`). Redeem does not exist in POS WIN (nothing to port); earn stays in CHECK_CLOSE. MemberList columns (MemberID, MemberSubID) unverified; bootstrap grants not checked.

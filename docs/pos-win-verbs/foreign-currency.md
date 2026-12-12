@@ -16,3 +16,6 @@ Rates: CurrencyDef(CrCode, CrSymbol, DecNo, DecDiv); CrCode 1 is base; pref amou
 
 ## Agent status
 Base cash and pref amount are already written by `order.tender_add` (batches_money.rs TENDER_ADD). Missing: the per-currency tmpPayment rows (200/210). Spec only; not implemented.
+
+## Known limits (RT-2107 implementation)
+Implemented as `order.currency_tender` (`pos.payment.add.currency`); tmpTrn TrnOrg/TrnBase = -pay as specced. Not covered: foreign-currency change (rejected), TrnPref left 0, minimal PaymentMode handling (PType='CASH' lookup, `tender_not_configured`), bootstrap grants not checked.

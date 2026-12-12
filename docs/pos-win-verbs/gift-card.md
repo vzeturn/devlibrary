@@ -16,3 +16,6 @@ Void of a POS line (LocalVoidPOSTrn): reads the original MoneyCardTrn by RVC/Che
 
 ## Agent status
 issue/topup/balance exist (money_card.rs). Tender (301 + 720) not implemented. Spec only.
+
+## Known limits (RT-2107 implementation)
+Implemented as `order.giftcard_tender` (`pos.payment.add.giftCard`). Not covered: void path (negative amount), tmpPayment row (the spec lists none), and the bootstrap grants for the new writes were not checked.

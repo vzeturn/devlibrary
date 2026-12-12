@@ -165,7 +165,7 @@ INSERT INTO dbo.tmpTrn
      TrnQty, RVC, OrgCrCode, NewTrn, Refund, Status, OrderNo, OrgCheck, Rsv1)
 VALUES
     (@CT_IYear, @CT_IMonth, @CT_IDay, @CT_TrnSeq, @CheckNo, GETDATE(), @Cashier, 200, 0,
-     '0', 'Cash Payment', 0, 0, 0, @CT_Neg, 0, @CT_Neg, 0,
+     '0', 'Cash Payment', 0, 0, 0, @CT_Neg, @CT_Neg, @CT_Neg, 0,
      0, @RVCNo, 0, 1, 0, 1, 0, @CheckNo, '');
 
 DECLARE @CT_PayNo TABLE (v BIGINT);

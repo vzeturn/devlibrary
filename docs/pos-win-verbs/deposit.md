@@ -21,3 +21,6 @@ Procs: none. Receipt print is outside the DB.
 
 ## Agent status
 Spec only. Not implemented in dl-agent (see report). Proposed verbs: `moneycard.deposit_take`, `moneycard.deposit_release`, guarded by AccountStatus=0.
+
+## Known limits (RT-2107 implementation)
+Implemented as `order.deposit_settle` (`pos.payment.add.deposit`). Not covered: ICost units and scaling unverified, the FOC PaymentMode at zero total, the MoneyCardTrn match is by AccountID (assumption), bootstrap grants not checked.
