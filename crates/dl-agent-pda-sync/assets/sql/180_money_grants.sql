@@ -48,7 +48,39 @@ INSERT INTO @grants (obj, perm, col) VALUES
     (N'tmpCCInv',       N'DELETE', NULL),
     (N'checkopenlog',   N'UPDATE', N'isOpen'),
     (N'checkopenlog',   N'UPDATE', N'CloseTime'),
-    (N'checkopenlog',   N'UPDATE', N'LastAction');
+    (N'checkopenlog',   N'UPDATE', N'LastAction'),
+    -- check_reopen and check_void_closed (POS WIN ReOpenCheck, RT-1766 / RT-2107): the permanent rows move back to the tmp
+    -- tables with one ReOpenLog row, the member award rows go.
+    (N'Invoice',        N'DELETE', NULL),
+    (N'Payment',        N'DELETE', NULL),
+    (N'TaxTable',       N'DELETE', NULL),
+    (N'Trn',            N'DELETE', NULL),
+    (N'ARInv',          N'DELETE', NULL),
+    (N'CCInv',          N'DELETE', NULL),
+    (N'tmpInvoice',     N'INSERT', NULL),
+    (N'tmpARInv',       N'INSERT', NULL),
+    (N'tmpCCInv',       N'INSERT', NULL),
+    (N'tmpTrnInfo',     N'INSERT', NULL),
+    (N'tmpInvoice',     N'UPDATE', N'MealPeriod'),
+    (N'ReOpenLog',      N'INSERT', NULL),
+    (N'MemberPoint',    N'DELETE', NULL),
+    -- check_void_closed (RT-2107): cmdVoid_Click per line and HideCheck on the empty bill (the money-card row it negates is
+    -- covered by script 220's MoneyCardTrn INSERT).
+    (N'VoidTrn',        N'INSERT', NULL),
+    (N'TrnActivities',  N'INSERT', NULL),
+    (N'tmpTrnInfo',     N'UPDATE', N'Void'),
+    (N'tmpTrn',         N'UPDATE', N'DscRef'),
+    (N'CGTrn',          N'DELETE', NULL),
+    (N'Card_Trans',     N'DELETE', NULL),
+    (N'VoucherDtl',     N'DELETE', NULL),
+    (N'VoucherDtl',     N'UPDATE', NULL),
+    (N'VoucherType',    N'UPDATE', N'VoucherLastNum'),
+    (N'POSFolioTrn',    N'DELETE', NULL),
+    (N'checkopenlog',   N'INSERT', NULL),
+    (N'tmpInvoice',     N'UPDATE', N'LastChgTime'),
+    (N'tmpInvoice',     N'UPDATE', N'LastChgCashier'),
+    (N'InvoiceCxl',     N'INSERT', NULL),
+    (N'InvoiceCxl',     N'UPDATE', NULL);
 
 DECLARE @obj sysname, @perm nvarchar(10), @col sysname, @sql nvarchar(max);
 DECLARE g CURSOR LOCAL FAST_FORWARD FOR SELECT obj, perm, col FROM @grants;

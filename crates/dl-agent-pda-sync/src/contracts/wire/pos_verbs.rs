@@ -1,0 +1,269 @@
+//! The POS WIN verbs of RT-2107 beyond the FOC settle: gift card tender, foreign currency tender, deposit settle and
+//! the member points balance read (specs in docs/pos-win-verbs). Verb names live in [`super::money_command_types`].
+
+use dl_decimal::Decimal;
+
+use crate::contracts::json::{self, WireJson};
+use crate::contracts::utf16_len;
+use crate::util::stj::{Obj, ReadError, Writer};
+
+/// Rejection reasons of these verbs (snake_case in `last_error`), on top of the money and money card reasons.
+pub mod pos_verb_reasons {
+    /// The card has no balance left.
+    pub const GIFTCARD_NO_BALANCE: &str = "giftcard_no_balance";
+    /// The amount is above the card balance.
+    pub const GIFTCARD_INSUFFICIENT: &str = "giftcard_insufficient";
+    /// The amount is above what the check still owes.
+    pub const GIFTCARD_OVER_DUE: &str = "giftcard_over_due";
+    /// A `ROOM` card is a room charge, not a gift card tender.
+    pub const GIFTCARD_IS_ROOM: &str = "giftcard_is_room";
+    /// The currency is not a `dbo.CurrencyDef` row (or is the base currency).
+    pub const CURRENCY_UNKNOWN: &str = "currency_unknown";
+    /// Base cash plus the foreign amount in base minus the change is not the amount paid.
+    pub const TENDER_UNBALANCED: &str = "tender_unbalanced";
+    /// The amount paid is above what the check still owes.
+    pub const TENDER_OVER_DUE: &str = "tender_over_due";
+    /// The card is under its limit once the deposit is taken (POS WIN "card under limit").
+    pub const CARD_UNDER_LIMIT: &str = "card_under_limit";
+}
+
+fn blank(s: &str) -> bool {
+    s.trim().is_empty()
+}
+
+const MAX_CASHIER: usize = 10;
+const MAX_MONEY: i64 = 9_999_999_999;
+
+fn header_problem(rvc_no: i32, check_no: i64, cashier: &str) -> Option<&'static str> {
+    if rvc_no <= 0 {
+        return Some("rvc_no must be positive");
+    }
+    if check_no <= 0 {
+        return Some("check_no must be positive");
+    }
+    if blank(cashier) || utf16_len(cashier) > MAX_CASHIER {
+        return Some("cashier must be 1..10 characters");
+    }
+    None
+}
+
+fn card_problem(card_id: &str) -> Option<&'static str> {
+    if blank(card_id) || utf16_len(card_id) > 30 {
+        return Some("card_id must be 1..30 characters");
+    }
+    None
+}
+
+fn in_range(d: Decimal) -> bool {
+    d >= Decimal::ZERO && d <= Decimal::from(MAX_MONEY)
+}
+
+/// Payload of `order.giftcard_tender`: `amount` (base currency, positive) is drawn from the card onto the check.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct OrderGiftcardTenderPayload {
+    /// RVC.
+    pub rvc_no: i32,
+    /// Check.
+    pub check_no: i64,
+    /// Cashier.
+    pub cashier: String,
+    /// Card number (`MoneyCardAccount.CardID`).
+    pub card_id: String,
+    /// Amount taken from the card, base currency.
+    pub amount: Decimal,
+    /// Line label; empty uses the GlobPara `MCardName`.
+    pub note: Option<String>,
+}
+
+impl OrderGiftcardTenderPayload {
+    /// The validation problem, `None` when valid.
+    pub fn problem(&self) -> Option<&'static str> {
+        if let Some(p) = header_problem(self.rvc_no, self.check_no, &self.cashier) {
+            return Some(p);
+        }
+        if let Some(p) = card_problem(&self.card_id) {
+            return Some(p);
+        }
+        if self.amount <= Decimal::ZERO || !in_range(self.amount) {
+            return Some("amount must be in (0, 9999999999]");
+        }
+        if self.note.as_deref().is_some_and(|n| utf16_len(n) > 40) {
+            return Some("note must be at most 40 characters");
+        }
+        None
+    }
+}
+
+impl WireJson for OrderGiftcardTenderPayload {
+    fn write_json(&self, w: &mut Writer) {
+        w.begin_object();
+        w.key("rvc_no").int(self.rvc_no.into());
+        w.key("check_no").int(self.check_no);
+        w.key("cashier").string(&self.cashier);
+        w.key("card_id").string(&self.card_id);
+        w.key("amount").decimal(&self.amount);
+        json::opt_str(w, "note", &self.note);
+        w.end_object();
+    }
+
+    fn read_json(o: Obj<'_>) -> Result<Self, ReadError> {
+        Ok(OrderGiftcardTenderPayload {
+            rvc_no: o.int("rvc_no")?,
+            check_no: o.int("check_no")?,
+            cashier: o.string("cashier")?,
+            card_id: o.string("card_id")?,
+            amount: o.decimal("amount")?,
+            note: o.opt_string("note")?,
+        })
+    }
+}
+
+/// Payload of `order.currency_tender`: one cash settlement with base cash and one foreign currency
+/// (`pay_base = base_cash + foreign_base - change_base`, all in the base currency except `foreign_amount`).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct OrderCurrencyTenderPayload {
+    /// RVC.
+    pub rvc_no: i32,
+    /// Check.
+    pub check_no: i64,
+    /// Cashier.
+    pub cashier: String,
+    /// What the check is paid with, base currency.
+    pub pay_base: Decimal,
+    /// Base currency cash handed over.
+    pub base_cash: Decimal,
+    /// The foreign currency (`CurrencyDef.CrCode`, above 1).
+    pub cr_code: i32,
+    /// Foreign cash handed over, in that currency.
+    pub foreign_amount: Decimal,
+    /// The foreign cash in base currency.
+    pub foreign_base: Decimal,
+    /// Change given back in base currency.
+    pub change_base: Decimal,
+}
+
+impl OrderCurrencyTenderPayload {
+    /// The validation problem, `None` when valid.
+    pub fn problem(&self) -> Option<&'static str> {
+        if let Some(p) = header_problem(self.rvc_no, self.check_no, &self.cashier) {
+            return Some(p);
+        }
+        if self.pay_base <= Decimal::ZERO || !in_range(self.pay_base) {
+            return Some("pay_base must be in (0, 9999999999]");
+        }
+        if !in_range(self.base_cash) || !in_range(self.foreign_base) || !in_range(self.change_base)
+        {
+            return Some("amounts must be in [0, 9999999999]");
+        }
+        if self.cr_code <= 1 || self.cr_code > 9999 {
+            return Some("cr_code must be in 2..9999");
+        }
+        if self.foreign_amount <= Decimal::ZERO || !in_range(self.foreign_amount) {
+            return Some("foreign_amount must be in (0, 9999999999]");
+        }
+        None
+    }
+}
+
+impl WireJson for OrderCurrencyTenderPayload {
+    fn write_json(&self, w: &mut Writer) {
+        w.begin_object();
+        w.key("rvc_no").int(self.rvc_no.into());
+        w.key("check_no").int(self.check_no);
+        w.key("cashier").string(&self.cashier);
+        w.key("pay_base").decimal(&self.pay_base);
+        w.key("base_cash").decimal(&self.base_cash);
+        w.key("cr_code").int(self.cr_code.into());
+        w.key("foreign_amount").decimal(&self.foreign_amount);
+        w.key("foreign_base").decimal(&self.foreign_base);
+        w.key("change_base").decimal(&self.change_base);
+        w.end_object();
+    }
+
+    fn read_json(o: Obj<'_>) -> Result<Self, ReadError> {
+        Ok(OrderCurrencyTenderPayload {
+            rvc_no: o.int("rvc_no")?,
+            check_no: o.int("check_no")?,
+            cashier: o.string("cashier")?,
+            pay_base: o.decimal("pay_base")?,
+            base_cash: o.decimal("base_cash")?,
+            cr_code: o.int("cr_code")?,
+            foreign_amount: o.decimal("foreign_amount")?,
+            foreign_base: o.decimal("foreign_base")?,
+            change_base: o.decimal("change_base")?,
+        })
+    }
+}
+
+/// Payload of `order.deposit_settle`: take or release the card deposit of a check so that it equals the deposit its
+/// lines require (`ItemDef.ICost` x qty).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct OrderDepositSettlePayload {
+    /// RVC.
+    pub rvc_no: i32,
+    /// Check.
+    pub check_no: i64,
+    /// Cashier.
+    pub cashier: String,
+    /// Card number (`MoneyCardAccount.CardID`).
+    pub card_id: String,
+}
+
+impl OrderDepositSettlePayload {
+    /// The validation problem, `None` when valid.
+    pub fn problem(&self) -> Option<&'static str> {
+        header_problem(self.rvc_no, self.check_no, &self.cashier)
+            .or_else(|| card_problem(&self.card_id))
+    }
+}
+
+impl WireJson for OrderDepositSettlePayload {
+    fn write_json(&self, w: &mut Writer) {
+        w.begin_object();
+        w.key("rvc_no").int(self.rvc_no.into());
+        w.key("check_no").int(self.check_no);
+        w.key("cashier").string(&self.cashier);
+        w.key("card_id").string(&self.card_id);
+        w.end_object();
+    }
+
+    fn read_json(o: Obj<'_>) -> Result<Self, ReadError> {
+        Ok(OrderDepositSettlePayload {
+            rvc_no: o.int("rvc_no")?,
+            check_no: o.int("check_no")?,
+            cashier: o.string("cashier")?,
+            card_id: o.string("card_id")?,
+        })
+    }
+}
+
+/// Payload of `member.points_balance`: the sum of `MemberPoint.Point` of one member.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct MemberPointsBalancePayload {
+    /// `MemberList.MemberID`.
+    pub member_id: String,
+}
+
+impl MemberPointsBalancePayload {
+    /// The validation problem, `None` when valid.
+    pub fn problem(&self) -> Option<&'static str> {
+        if blank(&self.member_id) || utf16_len(&self.member_id) > 30 {
+            return Some("member_id must be 1..30 characters");
+        }
+        None
+    }
+}
+
+impl WireJson for MemberPointsBalancePayload {
+    fn write_json(&self, w: &mut Writer) {
+        w.begin_object();
+        w.key("member_id").string(&self.member_id);
+        w.end_object();
+    }
+
+    fn read_json(o: Obj<'_>) -> Result<Self, ReadError> {
+        Ok(MemberPointsBalancePayload {
+            member_id: o.string("member_id")?,
+        })
+    }
+}

@@ -26,6 +26,7 @@ mod pos_order_residue;
 mod pos_po_number_read;
 mod pos_revenue;
 mod pos_stock;
+mod pos_verbs;
 mod print;
 mod site_commands;
 mod site_events;
@@ -45,6 +46,7 @@ mod txn_stock;
 mod txn_stock_count;
 mod txn_stock_issue;
 mod txn_stock_receipt;
+mod void_closed;
 
 pub use blobs::{SyncBlobRef, SyncBlobRefBatch, SyncBlobRefsAck, blob_contract};
 pub use check_admin::{OrderCheckLockPayload, OrderCheckOwnerPayload, check_lock_modes};
@@ -100,6 +102,10 @@ pub use pos_po_number_read::{PosPoNumberReadPayload, PosPoNumberReadResult, PosP
 pub use pos_revenue::{PosRevenueDay, PosRevenueSummaryPayload, PosRevenueSummaryResult};
 pub use pos_stock::{
     PosStockBalance, PosStockBalancePayload, PosStockBalanceResult, pos_stock_types,
+};
+pub use pos_verbs::{
+    MemberPointsBalancePayload, OrderCurrencyTenderPayload, OrderDepositSettlePayload,
+    OrderGiftcardTenderPayload, pos_verb_reasons,
 };
 pub use print::{
     PrintQueueAutoFill, PrintQueueInfo, PrintQueueReport, PrintQueueReportResult,
@@ -177,4 +183,7 @@ pub use txn_stock_issue::{
 pub use txn_stock_receipt::{
     TxnStockReceiptLine, TxnStockReceiptPayload, TxnStockReceiptResult, stock_receipt_hash_line,
     txn_stock_receipt_scope, txn_stock_receipt_types,
+};
+pub use void_closed::{
+    OrderCheckVoidClosedPayload, OrderCheckVoidClosedResult, void_closed_command_reasons,
 };

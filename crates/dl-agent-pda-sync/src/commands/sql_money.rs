@@ -7,12 +7,16 @@ use dl_tds::{Param, ParamValue, Results, Value};
 use super::batches_foc::FOC_SETTLE;
 use super::batches_folio::CHECK_REOPEN;
 use super::batches_money as b;
+use super::batches_void_closed::CHECK_VOID_CLOSED;
 use super::error::{CommandError, Result};
 use super::sql;
 use super::sql_store::SqlSiteCommandUnit;
-use super::units::{FolioReversal, OrderCloseOutcome, OrderPostOutcome, OrderReopenOutcome};
+use super::units::{
+    FolioReversal, OrderCloseOutcome, OrderPostOutcome, OrderReopenOutcome, OrderVoidClosedOutcome,
+};
 use crate::contracts::wire::{
-    OrderCheckClosePayload, OrderCheckCloseResult, OrderCheckReopenPayload, OrderFocSettlePayload,
+    OrderCheckClosePayload, OrderCheckCloseResult, OrderCheckReopenPayload,
+    OrderCheckVoidClosedPayload, OrderCheckVoidClosedResult, OrderFocSettlePayload,
     OrderRoomChargePayload, OrderTenderAddPayload, OrderTenderRemovePayload,
 };
 use crate::util::ctx::Ctx;
@@ -106,11 +110,22 @@ pub fn check_reopen_parameters(p: &OrderCheckReopenPayload) -> Vec<Param> {
     ]
 }
 
+/// The parameters of [`CHECK_VOID_CLOSED`] (RT-2107): the bill's keys, the cashier (clerk and approver) and the reason as
+/// given (trimmed); the batch encodes it for `VoidTrn.StsCode1` and cuts it to that column's width.
+pub fn check_void_closed_parameters(p: &OrderCheckVoidClosedPayload) -> Vec<Param> {
+    vec![
+        rvc(p.rvc_no),
+        check(p.check_no),
+        sql::text_param("Cashier", Some(&p.cashier)),
+        sql::text_param("Reason", Some(p.reason.trim())),
+    ]
+}
+
 /// A money batch's status row: `IsOut`, the reason text and the whole row.
-struct MoneyStatusRow<'a> {
-    is_out: i32,
-    reason: String,
-    values: &'a dl_tds::Row,
+pub(super) struct MoneyStatusRow<'a> {
+    pub(super) is_out: i32,
+    pub(super) reason: String,
+    pub(super) values: &'a dl_tds::Row,
 }
 
 impl MoneyStatusRow<'_> {
@@ -122,7 +137,7 @@ impl MoneyStatusRow<'_> {
 /// The last row of the last result set whose first column is `IsOut` and that has at
 /// least `columns` columns (a vendor proc the batch calls may emit sets of its own
 /// before it).
-fn status_row(r: &Results, columns: usize) -> Result<Option<MoneyStatusRow<'_>>> {
+pub(super) fn status_row(r: &Results, columns: usize) -> Result<Option<MoneyStatusRow<'_>>> {
     let mut status = None;
     for set in r.sets() {
         if !sql::first_column_is(set, "IsOut", columns) {
@@ -140,7 +155,7 @@ fn status_row(r: &Results, columns: usize) -> Result<Option<MoneyStatusRow<'_>>>
 }
 
 /// `Convert.ToDecimal` of a column that must not be NULL.
-fn decimal(row: &MoneyStatusRow<'_>, i: usize) -> Result<dl_decimal::Decimal> {
+pub(super) fn decimal(row: &MoneyStatusRow<'_>, i: usize) -> Result<dl_decimal::Decimal> {
     row.value(i).map_or_else(
         || {
             Err(CommandError::invalid(
@@ -276,6 +291,37 @@ pub(super) fn reopen_check(
         return Ok(OrderReopenOutcome::refused(&row.reason));
     }
     Ok(OrderReopenOutcome::done(FolioReversal {
+        folio_reversed: sql::int32(row.values, 2)? != 0,
+        folio_num: sql::int64(row.values, 3)?,
+        reversed_lines: sql::int32(row.values, 4)?,
+        reversed_amount: decimal(&row, 5)?,
+    }))
+}
+
+pub(super) fn void_closed_check(
+    u: &mut SqlSiteCommandUnit<'_>,
+    p: &OrderCheckVoidClosedPayload,
+    ctx: &Ctx,
+) -> Result<OrderVoidClosedOutcome> {
+    let r = sql::query(
+        u.c,
+        CHECK_VOID_CLOSED,
+        &check_void_closed_parameters(p),
+        ctx,
+    )?;
+    let Some(row) = status_row(&r, 8)? else {
+        return Err(CommandError::invalid(
+            "The closed-bill void batch returned no status row.",
+        ));
+    };
+    if row.is_out != 0 {
+        return Ok(OrderVoidClosedOutcome::refused(&row.reason));
+    }
+    Ok(OrderVoidClosedOutcome::done(OrderCheckVoidClosedResult {
+        rvc_no: p.rvc_no,
+        check_no: p.check_no,
+        voided_lines: sql::int32(row.values, 6)?,
+        voided_total: decimal(&row, 7)?,
         folio_reversed: sql::int32(row.values, 2)? != 0,
         folio_num: sql::int64(row.values, 3)?,
         reversed_lines: sql::int32(row.values, 4)?,

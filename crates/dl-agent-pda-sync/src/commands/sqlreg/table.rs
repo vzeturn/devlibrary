@@ -19,6 +19,7 @@ use dl_tds::{Param, ParamValue};
 
 use super::super::batches_foc::FOC_SETTLE;
 use super::super::batches_folio::CHECK_REOPEN;
+use super::super::batches_void_closed::CHECK_VOID_CLOSED;
 use super::super::{
     batches_discount, batches_money, batches_other_pay, fo_common, fo_inhouse, pos_bills,
     pos_revenue, sql_discount, sql_fo_ar, sql_fo_guest_picture, sql_fo_hotel_date,
@@ -354,7 +355,8 @@ fn writes() -> Vec<D> {
                 &sql_discount::discount_remove_parameters(&p::OrderDiscountRemovePayload::default()),
             )],
         ),
-        // order.check_close (with the PostToSmile folio post inside the batch) / order.check_reopen
+        // order.check_close (with the PostToSmile folio post inside the batch) / order.check_reopen /
+        // order.check_void_closed
         w(
             "pos.check.close.bill",
             POS,
@@ -369,6 +371,55 @@ fn writes() -> Vec<D> {
             vec![built(
                 CHECK_REOPEN,
                 &sql_money::check_reopen_parameters(&p::OrderCheckReopenPayload::default()),
+            )],
+        ),
+        w(
+            "pos.check.cancel.closedBill",
+            POS,
+            vec![built(
+                CHECK_VOID_CLOSED,
+                &sql_money::check_void_closed_parameters(&p::OrderCheckVoidClosedPayload::default()),
+            )],
+        ),
+        // order.giftcard_tender / order.currency_tender / order.deposit_settle / member.points_balance
+        w(
+            "pos.payment.add.giftCard",
+            POS,
+            vec![built(
+                super::super::batches_pos_verbs::GIFTCARD_TENDER,
+                &super::super::params::giftcard_tender_parameters(
+                    &p::OrderGiftcardTenderPayload::default(),
+                ),
+            )],
+        ),
+        w(
+            "pos.payment.add.currency",
+            POS,
+            vec![built(
+                super::super::batches_pos_verbs::CURRENCY_TENDER,
+                &super::super::params::currency_tender_parameters(
+                    &p::OrderCurrencyTenderPayload::default(),
+                ),
+            )],
+        ),
+        w(
+            "pos.payment.add.deposit",
+            POS,
+            vec![built(
+                super::super::batches_pos_verbs::DEPOSIT_SETTLE,
+                &super::super::params::deposit_settle_parameters(
+                    &p::OrderDepositSettlePayload::default(),
+                ),
+            )],
+        ),
+        d(
+            "pos.payment.get.memberPoints",
+            POS,
+            vec![built(
+                super::super::batches_pos_verbs::POINTS_BALANCE,
+                &super::super::params::member_points_parameters(
+                    &p::MemberPointsBalancePayload::default(),
+                ),
             )],
         ),
         // moneycard.issue / moneycard.topup / moneycard.balance

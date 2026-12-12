@@ -1,0 +1,110 @@
+//! The RT-2107 POS verbs after `order.foc_settle`: gift card tender, foreign currency tender, deposit settle (order
+//! verbs answering with the check read in the command transaction) and the member points read. A refusal writes
+//! nothing and is logged.
+
+use dl_json::{Map, Value as Json};
+
+use super::SiteCommandExecutor;
+use crate::commands::error::Result;
+use crate::contracts::wire::{
+    MemberPointsBalancePayload, OrderCurrencyTenderPayload, OrderDepositSettlePayload,
+    OrderGiftcardTenderPayload, SyncCommand, SyncCommandResult,
+};
+use crate::util::ctx::Ctx;
+
+impl SiteCommandExecutor {
+    /// `order.giftcard_tender`: one 720 tender line paid from the card account.
+    pub(super) fn giftcard_tender(&self, c: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
+        let p = match self.payload(
+            c,
+            "an order.giftcard_tender",
+            OrderGiftcardTenderPayload::problem,
+        ) {
+            Ok(p) => p,
+            Err(r) => return Ok(*r),
+        };
+        self.run_guarded(
+            c,
+            &mut |unit, t| {
+                let posted = unit.orders().add_giftcard(&p, t)?;
+                if let Some(reason) = &posted.reason {
+                    return Ok(self.reject(c, reason));
+                }
+                self.applied_check(c, unit, p.rvc_no, p.check_no, t, Some(posted.trn_seq), None)
+            },
+            ctx,
+        )
+    }
+
+    /// `order.currency_tender`: the cash line with one payment row per currency.
+    pub(super) fn currency_tender(&self, c: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
+        let p = match self.payload(
+            c,
+            "an order.currency_tender",
+            OrderCurrencyTenderPayload::problem,
+        ) {
+            Ok(p) => p,
+            Err(r) => return Ok(*r),
+        };
+        self.run_guarded(
+            c,
+            &mut |unit, t| {
+                let posted = unit.orders().add_currency(&p, t)?;
+                if let Some(reason) = &posted.reason {
+                    return Ok(self.reject(c, reason));
+                }
+                self.applied_check(c, unit, p.rvc_no, p.check_no, t, Some(posted.trn_seq), None)
+            },
+            ctx,
+        )
+    }
+
+    /// `order.deposit_settle`: the deposit taken or released; `trn_seq` is 0 when it already matched.
+    pub(super) fn deposit_settle(&self, c: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
+        let p = match self.payload(
+            c,
+            "an order.deposit_settle",
+            OrderDepositSettlePayload::problem,
+        ) {
+            Ok(p) => p,
+            Err(r) => return Ok(*r),
+        };
+        self.run_guarded(
+            c,
+            &mut |unit, t| {
+                let posted = unit.orders().settle_deposit(&p, t)?;
+                if let Some(reason) = &posted.reason {
+                    return Ok(self.reject(c, reason));
+                }
+                let seq = (posted.trn_seq > 0).then_some(posted.trn_seq);
+                self.applied_check(c, unit, p.rvc_no, p.check_no, t, seq, None)
+            },
+            ctx,
+        )
+    }
+
+    /// `member.points_balance`: the point balance of a member, nothing written.
+    pub(super) fn points_balance(&self, c: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
+        let p = match self.payload(
+            c,
+            "a member.points_balance",
+            MemberPointsBalancePayload::problem,
+        ) {
+            Ok(p) => p,
+            Err(r) => return Ok(*r),
+        };
+        self.run_guarded(
+            c,
+            &mut |unit, t| match unit.orders().member_points(&p, t)? {
+                Err(reason) => Ok(self.reject(c, &reason)),
+                Ok(points) => {
+                    let mut detail = Map::new();
+                    detail.insert("member_id".to_owned(), Json::from(p.member_id.trim()));
+                    detail.insert("points".to_owned(), Json::from(points.to_string()));
+                    Ok(self.applied(c, Some(Json::Object(detail))))
+                }
+            },
+            ctx,
+        )
+    }
+}

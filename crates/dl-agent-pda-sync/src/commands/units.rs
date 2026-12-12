@@ -23,14 +23,17 @@ use super::txn_room_charge::TxnRoomChargeUnit;
 use crate::contracts::mapping::VendorRow;
 use crate::contracts::wire::StaffClerk;
 use crate::contracts::wire::{
-    OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckCloseResult, OrderCheckLine,
-    OrderCheckLockPayload, OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckOwnerPayload,
-    OrderCheckReopenPayload, OrderCheckResult, OrderComboPostPayload, OrderCoversPayload,
+    MemberPointsBalancePayload, OrderCheckCancelEmptyPayload, OrderCheckClosePayload,
+    OrderCheckCloseResult, OrderCheckLine, OrderCheckLockPayload, OrderCheckMergePayload,
+    OrderCheckOpenPayload, OrderCheckOwnerPayload, OrderCheckReopenPayload, OrderCheckResult,
+    OrderCheckVoidClosedPayload, OrderCheckVoidClosedResult, OrderComboPostPayload,
+    OrderCoversPayload, OrderCurrencyTenderPayload, OrderDepositSettlePayload,
     OrderDiscountApplyPayload, OrderDiscountApplyResult, OrderDiscountRemovePayload,
-    OrderDiscountRemoveResult, OrderFocSettlePayload, OrderItemPostPayload, OrderItemVoidPayload,
-    OrderItemsMovePayload, OrderPoNumberPayload, OrderRoomChargePayload, OrderRoundingSetPayload,
-    OrderSendPayload, OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload,
-    OrderTenderRemovePayload, OrderTipAddPayload, ReservationSavePayload, SyncCommandResult,
+    OrderDiscountRemoveResult, OrderFocSettlePayload, OrderGiftcardTenderPayload,
+    OrderItemPostPayload, OrderItemVoidPayload, OrderItemsMovePayload, OrderPoNumberPayload,
+    OrderRoomChargePayload, OrderRoundingSetPayload, OrderSendPayload, OrderTableChangePayload,
+    OrderTableTransferPayload, OrderTenderAddPayload, OrderTenderRemovePayload, OrderTipAddPayload,
+    ReservationSavePayload, SyncCommandResult,
 };
 use crate::util::ctx::Ctx;
 
@@ -330,6 +333,54 @@ pub trait OrderCommandUnit {
         ))
     }
 
+    /// `order.giftcard_tender` (RT-2107): the card debit and the 720 line, or the refusal.
+    fn add_giftcard(
+        &mut self,
+        p: &OrderGiftcardTenderPayload,
+        ctx: &Ctx,
+    ) -> Result<OrderPostOutcome> {
+        let _ = (p, ctx);
+        Err(CommandError::invalid(
+            "This order unit does not run order.giftcard_tender.",
+        ))
+    }
+
+    /// `order.currency_tender` (RT-2107): the cash line and its currency rows, or the refusal.
+    fn add_currency(
+        &mut self,
+        p: &OrderCurrencyTenderPayload,
+        ctx: &Ctx,
+    ) -> Result<OrderPostOutcome> {
+        let _ = (p, ctx);
+        Err(CommandError::invalid(
+            "This order unit does not run order.currency_tender.",
+        ))
+    }
+
+    /// `order.deposit_settle` (RT-2107): the deposit row taken or released (0 when none), or the refusal.
+    fn settle_deposit(
+        &mut self,
+        p: &OrderDepositSettlePayload,
+        ctx: &Ctx,
+    ) -> Result<OrderPostOutcome> {
+        let _ = (p, ctx);
+        Err(CommandError::invalid(
+            "This order unit does not run order.deposit_settle.",
+        ))
+    }
+
+    /// `member.points_balance` (RT-2107): the member's point balance, or the refusal reason.
+    fn member_points(
+        &mut self,
+        p: &MemberPointsBalancePayload,
+        ctx: &Ctx,
+    ) -> Result<std::result::Result<Decimal, String>> {
+        let _ = (p, ctx);
+        Err(CommandError::invalid(
+            "This order unit does not run member.points_balance.",
+        ))
+    }
+
     /// Charges the check to the folio of an in-house room (`AddRoomChargeAsync`, ADR 0179):
     /// the tender line and the header only; the folio is posted at the close.
     fn add_room_charge(
@@ -359,6 +410,20 @@ pub trait OrderCommandUnit {
         payload: &OrderCheckReopenPayload,
         ctx: &Ctx,
     ) -> Result<OrderReopenOutcome>;
+
+    /// `order.check_void_closed` (RT-2107): POS WIN's void of a closed check (re-open, every line voided, the header archived
+    /// to `InvoiceCxl` as `Z_CANCEL`) in the command's transaction, or the refusal (which wrote nothing). A unit without SQL
+    /// Server refuses to run it.
+    fn void_closed_check(
+        &mut self,
+        payload: &OrderCheckVoidClosedPayload,
+        ctx: &Ctx,
+    ) -> Result<OrderVoidClosedOutcome> {
+        let _ = (payload, ctx);
+        Err(CommandError::invalid(
+            "This order unit does not run order.check_void_closed.",
+        ))
+    }
 
     /// `order.tip_add` (RT-2107 S5): the tip line, or the refusal. A unit without SQL Server refuses to run it.
     fn add_tip(&mut self, payload: &OrderTipAddPayload, ctx: &Ctx) -> Result<OrderPostOutcome> {
@@ -583,6 +648,33 @@ impl OrderPostOutcome {
     pub fn refused(reason: &str) -> OrderPostOutcome {
         OrderPostOutcome {
             trn_seq: 0,
+            reason: Some(reason.to_owned()),
+        }
+    }
+}
+
+/// What a closed-bill void wrote (`order.check_void_closed`), or the reason the batch refused it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OrderVoidClosedOutcome {
+    /// The applied void.
+    pub result: Option<OrderCheckVoidClosedResult>,
+    /// The refusal.
+    pub reason: Option<String>,
+}
+
+impl OrderVoidClosedOutcome {
+    /// A voided bill.
+    pub fn done(result: OrderCheckVoidClosedResult) -> OrderVoidClosedOutcome {
+        OrderVoidClosedOutcome {
+            result: Some(result),
+            reason: None,
+        }
+    }
+
+    /// A refusal.
+    pub fn refused(reason: &str) -> OrderVoidClosedOutcome {
+        OrderVoidClosedOutcome {
+            result: None,
             reason: Some(reason.to_owned()),
         }
     }

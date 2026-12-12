@@ -26,6 +26,7 @@ mod wire_pos_order_residue;
 mod wire_pos_po_number_read;
 mod wire_pos_reads;
 mod wire_pos_stock;
+mod wire_pos_verbs;
 mod wire_rvc_item_price;
 mod wire_txn;
 mod wire_txn_counters;
@@ -34,6 +35,7 @@ mod wire_txn_room_charge;
 mod wire_txn_shift;
 mod wire_txn_stock;
 mod wire_txn_stock_issue;
+mod wire_void_closed;
 
 use super::catalog::SyncCatalog;
 use super::map::{OrderedMap, StrMap};

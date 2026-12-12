@@ -246,3 +246,106 @@ pub const FAKE_FOLIO: i64 = 501;
 fn is_room_charge(l: &OrderCheckLine) -> bool {
     is_tender(l) && l.item_code.as_deref() == Some("ROOM CHARGE")
 }
+
+// RT-2107 POS verbs: gift card, foreign currency, deposit and points on the fake. Card ids steer the refusals:
+// "EMPTY" has no balance, "NOLIMIT" is under its limit, "SAME" already holds the deposit; the card balance is 500000.
+impl Unit<'_> {
+    fn fake_tender_line(
+        &mut self,
+        rvc: i32,
+        check_no: i64,
+        code: &str,
+        amount: Decimal,
+        cashier: &str,
+    ) -> i64 {
+        let seq = self.s.orders.next_trn_seq;
+        self.s.orders.next_trn_seq += 1;
+        self.s.orders.lines.insert(
+            (check_no, seq),
+            OrderCheckLine {
+                line_seq: seq,
+                transaction_code: Some(TENDER_CODE.to_owned()),
+                item_code: Some(code.to_owned()),
+                item_name: Some(code.to_owned()),
+                qty: Decimal::ONE,
+                price: amount,
+                amount,
+                seat_no: 0,
+                cashier: Some(cashier.to_owned()),
+                sent: true,
+                note: None,
+            },
+        );
+        self.touch(rvc, check_no);
+        seq
+    }
+
+    pub(super) fn fake_add_giftcard(
+        &mut self,
+        p: &dl_agent_pda_sync::contracts::wire::OrderGiftcardTenderPayload,
+    ) -> OrderPostOutcome {
+        self.owner.call(format!(
+            "giftcard {} {} {}",
+            p.check_no, p.card_id, p.amount
+        ));
+        if !self.is_open(p.rvc_no, p.check_no) {
+            return OrderPostOutcome::refused(reasons::BILL_NOT_OPEN);
+        }
+        if p.card_id == "EMPTY" {
+            return OrderPostOutcome::refused("giftcard_no_balance");
+        }
+        if p.amount > Decimal::from(500_000) {
+            return OrderPostOutcome::refused("giftcard_insufficient");
+        }
+        OrderPostOutcome::posted(
+            self.fake_tender_line(p.rvc_no, p.check_no, "GC", p.amount, &p.cashier),
+        )
+    }
+
+    pub(super) fn fake_add_currency(
+        &mut self,
+        p: &dl_agent_pda_sync::contracts::wire::OrderCurrencyTenderPayload,
+    ) -> OrderPostOutcome {
+        self.owner.call(format!(
+            "currency {} {} {}",
+            p.check_no, p.cr_code, p.foreign_amount
+        ));
+        if !self.is_open(p.rvc_no, p.check_no) {
+            return OrderPostOutcome::refused(reasons::BILL_NOT_OPEN);
+        }
+        if p.base_cash + p.foreign_base - p.change_base != p.pay_base {
+            return OrderPostOutcome::refused("tender_unbalanced");
+        }
+        OrderPostOutcome::posted(
+            self.fake_tender_line(p.rvc_no, p.check_no, "CASH", p.pay_base, &p.cashier),
+        )
+    }
+
+    pub(super) fn fake_settle_deposit(
+        &mut self,
+        p: &dl_agent_pda_sync::contracts::wire::OrderDepositSettlePayload,
+    ) -> OrderPostOutcome {
+        self.owner
+            .call(format!("deposit {} {}", p.check_no, p.card_id));
+        if !self.is_open(p.rvc_no, p.check_no) {
+            return OrderPostOutcome::refused(reasons::BILL_NOT_OPEN);
+        }
+        match p.card_id.as_str() {
+            "NOLIMIT" => OrderPostOutcome::refused("card_under_limit"),
+            "SAME" => OrderPostOutcome::posted(0),
+            _ => OrderPostOutcome::posted(9001),
+        }
+    }
+
+    pub(super) fn fake_member_points(
+        &mut self,
+        p: &dl_agent_pda_sync::contracts::wire::MemberPointsBalancePayload,
+    ) -> Result<Decimal, String> {
+        self.owner.call(format!("points {}", p.member_id));
+        if p.member_id == "M1" {
+            Ok("125.50".parse().expect("decimal"))
+        } else {
+            Err("member_not_found".to_owned())
+        }
+    }
+}

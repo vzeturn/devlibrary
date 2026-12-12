@@ -159,6 +159,10 @@ fn all() -> Vec<Found> {
         "batches_folio.CHECK_REOPEN",
         super::batches_folio::CHECK_REOPEN,
     ));
+    v.push(variant(
+        "batches_void_closed.CHECK_VOID_CLOSED",
+        super::batches_void_closed::CHECK_VOID_CLOSED,
+    ));
     v.push(variant("sql_text.READ_LINES", sql_text::READ_LINES));
     v.push(variant(
         "sql_text.READ_LINES_WITH_NOTES",

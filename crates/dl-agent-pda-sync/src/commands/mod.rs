@@ -28,6 +28,8 @@ pub mod batches_foc;
 pub mod batches_folio;
 pub mod batches_money;
 pub mod batches_other_pay;
+pub mod batches_pos_verbs;
+pub mod batches_void_closed;
 mod cashier;
 pub mod change_tracking;
 #[cfg(test)]
@@ -79,6 +81,7 @@ mod sql_order;
 mod sql_order_residue;
 mod sql_other_pay;
 mod sql_po_number_read;
+mod sql_pos_verbs;
 mod sql_stock;
 mod sql_stock_post;
 mod sql_stock_text;
@@ -168,8 +171,8 @@ pub use txn_value::{
 pub use units::{
     CashierApply, CashierCommandUnit, CheckLockOutcome, CheckMoneyFacts, CheckOwnerOutcome,
     CommandWork, EmptyBillFacts, FolioReversal, LineEditFacts, OrderCloseOutcome, OrderCommandUnit,
-    OrderLineFacts, OrderPostOutcome, OrderReopenOutcome, SiteCommandStore, SiteCommandUnit,
-    StoreColumn, TableCommandUnit,
+    OrderLineFacts, OrderPostOutcome, OrderReopenOutcome, OrderVoidClosedOutcome, SiteCommandStore,
+    SiteCommandUnit, StoreColumn, TableCommandUnit,
 };
 pub use verify::{VerifyCommandHandler, VerifyParts};
 pub use verify_manifest::{
@@ -215,8 +218,9 @@ pub mod params {
         set_note_parameters,
     };
     pub use super::sql_money::{
-        check_close_parameters, check_reopen_parameters, foc_settle_parameters,
-        room_charge_parameters, tender_add_parameters, tender_remove_parameters,
+        check_close_parameters, check_reopen_parameters, check_void_closed_parameters,
+        foc_settle_parameters, room_charge_parameters, tender_add_parameters,
+        tender_remove_parameters,
     };
     pub use super::sql_money_card::{
         BALANCE_SQL as MONEY_CARD_BALANCE_SQL, GATES_SQL as MONEY_CARD_GATES_SQL,
@@ -232,6 +236,10 @@ pub mod params {
         void_unsent_parameters,
     };
     pub use super::sql_other_pay::{rounding_set_parameters, tip_add_parameters};
+    pub use super::sql_pos_verbs::{
+        currency_tender_parameters, deposit_settle_parameters, giftcard_tender_parameters,
+        member_points_parameters,
+    };
     pub use super::sql_store::reservation_parameters;
     pub use super::sql_table::{
         cancel_empty_parameters, cancel_parameters, empty_bill_facts_parameters, lock_parameters,

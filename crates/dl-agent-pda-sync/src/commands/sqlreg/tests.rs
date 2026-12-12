@@ -57,8 +57,8 @@ fn every_registered_text_is_a_pinned_text() {
     assert_eq!(n, STATEMENTS, "the registered statements");
 }
 
-/// 39 of R5 and R6a, 67 of R6b, 193 of R6c.
-const STATEMENTS: usize = 299;
+/// 39 of R5 and R6a, 67 of R6b, 194 of R6c, 4 of the RT-2107 POS verbs.
+const STATEMENTS: usize = 304;
 
 fn check(text: &str, params: &[Param]) -> Result<(), String> {
     let mut db = Db::check(None);
@@ -243,6 +243,7 @@ fn sql_mode_parses_the_two_values_only() {
 fn every_money_statement_resolves() {
     use super::super::batches_foc::FOC_SETTLE;
     use super::super::batches_folio::CHECK_REOPEN;
+    use super::super::batches_void_closed::CHECK_VOID_CLOSED;
     use super::super::{
         batches_discount as bd, batches_money as bm, batches_other_pay as bo, sql_discount,
         sql_money, sql_money_card, sql_other_pay, sql_text as q,
@@ -294,6 +295,10 @@ fn every_money_statement_resolves() {
     ok(
         CHECK_REOPEN,
         &sql_money::check_reopen_parameters(&w::OrderCheckReopenPayload::default()),
+    );
+    ok(
+        CHECK_VOID_CLOSED,
+        &sql_money::check_void_closed_parameters(&w::OrderCheckVoidClosedPayload::default()),
     );
     ok(
         bd::DISCOUNT_APPLY,

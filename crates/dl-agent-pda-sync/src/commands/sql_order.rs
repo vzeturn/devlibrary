@@ -9,21 +9,23 @@ use super::sql;
 use super::sql_discount;
 use super::sql_money;
 use super::sql_other_pay;
+use super::sql_pos_verbs;
 use super::sql_store::SqlSiteCommandUnit;
 use super::sql_text as q;
 use super::units::{
     CheckLockOutcome, CheckOwnerOutcome, DiscountOutcome, LineEditFacts, OrderCloseOutcome,
-    OrderCommandUnit, OrderLineFacts, OrderPostOutcome, OrderReopenOutcome,
+    OrderCommandUnit, OrderLineFacts, OrderPostOutcome, OrderReopenOutcome, OrderVoidClosedOutcome,
 };
 use crate::contracts::mapping::tcvn3;
 use crate::contracts::wire::{
-    CheckStateHeader, OrderCheckClosePayload, OrderCheckLine, OrderCheckLockPayload,
-    OrderCheckOpenPayload, OrderCheckOwnerPayload, OrderCheckReopenPayload, OrderCheckResult,
-    OrderComboPostPayload, OrderCoversPayload, OrderDiscountApplyPayload, OrderDiscountApplyResult,
-    OrderDiscountRemovePayload, OrderDiscountRemoveResult, OrderFocSettlePayload,
-    OrderItemPostPayload, OrderItemVoidPayload, OrderRoomChargePayload, OrderRoundingSetPayload,
-    OrderSendPayload, OrderTenderAddPayload, OrderTenderRemovePayload, OrderTipAddPayload,
-    order_command_reasons as reasons,
+    CheckStateHeader, MemberPointsBalancePayload, OrderCheckClosePayload, OrderCheckLine,
+    OrderCheckLockPayload, OrderCheckOpenPayload, OrderCheckOwnerPayload, OrderCheckReopenPayload,
+    OrderCheckResult, OrderCheckVoidClosedPayload, OrderComboPostPayload, OrderCoversPayload,
+    OrderCurrencyTenderPayload, OrderDepositSettlePayload, OrderDiscountApplyPayload,
+    OrderDiscountApplyResult, OrderDiscountRemovePayload, OrderDiscountRemoveResult,
+    OrderFocSettlePayload, OrderGiftcardTenderPayload, OrderItemPostPayload, OrderItemVoidPayload,
+    OrderRoomChargePayload, OrderRoundingSetPayload, OrderSendPayload, OrderTenderAddPayload,
+    OrderTenderRemovePayload, OrderTipAddPayload, order_command_reasons as reasons,
 };
 use crate::util::ctx::Ctx;
 use crate::util::store_text;
@@ -474,6 +476,46 @@ impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
 
     fn add_foc(&mut self, payload: &OrderFocSettlePayload, ctx: &Ctx) -> Result<OrderPostOutcome> {
         sql_money::add_foc(self, payload, ctx)
+    }
+
+    fn add_giftcard(
+        &mut self,
+        p: &OrderGiftcardTenderPayload,
+        ctx: &Ctx,
+    ) -> Result<OrderPostOutcome> {
+        sql_pos_verbs::add_giftcard(self, p, ctx)
+    }
+
+    fn add_currency(
+        &mut self,
+        p: &OrderCurrencyTenderPayload,
+        ctx: &Ctx,
+    ) -> Result<OrderPostOutcome> {
+        sql_pos_verbs::add_currency(self, p, ctx)
+    }
+
+    fn settle_deposit(
+        &mut self,
+        p: &OrderDepositSettlePayload,
+        ctx: &Ctx,
+    ) -> Result<OrderPostOutcome> {
+        sql_pos_verbs::settle_deposit(self, p, ctx)
+    }
+
+    fn member_points(
+        &mut self,
+        p: &MemberPointsBalancePayload,
+        ctx: &Ctx,
+    ) -> Result<std::result::Result<dl_decimal::Decimal, String>> {
+        sql_pos_verbs::member_points(self, p, ctx)
+    }
+
+    fn void_closed_check(
+        &mut self,
+        payload: &OrderCheckVoidClosedPayload,
+        ctx: &Ctx,
+    ) -> Result<OrderVoidClosedOutcome> {
+        sql_money::void_closed_check(self, payload, ctx)
     }
 
     fn add_room_charge(
