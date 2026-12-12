@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "0ba01992207f47da591958f62a20b38d3be2e95edb195de6a5df00c6caddefd7",
+  "allowlist_hash": "b3be1a5195b7aea61644731809462aca29505845d2c16ea2851a1f7558b75537",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -346,7 +346,17 @@
     "rpt_ItemPostedByFolio",
     "SMILE_Bo_GetFoTrnEdits",
     "SMILE_Bo_UpsertFoTrnEditHex",
-    "SMILE_Bo_DeleteFoTrnEditHex"
+    "SMILE_Bo_DeleteFoTrnEditHex",
+    "SMILE_Bo_GetArPaymentMap",
+    "SMILE_Bo_IsArPaymentSave",
+    "SMILE_Bo_IsArPaymentCreate",
+    "SMILE_Bo_IsArPaymentDelete",
+    "SMILE_Bo_GetPosDatabases",
+    "SMILE_Bo_IsPosDatabaseSave",
+    "SMILE_Bo_IsPosDatabaseDelete",
+    "SMILE_Bo_GetTaxDefs",
+    "SMILE_Bo_IsTaxCodeSave",
+    "SMILE_Bo_IsTaxTypeSave"
   ],
   "tables": [
     {
@@ -40866,6 +40876,400 @@
               "type": "varchar",
               "arg": "expectedRowVer",
               "size": 16
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.is.arPaymentMap",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GetArPaymentMap",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "bo.is.arPaymentSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_IsArPaymentSave",
+          "params": [
+            {
+              "name": "PaymentCode",
+              "type": "varchar",
+              "arg": "paymentCode",
+              "size": 3
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "Description",
+              "type": "nvarchar",
+              "arg": "description",
+              "size": 51
+            },
+            {
+              "name": "TransactionCode",
+              "type": "varchar",
+              "arg": "transactionCode",
+              "size": 10
+            },
+            {
+              "name": "TransactionSubCode",
+              "type": "varchar",
+              "arg": "transactionSubCode",
+              "size": 5,
+              "nullable": true
+            },
+            {
+              "name": "CurrencyCode",
+              "type": "varchar",
+              "arg": "currencyCode",
+              "size": 3,
+              "nullable": true
+            },
+            {
+              "name": "Hide",
+              "type": "bit",
+              "arg": "hide"
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.is.arPaymentCreate",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_IsArPaymentCreate",
+          "params": [
+            {
+              "name": "PaymentCode",
+              "type": "varchar",
+              "arg": "paymentCode",
+              "size": 4
+            },
+            {
+              "name": "Description",
+              "type": "nvarchar",
+              "arg": "description",
+              "size": 51
+            },
+            {
+              "name": "TransactionCode",
+              "type": "varchar",
+              "arg": "transactionCode",
+              "size": 11
+            },
+            {
+              "name": "TransactionSubCode",
+              "type": "varchar",
+              "arg": "transactionSubCode",
+              "size": 6,
+              "nullable": true
+            },
+            {
+              "name": "CurrencyCode",
+              "type": "varchar",
+              "arg": "currencyCode",
+              "size": 4,
+              "nullable": true
+            },
+            {
+              "name": "Hide",
+              "type": "bit",
+              "arg": "hide"
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.is.arPaymentDelete",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_IsArPaymentDelete",
+          "params": [
+            {
+              "name": "PaymentCode",
+              "type": "varchar",
+              "arg": "paymentCode",
+              "size": 3
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.is.posDatabases",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GetPosDatabases",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "bo.is.posDatabaseSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_IsPosDatabaseSave",
+          "params": [
+            {
+              "name": "PosDatabaseName",
+              "type": "varchar",
+              "arg": "posDatabaseName",
+              "size": 51
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "DatabasePath",
+              "type": "varchar",
+              "arg": "databasePath",
+              "size": 201,
+              "nullable": true
+            },
+            {
+              "name": "Description",
+              "type": "nvarchar",
+              "arg": "description",
+              "size": 51,
+              "nullable": true
+            },
+            {
+              "name": "Invoice",
+              "type": "bit",
+              "arg": "invoice"
+            },
+            {
+              "name": "Revenue",
+              "type": "bit",
+              "arg": "revenue"
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.is.posDatabaseDelete",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_IsPosDatabaseDelete",
+          "params": [
+            {
+              "name": "PosDatabaseName",
+              "type": "varchar",
+              "arg": "posDatabaseName",
+              "size": 50
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.is.taxDefs",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GetTaxDefs",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "bo.is.taxCodeSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_IsTaxCodeSave",
+          "params": [
+            {
+              "name": "TaxCode",
+              "type": "varchar",
+              "arg": "taxCode",
+              "size": 10
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "DbAccount",
+              "type": "varchar",
+              "arg": "dbAccount",
+              "size": 21,
+              "nullable": true
+            },
+            {
+              "name": "CrAccount",
+              "type": "varchar",
+              "arg": "crAccount",
+              "size": 21,
+              "nullable": true
+            },
+            {
+              "name": "TaxAble",
+              "type": "bit",
+              "arg": "taxAble"
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.is.taxTypeSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_IsTaxTypeSave",
+          "params": [
+            {
+              "name": "TCode",
+              "type": "smallint",
+              "arg": "tCode"
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "Description",
+              "type": "varchar",
+              "arg": "description",
+              "size": 31,
+              "nullable": true
+            },
+            {
+              "name": "Active",
+              "type": "bit",
+              "arg": "active"
             },
             {
               "name": "Actor",
