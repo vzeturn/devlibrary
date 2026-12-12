@@ -180,14 +180,16 @@ BEGIN
     INSERT INTO dbo.tmpTrn
         (TrnSeq, CheckNo, OrgCheck, NewTrn, TrnTime, Cashier, TrnCode, TrnSub, ItemCode, ClassCode, GroupCode,
          ItemPrice, TrnDesc, OrgCrCode, TaxNo, SrcNo, STaxNo, TrnQty, TrnOrg, TrnBase, BaseSub, BaseTax, BaseSTax, BaseSrc, BaseTTL,
-         NDay, NMonth, NYear, Refund, RVC, Status, OrderNo, TrnPref, OrgPrice, AuthorCashier, Rsv1)
+         NDay, NMonth, NYear, Refund, RVC, Status, OrderNo, TrnPref, OrgPrice, AuthorCashier, Rsv1,
+         StsCode1, StsCode2, StsCode3, StsCode4, Rsv2, Rsv3, Rsv4)
     VALUES
         (@DA_TrnSeq, @CheckNo, @CheckNo, 1, GETDATE(), @Cashier, @DA_TrnCode, 0, LEFT(@DscCode, 30), @DA_Class, 0,
-         0, @DA_Desc, 1, @DA_TaxNo, @DA_SrcNo, @DA_STaxNo, 1, 0, -@DA_Total, -@DA_DSub, -@DA_DTax, -@DA_DSTax, -@DA_DSrc, -@DA_Total,
-         @DA_IDay, @DA_IMonth, @DA_IYear, 0, @RVCNo, 0, 0, 0, 0, @Cashier,
+         0, @DA_Desc, 1, @DA_TaxNo, ISNULL(@DA_SrcNo, 0), ISNULL(@DA_STaxNo, 0), 1, -@DA_Total, -@DA_Total, -@DA_DSub, -@DA_DTax, -@DA_DSTax, -@DA_DSrc, -@DA_Total,
+         @DA_IDay, @DA_IMonth, @DA_IYear, 0, @RVCNo, 1, 0, 0, 0, '',
          -- A whole-bill discount is one line per class: the later lines name the first in Rsv1, POS WIN's
          -- child-of-line link (cmdVoid_Click voids the lines whose Rsv1 is the voided TrnSeq with it).
-         CASE WHEN @DA_First IS NULL THEN NULL ELSE CAST(@DA_First AS VARCHAR(50)) END);
+         CASE WHEN @DA_First IS NULL THEN '' ELSE CAST(@DA_First AS VARCHAR(50)) END,
+         '', '', '', '', '', '', '');
 
     UPDATE dbo.tmpTrn SET DscRef = @DA_TrnSeq
     WHERE CheckNo = @CheckNo AND TrnCode = 100 AND TrnSeq IN (SELECT TrnSeq FROM @DA_Lines WHERE ClassCode = @DA_Class);
@@ -196,7 +198,13 @@ BEGIN
     SET @DA_Written = @DA_Written - @DA_Total;
 END;
 
-EXEC dbo.UpdateTmpInvoice @CheckNo;
+-- POS WIN (Glob_Add_Trn) re-totals with UpdateSUMTmpInvoice while TaxByIClass is off: UpdateTmpInvoice re-prices the
+-- lines and takes a LastTrn number. A store that has not granted the procedure yet keeps UpdateTmpInvoice.
+IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+   AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@DA_First AS BIGINT) AS TrnSeq, CAST(@DA_Written AS DECIMAL(18,2)) AS Amount,
        CAST(ISNULL((SELECT TotalBase FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo), 0) AS DECIMAL(18,2)) AS CheckTotal;"#;
@@ -268,7 +276,13 @@ WHERE CheckNo = @CheckNo AND TrnCode > 100 AND TrnCode < 190
 UPDATE dbo.tmpTrn SET DscRef = NULL WHERE CheckNo = @CheckNo AND DscRef IN (SELECT TrnSeq FROM @DR_Lines);
 DELETE FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnSeq IN (SELECT TrnSeq FROM @DR_Lines);
 
-EXEC dbo.UpdateTmpInvoice @CheckNo;
+-- POS WIN (Glob_Add_Trn) re-totals with UpdateSUMTmpInvoice while TaxByIClass is off: UpdateTmpInvoice re-prices the
+-- lines and takes a LastTrn number. A store that has not granted the procedure yet keeps UpdateTmpInvoice.
+IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+   AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 SELECT 0 AS IsOut, 'ok' AS Reason,
        CAST(ISNULL((SELECT TotalBase FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo), 0) AS DECIMAL(18,2)) AS CheckTotal;"#;

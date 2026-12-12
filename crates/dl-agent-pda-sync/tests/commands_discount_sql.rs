@@ -289,7 +289,7 @@ fn line_then_bill_discount_then_remove_match_pos_win() {
     assert_eq!(dsc_ref(&live, B), bill.trn_seq.to_string());
     let bev_line: i64 = dsc_ref(&live, C).parse().unwrap();
     assert_ne!(bev_line, 0);
-    // The bev line of the whole-bill discount names the first line in Rsv1; the first names nothing.
+    // The bev line of the whole-bill discount names the first line in Rsv1; the first names nothing ('', as POS WIN Glob_Add_Trn writes it).
     assert_eq!(
         live.one(
             "SELECT ISNULL(Rsv1, '-') FROM dbo.tmpTrn WHERE TrnSeq = @s",
@@ -302,7 +302,7 @@ fn line_then_bill_discount_then_remove_match_pos_win() {
             "SELECT ISNULL(Rsv1, '-') FROM dbo.tmpTrn WHERE TrnSeq = @s",
             &[Param::new("s", bill.trn_seq)]
         ),
-        "-"
+        ""
     );
     assert_eq!(dsc_ref(&live, A), line.trn_seq.to_string());
 

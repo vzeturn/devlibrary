@@ -73,9 +73,14 @@ CREATE TABLE dbo.Trn ({TRN_COLUMNS}, PRIMARY KEY (CheckNo, TrnSeq));
 CREATE TABLE dbo.VoidTrn ({TRN_COLUMNS});
 CREATE TABLE dbo.tmpInvoice ({INVOICE_COLUMNS}, PaymentInfo nvarchar(50) NULL, PONumber varchar(200) NULL,
     StsCode1 varchar(20) NULL, StsCode2 varchar(20) NULL, StsCode3 varchar(20) NULL, StsCode4 varchar(20) NULL,
-    StsCode5 varchar(20) NULL, StsCode6 varchar(20) NULL, StsCode7 varchar(20) NULL, LastChgTime datetime NULL,
-    LastChgCashier varchar(10) NULL);
-CREATE TABLE dbo.Invoice ({INVOICE_COLUMNS});
+    StsCode5 varchar(20) NULL, StsCode6 varchar(20) NULL, StsCode7 varchar(20) NULL, StsCode8 varchar(20) NULL,
+    LastChgTime datetime NULL, LastChgCashier varchar(10) NULL, InvType int NULL, ShiftPeriod int NULL,
+    CardNumber varchar(30) NULL);
+CREATE TABLE dbo.Invoice ({INVOICE_COLUMNS}, PaymentInfo nvarchar(50) NULL, PONumber varchar(200) NULL,
+    StsCode1 varchar(20) NULL, StsCode2 varchar(20) NULL, StsCode3 varchar(20) NULL, StsCode4 varchar(20) NULL,
+    StsCode5 varchar(20) NULL, StsCode6 varchar(20) NULL, StsCode7 varchar(20) NULL, StsCode8 varchar(20) NULL,
+    LastChgTime datetime NULL, LastChgCashier varchar(10) NULL, InvType int NULL, ShiftPeriod int NULL,
+    CardNumber varchar(30) NULL);
 SELECT TOP 0 * INTO dbo.InvoiceCxl FROM dbo.tmpInvoice;
 CREATE TABLE dbo.ReOpenLog (nSeq int IDENTITY(1,1) PRIMARY KEY, CheckNo bigint NULL, IYear int NULL, IMonth int NULL, IDay int NULL,
     OpenTime datetime NULL, OpenBy varchar(10) NULL, CloseTime datetime NULL, CloseBy varchar(10) NULL, SubTotal numeric(18,2) NULL,
@@ -83,8 +88,10 @@ CREATE TABLE dbo.ReOpenLog (nSeq int IDENTITY(1,1) PRIMARY KEY, CheckNo bigint N
     ReOpenTime datetime NULL, ReOpenBy varchar(10) NULL);
 CREATE TABLE dbo.tmpPayment ({PAYMENT_COLUMNS});
 CREATE TABLE dbo.Payment ({PAYMENT_COLUMNS});
-CREATE TABLE dbo.tmpTaxTable (RVC int NULL, TCheckNo bigint NOT NULL, Sub2 numeric(18,0) NULL, BillNo varchar(30) NULL);
-CREATE TABLE dbo.TaxTable (RVC int NULL, TCheckNo bigint NOT NULL, Sub2 numeric(18,0) NULL, BillNo varchar(30) NULL);
+CREATE TABLE dbo.tmpTaxTable (RVC int NULL, TCheckNo bigint NOT NULL, Sub2 numeric(18,0) NULL, BillNo varchar(30) NULL,
+    TYear int NULL, TMonth int NULL, TDay int NULL);
+CREATE TABLE dbo.TaxTable (RVC int NULL, TCheckNo bigint NOT NULL, Sub2 numeric(18,0) NULL, BillNo varchar(30) NULL,
+    TYear int NULL, TMonth int NULL, TDay int NULL);
 CREATE TABLE dbo.tmpTrnInfo (CheckNo bigint NOT NULL, TrnNo numeric(11,0) NOT NULL, PToOrder int NULL, POrderTime datetime NULL,
     PToCheck int NULL, Void int NULL, OrderQty float NULL, ChkQty float NULL);
 CREATE TABLE dbo.tmpInvoiceInfo (CheckNo bigint NOT NULL);

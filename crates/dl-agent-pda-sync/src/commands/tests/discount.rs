@@ -141,9 +141,7 @@ fn the_discount_line_is_posted_as_the_close_reads_it() {
     // A whole-bill discount is one line per class: the later lines name the first in Rsv1 and a removal takes them all,
     // and only a line whose ItemCode is a DiscountCode is removed.
     assert!(
-        sql.contains(
-            "CASE WHEN @DA_First IS NULL THEN NULL ELSE CAST(@DA_First AS VARCHAR(50)) END"
-        )
+        sql.contains("CASE WHEN @DA_First IS NULL THEN '' ELSE CAST(@DA_First AS VARCHAR(50)) END")
     );
     assert!(b::DISCOUNT_REMOVE.contains("OR RTRIM(ISNULL(Rsv1, '')) = @DR_RootText"));
     assert!(

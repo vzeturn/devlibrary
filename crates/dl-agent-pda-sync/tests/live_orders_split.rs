@@ -137,12 +137,13 @@ fn split_opens_a_check_on_the_same_table_and_moves_the_lines_exactly_once() {
     assert_eq!(info_of(&t, from), texts(&[kept]));
     assert_eq!(lines_of(&t, new_check), texts(&[a, b]));
     assert_eq!(info_of(&t, new_check), texts(&[a, b]));
+    // A split check has no guests of its own (mdlMain.CopyCheck 162033, split.yaml; RT-2195).
     assert_eq!(
         t.one(
             "SELECT TableNo, CAST(NGuest AS int), Status, RVC, OpenBy FROM dbo.tmpInvoice WHERE CheckNo = @c",
             &[Param::new("c", new_check)]
         ),
-        format!("T4|1|1|{RVC}|{CLERK}")
+        format!("T4|0|1|{RVC}|{CLERK}")
     );
     assert_eq!(
         t.rows(

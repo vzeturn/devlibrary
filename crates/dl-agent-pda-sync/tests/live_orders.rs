@@ -317,11 +317,12 @@ fn open_post_send_and_both_voids_apply_exactly_once_as_pda_sync() {
              FROM dbo.tmpTrn WHERE CheckNo = @c AND TrnSeq >= @s ORDER BY TrnSeq",
             &[Param::new("c", check), Param::new("s", pkg)]
         ),
+        // Same order round as the unsent coffee (POS WIN frmCheck.MyOrderNo is taken once per session; RT-2195).
         [
-            format!("{pkg}|CB01|2|60000|2|"),
-            format!("{}|CF01|2|0|2|{pkg}", pkg + 1),
-            format!("{}|CK01|4|10000|2|{pkg}", pkg + 2),
-            format!("{}|CB01|0|60000|2|{pkg}", pkg + 3),
+            format!("{pkg}|CB01|2|60000|1|"),
+            format!("{}|CF01|2|0|1|{pkg}", pkg + 1),
+            format!("{}|CK01|4|10000|1|{pkg}", pkg + 2),
+            format!("{}|CB01|0|60000|1|{pkg}", pkg + 3),
         ]
     );
 

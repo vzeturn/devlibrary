@@ -9,9 +9,9 @@
 pub const OPEN_CHECK: &str = r#"SET NOCOUNT ON;
 -- pda.spOpenCheckNo body inlined (P6a): @RVC=@RVCNo, @OpenBy=@Cashier, @ExRate=1 (default),
 -- @ClientCode=0 (default), @Note=N'' (default), @StsCode1..7=N'' (defaults), @WSID='NTPDA' (default),
--- @ShiftPeriod=0 (default), @TableNo=@TableNo, @SubTableNo=0 (default), @NGuest=@NumGuest,
--- @NChild=0 (default), @PostedToInterface=0 (default), @TableID=0 (default), @RoomCode=N'' (default),
--- @FolioNum=0 (default), @MemberID='' (default), @MemberSubID=0 (default).
+-- @TableNo=@TableNo, @NGuest=@NumGuest, @NChild=0 (default), @RoomCode=N'' (default),
+-- @MemberID='' (default), @MemberSubID=0 (default). The rest of the header follows POS WIN, not the proc
+-- defaults (RT-2195): InvStatus 102, ShiftPeriod 1, SubTableNo MAX+1, InvType 0 (mdlMain.CreateNewCheck 163060).
 DECLARE @OC_ExRate NUMERIC(18,5) = 1;
 DECLARE @OC_NGuest INT = @NumGuest;
 IF @OC_ExRate IS NULL OR @OC_ExRate = 0 SET @OC_ExRate = 1;
@@ -47,6 +47,28 @@ DECLARE @OC_LastCheck BIGINT = (SELECT TOP 1 v FROM @OC_SeqTbl);
 
 DECLARE @OC_CheckNo NUMERIC(11,0) = CAST(@RVCNo AS BIGINT) * 100000000 + @OC_LastCheck;
 
+-- POS WIN SubTableNo is the next sub-table of the table (CopyCheck of a split counts from 1 at least).
+DECLARE @OC_SubTableNo INT = ISNULL((SELECT MAX(SubTableNo) FROM dbo.tmpInvoice WHERE TableNo = @TableNo AND RVC = @RVCNo), 0);
+IF @SplitOpen = 1 AND @OC_SubTableNo < 1 SET @OC_SubTableNo = 1;
+SET @OC_SubTableNo = @OC_SubTableNo + 1;
+
+-- A split check copies the source header (mdlMain.CopyCheck 162033): PONumber, periods, table id; no guests,
+-- no room code, no last-change cashier.
+DECLARE @OC_ShiftPeriod INT = 1;
+DECLARE @OC_PONumber VARCHAR(200) = '';
+DECLARE @OC_TableID NUMERIC(19,0) = NULL;
+DECLARE @OC_RoomCode NVARCHAR(20) = N'';
+DECLARE @OC_LastChgCashier VARCHAR(10) = @Cashier;
+IF @SplitOpen = 1
+BEGIN
+    SELECT @OC_TableID = ISNULL(NULLIF(TableID, 0), @SplitFrom), @OC_PONumber = PONumber,
+           @OC_MealPeriod = ISNULL(MealPeriod, @OC_MealPeriod), @OC_ShiftPeriod = ISNULL(ShiftPeriod, 1)
+    FROM dbo.tmpInvoice WHERE CheckNo = @SplitFrom;
+    SET @OC_NGuest = 0;
+    SET @OC_RoomCode = NULL;
+    SET @OC_LastChgCashier = NULL;
+END;
+
 -- // lint:allow-tracked-write: INSERT INTO tmpInvoice — the open-bill header staging table. Inlined body of the legacy POS proc this call replaces (schema pda dropped); parity-tested against the original. Cooperative write on the SMILE money path.
 INSERT INTO dbo.tmpInvoice
     (CheckNo, IYear, IMonth, IDay, OpenTime, OpenBy, RVC, TableNo, SubTableNo,
@@ -54,14 +76,16 @@ INSERT INTO dbo.tmpInvoice
      MemberID, MemberSubID, PostedToInterface, Status, InvStatus,
      SubTotal, Discount, SurCharge, BeforeTax, TaxTotal, STaxTotal, TotalBase,
      TotalPref, TotalPaid, OrderTime, StsCode1, StsCode2, StsCode3, StsCode4,
+     StsCode5, StsCode6, StsCode7, StsCode8, PONumber, InvType, CardNumber, TableID,
      LastChgCashier, LastChgTime)
 VALUES
-    (@OC_CheckNo, @OC_IYear, @OC_IMonth, @OC_IDay, @OC_Now, @Cashier, @RVCNo, @TableNo, 0,
-     @OC_NGuest, 0, @OC_ExRate, 0, 'NTPDA', @OC_MealPeriod, 0, N'', 0,
-     '', 0, 0, 1, 0,
+    (@OC_CheckNo, @OC_IYear, @OC_IMonth, @OC_IDay, @OC_Now, @Cashier, @RVCNo, @TableNo, @OC_SubTableNo,
+     @OC_NGuest, 0, @OC_ExRate, 0, 'NTPDA', @OC_MealPeriod, @OC_ShiftPeriod, @OC_RoomCode, NULL,
+     '', 0, NULL, 1, 102,
      0, 0, 0, 0, 0, 0, 0,
      0, 0, @OC_Now, N'', N'', N'', N'',
-     @Cashier, @OC_Now);
+     N'', N'', N'', N'', @OC_PONumber, 0, '', @OC_TableID,
+     @OC_LastChgCashier, @OC_Now);
 
 IF @SplitOpen = 0
     AND NOT EXISTS (SELECT 1 FROM dbo.tmpInvoiceInfo WHERE CheckNo = @OC_CheckNo)
@@ -143,8 +167,14 @@ ELSE
 -- only via the OrderPrintByMenu backfill further down, carried over from the merged row.
 DECLARE @PI_OrderNo INT;
 SELECT @PI_OrderNo = ISNULL(MAX(OrderNo), 0) FROM dbo.tmpTrn WITH (NOLOCK) WHERE CheckNo = @CheckNo;
+-- POS WIN takes MyOrderNo once per frmCheck session, so every line of one round shares it (RT-2195 split replay:
+-- two PostItem calls with OrderNo 1). A PDA round is the lines not yet sent: a new round starts only when none is open.
 IF ISNULL((SELECT TOP 1 ParaStr FROM dbo.Para WITH (NOLOCK)
            WHERE ParaName = 'OrderByCourse' AND RVC = @RVCNo), '0') IN ('0', '')
+   AND NOT EXISTS (SELECT 1 FROM dbo.tmpTrn r WITH (NOLOCK)
+                   WHERE r.CheckNo = @CheckNo AND r.TrnCode = 100 AND r.OrderNo = @PI_OrderNo
+                     AND NOT EXISTS (SELECT 1 FROM dbo.tmpTrnInfo ri WITH (NOLOCK)
+                                     WHERE ri.TrnNo = r.TrnSeq AND (ri.PToOrder = 1 OR ri.PToCheck = 1)))
     SET @PI_OrderNo = @PI_OrderNo + 1;
 IF ISNULL(@PI_OrderNo, 0) <= 0 SET @PI_OrderNo = 1;
 DECLARE @PI_IsOut INT = 0, @PI_OutResult VARCHAR(MAX) = '';
@@ -400,6 +430,18 @@ WHERE i.CheckNo = @CheckNo
   AND ISNULL(i.PToOrder, 0) = 0
   AND ISNULL(i.Void, 0) = 0;
 
+-- POS WIN HideCheck (17139) writes ChkQty = TrnQty on the info row; dynamic and permission-gated: a SMILE build may
+-- lack the column, and a store gets the column grant only at its next bootstrap.
+IF COL_LENGTH(N'dbo.tmpTrnInfo', N'ChkQty') IS NOT NULL
+   AND HAS_PERMS_BY_NAME(N'dbo.tmpTrnInfo', N'OBJECT', N'UPDATE', N'ChkQty', N'COLUMN') = 1
+    EXEC sys.sp_executesql N'UPDATE i SET i.ChkQty = t.TrnQty FROM dbo.tmpTrnInfo i
+        JOIN dbo.tmpTrn t ON t.TrnSeq = i.TrnNo AND t.CheckNo = i.CheckNo
+        WHERE i.CheckNo = @CheckNo AND i.ChkQty IS NULL;', N'@CheckNo NUMERIC(18,0)', @CheckNo = @CheckNo;
+
+-- POS WIN HideCheck (17145): no line of the check stays new once it is sent.
+IF HAS_PERMS_BY_NAME(N'dbo.tmpTrn', N'OBJECT', N'UPDATE', N'NewTrn', N'COLUMN') = 1
+    UPDATE dbo.tmpTrn SET NewTrn = 0 WHERE CheckNo = @CheckNo AND ISNULL(NewTrn, 1) <> 0;
+
 -- Audit send. Non-fatal: the order-flag update above is the source of truth for "sent".
 -- OW1b (ADR 0104 §6): the audit table is absent on some SMILE_POS builds. A missing object is a compile error the
 -- TRY below cannot catch, so the insert only runs when the table exists (pda_sync's grant on it is conditional too).
@@ -614,8 +656,14 @@ CREATE TABLE #ComboComponents (
 -- components share a round, matching how POS WIN posts a package with a single MyOrderNo.
 DECLARE @CB_OrderNo INT;
 SELECT @CB_OrderNo = ISNULL(MAX(OrderNo), 0) FROM dbo.tmpTrn WITH (NOLOCK) WHERE CheckNo = @CheckNo;
+-- POS WIN takes MyOrderNo once per frmCheck session, so every line of one round shares it (RT-2195 split replay:
+-- two PostItem calls with OrderNo 1). A PDA round is the lines not yet sent: a new round starts only when none is open.
 IF ISNULL((SELECT TOP 1 ParaStr FROM dbo.Para WITH (NOLOCK)
            WHERE ParaName = 'OrderByCourse' AND RVC = @RVCNo), '0') IN ('0', '')
+   AND NOT EXISTS (SELECT 1 FROM dbo.tmpTrn r WITH (NOLOCK)
+                   WHERE r.CheckNo = @CheckNo AND r.TrnCode = 100 AND r.OrderNo = @CB_OrderNo
+                     AND NOT EXISTS (SELECT 1 FROM dbo.tmpTrnInfo ri WITH (NOLOCK)
+                                     WHERE ri.TrnNo = r.TrnSeq AND (ri.PToOrder = 1 OR ri.PToCheck = 1)))
     SET @CB_OrderNo = @CB_OrderNo + 1;
 IF ISNULL(@CB_OrderNo, 0) <= 0 SET @CB_OrderNo = 1;
 
