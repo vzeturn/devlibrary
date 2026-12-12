@@ -38,3 +38,10 @@ IF OBJECT_ID(N'dbo.CheckActivities', N'U') IS NOT NULL
 -- RT-2195: a split restarts the source check's line cursor (frmSplit 127220).
 IF COL_LENGTH(N'dbo.tmpInvoiceInfo', N'CurLine') IS NOT NULL
     EXECUTE sys.sp_executesql N'GRANT UPDATE ON OBJECT::dbo.tmpInvoiceInfo (CurLine) TO [pda_sync];';
+-- RT-2195: POS WIN parity of order.send and of the re-total (HideCheck, Glob_Add_Trn). The batches check these rights
+-- before using them, so a store that has not run this script again keeps working.
+GRANT UPDATE ON OBJECT::dbo.tmpTrn (NewTrn) TO [pda_sync];
+IF COL_LENGTH(N'dbo.tmpTrnInfo', N'ChkQty') IS NOT NULL
+    EXECUTE sys.sp_executesql N'GRANT UPDATE ON OBJECT::dbo.tmpTrnInfo (ChkQty) TO [pda_sync];';
+IF OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
+    EXECUTE sys.sp_executesql N'GRANT EXECUTE ON OBJECT::dbo.UpdateSUMTmpInvoice TO [pda_sync];';

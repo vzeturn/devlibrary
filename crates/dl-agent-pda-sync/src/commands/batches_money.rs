@@ -105,21 +105,30 @@ DECLARE @AP_TrnSeq NUMERIC(11,0) = CAST(@RVCNo AS BIGINT) * 100000000 + @AP_Para
 DECLARE @AP_ItemCode VARCHAR(12) = CASE
     WHEN @AP_IsCash = 1 THEN '0'
     WHEN @TrnCode = 400 THEN CAST(@CardType AS VARCHAR(12))
-    WHEN UPPER(@PaymentType) = 'FOC' THEN '0'
+    WHEN UPPER(@PaymentType) IN ('FOC', 'PAYMENT') THEN '0'
     ELSE LEFT(@PaymentType, 12) END;
 
-DECLARE @AP_Desc VARCHAR(255) = CASE WHEN @AP_IsCash = 1 THEN 'Cash Payment' ELSE LEFT(RTRIM(@PaymentType), 255) END;
+-- POS WIN card (101518-101547) and PAYMENT (101614-101636) lines: the description is the payment info, no quantity, no
+-- currency, TrnPref like cash and Rsv1 empty (Rsv1 links child lines to their parent). Other tenders are unchanged.
+DECLARE @AP_IsInfo BIT = CASE WHEN @TrnCode = 400 OR UPPER(@PaymentType) = 'PAYMENT' THEN 1 ELSE 0 END;
+DECLARE @AP_Desc VARCHAR(255) = CASE WHEN @AP_IsCash = 1 THEN 'Cash Payment'
+    WHEN @AP_IsInfo = 1 THEN LEFT(ISNULL(dbo.Unicode2TCVN(@Reference), ''), 50) ELSE LEFT(RTRIM(@PaymentType), 255) END;
 
 INSERT INTO dbo.tmpTrn
     (NYear, NMonth, NDay, TrnSeq, CheckNo, TrnTime, Cashier, TrnCode, TrnSub,
      ItemCode, TrnDesc, ItemPrice, BaseSub, BaseTax, BaseTTL, TrnOrg, TrnBase, TrnPref,
-     TrnQty, RVC, OrgCrCode, NewTrn, Refund, Status, OrderNo, OrgCheck, Rsv1)
+     TrnQty, RVC, OrgCrCode, NewTrn, Refund, Status, OrderNo, OrgCheck, Rsv1,
+     TaxNo, SrcNo, STaxNo, BaseSrc, BaseSTax, ClassCode, GroupCode, OrgPrice, AuthorCashier,
+     StsCode1, StsCode2, StsCode3, StsCode4, Rsv2, Rsv3, Rsv4)
 VALUES
     (@AP_IYear, @AP_IMonth, @AP_IDay, @AP_TrnSeq, @CheckNo, GETDATE(), @Cashier, @TrnCode,
      CASE WHEN @AP_IsCash = 1 THEN 0 ELSE @TrnSub END,
      @AP_ItemCode, @AP_Desc, 0, 0, 0, @AP_Amount, CASE WHEN @AP_IsCash = 1 THEN 0 ELSE @AP_Amount END, @AP_Amount,
-     CASE WHEN @AP_IsCash = 1 THEN -ROUND(@AP_Pref * ISNULL(@AP_PrefDecDiv, 1), 0) ELSE 0 END,
-     CASE WHEN @AP_IsCash = 1 THEN 0 ELSE 1 END, @RVCNo, CASE WHEN @AP_IsCash = 1 THEN 0 ELSE 1 END, 1, 0, 1, 0, @CheckNo, LEFT(ISNULL(dbo.Unicode2TCVN(@Reference), ''), 50));
+     CASE WHEN @AP_IsCash = 1 OR @AP_IsInfo = 1 THEN -ROUND(@AP_Pref * ISNULL(@AP_PrefDecDiv, 1), 0) ELSE 0 END,
+     CASE WHEN @AP_IsCash = 1 OR @AP_IsInfo = 1 THEN 0 ELSE 1 END, @RVCNo,
+     CASE WHEN @AP_IsCash = 1 OR @AP_IsInfo = 1 THEN 0 ELSE 1 END, 1, 0, 1, 0, @CheckNo,
+     CASE WHEN @AP_IsCash = 1 OR @AP_IsInfo = 1 THEN '' ELSE LEFT(ISNULL(dbo.Unicode2TCVN(@Reference), ''), 50) END,
+     0, 0, 0, 0, 0, 0, 0, 0, '', '', '', '', '', '', '', '');
 
 -- Only cash writes a payment row: frmPayCash calls Add_Pmt (101434-101447) in the cash branch alone;
 -- the card (101518-101547) and other tenders (101598-101636) are a tmpTrn line only.
@@ -143,10 +152,15 @@ VALUES
      @RVCNo, 1, @AP_IYear, @AP_IMonth, @AP_IDay);
 END;
 
+-- POS WIN header: cash sets PaymentMode only (101449); a card PaymentType is the card type (101542-101545), a
+-- PAYMENT tender's is its button text (101634-101635).
 UPDATE dbo.tmpInvoice
    SET PaymentMode = ISNULL(@AP_PMode, @PaymentType),
-       PaymentType = CASE WHEN ISNULL(@AP_PType, '') <> '' THEN @AP_PType ELSE PaymentType END,
-       PaymentInfo = LEFT(ISNULL(@Reference, N''), 50)
+       PaymentType = CASE WHEN @AP_IsCash = 1 THEN PaymentType
+                          WHEN @TrnCode = 400 THEN @AP_ItemCode
+                          WHEN UPPER(@PaymentType) = 'PAYMENT' THEN UPPER(ISNULL(@AP_PMode, @PaymentType))
+                          WHEN ISNULL(@AP_PType, '') <> '' THEN @AP_PType ELSE PaymentType END,
+       PaymentInfo = CASE WHEN @AP_IsCash = 1 THEN PaymentInfo ELSE LEFT(ISNULL(@Reference, N''), 50) END
  WHERE CheckNo = @CheckNo;
 
 IF @RequireBillNo = 1 AND ISNULL(@BillNo, '') <> ''
@@ -157,7 +171,13 @@ BEGIN
         INSERT INTO dbo.tmpTaxTable (TCheckNo, BillNo) VALUES (@CheckNo, @BillNo);
 END;
 
-EXEC dbo.UpdateTmpInvoice @CheckNo;
+-- POS WIN (Glob_Add_Trn) re-totals with UpdateSUMTmpInvoice while TaxByIClass is off: UpdateTmpInvoice re-prices the
+-- lines and takes a LastTrn number. A store that has not granted the procedure yet keeps UpdateTmpInvoice.
+IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+   AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@AP_TrnSeq AS BIGINT) AS TrnSeq;"#;
 
@@ -214,7 +234,13 @@ BEGIN
     RETURN;
 END;
 
-EXEC dbo.UpdateTmpInvoice @CheckNo;
+-- POS WIN does not re-price at close (mdlMain.CloseCheck 163426-163654): with TaxByIClass off only the header sums are
+-- refreshed (UpdateSUMTmpInvoice), so the close takes no LastTrn number and leaves the lines as the tenders wrote them.
+IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+   AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 DECLARE @Close_Now DATETIME = GETDATE();
 
@@ -270,13 +296,13 @@ INSERT INTO dbo.Trn
      TrnDesc, ItemPrice, BaseSub, BaseTax, BaseTTL, TaxNo, TrnOrg, TrnBase, TrnPref, TrnQty,
      RVC, OrgCrCode, NewTrn, Refund, Status, ClassCode, GroupCode, StsCode1, StsCode2,
      StsCode3, StsCode4, BaseSrc, SrcNo, MealPeriod, ShiftPeriod, BaseSTax, STaxNo, OrderNo,
-     OrgCheck, SubR, SrcR, STaxR, TaxR, TotalR, OrgPrice, Rsv1, Rsv2, Rsv3, Rsv4)
+     OrgCheck, SubR, SrcR, STaxR, TaxR, TotalR, OrgPrice, Rsv1, Rsv2, Rsv3, Rsv4, AuthorCashier)
 SELECT
      NYear, NMonth, NDay, TrnSeq, CheckNo, TrnTime, Cashier, TrnCode, TrnSub, ItemCode,
      TrnDesc, ItemPrice, BaseSub, BaseTax, BaseTTL, TaxNo, TrnOrg, TrnBase, TrnPref, TrnQty,
      RVC, OrgCrCode, NewTrn, Refund, Status, ClassCode, GroupCode, StsCode1, StsCode2,
      StsCode3, StsCode4, BaseSrc, SrcNo, MealPeriod, ShiftPeriod, BaseSTax, STaxNo, OrderNo,
-     OrgCheck, SubR, SrcR, STaxR, TaxR, TotalR, OrgPrice, Rsv1, Rsv2, Rsv3, Rsv4
+     OrgCheck, SubR, SrcR, STaxR, TaxR, TotalR, OrgPrice, Rsv1, Rsv2, Rsv3, Rsv4, AuthorCashier
 FROM dbo.tmpTrn
 WHERE CheckNo = @CheckNo;
 
@@ -287,7 +313,7 @@ INSERT INTO dbo.Invoice
      PaymentMode, PaymentType, MemberID, MemberSubID, OrderTime, STaxTotal,
      ISubR, ISrcR, ISTaxR, ITaxR, ITotalR,
      PONumber, InvType, MealPeriod, ShiftPeriod, CardNumber, StsCode1, StsCode2, StsCode3, StsCode4,
-     StsCode5, StsCode6, StsCode7, StsCode8, LastChgCashier)
+     StsCode5, StsCode6, StsCode7, StsCode8, LastChgCashier, PaymentInfo)
 SELECT
      CheckNo, IYear, IMonth, IDay, OpenTime, OpenBy, @Close_Now, @CloseBy, SubTotal, Discount,
      SurCharge, BeforeTax, TaxTotal, TotalBase, TotalPref, TotalPaid, ClientCode, 0,
@@ -295,7 +321,7 @@ SELECT
      PaymentMode, PaymentType, MemberID, MemberSubID, OrderTime, STaxTotal,
      ISubR, ISrcR, ISTaxR, ITaxR, ITotalR,
      PONumber, InvType, MealPeriod, ShiftPeriod, CardNumber, StsCode1, StsCode2, StsCode3, StsCode4,
-     StsCode5, StsCode6, StsCode7, StsCode8, LastChgCashier
+     StsCode5, StsCode6, StsCode7, StsCode8, LastChgCashier, PaymentInfo
 FROM dbo.tmpInvoice
 WHERE CheckNo = @CheckNo;
 
