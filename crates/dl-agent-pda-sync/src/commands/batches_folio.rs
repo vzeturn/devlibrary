@@ -413,12 +413,19 @@ BEGIN
     SET @RO_i = @RO_i + 1;
 END;
 
--- POS WIN rebuilds tmpTrnInfo with every line sent (PToOrder 1); with the PDA's own tmpTrnInfo columns (ChkQty is never written).
+-- POS WIN rebuilds tmpTrnInfo with every line sent (PToOrder 1); with the PDA's own tmpTrnInfo columns, ChkQty filled after.
 IF OBJECT_ID(N'dbo.tmpTrnInfo', N'U') IS NOT NULL
 BEGIN
     DELETE FROM dbo.tmpTrnInfo WHERE CheckNo = @CheckNo;
     INSERT INTO dbo.tmpTrnInfo (CheckNo, TrnNo, PToOrder, POrderTime, PToCheck, Void, OrderQty)
     SELECT t.CheckNo, t.TrnSeq, 1, GETDATE(), 0, 0, t.TrnQty FROM dbo.tmpTrn t WHERE t.CheckNo = @CheckNo;
+    -- POS WIN HideCheck (17139) writes ChkQty = TrnQty on the info row; dynamic and permission-gated: a SMILE build may
+    -- lack the column, and a store gets the column grant only at its next bootstrap.
+    IF COL_LENGTH(N'dbo.tmpTrnInfo', N'ChkQty') IS NOT NULL
+       AND HAS_PERMS_BY_NAME(N'dbo.tmpTrnInfo', N'OBJECT', N'UPDATE', N'ChkQty', N'COLUMN') = 1
+        EXEC sys.sp_executesql N'UPDATE i SET i.ChkQty = t.TrnQty FROM dbo.tmpTrnInfo i
+            JOIN dbo.tmpTrn t ON t.TrnSeq = i.TrnNo AND t.CheckNo = i.CheckNo
+            WHERE i.CheckNo = @CheckNo AND i.ChkQty IS NULL;', N'@CheckNo NUMERIC(18,0)', @CheckNo = @CheckNo;
 END;
 
 -- The PDA close copies a column subset to Invoice, without MealPeriod, so a bill it closed comes back with none (tmpTrn.MealPeriod

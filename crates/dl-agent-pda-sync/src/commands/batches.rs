@@ -167,8 +167,14 @@ ELSE
 -- only via the OrderPrintByMenu backfill further down, carried over from the merged row.
 DECLARE @PI_OrderNo INT;
 SELECT @PI_OrderNo = ISNULL(MAX(OrderNo), 0) FROM dbo.tmpTrn WITH (NOLOCK) WHERE CheckNo = @CheckNo;
+-- POS WIN takes MyOrderNo once per frmCheck session, so every line of one round shares it (RT-2195 split replay:
+-- two PostItem calls with OrderNo 1). A PDA round is the lines not yet sent: a new round starts only when none is open.
 IF ISNULL((SELECT TOP 1 ParaStr FROM dbo.Para WITH (NOLOCK)
            WHERE ParaName = 'OrderByCourse' AND RVC = @RVCNo), '0') IN ('0', '')
+   AND NOT EXISTS (SELECT 1 FROM dbo.tmpTrn r WITH (NOLOCK)
+                   WHERE r.CheckNo = @CheckNo AND r.TrnCode = 100 AND r.OrderNo = @PI_OrderNo
+                     AND NOT EXISTS (SELECT 1 FROM dbo.tmpTrnInfo ri WITH (NOLOCK)
+                                     WHERE ri.TrnNo = r.TrnSeq AND (ri.PToOrder = 1 OR ri.PToCheck = 1)))
     SET @PI_OrderNo = @PI_OrderNo + 1;
 IF ISNULL(@PI_OrderNo, 0) <= 0 SET @PI_OrderNo = 1;
 DECLARE @PI_IsOut INT = 0, @PI_OutResult VARCHAR(MAX) = '';
@@ -424,6 +430,18 @@ WHERE i.CheckNo = @CheckNo
   AND ISNULL(i.PToOrder, 0) = 0
   AND ISNULL(i.Void, 0) = 0;
 
+-- POS WIN HideCheck (17139) writes ChkQty = TrnQty on the info row; dynamic and permission-gated: a SMILE build may
+-- lack the column, and a store gets the column grant only at its next bootstrap.
+IF COL_LENGTH(N'dbo.tmpTrnInfo', N'ChkQty') IS NOT NULL
+   AND HAS_PERMS_BY_NAME(N'dbo.tmpTrnInfo', N'OBJECT', N'UPDATE', N'ChkQty', N'COLUMN') = 1
+    EXEC sys.sp_executesql N'UPDATE i SET i.ChkQty = t.TrnQty FROM dbo.tmpTrnInfo i
+        JOIN dbo.tmpTrn t ON t.TrnSeq = i.TrnNo AND t.CheckNo = i.CheckNo
+        WHERE i.CheckNo = @CheckNo AND i.ChkQty IS NULL;', N'@CheckNo NUMERIC(18,0)', @CheckNo = @CheckNo;
+
+-- POS WIN HideCheck (17145): no line of the check stays new once it is sent.
+IF HAS_PERMS_BY_NAME(N'dbo.tmpTrn', N'OBJECT', N'UPDATE', N'NewTrn', N'COLUMN') = 1
+    UPDATE dbo.tmpTrn SET NewTrn = 0 WHERE CheckNo = @CheckNo AND ISNULL(NewTrn, 1) <> 0;
+
 -- Audit send. Non-fatal: the order-flag update above is the source of truth for "sent".
 -- OW1b (ADR 0104 §6): the audit table is absent on some SMILE_POS builds. A missing object is a compile error the
 -- TRY below cannot catch, so the insert only runs when the table exists (pda_sync's grant on it is conditional too).
@@ -638,8 +656,14 @@ CREATE TABLE #ComboComponents (
 -- components share a round, matching how POS WIN posts a package with a single MyOrderNo.
 DECLARE @CB_OrderNo INT;
 SELECT @CB_OrderNo = ISNULL(MAX(OrderNo), 0) FROM dbo.tmpTrn WITH (NOLOCK) WHERE CheckNo = @CheckNo;
+-- POS WIN takes MyOrderNo once per frmCheck session, so every line of one round shares it (RT-2195 split replay:
+-- two PostItem calls with OrderNo 1). A PDA round is the lines not yet sent: a new round starts only when none is open.
 IF ISNULL((SELECT TOP 1 ParaStr FROM dbo.Para WITH (NOLOCK)
            WHERE ParaName = 'OrderByCourse' AND RVC = @RVCNo), '0') IN ('0', '')
+   AND NOT EXISTS (SELECT 1 FROM dbo.tmpTrn r WITH (NOLOCK)
+                   WHERE r.CheckNo = @CheckNo AND r.TrnCode = 100 AND r.OrderNo = @CB_OrderNo
+                     AND NOT EXISTS (SELECT 1 FROM dbo.tmpTrnInfo ri WITH (NOLOCK)
+                                     WHERE ri.TrnNo = r.TrnSeq AND (ri.PToOrder = 1 OR ri.PToCheck = 1)))
     SET @CB_OrderNo = @CB_OrderNo + 1;
 IF ISNULL(@CB_OrderNo, 0) <= 0 SET @CB_OrderNo = 1;
 
