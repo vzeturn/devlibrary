@@ -172,6 +172,9 @@ pub mod site_command_contract {
         // RT-2107 slice 2: the clerk waits for a note or quantity edit like an item post.
         spec(o::ITEM_NOTE, Interactive, 3),
         spec(o::ITEM_QTY, Interactive, 3),
+        // RT-2107 gaps 2: owner change and bill lock, both short and awaited by the clerk.
+        spec(o::CHECK_OWNER, Interactive, 3),
+        spec(o::CHECK_LOCK, Interactive, 3),
         spec(t::TABLE_CHANGE, Interactive, 3),
         spec(t::TABLE_TRANSFER, Interactive, 3),
         spec(t::CHECK_MERGE, Interactive, 3),

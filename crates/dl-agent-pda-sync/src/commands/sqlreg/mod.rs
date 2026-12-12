@@ -86,7 +86,7 @@ pub const R6B_VERBS: [&str; 14] = [
 /// allow-listed entity and the cashier), the stock writes, the meal check write-back, the tip
 /// group snapshot, and the two sync verbs that send no store statement at all (`sync.verify`,
 /// `sync.resnapshot`: in registry mode any store statement of theirs would be refused).
-pub const R6C_VERBS: [&str; 28] = [
+pub const R6C_VERBS: [&str; 30] = [
     "order.check_open",
     "order.item_post",
     "order.send",
@@ -101,6 +101,8 @@ pub const R6C_VERBS: [&str; 28] = [
     "order.items_move",
     "order.check_split",
     "order.check_cancel_empty",
+    "order.check_owner",
+    "order.check_lock",
     "order.po_number",
     "kds.line_state",
     "reservation.save",

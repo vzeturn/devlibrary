@@ -24,13 +24,13 @@ use crate::contracts::mapping::VendorRow;
 use crate::contracts::wire::StaffClerk;
 use crate::contracts::wire::{
     OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckCloseResult, OrderCheckLine,
-    OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckReopenPayload, OrderCheckResult,
-    OrderComboPostPayload, OrderCoversPayload, OrderDiscountApplyPayload, OrderDiscountApplyResult,
-    OrderDiscountRemovePayload, OrderDiscountRemoveResult, OrderFocSettlePayload,
-    OrderItemPostPayload, OrderItemVoidPayload, OrderItemsMovePayload, OrderPoNumberPayload,
-    OrderRoomChargePayload, OrderRoundingSetPayload, OrderSendPayload, OrderTableChangePayload,
-    OrderTableTransferPayload, OrderTenderAddPayload, OrderTenderRemovePayload, OrderTipAddPayload,
-    ReservationSavePayload, SyncCommandResult,
+    OrderCheckLockPayload, OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckOwnerPayload,
+    OrderCheckReopenPayload, OrderCheckResult, OrderComboPostPayload, OrderCoversPayload,
+    OrderDiscountApplyPayload, OrderDiscountApplyResult, OrderDiscountRemovePayload,
+    OrderDiscountRemoveResult, OrderFocSettlePayload, OrderItemPostPayload, OrderItemVoidPayload,
+    OrderItemsMovePayload, OrderPoNumberPayload, OrderRoomChargePayload, OrderRoundingSetPayload,
+    OrderSendPayload, OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload,
+    OrderTenderRemovePayload, OrderTipAddPayload, ReservationSavePayload, SyncCommandResult,
 };
 use crate::util::ctx::Ctx;
 
@@ -275,6 +275,28 @@ pub trait OrderCommandUnit {
     /// batch refused without writing (check missing or no longer open).
     fn set_covers(&mut self, payload: &OrderCoversPayload, ctx: &Ctx) -> Result<bool>;
 
+    /// Changes the owner (`OpenBy`) of an open check (POS WIN `cmdChgOpenBy_Click`, RT-2107 gaps 2).
+    fn change_check_owner(
+        &mut self,
+        _payload: &OrderCheckOwnerPayload,
+        _ctx: &Ctx,
+    ) -> Result<CheckOwnerOutcome> {
+        Err(CommandError::invalid(
+            "This order unit does not run order.check_owner.",
+        ))
+    }
+
+    /// Takes, overrides or releases the bill lock (`CheckOpenLog`, RT-2107 gaps 2).
+    fn check_lock(
+        &mut self,
+        _payload: &OrderCheckLockPayload,
+        _ctx: &Ctx,
+    ) -> Result<CheckLockOutcome> {
+        Err(CommandError::invalid(
+            "This order unit does not run order.check_lock.",
+        ))
+    }
+
     /// Posts a combo (legacy `SqlPostItemCombo` with the ADR 0110 fixes, OW1d).
     fn post_combo(
         &mut self,
@@ -412,6 +434,28 @@ pub trait OrderCommandUnit {
             "This order unit does not run order.discount_remove.",
         ))
     }
+}
+
+/// What the owner change did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CheckOwnerOutcome {
+    /// Written.
+    Done,
+    /// The check is unknown or not open.
+    NotOpen,
+    /// The new owner is no active cashier.
+    OwnerUnknown,
+}
+
+/// What the bill lock verb did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CheckLockOutcome {
+    /// Taken, renewed, overridden or released.
+    Done,
+    /// The check is unknown or not open (lock and force only).
+    NotOpen,
+    /// Another cashier holds the bill (the holder).
+    Held(String),
 }
 
 /// What a discount verb did: its result, or the refusal reason (nothing written).

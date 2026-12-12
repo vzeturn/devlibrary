@@ -495,21 +495,33 @@ fn order_grants_ow1c_script_only_grants_the_documented_vendor_writes() {
         .unwrap();
     assert_eq!(step.resource_name, "Sql.080_order_grants_ow1c.sql");
     let sql = read_script(step.resource_name).unwrap();
-    let st = statements(sql);
-    assert!(st.iter().all(|l| l.starts_with("GRANT ")));
+    for l in statements(sql) {
+        assert!(
+            l.starts_with("GRANT ")
+                || l.starts_with("IF COL_LENGTH(")
+                || l.starts_with("EXECUTE sys.sp_executesql N'GRANT "),
+            "{l}"
+        );
+    }
     assert!(!has_word(
-        &st.join("\n"),
+        &statements(sql).join("\n"),
         &[
-            "CREATE", "ALTER", "DROP", "TRUNCATE", "DENY", "REVOKE", "MERGE", "EXEC", "EXECUTE"
+            "CREATE", "ALTER", "DROP", "TRUNCATE", "DENY", "REVOKE", "MERGE"
         ]
     ));
     assert_eq!(
-        grants(sql),
-        expect(&[(
-            "UPDATE",
-            "tmpInvoice",
-            "NGuest, NChild, LastChgCashier, LastChgTime"
-        )])
+        sorted(grants(sql)),
+        expect(&[
+            (
+                "UPDATE",
+                "tmpInvoice",
+                "NGuest, NChild, LastChgCashier, LastChgTime"
+            ),
+            ("UPDATE", "tmpInvoice", "OpenBy"),
+            ("UPDATE", "checkopenlog", "OverrideBy"),
+            ("UPDATE", "checkopenlog", "OverrideTime"),
+            ("UPDATE", "checkopenlog", "OverridePC"),
+        ])
     );
 }
 

@@ -27,9 +27,22 @@ pub mod order_command_types {
     pub const ITEM_NOTE: &str = "order.item_note";
     /// Change the quantity of one item line (RT-2107 slice 2).
     pub const ITEM_QTY: &str = "order.item_qty";
+    /// Change the owner (`tmpInvoice.OpenBy`) of an open check (RT-2107 gaps 2).
+    pub const CHECK_OWNER: &str = "order.check_owner";
+    /// Take, force or release the bill lock (`dbo.CheckOpenLog`) of a check (RT-2107 gaps 2).
+    pub const CHECK_LOCK: &str = "order.check_lock";
     /// All order verbs.
     pub const ALL: &[&str] = &[
-        CHECK_OPEN, ITEM_POST, SEND, ITEM_VOID, COVERS, COMBO_POST, ITEM_NOTE, ITEM_QTY,
+        CHECK_OPEN,
+        ITEM_POST,
+        SEND,
+        ITEM_VOID,
+        COVERS,
+        COMBO_POST,
+        ITEM_NOTE,
+        ITEM_QTY,
+        CHECK_OWNER,
+        CHECK_LOCK,
     ];
 }
 
@@ -61,6 +74,12 @@ pub mod order_command_reasons {
     pub const SENT_QTY_DECREASE: &str = "sent_qty_decrease";
     /// `order.item_note` on a store without the `CGTrn` note table (RT-2107 slice 2): nothing written.
     pub const NOTES_UNSUPPORTED: &str = "notes_unsupported";
+    /// `order.check_owner` named an owner that is not an active cashier (`CashierDef`: trainee, disabled or
+    /// non-cashier too), POS WIN's candidate filter (RT-2107 gaps 2): nothing written.
+    pub const OWNER_UNKNOWN: &str = "owner_unknown";
+    /// `order.check_lock` (`lock`) found the check locked by another cashier in `CheckOpenLog` (RT-2107 gaps 2);
+    /// `force` takes it over.
+    pub const CHECK_HELD: &str = "check_held";
 }
 
 fn blank(s: &str) -> bool {
