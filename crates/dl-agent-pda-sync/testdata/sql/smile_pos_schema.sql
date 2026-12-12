@@ -27,7 +27,9 @@ CREATE TABLE dbo.tmpInvoice (CheckNo numeric(11,0) NOT NULL PRIMARY KEY, IYear i
     BeforeTax money NULL, TaxTotal money NULL, STaxTotal money NULL, TotalBase money NULL, TotalPref money NULL,
     TotalPaid money NULL, OrderTime datetime NULL, StsCode1 nvarchar(50) NULL, StsCode2 nvarchar(50) NULL,
     StsCode3 nvarchar(50) NULL, StsCode4 nvarchar(50) NULL, LastChgCashier varchar(20) NULL,
-    LastChgTime datetime NULL);
+    LastChgTime datetime NULL, StsCode5 nvarchar(20) NULL, StsCode6 nvarchar(20) NULL, StsCode7 nvarchar(20) NULL,
+    StsCode8 nvarchar(20) NULL, PONumber varchar(200) NULL, InvType int NULL, CardNumber varchar(50) NULL,
+    TableID numeric(19,0) NULL);
 CREATE TABLE dbo.tmpInvoiceInfo (CheckNo numeric(11,0) NOT NULL PRIMARY KEY, CurPage int NULL, CurLine int NULL,
     Printed int NULL, Ordered int NULL, PrintType int NULL);
 CREATE TABLE dbo.checkopenlog (nSeq numeric(18,0) IDENTITY(1,1) NOT NULL PRIMARY KEY, RVC int NULL,
@@ -48,7 +50,7 @@ CREATE TABLE dbo.tmpTrn (NYear int NULL, NMonth int NULL, NDay int NULL, TrnSeq 
 SELECT TOP 0 * INTO dbo.VoidTrn FROM dbo.tmpTrn;
 SELECT TOP 0 * INTO dbo.Trn FROM dbo.tmpTrn;
 SELECT TOP 0 * INTO dbo.Invoice FROM dbo.tmpInvoice;
-ALTER TABLE dbo.Invoice ADD CloseTime datetime NULL, CloseBy varchar(20) NULL, PONumber varchar(50) NULL,
+ALTER TABLE dbo.Invoice ADD CloseTime datetime NULL, CloseBy varchar(20) NULL,
     PaymentInfo varchar(100) NULL;
 CREATE TABLE dbo.tmpTrnInfo (CheckNo numeric(11,0) NOT NULL, TrnNo numeric(18,0) NOT NULL, PToOrder bit NULL,
     POrderTime datetime NULL, PToCheck bit NULL, Void bit NULL, OrderQty float NULL, IsDone bit NULL,

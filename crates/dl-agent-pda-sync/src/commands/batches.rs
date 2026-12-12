@@ -9,9 +9,9 @@
 pub const OPEN_CHECK: &str = r#"SET NOCOUNT ON;
 -- pda.spOpenCheckNo body inlined (P6a): @RVC=@RVCNo, @OpenBy=@Cashier, @ExRate=1 (default),
 -- @ClientCode=0 (default), @Note=N'' (default), @StsCode1..7=N'' (defaults), @WSID='NTPDA' (default),
--- @ShiftPeriod=0 (default), @TableNo=@TableNo, @SubTableNo=0 (default), @NGuest=@NumGuest,
--- @NChild=0 (default), @PostedToInterface=0 (default), @TableID=0 (default), @RoomCode=N'' (default),
--- @FolioNum=0 (default), @MemberID='' (default), @MemberSubID=0 (default).
+-- @TableNo=@TableNo, @NGuest=@NumGuest, @NChild=0 (default), @RoomCode=N'' (default),
+-- @MemberID='' (default), @MemberSubID=0 (default). The rest of the header follows POS WIN, not the proc
+-- defaults (RT-2195): InvStatus 102, ShiftPeriod 1, SubTableNo MAX+1, InvType 0 (mdlMain.CreateNewCheck 163060).
 DECLARE @OC_ExRate NUMERIC(18,5) = 1;
 DECLARE @OC_NGuest INT = @NumGuest;
 IF @OC_ExRate IS NULL OR @OC_ExRate = 0 SET @OC_ExRate = 1;
@@ -47,6 +47,28 @@ DECLARE @OC_LastCheck BIGINT = (SELECT TOP 1 v FROM @OC_SeqTbl);
 
 DECLARE @OC_CheckNo NUMERIC(11,0) = CAST(@RVCNo AS BIGINT) * 100000000 + @OC_LastCheck;
 
+-- POS WIN SubTableNo is the next sub-table of the table (CopyCheck of a split counts from 1 at least).
+DECLARE @OC_SubTableNo INT = ISNULL((SELECT MAX(SubTableNo) FROM dbo.tmpInvoice WHERE TableNo = @TableNo AND RVC = @RVCNo), 0);
+IF @SplitOpen = 1 AND @OC_SubTableNo < 1 SET @OC_SubTableNo = 1;
+SET @OC_SubTableNo = @OC_SubTableNo + 1;
+
+-- A split check copies the source header (mdlMain.CopyCheck 162033): PONumber, periods, table id; no guests,
+-- no room code, no last-change cashier.
+DECLARE @OC_ShiftPeriod INT = 1;
+DECLARE @OC_PONumber VARCHAR(200) = '';
+DECLARE @OC_TableID NUMERIC(19,0) = NULL;
+DECLARE @OC_RoomCode NVARCHAR(20) = N'';
+DECLARE @OC_LastChgCashier VARCHAR(10) = @Cashier;
+IF @SplitOpen = 1
+BEGIN
+    SELECT @OC_TableID = ISNULL(NULLIF(TableID, 0), @SplitFrom), @OC_PONumber = PONumber,
+           @OC_MealPeriod = ISNULL(MealPeriod, @OC_MealPeriod), @OC_ShiftPeriod = ISNULL(ShiftPeriod, 1)
+    FROM dbo.tmpInvoice WHERE CheckNo = @SplitFrom;
+    SET @OC_NGuest = 0;
+    SET @OC_RoomCode = NULL;
+    SET @OC_LastChgCashier = NULL;
+END;
+
 -- // lint:allow-tracked-write: INSERT INTO tmpInvoice — the open-bill header staging table. Inlined body of the legacy POS proc this call replaces (schema pda dropped); parity-tested against the original. Cooperative write on the SMILE money path.
 INSERT INTO dbo.tmpInvoice
     (CheckNo, IYear, IMonth, IDay, OpenTime, OpenBy, RVC, TableNo, SubTableNo,
@@ -54,14 +76,16 @@ INSERT INTO dbo.tmpInvoice
      MemberID, MemberSubID, PostedToInterface, Status, InvStatus,
      SubTotal, Discount, SurCharge, BeforeTax, TaxTotal, STaxTotal, TotalBase,
      TotalPref, TotalPaid, OrderTime, StsCode1, StsCode2, StsCode3, StsCode4,
+     StsCode5, StsCode6, StsCode7, StsCode8, PONumber, InvType, CardNumber, TableID,
      LastChgCashier, LastChgTime)
 VALUES
-    (@OC_CheckNo, @OC_IYear, @OC_IMonth, @OC_IDay, @OC_Now, @Cashier, @RVCNo, @TableNo, 0,
-     @OC_NGuest, 0, @OC_ExRate, 0, 'NTPDA', @OC_MealPeriod, 0, N'', 0,
-     '', 0, 0, 1, 0,
+    (@OC_CheckNo, @OC_IYear, @OC_IMonth, @OC_IDay, @OC_Now, @Cashier, @RVCNo, @TableNo, @OC_SubTableNo,
+     @OC_NGuest, 0, @OC_ExRate, 0, 'NTPDA', @OC_MealPeriod, @OC_ShiftPeriod, @OC_RoomCode, NULL,
+     '', 0, NULL, 1, 102,
      0, 0, 0, 0, 0, 0, 0,
      0, 0, @OC_Now, N'', N'', N'', N'',
-     @Cashier, @OC_Now);
+     N'', N'', N'', N'', @OC_PONumber, 0, '', @OC_TableID,
+     @OC_LastChgCashier, @OC_Now);
 
 IF @SplitOpen = 0
     AND NOT EXISTS (SELECT 1 FROM dbo.tmpInvoiceInfo WHERE CheckNo = @OC_CheckNo)

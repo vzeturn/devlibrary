@@ -490,13 +490,17 @@ INSERT INTO dbo.Invoice
      SurCharge, BeforeTax, TaxTotal, TotalBase, TotalPref, TotalPaid, ClientCode, InvStatus,
      RVC, Status, WSID, TableNo, SubTableNo, NGuest, NChild, ExRate, RoomCode, FolioNum,
      PaymentMode, PaymentType, MemberID, MemberSubID, OrderTime, STaxTotal,
-     ISubR, ISrcR, ISTaxR, ITaxR, ITotalR)
+     ISubR, ISrcR, ISTaxR, ITaxR, ITotalR,
+     PONumber, InvType, MealPeriod, ShiftPeriod, CardNumber, StsCode1, StsCode2, StsCode3, StsCode4,
+     StsCode5, StsCode6, StsCode7, StsCode8, LastChgCashier)
 SELECT
      CheckNo, IYear, IMonth, IDay, OpenTime, OpenBy, @Close_Now, @CloseBy, SubTotal, Discount,
-     SurCharge, BeforeTax, TaxTotal, TotalBase, TotalPref, TotalPaid, ClientCode, 1,
+     SurCharge, BeforeTax, TaxTotal, TotalBase, TotalPref, TotalPaid, ClientCode, 0,
      RVC, 1, WSID, TableNo, SubTableNo, NGuest, NChild, ExRate, RoomCode, FolioNum,
      PaymentMode, PaymentType, MemberID, MemberSubID, OrderTime, STaxTotal,
-     ISubR, ISrcR, ISTaxR, ITaxR, ITotalR
+     ISubR, ISrcR, ISTaxR, ITaxR, ITotalR,
+     PONumber, InvType, MealPeriod, ShiftPeriod, CardNumber, StsCode1, StsCode2, StsCode3, StsCode4,
+     StsCode5, StsCode6, StsCode7, StsCode8, LastChgCashier
 FROM dbo.tmpInvoice
 WHERE CheckNo = @CheckNo;
 
