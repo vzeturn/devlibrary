@@ -526,6 +526,14 @@
         ]
       },
       {
+        "name": "APAccGroup",
+        "columns": [
+          "GrpCode",
+          "AccNo",
+          "PrepaidAccNo"
+        ]
+      },
+      {
         "name": "APClassCode",
         "columns": [
           "ARClassCode",
@@ -576,7 +584,9 @@
           "TaxClientName",
           "TaxCode",
           "TaxSubAmount",
-          "VoucherNo"
+          "VoucherNo",
+          "BankAddress",
+          "LastChangeClerkID"
         ]
       },
       {
@@ -610,7 +620,26 @@
           "TransactionCode",
           "TransactionSubCode",
           "TrnSeq",
-          "VoucherNumber"
+          "VoucherNumber",
+          "OriginCurrency",
+          "OriginAmount",
+          "TaxCode",
+          "SubAmountR",
+          "TaxAccNo",
+          "TaxAmountR",
+          "Sts1",
+          "Sts2",
+          "Sts3",
+          "Sts4",
+          "DeptCode"
+        ]
+      },
+      {
+        "name": "ARAccGroup",
+        "columns": [
+          "GrpCode",
+          "AccNo",
+          "PrepaidAccNo"
         ]
       },
       {
@@ -664,7 +693,9 @@
           "TaxClientName",
           "TaxCode",
           "TaxSubAmount",
-          "VoucherNo"
+          "VoucherNo",
+          "BankAddress",
+          "LastChangeClerkID"
         ]
       },
       {
@@ -691,7 +722,37 @@
           "TransactionCode",
           "TransactionSubCode",
           "TrnSeq",
-          "VoucherNumber"
+          "VoucherNumber",
+          "OriginCurrency",
+          "OriginAmount",
+          "TaxCode",
+          "SubAmountR",
+          "TaxAccNo",
+          "TaxAmountR",
+          "Sts1",
+          "Sts2",
+          "Sts3",
+          "Sts4",
+          "DeptCode"
+        ]
+      },
+      {
+        "name": "AssetDeprPost",
+        "columns": [
+          "AssetItemCode",
+          "GLPeriod",
+          "Amount",
+          "DebitAccount",
+          "CreditAccount",
+          "Posted",
+          "DeptCode",
+          "JVNo",
+          "TrnType",
+          "trnQty",
+          "pDate",
+          "pDesc",
+          "PostType",
+          "TrnSeq"
         ]
       },
       {
@@ -787,6 +848,18 @@
           "SeqNo",
           "X",
           "Y"
+        ]
+      },
+      {
+        "name": "BillInfor",
+        "columns": [
+          "FolioNum",
+          "BalanceCode",
+          "JVNo",
+          "JVPeriod",
+          "TaxCode",
+          "BillMain",
+          "Cancel"
         ]
       },
       {
@@ -1844,7 +1917,11 @@
           "StsCode4",
           "StsCode5",
           "StsCode6",
-          "StsCode7"
+          "StsCode7",
+          "TotalBase",
+          "IYear",
+          "IMonth",
+          "IDay"
         ]
       },
       {
@@ -1866,7 +1943,8 @@
           "TrnQty",
           "VoucherNo",
           "VSeq",
-          "WithRVC"
+          "WithRVC",
+          "StsCode"
         ]
       },
       {
@@ -2102,7 +2180,11 @@
           "Person",
           "PostDate",
           "UpdateBy",
-          "UpdateTime"
+          "UpdateTime",
+          "ClientAddress",
+          "pAddress",
+          "BankName",
+          "BankNumber"
         ]
       },
       {
@@ -2519,6 +2601,13 @@
         ]
       },
       {
+        "name": "PC_tmpINVVoucher",
+        "columns": [
+          "VSeq",
+          "VNo"
+        ]
+      },
+      {
         "name": "POFinishOrderLog",
         "columns": [
           "ActionTime",
@@ -2529,6 +2618,14 @@
           "NewValues",
           "OldValues",
           "POID"
+        ]
+      },
+      {
+        "name": "POSInvoice",
+        "columns": [
+          "CheckNo",
+          "JVNo",
+          "JVPeriod"
         ]
       },
       {
@@ -2730,7 +2827,9 @@
           "subAmount",
           "TaTolAmount",
           "TrnQty",
-          "UPrice"
+          "UPrice",
+          "Department",
+          "Cashier"
         ]
       },
       {
@@ -2742,7 +2841,18 @@
           "VDate",
           "VNo",
           "VSeq",
-          "VStatus"
+          "VStatus",
+          "VPeriod",
+          "VDesc",
+          "VRef",
+          "VendorCode",
+          "VendorName",
+          "Discount",
+          "subAmount",
+          "Tax4Amount",
+          "TotalAmount",
+          "Tax1Amount",
+          "PAccNo"
         ]
       },
       {
@@ -2937,7 +3047,11 @@
           "LinkItem",
           "LinkType",
           "MealPeriod",
-          "RVC"
+          "RVC",
+          "SrcAccNo",
+          "TaxAccNo",
+          "SubAccNo",
+          "DeptCode"
         ]
       },
       {
@@ -3190,6 +3304,12 @@
         ]
       },
       {
+        "name": "TaxTable",
+        "columns": [
+          "TCheckNo"
+        ]
+      },
+      {
         "name": "tblReg",
         "columns": [
           "Deleted",
@@ -3241,6 +3361,25 @@
         ]
       },
       {
+        "name": "tmpGLTRN",
+        "columns": [
+          "TrnSeq",
+          "JournalNo",
+          "GPeriod",
+          "AccNo",
+          "TrnDb",
+          "TrnCr",
+          "OrgCurr",
+          "OrgAmount",
+          "Sts1",
+          "Sts2",
+          "Sts3",
+          "Sts4",
+          "DeptCode",
+          "TrnDesc"
+        ]
+      },
+      {
         "name": "TmpInvoice",
         "columns": [
           "CheckNo",
@@ -3261,6 +3400,32 @@
           "TaxTotal",
           "TotalBase",
           "TotalPaid"
+        ]
+      },
+      {
+        "name": "tmpINVTrn",
+        "columns": [
+          "VSeq",
+          "ICode",
+          "IUnit",
+          "TrnQty",
+          "RVC",
+          "WithRVC",
+          "DeptCode",
+          "Amount",
+          "ITrnDate",
+          "ITrnSeq"
+        ]
+      },
+      {
+        "name": "tmpINVVoucher",
+        "columns": [
+          "VSeq",
+          "VNo",
+          "VDesc",
+          "VDate",
+          "ReceiveBy",
+          "StoreKeeper"
         ]
       },
       {
@@ -3290,6 +3455,27 @@
         "name": "tmpISInvoiceDetail",
         "columns": [
           "CheckNo"
+        ]
+      },
+      {
+        "name": "tmpJVoucher",
+        "columns": [
+          "JVNo",
+          "JVPeriod",
+          "JVDate",
+          "JVDesc",
+          "ClientCode",
+          "ClientName",
+          "ClientAddress",
+          "Person",
+          "pAddress",
+          "BankName",
+          "BankAddress",
+          "BankNumber",
+          "JVRef",
+          "ClerkID",
+          "PostDate",
+          "GLVType"
         ]
       },
       {
@@ -3363,6 +3549,42 @@
           "UnitCode",
           "VATCode",
           "VATRate"
+        ]
+      },
+      {
+        "name": "tmpReceivingDetail",
+        "columns": [
+          "ITrnDate",
+          "ITrnSeq",
+          "IVCode",
+          "TrnQty",
+          "UPrice",
+          "Location",
+          "subAmount",
+          "IPONo",
+          "Department",
+          "CheckNo"
+        ]
+      },
+      {
+        "name": "tmpReceivingHeader",
+        "columns": [
+          "VSeq",
+          "VNo",
+          "VPeriod",
+          "VDesc",
+          "VDate",
+          "VRef",
+          "VendorCode",
+          "VendorName",
+          "ReceiveBy",
+          "Discount",
+          "subAmount",
+          "Tax4Amount",
+          "TotalAmount",
+          "Tax1Amount",
+          "InvoiceSeri",
+          "InvoiceNumber"
         ]
       },
       {
@@ -4474,7 +4696,42 @@
         "bo.gl.create.adjustReversal",
         "bo.gl.get.periodCheck",
         "bo.gl.save.period",
-        "bo.gl.get.budgetActual"
+        "bo.gl.get.budgetActual",
+        "bo.security.list.clerkReportGrants",
+        "bo.fixedAsset.list.deprPostLines",
+        "bo.gl.list.posInvoiceJournals",
+        "bo.gl.get.voucherHeader",
+        "bo.gl.get.draftVoucherHeader",
+        "bo.gl.list.draftVoucherLines",
+        "bo.ap.list.voucherPayments",
+        "bo.ar.list.voucherPayments",
+        "bo.ap.list.voucherLines",
+        "bo.ar.list.voucherLines",
+        "bo.ap.list.accountGroups",
+        "bo.ar.list.accountGroups",
+        "bo.config.list.currencies",
+        "bo.gl.list.accountCashFlags",
+        "bo.inventory.get.draftVoucher",
+        "bo.inventory.list.draftVoucherLines",
+        "bo.inventory.list.vouchersByNo",
+        "bo.inventory.list.issueLines",
+        "bo.inventory.list.voucherAccounts",
+        "bo.inventory.list.requisitionVouchers",
+        "bo.receiving.list.headersByNo",
+        "bo.receiving.list.printLines",
+        "bo.receiving.get.draftHeader",
+        "bo.receiving.list.draftLines",
+        "fo.report.list.departedFolios",
+        "fo.report.list.folioRevenue",
+        "fo.report.list.codeRevenue",
+        "fo.report.list.transactionCodes",
+        "fo.report.list.folioBills",
+        "pos.payment.list.reportInvoices",
+        "pos.check.list.taxRowCounts",
+        "pos.payment.list.allModes",
+        "pos.menu.list.revenueLinks",
+        "pos.menu.list.itemClasses",
+        "pos.menu.list.allMealPeriods"
       ]
     },
     "azolo-einvoice": {
@@ -46680,6 +46937,1868 @@
             "where": [],
             "order_by": [
               "UserDefCode"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.security.list.clerkReportGrants",
+      "manifest_name": "bo.security.list.clerkReportGrants",
+      "manifest_index": 672,
+      "family": "bo",
+      "area": "security",
+      "verb": "list",
+      "sub": "clerkReportGrants",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ReportSecurity",
+            "columns": [
+              "ClerkID",
+              "ReportGroup",
+              "ReportName",
+              "PermitFlag"
+            ],
+            "where": [
+              {
+                "column": "ClerkID",
+                "op": "=",
+                "param": {
+                  "name": "clerkId",
+                  "type": "varchar",
+                  "arg": "clerkId",
+                  "size": 10
+                }
+              }
+            ],
+            "order_by": [
+              "ReportGroup",
+              "ReportName"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.fixedAsset.list.deprPostLines",
+      "manifest_name": "bo.fixedAsset.list.deprPostLines",
+      "manifest_index": 673,
+      "family": "bo",
+      "area": "fixedAsset",
+      "verb": "list",
+      "sub": "deprPostLines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "AssetDeprPost",
+            "columns": [
+              "AssetItemCode",
+              "GLPeriod",
+              "Amount",
+              "DebitAccount",
+              "CreditAccount",
+              "Posted",
+              "DeptCode",
+              "JVNo",
+              "TrnType",
+              "trnQty",
+              "pDate",
+              "pDesc",
+              "PostType",
+              "TrnSeq"
+            ],
+            "where": [
+              {
+                "column": "JVNo",
+                "op": "=",
+                "param": {
+                  "name": "jvNo",
+                  "type": "varchar",
+                  "arg": "jvNo",
+                  "size": 20
+                }
+              },
+              {
+                "column": "GLPeriod",
+                "op": "=",
+                "param": {
+                  "name": "glPeriod",
+                  "type": "int",
+                  "arg": "glPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "TrnSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.list.posInvoiceJournals",
+      "manifest_name": "bo.gl.list.posInvoiceJournals",
+      "manifest_index": 674,
+      "family": "bo",
+      "area": "gl",
+      "verb": "list",
+      "sub": "posInvoiceJournals",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "POSInvoice",
+            "columns": [
+              "CheckNo",
+              "JVNo",
+              "JVPeriod"
+            ],
+            "where": [
+              {
+                "column": "CheckNo",
+                "op": ">=",
+                "param": {
+                  "name": "fromCheckNo",
+                  "type": "bigint",
+                  "arg": "fromCheckNo"
+                }
+              },
+              {
+                "column": "CheckNo",
+                "op": "<=",
+                "param": {
+                  "name": "toCheckNo",
+                  "type": "bigint",
+                  "arg": "toCheckNo"
+                }
+              }
+            ],
+            "order_by": [
+              "CheckNo",
+              "JVNo"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.get.voucherHeader",
+      "manifest_name": "bo.gl.get.voucherHeader",
+      "manifest_index": 675,
+      "family": "bo",
+      "area": "gl",
+      "verb": "get",
+      "sub": "voucherHeader",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "JVoucher",
+            "columns": [
+              "JVNo",
+              "JVPeriod",
+              "JVDate",
+              "JVDesc",
+              "ClientCode",
+              "ClientName",
+              "ClientAddress",
+              "Person",
+              "pAddress",
+              "BankName",
+              "BankAddress",
+              "BankNumber",
+              "JVRef",
+              "ClerkID",
+              "PostDate",
+              "GLVType"
+            ],
+            "where": [
+              {
+                "column": "JVNo",
+                "op": "=",
+                "param": {
+                  "name": "jvNo",
+                  "type": "varchar",
+                  "arg": "jvNo",
+                  "size": 20
+                }
+              },
+              {
+                "column": "JVPeriod",
+                "op": "=",
+                "param": {
+                  "name": "jvPeriod",
+                  "type": "int",
+                  "arg": "jvPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "JVNo"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.get.draftVoucherHeader",
+      "manifest_name": "bo.gl.get.draftVoucherHeader",
+      "manifest_index": 676,
+      "family": "bo",
+      "area": "gl",
+      "verb": "get",
+      "sub": "draftVoucherHeader",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "tmpJVoucher",
+            "columns": [
+              "JVNo",
+              "JVPeriod",
+              "JVDate",
+              "JVDesc",
+              "ClientCode",
+              "ClientName",
+              "ClientAddress",
+              "Person",
+              "pAddress",
+              "BankName",
+              "BankAddress",
+              "BankNumber",
+              "JVRef",
+              "ClerkID",
+              "PostDate",
+              "GLVType"
+            ],
+            "where": [
+              {
+                "column": "JVNo",
+                "op": "=",
+                "param": {
+                  "name": "jvNo",
+                  "type": "varchar",
+                  "arg": "jvNo",
+                  "size": 20
+                }
+              },
+              {
+                "column": "JVPeriod",
+                "op": "=",
+                "param": {
+                  "name": "jvPeriod",
+                  "type": "int",
+                  "arg": "jvPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "JVNo"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.list.draftVoucherLines",
+      "manifest_name": "bo.gl.list.draftVoucherLines",
+      "manifest_index": 677,
+      "family": "bo",
+      "area": "gl",
+      "verb": "list",
+      "sub": "draftVoucherLines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "tmpGLTRN",
+            "columns": [
+              "TrnSeq",
+              "JournalNo",
+              "GPeriod",
+              "AccNo",
+              "TrnDb",
+              "TrnCr",
+              "OrgCurr",
+              "OrgAmount",
+              "Sts1",
+              "Sts2",
+              "Sts3",
+              "Sts4",
+              "DeptCode",
+              "TrnDesc"
+            ],
+            "where": [
+              {
+                "column": "JournalNo",
+                "op": "=",
+                "param": {
+                  "name": "jvNo",
+                  "type": "varchar",
+                  "arg": "jvNo",
+                  "size": 20
+                }
+              },
+              {
+                "column": "GPeriod",
+                "op": "=",
+                "param": {
+                  "name": "jvPeriod",
+                  "type": "int",
+                  "arg": "jvPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "TrnSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.ap.list.voucherPayments",
+      "manifest_name": "bo.ap.list.voucherPayments",
+      "manifest_index": 678,
+      "family": "bo",
+      "area": "ap",
+      "verb": "list",
+      "sub": "voucherPayments",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "APInvoicePayment",
+            "columns": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "FolioBalanceCode",
+              "InvoicePaymentFlag",
+              "isPrepaid",
+              "VoucherNo",
+              "GLPeriod",
+              "CreatedDate",
+              "Description",
+              "Person",
+              "pAddress",
+              "BankName",
+              "BankAddress",
+              "BankNumber",
+              "RefNo",
+              "LastChangeClerkID"
+            ],
+            "where": [
+              {
+                "column": "VoucherNo",
+                "op": "=",
+                "param": {
+                  "name": "voucherNo",
+                  "type": "varchar",
+                  "arg": "voucherNo",
+                  "size": 30
+                }
+              },
+              {
+                "column": "GLPeriod",
+                "op": "=",
+                "param": {
+                  "name": "glPeriod",
+                  "type": "int",
+                  "arg": "glPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "FolioBalanceCode"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.list.voucherPayments",
+      "manifest_name": "bo.ar.list.voucherPayments",
+      "manifest_index": 679,
+      "family": "bo",
+      "area": "ar",
+      "verb": "list",
+      "sub": "voucherPayments",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ARInvoicePayment",
+            "columns": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "FolioBalanceCode",
+              "InvoicePaymentFlag",
+              "isPrepaid",
+              "VoucherNo",
+              "GLPeriod",
+              "CreatedDate",
+              "Description",
+              "Person",
+              "pAddress",
+              "BankName",
+              "BankAddress",
+              "BankNumber",
+              "RefNo",
+              "LastChangeClerkID"
+            ],
+            "where": [
+              {
+                "column": "VoucherNo",
+                "op": "=",
+                "param": {
+                  "name": "voucherNo",
+                  "type": "varchar",
+                  "arg": "voucherNo",
+                  "size": 30
+                }
+              },
+              {
+                "column": "GLPeriod",
+                "op": "=",
+                "param": {
+                  "name": "glPeriod",
+                  "type": "int",
+                  "arg": "glPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "FolioBalanceCode"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.ap.list.voucherLines",
+      "manifest_name": "bo.ap.list.voucherLines",
+      "manifest_index": 680,
+      "family": "bo",
+      "area": "ap",
+      "verb": "list",
+      "sub": "voucherLines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "APTransactionDetail",
+            "columns": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "FolioBalanceCode",
+              "GLAccNo",
+              "Amount",
+              "OriginCurrency",
+              "OriginAmount",
+              "GLAmount",
+              "TaxCode",
+              "SubAmount",
+              "SubAmountR",
+              "TaxAccNo",
+              "TaxAmount",
+              "TaxAmountR",
+              "Sts1",
+              "Sts2",
+              "Sts3",
+              "Sts4",
+              "DeptCode",
+              "Description",
+              "isApply",
+              "TrnSeq"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": "=",
+                "param": {
+                  "name": "clientFolioNum",
+                  "type": "int",
+                  "arg": "clientFolioNum"
+                }
+              },
+              {
+                "column": "InvoicePaymentNum",
+                "op": "=",
+                "param": {
+                  "name": "invoicePaymentNum",
+                  "type": "int",
+                  "arg": "invoicePaymentNum"
+                }
+              },
+              {
+                "column": "FolioBalanceCode",
+                "op": "=",
+                "param": {
+                  "name": "folioBalanceCode",
+                  "type": "varchar",
+                  "arg": "folioBalanceCode",
+                  "size": 1
+                }
+              }
+            ],
+            "order_by": [
+              "TrnSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.list.voucherLines",
+      "manifest_name": "bo.ar.list.voucherLines",
+      "manifest_index": 681,
+      "family": "bo",
+      "area": "ar",
+      "verb": "list",
+      "sub": "voucherLines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ARTransactionDetail",
+            "columns": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "FolioBalanceCode",
+              "GLAccNo",
+              "Amount",
+              "OriginCurrency",
+              "OriginAmount",
+              "GLAmount",
+              "TaxCode",
+              "SubAmount",
+              "SubAmountR",
+              "TaxAccNo",
+              "TaxAmount",
+              "TaxAmountR",
+              "Sts1",
+              "Sts2",
+              "Sts3",
+              "Sts4",
+              "DeptCode",
+              "Description",
+              "isApply",
+              "TrnSeq"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": "=",
+                "param": {
+                  "name": "clientFolioNum",
+                  "type": "int",
+                  "arg": "clientFolioNum"
+                }
+              },
+              {
+                "column": "InvoicePaymentNum",
+                "op": "=",
+                "param": {
+                  "name": "invoicePaymentNum",
+                  "type": "int",
+                  "arg": "invoicePaymentNum"
+                }
+              },
+              {
+                "column": "FolioBalanceCode",
+                "op": "=",
+                "param": {
+                  "name": "folioBalanceCode",
+                  "type": "varchar",
+                  "arg": "folioBalanceCode",
+                  "size": 1
+                }
+              }
+            ],
+            "order_by": [
+              "TrnSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.ap.list.accountGroups",
+      "manifest_name": "bo.ap.list.accountGroups",
+      "manifest_index": 682,
+      "family": "bo",
+      "area": "ap",
+      "verb": "list",
+      "sub": "accountGroups",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "APAccGroup",
+            "columns": [
+              "GrpCode",
+              "AccNo",
+              "PrepaidAccNo"
+            ],
+            "where": [],
+            "order_by": [
+              "GrpCode"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.list.accountGroups",
+      "manifest_name": "bo.ar.list.accountGroups",
+      "manifest_index": 683,
+      "family": "bo",
+      "area": "ar",
+      "verb": "list",
+      "sub": "accountGroups",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ARAccGroup",
+            "columns": [
+              "GrpCode",
+              "AccNo",
+              "PrepaidAccNo"
+            ],
+            "where": [],
+            "order_by": [
+              "GrpCode"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.config.list.currencies",
+      "manifest_name": "bo.config.list.currencies",
+      "manifest_index": 684,
+      "family": "bo",
+      "area": "config",
+      "verb": "list",
+      "sub": "currencies",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "CurrencyDef",
+            "columns": [
+              "CurrencyCode",
+              "IsBase"
+            ],
+            "where": [],
+            "order_by": [
+              "CurrencyCode"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.list.accountCashFlags",
+      "manifest_name": "bo.gl.list.accountCashFlags",
+      "manifest_index": 685,
+      "family": "bo",
+      "area": "gl",
+      "verb": "list",
+      "sub": "accountCashFlags",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GLCOA",
+            "columns": [
+              "AccNo",
+              "AccName",
+              "isCash"
+            ],
+            "where": [],
+            "order_by": [
+              "AccNo"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.get.draftVoucher",
+      "manifest_name": "bo.inventory.get.draftVoucher",
+      "manifest_index": 686,
+      "family": "bo",
+      "area": "inventory",
+      "verb": "get",
+      "sub": "draftVoucher",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "tmpINVVoucher",
+            "columns": [
+              "VSeq",
+              "VNo",
+              "VDesc",
+              "VDate",
+              "ReceiveBy",
+              "StoreKeeper"
+            ],
+            "where": [
+              {
+                "column": "VSeq",
+                "op": "=",
+                "param": {
+                  "name": "vSeq",
+                  "type": "bigint",
+                  "arg": "vSeq"
+                }
+              }
+            ],
+            "order_by": [
+              "VSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.list.draftVoucherLines",
+      "manifest_name": "bo.inventory.list.draftVoucherLines",
+      "manifest_index": 687,
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "draftVoucherLines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "tmpINVTrn",
+            "columns": [
+              "VSeq",
+              "ICode",
+              "IUnit",
+              "TrnQty",
+              "RVC",
+              "WithRVC",
+              "DeptCode",
+              "Amount",
+              "ITrnDate",
+              "ITrnSeq"
+            ],
+            "where": [
+              {
+                "column": "VSeq",
+                "op": "=",
+                "param": {
+                  "name": "vSeq",
+                  "type": "bigint",
+                  "arg": "vSeq"
+                }
+              }
+            ],
+            "order_by": [
+              "ITrnDate",
+              "ITrnSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.list.vouchersByNo",
+      "manifest_name": "bo.inventory.list.vouchersByNo",
+      "manifest_index": 688,
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "vouchersByNo",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "INVVoucher",
+            "columns": [
+              "VSeq",
+              "VNo",
+              "VPeriod",
+              "VDesc",
+              "VDate",
+              "VRef",
+              "ReceiveBy",
+              "StoreKeeper"
+            ],
+            "where": [
+              {
+                "column": "VNo",
+                "op": "=",
+                "param": {
+                  "name": "voucherNo",
+                  "type": "varchar",
+                  "arg": "voucherNo",
+                  "size": 20
+                }
+              },
+              {
+                "column": "VPeriod",
+                "op": "=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              }
+            ],
+            "order_by": [
+              "VSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.list.issueLines",
+      "manifest_name": "bo.inventory.list.issueLines",
+      "manifest_index": 689,
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "issueLines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "INVTrn",
+            "columns": [
+              "VSeq",
+              "ICode",
+              "IUnit",
+              "TrnQty",
+              "RVC",
+              "WithRVC",
+              "StsCode",
+              "DbAcc",
+              "CrAcc",
+              "Amount",
+              "ITrnDate",
+              "ITrnSeq"
+            ],
+            "where": [
+              {
+                "column": "VSeq",
+                "op": "=",
+                "param": {
+                  "name": "vSeq",
+                  "type": "bigint",
+                  "arg": "vSeq"
+                }
+              },
+              {
+                "column": "TrnQty",
+                "op": "<",
+                "param": {
+                  "name": "zero",
+                  "type": "int",
+                  "value": 0
+                }
+              }
+            ],
+            "order_by": [
+              "ITrnDate",
+              "ITrnSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.list.voucherAccounts",
+      "manifest_name": "bo.inventory.list.voucherAccounts",
+      "manifest_index": 690,
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "voucherAccounts",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "INVTrn",
+            "columns": [
+              "VoucherNo",
+              "IPeriod",
+              "ICode",
+              "RVC",
+              "DbAcc",
+              "ITrnSeq"
+            ],
+            "where": [
+              {
+                "column": "VoucherNo",
+                "op": "=",
+                "param": {
+                  "name": "voucherNo",
+                  "type": "varchar",
+                  "arg": "voucherNo",
+                  "size": 20
+                }
+              },
+              {
+                "column": "IPeriod",
+                "op": "=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              }
+            ],
+            "order_by": [
+              "ITrnSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.list.requisitionVouchers",
+      "manifest_name": "bo.inventory.list.requisitionVouchers",
+      "manifest_index": 691,
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "requisitionVouchers",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "PC_tmpINVVoucher",
+            "columns": [
+              "VSeq",
+              "VNo"
+            ],
+            "where": [
+              {
+                "column": "VNo",
+                "op": "=",
+                "param": {
+                  "name": "voucherNo",
+                  "type": "varchar",
+                  "arg": "voucherNo",
+                  "size": 20
+                }
+              }
+            ],
+            "order_by": [
+              "VSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.receiving.list.headersByNo",
+      "manifest_name": "bo.receiving.list.headersByNo",
+      "manifest_index": 692,
+      "family": "bo",
+      "area": "receiving",
+      "verb": "list",
+      "sub": "headersByNo",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ReceivingHeader",
+            "columns": [
+              "VSeq",
+              "VNo",
+              "VPeriod",
+              "VDesc",
+              "VDate",
+              "VRef",
+              "VendorCode",
+              "VendorName",
+              "ReceiveBy",
+              "Discount",
+              "subAmount",
+              "Tax4Amount",
+              "TotalAmount",
+              "Tax1Amount",
+              "InvoiceSeri",
+              "InvoiceNumber",
+              "PAccNo"
+            ],
+            "where": [
+              {
+                "column": "VNo",
+                "op": "=",
+                "param": {
+                  "name": "voucherNo",
+                  "type": "varchar",
+                  "arg": "voucherNo",
+                  "size": 20
+                }
+              },
+              {
+                "column": "VPeriod",
+                "op": "=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              }
+            ],
+            "order_by": [
+              "VSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.receiving.list.printLines",
+      "manifest_name": "bo.receiving.list.printLines",
+      "manifest_index": 693,
+      "family": "bo",
+      "area": "receiving",
+      "verb": "list",
+      "sub": "printLines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ReceivingDetail",
+            "columns": [
+              "ITrnDate",
+              "ITrnSeq",
+              "IVCode",
+              "TrnQty",
+              "UPrice",
+              "Location",
+              "subAmount",
+              "IPONo",
+              "Department",
+              "CheckNo",
+              "Cashier"
+            ],
+            "where": [
+              {
+                "column": "CheckNo",
+                "op": "=",
+                "param": {
+                  "name": "vSeq",
+                  "type": "bigint",
+                  "arg": "vSeq"
+                }
+              }
+            ],
+            "order_by": [
+              "ITrnDate",
+              "ITrnSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.receiving.get.draftHeader",
+      "manifest_name": "bo.receiving.get.draftHeader",
+      "manifest_index": 694,
+      "family": "bo",
+      "area": "receiving",
+      "verb": "get",
+      "sub": "draftHeader",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "tmpReceivingHeader",
+            "columns": [
+              "VSeq",
+              "VNo",
+              "VPeriod",
+              "VDesc",
+              "VDate",
+              "VRef",
+              "VendorCode",
+              "VendorName",
+              "ReceiveBy",
+              "Discount",
+              "subAmount",
+              "Tax4Amount",
+              "TotalAmount",
+              "Tax1Amount",
+              "InvoiceSeri",
+              "InvoiceNumber"
+            ],
+            "where": [
+              {
+                "column": "VSeq",
+                "op": "=",
+                "param": {
+                  "name": "vSeq",
+                  "type": "bigint",
+                  "arg": "vSeq"
+                }
+              }
+            ],
+            "order_by": [
+              "VSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.receiving.list.draftLines",
+      "manifest_name": "bo.receiving.list.draftLines",
+      "manifest_index": 695,
+      "family": "bo",
+      "area": "receiving",
+      "verb": "list",
+      "sub": "draftLines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "tmpReceivingDetail",
+            "columns": [
+              "ITrnDate",
+              "ITrnSeq",
+              "IVCode",
+              "TrnQty",
+              "UPrice",
+              "Location",
+              "subAmount",
+              "IPONo",
+              "Department",
+              "CheckNo"
+            ],
+            "where": [
+              {
+                "column": "CheckNo",
+                "op": "=",
+                "param": {
+                  "name": "vSeq",
+                  "type": "bigint",
+                  "arg": "vSeq"
+                }
+              }
+            ],
+            "order_by": [
+              "ITrnDate",
+              "ITrnSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.departedFolios",
+      "manifest_name": "fo.report.list.departedFolios",
+      "manifest_index": 696,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "departedFolios",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "DepartureDate"
+            ],
+            "where": [
+              {
+                "column": "DepartureDate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "DepartureDate",
+                "op": "<",
+                "param": {
+                  "name": "toDateExclusive",
+                  "type": "date",
+                  "arg": "toDateExclusive"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": "<",
+                "param": {
+                  "name": "folioLimit",
+                  "type": "int",
+                  "value": 1000000
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.folioRevenue",
+      "manifest_name": "fo.report.list.folioRevenue",
+      "manifest_index": 697,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "folioRevenue",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "FolioNum",
+              "FolioBalanceCode",
+              "TransactionCode",
+              "TransactionSubCode",
+              "TransactionDate"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "fromFolio",
+                  "type": "int",
+                  "arg": "fromFolio"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "toFolio",
+                  "type": "int",
+                  "arg": "toFolio"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum",
+              "FolioBalanceCode",
+              "TransactionCode",
+              "TransactionSubCode",
+              "TransactionDate"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "TransactionAmount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "FolioNum",
+              "FolioBalanceCode",
+              "TransactionCode",
+              "TransactionSubCode",
+              "TransactionDate"
+            ],
+            "date_bucket": [
+              "TransactionDate"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.codeRevenue",
+      "manifest_name": "fo.report.list.codeRevenue",
+      "manifest_index": 698,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "codeRevenue",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "TransactionCode",
+              "TransactionSubCode"
+            ],
+            "where": [
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<",
+                "param": {
+                  "name": "toDateExclusive",
+                  "type": "date",
+                  "arg": "toDateExclusive"
+                }
+              }
+            ],
+            "order_by": [
+              "TransactionCode",
+              "TransactionSubCode"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "TransactionAmount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "TransactionCode",
+              "TransactionSubCode"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.transactionCodes",
+      "manifest_name": "fo.report.list.transactionCodes",
+      "manifest_index": 699,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "transactionCodes",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "TransactionCode",
+            "columns": [
+              "TransactionCode",
+              "TransactionSubCode",
+              "Description",
+              "TransactionGroup",
+              "TransactionType",
+              "HaveSubCode",
+              "DASAccount",
+              "DASAccountS",
+              "DASAccountT",
+              "DeptCode"
+            ],
+            "where": [],
+            "order_by": [
+              "TransactionCode",
+              "TransactionSubCode"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.folioBills",
+      "manifest_name": "fo.report.list.folioBills",
+      "manifest_index": 700,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "folioBills",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "BillInfor",
+            "columns": [
+              "FolioNum",
+              "BalanceCode",
+              "JVNo",
+              "JVPeriod",
+              "TaxCode",
+              "BillMain",
+              "Cancel"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "fromFolio",
+                  "type": "int",
+                  "arg": "fromFolio"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "toFolio",
+                  "type": "int",
+                  "arg": "toFolio"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum",
+              "BalanceCode"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.list.reportInvoices",
+      "manifest_name": "pos.payment.list.reportInvoices",
+      "manifest_index": 701,
+      "family": "pos",
+      "area": "payment",
+      "verb": "list",
+      "sub": "reportInvoices",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Invoice",
+            "columns": [
+              "CheckNo",
+              "PaymentMode",
+              "TotalBase",
+              "IYear",
+              "IMonth",
+              "IDay"
+            ],
+            "where": [
+              {
+                "column": "IYear",
+                "op": "=",
+                "param": {
+                  "name": "year",
+                  "type": "int",
+                  "arg": "year"
+                }
+              },
+              {
+                "column": "IMonth",
+                "op": "=",
+                "param": {
+                  "name": "month",
+                  "type": "int",
+                  "arg": "month"
+                }
+              },
+              {
+                "column": "IDay",
+                "op": ">=",
+                "param": {
+                  "name": "fromDay",
+                  "type": "int",
+                  "arg": "fromDay"
+                }
+              },
+              {
+                "column": "IDay",
+                "op": "<=",
+                "param": {
+                  "name": "toDay",
+                  "type": "int",
+                  "arg": "toDay"
+                }
+              }
+            ],
+            "order_by": [
+              "IDay",
+              "CheckNo"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "pos.check.list.taxRowCounts",
+      "manifest_name": "pos.check.list.taxRowCounts",
+      "manifest_index": 702,
+      "family": "pos",
+      "area": "check",
+      "verb": "list",
+      "sub": "taxRowCounts",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "TaxTable",
+            "columns": [
+              "TCheckNo"
+            ],
+            "where": [
+              {
+                "column": "TCheckNo",
+                "op": ">=",
+                "param": {
+                  "name": "fromCheckNo",
+                  "type": "bigint",
+                  "arg": "fromCheckNo"
+                }
+              },
+              {
+                "column": "TCheckNo",
+                "op": "<=",
+                "param": {
+                  "name": "toCheckNo",
+                  "type": "bigint",
+                  "arg": "toCheckNo"
+                }
+              }
+            ],
+            "order_by": [
+              "TCheckNo"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "count",
+                "as": "taxRows"
+              }
+            ],
+            "group_by": [
+              "TCheckNo"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.list.allModes",
+      "manifest_name": "pos.payment.list.allModes",
+      "manifest_index": 703,
+      "family": "pos",
+      "area": "payment",
+      "verb": "list",
+      "sub": "allModes",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "PaymentMode",
+            "columns": [
+              "PMode",
+              "PType"
+            ],
+            "where": [],
+            "order_by": [
+              "PMode"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "pos.menu.list.revenueLinks",
+      "manifest_name": "pos.menu.list.revenueLinks",
+      "manifest_index": 704,
+      "family": "pos",
+      "area": "menu",
+      "verb": "list",
+      "sub": "revenueLinks",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "RVCLinkCode",
+            "columns": [
+              "LinkItem",
+              "LinkCode",
+              "RVC",
+              "MealPeriod",
+              "SrcAccNo",
+              "TaxAccNo",
+              "SubAccNo",
+              "DeptCode"
+            ],
+            "where": [],
+            "order_by": [
+              "RVC",
+              "LinkItem",
+              "MealPeriod"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "pos.menu.list.itemClasses",
+      "manifest_name": "pos.menu.list.itemClasses",
+      "manifest_index": 705,
+      "family": "pos",
+      "area": "menu",
+      "verb": "list",
+      "sub": "itemClasses",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "IClassDef",
+            "columns": [
+              "ClsCode",
+              "ClsName"
+            ],
+            "where": [],
+            "order_by": [
+              "ClsCode"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "pos.menu.list.allMealPeriods",
+      "manifest_name": "pos.menu.list.allMealPeriods",
+      "manifest_index": 706,
+      "family": "pos",
+      "area": "menu",
+      "verb": "list",
+      "sub": "allMealPeriods",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "MealPeriod",
+            "columns": [
+              "MealNo",
+              "RVCNo",
+              "MealName"
+            ],
+            "where": [],
+            "order_by": [
+              "RVCNo",
+              "MealNo"
             ],
             "max_rows": 10000
           }
