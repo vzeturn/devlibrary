@@ -155,7 +155,9 @@ fn diff_of_two_clones_shows_exactly_the_rows_the_verbs_wrote() {
     assert_eq!(check_cell.1.as_i64(), Some(check));
     let trn = &r.table("TmpTrn").unwrap().extra[0].row;
     let col = |name: &str| trn.iter().find(|(c, _)| c == name).unwrap().1.clone();
-    assert_eq!(col("ItemCode").as_str(), Some("TST01"));
+    // Vendor `tmpTrn.ItemCode` is char(12): SQL Server pads it for POS WIN and the agent
+    // alike, and the oracle keeps the padding.
+    assert_eq!(col("ItemCode").as_str(), Some("TST01       "));
     assert_eq!(col("TrnSeq").as_i64(), Some(posted.lines[0].line_seq));
     // The raw diff also holds the two agent journal rows (one per command).
     assert!(summary(&raw).contains(&"dbo.Pda_SyncCommandLog:0/2/0".to_owned()));
