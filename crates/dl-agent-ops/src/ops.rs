@@ -1222,6 +1222,9 @@ mod tests {
                 "pos.menu.list.revenueLinks@1",
                 "pos.menu.list.itemClasses@1",
                 "pos.menu.list.allMealPeriods@1",
+                "bo.is.foTrnEdits@1",
+                "bo.is.foTrnEditSave@1",
+                "bo.is.foTrnEditDelete@1",
             ]
         );
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its
