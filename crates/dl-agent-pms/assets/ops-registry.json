@@ -55877,7 +55877,7 @@
       "calls": [
         {
           "stmt": "pos.payment.add.tender",
-          "sha256": "23c69a1653f6de8a5b315c3e0a40ca07c2cf1c17918adb2fb077557f990689ec",
+          "sha256": "c2eb32911747024b63080ce56c986531d60591c14614005fef390d1c74d14e4b",
           "params": [
             {
               "name": "RVCNo",
@@ -56205,7 +56205,7 @@
       "calls": [
         {
           "stmt": "pos.check.apply.discount",
-          "sha256": "45bd2f6e09cf63a0945d438c7d17b1766f93bd7643b1b8a5b0c127d4d348b52d",
+          "sha256": "8393d7c8772ee8b9c52d590e9528ba8b99cb9ab89fa66ef007c848520161f00d",
           "params": [
             {
               "name": "RVCNo",
@@ -56267,7 +56267,7 @@
       "calls": [
         {
           "stmt": "pos.check.remove.discount",
-          "sha256": "465c8ef19e1433d05c2bccc281501f289018a5e18ee625ce617db9ea8dba9fe5",
+          "sha256": "27b3634d5d36e78cd46c238682bc22069c656da89ed75a3fed538a0079e1911a",
           "params": [
             {
               "name": "RVCNo",
@@ -56309,7 +56309,7 @@
       "calls": [
         {
           "stmt": "pos.check.close.bill",
-          "sha256": "a6a4f3a9da3fa8bd2b1792b6467db44cc7d67111791a7c37e79e00d1facf0263",
+          "sha256": "e4eba0cfe12ecd2101b75d56b6dff73d9707f45575cd1d7de30f1d3e1489fa4d",
           "params": [
             {
               "name": "RVCNo",
@@ -56346,7 +56346,7 @@
       "calls": [
         {
           "stmt": "pos.check.reopen.bill",
-          "sha256": "a178bfb1ad4bd3c34dd7fab28d7ef32bd4485bce967dccabe6c370d94843d37f",
+          "sha256": "d5ad6e37b376479a0ac185de86979f2eae5a70b2156b7a1902a4d3816ac11677",
           "params": [
             {
               "name": "RVCNo",
@@ -56383,7 +56383,7 @@
       "calls": [
         {
           "stmt": "pos.check.cancel.closedBill",
-          "sha256": "8232a3aaaab30c77d141f772ce91a9d17edcb3e31d4bfc6d0b7bf44ecd75b282",
+          "sha256": "db64fc959c1b5456b3c317a4d518715b5cd30030d3f5a6b09e6cf9c90b43a688",
           "params": [
             {
               "name": "RVCNo",
@@ -59283,7 +59283,7 @@
       "calls": [
         {
           "stmt": "pos.check.add.item",
-          "sha256": "02864e9d203d9343a7a3ea7d8f6502ba4478b7b354e70eb1ed2e563daa760349",
+          "sha256": "5fdcd91b9d28c4ddb75b4f24e7fb9de0e7bc40c6b2bd65b929bf5e04d09f046b",
           "params": [
             {
               "name": "RVCNo",
@@ -59387,7 +59387,7 @@
       "calls": [
         {
           "stmt": "pos.check.send.order",
-          "sha256": "ddd8e2043c08dd5ff10df87e96953e28f249f9e0136ceb7ecd8c3da12f29c51b",
+          "sha256": "e65354fc77deedaba1e17915fdf9afaf3dace881214dd2d65dc6e82a31fe15fc",
           "params": [
             {
               "name": "RVCNo",
@@ -59561,7 +59561,7 @@
       "calls": [
         {
           "stmt": "pos.check.add.combo",
-          "sha256": "da60c4862e02993e329d5485b2ef572fa4a4204b38127be588abf63a62dabd1c",
+          "sha256": "ab495d8309512f2b5fcfccff5659f4cf06f13d6fd833efc9121ad2635015a483",
           "params": [
             {
               "name": "RVCNo",
