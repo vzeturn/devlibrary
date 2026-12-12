@@ -43,6 +43,7 @@ sign)
     t+="${t:+,}$x"; u+="${u:+,}$HUB/v1/artifacts/dl-agent/$v/$x/$f"; b+="${b:+,}$d/$x/$f"; bins+=("$d/$x/$f")
   done
   check_build_password "${bins[@]}"
+  "$(dirname "$0")/check-release-keys.sh" bin "${bins[@]}"
   seed=$(mktemp); trap 'rm -f "$seed"' EXIT; chmod 600 "$seed"
   if [ -n "${DL_AGENT_RELEASE_SEED:-}" ]; then printf '%s' "$DL_AGENT_RELEASE_SEED" >"$seed"
   else cat "${DL_AGENT_RELEASE_SEED_FILE:-$CFG/release-2027.seed}" >"$seed"; fi
@@ -51,6 +52,7 @@ sign)
   python3 -c "import json,sys;m=json.load(open(sys.argv[1]));print(m['channel'],m['version'],len(m['artifacts']),'artifacts signed')" "$d/$ch.json"
   ;;
 upload)
+  for t in "${TARGETS[@]}"; do "$(dirname "$0")/check-release-keys.sh" bin "$d/$t/$(bin_name "$t")"; done
   for t in "${TARGETS[@]}"; do
     f=$(bin_name "$t")
     r2 PUT "dl-agent/$v/$t/$f" --data-binary "@$d/$t/$f" -H 'content-type: application/octet-stream' -o /dev/null

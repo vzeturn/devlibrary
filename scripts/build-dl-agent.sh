@@ -40,7 +40,8 @@ shift $(( $# >= 2 ? 2 : 1 ))
 targets=("$@")
 [ ${#targets[@]} -eq 0 ] && targets=(linux-x86_64 windows-x86_64 windows-x86 windows7-x86_64 windows7-x86)
 root=$(cd "$(dirname "$0")/.." && pwd)
-keys=${DL_AGENT_RELEASE_KEYS:-$(cat "$HOME/.config/devlibrary-agent-hub/release.pub")}
+keys=${DL_AGENT_RELEASE_KEYS-$(cat "$HOME/.config/devlibrary-agent-hub/release.pub" 2>/dev/null || true)}
+DL_AGENT_RELEASE_KEYS=$keys "$root/scripts/release/check-release-keys.sh" env
 image=dl-agent-xbuild:local
 native=${DL_XBUILD_NATIVE:-}
 # The zero-prompt `einvoice-enroll` default SQL password is compiled in from this variable.
@@ -106,6 +107,7 @@ for t in "${targets[@]}"; do
   fi
   mkdir -p "$root/$out/$t"
   cp "$root/target/xbuild/$triple/release/dl-agent$exe" "$root/$out/$t/dl-agent$exe"
+  "$root/scripts/release/check-release-keys.sh" bin "$root/$out/$t/dl-agent$exe"
   if [ -n "$exe" ]; then
     # Only Windows system DLLs may be imported (no MinGW runtime DLLs to ship; winspool.drv
     # is the print spooler the pms-device module prints through, present since NT), and the
