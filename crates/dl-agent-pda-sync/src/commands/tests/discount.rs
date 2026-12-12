@@ -165,3 +165,15 @@ fn the_heartbeat_advertises_both_verbs_as_order_verbs() {
         );
     }
 }
+
+/// RT-2195 gap4: frmCheck.cmdVoid_Click copies a voided line into VoidTrn only when the check was
+/// reopened (bReOpen from ReOpenLog) or the line was printed (tmpTrnInfo PToCheck / PToOrder).
+#[test]
+fn a_removed_discount_is_archived_only_when_printed_or_reopened() {
+    let sql = b::DISCOUNT_REMOVE;
+    let from = sql.find("INSERT INTO dbo.VoidTrn").unwrap();
+    let archive = &sql[from..from + sql[from..].find(';').unwrap()];
+    assert!(archive.contains("@DR_Reopened = 1"));
+    assert!(archive.contains("i.TrnNo = tmpTrn.TrnSeq AND (i.PToCheck = 1 OR i.PToOrder = 1)"));
+    assert!(sql.contains("FROM dbo.ReOpenLog WHERE CheckNo = @CheckNo"));
+}

@@ -3,7 +3,8 @@
 Each `*.yaml` replays the SQL that POS WIN 6.091 sends for one flow, with every statement cited by method
 and line of the decompile. `tests/parity_replay_live.rs` runs it on fixture clone A and runs the matching
 agent verbs on clone B, then diffs the two clones with `dl-parity-oracle`. `known-diffs.txt` lists the
-accepted differences (`table | classification | evidence`).
+accepted differences per column and per row
+(`table | phases | changed|missing|extra spec | classification | evidence`); any other difference fails the replay.
 
 | Scenario | Flow | Agent verbs |
 |---|---|---|

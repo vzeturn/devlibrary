@@ -312,7 +312,8 @@ fn line_then_bill_discount_then_remove_match_pos_win() {
         reason::DISCOUNT_NOT_ALLOWED,
     );
 
-    // Remove the line discount: A free again, the line archived, the total back up by 11 550.
+    // Remove the line discount: A free again, the total back up by 11 550. The line was never printed and
+    // the check never reopened, so POS WIN writes no VoidTrn row; only the activity is logged.
     let r = live.once(&remove_cmd(&live, check, line.trn_seq));
     assert_eq!(r.status, CommandStatus::Applied, "{:?}", r.reason);
     let removed = OrderDiscountRemoveResult::from_element(r.result.as_ref().unwrap()).unwrap();
@@ -324,7 +325,7 @@ fn line_then_bill_discount_then_remove_match_pos_win() {
             "SELECT COUNT(*) FROM dbo.VoidTrn WHERE TrnSeq = @s",
             &[Param::new("s", line.trn_seq)]
         ),
-        "1"
+        "0"
     );
     assert_eq!(
         live.one(
@@ -335,7 +336,14 @@ fn line_then_bill_discount_then_remove_match_pos_win() {
     );
     assert_eq!(total(&live, check), "195195");
 
-    // Remove the whole-bill discount by its second line: both class lines go, each archived with a VOID activity.
+    // Remove the whole-bill discount by its second line: both class lines go, each with a VOID activity.
+    // Marked as printed first, so both are archived in VoidTrn.
+    for seq in [bill.trn_seq, bev_line] {
+        live.admin(
+            "INSERT INTO dbo.tmpTrnInfo (CheckNo, TrnNo, PToCheck) VALUES (@c, @s, 1)",
+            &[Param::new("c", check), Param::new("s", seq)],
+        );
+    }
     let r = live.once(&remove_cmd(&live, check, bev_line));
     assert_eq!(r.status, CommandStatus::Applied, "{:?}", r.reason);
     let removed = OrderDiscountRemoveResult::from_element(r.result.as_ref().unwrap()).unwrap();
@@ -351,7 +359,7 @@ fn line_then_bill_discount_then_remove_match_pos_win() {
             "SELECT COUNT(*) FROM dbo.VoidTrn WHERE CheckNo = @c",
             check
         ),
-        "3"
+        "2"
     );
     assert_eq!(
         count(
