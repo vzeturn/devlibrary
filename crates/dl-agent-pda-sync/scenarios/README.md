@@ -41,3 +41,12 @@ accepted differences per column and per row
 Split bill is replayed (`split.yaml`, test `replay_split`): wire `src/contracts/wire/table_commands.rs:25`, dispatch
 `src/commands/executor.rs:466`. The verb takes its expected state in the payload's `state_fingerprint` and
 refuses a command `expected_hash`.
+
+## Accepted differences (option A, 2026-12-11)
+
+`known-diffs.txt` holds only these two, both accepted by decision of 2026-12-11:
+
+- `tmpTrnInfo` print flags: the agent keeps the kitchen print flags (`PToCheck`, `PToOrder`, `Void`,
+  `OrderQty`) that it sets at `order.send`. The replay does not run POS WIN `PrintOrder`, so side A leaves them
+  NULL, and the agent's void chit and sent-line rules read them.
+- `Para` `LastTrn` in `split`: the gap in the sequence number after a split is accepted.
