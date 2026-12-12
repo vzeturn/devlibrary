@@ -26,6 +26,7 @@ mod pos_order_residue;
 mod pos_po_number_read;
 mod pos_revenue;
 mod pos_stock;
+mod pos_verbs;
 mod print;
 mod site_commands;
 mod site_events;
@@ -101,6 +102,10 @@ pub use pos_po_number_read::{PosPoNumberReadPayload, PosPoNumberReadResult, PosP
 pub use pos_revenue::{PosRevenueDay, PosRevenueSummaryPayload, PosRevenueSummaryResult};
 pub use pos_stock::{
     PosStockBalance, PosStockBalancePayload, PosStockBalanceResult, pos_stock_types,
+};
+pub use pos_verbs::{
+    MemberPointsBalancePayload, OrderCurrencyTenderPayload, OrderDepositSettlePayload,
+    OrderGiftcardTenderPayload, pos_verb_reasons,
 };
 pub use print::{
     PrintQueueAutoFill, PrintQueueInfo, PrintQueueReport, PrintQueueReportResult,

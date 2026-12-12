@@ -122,10 +122,10 @@ pub fn check_void_closed_parameters(p: &OrderCheckVoidClosedPayload) -> Vec<Para
 }
 
 /// A money batch's status row: `IsOut`, the reason text and the whole row.
-struct MoneyStatusRow<'a> {
-    is_out: i32,
-    reason: String,
-    values: &'a dl_tds::Row,
+pub(super) struct MoneyStatusRow<'a> {
+    pub(super) is_out: i32,
+    pub(super) reason: String,
+    pub(super) values: &'a dl_tds::Row,
 }
 
 impl MoneyStatusRow<'_> {
@@ -137,7 +137,7 @@ impl MoneyStatusRow<'_> {
 /// The last row of the last result set whose first column is `IsOut` and that has at
 /// least `columns` columns (a vendor proc the batch calls may emit sets of its own
 /// before it).
-fn status_row(r: &Results, columns: usize) -> Result<Option<MoneyStatusRow<'_>>> {
+pub(super) fn status_row(r: &Results, columns: usize) -> Result<Option<MoneyStatusRow<'_>>> {
     let mut status = None;
     for set in r.sets() {
         if !sql::first_column_is(set, "IsOut", columns) {
@@ -155,7 +155,7 @@ fn status_row(r: &Results, columns: usize) -> Result<Option<MoneyStatusRow<'_>>>
 }
 
 /// `Convert.ToDecimal` of a column that must not be NULL.
-fn decimal(row: &MoneyStatusRow<'_>, i: usize) -> Result<dl_decimal::Decimal> {
+pub(super) fn decimal(row: &MoneyStatusRow<'_>, i: usize) -> Result<dl_decimal::Decimal> {
     row.value(i).map_or_else(
         || {
             Err(CommandError::invalid(

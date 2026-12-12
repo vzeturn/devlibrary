@@ -16,11 +16,12 @@ use dl_agent_pda_sync::commands::{ConfigSource, SiteCommandExecutor, SqlSiteComm
 use dl_agent_pda_sync::config::SystemClock;
 use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
-    MoneyCardBalancePayload, MoneyCardIssuePayload, MoneyCardTopUpPayload, OrderCheckClosePayload,
-    OrderCheckReopenPayload, OrderCheckVoidClosedPayload, OrderDiscountApplyPayload,
-    OrderDiscountRemovePayload, OrderFocSettlePayload, OrderRoomChargePayload,
-    OrderRoundingSetPayload, OrderTenderAddPayload, OrderTenderRemovePayload, OrderTipAddPayload,
-    SyncCommand,
+    MemberPointsBalancePayload, MoneyCardBalancePayload, MoneyCardIssuePayload,
+    MoneyCardTopUpPayload, OrderCheckClosePayload, OrderCheckReopenPayload,
+    OrderCheckVoidClosedPayload, OrderCurrencyTenderPayload, OrderDepositSettlePayload,
+    OrderDiscountApplyPayload, OrderDiscountRemovePayload, OrderFocSettlePayload,
+    OrderGiftcardTenderPayload, OrderRoomChargePayload, OrderRoundingSetPayload,
+    OrderTenderAddPayload, OrderTenderRemovePayload, OrderTipAddPayload, SyncCommand,
 };
 use dl_agent_pda_sync::reporting::Logger;
 use dl_agent_pda_sync::util::ctx::Ctx;
@@ -126,6 +127,50 @@ fn commands() -> Vec<(&'static str, Json)> {
                 amount: d("50000"),
                 label: "FOC".into(),
                 note: None,
+            }
+            .to_element(),
+        ),
+        (
+            "order.giftcard_tender",
+            OrderGiftcardTenderPayload {
+                rvc_no,
+                check_no,
+                cashier: cashier.clone(),
+                card_id: "GC0001".into(),
+                amount: d("50000"),
+                note: None,
+            }
+            .to_element(),
+        ),
+        (
+            "order.currency_tender",
+            OrderCurrencyTenderPayload {
+                rvc_no,
+                check_no,
+                cashier: cashier.clone(),
+                pay_base: d("250000"),
+                base_cash: d("100000"),
+                cr_code: 2,
+                foreign_amount: d("10"),
+                foreign_base: d("160000"),
+                change_base: d("10000"),
+            }
+            .to_element(),
+        ),
+        (
+            "order.deposit_settle",
+            OrderDepositSettlePayload {
+                rvc_no,
+                check_no,
+                cashier: cashier.clone(),
+                card_id: "GC0001".into(),
+            }
+            .to_element(),
+        ),
+        (
+            "member.points_balance",
+            MemberPointsBalancePayload {
+                member_id: "M1".into(),
             }
             .to_element(),
         ),

@@ -55,6 +55,7 @@ mod meal_check_post;
 mod money;
 mod other_pay;
 mod pos_reads;
+mod pos_verbs;
 mod stock_bill;
 mod stock_count;
 mod stock_issue;
@@ -473,6 +474,10 @@ impl SiteCommandExecutor {
             money_command_types::CHECK_CLOSE => self.check_close(c, ctx),
             money_command_types::CHECK_REOPEN => self.check_reopen(c, ctx),
             money_command_types::FOC_SETTLE => self.foc_settle(c, ctx),
+            money_command_types::GIFTCARD_TENDER => self.giftcard_tender(c, ctx),
+            money_command_types::CURRENCY_TENDER => self.currency_tender(c, ctx),
+            money_command_types::DEPOSIT_SETTLE => self.deposit_settle(c, ctx),
+            money_command_types::POINTS_BALANCE => self.points_balance(c, ctx),
             money_command_types::CHECK_VOID_CLOSED => self.check_void_closed(c, ctx),
             money_command_types::DISCOUNT_APPLY => self.discount_apply(c, ctx),
             money_command_types::DISCOUNT_REMOVE => self.discount_remove(c, ctx),

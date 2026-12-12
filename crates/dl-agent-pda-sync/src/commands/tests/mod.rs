@@ -16,6 +16,7 @@ mod order_residue;
 mod other_pay;
 mod po_number;
 mod po_number_read;
+mod pos_verbs;
 mod sql;
 mod sql_money;
 mod sql_money_folio;

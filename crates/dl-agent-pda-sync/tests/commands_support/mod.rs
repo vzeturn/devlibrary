@@ -773,6 +773,38 @@ impl OrderCommandUnit for Unit<'_> {
         Ok(self.fake_add_foc(p))
     }
 
+    fn add_giftcard(
+        &mut self,
+        p: &dl_agent_pda_sync::contracts::wire::OrderGiftcardTenderPayload,
+        _: &Ctx,
+    ) -> Result<OrderPostOutcome> {
+        Ok(self.fake_add_giftcard(p))
+    }
+
+    fn add_currency(
+        &mut self,
+        p: &dl_agent_pda_sync::contracts::wire::OrderCurrencyTenderPayload,
+        _: &Ctx,
+    ) -> Result<OrderPostOutcome> {
+        Ok(self.fake_add_currency(p))
+    }
+
+    fn settle_deposit(
+        &mut self,
+        p: &dl_agent_pda_sync::contracts::wire::OrderDepositSettlePayload,
+        _: &Ctx,
+    ) -> Result<OrderPostOutcome> {
+        Ok(self.fake_settle_deposit(p))
+    }
+
+    fn member_points(
+        &mut self,
+        p: &dl_agent_pda_sync::contracts::wire::MemberPointsBalancePayload,
+        _: &Ctx,
+    ) -> Result<std::result::Result<Decimal, String>> {
+        Ok(self.fake_member_points(p))
+    }
+
     fn add_room_charge(&mut self, p: &OrderRoomChargePayload, _: &Ctx) -> Result<OrderPostOutcome> {
         Ok(self.fake_add_room_charge(p))
     }

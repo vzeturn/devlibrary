@@ -4683,6 +4683,10 @@
         "pos.check.close.bill",
         "pos.check.reopen.bill",
         "pos.check.cancel.closedBill",
+        "pos.payment.add.giftCard",
+        "pos.payment.add.currency",
+        "pos.payment.add.deposit",
+        "pos.payment.get.memberPoints",
         "pos.payment.create.moneyCard",
         "pos.payment.add.moneyCardTopUp",
         "pos.payment.get.moneyCardBalance",
@@ -54039,6 +54043,194 @@
             },
             {
               "name": "Reason",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.add.giftCard",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "add",
+      "sub": "giftCard",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.add.giftCard",
+          "sha256": "4803b0ca787972f748d0f28050663c19bff60799afe0ab08f1ca27c45599c59f",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Cashier",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "CardID",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Amount",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "Note",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.add.currency",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "add",
+      "sub": "currency",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.add.currency",
+          "sha256": "b7bb1713d8c74d3cc2f71a6746b1be0669ce4b83691414b4d51c13fe9dce109c",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Cashier",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "PayBase",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "BaseCash",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "CrCode",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "ForeignAmount",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "ForeignBase",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "ChangeBase",
+              "type": "decimal",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.add.deposit",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "add",
+      "sub": "deposit",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.add.deposit",
+          "sha256": "708adcee9583c6ac8bed9ded3039f1245be8e6cf25df14af90a85bf3942bac76",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Cashier",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "CardID",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.get.memberPoints",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "get",
+      "sub": "memberPoints",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.get.memberPoints",
+          "sha256": "ce89a1f27c8baa6452ea16c85a66fb29152ad7c4439a7394eacbb491eaacd1ce",
+          "params": [
+            {
+              "name": "MemberID",
               "type": "nvarchar",
               "nullable": false
             }

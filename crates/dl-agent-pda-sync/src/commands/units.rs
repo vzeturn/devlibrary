@@ -23,15 +23,17 @@ use super::txn_room_charge::TxnRoomChargeUnit;
 use crate::contracts::mapping::VendorRow;
 use crate::contracts::wire::StaffClerk;
 use crate::contracts::wire::{
-    OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckCloseResult, OrderCheckLine,
-    OrderCheckLockPayload, OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckOwnerPayload,
-    OrderCheckReopenPayload, OrderCheckResult, OrderCheckVoidClosedPayload,
-    OrderCheckVoidClosedResult, OrderComboPostPayload, OrderCoversPayload,
+    MemberPointsBalancePayload, OrderCheckCancelEmptyPayload, OrderCheckClosePayload,
+    OrderCheckCloseResult, OrderCheckLine, OrderCheckLockPayload, OrderCheckMergePayload,
+    OrderCheckOpenPayload, OrderCheckOwnerPayload, OrderCheckReopenPayload, OrderCheckResult,
+    OrderCheckVoidClosedPayload, OrderCheckVoidClosedResult, OrderComboPostPayload,
+    OrderCoversPayload, OrderCurrencyTenderPayload, OrderDepositSettlePayload,
     OrderDiscountApplyPayload, OrderDiscountApplyResult, OrderDiscountRemovePayload,
-    OrderDiscountRemoveResult, OrderFocSettlePayload, OrderItemPostPayload, OrderItemVoidPayload,
-    OrderItemsMovePayload, OrderPoNumberPayload, OrderRoomChargePayload, OrderRoundingSetPayload,
-    OrderSendPayload, OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload,
-    OrderTenderRemovePayload, OrderTipAddPayload, ReservationSavePayload, SyncCommandResult,
+    OrderDiscountRemoveResult, OrderFocSettlePayload, OrderGiftcardTenderPayload,
+    OrderItemPostPayload, OrderItemVoidPayload, OrderItemsMovePayload, OrderPoNumberPayload,
+    OrderRoomChargePayload, OrderRoundingSetPayload, OrderSendPayload, OrderTableChangePayload,
+    OrderTableTransferPayload, OrderTenderAddPayload, OrderTenderRemovePayload, OrderTipAddPayload,
+    ReservationSavePayload, SyncCommandResult,
 };
 use crate::util::ctx::Ctx;
 
@@ -328,6 +330,54 @@ pub trait OrderCommandUnit {
         let _ = (payload, ctx);
         Err(CommandError::invalid(
             "This order unit does not run order.foc_settle.",
+        ))
+    }
+
+    /// `order.giftcard_tender` (RT-2107): the card debit and the 720 line, or the refusal.
+    fn add_giftcard(
+        &mut self,
+        p: &OrderGiftcardTenderPayload,
+        ctx: &Ctx,
+    ) -> Result<OrderPostOutcome> {
+        let _ = (p, ctx);
+        Err(CommandError::invalid(
+            "This order unit does not run order.giftcard_tender.",
+        ))
+    }
+
+    /// `order.currency_tender` (RT-2107): the cash line and its currency rows, or the refusal.
+    fn add_currency(
+        &mut self,
+        p: &OrderCurrencyTenderPayload,
+        ctx: &Ctx,
+    ) -> Result<OrderPostOutcome> {
+        let _ = (p, ctx);
+        Err(CommandError::invalid(
+            "This order unit does not run order.currency_tender.",
+        ))
+    }
+
+    /// `order.deposit_settle` (RT-2107): the deposit row taken or released (0 when none), or the refusal.
+    fn settle_deposit(
+        &mut self,
+        p: &OrderDepositSettlePayload,
+        ctx: &Ctx,
+    ) -> Result<OrderPostOutcome> {
+        let _ = (p, ctx);
+        Err(CommandError::invalid(
+            "This order unit does not run order.deposit_settle.",
+        ))
+    }
+
+    /// `member.points_balance` (RT-2107): the member's point balance, or the refusal reason.
+    fn member_points(
+        &mut self,
+        p: &MemberPointsBalancePayload,
+        ctx: &Ctx,
+    ) -> Result<std::result::Result<Decimal, String>> {
+        let _ = (p, ctx);
+        Err(CommandError::invalid(
+            "This order unit does not run member.points_balance.",
         ))
     }
 

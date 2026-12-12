@@ -45,7 +45,7 @@ use path::RegistryPath;
 /// The command verbs whose statements registry mode admits on the command's own connection and
 /// transaction (RT-2017 R6a, [`guard`]): the order money verbs and the money card verbs. The
 /// other command verbs are in [`R6B_VERBS`] and [`R6C_VERBS`].
-pub const COVERED_VERBS: [&str; 14] = [
+pub const COVERED_VERBS: [&str; 18] = [
     "order.tender_add",
     "order.tender_remove",
     "order.room_charge",
@@ -60,6 +60,10 @@ pub const COVERED_VERBS: [&str; 14] = [
     "moneycard.issue",
     "moneycard.topup",
     "moneycard.balance",
+    "order.giftcard_tender",
+    "order.currency_tender",
+    "order.deposit_settle",
+    "member.points_balance",
 ];
 
 /// The verbs RT-2017 R6b adds the same way: the `txn.*` verbs (snapshot, shift, cash, counters,

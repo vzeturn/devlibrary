@@ -35,6 +35,14 @@ pub mod money_command_types {
     pub const ROUNDING_SET: &str = "order.rounding_set";
     /// Settle part or all of an open check as a FOC (complimentary) tender (RT-2107 S6, POS WIN FOC payment).
     pub const FOC_SETTLE: &str = "order.foc_settle";
+    /// Draw a gift card (money card) onto an open check (RT-2107, POS WIN gift card tender).
+    pub const GIFTCARD_TENDER: &str = "order.giftcard_tender";
+    /// Cash settle with base currency and one foreign currency (RT-2107, POS WIN foreign currency payment).
+    pub const CURRENCY_TENDER: &str = "order.currency_tender";
+    /// Take or release the card deposit of a check (RT-2107, POS WIN deposit, MoneyCardTrn 304).
+    pub const DEPOSIT_SETTLE: &str = "order.deposit_settle";
+    /// Read the member points balance (RT-2107, POS WIN member points).
+    pub const POINTS_BALANCE: &str = "member.points_balance";
     /// Void a closed check as POS WIN does (RT-2107): re-open, void every line, archive the header to `InvoiceCxl` as `Z_CANCEL`.
     pub const CHECK_VOID_CLOSED: &str = "order.check_void_closed";
     /// All money verbs.
@@ -49,6 +57,10 @@ pub mod money_command_types {
         TIP_ADD,
         ROUNDING_SET,
         FOC_SETTLE,
+        GIFTCARD_TENDER,
+        CURRENCY_TENDER,
+        DEPOSIT_SETTLE,
+        POINTS_BALANCE,
         CHECK_VOID_CLOSED,
     ];
 }

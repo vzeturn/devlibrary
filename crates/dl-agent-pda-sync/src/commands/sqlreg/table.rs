@@ -381,6 +381,47 @@ fn writes() -> Vec<D> {
                 &sql_money::check_void_closed_parameters(&p::OrderCheckVoidClosedPayload::default()),
             )],
         ),
+        // order.giftcard_tender / order.currency_tender / order.deposit_settle / member.points_balance
+        w(
+            "pos.payment.add.giftCard",
+            POS,
+            vec![built(
+                super::super::batches_pos_verbs::GIFTCARD_TENDER,
+                &super::super::params::giftcard_tender_parameters(
+                    &p::OrderGiftcardTenderPayload::default(),
+                ),
+            )],
+        ),
+        w(
+            "pos.payment.add.currency",
+            POS,
+            vec![built(
+                super::super::batches_pos_verbs::CURRENCY_TENDER,
+                &super::super::params::currency_tender_parameters(
+                    &p::OrderCurrencyTenderPayload::default(),
+                ),
+            )],
+        ),
+        w(
+            "pos.payment.add.deposit",
+            POS,
+            vec![built(
+                super::super::batches_pos_verbs::DEPOSIT_SETTLE,
+                &super::super::params::deposit_settle_parameters(
+                    &p::OrderDepositSettlePayload::default(),
+                ),
+            )],
+        ),
+        d(
+            "pos.payment.get.memberPoints",
+            POS,
+            vec![built(
+                super::super::batches_pos_verbs::POINTS_BALANCE,
+                &super::super::params::member_points_parameters(
+                    &p::MemberPointsBalancePayload::default(),
+                ),
+            )],
+        ),
         // moneycard.issue / moneycard.topup / moneycard.balance
         w(
             "pos.payment.create.moneyCard",

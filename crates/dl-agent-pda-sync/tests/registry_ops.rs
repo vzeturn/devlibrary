@@ -55,7 +55,7 @@ fn the_registry_lists_exactly_the_ops_the_code_registers() {
 /// 18 read ops of R5, 19 of R6a (13 money writes, 6 reads they make or the money card balance),
 /// 49 of R6b (22 writes, 27 reads of the txn, FO post, A/R and read verbs), 75 of R6c (39 writes,
 /// 36 reads of the order, table, KDS, reservation, master, meal check, tip group and stock verbs).
-const OPS: usize = 161;
+const OPS: usize = 165;
 
 #[test]
 fn the_azolo_pda_order_profile_lists_every_pda_sync_op() {
@@ -142,7 +142,7 @@ fn the_ops_are_never_wire_ops() {
 }
 
 /// The write ops (RT-2017 R6a, R6b, R6c): each runs only inside its command's own transaction.
-const WRITES: [&str; 74] = [
+const WRITES: [&str; 77] = [
     "pos.check.save.appliedVersion",
     "pos.check.hold.snapshot",
     "pos.check.remove.snapshotRows",
@@ -178,6 +178,9 @@ const WRITES: [&str; 74] = [
     "pos.check.cancel.closedBill",
     "pos.payment.create.moneyCard",
     "pos.payment.add.moneyCardTopUp",
+    "pos.payment.add.giftCard",
+    "pos.payment.add.currency",
+    "pos.payment.add.deposit",
     "pos.check.open.bill",
     "pos.check.change.owner",
     "pos.check.change.lock",
@@ -238,7 +241,7 @@ fn every_call_has_its_sha256_and_typed_parameters() {
     }
     assert_eq!(
         (fixed, on_db, holes),
-        (201, 47, 52),
+        (205, 47, 52),
         "fixed texts, texts over a database, templates with typed holes (RT-2017 R6c)"
     );
 }

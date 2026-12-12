@@ -1,0 +1,217 @@
+//! The SMILE_POS batches of the RT-2107 verbs that follow `order.foc_settle` (specs in docs/pos-win-verbs): gift card
+//! tender, foreign currency tender, deposit settle and the member points read. Every guard runs before the first write,
+//! so a refusal writes nothing; each batch ends with a status row `IsOut, Reason, TrnSeq` (the points read: `Points`).
+
+/// `order.giftcard_tender`: MoneyCardTrn 301 (value out of the card), the 720 tender line and, when the card is spent to
+/// zero on a zero-balance-checkout card, the account checkout; shared card account lookup and business clock as `TOPUP_SQL`.
+pub const GIFTCARD_TENDER: &str = r#"SET NOCOUNT ON;
+DECLARE @GC_Status INT;
+SELECT @GC_Status = Status FROM dbo.tmpInvoice WITH (UPDLOCK, HOLDLOCK) WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
+IF @GC_Status IS NULL BEGIN SELECT 1 AS IsOut, 'check_not_found' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+IF @GC_Status <> 1 BEGIN SELECT 1 AS IsOut, 'bill_not_open' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+IF UPPER(LEFT(LTRIM(@CardID), 4)) = 'ROOM' BEGIN SELECT 1 AS IsOut, 'giftcard_is_room' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+IF EXISTS (SELECT 1 FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnCode >= 200 AND TrnCode NOT IN (720, 800, 810))
+BEGIN SELECT 1 AS IsOut, 'tender_locked' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+DECLARE @MC_AccountNo BIGINT, @MC_AccountID VARCHAR(30), @MC_Status INT;
+SELECT TOP 1 @MC_AccountNo = CAST(AccountNo AS BIGINT),
+       @MC_AccountID = LTRIM(RTRIM(ISNULL(AccountID, ''))), @MC_Status = ISNULL(AccountStatus, 0)
+  FROM dbo.MoneyCardAccount WITH (UPDLOCK, HOLDLOCK)
+ WHERE CardID = @CardID AND AccountStatus < 9
+ ORDER BY AccountNo DESC;
+IF @MC_AccountNo IS NULL BEGIN SELECT 1 AS IsOut, 'moneycard_not_found' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+IF @MC_Status <> 0 OR @MC_AccountID = '' BEGIN SELECT 1 AS IsOut, 'moneycard_not_active' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+DECLARE @GC_Balance NUMERIC(19,4) = ISNULL((SELECT SUM(TrnAmount) FROM dbo.MoneyCardTrn WHERE AccountID = @MC_AccountID), 0);
+IF @GC_Balance <= 0 BEGIN SELECT 1 AS IsOut, 'giftcard_no_balance' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+IF @Amount > @GC_Balance BEGIN SELECT 1 AS IsOut, 'giftcard_insufficient' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+DECLARE @GC_BaseDecDiv NUMERIC(18,2);
+SELECT @GC_BaseDecDiv = DecDiv FROM dbo.CurrencyDef WHERE CrCode = 1;
+IF ISNULL(@GC_BaseDecDiv, 0) = 0 SET @GC_BaseDecDiv = 1;
+DECLARE @GC_Amount NUMERIC(16,0) = ROUND(@Amount * @GC_BaseDecDiv, 0);
+DECLARE @GC_Due NUMERIC(18,0) = (SELECT ISNULL(SUM(BaseTTL), 0) FROM dbo.tmpTrn WHERE CheckNo = @CheckNo);
+IF @GC_Amount > @GC_Due BEGIN SELECT 1 AS IsOut, 'giftcard_over_due' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+
+DECLARE @GC_IYear INT, @GC_IMonth INT, @GC_IDay INT;
+SELECT @GC_IYear = IYear, @GC_IMonth = IMonth, @GC_IDay = IDay FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo;
+DECLARE @MC_Now DATETIME = GETDATE();
+DECLARE @MC_IYear INT, @MC_IMonth INT, @MC_IDay INT;
+SELECT @MC_IYear  = MAX(CASE WHEN ParaName = 'CurYear'  THEN CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9]%' AND LEN(v.s) <= 9 THEN CAST(v.s AS INT) END END),
+       @MC_IMonth = MAX(CASE WHEN ParaName = 'CurMonth' THEN CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9]%' AND LEN(v.s) <= 9 THEN CAST(v.s AS INT) END END),
+       @MC_IDay   = MAX(CASE WHEN ParaName = 'CurDay'   THEN CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9]%' AND LEN(v.s) <= 9 THEN CAST(v.s AS INT) END END)
+  FROM dbo.Para CROSS APPLY (SELECT LTRIM(RTRIM(ParaStr)) AS s) v
+ WHERE RVC = @RVCNo AND ParaName IN ('CurYear', 'CurMonth', 'CurDay');
+DECLARE @MC_TrnDay VARCHAR(8) = RIGHT('0000' + CAST(@MC_IYear AS VARCHAR(4)), 4) + RIGHT('00' + CAST(@MC_IMonth AS VARCHAR(2)), 2)
+    + RIGHT('00' + CAST(@MC_IDay AS VARCHAR(2)), 2);
+DECLARE @MC_TrnDate DATETIME = CASE WHEN ISDATE(@MC_TrnDay) = 1 THEN CAST(@MC_TrnDay AS DATETIME) ELSE CAST(CAST(@MC_Now AS DATE) AS DATETIME) END;
+DECLARE @MC_Shift INT = ISNULL(NULLIF((SELECT TOP 1 mp.MealNo FROM dbo.MealPeriod mp WHERE mp.RVCNo = @RVCNo AND ((DATEPART(HOUR,GETDATE())*100+DATEPART(MINUTE,GETDATE())) BETWEEN mp.FromTime AND mp.ToTime OR (mp.ToTime < mp.FromTime AND (DATEPART(HOUR,GETDATE())*100+DATEPART(MINUTE,GETDATE())) < mp.ToTime) OR (mp.ToTime < mp.FromTime AND (DATEPART(HOUR,GETDATE())*100+DATEPART(MINUTE,GETDATE())) > mp.FromTime)) ORDER BY mp.MealNo), 0), 1);
+IF @MC_Shift IS NULL OR @MC_Shift <= 0 SET @MC_Shift = 1;
+DECLARE @GC_NewSeq TABLE (v BIGINT);
+DECLARE @GC_ParaStr BIGINT;
+INSERT INTO @GC_NewSeq (v) EXEC dbo.GetRVCSeqNumber 'LastTrn', @RVCNo, @Cashier, '';
+SELECT @GC_ParaStr = v FROM @GC_NewSeq;
+DECLARE @GC_TrnSeq NUMERIC(11,0) = CAST(@RVCNo AS BIGINT) * 100000000 + @GC_ParaStr;
+DECLARE @GC_NegAmount NUMERIC(16,0) = -@GC_Amount;
+DECLARE @GC_Name NVARCHAR(40) = ISNULL(NULLIF(LTRIM(RTRIM(@Note)), N''),
+    ISNULL(NULLIF((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'MCardName'), ''), N'Gift Card'));
+DECLARE @GC_Desc NVARCHAR(100) = LEFT(@GC_Name + N' *' + RIGHT(RTRIM(@CardID), 4), 100);
+
+INSERT INTO dbo.MoneyCardTrn (TrnType, RVC, CheckNo, Notes, TrnAmount, TrnTime, TrnDate, Cashier, ShiftNo, AccountID)
+VALUES (301, @RVCNo, @CheckNo, CAST(@GC_TrnSeq AS VARCHAR(20)), -@Amount, @MC_Now, @MC_TrnDate, @Cashier, @MC_Shift, @MC_AccountID);
+
+INSERT INTO dbo.tmpTrn
+    (NYear, NMonth, NDay, TrnSeq, CheckNo, TrnTime, Cashier, TrnCode, TrnSub,
+     ItemCode, TrnDesc, ItemPrice, BaseSub, BaseTax, BaseTTL, TrnOrg, TrnBase, TrnPref,
+     TrnQty, RVC, OrgCrCode, NewTrn, Refund, Status, OrderNo, OrgCheck, Rsv1)
+VALUES
+    (@GC_IYear, @GC_IMonth, @GC_IDay, @GC_TrnSeq, @CheckNo, GETDATE(), @Cashier, 720, 0,
+     'GC', LEFT(ISNULL(dbo.Unicode2TCVN(@GC_Desc), ''), 100), 0, 0, 0, @GC_NegAmount, @GC_NegAmount, @GC_NegAmount, 0,
+     1, @RVCNo, 1, 1, 0, 1, 0, @CheckNo, '');
+
+IF @Amount = @GC_Balance
+   AND ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'MCardCOZeroBal'), '0') = '1'
+    UPDATE dbo.MoneyCardAccount
+       SET AccountStatus = 9, CloseTime = @MC_Now, CloseBy = @Cashier, CloseOnShift = @MC_Shift
+     WHERE AccountNo = @MC_AccountNo;
+
+EXEC dbo.UpdateTmpInvoice @CheckNo;
+SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@GC_TrnSeq AS BIGINT) AS TrnSeq;"#;
+
+/// `order.deposit_settle`: brings the 304 deposit rows of a check to the required amount (take or release).
+pub const DEPOSIT_SETTLE: &str = r#"SET NOCOUNT ON;
+DECLARE @DP_Status INT;
+SELECT @DP_Status = Status FROM dbo.tmpInvoice WITH (UPDLOCK, HOLDLOCK) WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
+IF @DP_Status IS NULL BEGIN SELECT 1 AS IsOut, 'check_not_found' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+IF @DP_Status <> 1 BEGIN SELECT 1 AS IsOut, 'bill_not_open' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+DECLARE @MC_AccountNo BIGINT, @MC_AccountID VARCHAR(30), @MC_Status INT;
+SELECT TOP 1 @MC_AccountNo = CAST(AccountNo AS BIGINT),
+       @MC_AccountID = LTRIM(RTRIM(ISNULL(AccountID, ''))), @MC_Status = ISNULL(AccountStatus, 0)
+  FROM dbo.MoneyCardAccount WITH (UPDLOCK, HOLDLOCK)
+ WHERE CardID = @CardID AND AccountStatus < 9
+ ORDER BY AccountNo DESC;
+IF @MC_AccountNo IS NULL BEGIN SELECT 1 AS IsOut, 'moneycard_not_found' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+IF @MC_Status <> 0 OR @MC_AccountID = '' BEGIN SELECT 1 AS IsOut, 'moneycard_not_active' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+DECLARE @DP_Required NUMERIC(19,4) = ISNULL((SELECT SUM(t.TrnQty * i.ICost) FROM dbo.tmpTrn t
+    JOIN dbo.ItemDef i ON i.ICode = t.ItemCode WHERE t.CheckNo = @CheckNo AND t.TrnCode = 100), 0);
+DECLARE @DP_Taken NUMERIC(19,4) = -ISNULL((SELECT SUM(TrnAmount) FROM dbo.MoneyCardTrn
+    WHERE TrnType = 304 AND CheckNo = @CheckNo AND RVC = @RVCNo AND AccountID = @MC_AccountID), 0);
+DECLARE @DP_Delta NUMERIC(19,4) = @DP_Required - @DP_Taken;
+DECLARE @DP_Limit NUMERIC(19,4), @DP_CardDeposit NUMERIC(19,4);
+SELECT @DP_Limit = ISNULL(CreditLimit, 0), @DP_CardDeposit = ISNULL(CardDeposit, 0)
+  FROM dbo.MoneyCardAccount WHERE AccountNo = @MC_AccountNo;
+IF @DP_Delta > 0 AND
+   @DP_Limit + ISNULL((SELECT SUM(TrnAmount) FROM dbo.MoneyCardTrn WHERE AccountID = @MC_AccountID), 0) - @DP_CardDeposit - @DP_Delta <= 0
+BEGIN SELECT 1 AS IsOut, 'card_under_limit' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+DECLARE @MC_Now DATETIME = GETDATE();
+DECLARE @MC_IYear INT, @MC_IMonth INT, @MC_IDay INT;
+SELECT @MC_IYear  = MAX(CASE WHEN ParaName = 'CurYear'  THEN CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9]%' AND LEN(v.s) <= 9 THEN CAST(v.s AS INT) END END),
+       @MC_IMonth = MAX(CASE WHEN ParaName = 'CurMonth' THEN CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9]%' AND LEN(v.s) <= 9 THEN CAST(v.s AS INT) END END),
+       @MC_IDay   = MAX(CASE WHEN ParaName = 'CurDay'   THEN CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9]%' AND LEN(v.s) <= 9 THEN CAST(v.s AS INT) END END)
+  FROM dbo.Para CROSS APPLY (SELECT LTRIM(RTRIM(ParaStr)) AS s) v
+ WHERE RVC = @RVCNo AND ParaName IN ('CurYear', 'CurMonth', 'CurDay');
+DECLARE @MC_TrnDay VARCHAR(8) = RIGHT('0000' + CAST(@MC_IYear AS VARCHAR(4)), 4) + RIGHT('00' + CAST(@MC_IMonth AS VARCHAR(2)), 2)
+    + RIGHT('00' + CAST(@MC_IDay AS VARCHAR(2)), 2);
+DECLARE @MC_TrnDate DATETIME = CASE WHEN ISDATE(@MC_TrnDay) = 1 THEN CAST(@MC_TrnDay AS DATETIME) ELSE CAST(CAST(@MC_Now AS DATE) AS DATETIME) END;
+DECLARE @MC_Shift INT = ISNULL(NULLIF((SELECT TOP 1 mp.MealNo FROM dbo.MealPeriod mp WHERE mp.RVCNo = @RVCNo AND ((DATEPART(HOUR,GETDATE())*100+DATEPART(MINUTE,GETDATE())) BETWEEN mp.FromTime AND mp.ToTime OR (mp.ToTime < mp.FromTime AND (DATEPART(HOUR,GETDATE())*100+DATEPART(MINUTE,GETDATE())) < mp.ToTime) OR (mp.ToTime < mp.FromTime AND (DATEPART(HOUR,GETDATE())*100+DATEPART(MINUTE,GETDATE())) > mp.FromTime)) ORDER BY mp.MealNo), 0), 1);
+IF @MC_Shift IS NULL OR @MC_Shift <= 0 SET @MC_Shift = 1;
+DECLARE @DP_TrnSeq BIGINT = 0;
+IF @DP_Delta <> 0
+BEGIN
+    INSERT INTO dbo.MoneyCardTrn (TrnType, RVC, CheckNo, Notes, TrnAmount, TrnTime, TrnDate, Cashier, ShiftNo, AccountID)
+    VALUES (304, @RVCNo, @CheckNo, CASE WHEN @DP_Delta > 0 THEN 'Deposit' ELSE 'Deposit Release' END,
+            -@DP_Delta, GETDATE(), @MC_TrnDate, @Cashier, 0, @MC_AccountID);
+    SET @DP_TrnSeq = CAST(SCOPE_IDENTITY() AS BIGINT);
+END;
+SELECT 0 AS IsOut, 'ok' AS Reason, @DP_TrnSeq AS TrnSeq;"#;
+
+/// `order.currency_tender`: the cash tender line plus the tmpPayment base, foreign and change rows.
+pub const CURRENCY_TENDER: &str = r#"SET NOCOUNT ON;
+DECLARE @CT_Status INT;
+SELECT @CT_Status = Status FROM dbo.tmpInvoice WITH (UPDLOCK, HOLDLOCK) WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
+IF @CT_Status IS NULL BEGIN SELECT 1 AS IsOut, 'check_not_found' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+IF @CT_Status <> 1 BEGIN SELECT 1 AS IsOut, 'bill_not_open' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+IF EXISTS (SELECT 1 FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnCode >= 200 AND TrnCode <> 810)
+BEGIN SELECT 1 AS IsOut, 'tender_locked' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+DECLARE @CT_PMode VARCHAR(30), @CT_PType VARCHAR(20);
+SELECT TOP 1 @CT_PMode = LTRIM(RTRIM(PMode)), @CT_PType = NULLIF(LTRIM(RTRIM(CONVERT(VARCHAR(20), TrnCode))), '')
+  FROM dbo.PaymentMode WHERE UPPER(LTRIM(RTRIM(PType))) = 'CASH';
+IF @CT_PMode IS NULL BEGIN SELECT 1 AS IsOut, 'tender_not_configured' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+DECLARE @CT_BaseDecDiv NUMERIC(18,2), @CT_BaseCur VARCHAR(30);
+SELECT @CT_BaseDecDiv = DecDiv, @CT_BaseCur = RTRIM(CrSymbol) FROM dbo.CurrencyDef WHERE CrCode = 1;
+IF ISNULL(@CT_BaseDecDiv, 0) = 0 SET @CT_BaseDecDiv = 1;
+DECLARE @CT_FDecDiv NUMERIC(18,2), @CT_FCur VARCHAR(30);
+SELECT @CT_FDecDiv = DecDiv, @CT_FCur = RTRIM(CrSymbol) FROM dbo.CurrencyDef WHERE CrCode = @CrCode AND CrCode <> 1;
+IF NOT EXISTS (SELECT 1 FROM dbo.CurrencyDef WHERE CrCode = @CrCode AND CrCode <> 1) BEGIN SELECT 1 AS IsOut, 'currency_unknown' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+IF ISNULL(@CT_FDecDiv, 0) = 0 SET @CT_FDecDiv = 1;
+DECLARE @CT_Pay NUMERIC(16,0) = ROUND(@PayBase * @CT_BaseDecDiv, 0);
+DECLARE @CT_Cash NUMERIC(16,0) = ROUND(@BaseCash * @CT_BaseDecDiv, 0);
+DECLARE @CT_FBase NUMERIC(16,0) = ROUND(@ForeignBase * @CT_BaseDecDiv, 0);
+DECLARE @CT_Change NUMERIC(16,0) = ROUND(@ChangeBase * @CT_BaseDecDiv, 0);
+DECLARE @CT_FOrg NUMERIC(16,0) = ROUND(@ForeignAmount * @CT_FDecDiv, 0);
+IF @CT_Cash + @CT_FBase - @CT_Change <> @CT_Pay BEGIN SELECT 1 AS IsOut, 'tender_unbalanced' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+DECLARE @CT_Due NUMERIC(18,0) = (SELECT ISNULL(SUM(BaseTTL), 0) FROM dbo.tmpTrn WHERE CheckNo = @CheckNo);
+IF @CT_Pay > @CT_Due BEGIN SELECT 1 AS IsOut, 'tender_over_due' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+
+DECLARE @CT_IYear INT, @CT_IMonth INT, @CT_IDay INT;
+SELECT @CT_IYear = IYear, @CT_IMonth = IMonth, @CT_IDay = IDay FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo;
+DECLARE @CT_NewSeq TABLE (v BIGINT);
+DECLARE @CT_ParaStr BIGINT;
+INSERT INTO @CT_NewSeq (v) EXEC dbo.GetRVCSeqNumber 'LastTrn', @RVCNo, @Cashier, '';
+SELECT @CT_ParaStr = v FROM @CT_NewSeq;
+DECLARE @CT_TrnSeq NUMERIC(11,0) = CAST(@RVCNo AS BIGINT) * 100000000 + @CT_ParaStr;
+DECLARE @CT_Neg NUMERIC(16,0) = -@CT_Pay;
+
+INSERT INTO dbo.tmpTrn
+    (NYear, NMonth, NDay, TrnSeq, CheckNo, TrnTime, Cashier, TrnCode, TrnSub,
+     ItemCode, TrnDesc, ItemPrice, BaseSub, BaseTax, BaseTTL, TrnOrg, TrnBase, TrnPref,
+     TrnQty, RVC, OrgCrCode, NewTrn, Refund, Status, OrderNo, OrgCheck, Rsv1)
+VALUES
+    (@CT_IYear, @CT_IMonth, @CT_IDay, @CT_TrnSeq, @CheckNo, GETDATE(), @Cashier, 200, 0,
+     '0', 'Cash Payment', 0, 0, 0, @CT_Neg, 0, @CT_Neg, 0,
+     0, @RVCNo, 0, 1, 0, 1, 0, @CheckNo, '');
+
+DECLARE @CT_PayNo TABLE (v BIGINT);
+DECLARE @CT_PaymentNo BIGINT;
+IF @CT_Cash > 0
+BEGIN
+DELETE FROM @CT_PayNo;
+INSERT INTO @CT_PayNo(v) EXEC dbo.GetRVCSeqNumber 'LastPayment', @RVCNo, @Cashier, '';
+SELECT @CT_PaymentNo = CAST(@RVCNo AS BIGINT) * 100000000 + v FROM @CT_PayNo;
+INSERT INTO dbo.tmpPayment (PaymentNo, TrnNo, CheckNo, PayTime, Cashier, PmtCode, PmtApp, CrCode,
+     PmtDesc, PmtRef, AmountORG, AmountBase, AmountPref, RVC, Status, PYear, PMonth, PDay)
+VALUES (@CT_PaymentNo, @CT_TrnSeq, @CheckNo, GETDATE(), @Cashier, 200, 1, 1,
+     LEFT(@CT_BaseCur, 30), '', @CT_Cash, @CT_Cash, 0, @RVCNo, 1, @CT_IYear, @CT_IMonth, @CT_IDay);
+END;
+IF 1 = 1
+BEGIN
+DELETE FROM @CT_PayNo;
+INSERT INTO @CT_PayNo(v) EXEC dbo.GetRVCSeqNumber 'LastPayment', @RVCNo, @Cashier, '';
+SELECT @CT_PaymentNo = CAST(@RVCNo AS BIGINT) * 100000000 + v FROM @CT_PayNo;
+INSERT INTO dbo.tmpPayment (PaymentNo, TrnNo, CheckNo, PayTime, Cashier, PmtCode, PmtApp, CrCode,
+     PmtDesc, PmtRef, AmountORG, AmountBase, AmountPref, RVC, Status, PYear, PMonth, PDay)
+VALUES (@CT_PaymentNo, @CT_TrnSeq, @CheckNo, GETDATE(), @Cashier, 200, 1, @CrCode,
+     LEFT(@CT_FCur, 30), '', @CT_FOrg, @CT_FBase, 0, @RVCNo, 1, @CT_IYear, @CT_IMonth, @CT_IDay);
+END;
+IF @CT_Change > 0
+BEGIN
+DELETE FROM @CT_PayNo;
+INSERT INTO @CT_PayNo(v) EXEC dbo.GetRVCSeqNumber 'LastPayment', @RVCNo, @Cashier, '';
+SELECT @CT_PaymentNo = CAST(@RVCNo AS BIGINT) * 100000000 + v FROM @CT_PayNo;
+INSERT INTO dbo.tmpPayment (PaymentNo, TrnNo, CheckNo, PayTime, Cashier, PmtCode, PmtApp, CrCode,
+     PmtDesc, PmtRef, AmountORG, AmountBase, AmountPref, RVC, Status, PYear, PMonth, PDay)
+VALUES (@CT_PaymentNo, @CT_TrnSeq, @CheckNo, GETDATE(), @Cashier, 210, 1, 1,
+     LEFT(@CT_BaseCur, 30), '', -@CT_Change, -@CT_Change, 0, @RVCNo, 1, @CT_IYear, @CT_IMonth, @CT_IDay);
+END;
+UPDATE dbo.tmpInvoice
+   SET PaymentMode = @CT_PMode,
+       PaymentType = CASE WHEN ISNULL(@CT_PType, '') <> '' THEN @CT_PType ELSE PaymentType END
+ WHERE CheckNo = @CheckNo;
+EXEC dbo.UpdateTmpInvoice @CheckNo;
+SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@CT_TrnSeq AS BIGINT) AS TrnSeq;"#;
+
+/// `member.points_balance`: `SUM(MemberPoint.Point)` of a member (POS WIN `frmMemberInfo`); read only.
+pub const POINTS_BALANCE: &str = r#"SET NOCOUNT ON;
+IF OBJECT_ID('dbo.MemberPoint') IS NULL
+BEGIN SELECT 1 AS IsOut, 'member_points_unavailable' AS Reason, CAST(0 AS DECIMAL(18,2)) AS Points; RETURN; END;
+IF NOT EXISTS (SELECT 1 FROM dbo.MemberList WHERE MemberID = @MemberID AND MemberSubID = 0)
+BEGIN SELECT 1 AS IsOut, 'member_not_found' AS Reason, CAST(0 AS DECIMAL(18,2)) AS Points; RETURN; END;
+SELECT 0 AS IsOut, 'ok' AS Reason, CAST(ISNULL(SUM(Point), 0) AS DECIMAL(18,2)) AS Points
+  FROM dbo.MemberPoint WHERE MemberID = @MemberID;"#;
