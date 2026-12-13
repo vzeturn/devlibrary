@@ -35,6 +35,12 @@ export interface Env {
   MCP_ACCESS_REQUIRED?: string;
   /** Bearer token of the RT hub deploy API at /rt/v1 (secret, RT-1931); /rt/v1 is locked without it. */
   RT_API_TOKEN?: string;
+  /** Bearer token of RT's POST /api/ingest/install-failure (secret, RT-3072); unset means install failures are not filed in RT. */
+  RT_INGEST_TOKEN?: string;
+  /** Base URL of request-tracking for that call; default https://rt.hubvn.dev. */
+  RT_INGEST_URL?: string;
+  /** RT project that receives install-failure requests; default dev-library. */
+  RT_INSTALL_PROJECT?: string;
   /** Audience tag of the Access application in front of /rt/v1; /rt/v1 refuses every call (403) without it. */
   RT_ACCESS_AUD?: string;
   /** Cloudflare API token with Zone > DNS > Edit on azolo.vn only (secret, RT-2352 S5). */

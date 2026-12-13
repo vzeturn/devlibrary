@@ -14,6 +14,7 @@ import { listDiagnostics } from '../repo/diagnostics';
 import { listCodes, revokeCode } from '../repo/enrollCodes';
 import { listProductKeys, revokeProductKey } from '../repo/productKeys';
 import { listReleases, listPromotions } from '../repo/releases';
+import { listInstallFailures, listInstallReports } from '../repo/installReports';
 import { listReports } from '../repo/reports';
 import { listTenants, upsertTenant } from '../repo/tenants';
 import { remoteAttach, remoteAttachBody, remoteDetach, remoteDetachBody } from '../services/remoteAttach';
@@ -64,6 +65,13 @@ const reportQuery = z.object({
   fingerprint: z.string().optional(),
   version: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(1000).default(200),
+});
+const installReportQuery = z.object({
+  tenant_id: z.string().optional(),
+  since: z.coerce.number().int().min(0).optional(),
+  outcome: z.enum(['success', 'failure']).optional(),
+  fingerprint: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(500).default(100),
 });
 const agentsQuery = z.object({
   tenant_id: z.string().optional(),
@@ -281,6 +289,18 @@ adminRoutes.get('/reports', async (c) => {
   const q = validate(reportQuery, c.req.query());
   const rows = await listReports(c.env.DB, q);
   return c.json({ reports: rows.map((r) => ({ ...r, context: JSON.parse(r.context) as unknown })) });
+});
+
+/** install.ps1 runs (RT-3072): filter by customer (tenant), since (unix seconds) and outcome. */
+adminRoutes.get('/install-reports', async (c) => {
+  const q = validate(installReportQuery, c.req.query());
+  return c.json({ install_reports: await listInstallReports(c.env.DB, q) });
+});
+
+/** Installer failures grouped by fingerprint (step + normalized error), newest first. */
+adminRoutes.get('/install-failures', async (c) => {
+  const q = validate(installReportQuery.pick({ since: true, limit: true }), c.req.query());
+  return c.json({ install_failures: await listInstallFailures(c.env.DB, q.since, q.limit) });
 });
 
 /** Uploaded `collect_diagnostics` bundles, newest first. */
