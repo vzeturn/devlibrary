@@ -23,7 +23,7 @@ use dl_agent_pda_sync::contracts::wire::{
     OrderCurrencyTenderPayload, OrderDepositSettlePayload, OrderDiscountApplyPayload,
     OrderDiscountRemovePayload, OrderGiftcardTenderPayload, OrderItemNotePayload,
     OrderItemPostPayload, OrderItemVoidPayload, OrderSendPayload, OrderTenderAddPayload,
-    OrderTenderRemovePayload, OrderRoundingSetPayload, OrderCheckOwnerPayload, OrderTipAddPayload, SyncCommand, check_aggregate, money_command_types as m,
+    OrderTenderRemovePayload, OrderPoNumberPayload, OrderTableChangePayload, OrderRoundingSetPayload, OrderCheckOwnerPayload, OrderTipAddPayload, SyncCommand, check_aggregate, money_command_types as m,
     order_aggregate, order_command_types as o, table_command_types as t,
 };
 use dl_parity_oracle::rules::Rules;
@@ -479,6 +479,28 @@ impl Agent<'_> {
                 let s = self.seen();
                 self.go(&command(o::CHECK_OWNER, p.to_element(), &self.key(), Some(&s)));
             }
+            // po.yaml: the PO text of the check (tmpInvoice.PONumber).
+            "po" => {
+                let p = OrderPoNumberPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    po_number: Some("GUEST PO 7".to_owned()),
+                };
+                let s = self.seen();
+                self.go(&command(t::PO_NUMBER, p.to_element(), &self.key(), Some(&s)));
+            }
+            // table.yaml: change of the check's table and guests (frmTableInfo.EditTable).
+            "table" => {
+                let p = OrderTableChangePayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    table_no: "T02".to_owned(),
+                    num_guest: 4,
+                    cashier: CASHIER.to_owned(),
+                };
+                let s = self.seen();
+                self.go(&command(t::TABLE_CHANGE, p.to_element(), &self.key(), Some(&s)));
+            }
             "deposit" => self.settle_deposit(),
             "release" => {
                 let mut c =
@@ -766,6 +788,16 @@ fn replay_owner() {
 #[test]
 fn replay_rounding() {
     replay("rounding", include_str!("../scenarios/rounding.yaml"));
+}
+
+#[test]
+fn replay_table() {
+    replay("table", include_str!("../scenarios/table.yaml"));
+}
+
+#[test]
+fn replay_po() {
+    replay("po", include_str!("../scenarios/po.yaml"));
 }
 
 #[test]
