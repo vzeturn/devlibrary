@@ -79,7 +79,7 @@ param(
   [string[]]$DemoModules = @()
 )
 
-$DlState = @{ Exit = 0; Extra = @($args); Done = $false; Demo = ([bool]$Demo -or ($env:DL_AGENT_DEMO -eq '1')) }
+$DlState = @{ Exit = 0; Extra = @($args); Done = $false; AvOthers = @(); Demo = ([bool]$Demo -or ($env:DL_AGENT_DEMO -eq '1')) }
 if ($DemoModules.Count -eq 0 -and $env:DL_AGENT_DEMO_MODULES) { $DemoModules = @(($env:DL_AGENT_DEMO_MODULES -split '[,\s]+') | Where-Object { $_ }) }
 $MaxSkew = 240
 # Secret env a -Setup sub-command reads (DL_AGENT_SETUP_ARGS too): removed when the installer ends.
@@ -160,8 +160,14 @@ function Get-Info([string]$lane, [string]$target, [string]$version) {
   return $info
 }
 
-# Called when a just-written file vanished: names the active antivirus and Defender's latest detection.
+# Called when a just-written file vanished: names the active antivirus and Defender's latest detection,
+# and with another antivirus (found by Set-AvTrust) what to trust in it (RT-3073: only on such a failure).
 function Show-AvBlock {
+  $others = @($DlState.AvOthers)
+  if ($others.Count -gt 0) {
+    Warn ('Add ' + $Exe + ' as a Trusted application and exclude ' + $InstallDir + ' and ' + $Data + ' from scanning, then run the same command again.')
+    if (($others -join ' ') -match 'Kaspersky') { Warn 'Kaspersky: Settings > Threats and exclusions > Specify trusted applications > Add, and choose "Do not monitor application activity".' }
+  }
   try {
     foreach ($a in @(Get-WmiObject -Namespace root\SecurityCenter2 -Class AntivirusProduct -ErrorAction Stop)) { Warn ('Antivirus on this PC: ' + $a.displayName) }
   } catch { Warn 'Antivirus list not available (Windows Server has no Security Center).' }
@@ -199,8 +205,8 @@ function Set-AvTrust([string]$installDir, [string]$data) {
   $others = @(Get-OtherAv)
   if ($others.Count -gt 0) {
     Warn ('Antivirus on this PC: ' + ($others -join ', ') + '. Windows Defender is left alone (it is passive).')
-    Warn ('If it blocks the agent: add ' + $Exe + ' as a Trusted application and exclude ' + $installDir + ' and ' + $data + ' from scanning, then run the same command again.')
-    if (($others -join ' ') -match 'Kaspersky') { Warn 'Kaspersky: Settings > Threats and exclusions > Specify trusted applications > Add, and choose "Do not monitor application activity".' }
+    # What to trust is printed by Show-AvBlock, only when a step fails the way a block does (RT-3073).
+    $DlState.AvOthers = $others
     return
   }
   if ($NoDefender -or -not (Get-Command Add-MpPreference -ErrorAction SilentlyContinue)) { return }

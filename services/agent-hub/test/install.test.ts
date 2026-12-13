@@ -160,9 +160,19 @@ describe('install script', () => {
     // Another antivirus: warn with what to trust, return before any Defender cmdlet.
     const others = fn.indexOf('if ($others.Count -gt 0)');
     expect(others).toBeGreaterThan(0);
-    expect(fn.slice(others, fn.indexOf('return', others))).toContain('Trusted application');
+    // Upfront only which antivirus; what to trust comes with a block-like failure (RT-3073).
+    expect(fn.slice(others, fn.indexOf('return', others))).not.toContain('Trusted application');
+    expect(fn).toContain('$DlState.AvOthers = $others');
     expect(fn.indexOf('return', others)).toBeLessThan(fn.indexOf('Add-MpPreference'));
-    expect(fn).toContain('Do not monitor application activity');
+    expect(fn).not.toContain('Do not monitor application activity');
+    const block = text.slice(text.indexOf('function Show-AvBlock'), text.indexOf('$AvServices ='));
+    expect(block).toContain('Trusted application');
+    expect(block).toContain('Do not monitor application activity');
+    // Show-AvBlock runs only where a step failed (a download the antivirus removed).
+    for (const m of text.matchAll(/Show-AvBlock;/g)) {
+      expect(text.slice(m.index, text.indexOf('\n', m.index))).toContain('Stop-Install');
+    }
+    expect([...text.matchAll(/Show-AvBlock;/g)].length).toBeGreaterThan(0);
     // Defender only when it is active, in this console.
     expect(fn.indexOf('$mp.AntivirusEnabled')).toBeLessThan(fn.indexOf('Add-MpPreference -ExclusionPath'));
     const detect = text.slice(text.indexOf('$AvServices ='), text.indexOf('function Set-AvTrust'));
