@@ -23,7 +23,7 @@ use dl_agent_pda_sync::contracts::wire::{
     OrderCurrencyTenderPayload, OrderDepositSettlePayload, OrderDiscountApplyPayload,
     OrderDiscountRemovePayload, OrderGiftcardTenderPayload, OrderItemNotePayload,
     OrderItemPostPayload, OrderItemVoidPayload, OrderSendPayload, OrderTenderAddPayload,
-    OrderTenderRemovePayload, OrderRoundingSetPayload, OrderTipAddPayload, SyncCommand, check_aggregate, money_command_types as m,
+    OrderTenderRemovePayload, OrderRoundingSetPayload, OrderCheckOwnerPayload, OrderTipAddPayload, SyncCommand, check_aggregate, money_command_types as m,
     order_aggregate, order_command_types as o, table_command_types as t,
 };
 use dl_parity_oracle::rules::Rules;
@@ -468,6 +468,17 @@ impl Agent<'_> {
                 };
                 self.money(m::ROUNDING_SET, p.to_element());
             }
+            // owner.yaml: new owner NEW is seeded as an active CashierDef row.
+            "owner" => {
+                let p = OrderCheckOwnerPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    new_owner: "NEW".to_owned(),
+                    cashier: CASHIER.to_owned(),
+                };
+                let s = self.seen();
+                self.go(&command(o::CHECK_OWNER, p.to_element(), &self.key(), Some(&s)));
+            }
             "deposit" => self.settle_deposit(),
             "release" => {
                 let mut c =
@@ -745,6 +756,11 @@ fn replay_note() {
 #[test]
 fn replay_cash() {
     replay("cash", include_str!("../scenarios/cash.yaml"));
+}
+
+#[test]
+fn replay_owner() {
+    replay("owner", include_str!("../scenarios/owner.yaml"));
 }
 
 #[test]
