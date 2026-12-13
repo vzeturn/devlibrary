@@ -440,6 +440,15 @@ fn writes() -> Vec<D> {
                 &sql_money_card::top_up_parameters(&p::MoneyCardTopUpPayload::default()),
             )],
         ),
+        // moneycard.pay / moneycard.payvoid: one text, @Reverse picks the direction
+        w(
+            "pos.payment.pay.moneyCard",
+            POS,
+            vec![built(
+                sql_money_card::pay_sql(),
+                &sql_money_card::pay_parameters(&p::MoneyCardTopUpPayload::default(), false),
+            )],
+        ),
         d(
             "pos.payment.get.moneyCardBalance",
             POS,
