@@ -376,12 +376,7 @@ BEGIN
             END
         END
 
-        -- POS WIN re-totals with UpdateSUMTmpInvoice while TaxByIClass is off (frmCheck.cs:5025-5028).
-        IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
-           AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
-            EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
-        ELSE
-            EXEC dbo.UpdateTmpInvoice @CheckNo;
+        EXEC dbo.UpdateTmpInvoice @CheckNo;
 
         IF ISNULL(@Note,'') <> ''
         BEGIN
