@@ -2,22 +2,26 @@
 //!
 //! Start-up: adopt the 1.x identity (never enroll), recover from a boot loop, install the
 //! embedded payload once (migration release), then supervise the payload child process
-//! until the service is stopped. Hub update polling is not wired here yet (see the phase 2
-//! report: remaining before canary).
+//! until the service is stopped. Hub updates run only when `launcher.json` enables them.
 
 mod adapters;
+mod hub;
 
 use std::path::PathBuf;
 
 use adapters::{AliveFileProbe, ProcessRunner, SystemEnv};
 use dl_agent_launcher::boot::{BootMarker, Recovery};
-use dl_agent_launcher::maintenance::ConfirmOnly;
+use dl_agent_launcher::config::LauncherConfig;
+use dl_agent_launcher::maintenance::{ConfirmOnly, Hooks, Maintenance};
+use dl_agent_launcher::manifest::TrustedKeys;
 use dl_agent_launcher::store::FsStore;
-use dl_agent_launcher::supervisor::{Event, Policy};
+use dl_agent_launcher::supervisor::{Env, Event, Policy};
 use dl_agent_launcher::{Error, bootstrap, identity, selfupdate, supervisor};
 use dl_winsvc::StopSignal;
 
 const SERVICE: &str = "dl-agent";
+/// Time between hub update checks.
+const POLL_MS: u64 = 15 * 60 * 1000;
 
 #[cfg(feature = "embed-payload")]
 static PAYLOAD: Option<(&str, &[u8])> = Some((
@@ -44,20 +48,32 @@ fn log(msg: &str) {
     eprintln!("dl-agent-launcher: {msg}");
 }
 
+/// The signed hub client and release keys; only built when an update path is enabled.
+fn online(data: &std::path::Path) -> Result<(hub::HubAdapter, TrustedKeys), Error> {
+    let keys = TrustedKeys::embedded()?;
+    if keys.is_empty() {
+        return Err(Error::Signature("this build has no release keys".into()));
+    }
+    let id =
+        dl_agent::identity::Identity::load(data).map_err(|e| Error::Identity(e.to_string()))?;
+    let client = dl_agent::hub::HubClient::new(Box::new(dl_agent::hub::HttpTransport::new()), id);
+    Ok((hub::HubAdapter { client }, keys))
+}
+
 fn supervise(data: &std::path::Path, stop: StopSignal) -> Result<(), Error> {
+    let exe = std::env::current_exe().map_err(|e| Error::Store(e.to_string()))?;
+    // First, before anything that can fail, so a launcher update that cannot get further is
+    // still restored after its failed boots. No marker exists unless self-update ran.
+    if selfupdate::Swap::new(&exe).recover()? == selfupdate::SwapRecovery::RestoredPrevious {
+        log("unconfirmed launcher update: restored the previous exe, exiting for restart");
+        // Non-zero exit so the service manager's failure action restarts the restored exe.
+        return Err(Error::Store("restored previous launcher; restart".into()));
+    }
     let who = identity::adopt(data)?;
     log(&format!(
         "adopted identity {} ({}/{})",
         who.agent_id, who.tenant, who.site
     ));
-    if let Ok(exe) = std::env::current_exe() {
-        // No swap marker exists unless self-update ran (flagged off), so this is a no-op today.
-        if selfupdate::Swap::new(&exe).recover()? == selfupdate::SwapRecovery::RestoredPrevious {
-            log("unconfirmed launcher update: restored the previous exe, exiting for restart");
-            // Non-zero exit so the service manager's failure action restarts the restored exe.
-            return Err(Error::Store("restored previous launcher; restart".into()));
-        }
-    }
     let mut store = FsStore::open(data)?;
     let marker = BootMarker::new(data);
     match marker.recover(&mut store)? {
@@ -82,23 +98,51 @@ fn supervise(data: &std::path::Path, stop: StopSignal) -> Result<(), Error> {
     };
     let mut env = SystemEnv::new(stop);
     let mut events: Vec<Event> = Vec::new();
-    // Confirms a swapped launcher on the first healthy payload (no-op without a swap marker).
-    // Hub polling (Maintenance) is not wired until the HTTP Hub adapter lands; flags stay off.
-    let mut hooks = ConfirmOnly {
-        swap: selfupdate::Swap::new(
-            &std::env::current_exe().map_err(|e| Error::Store(e.to_string()))?,
-        ),
+    let config = LauncherConfig::load(data).unwrap_or_else(|e| {
+        log(&format!("{e}; updates stay off"));
+        LauncherConfig::default()
+    });
+    let started_ms = env.now_ms();
+    let mut run = |hooks: &mut dyn Hooks<FsStore>| {
+        supervisor::run_with(
+            &mut store,
+            &marker,
+            &mut runner,
+            &mut probe,
+            &mut env,
+            &Policy::default(),
+            &mut events,
+            hooks,
+        )
     };
-    supervisor::run_with(
-        &mut store,
-        &marker,
-        &mut runner,
-        &mut probe,
-        &mut env,
-        &Policy::default(),
-        &mut events,
-        &mut hooks,
-    )
+    // Confirms a swapped launcher on the first healthy payload (no-op without a swap marker).
+    let mut confirm_only = ConfirmOnly {
+        swap: selfupdate::Swap::new(&exe),
+    };
+    if !(config.payload_updates || config.launcher_updates) {
+        return run(&mut confirm_only);
+    }
+    match online(data) {
+        Ok((adapter, keys)) => {
+            let mut maintenance = Maintenance::new(
+                &adapter,
+                &keys,
+                selfupdate::Swap::new(&exe),
+                hub::PRODUCT,
+                &config.channel,
+                env!("CARGO_PKG_VERSION"),
+                POLL_MS,
+                started_ms,
+            );
+            maintenance.payload_updates = config.payload_updates;
+            maintenance.launcher_updates = config.launcher_updates;
+            run(&mut hub::Logged(maintenance))
+        }
+        Err(e) => {
+            log(&format!("updates off, the payload keeps running: {e}"));
+            run(&mut confirm_only)
+        }
+    }
 }
 
 fn main() {

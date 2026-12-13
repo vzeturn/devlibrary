@@ -1,13 +1,12 @@
-//! Launcher self-update: design + guarded stub (phase 2; ADR 0016 decision 4).
+//! Launcher self-update (ADR 0016 decision 4).
 //!
 //! The launcher is the service binary, so replacing it is the one step that can strand a
-//! machine. The planned mechanism is the 1.x one: stage `launcher.new`, rename-swap on exit,
-//! keep `launcher.prev`. Until that is built and canaried, [`plan`] only answers *whether*
-//! an update would be allowed, and [`apply`] always refuses, so nothing can enable it by
-//! accident.
+//! machine. The mechanism is the 1.x one: stage `launcher.new`, rename-swap, keep
+//! `launcher.prev`, restore it when the new exe is never confirmed. It runs only when the
+//! operator enables it ([`check_and_swap`], off by default until the live Windows test).
 
 use crate::Error;
-use crate::manifest::{Kind, PackageManifest, TrustedKeys, parse_version};
+use crate::manifest::{Kind, PackageManifest, TrustedKeys, Verified, parse_version};
 use crate::update::Hub;
 
 /// What a launcher update would be allowed to do.
@@ -48,14 +47,6 @@ pub fn plan(
         return Ok(Plan::Skip("a payload update is in flight".into()));
     }
     Ok(Plan::Eligible(m.version.clone()))
-}
-
-/// The public entry stays refused: nothing in this build calls [`Swap`] (ADR 0016 phase 2,
-/// enabled only after the live Windows rollback test).
-pub fn apply(_m: &PackageManifest) -> Result<(), Error> {
-    Err(Error::Store(
-        "launcher self-update is not enabled in this build".into(),
-    ))
 }
 
 /// Unconfirmed starts of a swapped-in launcher after which the previous exe is restored.
@@ -115,6 +106,8 @@ impl Swap {
             )));
         }
         m.check_bytes(bytes)?;
+        std::fs::write(self.side("version"), &m.version)
+            .map_err(|e| Self::io("staged version", e))?;
         let (new, tmp) = (self.side("new"), self.side("new.tmp"));
         std::fs::write(&tmp, bytes).map_err(|e| Self::io("stage launcher", e))?;
         std::fs::rename(&tmp, &new).map_err(|e| Self::io("stage launcher", e))
@@ -154,6 +147,11 @@ impl Swap {
                     return Err(Self::io("restore launcher.prev", e));
                 }
                 let _ = std::fs::remove_file(self.side("swap"));
+                // Without this the next poll would install the same bad exe again.
+                if let Ok(v) = std::fs::read_to_string(self.side("version")) {
+                    std::fs::write(self.side("rejected"), v)
+                        .map_err(|e| Self::io("remember bad launcher", e))?;
+                }
                 return Ok(SwapRecovery::RestoredPrevious);
             }
             let _ = std::fs::remove_file(self.side("swap"));
@@ -164,8 +162,25 @@ impl Swap {
         Ok(SwapRecovery::Pending(n + 1))
     }
 
+    /// Whether `version` was swapped in once and had to be restored from `launcher.prev`.
+    pub fn is_rejected(&self, version: &str) -> bool {
+        std::fs::read_to_string(self.side("rejected")).is_ok_and(|v| v.trim() == version)
+    }
+
+    /// Whether `version` was already swapped in and confirmed. Guards against a release whose
+    /// exe reports an older version, which would otherwise be swapped in on every poll.
+    pub fn is_installed(&self, version: &str) -> bool {
+        std::fs::read_to_string(self.side("installed")).is_ok_and(|v| v.trim() == version)
+    }
+
     /// The new launcher ran healthy (payload confirmed): drop the marker.
     pub fn confirm(&self) {
+        if self.attempts().is_some() {
+            // Failure only weakens the repeat-swap guard; the confirm itself must still happen.
+            if let Err(e) = std::fs::rename(self.side("version"), self.side("installed")) {
+                eprintln!("dl-agent-launcher: cannot record the installed launcher: {e}");
+            }
+        }
         let _ = std::fs::remove_file(self.side("swap"));
     }
 }
@@ -201,13 +216,23 @@ pub fn check_and_swap<H: Hub>(
     let Some(text) = hub.manifest(Kind::Launcher, channel)? else {
         return Ok(SelfUpdate::Skipped("no launcher manifest".into()));
     };
-    let m = PackageManifest::parse(&text)?;
-    m.verify(trusted)?;
+    let Verified {
+        manifest: m,
+        required: signed_required,
+    } = PackageManifest::open(&text, &hub.target(), trusted)?;
     if m.channel != channel {
         return Err(Error::Manifest("manifest is for another channel".into()));
     }
-    match plan(running, &m, required, payload_update_in_flight)? {
+    match plan(
+        running,
+        &m,
+        required && signed_required,
+        payload_update_in_flight,
+    )? {
         Plan::Skip(why) => Ok(SelfUpdate::Skipped(why)),
+        Plan::Eligible(v) if swap.is_rejected(&v) || swap.is_installed(&v) => Ok(
+            SelfUpdate::Skipped(format!("{v} was already installed or rolled back")),
+        ),
         Plan::Eligible(v) => {
             let bytes = hub.download(&m.url)?;
             swap.stage(&m, &bytes)?;

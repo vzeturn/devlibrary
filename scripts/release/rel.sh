@@ -8,6 +8,7 @@
 #   scripts/release/rel.sh gate <version>             GET …/gate
 #   scripts/release/rel.sh promote <version>          POST …/promote with the stable manifest
 #   REL_KIND=launcher|content  the same steps for the 2.x lines (product dl-agent-<kind>, signed kind)
+#   REL_REQUIRED=1             sign as required (without it launchers ignore a launcher release)
 #
 # Environment (values never printed):
 #   DL_AGENT_RELEASE_SEED       the Ed25519 release seed (base64); or DL_AGENT_RELEASE_SEED_FILE,
@@ -32,6 +33,8 @@ kind=${REL_KIND:-payload}
 case $kind in payload|launcher|content) ;; *) die "REL_KIND must be payload, launcher or content" ;; esac
 prod=dl-agent sfx="" kind_flag=()
 [ "$kind" = payload ] || { prod=dl-agent-$kind; sfx=-$kind; kind_flag=("--kind=$kind"); }
+# A launcher replaces itself only from a release signed as required (ADR 0016 decision 4).
+[ "${REL_REQUIRED:-0}" != 1 ] || kind_flag+=("--required")
 kfile() { case $kind in payload) bin_name "$1" ;; launcher) case $1 in linux-*) echo dl-agent-launcher ;; *) echo dl-agent-launcher.exe ;; esac ;; content) echo content.zip ;; esac; }
 ktargets=("${TARGETS[@]}"); [ "$kind" != content ] || ktargets=(any)
 

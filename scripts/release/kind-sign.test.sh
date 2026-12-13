@@ -14,7 +14,7 @@ v=2.0.0
 mkdir -p "$t/dist/$v/windows-x86_64" "$t/dist/$v/any"
 printf 'MZ rel-2027:%s' "$k" >"$t/dist/$v/windows-x86_64/dl-agent-launcher.exe"
 printf 'PK zip bytes' >"$t/dist/$v/any/content.zip"
-REL_KIND=launcher "$dir/rel.sh" sign "$v" canary >/dev/null 2>"$t/err" || { cat "$t/err"; fail "launcher sign"; }
+REL_KIND=launcher REL_REQUIRED=1 "$dir/rel.sh" sign "$v" canary >/dev/null 2>"$t/err" || { cat "$t/err"; fail "launcher sign"; }
 REL_KIND=content "$dir/rel.sh" sign "$v" canary >/dev/null 2>"$t/err" || { cat "$t/err"; fail "content sign"; }
 j="$t/dist/$v/canary-launcher.json"
 [ -f "$j" ] || fail "no per-kind manifest file"
@@ -23,6 +23,7 @@ import json, sys
 l = json.load(open(sys.argv[1])); c = json.load(open(sys.argv[2]))
 assert l["kind"] == "launcher", l.get("kind")
 assert c["kind"] == "content", c.get("kind")
+assert l["required"] is True and "required" not in c, (l.get("required"), c.get("required"))
 assert l["signature"] and "dl-agent-launcher/2.0.0/windows-x86_64/dl-agent-launcher.exe" in json.dumps(l)
 assert "dl-agent-content/2.0.0/any/content.zip" in json.dumps(c)
 PY

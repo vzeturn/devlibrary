@@ -39,6 +39,13 @@ impl Runner for ProcessRunner {
     type C = Proc;
     fn spawn(&mut self, version: &str) -> Result<Proc, Error> {
         let exe = (self.payload_path)(version);
+        // A heartbeat left by the previous process must not vouch for this one.
+        match fs::remove_file(self.data_dir.join("payload.alive")) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                return Err(Error::Process(format!("drop old heartbeat: {e}")));
+            }
+            _ => {}
+        }
         Command::new(&exe)
             .arg("run")
             .arg("--data")
