@@ -111,6 +111,16 @@ pub fn void_unsent_parameters(p: &OrderItemVoidPayload) -> Vec<Param> {
     v
 }
 
+/// The parameters of [`b::VOID_AUDIT`]: the audit row carries no reason.
+pub fn void_audit_parameters(p: &OrderItemVoidPayload) -> Vec<Param> {
+    vec![
+        rvc(p.rvc_no),
+        check(p.check_no),
+        Param::new("TrnSeq", p.trn_seq),
+        sql::text_param("VoidBy", Some(&p.cashier)),
+    ]
+}
+
 /// The parameters of [`b::VOID_SENT`].
 pub fn void_parameters(p: &OrderItemVoidPayload) -> Vec<Param> {
     vec![
@@ -355,6 +365,10 @@ impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
     fn send(&mut self, payload: &OrderSendPayload, ctx: &Ctx) -> Result<()> {
         // The batch runs to its end, so an error in a later statement surfaces here.
         sql::query(self.c, b::SEND_ORDER, &send_parameters(payload), ctx).map(|_| ())
+    }
+
+    fn void_audit(&mut self, payload: &OrderItemVoidPayload, ctx: &Ctx) -> Result<()> {
+        sql::execute(self.c, b::VOID_AUDIT, &void_audit_parameters(payload), ctx).map(|_| ())
     }
 
     fn void_unsent(&mut self, payload: &OrderItemVoidPayload, ctx: &Ctx) -> Result<()> {

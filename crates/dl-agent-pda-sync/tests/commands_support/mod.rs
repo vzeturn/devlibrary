@@ -619,6 +619,12 @@ impl OrderCommandUnit for Unit<'_> {
         Ok(())
     }
 
+    fn void_audit(&mut self, p: &OrderItemVoidPayload, _: &Ctx) -> Result<()> {
+        self.owner
+            .call(format!("void-audit {} {}", p.check_no, p.trn_seq));
+        Ok(())
+    }
+
     fn void_unsent(&mut self, p: &OrderItemVoidPayload, _: &Ctx) -> Result<()> {
         self.owner
             .call(format!("void-unsent {} {}", p.check_no, p.trn_seq));

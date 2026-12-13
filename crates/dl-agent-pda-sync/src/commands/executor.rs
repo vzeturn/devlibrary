@@ -787,6 +787,7 @@ impl SiteCommandExecutor {
                 if !p.sent && line.sent {
                     return Ok(self.reject(c, order::ITEM_ALREADY_SENT));
                 }
+                unit.orders().void_audit(&p, t)?;
                 if p.sent {
                     unit.orders().void_sent(&p, t)?;
                 } else {

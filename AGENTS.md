@@ -4,4 +4,8 @@
 
 ## Gotchas
 
+- RT-2195: before merging a `dl-agent-pda-sync` / `dl-parity-oracle` / `dl-tds` change run `scripts/pda-sync-gate.sh` (POS WIN parity replay; GitHub Actions does not run). Stage files before judging a commit: a failed `git commit` leaves them staged.
+
+- RT-2195: a new or changed SQL text in `dl-agent-pda-sync` must also be registered in `commands/sqlreg` (else registry wire mode answers `not a registered statement`), re-pinned (`DL_WRITE_PINS=1` on `dl-agent-ops --test sql_pins` and `--lib sql_variants`) and merged into the ops registry (header of `tests/registry_ops.rs`).
+
 - RT-2017: a pda-sync bootstrap step's exists check must mirror its script in every database it touches, else the step never reads as done (see `bootstrap/narrow_check.rs`).
