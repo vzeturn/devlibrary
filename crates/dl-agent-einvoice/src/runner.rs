@@ -6,9 +6,10 @@ use std::time::{Duration, Instant};
 use crate::agent_config::AgentConfig;
 use crate::log::{self, V};
 use crate::outbox::Outbox;
-use crate::platform::{ApiError, Heartbeat, Platform};
+use crate::platform::{ApiError, Platform};
 use crate::sql::{CollectKey, Sql};
 
+mod heartbeat;
 mod recollect_step;
 mod writeback;
 pub use writeback::writeback_apply_from;
@@ -166,6 +167,8 @@ pub struct Runner {
     writeback_worker: bool,
     /// What the write-back worker did since the last cycle.
     writeback_pending: CycleResult,
+    /// The last sync-parity cut-off the hub accepted with a heartbeat.
+    parity_sent: Option<i64>,
     /// When the FO catalog + schema probe last ran (None = never): startup, then
     /// every `CATALOG_EVERY` (RT-0758; the probe scans FolioTransaction).
     catalog_at: Option<Instant>,
@@ -228,6 +231,7 @@ impl Runner {
             writeback_ensured: false,
             writeback_worker: false,
             writeback_pending: CycleResult::default(),
+            parity_sent: None,
             catalog_at: None,
             reinstall_at: None,
             recollect: Default::default(),
@@ -651,21 +655,6 @@ impl Runner {
                         .set_pos_item_name(remote.collect_profile.pos_item_name);
                 }
             }
-        }
-    }
-
-    fn send_heartbeat(&self, res: &CycleResult) {
-        let hb = Heartbeat {
-            agent_version: heartbeat_version(),
-            device_name: self.device_name.clone(),
-            read: res.read,
-            pushed: res.pushed,
-            errored: res.errored,
-            last_error: res.first_error().unwrap_or_default().to_owned(),
-            logs: log::drain(),
-        };
-        if let Err(e) = self.cli.heartbeat(&hb) {
-            log::warn("heartbeat failed", &[("error", V::S(&e.to_string()))]);
         }
     }
 

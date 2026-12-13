@@ -111,7 +111,7 @@
       "name": "heartbeat",
       "kind": "loop",
       "effect": "write",
-      "go": "POST /heartbeat with log ring (client.go:328, loghandler.go)",
+      "go": "POST /heartbeat with log ring and sync-parity figures (client.go:328, loghandler.go, parity_ledger.go)",
       "rust": "runner.rs, platform.rs, log.rs",
       "status": "parity",
       "notes": "agent_version is dl-agent-<version> instead of b<N>-<sha8>."

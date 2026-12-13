@@ -15,6 +15,8 @@ use dl_json::Value;
 
 use crate::agent_config::write_atomic;
 use crate::gojson::{self, Obj, array};
+use crate::log::{self, V};
+use crate::parity::{Figures, Ledger};
 
 /// Applied write-back ids kept for idempotency (the oldest are dropped beyond this).
 const MAX_APPLIED: usize = 50_000;
@@ -39,6 +41,11 @@ pub struct Outbox {
     path: PathBuf,
     entries: Vec<Entry>,
     applied: Vec<String>,
+    parity: Ledger,
+}
+
+fn now_millis() -> i64 {
+    dl_time::OffsetDateTime::now_utc().unix_millis()
 }
 
 fn now_nanos() -> i128 {
@@ -58,6 +65,7 @@ impl Outbox {
             path: path.to_owned(),
             entries: Vec::new(),
             applied: Vec::new(),
+            parity: Ledger::new(now_millis()),
         };
         match std::fs::read_to_string(path) {
             Ok(text) => {
@@ -97,6 +105,17 @@ impl Outbox {
                         ob.applied.push(id.to_owned());
                     }
                 }
+                match v.get("parity").and_then(Ledger::from_json) {
+                    Some(ledger) => ob.parity = ledger,
+                    // First run of a build with parity: the ledger starts now, seeded with
+                    // the pushes still waiting.
+                    None => {
+                        for e in &ob.entries {
+                            ob.parity.record(&e.source_ref, &e.item_json);
+                        }
+                        ob.flush()?;
+                    }
+                }
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 if let Some(dir) = path.parent() {
@@ -127,6 +146,7 @@ impl Outbox {
             .raw("applied", |o| {
                 array(o, Some(&self.applied), |o, s| gojson::string(o, s))
             })
+            .raw("parity", |o| self.parity.write_json(o))
             .end();
         write_atomic(&self.path, out.as_bytes()).map_err(|e| format!("agent: write outbox: {e}"))
     }
@@ -139,6 +159,7 @@ impl Outbox {
         bill_id: &str,
         bill_type: &str,
     ) -> Result<(), String> {
+        self.parity.record(source_ref, &item_json);
         let e = Entry {
             source_ref: source_ref.to_owned(),
             bill_id: bill_id.to_owned(),
@@ -151,6 +172,18 @@ impl Outbox {
             None => self.entries.push(e),
         }
         self.flush()
+    }
+
+    /// The sync-parity figures for the cut-off `as_of` (Unix ms), after dropping ledger
+    /// entries too old to count again.
+    pub fn parity_figures(&mut self, as_of: i64) -> Figures {
+        if self.parity.prune(as_of)
+            && let Err(e) = self.flush()
+        {
+            log::warn("sync parity figures failed", &[("error", V::S(&e))]);
+            return Figures::error(as_of, "ledger_read_failed");
+        }
+        self.parity.figures(as_of)
     }
 
     /// `DrainPush`: up to `n` entries (all when `n <= 0`), oldest first; not removed.

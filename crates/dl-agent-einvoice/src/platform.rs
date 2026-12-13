@@ -12,6 +12,7 @@ use dl_uuid::Uuid;
 
 use crate::domain::PushItem;
 use crate::gojson::{Obj, array};
+use crate::parity::Figures;
 use crate::relay::wire::{MAX_REQUEST_BODY, Poll, RelayRequest, RelayResult};
 use crate::sql::TrnTypeInfo;
 
@@ -124,6 +125,8 @@ pub struct Heartbeat {
     pub last_error: String,
     /// Recent log lines.
     pub logs: Vec<HeartbeatLog>,
+    /// Sync-parity figures, once per cut-off.
+    pub parity: Option<Figures>,
 }
 
 /// `retry.Delay` with the client's deterministic jitter.
@@ -434,11 +437,26 @@ impl Platform {
             .map(|_| ())
     }
 
-    /// `POST /heartbeat`: one attempt, 10 s, no retry.
-    pub fn heartbeat(&self, hb: &Heartbeat) -> Result<(), ApiError> {
+    /// `POST /heartbeat`: one attempt, 10 s, no retry. A hub rolled back to a build
+    /// without sync parity answers 400 to the field; the heartbeat is then sent once more
+    /// without it. True when `hb.parity` was accepted.
+    pub fn heartbeat(&self, hb: &Heartbeat) -> Result<bool, ApiError> {
+        if let Some(parity) = &hb.parity {
+            match self.send_heartbeat(hb, Some(parity))? {
+                400 => {}
+                _ => return Ok(true),
+            }
+        }
+        self.send_heartbeat(hb, None)?;
+        Ok(false)
+    }
+
+    /// One heartbeat POST. Errors on a non-success status, except a 400 to a body with
+    /// parity, which is returned for the caller to retry.
+    fn send_heartbeat(&self, hb: &Heartbeat, parity: Option<&Figures>) -> Result<u16, ApiError> {
         let mut body = String::new();
-        Obj::new(&mut body)
-            .str("agent_version", &hb.agent_version)
+        let mut o = Obj::new(&mut body);
+        o.str("agent_version", &hb.agent_version)
             .str("device_name", &hb.device_name)
             .raw("cycle", |o| {
                 Obj::new(o)
@@ -461,21 +479,24 @@ impl Platform {
                         .str("msg", &l.msg)
                         .end();
                 })
-            })
-            .end();
+            });
+        if let Some(p) = parity {
+            o.raw("parity", |o| p.write_json(o));
+        }
+        o.end();
         let req = self.request(Method::Post, "/heartbeat", Some(&body), HEARTBEAT_TIMEOUT)?;
         let resp = self
             .http
             .request(&req)
             .map_err(|e| ApiError::Other(format!("agent: heartbeat request failed: {e}")))?;
-        if !resp.is_success() {
+        let status = resp.status.as_u16();
+        if !resp.is_success() && !(status == 400 && parity.is_some()) {
             return Err(ApiError::Other(format!(
-                "agent: heartbeat: status {}: {}",
-                resp.status.as_u16(),
+                "agent: heartbeat: status {status}: {}",
                 String::from_utf8_lossy(&resp.body)
             )));
         }
-        Ok(())
+        Ok(status)
     }
 
     /// `relayCall`: one POST without retry (the relay loop is its own retry). Returns the

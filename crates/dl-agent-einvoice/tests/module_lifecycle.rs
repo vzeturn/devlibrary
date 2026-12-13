@@ -356,6 +356,8 @@ fn enrolled_runs_both_workers_reports_sql_failure_and_stops_promptly() {
     let hb = dl_json::parse(&beat.1).unwrap();
     let version = hb.get("agent_version").and_then(Value::as_str).unwrap();
     assert_eq!(version, format!("dl-agent-{}", dl_agent::agent_version()));
+    let items = hb.get("parity").and_then(|p| p.get("items"));
+    assert_eq!(items.and_then(Value::as_array).map(Vec::len), Some(2));
     assert!(
         r.sup.statuses()[0].restarts == 0,
         "a failing SQL server is not a module crash"
