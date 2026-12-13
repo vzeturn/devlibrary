@@ -16,7 +16,7 @@ accepted differences per column and per row
 | qr | QR tender + close | order.tender_add, order.check_close |
 | reopen | close then reopen | order.check_reopen |
 | split | frmSplit.DoManualSplit moves line 2 to a new check | order.check_split (kind items) |
-| voidline (ignored) | one unsent line voided, then cash close (open question below) | order.item_void |
+| voidline | one unsent line voided, then cash close (no `VoidTrn` row: check not re-opened, line not fired) | order.item_void |
 | voidsent | one sent line voided with a reason, then cash close | order.item_void |
 | currency (ignored) | 5000 VND + 1 USD for a 25000 bill, 5000 VND change (foreign-currency.md) | order.currency_tender |
 | giftcard (ignored) | money card pays the bill (gift-card.md) | order.giftcard_tender |
@@ -63,7 +63,7 @@ decompile. The specs in `docs/pos-win-verbs` and the pda-order parity specs are 
 | order.check_reopen | replayed | reopen |
 | order.check_split | replayed (the items_move batches, new check only) | split |
 | order.check_void_closed | replayed | void |
-| order.item_void | replayed (sent line); unsent line open | voidsent; voidline ignored |
+| order.item_void | replayed (sent and unsent line) | voidsent, voidline |
 | order.tender_remove | replayed | tenderremove |
 | order.check_cancel_empty | replayed | cancelempty |
 | order.currency_tender | left | spec available: `docs/pos-win-verbs/foreign-currency.md` |
@@ -82,12 +82,6 @@ decompile. The specs in `docs/pos-win-verbs` and the pda-order parity specs are 
 | moneycard.balance, member.points_balance, pos.* reads, fo.* | N/A | read verbs (pos.meal_check_post and pos.tip_group_sync write: see below) |
 | txn.* | N/A here | cloud-authoritative tenants only (`txn_authority=cloud`), not a site_sync order/money verb (pda-order CLAUDE.md, RT-0826) |
 | reservation.save, reservation.cancel, kds.line_state, master.upsert, pos.meal_check_post, pos.tip_group_sync | N/A here | not order or money verbs; not compared with POS WIN |
-
-## Open questions
-
-- Unsent line void: the agent archives it in `VoidTrn`; POS WIN asks a reason (and so writes `VoidTrn`) only for a
-  re-opened or fired line (pda-order void-closed spec V4; parity map 2026-09-22, frmCheck.cs:5004-5081).
-  `replay_voidline` is `#[ignore]` until the owner decides.
 
 ## Accepted differences (option A, 2026-12-11)
 
