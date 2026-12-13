@@ -504,6 +504,15 @@ WHERE CheckNo = @CheckNo
      OR (TrnCode = 100 AND RefundRef = @TrnSeq)
       );
 
+-- POS WIN frmCheck.cmdVoid_Click (frmCheck.cs:5004-5081, spec RT-2107 V4): an unsent line is archived to VoidTrn
+-- only when the check was re-opened (ReOpenLog) or the line was fired (tmpTrnInfo PToCheck / PToOrder); the children
+-- follow the line the user picked (V6).
+DECLARE @Void_Archive BIT = 0;
+IF OBJECT_ID(N'dbo.ReOpenLog', N'U') IS NOT NULL
+    IF EXISTS (SELECT 1 FROM dbo.ReOpenLog WHERE CheckNo = @CheckNo) SET @Void_Archive = 1;
+IF EXISTS (SELECT 1 FROM dbo.tmpTrnInfo WHERE TrnNo = @TrnSeq AND (PToCheck = 1 OR PToOrder = 1))
+    SET @Void_Archive = 1;
+
 -- // lint:allow-tracked-write: INSERT INTO VoidTrn — the void archive. Inlined body of the legacy POS proc this call replaces (schema pda dropped); parity-tested against the original. Cooperative write on the SMILE money path.
 INSERT INTO dbo.VoidTrn
     (NYear, NMonth, NDay, TrnSeq, CheckNo, TrnTime, Cashier, TrnCode, TrnSub, ItemCode,
@@ -521,7 +530,7 @@ SELECT
      t.Split, t.FromRVC, t.BaseSTax, t.STaxNo, t.OrderNo, t.OrgCheck, t.OrgPrice, t.DscRef,
      t.Rsv1, t.Rsv2, t.Rsv3, t.Rsv4
 FROM dbo.tmpTrn t
-WHERE t.CheckNo = @CheckNo AND t.TrnSeq IN (SELECT TrnSeq FROM #Void);
+WHERE t.CheckNo = @CheckNo AND t.TrnSeq IN (SELECT TrnSeq FROM #Void) AND @Void_Archive = 1;
 
 -- OW1b (ADR 0104 §5): the legacy batch also deleted the line's rows from TmpPayment, TmpARINV, TmpCCINV, Card_Trans and
 -- VoucherDtl. An item line owns no tender row and pda_sync has no grant on the payment tables, so those deletes are gone.

@@ -57246,7 +57246,7 @@
       "calls": [
         {
           "stmt": "pos.payment.add.currency",
-          "sha256": "5a5cb17b2c38ac8099d45675319a0dfbcc67c5a855f664eacdf45f17132bd689",
+          "sha256": "939137e7ef54ecf93e6164c9bc2c1b9958c2c8c0de063032ed7dc270cff15cb2",
           "params": [
             {
               "name": "RVCNo",
@@ -60281,7 +60281,7 @@
         {
           "stmt": "pos.check.remove.line",
           "variant": "unsent",
-          "sha256": "0d4bbe61ae05d4f9b5749817b6486d5970a3abb156ada1a64802343899eb929a",
+          "sha256": "5313fbd3bb4b02abbc84f5a0c02219848aa76563d58badace0488d5e6074e132",
           "params": [
             {
               "name": "RVCNo",

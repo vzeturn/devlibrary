@@ -799,7 +799,6 @@ fn replay_void() {
 }
 
 #[test]
-#[ignore = "open question RT-2195: the agent archives an unsent line in VoidTrn, POS WIN (spec V4, flag6 = re-opened or fired) does not; see scenarios/README.md"]
 fn replay_voidline() {
     replay("voidline", include_str!("../scenarios/voidline.yaml"));
 }
