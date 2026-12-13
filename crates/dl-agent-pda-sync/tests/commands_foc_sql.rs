@@ -2,7 +2,7 @@
 //! fixture of `live_support` (RT-2107 test POS run). The fixture's `UpdateTmpInvoice` is a stub, so the test installs the
 //! line totals part of the vendor procedure (as `commands_other_pay_sql`) and seeds a `TrnType` 110 `TransactionCode`.
 //! Expected values are the cloud settle's (`PgFocRepository.AddFocPaymentAsync`): one negative tender line with ItemCode
-//! '0' and the description `label/note`, one `tmpPayment` row of the amount, the check owing the rest; every refusal
+//! '0' and the description `label/note`, no `tmpPayment` row, the check owing the rest; every refusal
 //! (unknown or closed check, a code that is not a FOC, more than the check owes, a second settlement) writes nothing.
 //!
 //! Gated on `PDA_SYNC_TEST_SQL`; run with `--test-threads=1` (the `pda_sync` login is server-wide).
@@ -23,6 +23,8 @@ const RVC: i32 = 25;
 const SEQ: i64 = RVC as i64 * 100_000_000 + 600_000;
 
 const SETUP: &str = r#"
+-- POS WIN keeps the FOC label here (frmPayment.cs:6984); the vendor column is text, the catalog-shaped one may not be.
+IF COL_LENGTH(N'dbo.tmpInvoice', N'PaymentType') IS NOT NULL ALTER TABLE dbo.tmpInvoice ALTER COLUMN PaymentType varchar(20) NULL;
 IF OBJECT_ID(N'dbo.TransactionCode', N'U') IS NULL CREATE TABLE dbo.TransactionCode (TrnCode int NULL);
 DECLARE @cols TABLE (t sysname, c sysname, ty nvarchar(40));
 -- The vendor columns the FOC batch writes or reads that the catalog-shaped fixture lacks (tmpPayment and PaymentMode
@@ -135,7 +137,7 @@ fn payments(live: &Live, check: i64) -> Vec<String> {
 }
 
 #[test]
-fn a_full_foc_writes_one_tender_line_and_one_payment_and_settles_the_check() {
+fn a_full_foc_writes_one_tender_line_no_payment_and_settles_the_check() {
     let Some(live) = Live::start() else { return };
     let check = check(&live);
     assert_eq!(total(&live, check), "115500");
@@ -146,7 +148,15 @@ fn a_full_foc_writes_one_tender_line_and_one_payment_and_settles_the_check() {
         foc_lines(&live, check),
         ["0|OFFICE CHECK/GM|-115500|-115500|1"]
     );
-    assert_eq!(payments(&live, check), ["510|FOC|115500"]);
+    // POS WIN writes no payment row for a FOC (Add_Pmt is called for cash only).
+    assert!(payments(&live, check).is_empty());
+    assert_eq!(
+        live.one(
+            "SELECT PaymentType FROM dbo.tmpInvoice WHERE CheckNo = @c",
+            &[Param::new("c", check)]
+        ),
+        "OFFICE CHECK"
+    );
     assert_eq!(total(&live, check), "0");
     assert_eq!(
         live.one(
@@ -172,7 +182,7 @@ fn a_partial_foc_leaves_the_rest_owed_and_locks_a_second_settlement() {
     // POS WIN: "There already another payment!" — a second settlement is refused, nothing written.
     live.refused(&foc_cmd(check, 1, 10_000), money::TENDER_LOCKED);
     assert_eq!(foc_lines(&live, check).len(), 1);
-    assert_eq!(payments(&live, check).len(), 1);
+    assert!(payments(&live, check).is_empty());
     assert_eq!(total(&live, check), "65500");
 }
 

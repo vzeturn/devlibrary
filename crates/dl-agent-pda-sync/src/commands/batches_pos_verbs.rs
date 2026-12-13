@@ -56,15 +56,24 @@ DECLARE @GC_Desc NVARCHAR(100) = LEFT(@GC_Name + N' *' + RIGHT(RTRIM(@CardID), 4
 
 INSERT INTO dbo.MoneyCardTrn (TrnType, RVC, CheckNo, Notes, TrnAmount, TrnTime, TrnDate, Cashier, ShiftNo, AccountID)
 VALUES (301, @RVCNo, @CheckNo, CAST(@GC_TrnSeq AS VARCHAR(20)), -@Amount, @MC_Now, @MC_TrnDate, @Cashier, @MC_Shift, @MC_AccountID);
+-- frmMoneyCardPay.cs:1594: the 720 line keeps the MoneyCardTrn identity (Rsv3), the balance left (StsCode1) and the account.
+DECLARE @GC_CardSeq BIGINT = SCOPE_IDENTITY();
+DECLARE @GC_LeftText VARCHAR(30) = CONVERT(VARCHAR(30), CAST(@GC_Balance - @Amount AS DECIMAL(19,4)));
+DECLARE @GC_Left VARCHAR(30) = LEFT(@GC_LeftText, LEN(@GC_LeftText) - PATINDEX('%[^0]%', REVERSE(@GC_LeftText)) + 1);
+IF RIGHT(@GC_Left, 1) = '.' SET @GC_Left = LEFT(@GC_Left, LEN(@GC_Left) - 1);
 
 INSERT INTO dbo.tmpTrn
     (NYear, NMonth, NDay, TrnSeq, CheckNo, TrnTime, Cashier, TrnCode, TrnSub,
      ItemCode, TrnDesc, ItemPrice, BaseSub, BaseTax, BaseTTL, TrnOrg, TrnBase, TrnPref,
-     TrnQty, RVC, OrgCrCode, NewTrn, Refund, Status, OrderNo, OrgCheck, Rsv1)
+     TrnQty, RVC, OrgCrCode, NewTrn, Refund, Status, OrderNo, OrgCheck, Rsv1,
+     TaxNo, SrcNo, STaxNo, BaseSrc, BaseSTax, ClassCode, GroupCode, OrgPrice, AuthorCashier,
+     StsCode1, StsCode2, StsCode3, StsCode4, Rsv2, Rsv3, Rsv4)
 VALUES
     (@GC_IYear, @GC_IMonth, @GC_IDay, @GC_TrnSeq, @CheckNo, GETDATE(), @Cashier, 720, 0,
      'GC', LEFT(ISNULL(dbo.Unicode2TCVN(@GC_Desc), ''), 100), 0, 0, 0, @GC_NegAmount, @GC_NegAmount, @GC_NegAmount, 0,
-     1, @RVCNo, 1, 1, 0, 1, 0, @CheckNo, '');
+     0, @RVCNo, 0, 1, 0, 1, 0, @CheckNo, '',
+     0, 0, 0, 0, 0, 0, 0, 0, '',
+     @GC_Left, LEFT(@MC_AccountID, 50), '', '', '', CAST(@GC_CardSeq AS VARCHAR(20)), '');
 
 IF @Amount = @GC_Balance
    AND ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'MCardCOZeroBal'), '0') = '1'
@@ -72,7 +81,13 @@ IF @Amount = @GC_Balance
        SET AccountStatus = 9, CloseTime = @MC_Now, CloseBy = @Cashier, CloseOnShift = @MC_Shift
      WHERE AccountNo = @MC_AccountNo;
 
-EXEC dbo.UpdateTmpInvoice @CheckNo;
+-- POS WIN (Glob_Add_Trn) re-totals with UpdateSUMTmpInvoice while TaxByIClass is off: UpdateTmpInvoice re-prices the
+-- lines and takes a LastTrn number. A store that has not granted the procedure yet keeps UpdateTmpInvoice.
+IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+   AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;
 SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@GC_TrnSeq AS BIGINT) AS TrnSeq;"#;
 
 /// `order.deposit_settle`: brings the 304 deposit rows of a check to the required amount (take or release).
@@ -217,7 +232,13 @@ END;
 UPDATE dbo.tmpInvoice
    SET PaymentMode = @CT_PMode
  WHERE CheckNo = @CheckNo;
-EXEC dbo.UpdateTmpInvoice @CheckNo;
+-- POS WIN (Glob_Add_Trn) re-totals with UpdateSUMTmpInvoice while TaxByIClass is off: UpdateTmpInvoice re-prices the
+-- lines and takes a LastTrn number. A store that has not granted the procedure yet keeps UpdateTmpInvoice.
+IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+   AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;
 SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@CT_TrnSeq AS BIGINT) AS TrnSeq;"#;
 
 /// `member.points_balance`: `SUM(MemberPoint.Point)` of a member (POS WIN `frmMemberInfo`); read only.

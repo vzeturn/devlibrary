@@ -463,6 +463,23 @@ pub trait OrderCommandUnit {
         ))
     }
 
+    /// Changes the quantity of an unsent line in place, as POS WIN does (RT-2195): same `TrnSeq`. False when the
+    /// store has not granted the columns (nothing written).
+    fn set_line_qty(
+        &mut self,
+        rvc_no: i32,
+        check_no: i64,
+        trn_seq: i64,
+        qty: Decimal,
+        cashier: &str,
+        ctx: &Ctx,
+    ) -> Result<bool> {
+        let _ = (rvc_no, check_no, trn_seq, qty, cashier, ctx);
+        Err(CommandError::invalid(
+            "This order unit does not run order.item_qty.",
+        ))
+    }
+
     /// Replaces the kitchen note (`CGTrn` code 0) of a line in place, `note` empty to clear it (RT-2107 slice 2).
     /// False when the store has no `CGTrn` table (nothing written).
     fn set_line_note(

@@ -79,6 +79,14 @@ fn order() -> Vec<D> {
             vec![built(le::SET_NOTE, &le::set_note_parameters(0, ""))],
         ),
         w(
+            "pos.check.change.lineQty",
+            POS,
+            vec![built(
+                le::SET_QTY,
+                &le::set_qty_parameters(0, 0, 0, Default::default(), ""),
+            )],
+        ),
+        w(
             "pos.check.add.item",
             POS,
             vec![built(

@@ -252,14 +252,19 @@ pub fn scenarios() -> Vec<Scenario> {
             &["DELETE FROM dbo.CGTrn WHERE TrnNo = @TrnSeq AND CGCode = 0;"],
         ),
         framed(
-            "order.item_qty (unsent: void and post)",
+            "order.item_qty (unsent: in place)",
             "order.item_qty",
             r#"{"rvc_no":4,"check_no":9001,"trn_seq":2,"qty":3,"cashier":"AN"}"#,
             with(
-                vec![open(), facts(false), one(V::I4(0)), done(1), posted(4)],
+                vec![
+                    open(),
+                    facts(false),
+                    one(V::I4(0)),
+                    rows(&["LineQtyDone"], &[&[V::I4(1)]]),
+                ],
                 read(9001),
             ),
-            &["-- pda.spVoidItem", "-- For an open-name item"],
+            &["-- 070 grants these columns"],
         ),
         framed(
             "order.item_qty (sent: the extra units)",

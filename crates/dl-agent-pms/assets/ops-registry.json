@@ -5065,6 +5065,7 @@
         "pos.check.change.owner",
         "pos.check.change.lock",
         "pos.check.change.lineNote",
+        "pos.check.change.lineQty",
         "pos.check.add.item",
         "pos.check.list.unsentLines",
         "pos.check.send.order",
@@ -56718,7 +56719,7 @@
       "calls": [
         {
           "stmt": "pos.payment.add.foc",
-          "sha256": "53897754907a62b8f4fcd54fcc8b21372f09f62c363ef389d71f2c70678fce45",
+          "sha256": "4818b4f596c530e2e4733222454e6dbdf8bb8a43f2bfd854dd4ec1cc2c688561",
           "params": [
             {
               "name": "RVCNo",
@@ -57194,7 +57195,7 @@
       "calls": [
         {
           "stmt": "pos.payment.add.giftCard",
-          "sha256": "4803b0ca787972f748d0f28050663c19bff60799afe0ab08f1ca27c45599c59f",
+          "sha256": "9f6f29908a4b1669877bce3937e4863ea90f6ed46db382334a42576b5bd7bbe8",
           "params": [
             {
               "name": "RVCNo",
@@ -57246,7 +57247,7 @@
       "calls": [
         {
           "stmt": "pos.payment.add.currency",
-          "sha256": "939137e7ef54ecf93e6164c9bc2c1b9958c2c8c0de063032ed7dc270cff15cb2",
+          "sha256": "51229b3c4843c5a6492f5e2e453f4a912073a7ce6d436fc8d85c383aa5dde218",
           "params": [
             {
               "name": "RVCNo",
@@ -60053,6 +60054,53 @@
             {
               "name": "Note",
               "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.check.change.lineQty",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "check",
+      "verb": "change",
+      "sub": "lineQty",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.check.change.lineQty",
+          "sha256": "759c15631018ba40cc8b975eba11aab67d167111b1c4dcf630accf6228e1aaa8",
+          "params": [
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "TrnSeq",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Qty",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "Cashier",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "RVCNo",
+              "type": "int",
               "nullable": false
             }
           ]

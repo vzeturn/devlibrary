@@ -9,10 +9,20 @@ Accepted differences:
 - tmpTrnInfo kitchen print flags (PToCheck, PToOrder, Void, OrderQty): the agent sets them at order.send, the replay does not run POS WIN PrintOrder; the agent's void chit and sent-line rules read them.
 - Para LastTrn gap in split (and where listed in known-diffs.txt): numbering gap accepted.
 - Money, tax, InvStatus, PaymentType/PaymentInfo columns follow POS WIN (fixed in the agent, not accepted).
+- itemqty (unsent line, no send): no tmpTrnInfo row on the agent side (POS WIN writes it when the screen closes, frmCheck.HideCheck 17139) and tmpTrn.NewTrn stays 1 (HideCheck 17145); the agent sets both at order.send.
+- foc, giftcard, currency baselines: the same kitchen print flags as cash.
 - tmpTrn.ItemCode is char(12): SQL Server pads for both sides; the oracle keeps the padding.
 
 ## Verb coverage (RT-2107)
-Replayed: baseline, note, cash, discount, card, qr, reopen, split (tests/parity_replay_live.rs). Closed-bill void, gift card, foreign currency, deposit and member points have verb-level SQL tests but no POS WIN replay yet (see docs/pos-win-verbs/). Voucher is cloud only; money card has no tender verb.
+Replayed: baseline, note, cash, discount, card, qr, reopen, split, void, voidline, voidsent, tender remove, empty-check cancel, tip, rounding, owner, deposit, currency, gift card (= money card: POS WIN has no other gift card tender), FOC settle, item quantity (tests/parity_replay_live.rs). Member points have verb-level SQL tests but no POS WIN replay (see docs/pos-win-verbs/).
+
+Voucher tender is not replayed because the agent has no verb to compare (no voucher command type in src/contracts/wire/money.rs; the cloud keeps store vouchers guarded). POS WIN redeems one with VoucherDtl URVC/UCheckNo/UTrnSeq, GlbPostItem of the negative amount and TrnCode 720 (frmVoucherRcv.cs:821-850).
+
+Money sign convention (checked against the decompile):
+- Tip: POS WIN writes a positive TrnCode 800 line (frmPayment.cs:7134); order.tip_add does the same.
+- Rounding: POS WIN writes the adjustment as it stands into the 810 line (frmPayment.cs:7140-7143), positive when the amount is rounded up (frmPayment.cs:8181-8191). The order.rounding_set wire amount is the negation of that value (the cloud convention), so the stored line matches; a caller must not send POS WIN's sign.
+
+order.item_qty on an unsent line now edits the row in place as frmCheck.cmdChgQty_Click (frmCheck.cs:9503-9668) and mdlMain.SplitTrn (mdlMain.cs:1037-1229). It needs the new UPDATE grant in assets/sql/070_order_grants.sql; without it the verb voids and re-posts as before. A sent line still takes extra units as a new line, which POS WIN refuses (frmCheck.cs:9545-9549).
 
 ## Cost (ADR 0244 in pda-order)
 Windows oracle machine budget <= 300,000 VND/month: ADR estimate 276,380 VND at 20 runs x 1h t3.xlarge. Actual setup is a persistent stopped t3.large with an idle-stop alarm (CPU < 3 for 30 min); storage-only cost is an unverified estimate.

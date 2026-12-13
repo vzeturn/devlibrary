@@ -486,6 +486,11 @@ fn order_grants_script_only_grants_the_documented_vendor_writes() {
             ("INSERT", "PDASendOrder", ""),
             ("INSERT", "CheckActivities", ""),
             ("UPDATE", "tmpInvoiceInfo", "CurLine"),
+            (
+                "UPDATE",
+                "tmpTrn",
+                "BaseSub, BaseSrc, BaseSTax, BaseTax, BaseTTL, TrnOrg, TrnBase, TrnPref, TrnQty, Split"
+            ),
         ])
     );
 }

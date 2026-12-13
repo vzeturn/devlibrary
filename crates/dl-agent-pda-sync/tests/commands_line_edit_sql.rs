@@ -132,14 +132,16 @@ fn an_unsent_line_is_posted_again_with_its_new_note_or_quantity() {
         lines(&t, check),
         [format!("{second}|CF01|2|25000|50000|1|nhieu da")]
     );
-    assert_eq!(voided(&t, first), "1", "the old line is archived");
+    // An unfired line of a check never re-opened leaves no VoidTrn row (RT-2195, frmCheck.cs:5004-5081).
+    assert_eq!(voided(&t, first), "0");
     assert_eq!(noted.lines[0].note.as_deref(), Some("nhieu da"));
     assert_eq!(sub_total(&t, check), "50000");
 
-    // Quantity: posted again at 3, the note kept.
+    // Quantity: written in place as POS WIN does, same line number, nothing archived.
     let more = t.applied(&qty_cmd(check, second, "3"));
-    let third = more.trn_seq.unwrap();
-    assert!(third > second);
+    assert_eq!(more.trn_seq, Some(second));
+    let third = second;
+    assert_eq!(voided(&t, second), "0");
     assert_eq!(
         lines(&t, check),
         [format!("{third}|CF01|3|25000|75000|1|nhieu da")]

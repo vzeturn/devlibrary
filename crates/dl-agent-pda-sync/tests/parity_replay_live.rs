@@ -19,12 +19,13 @@ use std::collections::HashMap;
 use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
     CommandStatus, OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckOpenPayload,
-    OrderCheckReopenPayload, OrderCheckResult, OrderCheckSplitPayload, OrderCheckVoidClosedPayload,
-    OrderCurrencyTenderPayload, OrderDepositSettlePayload, OrderDiscountApplyPayload,
-    OrderDiscountRemovePayload, OrderGiftcardTenderPayload, OrderItemNotePayload,
-    OrderItemPostPayload, OrderItemVoidPayload, OrderSendPayload, OrderTenderAddPayload,
-    OrderTenderRemovePayload, OrderRoundingSetPayload, OrderCheckOwnerPayload, OrderTipAddPayload, SyncCommand, check_aggregate, money_command_types as m,
-    order_aggregate, order_command_types as o, table_command_types as t,
+    OrderCheckOwnerPayload, OrderCheckReopenPayload, OrderCheckResult, OrderCheckSplitPayload,
+    OrderCheckVoidClosedPayload, OrderCurrencyTenderPayload, OrderDepositSettlePayload,
+    OrderDiscountApplyPayload, OrderDiscountRemovePayload, OrderFocSettlePayload,
+    OrderGiftcardTenderPayload, OrderItemNotePayload, OrderItemPostPayload, OrderItemQtyPayload,
+    OrderItemVoidPayload, OrderRoundingSetPayload, OrderSendPayload, OrderTenderAddPayload,
+    OrderTenderRemovePayload, OrderTipAddPayload, SyncCommand, check_aggregate,
+    money_command_types as m, order_aggregate, order_command_types as o, table_command_types as t,
 };
 use dl_parity_oracle::rules::Rules;
 use dl_parity_oracle::{EXIT_DIFFERENT, EXIT_EQUAL, compare, exit_code, report};
@@ -477,7 +478,12 @@ impl Agent<'_> {
                     cashier: CASHIER.to_owned(),
                 };
                 let s = self.seen();
-                self.go(&command(o::CHECK_OWNER, p.to_element(), &self.key(), Some(&s)));
+                self.go(&command(
+                    o::CHECK_OWNER,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
             }
             "deposit" => self.settle_deposit(),
             "release" => {
@@ -488,6 +494,40 @@ impl Agent<'_> {
                     .unwrap();
                 c.close();
                 self.settle_deposit();
+            }
+            // foc.yaml: a full-bill FOC on the sent check.
+            "foc" => {
+                let p = OrderFocSettlePayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    cashier: CASHIER.to_owned(),
+                    trn_code: 510,
+                    trn_sub: 1,
+                    amount: dec("25000"),
+                    label: "OFFICE CHECK".to_owned(),
+                    note: Some("VIP".to_owned()),
+                };
+                let s = self.seen();
+                self.go(&command(
+                    m::FOC_SETTLE,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
+            }
+            // itemqty.yaml: the line is still unsent, 1 -> 3.
+            "itemqty" => {
+                let opened = self.open();
+                self.post(&opened, 1);
+                let p = OrderItemQtyPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    trn_seq: self.line,
+                    cashier: CASHIER.to_owned(),
+                    qty: dec("3"),
+                };
+                let s = self.seen();
+                self.go(&command(o::ITEM_QTY, p.to_element(), &self.key(), Some(&s)));
             }
             "card" => self.tender("C.CARD", Some(1), Some("1234")),
             "qr" => self.tender("PAYMENT", None, Some("QR123")),
@@ -822,13 +862,11 @@ fn replay_cancelempty() {
 }
 
 #[test]
-#[ignore = "RT-2195: LastTrn and tmpTrn *R columns differ, not classified; see scenarios/README.md"]
 fn replay_currency() {
     replay("currency", include_str!("../scenarios/currency.yaml"));
 }
 
 #[test]
-#[ignore = "RT-2195: gift-card.md does not give the whole 720 tmpTrn row; see scenarios/README.md"]
 fn replay_giftcard() {
     replay("giftcard", include_str!("../scenarios/giftcard.yaml"));
 }
@@ -836,6 +874,16 @@ fn replay_giftcard() {
 #[test]
 fn replay_deposit() {
     replay("deposit", include_str!("../scenarios/deposit.yaml"));
+}
+
+#[test]
+fn replay_foc() {
+    replay("foc", include_str!("../scenarios/foc.yaml"));
+}
+
+#[test]
+fn replay_itemqty() {
+    replay("itemqty", include_str!("../scenarios/itemqty.yaml"));
 }
 
 #[test]
