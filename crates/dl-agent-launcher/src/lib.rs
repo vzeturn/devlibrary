@@ -14,6 +14,7 @@ pub mod identity;
 pub mod maintenance;
 pub mod manifest;
 pub mod selfupdate;
+pub mod servicelog;
 pub mod store;
 pub mod supervisor;
 pub mod update;

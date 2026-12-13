@@ -366,6 +366,11 @@ impl Agent {
         if let Err(e) = watchdog::write_beat(&self.opts.data_dir, &beat) {
             dl_log::warn!("cannot write the heartbeat file"; error = %e);
         }
+        if let Err(e) =
+            crate::launcher_env::touch_alive(&self.opts.data_dir, |k| std::env::var(k).ok())
+        {
+            dl_log::warn!("cannot tell the launcher the payload is alive"; error = %e);
+        }
     }
 
     /// The cloud links of the modules that run now (a stopped one's link is not watched).

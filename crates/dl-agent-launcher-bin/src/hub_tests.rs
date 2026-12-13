@@ -489,3 +489,26 @@ fn the_payload_is_told_to_leave_updates_to_the_launcher_only_when_the_flag_is_on
         assert_eq!(fs::read_to_string(d.join("seen")).unwrap(), want);
     }
 }
+
+#[test]
+fn a_fresh_heartbeat_does_not_confirm_early_and_a_stale_one_is_unhealthy() {
+    use std::time::Duration;
+
+    use dl_agent_launcher::supervisor::Probe;
+
+    let d = tmp("probe");
+    let _ = fs::remove_file(d.join("payload.alive"));
+    let mut probe = crate::adapters::AliveFileProbe {
+        data_dir: d.clone(),
+        stale_after: Duration::from_secs(300),
+        grace_ms: 15_000,
+    };
+    assert!(!probe.healthy("2.0.1", 5_000));
+    assert!(probe.healthy("2.0.1", 15_000));
+    fs::write(d.join("payload.alive"), b"").unwrap();
+    assert!(!probe.healthy("2.0.1", 5_000));
+    assert!(probe.healthy("2.0.1", 15_000));
+    probe.stale_after = Duration::ZERO;
+    std::thread::sleep(Duration::from_millis(20));
+    assert!(!probe.healthy("2.0.1", 15_000));
+}

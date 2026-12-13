@@ -86,10 +86,11 @@ fn alive_age(path: &Path) -> Option<Duration> {
 
 impl Probe for AliveFileProbe {
     fn healthy(&mut self, _version: &str, uptime_ms: u64) -> bool {
-        match alive_age(&self.data_dir.join("payload.alive")) {
-            Some(age) => age <= self.stale_after,
-            None => uptime_ms >= self.grace_ms,
-        }
+        // A fresh file never confirms early: a payload that beats and dies within the grace
+        // period must still count towards the rollback.
+        uptime_ms >= self.grace_ms
+            && alive_age(&self.data_dir.join("payload.alive"))
+                .is_none_or(|age| age <= self.stale_after)
     }
 }
 

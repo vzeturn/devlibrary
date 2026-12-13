@@ -148,6 +148,7 @@ pub fn run_with<S: Store, R: Runner, P: Probe, E: Env, K: Hooks<S> + ?Sized>(
         match runner.spawn(&version) {
             Err(_) => events.push(Event::Exited(version.clone(), -1)),
             Ok(mut child) => {
+                crate::servicelog::line(&format!("payload {version} started"));
                 events.push(Event::Started(version.clone()));
                 let mut bad_probes = 0u32;
                 let code = loop {
@@ -195,6 +196,7 @@ pub fn run_with<S: Store, R: Runner, P: Probe, E: Env, K: Hooks<S> + ?Sized>(
                         }
                     }
                 };
+                crate::servicelog::line(&format!("payload {version} exited: {code}"));
                 events.push(Event::Exited(version.clone(), code));
             }
         }
@@ -214,6 +216,7 @@ pub fn run_with<S: Store, R: Runner, P: Probe, E: Env, K: Hooks<S> + ?Sized>(
         if !confirmed && crashes >= policy.bad_after_crashes && store.previous().is_some() {
             store.rollback()?;
             store.reject(&version)?;
+            crate::servicelog::line(&format!("payload {version} rolled back and rejected"));
             marker.clear()?;
             begun = None;
             crashes = 0;

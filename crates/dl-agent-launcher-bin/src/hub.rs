@@ -49,8 +49,8 @@ impl<S: Store, H: Hooks<S>> Hooks<S> for Logged<H> {
         let out = self.0.poll(store, now_ms);
         match &out {
             Ok(Poll::Idle) => {}
-            Ok(p) => eprintln!("dl-agent-launcher: update: {p:?}"),
-            Err(e) => eprintln!("dl-agent-launcher: update failed: {e}"),
+            Ok(p) => dl_agent_launcher::servicelog::line(&format!("update: {p:?}")),
+            Err(e) => dl_agent_launcher::servicelog::line(&format!("update failed: {e}")),
         }
         out
     }
