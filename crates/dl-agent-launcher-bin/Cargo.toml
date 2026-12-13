@@ -15,12 +15,18 @@ path = "src/main.rs"
 
 [dependencies]
 dl-agent-launcher.workspace = true
+# The 1.x signed hub client, identity and release target (the launcher reuses them as is).
+dl-agent.workspace = true
 dl-winsvc.workspace = true
 
 [features]
 # Migration release: the 2.x payload is compiled into the launcher exe
 # (env DL_LAUNCHER_PAYLOAD = payload path, DL_LAUNCHER_PAYLOAD_VERSION = its version).
 embed-payload = []
+
+[dev-dependencies]
+dl-ed25519.workspace = true
+dl-hash.workspace = true
 
 [lints]
 workspace = true

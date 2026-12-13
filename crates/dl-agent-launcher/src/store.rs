@@ -23,6 +23,14 @@ pub trait Store {
     fn prune(&mut self, keep: &[String]) -> Result<(), Error>;
     /// Staged versions.
     fn versions(&self) -> Vec<String>;
+    /// Remembers a rolled-back version so the next poll does not install it again.
+    fn reject(&mut self, _version: &str) -> Result<(), Error> {
+        Ok(())
+    }
+    /// Whether [`Store::reject`] was called for `version`.
+    fn is_rejected(&self, _version: &str) -> bool {
+        false
+    }
 }
 
 /// File-system store rooted at e.g. `%ProgramData%\\dl-agent`.
@@ -176,6 +184,19 @@ impl Store for FsStore {
             }
         }
         Ok(())
+    }
+    fn reject(&mut self, version: &str) -> Result<(), Error> {
+        if self.is_rejected(version) {
+            return Ok(());
+        }
+        let mut list = fs::read_to_string(self.root.join(self.ptr("rejected"))).unwrap_or_default();
+        list.push_str(version);
+        list.push('\n');
+        self.write_ptr("rejected", Some(&list))
+    }
+    fn is_rejected(&self, version: &str) -> bool {
+        self.read_ptr("rejected")
+            .is_some_and(|l| l.lines().any(|v| v == version))
     }
     fn versions(&self) -> Vec<String> {
         let mut v: Vec<String> = fs::read_dir(self.dir())

@@ -131,7 +131,10 @@ dependencies = [
 name = "dl-agent-launcher-bin"
 version = "2.0.0"
 dependencies = [
+ "dl-agent",
  "dl-agent-launcher",
+ "dl-ed25519",
+ "dl-hash",
  "dl-winsvc",
 ]
 

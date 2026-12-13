@@ -106,15 +106,25 @@ embedded-payload migration, hub endpoints.
   `previous/` directory would clash with the store's `previous` pointer. Test: `tests/migration.rs`.
 - **Content packs** are zip files extracted by `dl-zip` into `content/<ver>.tmp`, then renamed, with
   `content-current`/`content-previous` pointers; hostile names are refused.
-- **Launcher self-update** stays a guarded stub: `plan` allows only a newer, `required` launcher manifest with no
-  payload update in flight; `apply` always refuses ("not enabled"). Design to enable later: stage
-  `launcher.new`, rename-swap, keep `launcher.prev`, boot-marker rollback.
+- **Launcher self-update** is guarded: `plan` allows only a newer, `required` launcher manifest with no
+  payload update in flight. Mechanism: stage `launcher.new`, rename-swap, keep `launcher.prev` (`selfupdate::Swap`).
 
 ## Phase 2 status
 
-Before a canary: the real HTTP hub adapter (signed requests, update polling for payload/content/launcher in the
-launcher bin); a payload that writes `payload.alive`; building the `embed-payload` release; a live Windows test
-of migration (1.4.x agent_update installs the launcher, service restarts, payload runs, identity kept) and of
-rollback; enabling launcher self-update only after that. Done in the library (not wired, `apply` still refuses):
-`selfupdate::Swap` (stage `launcher.new` after size+sha256 check, rename-swap keeping `launcher.prev`, `launcher.swap`
-start counter, restore of `launcher.prev` after 3 unconfirmed starts), tested in `tests/selfswap.rs`.
+Wired, everything off by default:
+
+- **Hub adapter** (`dl-agent-launcher-bin/src/hub.rs`): the 1.x signed `HubClient`, identity and release target. Every 15 min
+  on a healthy payload it polls `/v1/releases/dl-agent/<channel>[?kind=launcher]` when `<data>/launcher.json` says so
+  (`{"channel":"stable|canary","payload_updates":bool,"launcher_updates":bool}`; no file or a bad file = off).
+  Content packs are not polled yet.
+- **Manifests**: `PackageManifest::open` verifies the release manifest `rel.sh` signs (artifact for the machine's target,
+  else `any`). Trusted keys are compiled in from `DL_AGENT_RELEASE_KEYS`.
+- **Rollback memory**: a rolled-back payload version is written to the store's `rejected` list, and a restored or
+  confirmed launcher version to `<exe>.rejected` / `<exe>.installed`; neither is installed again (publish a newer one).
+- **Launcher self-update**: only with `launcher_updates` and a release signed required (`REL_REQUIRED=1 rel.sh sign`).
+  `Swap::recover` runs before anything else at start. A new exe that cannot even start cannot restore itself.
+
+Before a canary (needs real Windows): a payload that writes `payload.alive`; building the `embed-payload` release; migration
+(1.4.x `agent_update` installs the launcher, service restarts, payload runs, identity kept); rollback of payload and launcher
+under the SCM (running-exe rename, failure actions on a non-zero exit, DPAPI identity, AV on the child exe); only then
+enabling `launcher_updates`.

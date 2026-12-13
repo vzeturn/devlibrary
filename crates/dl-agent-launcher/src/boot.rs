@@ -129,6 +129,7 @@ impl BootMarker {
             return Ok(Recovery::NoPrevious);
         }
         store.rollback()?;
+        store.reject(&m.version)?;
         let to = store.current().unwrap_or_default();
         let keep: Vec<String> = store.current().into_iter().collect();
         store.prune(&keep)?;

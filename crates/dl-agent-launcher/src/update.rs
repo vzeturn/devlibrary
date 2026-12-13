@@ -14,6 +14,10 @@ pub trait Hub {
     fn manifest(&self, kind: Kind, channel: &str) -> Result<Option<String>, Error>;
     /// Downloads a package.
     fn download(&self, url: &str) -> Result<Vec<u8>, Error>;
+    /// Build target whose artifact this machine takes; `any` for platform-free packages.
+    fn target(&self) -> String {
+        "any".to_string()
+    }
 }
 
 /// Health port: starts the staged payload (already current) and says if it is good.
@@ -57,8 +61,7 @@ impl<H: Hub, S: Store, C: Health> Updater<'_, H, S, C> {
         let Some(text) = self.hub.manifest(self.kind, self.channel)? else {
             return Ok(Outcome::UpToDate);
         };
-        let m = PackageManifest::parse(&text)?;
-        m.verify(self.trusted)?;
+        let m = PackageManifest::open(&text, &self.hub.target(), self.trusted)?.manifest;
         if m.product != self.product || m.kind != self.kind || m.channel != self.channel {
             return Err(Error::Manifest(
                 "manifest is for another product, kind or channel".into(),
@@ -72,6 +75,10 @@ impl<H: Hub, S: Store, C: Health> Updater<'_, H, S, C> {
         {
             return Ok(Outcome::UpToDate);
         }
+        // Rolled back before: only a newer release is tried again.
+        if self.store.is_rejected(&m.version) {
+            return Ok(Outcome::UpToDate);
+        }
         let bytes = self.hub.download(&m.url)?;
         m.check_bytes(&bytes)?;
         self.store.stage(&m.version, &bytes)?;
@@ -82,6 +89,7 @@ impl<H: Hub, S: Store, C: Health> Updater<'_, H, S, C> {
             self.store.rollback()?;
             let keep: Vec<String> = self.store.current().into_iter().collect();
             self.store.prune(&keep)?;
+            self.store.reject(&m.version)?;
             return Err(Error::Unhealthy(format!(
                 "{} failed its health check, rolled back",
                 m.version

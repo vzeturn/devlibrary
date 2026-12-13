@@ -31,6 +31,15 @@ impl Kind {
     }
 }
 
+/// A manifest whose signature was checked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Verified {
+    /// The package.
+    pub manifest: PackageManifest,
+    /// The signed `required` flag (always true for the flat format, which has none).
+    pub required: bool,
+}
+
 /// A signed package description.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackageManifest {
@@ -61,6 +70,41 @@ pub struct PackageManifest {
 pub struct TrustedKeys(Vec<(String, VerifyingKey)>);
 
 impl TrustedKeys {
+    /// The release keys compiled into this build: `DL_AGENT_RELEASE_KEYS="id:base64,..."`, the
+    /// same variable (and keys) as the 1.x agent. Empty means every manifest is refused.
+    pub fn embedded() -> Result<TrustedKeys, Error> {
+        TrustedKeys::from_spec(option_env!("DL_AGENT_RELEASE_KEYS").unwrap_or(""))
+    }
+
+    /// Parses `id:base64` entries separated by commas.
+    pub fn from_spec(spec: &str) -> Result<TrustedKeys, Error> {
+        let mut keys = TrustedKeys::default();
+        for entry in spec.split(',').map(str::trim).filter(|e| !e.is_empty()) {
+            let bad = || Error::Signature("malformed release key entry".into());
+            let (id, b64) = entry.split_once(':').ok_or_else(bad)?;
+            let raw: [u8; 32] = B64
+                .decode(b64.trim())
+                .ok()
+                .and_then(|v| v.try_into().ok())
+                .ok_or_else(bad)?;
+            keys = keys.with_key(id.trim(), &raw)?;
+        }
+        Ok(keys)
+    }
+
+    /// Whether no key is trusted.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    fn key(&self, key_id: &str) -> Result<&VerifyingKey, Error> {
+        self.0
+            .iter()
+            .find(|(id, _)| id == key_id)
+            .map(|(_, k)| k)
+            .ok_or_else(|| Error::Signature(format!("unknown release key {key_id:?}")))
+    }
+
     /// Adds a key from its raw 32 bytes.
     pub fn with_key(mut self, key_id: &str, raw: &[u8; 32]) -> Result<TrustedKeys, Error> {
         let k = VerifyingKey::from_bytes(raw)
@@ -162,14 +206,88 @@ impl PackageManifest {
 
     /// Checks the signature against the trusted keys.
     pub fn verify(&self, trusted: &TrustedKeys) -> Result<(), Error> {
-        let key = trusted
-            .0
-            .iter()
-            .find(|(id, _)| *id == self.key_id)
-            .map(|(_, k)| k)
-            .ok_or_else(|| Error::Signature(format!("unknown release key {:?}", self.key_id)))?;
+        let key = trusted.key(&self.key_id)?;
         key.verify(&self.signing_bytes(), &self.signature)
             .map_err(|_| Error::Signature("bad signature".into()))
+    }
+
+    /// Parses and verifies what the hub serves: the release manifest `scripts/release/rel.sh`
+    /// signs (`artifacts` list, signed `kind`, absent = payload), picking the build for `target`
+    /// (else `any`), or the flat package manifest. In the first case `signature` covers the
+    /// whole release document, so it cannot be re-checked with [`PackageManifest::verify`].
+    pub fn open(text: &str, target: &str, trusted: &TrustedKeys) -> Result<Verified, Error> {
+        let bad = |m: &str| Error::Manifest(m.into());
+        let mut v = dl_json::parse(text).map_err(|e| Error::Manifest(e.to_string()))?;
+        if v.get("artifacts").is_none() {
+            let manifest = PackageManifest::parse(text)?;
+            manifest.verify(trusted)?;
+            return Ok(Verified {
+                manifest,
+                required: true,
+            });
+        }
+        // The signature covers the compact JSON of every other field, in the signer's order.
+        let signature: [u8; SIGNATURE_LEN] = v
+            .as_object_mut()
+            .and_then(|o| o.remove("signature"))
+            .as_ref()
+            .and_then(Value::as_str)
+            .and_then(|s| B64.decode(s).ok())
+            .and_then(|b| b.try_into().ok())
+            .ok_or_else(|| Error::Signature("missing or malformed signature".into()))?;
+        let s = |v: &Value, k: &str| {
+            v.get(k)
+                .and_then(Value::as_str)
+                .map(str::to_string)
+                .ok_or_else(|| Error::Manifest(format!("missing {k}")))
+        };
+        let key_id = s(&v, "key_id")?;
+        trusted
+            .key(&key_id)?
+            .verify(dl_json::to_string(&v).as_bytes(), &signature)
+            .map_err(|_| Error::Signature("bad signature".into()))?;
+        let kind = match v.get("kind").and_then(Value::as_str) {
+            None | Some("payload") => Kind::Payload,
+            Some("content") => Kind::Content,
+            Some("launcher") => Kind::Launcher,
+            Some(o) => return Err(Error::Manifest(format!("unknown kind {o:?}"))),
+        };
+        let artifacts = v
+            .get("artifacts")
+            .and_then(Value::as_array)
+            .ok_or_else(|| bad("artifacts is not a list"))?;
+        let of = |t: &str| {
+            artifacts
+                .iter()
+                .find(|a| a.get("target").and_then(Value::as_str) == Some(t))
+        };
+        let a = of(target)
+            .or_else(|| of("any"))
+            .ok_or_else(|| Error::Manifest(format!("no artifact for {target}")))?;
+        let n = |v: &Value, k: &str| {
+            v.get(k)
+                .and_then(Value::as_u64)
+                .ok_or_else(|| Error::Manifest(format!("missing {k}")))
+        };
+        let version = s(&v, "version")?;
+        parse_version(&version)?;
+        let manifest = PackageManifest {
+            product: s(&v, "product")?,
+            kind,
+            channel: s(&v, "channel")?,
+            version,
+            published_at: n(&v, "published_at")?,
+            url: s(a, "url")?,
+            sha256: dl_encoding::hex::decode_array::<32>(&s(a, "sha256")?)
+                .map_err(|_| bad("artifact sha256"))?,
+            size: n(a, "size")?,
+            key_id,
+            signature,
+        };
+        Ok(Verified {
+            manifest,
+            required: v.get("required").and_then(Value::as_bool).unwrap_or(false),
+        })
     }
 
     /// Checks downloaded bytes against the signed size and hash.

@@ -121,7 +121,7 @@ pub fn run<S: Store, R: Runner, P: Probe, E: Env>(
 /// [`run`] with hooks: `confirmed` after the first healthy probe, `poll` on healthy probes.
 /// A launcher swap returns `Err` (non-zero exit) so the service manager restarts the new exe.
 #[allow(clippy::too_many_arguments)]
-pub fn run_with<S: Store, R: Runner, P: Probe, E: Env, K: Hooks<S>>(
+pub fn run_with<S: Store, R: Runner, P: Probe, E: Env, K: Hooks<S> + ?Sized>(
     store: &mut S,
     marker: &BootMarker,
     runner: &mut R,
@@ -199,6 +199,9 @@ pub fn run_with<S: Store, R: Runner, P: Probe, E: Env, K: Hooks<S>>(
             }
         }
         if switched {
+            // A new version starts with a clean crash count.
+            crashes = 0;
+            backoff = policy.backoff_start_ms;
             continue;
         }
         let ran = env.now_ms().saturating_sub(started);
@@ -210,6 +213,7 @@ pub fn run_with<S: Store, R: Runner, P: Probe, E: Env, K: Hooks<S>>(
         }
         if !confirmed && crashes >= policy.bad_after_crashes && store.previous().is_some() {
             store.rollback()?;
+            store.reject(&version)?;
             marker.clear()?;
             begun = None;
             crashes = 0;
