@@ -123,8 +123,13 @@ Wired, everything off by default:
   confirmed launcher version to `<exe>.rejected` / `<exe>.installed`; neither is installed again (publish a newer one).
 - **Launcher self-update**: only with `launcher_updates` and a release signed required (`REL_REQUIRED=1 rel.sh sign`).
   `Swap::recover` runs before anything else at start. A new exe that cannot even start cannot restore itself.
+- **Swap order** (the exe path always holds a whole exe): keep the old exe as `launcher.prev` by a second name, write the
+  marker, then one rename over the exe; restore does the same from `prev`. If Windows refuses to rename over a running
+  exe, the swap fails and the old launcher stays: the live Windows test must show it is allowed.
+- **Heartbeat versions**: the launcher sets `DL_LAUNCHER_VERSION` / `DL_PAYLOAD_VERSION` on the payload child, whose
+  heartbeat sends them.
 
 Before a canary (needs real Windows): a payload that writes `payload.alive`; building the `embed-payload` release; migration
 (1.4.x `agent_update` installs the launcher, service restarts, payload runs, identity kept); rollback of payload and launcher
-under the SCM (running-exe rename, failure actions on a non-zero exit, DPAPI identity, AV on the child exe); only then
+under the SCM (rename over the running exe, failure actions on a non-zero exit, DPAPI identity, AV on the child exe); only then
 enabling `launcher_updates`.

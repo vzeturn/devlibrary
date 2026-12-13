@@ -125,10 +125,13 @@ impl<H: Hub, S: Store> Hooks<S> for Maintenance<'_, H> {
         }
         // Scheduled first so a failing hub is retried next interval, not every probe.
         self.next_at = now_ms.saturating_add(self.interval_ms);
+        let mut failed = None;
+        let mut switched = false;
         if self.payload_updates {
+            let before = store.current();
             let mut up = Updater {
                 hub: self.hub,
-                store,
+                store: &mut *store,
                 health: &SupervisorJudges,
                 trusted: self.trusted,
                 product: self.product,
@@ -136,14 +139,20 @@ impl<H: Hub, S: Store> Hooks<S> for Maintenance<'_, H> {
                 channel: self.channel,
                 last_published: self.last_published,
             };
-            let out = up.check()?;
+            let out = up.check();
             self.last_published = up.last_published;
-            if let Outcome::Applied(v) = out {
+            match out {
                 // The launcher check waits for the next interval: one cause per failure.
-                return Ok(Poll::PayloadChanged(v));
+                Ok(Outcome::Applied(v)) => return Ok(Poll::PayloadChanged(v)),
+                Ok(Outcome::UpToDate) => {}
+                // A broken payload release must not block the launcher fix for it.
+                Err(e) => {
+                    switched = store.current() != before;
+                    failed = Some(e);
+                }
             }
         }
-        match check_and_swap(
+        let launcher = check_and_swap(
             self.launcher_updates,
             self.hub,
             &self.swap,
@@ -151,10 +160,23 @@ impl<H: Hub, S: Store> Hooks<S> for Maintenance<'_, H> {
             self.launcher_version,
             self.channel,
             self.launcher_required,
-            false,
-        )? {
-            SelfUpdate::Swapped(v) => Ok(Poll::LauncherSwapped(v)),
-            SelfUpdate::Skipped(_) => Ok(Poll::Idle),
+            switched,
+        );
+        match (launcher, failed) {
+            (Ok(SelfUpdate::Swapped(v)), failed) => {
+                if let Some(e) = failed {
+                    eprintln!("dl-agent-launcher: payload update failed: {e}");
+                }
+                Ok(Poll::LauncherSwapped(v))
+            }
+            (Ok(SelfUpdate::Skipped(_)), None) => Ok(Poll::Idle),
+            (Ok(SelfUpdate::Skipped(_)), Some(e)) => Err(e),
+            (Err(e), failed) => {
+                if let Some(p) = failed {
+                    eprintln!("dl-agent-launcher: payload update failed: {p}");
+                }
+                Err(e)
+            }
         }
     }
 }

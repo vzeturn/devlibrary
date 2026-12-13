@@ -264,3 +264,19 @@ fn fs_store_flips_and_rolls_back_atomically() {
     assert_eq!(s.versions(), vec!["2.0.0"]);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn an_unreadable_rejected_list_is_an_error_and_is_not_overwritten() {
+    let d = std::env::temp_dir().join(format!("dl-rejected-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    let mut store = FsStore::open(&d).unwrap();
+    store.reject("2.0.1").unwrap();
+    let list = std::fs::read_dir(&d)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| p.to_string_lossy().ends_with("rejected"))
+        .unwrap();
+    std::fs::write(&list, b"2.0.1\n\xff\n").unwrap();
+    assert!(matches!(store.reject("2.0.2"), Err(Error::Store(_))));
+    assert_eq!(std::fs::read(&list).unwrap(), b"2.0.1\n\xff\n");
+}

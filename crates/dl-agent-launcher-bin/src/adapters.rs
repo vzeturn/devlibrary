@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child as OsChild, Command};
 use std::time::{Duration, SystemTime};
 
+use dl_agent::launcher_env::{LAUNCHER_VERSION_VAR, PAYLOAD_VERSION_VAR};
 use dl_agent_launcher::Error;
 use dl_agent_launcher::supervisor::{Child, Env, Probe, Runner};
 use dl_winsvc::StopSignal;
@@ -50,6 +51,8 @@ impl Runner for ProcessRunner {
             .arg("run")
             .arg("--data")
             .arg(&self.data_dir)
+            .env(LAUNCHER_VERSION_VAR, env!("CARGO_PKG_VERSION"))
+            .env(PAYLOAD_VERSION_VAR, version)
             .spawn()
             .map(Proc)
             .map_err(|e| Error::Process(format!("start {}: {e}", exe.display())))

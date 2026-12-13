@@ -34,6 +34,7 @@ pub mod identity;
 pub mod iis_maint;
 pub mod iis_maint_queries;
 pub mod iis_survey;
+pub mod launcher_env;
 pub mod legacy_sql;
 pub mod logs_tail;
 pub mod manifest;
