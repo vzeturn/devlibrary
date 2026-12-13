@@ -17,7 +17,7 @@ fn ymd_is_the_utc_calendar_day() {
 fn every_manifest_name_resolves_and_inherits_the_op_version() {
     let r = reg();
     let m = Manifest::load().unwrap();
-    assert_eq!(r.ops().len(), 711);
+    assert_eq!(r.ops().len(), 714);
     for op in &m.ops {
         match r.resolve(&op.name) {
             Some(Resolved::Op(n)) => assert_eq!(r.op(&n).unwrap().contract_ver, op.contract_ver),
@@ -91,13 +91,13 @@ fn an_alias_past_its_date_stops_resolving() {
     assert_eq!(r.resolve("fo.hotelDate.get"), None);
     assert_eq!(r.canonical("fo.hotelDate.get"), "fo.hotelDate.get");
     assert!(r.aliases().is_empty());
-    assert_eq!(r.hello_ops(&r.effective(None, &[]).unwrap()).len(), 711);
+    assert_eq!(r.hello_ops(&r.effective(None, &[]).unwrap()).len(), 714);
 }
 
 #[test]
 fn profiles_narrow_and_allowed_ops_only_narrow_further() {
     let r = reg();
-    assert_eq!(r.effective(None, &[]).unwrap().len(), 711);
+    assert_eq!(r.effective(None, &[]).unwrap().len(), 714);
     let pms = r.effective(Some("smile-pms"), &[]).unwrap();
     assert_eq!(pms.len(), 354);
     // An old name in allowed_ops counts as the op it leads to.
@@ -252,9 +252,9 @@ fn module_ops_never_reach_a_hello_or_the_registry_hash() {
     // The hash and the op count of the registry before module ops existed.
     assert_eq!(
         r.hash,
-        "bb3265f4e0a875f86ef72fc8dadbb73b47a6aaa475534a560399d525e8913c6f"
+        "b7131b8cb5a3b40899b9e1734a2966478ad5a81f68a08e74017132b2c4b740d2"
     );
-    assert_eq!(r.ops().len(), 711);
+    assert_eq!(r.ops().len(), 714);
     assert_eq!(r.module_ops().len(), 32 + 79 + 43 + 166);
     assert_eq!(r.profile_names(), ["azolo-bo", "azolo-pur", "smile-pms"]);
     let names = r.module_profile("azolo-einvoice").unwrap();
