@@ -23,7 +23,7 @@ use dl_agent_pda_sync::contracts::wire::{
     OrderCurrencyTenderPayload, OrderDepositSettlePayload, OrderDiscountApplyPayload,
     OrderDiscountRemovePayload, OrderGiftcardTenderPayload, OrderItemNotePayload,
     OrderItemPostPayload, OrderItemVoidPayload, OrderSendPayload, OrderTenderAddPayload,
-    OrderTenderRemovePayload, SyncCommand, check_aggregate, money_command_types as m,
+    OrderTenderRemovePayload, OrderTipAddPayload, SyncCommand, check_aggregate, money_command_types as m,
     order_aggregate, order_command_types as o, table_command_types as t,
 };
 use dl_parity_oracle::rules::Rules;
@@ -448,6 +448,16 @@ impl Agent<'_> {
                 };
                 self.money(m::GIFTCARD_TENDER, p.to_element());
             }
+            // tip.yaml: one TrnCode 800 line of 10,000 on the sent check.
+            "tip" => {
+                let p = OrderTipAddPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    cashier: CASHIER.to_owned(),
+                    amount: dec("10000"),
+                };
+                self.money(m::TIP_ADD, p.to_element());
+            }
             "deposit" => self.settle_deposit(),
             "release" => {
                 let mut c =
@@ -725,6 +735,11 @@ fn replay_note() {
 #[test]
 fn replay_cash() {
     replay("cash", include_str!("../scenarios/cash.yaml"));
+}
+
+#[test]
+fn replay_tip() {
+    replay("tip", include_str!("../scenarios/tip.yaml"));
 }
 
 #[test]
