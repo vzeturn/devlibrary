@@ -16,6 +16,7 @@ accepted differences per column and per row
 | qr | QR tender + close | order.tender_add, order.check_close |
 | reopen | close then reopen | order.check_reopen |
 | split | frmSplit.DoManualSplit moves line 2 to a new check | order.check_split (kind items) |
+| void | close, then ReOpenCheck, cmdVoid_Click per line (payment first), HideCheck on the empty check | order.check_void_closed |
 
 ## Gate (`.github/workflows/parity-oracle.yml`)
 
@@ -47,7 +48,6 @@ Without the `-- replay_cash` filter all scenarios run; `parity_oracle_live` is t
 |---|---|---|
 | Voucher tender/redeem | the agent has no voucher verb: redeem is cloud only (pda-order RT-1559 S055, `payments/{rvc}/{check}/voucher`, `G` rule + `IsSiteSyncMode`) | `src/contracts/wire/money.rs:15-26` lists the money verbs (tender_add, tender_remove, check_close, room_charge, check_reopen), none for vouchers |
 | Money-card tender | N/A: the agent has only issue/topup/balance (no `moneycard.pay` tender verb in this crate); the site_sync money-card tender stays closed (pda-order RT-1558 S033b) | `src/contracts/wire/money_card.rs:17`, `:19`, `:21` (`ALL` at `:23`) |
-| Closed-bill void | NOT YET REPLAYED (open, RT-2195). The verb exists (`order.check_void_closed`, `src/contracts/wire/money.rs:47`, payload in `src/contracts/wire/void_closed.rs`) and its T-SQL runs live in `tests/commands_void_closed_sql.rs`; the POS WIN side is three operator steps (ReOpenCheck, one frmCheck.cmdVoid_Click per line, HideCheck on the empty check), transcribed in pda-order `docs/superpowers/specs/2026-12-06-rt-2107-void-closed-check-spec.md` section 3 with project-mode decompile lines, not yet as a cited scenario | `src/contracts/wire/money.rs:47` |
 
 Split bill is replayed (`split.yaml`, test `replay_split`): wire `src/contracts/wire/table_commands.rs:25`, dispatch
 `src/commands/executor.rs:466`. The verb takes its expected state in the payload's `state_fingerprint` and
@@ -59,5 +59,6 @@ refuses a command `expected_hash`.
 
 - `tmpTrnInfo` print flags: the agent keeps the kitchen print flags (`PToCheck`, `PToOrder`, `Void`,
   `OrderQty`) that it sets at `order.send`. The replay does not run POS WIN `PrintOrder`, so side A leaves them
-  NULL, and the agent's void chit and sent-line rules read them.
+  NULL, and the agent's void chit and sent-line rules read them. In `void` the same flags are on the voided
+  lines (`order.check_void_closed` reuses the reopen moves).
 - `Para` `LastTrn` in `split`: the gap in the sequence number after a split is accepted.
