@@ -1,7 +1,7 @@
 import type { AgentRow, Channel, Env } from '../env';
 import { evaluateGate, type GateResult } from '../domain/gate';
 import { gateRules } from '../domain/lanes';
-import { manifest as manifestSchema, type Manifest } from '../domain/schemas';
+import { manifest as manifestSchema, RELEASE_KINDS, type Manifest, type ReleaseKind } from '../domain/schemas';
 import { compareVersions } from '../domain/version';
 import { uuidv7 } from '../lib/crypto';
 import { HttpError, parseJson, validate } from '../lib/http';
@@ -37,10 +37,29 @@ export interface PromoteRequest {
   reason?: string;
 }
 
+/**
+ * dl-agent 2.0 (RT-3075): payload, content and launcher releases are separate lines. The payload keeps the
+ * product name (1.x agents and manifests are unchanged); the others are stored as `<product>-<kind>`.
+ */
+export function storageProduct(product: string, kind: ReleaseKind = 'payload'): string {
+  return kind === 'payload' ? product : `${product}-${kind}`;
+}
+
+export function parseKind(raw: string | undefined): ReleaseKind {
+  if (raw === undefined || raw === '') return 'payload';
+  if ((RELEASE_KINDS as readonly string[]).includes(raw)) return raw as ReleaseKind;
+  throw new HttpError(400, 'unknown_kind', { kind: raw });
+}
+
 /** Parses and shape-checks a manifest, requiring it to name this product, version and channel. */
 export function checkManifest(text: string, product: string, version: string, channel: Channel): Manifest {
   const m = validate(manifestSchema, parseJson(text));
-  if (m.product !== product || m.version !== version) {
+  if (m.version === version && m.kind && m.kind !== 'payload' && product === storageProduct(m.product, m.kind)) {
+    // A non-payload kind is published under its own line, `<product>-<kind>`.
+    if (m.channel !== channel) throw new HttpError(400, 'manifest_channel', { expected: channel, got: m.channel });
+    return m;
+  }
+  if (m.product !== product || m.version !== version || (m.kind && m.kind !== 'payload')) {
     throw new HttpError(400, 'manifest_mismatch', { expected: { product, version }, got: { product: m.product, version: m.version } });
   }
   if (m.channel !== channel) throw new HttpError(400, 'manifest_channel', { expected: channel, got: m.channel });
@@ -65,7 +84,14 @@ async function bridgeRelease(env: Env, product: string, channel: Channel) {
 }
 
 /** The manifest text exactly as published; the signature covers the agent's canonical form of it. */
-export async function manifestText(env: Env, product: string, channel: Channel, agent?: AgentRow, now = 0): Promise<string> {
+export async function manifestText(env: Env, product: string, channel: Channel, agent?: AgentRow, now = 0, kind: ReleaseKind = 'payload'): Promise<string> {
+  if (kind !== 'payload') {
+    const line = storageProduct(product, kind);
+    if (agent && (await agentHeld(env, agent, line)) && !(await updateNowActive(env, agent.id, now))) throw new HttpError(404, 'no_release');
+    const row = await latestRelease(env.DB, line, channel);
+    if (!row) throw new HttpError(404, 'no_release');
+    return row.manifest;
+  }
   if (agent && (await agentHeld(env, agent, product)) && !(await updateNowActive(env, agent.id, now))) {
     throw new HttpError(404, 'no_release');
   }

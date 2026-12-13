@@ -16,6 +16,8 @@ pub enum Kind {
     Payload,
     /// Content pack: SQL schema/data, guides, templates.
     Content,
+    /// The launcher (service binary) itself; rare, guarded, see `selfupdate`.
+    Launcher,
 }
 
 impl Kind {
@@ -24,6 +26,7 @@ impl Kind {
         match self {
             Kind::Payload => "payload",
             Kind::Content => "content",
+            Kind::Launcher => "launcher",
         }
     }
 }
@@ -131,6 +134,7 @@ impl PackageManifest {
         let kind = match s("kind")?.as_str() {
             "payload" => Kind::Payload,
             "content" => Kind::Content,
+            "launcher" => Kind::Launcher,
             o => return Err(Error::Manifest(format!("unknown kind {o:?}"))),
         };
         let version = s("version")?;

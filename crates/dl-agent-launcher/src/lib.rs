@@ -7,8 +7,13 @@
 //! `Store`, `Health`) so it is tested with fakes; it has no dependency on the service
 //! manager at all, which is what makes "an update never touches the SCM" a type-level fact.
 
+pub mod boot;
+pub mod bootstrap;
+pub mod identity;
 pub mod manifest;
+pub mod selfupdate;
 pub mod store;
+pub mod supervisor;
 pub mod update;
 
 use core::fmt;
@@ -30,6 +35,10 @@ pub enum Error {
     Hub(String),
     /// New payload failed its health check; the previous one is current again.
     Unhealthy(String),
+    /// No usable 1.x enrollment identity in the data directory (the launcher never enrolls).
+    Identity(String),
+    /// The payload process could not be started or controlled.
+    Process(String),
 }
 
 impl fmt::Display for Error {
@@ -42,6 +51,8 @@ impl fmt::Display for Error {
             Error::Store(m) => ("store", m),
             Error::Hub(m) => ("hub", m),
             Error::Unhealthy(m) => ("unhealthy", m),
+            Error::Identity(m) => ("identity", m),
+            Error::Process(m) => ("process", m),
         };
         write!(f, "{k}: {m}")
     }

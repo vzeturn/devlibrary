@@ -1,6 +1,6 @@
 # 0016. dl-agent 2.0: install once, update by signed packages
 
-- Status: accepted for phase 1 (RT-3075); phase 2 listed below
+- Status: accepted for phases 1 and 2 (RT-3075); canary steps listed under Phase 2 status
 - Date: 2026-12-13
 - Scope: new `crates/dl-agent-launcher` (2.0.0); `crates/dl-agent` unchanged in phase 1 (stays 1.4.x); hub: agent-hub releases (phase 2)
 
@@ -74,3 +74,45 @@ path; the launcher is installed under the old file name.
 Implemented in `crates/dl-agent-launcher`: signed manifest, FS payload store with atomic pointers, updater with
 hash/signature checks, rollback on failed health. Not yet: child-process supervision, service wiring, boot recovery,
 embedded-payload migration, hub endpoints.
+
+## Phase 2 decisions (implemented)
+
+- **Hub storage per kind.** A non-payload kind is stored under the product `<product>-<kind>` (`dl-agent-launcher`,
+  `dl-agent-content`); the payload line stays `dl-agent`, so 1.x agents and hub rows are untouched and no D1
+  migration is needed. The manifest carries an optional signed `kind`; the agent fetches
+  `/v1/releases/dl-agent/<channel>?kind=launcher|content` (unknown kind: 400 `unknown_kind`). The hub still only
+  shape-checks manifests; agents verify Ed25519.
+- **Heartbeat.** `launcher_version` and `payload_version` are optional fields; with `launcher_version` the hub
+  upserts the `agent_versions` row of `<product>-launcher`. 1.x heartbeats are unchanged.
+- **dl-agent 1.x Manifest** gained the optional `kind`, written into the signed body only when set, so every
+  existing manifest verifies byte-for-byte. `scripts/release/rel.sh` takes `REL_KIND=launcher|content` (product
+  `dl-agent-<kind>`, file `<ch>-<kind>.json`, `--kind=` signing); unset is the 1.x payload line.
+  Test: `scripts/release/kind-sign.test.sh`.
+- **Supervisor** (`supervisor.rs`, ports Runner/Child/Probe/Env, fake-driven tests): probe every 5 s, restart after 3
+  failed probes, backoff 1 s doubling to 60 s, a run of 60 s counts as stable and confirms the version. An
+  unconfirmed version that crashes fast 3 times with a previous version rolls back. The probe adapter treats a
+  fresh `payload.alive` (mtime within 90 s) as healthy; without the file, 15 s of uptime counts (old payloads).
+- **Boot marker** `boot.json` (version, attempts, confirmed): the launcher counts a start per version; at start,
+  3 unconfirmed attempts roll back to `previous` (`recover`).
+- **Identity adoption** is read-only: the launcher reads the 1.x `identity.json` and DPAPI `identity.key` from the
+  data dir (`--data`, `DL_AGENT_DATA`, `%ProgramData%\dl-agent`) and never rewrites them: no re-enroll.
+- **Service main** lives in the separate bin crate `dl-agent-launcher-bin` (uses `dl-winsvc`), keeping the core crate free of
+  service-manager code.
+- **Migration release.** The 1.4.x `Installer` renames `<exe>.new` over the service exe and keeps the service
+  config. The migration release is therefore the launcher exe built with feature `embed-payload` (env
+  `DL_LAUNCHER_PAYLOAD`, `DL_LAUNCHER_PAYLOAD_VERSION`), published as an ordinary 1.x-line payload manifest
+  (no kind). On first start it installs the embedded payload once (`install_embedded`, only when `current` is
+  empty). The data dir must differ from the exe dir (1.x: Program Files vs ProgramData), because the updater's
+  `previous/` directory would clash with the store's `previous` pointer. Test: `tests/migration.rs`.
+- **Content packs** are zip files extracted by `dl-zip` into `content/<ver>.tmp`, then renamed, with
+  `content-current`/`content-previous` pointers; hostile names are refused.
+- **Launcher self-update** stays a guarded stub: `plan` allows only a newer, `required` launcher manifest with no
+  payload update in flight; `apply` always refuses ("not enabled"). Design to enable later: stage
+  `launcher.new`, rename-swap, keep `launcher.prev`, boot-marker rollback.
+
+## Phase 2 status
+
+Before a canary: the real HTTP hub adapter (signed requests, update polling for payload/content/launcher in the
+launcher bin); a payload that writes `payload.alive`; building the `embed-payload` release; a live Windows test
+of migration (1.4.x agent_update installs the launcher, service restarts, payload runs, identity kept) and of
+rollback; enabling launcher self-update only after that.

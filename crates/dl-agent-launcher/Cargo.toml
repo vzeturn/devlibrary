@@ -14,6 +14,11 @@ dl-json.workspace = true
 dl-hash.workspace = true
 dl-encoding.workspace = true
 dl-ed25519.workspace = true
+dl-zip.workspace = true
+
+[dev-dependencies]
+# The 1.4.x updater, to prove it installs the launcher exe (migration release) once.
+dl-agent.workspace = true
 
 [lints]
 workspace = true
