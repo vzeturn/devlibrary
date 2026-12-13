@@ -16,7 +16,7 @@ use dl_agent_launcher::maintenance::{ConfirmOnly, Hooks, Maintenance};
 use dl_agent_launcher::manifest::TrustedKeys;
 use dl_agent_launcher::store::FsStore;
 use dl_agent_launcher::supervisor::{Env, Event, Policy};
-use dl_agent_launcher::{Error, bootstrap, identity, selfupdate, supervisor};
+use dl_agent_launcher::{Error, bootstrap, identity, selfupdate, servicelog, supervisor};
 use dl_winsvc::StopSignal;
 
 const SERVICE: &str = "dl-agent";
@@ -45,7 +45,7 @@ fn data_dir(args: &[String]) -> PathBuf {
 }
 
 fn log(msg: &str) {
-    eprintln!("dl-agent-launcher: {msg}");
+    servicelog::line(msg);
 }
 
 /// The signed hub client and release keys; only built when an update path is enabled.
@@ -61,6 +61,8 @@ fn online(data: &std::path::Path) -> Result<(hub::HubAdapter, TrustedKeys), Erro
 }
 
 fn supervise(data: &std::path::Path, stop: StopSignal) -> Result<(), Error> {
+    servicelog::init(data);
+    log(concat!("launcher ", env!("CARGO_PKG_VERSION"), " starting"));
     let exe = std::env::current_exe().map_err(|e| Error::Store(e.to_string()))?;
     // First, before anything that can fail, so a launcher update that cannot get further is
     // still restored after its failed boots. No marker exists unless self-update ran.
@@ -86,22 +88,24 @@ fn supervise(data: &std::path::Path, stop: StopSignal) -> Result<(), Error> {
     {
         log(&format!("installed embedded payload {v}"));
     }
-    let probe_store = FsStore::open(data)?;
-    let mut runner = ProcessRunner {
-        payload_path: Box::new(move |v| probe_store.payload_path(v)),
-        data_dir: data.to_path_buf(),
-    };
-    let mut probe = AliveFileProbe {
-        data_dir: data.to_path_buf(),
-        stale_after: std::time::Duration::from_secs(90),
-        grace_ms: 15_000,
-    };
-    let mut env = SystemEnv::new(stop);
-    let mut events: Vec<Event> = Vec::new();
     let config = LauncherConfig::load(data).unwrap_or_else(|e| {
         log(&format!("{e}; updates stay off"));
         LauncherConfig::default()
     });
+    let probe_store = FsStore::open(data)?;
+    let mut runner = ProcessRunner {
+        payload_path: Box::new(move |v| probe_store.payload_path(v)),
+        data_dir: data.to_path_buf(),
+        payload_updates: config.payload_updates,
+    };
+    let mut probe = AliveFileProbe {
+        data_dir: data.to_path_buf(),
+        // The payload beats once a minute, from the loop that also waits on the hub.
+        stale_after: std::time::Duration::from_secs(300),
+        grace_ms: 15_000,
+    };
+    let mut env = SystemEnv::new(stop);
+    let mut events: Vec<Event> = Vec::new();
     let started_ms = env.now_ms();
     let mut run = |hooks: &mut dyn Hooks<FsStore>| {
         supervisor::run_with(
@@ -124,6 +128,7 @@ fn supervise(data: &std::path::Path, stop: StopSignal) -> Result<(), Error> {
     }
     match online(data) {
         Ok((adapter, keys)) => {
+            log("updates on: identity key loaded");
             let mut maintenance = Maintenance::new(
                 &adapter,
                 &keys,

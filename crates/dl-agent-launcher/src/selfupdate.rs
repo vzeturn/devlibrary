@@ -220,7 +220,7 @@ impl Swap {
         if !matches!(self.attempts(), Ok(None)) && !self.side("new").is_file() {
             // Failure only weakens the repeat-swap guard; the confirm itself must still happen.
             if let Err(e) = std::fs::rename(self.side("version"), self.side("installed")) {
-                eprintln!("dl-agent-launcher: cannot record the installed launcher: {e}");
+                crate::servicelog::line(&format!("cannot record the installed launcher: {e}"));
             }
         }
         let _ = std::fs::remove_file(self.side("swap"));

@@ -1,12 +1,33 @@
 //! What the 2.x launcher tells its payload child (ADR 0016), so that the payload's heartbeat
 //! reports the launcher and payload versions. A 1.x service has neither variable.
 
+use std::path::Path;
+
 use crate::Version;
 
 /// Environment variable with the running launcher's version.
 pub const LAUNCHER_VERSION_VAR: &str = "DL_LAUNCHER_VERSION";
 /// Environment variable with the store version of the running payload.
 pub const PAYLOAD_VERSION_VAR: &str = "DL_PAYLOAD_VERSION";
+
+/// Set to `1` when the launcher itself installs payload releases.
+pub const PAYLOAD_UPDATES_VAR: &str = "DL_LAUNCHER_PAYLOAD_UPDATES";
+
+/// Whether the launcher owns payload updates. The payload is the 1.x agent, whose own
+/// updater reads the same release line: left on, it would replace `payload.bin` inside the
+/// launcher's version store (RT-3075).
+pub fn launcher_updates_payload(env: impl Fn(&str) -> Option<String>) -> bool {
+    env(PAYLOAD_UPDATES_VAR).as_deref() == Some("1")
+}
+
+/// Under the launcher, refreshes `<dir>/payload.alive`, its sign that the payload's main loop
+/// still turns. A 1.x service writes nothing.
+pub fn touch_alive(dir: &Path, env: impl Fn(&str) -> Option<String>) -> std::io::Result<()> {
+    if env(LAUNCHER_VERSION_VAR).is_none() {
+        return Ok(());
+    }
+    std::fs::write(dir.join("payload.alive"), b"")
+}
 
 /// Heartbeat fields `launcher_version` and `payload_version` from the environment read by
 /// `env`. A value that is not x.y.z is left out: the hub would refuse the whole heartbeat.
@@ -26,6 +47,27 @@ pub fn heartbeat_fields(env: impl Fn(&str) -> Option<String>) -> Vec<(&'static s
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_payload_updater_is_held_only_when_the_launcher_says_it_updates() {
+        assert!(!launcher_updates_payload(|_| None));
+        assert!(!launcher_updates_payload(|_| Some("0".to_string())));
+        assert!(launcher_updates_payload(
+            |k| (k == PAYLOAD_UPDATES_VAR).then(|| "1".to_string())
+        ));
+    }
+
+    #[test]
+    fn the_alive_file_is_written_only_under_the_launcher() {
+        let dir = std::env::temp_dir().join(format!("dl-alive-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let _ = std::fs::remove_file(dir.join("payload.alive"));
+        touch_alive(&dir, |_| None).unwrap();
+        assert!(!dir.join("payload.alive").exists());
+        touch_alive(&dir, |_| Some("2.0.0".to_string())).unwrap();
+        assert!(dir.join("payload.alive").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn versions_are_reported_only_when_the_launcher_set_well_formed_ones() {

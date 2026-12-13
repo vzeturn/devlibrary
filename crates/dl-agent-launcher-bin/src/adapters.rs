@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child as OsChild, Command};
 use std::time::{Duration, SystemTime};
 
-use dl_agent::launcher_env::{LAUNCHER_VERSION_VAR, PAYLOAD_VERSION_VAR};
+use dl_agent::launcher_env::{LAUNCHER_VERSION_VAR, PAYLOAD_UPDATES_VAR, PAYLOAD_VERSION_VAR};
 use dl_agent_launcher::Error;
 use dl_agent_launcher::supervisor::{Child, Env, Probe, Runner};
 use dl_winsvc::StopSignal;
@@ -16,6 +16,8 @@ pub struct ProcessRunner {
     pub payload_path: Box<dyn Fn(&str) -> PathBuf>,
     /// Data directory shared with the payload.
     pub data_dir: PathBuf,
+    /// The launcher installs payload releases, so the payload must not.
+    pub payload_updates: bool,
 }
 
 /// A spawned payload.
@@ -47,12 +49,18 @@ impl Runner for ProcessRunner {
             }
             _ => {}
         }
-        Command::new(&exe)
+        let mut command = Command::new(&exe);
+        command
             .arg("run")
             .arg("--data")
             .arg(&self.data_dir)
             .env(LAUNCHER_VERSION_VAR, env!("CARGO_PKG_VERSION"))
             .env(PAYLOAD_VERSION_VAR, version)
+            .env_remove(PAYLOAD_UPDATES_VAR);
+        if self.payload_updates {
+            command.env(PAYLOAD_UPDATES_VAR, "1");
+        }
+        command
             .spawn()
             .map(Proc)
             .map_err(|e| Error::Process(format!("start {}: {e}", exe.display())))
@@ -78,10 +86,11 @@ fn alive_age(path: &Path) -> Option<Duration> {
 
 impl Probe for AliveFileProbe {
     fn healthy(&mut self, _version: &str, uptime_ms: u64) -> bool {
-        match alive_age(&self.data_dir.join("payload.alive")) {
-            Some(age) => age <= self.stale_after,
-            None => uptime_ms >= self.grace_ms,
-        }
+        // A fresh file never confirms early: a payload that beats and dies within the grace
+        // period must still count towards the rollback.
+        uptime_ms >= self.grace_ms
+            && alive_age(&self.data_dir.join("payload.alive"))
+                .is_none_or(|age| age <= self.stale_after)
     }
 }
 

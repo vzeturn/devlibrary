@@ -165,7 +165,7 @@ impl<H: Hub, S: Store> Hooks<S> for Maintenance<'_, H> {
         match (launcher, failed) {
             (Ok(SelfUpdate::Swapped(v)), failed) => {
                 if let Some(e) = failed {
-                    eprintln!("dl-agent-launcher: payload update failed: {e}");
+                    crate::servicelog::line(&format!("payload update failed: {e}"));
                 }
                 Ok(Poll::LauncherSwapped(v))
             }
@@ -173,7 +173,7 @@ impl<H: Hub, S: Store> Hooks<S> for Maintenance<'_, H> {
             (Ok(SelfUpdate::Skipped(_)), Some(e)) => Err(e),
             (Err(e), failed) => {
                 if let Some(p) = failed {
-                    eprintln!("dl-agent-launcher: payload update failed: {p}");
+                    crate::servicelog::line(&format!("payload update failed: {p}"));
                 }
                 Err(e)
             }
