@@ -33,6 +33,7 @@ dl-tls = { path = "crates/dl-tls" }
 dl-http = { path = "crates/dl-http" }
 dl-edge = { path = "crates/dl-edge" }
 dl-winsvc = { path = "crates/dl-winsvc" }
+dl-agent-launcher = { path = "crates/dl-agent-launcher" }
 dl-tds = { path = "crates/dl-tds" }
 dl-ws = { path = "crates/dl-ws" }
 dl-ed25519 = { path = "crates/dl-ed25519" }

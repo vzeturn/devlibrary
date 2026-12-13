@@ -46,6 +46,9 @@ pub struct Manifest {
     pub notes: String,
     /// Builds per target.
     pub artifacts: Vec<Artifact>,
+    /// Package kind of a 2.x line (`launcher`, `content`); `None` is the payload line every
+    /// 1.x agent uses. Signed only when set, so 1.x manifests are byte-identical.
+    pub kind: Option<String>,
     /// Id of the release key that signed it.
     pub key_id: String,
     /// Ed25519 signature over [`Manifest::signing_bytes`]; all zero when unsigned.
@@ -122,6 +125,9 @@ impl Manifest {
             }
             if self.required {
                 o.insert("required", true);
+            }
+            if let Some(k) = &self.kind {
+                o.insert("kind", k.as_str());
             }
         }
         body
@@ -224,6 +230,7 @@ impl Manifest {
             required: flag("required"),
             notes: v.get("notes").and_then(Value::as_str).unwrap_or("").into(),
             artifacts,
+            kind: v.get("kind").and_then(Value::as_str).map(str::to_string),
             key_id: s("key_id")?.into(),
             signature,
         })
@@ -257,6 +264,7 @@ mod tests {
                 sha256: [7; 32],
                 size: 3,
             }],
+            kind: None,
             key_id: String::new(),
             signature: [0; SIGNATURE_LEN],
         }
@@ -293,6 +301,22 @@ mod tests {
         assert!(other.verify(&t).is_err());
         let unsigned = sample(Channel::Stable, "1.4.0", 100);
         assert!(unsigned.verify(&t).is_err());
+    }
+
+    #[test]
+    fn kind_is_signed_only_when_set() {
+        let (k, t) = keys();
+        let plain = sample(Channel::Stable, "1.4.0", 100);
+        assert!(!dl_json::to_string(&plain.body()).contains("kind"));
+        let mut m = sample(Channel::Stable, "2.0.0", 100);
+        m.kind = Some("launcher".into());
+        m.sign("rel-1", &k);
+        let back = Manifest::parse(&m.to_json()).unwrap();
+        assert_eq!(back.kind.as_deref(), Some("launcher"));
+        back.verify(&t).unwrap();
+        let mut forged = back.clone();
+        forged.kind = Some("content".into());
+        assert!(forged.verify(&t).is_err(), "kind is covered by the signature");
     }
 
     #[test]

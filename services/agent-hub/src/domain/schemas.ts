@@ -31,6 +31,9 @@ export const heartbeatBody = z.object({
   /** Release line the agent follows; product agents built on dl-agent send their own name. */
   product: name.default('dl-agent'),
   version: versionString,
+  /** dl-agent 2.0 launcher (service binary) and payload versions; absent on 1.x agents (RT-3075). */
+  launcher_version: versionString.optional(),
+  payload_version: versionString.optional(),
   channel: z.string().optional(),
   target: z.string().max(100).optional(),
   hostname: z.string().max(255).optional(),
@@ -97,8 +100,13 @@ export const commandResultBody = z.object({
 });
 
 /** Release manifest (PROTOCOL §5). Shape only: the hub cannot and does not verify the release signature. */
+export const RELEASE_KINDS = ['payload', 'content', 'launcher'] as const;
+export type ReleaseKind = (typeof RELEASE_KINDS)[number];
+
 export const manifest = z.object({
   product: name,
+  /** dl-agent 2.0 package kind (RT-3075). Absent = payload, which is what every 1.x manifest is. Signed. */
+  kind: z.enum(RELEASE_KINDS).optional(),
   channel: z.enum(['canary', 'stable']),
   version: versionString,
   published_at: z.number().int().positive(),

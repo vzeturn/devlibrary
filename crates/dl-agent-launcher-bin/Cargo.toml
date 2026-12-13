@@ -1,0 +1,26 @@
+[package]
+name = "dl-agent-launcher-bin"
+description = "The dl-agent 2.0 launcher executable: Windows service main that supervises the payload child process (ADR 0016)."
+version = "2.0.0"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "dl-agent-launcher"
+path = "src/main.rs"
+
+[dependencies]
+dl-agent-launcher.workspace = true
+dl-winsvc.workspace = true
+
+[features]
+# Migration release: the 2.x payload is compiled into the launcher exe
+# (env DL_LAUNCHER_PAYLOAD = payload path, DL_LAUNCHER_PAYLOAD_VERSION = its version).
+embed-payload = []
+
+[lints]
+workspace = true

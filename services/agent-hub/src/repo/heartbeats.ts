@@ -67,5 +67,16 @@ export async function saveHeartbeat(
         .bind(agentId, hb.product, hb.update.version, now),
     );
   }
+  // dl-agent 2.0: the launcher is its own release line, `<product>-launcher` (RT-3075).
+  if (hb.launcher_version) {
+    stmts.push(
+      db
+        .prepare(
+          `INSERT INTO agent_versions (agent_id, product, version, first_seen, last_seen) VALUES (?1, ?2, ?3, ?4, ?4)
+           ON CONFLICT (agent_id, product, version) DO UPDATE SET last_seen = excluded.last_seen`,
+        )
+        .bind(agentId, `${hb.product}-launcher`, hb.launcher_version, now),
+    );
+  }
   await db.batch(stmts);
 }

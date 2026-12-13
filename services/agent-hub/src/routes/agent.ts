@@ -9,7 +9,7 @@ import { attach } from '../services/attach';
 import { DIAGNOSTICS_PREFIX, MAX_DIAGNOSTICS_BYTES, storeDiagnostics } from '../services/diagnostics';
 import { enroll } from '../services/enroll';
 import { storeSchemaSnapshot } from '../services/schemaDict';
-import { manifestText } from '../services/releases';
+import { manifestText, parseKind } from '../services/releases';
 import { storeSelftest } from '../services/selftest';
 
 const CHANNELS = new Set(['canary', 'stable']);
@@ -79,7 +79,7 @@ agentRoutes.post('/commands/:id/result', async (c) => {
 agentRoutes.get('/releases/:product/:channel', async (c) => {
   const channel = c.req.param('channel');
   if (!CHANNELS.has(channel)) throw new HttpError(404, 'no_release');
-  const text = await manifestText(c.env, c.req.param('product'), channel as 'canary' | 'stable', c.get('agent'), nowSeconds());
+  const text = await manifestText(c.env, c.req.param('product'), channel as 'canary' | 'stable', c.get('agent'), nowSeconds(), parseKind(c.req.query('kind')));
   return c.body(text, 200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
 });
 
