@@ -20,9 +20,10 @@ use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
     CommandStatus, OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckOpenPayload,
     OrderCheckReopenPayload, OrderCheckResult, OrderCheckSplitPayload, OrderCheckVoidClosedPayload,
-    OrderDiscountApplyPayload, OrderDiscountRemovePayload, OrderItemNotePayload,
+    OrderCurrencyTenderPayload, OrderDepositSettlePayload, OrderDiscountApplyPayload,
+    OrderDiscountRemovePayload, OrderGiftcardTenderPayload, OrderItemNotePayload,
     OrderItemPostPayload, OrderItemVoidPayload, OrderSendPayload, OrderTenderAddPayload,
-    OrderTenderRemovePayload, SyncCommand, check_aggregate, money_command_types as m,
+    OrderTenderRemovePayload, OrderRoundingSetPayload, OrderCheckOwnerPayload, OrderTipAddPayload, SyncCommand, check_aggregate, money_command_types as m,
     order_aggregate, order_command_types as o, table_command_types as t,
 };
 use dl_parity_oracle::rules::Rules;
@@ -263,6 +264,30 @@ impl Agent<'_> {
         ));
     }
 
+    /// A money verb on the check, guarded by the state the agent sees; a refusal stops the replay.
+    fn money(&mut self, kind: &str, payload: dl_json::Value) {
+        let s = self.seen();
+        let c = command(kind, payload, &self.key(), Some(&s));
+        let r = deliver(&self.cfg, &c);
+        assert_eq!(
+            r.status,
+            CommandStatus::Applied,
+            "{}: {:?}",
+            c.type_,
+            r.reason
+        );
+    }
+
+    fn settle_deposit(&mut self) {
+        let p = OrderDepositSettlePayload {
+            rvc_no: RVC,
+            check_no: self.check,
+            cashier: CASHIER.to_owned(),
+            card_id: "CARD00001234".to_owned(),
+        };
+        self.money(m::DEPOSIT_SETTLE, p.to_element());
+    }
+
     fn line_of(&self, trn_code: i32) -> Option<i64> {
         let mut c =
             dl_tds::Client::connect(&self.t.pos.admin.clone().with_database(&self.db)).unwrap();
@@ -398,6 +423,72 @@ impl Agent<'_> {
             // The seed's CASH mode has PType 0; TENDER_ADD joins dbo.PaymentMode on PType.
             "tender" => self.tender("0", None, None),
             // card.yaml seeds PaymentMode C.CARD (PType C.CARD, TrnCode 400); card type 1, PaymentInfo 1234.
+            "currency" => {
+                let p = OrderCurrencyTenderPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    cashier: CASHIER.to_owned(),
+                    pay_base: dec("25000"),
+                    base_cash: dec("5000"),
+                    cr_code: 2,
+                    foreign_amount: dec("1"),
+                    foreign_base: dec("25000"),
+                    change_base: dec("5000"),
+                };
+                self.money(m::CURRENCY_TENDER, p.to_element());
+            }
+            "giftcard" => {
+                let p = OrderGiftcardTenderPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    cashier: CASHIER.to_owned(),
+                    card_id: "CARD00001234".to_owned(),
+                    amount: dec("25000"),
+                    note: None,
+                };
+                self.money(m::GIFTCARD_TENDER, p.to_element());
+            }
+            // tip.yaml: one TrnCode 800 line of 10,000 on the sent check.
+            "tip" => {
+                let p = OrderTipAddPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    cashier: CASHIER.to_owned(),
+                    amount: dec("10000"),
+                };
+                self.money(m::TIP_ADD, p.to_element());
+            }
+            // rounding.yaml: the agent stores the NEGATION of the cloud amount, so -500 lands as the +500 POS WIN writes.
+            "rounding" => {
+                let p = OrderRoundingSetPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    cashier: CASHIER.to_owned(),
+                    amount: Some(dec("-500")),
+                };
+                self.money(m::ROUNDING_SET, p.to_element());
+            }
+            // owner.yaml: new owner NEW is seeded as an active CashierDef row.
+            "owner" => {
+                let p = OrderCheckOwnerPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    new_owner: "NEW".to_owned(),
+                    cashier: CASHIER.to_owned(),
+                };
+                let s = self.seen();
+                self.go(&command(o::CHECK_OWNER, p.to_element(), &self.key(), Some(&s)));
+            }
+            "deposit" => self.settle_deposit(),
+            "release" => {
+                let mut c =
+                    dl_tds::Client::connect(&self.t.pos.admin.clone().with_database(&self.db))
+                        .unwrap();
+                c.batch("UPDATE dbo.ItemDef SET ICost = 4000 WHERE ICode = 'TST01'")
+                    .unwrap();
+                c.close();
+                self.settle_deposit();
+            }
             "card" => self.tender("C.CARD", Some(1), Some("1234")),
             "qr" => self.tender("PAYMENT", None, Some("QR123")),
             "close" => {
@@ -668,6 +759,21 @@ fn replay_cash() {
 }
 
 #[test]
+fn replay_owner() {
+    replay("owner", include_str!("../scenarios/owner.yaml"));
+}
+
+#[test]
+fn replay_rounding() {
+    replay("rounding", include_str!("../scenarios/rounding.yaml"));
+}
+
+#[test]
+fn replay_tip() {
+    replay("tip", include_str!("../scenarios/tip.yaml"));
+}
+
+#[test]
 fn replay_discount() {
     replay("discount", include_str!("../scenarios/discount.yaml"));
 }
@@ -693,7 +799,6 @@ fn replay_void() {
 }
 
 #[test]
-#[ignore = "open question RT-2195: the agent archives an unsent line in VoidTrn, POS WIN (spec V4, flag6 = re-opened or fired) does not; see scenarios/README.md"]
 fn replay_voidline() {
     replay("voidline", include_str!("../scenarios/voidline.yaml"));
 }
@@ -714,6 +819,23 @@ fn replay_tenderremove() {
 #[test]
 fn replay_cancelempty() {
     replay("cancelempty", include_str!("../scenarios/cancelempty.yaml"));
+}
+
+#[test]
+#[ignore = "RT-2195: LastTrn and tmpTrn *R columns differ, not classified; see scenarios/README.md"]
+fn replay_currency() {
+    replay("currency", include_str!("../scenarios/currency.yaml"));
+}
+
+#[test]
+#[ignore = "RT-2195: gift-card.md does not give the whole 720 tmpTrn row; see scenarios/README.md"]
+fn replay_giftcard() {
+    replay("giftcard", include_str!("../scenarios/giftcard.yaml"));
+}
+
+#[test]
+fn replay_deposit() {
+    replay("deposit", include_str!("../scenarios/deposit.yaml"));
 }
 
 #[test]

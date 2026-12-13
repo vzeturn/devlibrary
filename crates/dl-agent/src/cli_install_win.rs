@@ -17,6 +17,7 @@ use crate::cli::{App, EXIT_CONFIG, svc};
 use crate::cli_install::{
     EXIT_FAILED, EXIT_NOT_ADMIN, Failure, MachineOpts, Target, install_exe, running_from,
 };
+use crate::cli_install_scm as scm;
 use crate::cli_install_sql::{self as sqlstep, Secret};
 use crate::identity::Identity;
 use crate::{Error, now, optout};
@@ -76,7 +77,9 @@ fn setup(app: &App, dir: &Path, o: &MachineOpts) -> Result<i32, Failure> {
         eprintln!("Warning: services not listed (antivirus not detected): {e}");
         Vec::new()
     }));
-    for line in crate::av::trust_hint(&av.others, &exe, dir, None) {
+    // Which antivirus only; how to trust the agent is printed when a step fails the way a block
+    // does (RT-3073): an upfront hint on every run read as an error to the operator.
+    if let Some(line) = crate::av::trust_hint(&av.others, &exe, dir, None).first() {
         println!("{line}");
     }
     // Only when Defender is the antivirus in charge: with another one it is passive, and a hidden
@@ -86,7 +89,10 @@ fn setup(app: &App, dir: &Path, o: &MachineOpts) -> Result<i32, Failure> {
     }
     let enrolled = Identity::exists(dir);
     remove_old_copies(app, &manager, &exe);
-    let sha = place_binary(&exe)?;
+    let sha = place_binary(&exe).inspect_err(|f| {
+        let blocked = f.code == EXIT_FAILED;
+        av_hint(scm::av_block_hint(blocked, &av.others, &exe, dir, None));
+    })?;
     println!(
         "Installed {} {} ({})",
         app.product,
@@ -98,6 +104,17 @@ fn setup(app: &App, dir: &Path, o: &MachineOpts) -> Result<i32, Failure> {
     setup_step(&exe, dir, o, &mut sql)?;
     replace_step(app, &manager, &o.replace, &exe)?;
     apply_target(app, dir, o.target.as_ref())?;
+    if !exe.exists() {
+        av_hint(scm::av_block_hint(true, &av.others, &exe, dir, Some(&sha)));
+        return Err(Failure::new(
+            format!(
+                "{} was removed after it was installed (antivirus quarantine?)",
+                exe.display()
+            ),
+            "restore it or allow it in the antivirus, then run the installer again",
+            EXIT_FAILED,
+        ));
+    }
     let since = now().saturating_sub(5);
     let (exe_s, data_s) = (exe.display().to_string(), dir.display().to_string());
     register_inner(app, &exe_s, &data_s).map_err(|e| match e {
@@ -106,12 +123,16 @@ fn setup(app: &App, dir: &Path, o: &MachineOpts) -> Result<i32, Failure> {
             PENDING_DELETE_NEXT,
             EXIT_SERVICE_PENDING,
         ),
-        Register::Other(e) => config(e, "close the Services console and run again"),
+        Register::Scm(e) => {
+            let hint =
+                scm::av_block_hint(scm::av_consistent(&e), &av.others, &exe, dir, Some(&sha));
+            av_hint(hint);
+            let next = scm::service_next(&e, &app.service, &exe);
+            config(svc(e), &next)
+        }
+        Register::Other(e) => config(e, "run again; if it repeats, restart Windows"),
     })?;
     println!("Service {} started; watchdog task registered", app.service);
-    for line in crate::av::trust_hint(&av.others, &exe, dir, Some(&sha)) {
-        eprintln!("Warning: {line}");
-    }
     wait_link(&app.service, dir, since, o.link_timeout);
     if sql.failed {
         return Err(Failure::new(
@@ -260,6 +281,13 @@ fn place_binary(exe: &Path) -> Result<String, Failure> {
         format!("cannot replace {}: {last}", exe.display()),
         "end the running agent (Task Manager) and run again",
     ))
+}
+
+/// Prints the antivirus trust lines of a failure (none when it does not look like a block).
+fn av_hint(lines: Vec<String>) {
+    for line in lines {
+        eprintln!("{line}");
+    }
 }
 
 fn av_failure(path: &Path, why: &str) -> Failure {
@@ -440,9 +468,10 @@ fn replace_step(
             eprintln!("Warning: service {} did not stop: {e}", entry.name);
         }
         s.delete().map_err(|e| {
+            let next = scm::service_next(&e, &entry.name, Path::new(&program));
             Failure::new(
                 format!("could not delete service {}: {e}", entry.name),
-                "close the Services console and run again",
+                next,
                 EXIT_FAILED,
             )
         })?;
@@ -499,6 +528,7 @@ pub(crate) fn register_service(app: &App, exe: &str, data: &str) -> Result<(), E
         Register::Pending => {
             Error::Config(format!("{PENDING_DELETE_MESSAGE}; {PENDING_DELETE_NEXT}"))
         }
+        Register::Scm(e) => svc(e),
         Register::Other(e) => e,
     })
 }
@@ -514,6 +544,8 @@ const PENDING_DELETE_STEP: Duration = Duration::from_secs(1);
 pub(crate) enum Register {
     /// The old service was still marked for deletion after the wait.
     Pending,
+    /// A service-manager call failed; its Win32 code picks the hint.
+    Scm(dl_winsvc::Error),
     Other(Error),
 }
 
@@ -536,13 +568,13 @@ pub(crate) fn retry_pending_delete<T>(
                 }
                 pause();
             }
-            Err(e) => return Err(Register::Other(svc(e))),
+            Err(e) => return Err(Register::Scm(e)),
         }
     }
 }
 
 fn register_inner(app: &App, exe: &str, data: &str) -> Result<(), Register> {
-    let other = |e| Register::Other(svc(e));
+    let other = Register::Scm;
     let bin = dl_winsvc::command_line(exe, &["run", "--data", data]);
     let manager = Manager::connect().map_err(other)?;
     let cfg =
@@ -559,7 +591,12 @@ fn register_inner(app: &App, exe: &str, data: &str) -> Result<(), Register> {
             std::thread::sleep(PENDING_DELETE_STEP);
         },
         || match manager.open(&app.service) {
-            Ok(s) => s.update_config(&cfg).map(|()| s),
+            // A key removed behind the SCM's back fails the change with error 2 (RT-3073).
+            Ok(s) => scm::update_restoring_key(
+                || s.update_config(&cfg),
+                || dl_winsvc::scm::restore_missing_key(&app.service, &cfg),
+            )
+            .map(|()| s),
             Err(e) if e.code() == Some(codes::SERVICE_DOES_NOT_EXIST) => {
                 manager.create(&app.service, &cfg)
             }
@@ -670,7 +707,7 @@ mod tests {
                 })
             },
         );
-        assert!(matches!(r, Err(Register::Other(_))));
+        assert!(matches!(r, Err(Register::Scm(_))));
         assert_eq!(calls, 1);
     }
 

@@ -129,13 +129,13 @@ describe('install script', () => {
 
   it('checks size, SHA-256 and the release signature before the build runs, then removes the download', async () => {
     const text = await (await get('/install.ps1')).text();
-    const tmp = text.indexOf('$tmp = Join-Path $InstallDir');
+    const tmp = text.indexOf("$tmp = Join-Path (New-Item -ItemType Directory -Force -Path (Join-Path $InstallDir 'update')).FullName ($Product + '.exe')");
     const size = text.indexOf("if ($size -ne [long]$info['size'])");
     const sha = text.indexOf("if ($sha -ne $info['sha256'].ToLower())");
     const modern = text.indexOf('if (-not (Test-Modern $tmp))');
     const manifest = text.indexOf("Get-HubText ('/install/manifest/' + $Product + '/' + $info['channel'] + '/' + $info['version'])");
     const verify = text.indexOf('& $verifier verify-self --manifest $mf --file $tmp --target $os --product $Product');
-    const run = text.indexOf('& $tmp @argv');
+    const run = text.indexOf('Move-IntoPlace $tmp $Exe');
     expect(tmp).toBeGreaterThan(0);
     const order = [tmp, size, sha, modern, manifest, verify, run];
     expect([...order].sort((x, y) => x - y)).toEqual(order);
@@ -154,7 +154,7 @@ describe('install script', () => {
   it('hands off to dl-agent install with the hub list, the target and the options', async () => {
     const text = await installScript(BASE, [BASE, 'https://b.test']);
     expect(text).toContain("foreach ($h in ('https://hub.test,https://b.test' -split ','))");
-    const argv = text.slice(text.indexOf("$argv = @('install')"), text.indexOf('& $tmp @argv'));
+    const argv = text.slice(text.indexOf("$argv = @('install')"), text.indexOf('Move-IntoPlace $tmp $Exe'));
     expect(argv).toContain('if ($Target) { $argv += $Target }');
     expect(argv).toContain("$argv += @('--hub', $hubs, '--data', $Data, '--link-timeout', [string]$LinkTimeout)");
     for (const o of ['--sql-name', '--sql-auth', '--sql-server', '--sql-user', '--sql-prompt', '--reenroll', '--no-defender', '--setup', '--replace']) {
@@ -172,21 +172,31 @@ describe('install script', () => {
     expect(text).not.toContain('GetTempPath');
     const trust = text.indexOf('    Set-AvTrust $InstallDir $Data');
     expect(trust).toBeGreaterThan(0);
-    expect(trust).toBeLessThan(text.indexOf('$tmp = Join-Path $InstallDir'));
+    expect(trust).toBeLessThan(text.indexOf("$tmp = Join-Path (New-Item -ItemType Directory -Force -Path (Join-Path $InstallDir 'update')).FullName ($Product + '.exe')"));
     const fn = text.slice(text.indexOf('function Set-AvTrust'), text.indexOf('function Get-Sha256'));
     // Another antivirus: warn with what to trust, return before any Defender cmdlet.
     const others = fn.indexOf('if ($others.Count -gt 0)');
     expect(others).toBeGreaterThan(0);
-    expect(fn.slice(others, fn.indexOf('return', others))).toContain('Trusted application');
+    // Upfront only which antivirus; what to trust comes with a block-like failure (RT-3073).
+    expect(fn.slice(others, fn.indexOf('return', others))).not.toContain('Trusted application');
+    expect(fn).toContain('$DlState.AvOthers = $others');
     expect(fn.indexOf('return', others)).toBeLessThan(fn.indexOf('Add-MpPreference'));
-    expect(fn).toContain('Do not monitor application activity');
+    expect(fn).not.toContain('Do not monitor application activity');
+    const block = text.slice(text.indexOf('function Show-AvBlock'), text.indexOf('$AvServices ='));
+    expect(block).toContain('Trusted application');
+    expect(block).toContain('Do not monitor application activity');
+    // Show-AvBlock runs only where a step failed (a download the antivirus removed).
+    for (const m of text.matchAll(/Show-AvBlock;/g)) {
+      expect(text.slice(m.index, text.indexOf('\n', m.index))).toContain('Stop-Install');
+    }
+    expect([...text.matchAll(/Show-AvBlock;/g)].length).toBeGreaterThan(0);
     // Defender only when it is active, in this console.
     expect(fn.indexOf('$mp.AntivirusEnabled')).toBeLessThan(fn.indexOf('Add-MpPreference -ExclusionPath'));
     const detect = text.slice(text.indexOf('$AvServices ='), text.indexOf('function Set-AvTrust'));
     expect(detect).toContain('avp|klnagent');
     expect(detect).toContain('Kaspersky');
     // The binary is always told not to touch Defender; so is the previous installer.
-    const argv = text.slice(text.indexOf("$argv = @('install')"), text.indexOf('& $tmp @argv'));
+    const argv = text.slice(text.indexOf("$argv = @('install')"), text.indexOf('Invoke-Handoff $tmp'));
     expect(argv).toContain("$argv += '--no-defender'");
     expect(argv).not.toContain('if ($NoDefender)');
     const legacy = text.slice(text.indexOf('function Invoke-Legacy'), text.indexOf('function Install-Agent'));
@@ -280,7 +290,7 @@ describe('install picks the latest build and never downgrades silently (RT-2099)
     expect(text).toContain('[switch]$AllowDowngrade');
     const at = text.indexOf('$installed = Get-InstalledVersion $Exe $Data');
     expect(at).toBeGreaterThan(text.indexOf('$info = Get-Info $lane $os $version'));
-    expect(at).toBeLessThan(text.indexOf('$tmp = Join-Path $InstallDir'));
+    expect(at).toBeLessThan(text.indexOf("$tmp = Join-Path (New-Item -ItemType Directory -Force -Path (Join-Path $InstallDir 'update')).FullName ($Product + '.exe')"));
     const block = text.slice(at, text.indexOf('# The download lands'));
     expect(block).toContain("if ($cmp -gt 0) { Say ('Upgrading '");
     expect(block).toContain("elseif ($cmp -eq 0)");
@@ -291,7 +301,7 @@ describe('install picks the latest build and never downgrades silently (RT-2099)
   it('maps the agent exit 73 (old service still marked for deletion) to its own message, apart from 78', async () => {
     const text = await installScript(BASE);
     const at = text.indexOf('if ($rc -eq 73)');
-    expect(at).toBeGreaterThan(text.indexOf('& $tmp @argv'));
+    expect(at).toBeGreaterThan(text.indexOf('Invoke-Handoff $Exe $argv $Data $Exe'));
     expect(at).toBeLessThan(text.indexOf("Stop-Install $rc ('The install stopped"));
     const line = text.slice(at, text.indexOf('\n', at));
     expect(line).toContain('Stop-Install 73');
@@ -398,5 +408,137 @@ describe('install info and download', () => {
     expect(await m.text()).toBe(text);
     expect((await get('/install/manifest/dl-agent/stable/1.2.0')).status).toBe(404);
     expect((await get('/install/manifest/dl-agent/canary/x.y')).status).toBe(400);
+  });
+});
+
+describe('install heals the service, retries known failures and runs detached (RT-3073)', () => {
+  const pwsh = '/Users/imac/.local/share/mise/installs/powershell-core/latest/pwsh';
+  const havePwsh = existsSync(pwsh);
+  const grabFrom = (text: string, name: string): string => {
+    const s = text.indexOf('function ' + name);
+    return text.slice(s, text.indexOf('\n}\n', s) + 3);
+  };
+
+  it('recreates the service key Windows lost before running the binary, with the values the agent installs', async () => {
+    const text = await installScript(BASE);
+    const fn = grabFrom(text, 'Repair-SvcKey');
+    expect(fn).toContain("$key = 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\' + $name");
+    expect(fn).toContain('if ((Test-Path $key) -or -not (Test-SvcKnown $name)) { return');
+    for (const v of ["'Type' -PropertyType DWord -Value 16", "'Start' -PropertyType DWord -Value 2", "'ErrorControl' -PropertyType DWord -Value 1", "'DelayedAutostart' -PropertyType DWord -Value 1", "'ImagePath' -PropertyType ExpandString -Value ('\"' + $exe + '\" run --data ' + $d)", "'ObjectName' -PropertyType String -Value 'LocalSystem'"]) {
+      expect(fn).toContain(v);
+    }
+    expect(fn).toContain('is missing too: installing it fresh.');
+    expect(fn).toContain("Say ('Fixed: recreated the service key ' + $key + '.')");
+    expect(grabFrom(text, 'Get-SvcDisplay')).toContain("if ($name -eq 'dl-agent') { return 'DevLibrary Agent' }");
+    expect(grabFrom(text, 'Test-SvcKnown')).toContain('& sc.exe query $name');
+    // Preflight first, then the binary; the binary runs through the hand-off only.
+    const handoff = grabFrom(text, 'Invoke-Handoff');
+    expect(handoff.indexOf('Repair-SvcKey $Product $svcExe $data')).toBeLessThan(handoff.indexOf('& $exe @argv'));
+    expect(text).not.toContain('& $tmp @argv');
+    expect(text).toContain('Invoke-Handoff $Exe $argv $Data $Exe\n    $rc = $DlState.Rc');
+  });
+
+  it('fixes the known failures and runs the step once more before printing a hint', async () => {
+    const text = await installScript(BASE);
+    const table = grabFrom(text, 'Repair-AfterFailure');
+    expect(table).toContain("if ($rc -eq 73 -or $text -match 'os error 1072|marked for deletion')");
+    expect(table).toContain('$f = Wait-SvcGone $Product 90');
+    expect(table).toContain("$busy = $text -match 'os error (1056|1061)'");
+    expect(table).toContain('$f = Stop-SvcBusy $Product (Split-Path $exe)');
+    expect(table).toContain('$f = Repair-SvcKey $Product $exe $data');
+    expect(grabFrom(text, 'Stop-SvcBusy')).toContain('$r = Stop-SvcForce $name $dir');
+    expect(grabFrom(text, 'Wait-SvcGone')).toContain('[void](Close-SvcHolders)');
+    const handoff = grabFrom(text, 'Invoke-Handoff');
+    expect(handoff).toContain('for ($try = 1; $try -le 2; $try++)');
+    expect(handoff).toContain("Say ('Fixed: ' + $fixed + '. Running the install step again.')");
+    // The human hint (exit 73 text, Stop-Install) comes only after the hand-off and its retry.
+    expect(text.indexOf('if ($rc -eq 73)')).toBeGreaterThan(text.indexOf('Invoke-Handoff $Exe $argv $Data $Exe'));
+  });
+
+  it('drops no helper file: the download takes the fixed name dl-agent.exe and runs directly (RT-3082)', async () => {
+    const text = await installScript(BASE);
+    // Kaspersky flags a random setup file, a .cmd and a cmd.exe /c task as a dropper.
+    expect(text).not.toMatch(/-setup-/);
+    expect(text).not.toMatch(/\.cmd\b/i);
+    expect(text).not.toMatch(/cmd\.exe/i);
+    expect(text).not.toMatch(/schtasks\.exe \/Create/);
+    expect(text).not.toContain('NewGuid');
+    expect(text).toContain("$tmp = Join-Path (New-Item -ItemType Directory -Force -Path (Join-Path $InstallDir 'update')).FullName ($Product + '.exe')");
+    const place = text.indexOf('Move-IntoPlace $tmp $Exe');
+    expect(place).toBeGreaterThan(text.indexOf('& $verifier verify-self'));
+    expect(place).toBeLessThan(text.indexOf('Invoke-Handoff $Exe $argv $Data $Exe'));
+    expect(grabFrom(text, 'Move-IntoPlace')).toContain('$r = Stop-SvcForce $Product (Split-Path $dst)');
+  });
+
+  it('force-stops a service stuck Starting so dl-agent.exe can be replaced (RT-3082 follow-up)', async () => {
+    const text = await installScript(BASE);
+    const force = grabFrom(text, 'Stop-SvcForce');
+    // Pending or refused (1061): no 20 s wait, kill by PID at once with restarts suspended first.
+    expect(force).toContain("if ($state -match 'Pending' -or $refused) { $wait = 0 }");
+    expect(force).toContain('$refused = ($r.Code -eq 1061');
+    expect(force.indexOf('Suspend-SvcRecovery $name')).toBeLessThan(force.indexOf('Stop-ProcHard $procId'));
+    expect(force).toContain('$procId = Get-SvcPid $name');
+    expect(force).toContain('$n = Stop-DirProcs $dir');
+    expect(force).toContain("Wait-FileFree (Join-Path $dir ($name + '.exe')) 30");
+    const pid = grabFrom(text, 'Get-SvcPid');
+    expect(pid).toContain('$s.ProcessId');
+    expect(pid).toContain("Invoke-Sc ('queryex \"' + $name + '\"')");
+    const hard = grabFrom(text, 'Stop-ProcHard');
+    expect(hard).toContain('Stop-Process -Id $procId -Force');
+    expect(hard).toContain('& taskkill.exe /F /T /PID $procId');
+    expect(hard).toContain('$procId -eq $PID');
+    // Leftover dl-agent.exe processes under the install dir, never this PowerShell.
+    const dirProcs = grabFrom(text, 'Get-DirProcs');
+    expect(dirProcs).toContain('$_.ProcessId -ne $PID');
+    expect(dirProcs).toContain('ExecutablePath).ToLower().StartsWith($root)');
+    // Recovery restart suppressed during the replace and put back to what the agent installs.
+    expect(grabFrom(text, 'Suspend-SvcRecovery')).toContain('reset= 0 actions= ""');
+    expect(grabFrom(text, 'Suspend-SvcRecovery')).toContain('/DISABLE');
+    const resume = grabFrom(text, 'Resume-SvcRecovery');
+    expect(resume).toContain('reset= 3600 actions= restart/1000/restart/2000/restart/30000');
+    expect(resume).toContain('start= delayed-auto');
+    expect(resume).toContain('/ENABLE');
+    expect(grabFrom(text, 'Move-IntoPlace')).toContain('finally { if ($r -and $r.Suspended) { Resume-SvcRecovery $Product } }');
+    expect(grabFrom(text, 'Wait-FileFree')).toContain("[IO.File]::Open($path, 'Open', 'ReadWrite', 'None')");
+    // -ForceStop only force-stops and exits.
+    expect(text).toContain('[switch]$ForceStop,');
+    expect(text).toContain('if ($ForceStop) { Invoke-ForceStop; $global:LASTEXITCODE = $DlState.Exit; return }\nInstall-Agent\n');
+    expect(grabFrom(text, 'Invoke-ForceStop')).toContain('$r = Stop-SvcForce $Product $dir');
+    // Every program run ends in .exe.
+    expect(text).toContain("Join-Path $env:SystemRoot 'System32\\sc.exe'");
+  });
+
+
+  it.skipIf(!havePwsh)('parses as PowerShell with no errors', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dl-ps-'));
+    const path = join(dir, 'install.ps1');
+    writeFileSync(path, await installScript(BASE, [BASE]));
+    const cmd = '$t = $null; $e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($env:DL_PS_FILE, [ref]$t, [ref]$e); $e.Count';
+    const out = execFileSync(pwsh, ['-NoProfile', '-Command', cmd], { encoding: 'utf8', env: { ...process.env, DL_PS_FILE: path } }).trim();
+    expect(out).toBe('0');
+  });
+
+  it.skipIf(!havePwsh)('runs dl-agent.exe directly and retries a fixed failure once', async () => {
+    const text = await installScript(BASE);
+    const dir = mkdtempSync(join(tmpdir(), 'dl-run-'));
+    const fake = join(dir, 'fake.sh');
+    writeFileSync(fake, '#!/bin/sh\nn=$(cat "$0.n" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "$0.n"\n[ "$n" -ge 2 ] && exit 0\nexit 78\n', { mode: 0o755 });
+    const script = [
+      "function Say([string]$m) { }",
+      "function Warn([string]$m) { }",
+      "$Product = 'dl-agent'",
+      "$DlState = @{ Demo = $false }",
+      grabFrom(text, 'Invoke-Handoff'),
+      "function Repair-SvcKey { '' }",
+      "function Repair-AfterFailure { 'recreated the missing service key' }",
+      "Invoke-Handoff '" + fake + "' @('install') '" + dir + "' 'x'",
+      "'retry=' + $DlState.Rc",
+      "function Repair-AfterFailure { '' }",
+      "Remove-Item '" + fake + ".n'",
+      "Invoke-Handoff '" + fake + "' @('install') '" + dir + "' 'x'",
+      "'once=' + $DlState.Rc",
+    ].join('\n');
+    const out = execFileSync(pwsh, ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim().split(/\r?\n/);
+    expect(out).toEqual(['retry=0', 'once=78']);
   });
 });
