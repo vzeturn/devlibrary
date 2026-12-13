@@ -130,8 +130,8 @@ IF @CT_Status IS NULL BEGIN SELECT 1 AS IsOut, 'check_not_found' AS Reason, CAST
 IF @CT_Status <> 1 BEGIN SELECT 1 AS IsOut, 'bill_not_open' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 IF EXISTS (SELECT 1 FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnCode >= 200 AND TrnCode <> 810)
 BEGIN SELECT 1 AS IsOut, 'tender_locked' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
-DECLARE @CT_PMode VARCHAR(30), @CT_PType VARCHAR(20);
-SELECT TOP 1 @CT_PMode = LTRIM(RTRIM(PMode)), @CT_PType = NULLIF(LTRIM(RTRIM(CONVERT(VARCHAR(20), TrnCode))), '')
+DECLARE @CT_PMode VARCHAR(30);
+SELECT TOP 1 @CT_PMode = LTRIM(RTRIM(PMode))
   FROM dbo.PaymentMode WHERE UPPER(LTRIM(RTRIM(PType))) = 'CASH';
 IF @CT_PMode IS NULL BEGIN SELECT 1 AS IsOut, 'tender_not_configured' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 DECLARE @CT_BaseDecDiv NUMERIC(18,2), @CT_BaseCur VARCHAR(30);
@@ -158,15 +158,29 @@ INSERT INTO @CT_NewSeq (v) EXEC dbo.GetRVCSeqNumber 'LastTrn', @RVCNo, @Cashier,
 SELECT @CT_ParaStr = v FROM @CT_NewSeq;
 DECLARE @CT_TrnSeq NUMERIC(11,0) = CAST(@RVCNo AS BIGINT) * 100000000 + @CT_ParaStr;
 DECLARE @CT_Neg NUMERIC(16,0) = -@CT_Pay;
+-- Pref amounts as TENDER_ADD (frmPayment 102703-102719): CurrencyDef CrPref = 1, ExRate 0 = 1, DivideBase = divide; no row = base.
+DECLARE @CT_PrefRate FLOAT, @CT_PrefDecNo INT, @CT_PrefDecDiv NUMERIC(18,2), @CT_PrefDiv BIT;
+SELECT TOP 1 @CT_PrefRate = NULLIF(CAST(ExRate AS FLOAT), 0), @CT_PrefDecNo = DecNo, @CT_PrefDecDiv = NULLIF(DecDiv, 0),
+       @CT_PrefDiv = CASE WHEN ISNULL(CAST(DivideBase AS INT), 0) <> 0 THEN 1 ELSE 0 END
+  FROM dbo.CurrencyDef WHERE CrPref = 1;
+DECLARE @CT_PrefFactor FLOAT = CASE WHEN @CT_PrefDiv = 1 THEN 1 / ISNULL(@CT_PrefRate, 1) ELSE ISNULL(@CT_PrefRate, 1) END;
+DECLARE @CT_PrefPay NUMERIC(16,0) = ROUND(ROUND(@PayBase * @CT_PrefFactor, ISNULL(@CT_PrefDecNo, 4)) * ISNULL(@CT_PrefDecDiv, 1), 0);
+DECLARE @CT_PrefCash NUMERIC(16,0) = ROUND(ROUND(@BaseCash * @CT_PrefFactor, ISNULL(@CT_PrefDecNo, 4)) * ISNULL(@CT_PrefDecDiv, 1), 0);
+DECLARE @CT_PrefForeign NUMERIC(16,0) = ROUND(ROUND(@ForeignBase * @CT_PrefFactor, ISNULL(@CT_PrefDecNo, 4)) * ISNULL(@CT_PrefDecDiv, 1), 0);
+DECLARE @CT_PrefChange NUMERIC(16,0) = ROUND(ROUND(@ChangeBase * @CT_PrefFactor, ISNULL(@CT_PrefDecNo, 4)) * ISNULL(@CT_PrefDecDiv, 1), 0);
 
+-- Column values the spec leaves to Add_Trn follow Glob_Add_Trn 163150-163205 (as TENDER_ADD writes them).
 INSERT INTO dbo.tmpTrn
     (NYear, NMonth, NDay, TrnSeq, CheckNo, TrnTime, Cashier, TrnCode, TrnSub,
      ItemCode, TrnDesc, ItemPrice, BaseSub, BaseTax, BaseTTL, TrnOrg, TrnBase, TrnPref,
-     TrnQty, RVC, OrgCrCode, NewTrn, Refund, Status, OrderNo, OrgCheck, Rsv1)
+     TrnQty, RVC, OrgCrCode, NewTrn, Refund, Status, OrderNo, OrgCheck, Rsv1,
+     TaxNo, SrcNo, STaxNo, BaseSrc, BaseSTax, ClassCode, GroupCode, OrgPrice, AuthorCashier,
+     StsCode1, StsCode2, StsCode3, StsCode4, Rsv2, Rsv3, Rsv4)
 VALUES
     (@CT_IYear, @CT_IMonth, @CT_IDay, @CT_TrnSeq, @CheckNo, GETDATE(), @Cashier, 200, 0,
-     '0', 'Cash Payment', 0, 0, 0, @CT_Neg, @CT_Neg, @CT_Neg, 0,
-     0, @RVCNo, 0, 1, 0, 1, 0, @CheckNo, '');
+     '0', 'Cash Payment', 0, 0, 0, @CT_Neg, @CT_Neg, @CT_Neg, -@CT_PrefPay,
+     0, @RVCNo, 0, 1, 0, 1, 0, @CheckNo, '',
+     0, 0, 0, 0, 0, 0, 0, 0, '', '', '', '', '', '', '', '');
 
 DECLARE @CT_PayNo TABLE (v BIGINT);
 DECLARE @CT_PaymentNo BIGINT;
@@ -178,7 +192,7 @@ SELECT @CT_PaymentNo = CAST(@RVCNo AS BIGINT) * 100000000 + v FROM @CT_PayNo;
 INSERT INTO dbo.tmpPayment (PaymentNo, TrnNo, CheckNo, PayTime, Cashier, PmtCode, PmtApp, CrCode,
      PmtDesc, PmtRef, AmountORG, AmountBase, AmountPref, RVC, Status, PYear, PMonth, PDay)
 VALUES (@CT_PaymentNo, @CT_TrnSeq, @CheckNo, GETDATE(), @Cashier, 200, 1, 1,
-     LEFT(@CT_BaseCur, 30), '', @CT_Cash, @CT_Cash, 0, @RVCNo, 1, @CT_IYear, @CT_IMonth, @CT_IDay);
+     LEFT(@CT_BaseCur, 30), '', @CT_Cash, @CT_Cash, @CT_PrefCash, @RVCNo, 1, @CT_IYear, @CT_IMonth, @CT_IDay);
 END;
 IF 1 = 1
 BEGIN
@@ -188,7 +202,7 @@ SELECT @CT_PaymentNo = CAST(@RVCNo AS BIGINT) * 100000000 + v FROM @CT_PayNo;
 INSERT INTO dbo.tmpPayment (PaymentNo, TrnNo, CheckNo, PayTime, Cashier, PmtCode, PmtApp, CrCode,
      PmtDesc, PmtRef, AmountORG, AmountBase, AmountPref, RVC, Status, PYear, PMonth, PDay)
 VALUES (@CT_PaymentNo, @CT_TrnSeq, @CheckNo, GETDATE(), @Cashier, 200, 1, @CrCode,
-     LEFT(@CT_FCur, 30), '', @CT_FOrg, @CT_FBase, 0, @RVCNo, 1, @CT_IYear, @CT_IMonth, @CT_IDay);
+     LEFT(@CT_FCur, 30), '', @CT_FOrg, @CT_FBase, @CT_PrefForeign, @RVCNo, 1, @CT_IYear, @CT_IMonth, @CT_IDay);
 END;
 IF @CT_Change > 0
 BEGIN
@@ -198,11 +212,10 @@ SELECT @CT_PaymentNo = CAST(@RVCNo AS BIGINT) * 100000000 + v FROM @CT_PayNo;
 INSERT INTO dbo.tmpPayment (PaymentNo, TrnNo, CheckNo, PayTime, Cashier, PmtCode, PmtApp, CrCode,
      PmtDesc, PmtRef, AmountORG, AmountBase, AmountPref, RVC, Status, PYear, PMonth, PDay)
 VALUES (@CT_PaymentNo, @CT_TrnSeq, @CheckNo, GETDATE(), @Cashier, 210, 1, 1,
-     LEFT(@CT_BaseCur, 30), '', -@CT_Change, -@CT_Change, 0, @RVCNo, 1, @CT_IYear, @CT_IMonth, @CT_IDay);
+     LEFT(@CT_BaseCur, 30), '', -@CT_Change, -@CT_Change, -@CT_PrefChange, @RVCNo, 1, @CT_IYear, @CT_IMonth, @CT_IDay);
 END;
 UPDATE dbo.tmpInvoice
-   SET PaymentMode = @CT_PMode,
-       PaymentType = CASE WHEN ISNULL(@CT_PType, '') <> '' THEN @CT_PType ELSE PaymentType END
+   SET PaymentMode = @CT_PMode
  WHERE CheckNo = @CheckNo;
 EXEC dbo.UpdateTmpInvoice @CheckNo;
 SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@CT_TrnSeq AS BIGINT) AS TrnSeq;"#;
