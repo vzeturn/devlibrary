@@ -567,8 +567,14 @@ mod tests {
             text.len() < source.len(),
             "the never-swept procedures are in the bundle"
         );
-        for word in ["ROLLBACK", "BEGIN TRY", "BEGIN CATCH", "SAVE TRAN"] {
+        for word in ["ROLLBACK", "SAVE TRAN"] {
             assert!(!text.contains(word), "the bundle has {word}");
+        }
+        // RT-3142: a read procedure may catch its own dynamic-SQL error (SMILE_PICTURE absent or
+        // unreadable answers an empty set); it never rolls back, so `aborted` stays sound.
+        let uncaught = strip_procs(&text, CATCHES_BY_DESIGN);
+        for word in ["BEGIN TRY", "BEGIN CATCH"] {
+            assert!(!uncaught.contains(word), "the bundle has {word}");
         }
         for line in text.lines() {
             let t = line.trim_start();
@@ -588,8 +594,15 @@ mod tests {
     /// The bundle text (upper case) without the bodies of the [`NEVER_SWEPT`] procedures: each
     /// `CREATE PROCEDURE` up to the next batch marker.
     fn without_never_swept(text: &str) -> String {
+        strip_procs(text, NEVER_SWEPT)
+    }
+
+    /// Read operations whose procedure has a TRY/CATCH of its own (RT-3142), and nothing else out of rule.
+    const CATCHES_BY_DESIGN: &[&str] = &["folio.pos-signature"];
+
+    fn strip_procs(text: &str, names: &[&str]) -> String {
         let mut out = text.to_string();
-        for name in NEVER_SWEPT {
+        for name in names {
             let proc = catalog()
                 .expect("catalog")
                 .operations()

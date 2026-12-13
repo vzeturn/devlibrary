@@ -206,7 +206,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
     let reg = dl_agent_pms::registry::Registry::load().unwrap();
     let all = reg.effective(None, &[]).unwrap();
     assert_eq!(ops, reg.hello_ops(&all));
-    assert_eq!(ops.len(), 711 + reg.aliases().len());
+    assert_eq!(ops.len(), 714 + reg.aliases().len());
     assert!(ops.contains(&"fo.hotel.get.date@1") && ops.contains(&"fo.hotelDate.get@1"));
     // An old cloud never sees the extension keys.
     for k in ["profile", "registry_hash", "registry_ver"] {
@@ -236,7 +236,7 @@ fn hello_names_the_ops_and_replays_are_answered_from_the_journal() {
     assert_eq!(journal.get("entries").and_then(Value::as_u64), Some(1));
     assert_eq!(journal.get("full").and_then(Value::as_bool), Some(false));
     let ops = status.get("ops").and_then(Value::as_array).expect("ops");
-    assert_eq!(ops.len(), 711 + reg.aliases().len());
+    assert_eq!(ops.len(), 714 + reg.aliases().len());
 
     // An op for a database outside SMILE_FO/POS/BO is a bad frame: the agent closes.
     assert!(r.command("pms.reconnect").ok);
@@ -377,4 +377,24 @@ fn the_extension_is_sent_after_a_cfg_advertised_it() {
     assert_ext(&seen.hello_frames[1], None);
     assert!(seen.hello_frames[1].get("profile").is_none());
     r.stop();
+}
+
+/// RT-1318: the queue is bounded. Over the cap an op is answered at once, never dropped.
+#[test]
+fn an_op_over_the_inflight_cap_is_answered_busy_and_the_others_apply() {
+    let dir = TestDir::new("busy");
+    let ids: Vec<String> = (1..=wire::INFLIGHT_CAP as u32 + 1).map(op_id).collect();
+    let cloud = FakeCloud::start("CODE-1", vec![Session::new(&ids, End::Hold)]);
+    let cfg = support::write_config(&dir, &cloud.base, Some("CODE-1"));
+    let exec = FakeExec::new(Duration::from_secs(1));
+    let mut r = rig(module(exec), section(&cfg));
+    r.tick_until(5000, |s| s.state == ModuleState::Running);
+
+    let seen = cloud.wait(10_000, |s| s.results.len() == ids.len());
+    let failed: Vec<_> = seen
+        .results
+        .iter()
+        .filter(|(_, s)| s != "applied")
+        .collect();
+    assert_eq!(failed, [&(ids[ids.len() - 1].clone(), "failed".to_owned())]);
 }

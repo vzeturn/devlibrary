@@ -4811,7 +4811,10 @@
         "bo.config.save.interfaceSetting",
         "bo.config.list.accountMaps",
         "bo.config.save.accountMap",
-        "bo.config.delete.accountMap"
+        "bo.config.delete.accountMap",
+        "bo.gl.get.trnAgg",
+        "bo.gl.get.relAgg",
+        "bo.gl.get.closingTypes"
       ]
     },
     "azolo-einvoice": {
@@ -5026,6 +5029,7 @@
         "pos.payment.get.memberPoints",
         "pos.payment.create.moneyCard",
         "pos.payment.add.moneyCardTopUp",
+        "pos.payment.pay.moneyCard",
         "pos.payment.get.moneyCardBalance",
         "pos.outlet.get.tableColumns",
         "pos.check.get.appliedVersion",
@@ -8559,6 +8563,21 @@
     {
       "from": "bo.is.accountMapDelete",
       "to": "bo.config.delete.accountMap",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.trnAgg",
+      "to": "bo.gl.get.trnAgg",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.relAgg",
+      "to": "bo.gl.get.relAgg",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.closingTypes",
+      "to": "bo.gl.get.closingTypes",
       "until": "2027-02-28"
     }
   ],
@@ -50444,6 +50463,190 @@
           ]
         }
       ]
+    },
+    {
+      "name": "bo.gl.get.trnAgg",
+      "manifest_name": "bo.gl.trnAgg",
+      "manifest_index": 732,
+      "family": "bo",
+      "area": "gl",
+      "verb": "get",
+      "sub": "trnAgg",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GLTRN",
+            "columns": [
+              "AccNo",
+              "DeptCode",
+              "JournalType",
+              "GPeriod"
+            ],
+            "where": [
+              {
+                "column": "GPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "GPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "AccNo",
+              "DeptCode",
+              "JournalType",
+              "GPeriod"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "TrnDb",
+                "as": "debit"
+              },
+              {
+                "fn": "sum",
+                "column": "TrnCr",
+                "as": "credit"
+              }
+            ],
+            "group_by": [
+              "AccNo",
+              "DeptCode",
+              "JournalType",
+              "GPeriod"
+            ],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.get.relAgg",
+      "manifest_name": "bo.gl.relAgg",
+      "manifest_index": 733,
+      "family": "bo",
+      "area": "gl",
+      "verb": "get",
+      "sub": "relAgg",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GLRelationship",
+            "columns": [
+              "Debit",
+              "Credit",
+              "VPeriod"
+            ],
+            "where": [
+              {
+                "column": "VPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "VPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "Debit",
+              "Credit",
+              "VPeriod"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "Amount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "Debit",
+              "Credit",
+              "VPeriod"
+            ],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.get.closingTypes",
+      "manifest_name": "bo.gl.closingTypes",
+      "manifest_index": 734,
+      "family": "bo",
+      "area": "gl",
+      "verb": "get",
+      "sub": "closingTypes",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "JType",
+            "columns": [
+              "JType"
+            ],
+            "where": [
+              {
+                "column": "VoucherType",
+                "op": "=",
+                "param": {
+                  "name": "vt",
+                  "type": "varchar",
+                  "value": "$M",
+                  "size": 2
+                }
+              }
+            ],
+            "order_by": [
+              "JType"
+            ],
+            "max_rows": 1000,
+            "aggregates": [],
+            "group_by": [],
+            "date_bucket": []
+          }
+        }
+      ]
     }
   ],
   "retired": [
@@ -58060,7 +58263,7 @@
       "calls": [
         {
           "stmt": "pos.payment.add.moneyCardTopUp",
-          "sha256": "5cdff32b10e8484bf8fe10d6f9dc729044b950fd3bf10ac837f40fda7eb9c68d",
+          "sha256": "045baadeb997db6f279f0d5cd736f4dbfb5e04ef80a177f370d2db0429eabe62",
           "params": [
             {
               "name": "RVCNo",
@@ -58080,6 +58283,63 @@
             {
               "name": "Amount",
               "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pos.payment.pay.moneyCard",
+      "module": "pda-sync",
+      "family": "pos",
+      "area": "payment",
+      "verb": "pay",
+      "sub": "moneyCard",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "POS",
+      "target_db": "SMILE_POS",
+      "timeout_ms": 15000,
+      "idempotent": true,
+      "calls": [
+        {
+          "stmt": "pos.payment.pay.moneyCard",
+          "sha256": "223ce1691b2c449f812faa8d08488bc705ed324942dff5c914a11e29501f67e4",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CardID",
+              "type": "varchar",
+              "nullable": false
+            },
+            {
+              "name": "Clerk",
+              "type": "nvarchar",
+              "nullable": false
+            },
+            {
+              "name": "Amount",
+              "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Reverse",
+              "type": "int",
               "nullable": false
             }
           ]
@@ -61593,6 +61853,28 @@
           "stmt": "pos.check.list.itemLines",
           "variant": "group",
           "sha256": "2f2b791c261c545baea0ef2f433e6c3c828715561aad4829d7532430b0be6be8",
+          "params": [
+            {
+              "name": "TrnSeq",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "pos.check.list.itemLines",
+          "variant": "takes",
+          "sha256": "fb3df9b294a08fade21fcebbb9d56482f446d3d8fbc596672f6824db2b7c57a5",
           "params": [
             {
               "name": "TrnSeq",

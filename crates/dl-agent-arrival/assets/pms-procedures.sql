@@ -1560,6 +1560,35 @@ BEGIN
     ORDER BY FT.TransactionDate;
 END
 -- @@mmarrival:batch pms
+IF OBJECT_ID('dbo.srCI_PosCheckSignature', 'P') IS NOT NULL DROP PROCEDURE dbo.srCI_PosCheckSignature
+-- @@mmarrival:batch pms
+CREATE PROCEDURE dbo.srCI_PosCheckSignature
+    @CheckNo VARCHAR(20)
+AS
+BEGIN
+    -- RT-3085: the guest's signature image on one POS check, as hex text (the cloud decodes it). Read only.
+    -- SMILE_PICTURE.dbo.PointOfSaleSignature (CheckNo, RVCNo, POSGuestCheck image, POSGuestCheckPath, POSGuestCheckDate) is
+    -- not in every PMS install (a hotel without POS signatures has no table): that and an unsigned check answer no row.
+    -- The cloud calls this only for a check that its own folio bill items already proved belongs to the folio.
+    SET NOCOUNT ON;
+    IF @CheckNo IS NULL OR LEN(@CheckNo) = 0 OR @CheckNo LIKE '%[^0-9]%'
+       OR OBJECT_ID('SMILE_PICTURE.dbo.PointOfSaleSignature', 'U') IS NULL
+    BEGIN
+        SELECT CAST(NULL AS VARCHAR(MAX)) AS SignatureHex WHERE 1 = 0;
+        RETURN;
+    END
+    BEGIN TRY
+        EXEC sp_executesql N'SELECT TOP 1 CONVERT(VARCHAR(MAX), CAST(S.POSGuestCheck AS VARBINARY(MAX)), 2) AS SignatureHex
+            FROM SMILE_PICTURE.dbo.PointOfSaleSignature S WITH (NOLOCK)
+            WHERE LTRIM(RTRIM(CAST(S.CheckNo AS VARCHAR(30)))) = @c
+              AND S.POSGuestCheck IS NOT NULL AND DATALENGTH(S.POSGuestCheck) > 0
+            ORDER BY S.POSGuestCheckDate DESC', N'@c VARCHAR(20)', @c = @CheckNo;
+    END TRY
+    BEGIN CATCH
+        SELECT CAST(NULL AS VARCHAR(MAX)) AS SignatureHex WHERE 1 = 0;
+    END CATCH
+END
+-- @@mmarrival:batch pms
 IF OBJECT_ID('dbo.srCI_InformationBillItems', 'P') IS NOT NULL DROP PROCEDURE dbo.srCI_InformationBillItems
 -- @@mmarrival:batch pms
 CREATE PROCEDURE dbo.srCI_InformationBillItems

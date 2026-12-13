@@ -384,6 +384,7 @@ pub fn scenarios() -> Vec<Scenario> {
                             state(9001),
                             no_money(),
                             item_lines(),
+                            one(V::I(2)),
                         ],
                         read(9001),
                     ),

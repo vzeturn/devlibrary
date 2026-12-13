@@ -1,5 +1,5 @@
 {
-  "version": 8,
+  "version": 9,
   "operations": [
     {
       "name": "auth.login-user",
@@ -649,6 +649,29 @@
           "type": "Decimal",
           "required": true,
           "maxLength": 0
+        }
+      ],
+      "resultSets": [
+        {
+          "columns": null,
+          "keyColumns": []
+        }
+      ],
+      "cacheTtlSeconds": 0,
+      "maxRows": 1,
+      "invalidates": null,
+      "deferrable": false
+    },
+    {
+      "name": "folio.pos-signature",
+      "kind": "read",
+      "procedure": "srCI_PosCheckSignature",
+      "parameters": [
+        {
+          "name": "CheckNo",
+          "type": "String",
+          "required": true,
+          "maxLength": 20
         }
       ],
       "resultSets": [

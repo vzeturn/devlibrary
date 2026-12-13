@@ -29,6 +29,7 @@ use crate::outbox::error::UploadError;
 use crate::reporting::Value;
 use crate::session::{Down, Sent, SessionClient};
 use crate::transport::SyncResponse;
+use crate::transport::compress::gzip_if_large;
 use crate::util::ctx::Ctx;
 use crate::util::hop_clock;
 
@@ -230,9 +231,14 @@ impl BatchUploader {
                 continue;
             }
             // RT-1318: the batch is handed to the transport now (`t_sent`), the same body
-            // a POST carries; the detect and read stamps also ride in the frame header.
-            let body = with_t_sent(&item.payload, hop_clock::now_field()).into_owned();
-            match lane.client.send_capture(body, hop_ext(&item.payload)) {
+            // a POST carries (gzip when large); the detect and read stamps also ride in
+            // the frame header.
+            let body = with_t_sent(&item.payload, hop_clock::now_field());
+            let (body, _) = gzip_if_large(&body, self.gzip_min_bytes);
+            match lane
+                .client
+                .send_capture(body.into_owned(), hop_ext(&item.payload))
+            {
                 Ok(Sent::Frame(seq)) => {
                     self.outbox.mark_attempt(item.id)?;
                     lane.inflight.insert(

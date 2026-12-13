@@ -234,6 +234,29 @@ fn commands() -> Vec<(&'static str, Json)> {
                 card_no: "MC0001".into(),
                 amount: d("300000"),
                 clerk: cashier.clone(),
+                check_no: None,
+            }
+            .to_element(),
+        ),
+        (
+            "moneycard.pay",
+            MoneyCardTopUpPayload {
+                rvc_no,
+                card_no: "MC0001".into(),
+                amount: d("120000"),
+                clerk: cashier.clone(),
+                check_no: Some(9001),
+            }
+            .to_element(),
+        ),
+        (
+            "moneycard.payvoid",
+            MoneyCardTopUpPayload {
+                rvc_no,
+                card_no: "MC0001".into(),
+                amount: d("120000"),
+                clerk: cashier.clone(),
+                check_no: Some(9001),
             }
             .to_element(),
         ),

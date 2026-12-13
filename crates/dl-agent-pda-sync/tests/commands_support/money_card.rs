@@ -31,6 +31,7 @@ pub struct FakeCardTrn {
     pub account_id: String,
     pub trn_type: i32,
     pub rvc: i32,
+    pub check_no: i64,
     pub amount: Decimal,
     pub cashier: String,
 }
@@ -42,6 +43,8 @@ pub struct MoneyCardBook {
     pub trns: Vec<FakeCardTrn>,
     /// The gate refusal every money card write answers (`None`: local mode on).
     pub mode_refusal: Option<String>,
+    /// The open checks `(rvc, check_no)` of `tmpInvoice`.
+    pub open_checks: Vec<(i32, i64)>,
 }
 
 impl MoneyCardBook {
@@ -132,6 +135,11 @@ impl MoneyCardUnit for Unit<'_> {
         if account.status != 0 || account.account_id.is_empty() {
             return Ok(MoneyCardOutcome::Refused(mc::NOT_ACTIVE.to_owned()));
         }
+        if let Some(check) = p.check_no
+            && !book.open_checks.contains(&(p.rvc_no, check))
+        {
+            return Ok(MoneyCardOutcome::Refused(mc::CHECK_NOT_OPEN.to_owned()));
+        }
         let trn_type = if book.trns.iter().any(|t| t.account_id == account.account_id) {
             102
         } else {
@@ -143,6 +151,7 @@ impl MoneyCardUnit for Unit<'_> {
             account_id: account.account_id.clone(),
             trn_type,
             rvc: p.rvc_no,
+            check_no: p.check_no.unwrap_or(0),
             amount: p.amount,
             cashier: p.clerk.trim().to_owned(),
         });
@@ -155,6 +164,68 @@ impl MoneyCardUnit for Unit<'_> {
             trn_type,
             amount: p.amount,
             trn_time: "2026-11-29T09:05:00".to_owned(),
+        }))
+    }
+
+    fn pay(
+        &mut self,
+        p: &MoneyCardTopUpPayload,
+        reverse: bool,
+        _ctx: &Ctx,
+    ) -> Result<MoneyCardOutcome<MoneyCardTopUpResult>> {
+        let book = &mut self.s.money_cards;
+        if let Some(r) = &book.mode_refusal {
+            return Ok(MoneyCardOutcome::Refused(r.clone()));
+        }
+        let check = p.check_no.unwrap_or(0);
+        if check <= 0 {
+            return Ok(MoneyCardOutcome::Refused(mc::CHECK_REQUIRED.to_owned()));
+        }
+        if !book.open_checks.contains(&(p.rvc_no, check)) {
+            return Ok(MoneyCardOutcome::Refused(mc::CHECK_NOT_OPEN.to_owned()));
+        }
+        let card_no = p.card_no.trim().to_owned();
+        let Some(account) = book.open_account(&card_no).cloned() else {
+            return Ok(MoneyCardOutcome::Refused(mc::NOT_FOUND.to_owned()));
+        };
+        if account.status != 0 || account.account_id.is_empty() {
+            return Ok(MoneyCardOutcome::Refused(mc::NOT_ACTIVE.to_owned()));
+        }
+        let paid = book
+            .trns
+            .iter()
+            .filter(|t| {
+                t.account_id == account.account_id
+                    && t.trn_type == 301
+                    && t.rvc == p.rvc_no
+                    && t.check_no == check
+            })
+            .fold(Decimal::ZERO, |s, t| s - t.amount);
+        if !reverse && book.balance(&account.account_id) < p.amount {
+            return Ok(MoneyCardOutcome::Refused(mc::INSUFFICIENT.to_owned()));
+        }
+        if reverse && paid < p.amount {
+            return Ok(MoneyCardOutcome::Refused(mc::NOTHING_TO_REVERSE.to_owned()));
+        }
+        let trn_seq = book.trns.iter().map(|t| t.trn_seq).max().unwrap_or(0) + 1;
+        book.trns.push(FakeCardTrn {
+            trn_seq,
+            account_id: account.account_id.clone(),
+            trn_type: 301,
+            rvc: p.rvc_no,
+            check_no: check,
+            amount: if reverse { p.amount } else { -p.amount },
+            cashier: p.clerk.trim().to_owned(),
+        });
+        Ok(MoneyCardOutcome::Done(MoneyCardTopUpResult {
+            rvc_no: p.rvc_no,
+            card_no,
+            balance: book.balance(&account.account_id),
+            account_id: account.account_id,
+            trn_seq,
+            trn_type: 301,
+            amount: p.amount,
+            trn_time: "2026-11-29T09:06:00".to_owned(),
         }))
     }
 }

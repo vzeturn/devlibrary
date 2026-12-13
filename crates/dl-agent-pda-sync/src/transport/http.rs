@@ -110,6 +110,8 @@ enum Payload<'a> {
         body: &'a [u8],
         content_type: Option<&'a str>,
     },
+    /// A gzip compressed JSON body; the signature covers the compressed bytes.
+    Gzip(&'a [u8]),
     File {
         file: &'a Path,
         content_type: &'a str,
@@ -285,6 +287,28 @@ impl SyncHttpClient {
         )
     }
 
+    /// [`SyncHttpClient::send`] of a JSON body already gzip compressed
+    /// (`Content-Encoding: gzip`).
+    pub fn send_gzip(
+        &self,
+        ctx: &Ctx,
+        method: Method,
+        path: &str,
+        body: &[u8],
+        bearer: Option<&str>,
+    ) -> Result<SyncResponse, Error> {
+        self.send_with_retry(
+            ctx,
+            method,
+            path,
+            &Payload::Gzip(body),
+            &Auth::Signed {
+                bearer,
+                body_hash: None,
+            },
+        )
+    }
+
     /// A file from disk (legacy bundle zip, ADR 0095), read again on every attempt. The
     /// signature carries `sha256` (lowercase hex of the file, also named by the path).
     pub fn put_file(
@@ -347,6 +371,13 @@ impl SyncHttpClient {
                         .with_header("Content-Type", content_type.unwrap_or(JSON_CONTENT_TYPE))
                         .map_err(header_error)?;
                 }
+                body.to_vec()
+            }
+            Payload::Gzip(body) => {
+                req = req
+                    .with_header("Content-Type", JSON_CONTENT_TYPE)
+                    .and_then(|r| r.with_header("Content-Encoding", "gzip"))
+                    .map_err(header_error)?;
                 body.to_vec()
             }
             Payload::File { file, content_type } => {

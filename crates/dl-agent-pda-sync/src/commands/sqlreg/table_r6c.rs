@@ -229,6 +229,7 @@ fn tables() -> Vec<D> {
             vec![
                 c(b::MOVE_SOURCE_LINES, lock),
                 built(b::MOVE_GROUP_LINES, &t::move_group_parameters(&mv, 0)).v("group"),
+                built(b::MOVE_GROUP_TAKES, &t::move_group_parameters(&mv, 0)).v("takes"),
             ],
         ),
         w(

@@ -16,7 +16,7 @@ die() { echo "$*" >&2; exit 1; }
 command -v cargo >/dev/null 2>&1 || PATH="$HOME/.cargo/bin:$PATH"
 need() { [ -n "${!1:-}" ] || die "$1 is not set${2:+ ($2)}"; }
 bin_name() { case $1 in linux-*) echo dl-agent ;; *) echo dl-agent.exe ;; esac; }
-dist() { echo "$root/dist/dl-agent/$1"; }
+dist() { echo "${DL_AGENT_DIST:-$root/dist/dl-agent}/$1"; }
 
 # bearer <token> <curl args...>
 bearer() { local t=$1; shift; curl -sS -K <(printf 'header = "Authorization: Bearer %s"\n' "$t") "$@"; }

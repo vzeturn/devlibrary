@@ -3,6 +3,7 @@
 //! Calls block the calling thread; a [`Ctx`](crate::util::ctx::Ctx) plays the C#
 //! `CancellationToken`.
 
+pub mod compress;
 pub mod enrollment;
 pub mod http;
 pub mod retry;

@@ -34,9 +34,10 @@ fn main() -> ExitCode {
         .filter(|a| a.starts_with("--"))
         .collect();
     let (urgent, required) = (flags.contains(&"--urgent"), flags.contains(&"--required"));
+    let kind = flags.iter().find_map(|f| f.strip_prefix("--kind=")).map(str::to_string);
     if let Some(bad) = flags
         .iter()
-        .find(|f| !["--urgent", "--required"].contains(f))
+        .find(|f| !["--urgent", "--required"].contains(f) && !f.starts_with("--kind="))
     {
         eprintln!("unknown option {bad}");
         return ExitCode::from(2);
@@ -44,7 +45,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = all.into_iter().filter(|a| !a.starts_with("--")).collect();
     let result = match args.first().map(String::as_str) {
         Some("keygen") if args.len() == 3 => keygen(&args[1], &args[2]),
-        Some("sign") if (9..=11).contains(&args.len()) => sign(&args[1..], urgent, required),
+        Some("sign") if (9..=11).contains(&args.len()) => sign(&args[1..], urgent, required, kind),
         Some("sign-sql") if args.len() == 4 => sign_sql(&args[1], &args[2], &args[3]),
         _ => Err("usage: release keygen <seed-file> <key-id> | release sign <seed-file> <key-id> <product> <channel> <version> <target> <url> <binary> [rollout] [notes] | release sign-sql <seed-file> <key-id> <bundle.json>".into()),
     };
@@ -125,7 +126,7 @@ fn sign_sql(seed_path: &str, key_id: &str, bundle_path: &str) -> Result<String, 
     Ok(dl_json::to_string(&b.to_json()))
 }
 
-fn sign(a: &[String], urgent: bool, required: bool) -> Result<String, String> {
+fn sign(a: &[String], urgent: bool, required: bool, kind: Option<String>) -> Result<String, String> {
     let seed = read_seed(&a[0])?;
     let targets: Vec<&str> = a[5].split(',').collect();
     let urls: Vec<&str> = a[6].split(',').collect();
@@ -158,6 +159,7 @@ fn sign(a: &[String], urgent: bool, required: bool) -> Result<String, String> {
         required,
         notes: a.get(9).cloned().unwrap_or_default(),
         artifacts,
+        kind,
         key_id: String::new(),
         signature: [0; 64],
     };
