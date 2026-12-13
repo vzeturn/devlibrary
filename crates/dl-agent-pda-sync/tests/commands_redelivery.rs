@@ -66,12 +66,12 @@ impl T {
         assert_eq!(first.status, CommandStatus::Applied, "{:?}", first.reason);
         assert_eq!(replay, first, "{}: answered from the journal", c.type_);
         assert_eq!(self.store.work_runs(), runs + 1, "{}: ran once", c.type_);
-        assert_eq!(
-            self.store.calls().len(),
-            calls + 1,
-            "{}: one store write",
-            c.type_
-        );
+        // The void audit row is written in the void's own transaction, not a second write.
+        let writes = self.store.calls()[calls..]
+            .iter()
+            .filter(|call| !call.starts_with("void-audit "))
+            .count();
+        assert_eq!(writes, 1, "{}: one store write", c.type_);
         assert!(self.store.logged(c.command_id));
         OrderCheckResult::result_from(first.result.as_ref()).unwrap()
     }
@@ -159,8 +159,10 @@ fn a_redelivered_post_send_or_void_answers_from_the_journal_without_writing_agai
             format!("post {check} CF01 x1"),
             format!("post {check} TEA x1"),
             format!("send {check}"),
+            format!("void-audit {check} 1"),
             format!("void-sent {check} 1 khách đổi món"),
             format!("post {check} CF01 x1"),
+            format!("void-audit {check} 3"),
             format!("void-unsent {check} 3"),
         ]
     );

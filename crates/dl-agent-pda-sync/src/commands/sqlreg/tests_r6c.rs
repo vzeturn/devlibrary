@@ -274,7 +274,7 @@ fn every_table_statement_resolves() {
         ok(&format!("{sql} TRANSACTION {};", q::AUDIT_SAVEPOINT), &[]);
     }
     ok(
-        b::CANCEL_ORDER,
+        b::CANCEL_EMPTY_ORDER,
         &t::cancel_empty_parameters(&p::OrderCheckCancelEmptyPayload {
             rvc_no: 4,
             check_no: 9001,

@@ -57,8 +57,9 @@ fn every_registered_text_is_a_pinned_text() {
     assert_eq!(n, STATEMENTS, "the registered statements");
 }
 
-/// 39 of R5 and R6a, 67 of R6b, 194 of R6c, 4 of the RT-2107 POS verbs.
-const STATEMENTS: usize = 304;
+/// 39 of R5 and R6a, 67 of R6b, 194 of R6c, 4 of the RT-2107 POS verbs,
+/// 2 of RT-2195 (the void audit row and the empty-check cancel).
+const STATEMENTS: usize = 306;
 
 fn check(text: &str, params: &[Param]) -> Result<(), String> {
     let mut db = Db::check(None);

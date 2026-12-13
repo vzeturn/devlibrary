@@ -13,7 +13,9 @@
  * `irm <hub>/install.ps1 | iex` on 5.1. A build that predates `dl-agent install` is installed by
  * the previous script (`/install/legacy.ps1`, `./legacyScript.ts`) with the same options.
  * Kept free of backticks and dollar-brace so it can live in a raw template literal; the hub
- * origin replaces `__HUB__`, the hub list `__HUBS__`.
+ * origin replaces `__HUB__`, the hub list `__HUBS__`. The hand-off itself (`./service`, RT-3073)
+ * recreates a service key Windows lost, fixes known failures and retries once, and runs detached
+ * as a one-shot SYSTEM task so a closed window or a dropped session does not stop it.
  */
 import { demoModulesPs } from '../domain/demo';
 import { ARRIVAL_LEGACY_SQL_BODY } from './arrival';
@@ -21,6 +23,7 @@ import { DEMO_BLOCK } from './demo';
 import { legacyInstallScript } from './legacyScript';
 import { prereqBlock } from './prereq';
 import { rootCertsBlock } from './rootCerts';
+import { SERVICE_BLOCK } from './service';
 
 const SCRIPT = String.raw`# DevLibrary Agent installer. PowerShell as Administrator:
 #   Windows 10 / Server 2016 and newer:   irm __HUB__/install.ps1 | iex
@@ -75,11 +78,12 @@ param(
   [string]$Setup = '',
   [string[]]$Replace = @(),
   [switch]$Demo,
+  [switch]$ForceStop,
   [hashtable]$DemoEnv = @{},
   [string[]]$DemoModules = @()
 )
 
-$DlState = @{ Exit = 0; Extra = @($args); Done = $false; Demo = ([bool]$Demo -or ($env:DL_AGENT_DEMO -eq '1')) }
+$DlState = @{ Exit = 0; Extra = @($args); Done = $false; AvOthers = @(); Demo = ([bool]$Demo -or ($env:DL_AGENT_DEMO -eq '1')) }
 if ($DemoModules.Count -eq 0 -and $env:DL_AGENT_DEMO_MODULES) { $DemoModules = @(($env:DL_AGENT_DEMO_MODULES -split '[,\s]+') | Where-Object { $_ }) }
 $MaxSkew = 240
 # Secret env a -Setup sub-command reads (DL_AGENT_SETUP_ARGS too): removed when the installer ends.
@@ -160,8 +164,14 @@ function Get-Info([string]$lane, [string]$target, [string]$version) {
   return $info
 }
 
-# Called when a just-written file vanished: names the active antivirus and Defender's latest detection.
+# Called when a just-written file vanished: names the active antivirus and Defender's latest detection,
+# and with another antivirus (found by Set-AvTrust) what to trust in it (RT-3073: only on such a failure).
 function Show-AvBlock {
+  $others = @($DlState.AvOthers)
+  if ($others.Count -gt 0) {
+    Warn ('Add ' + $Exe + ' as a Trusted application and exclude ' + $InstallDir + ' and ' + $Data + ' from scanning, then run the same command again.')
+    if (($others -join ' ') -match 'Kaspersky') { Warn 'Kaspersky: Settings > Threats and exclusions > Specify trusted applications > Add, and choose "Do not monitor application activity".' }
+  }
   try {
     foreach ($a in @(Get-WmiObject -Namespace root\SecurityCenter2 -Class AntivirusProduct -ErrorAction Stop)) { Warn ('Antivirus on this PC: ' + $a.displayName) }
   } catch { Warn 'Antivirus list not available (Windows Server has no Security Center).' }
@@ -199,8 +209,8 @@ function Set-AvTrust([string]$installDir, [string]$data) {
   $others = @(Get-OtherAv)
   if ($others.Count -gt 0) {
     Warn ('Antivirus on this PC: ' + ($others -join ', ') + '. Windows Defender is left alone (it is passive).')
-    Warn ('If it blocks the agent: add ' + $Exe + ' as a Trusted application and exclude ' + $installDir + ' and ' + $data + ' from scanning, then run the same command again.')
-    if (($others -join ' ') -match 'Kaspersky') { Warn 'Kaspersky: Settings > Threats and exclusions > Specify trusted applications > Add, and choose "Do not monitor application activity".' }
+    # What to trust is printed by Show-AvBlock, only when a step fails the way a block does (RT-3073).
+    $DlState.AvOthers = $others
     return
   }
   if ($NoDefender -or -not (Get-Command Add-MpPreference -ErrorAction SilentlyContinue)) { return }
@@ -327,7 +337,6 @@ function Install-Agent {
     $Exe = Join-Path $pf ('DevLibrary\' + $Product + '\' + $Product + '.exe')
     $Data = Join-Path $env:ProgramData $Product
     $InstallDir = Split-Path $Exe
-
     # The build to download: the target's, else -Channel's, else the channel this machine follows.
     $version = ''
     $lane = $Channel
@@ -360,7 +369,7 @@ function Install-Agent {
     Set-AvTrust $InstallDir $Data
     Say ('Downloading ' + $Product + ' ' + $info['version'] + ' (' + $info['channel'] + ', ' + $os + ') from ' + $Hub)
 
-    $tmp = Join-Path $InstallDir ($Product + '-setup-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.exe')
+    $tmp = Join-Path (New-Item -ItemType Directory -Force -Path (Join-Path $InstallDir 'update')).FullName ($Product + '.exe')
     try { (New-Client).DownloadFile($Hub + $info['download'], $tmp) }
     catch { $ex = Get-WebError $_; Stop-Install 69 ($Unreachable + ' (download: ' + $ex.Message + ')') 'Run again; if it repeats, allow the hub in the proxy or firewall.' }
     if (-not (Test-Path $tmp)) { Start-Sleep -Seconds 2 }
@@ -387,6 +396,10 @@ function Install-Agent {
     [IO.File]::WriteAllText($mf, $manifest)
     $verifier = $tmp
     if (Test-Modern $Exe) { $verifier = $Exe }
+    # dl-agent 1.4.51 was published with no release keys compiled in (RT-3067), so it can verify nothing.
+    # Its verdict is meaningless: the downloaded binary checks itself against its own keys, the same
+    # trust a new PC gets. Size and SHA-256 above are still checked, and verify-self is never skipped.
+    if ($installed -eq '1.4.51' -and $verifier -eq $Exe) { $verifier = $tmp; Warn 'The installed build has no release keys; the new build checks its own release signature.' } # KEYLESS-RT-3067
     & $verifier verify-self --manifest $mf --file $tmp --target $os --product $Product
     if ($LASTEXITCODE -ne 0) { Stop-Install 65 'The download failed the release signature check; it was not run.' 'Run again; if it repeats, tell the hub admin (a proxy or an attacker may be changing downloads).' }
 
@@ -412,8 +425,9 @@ function Install-Agent {
       if ($legacy) { $env:DL_AGENT_SQL_LEGACY = $legacy; $env:DL_AGENT_SQL_LEGACY_FROM = $St.SqlFrom }
       $legacy = $null
     }
-    & $tmp @argv
-    $rc = $LASTEXITCODE
+    Move-IntoPlace $tmp $Exe
+    Invoke-Handoff $Exe $argv $Data $Exe
+    $rc = $DlState.Rc
     if ($rc -eq 73) { Stop-Install 73 'Windows con giu service cu (dang cho xoa) / Windows still holds the old service (marked for deletion).' 'Dong Services/Task Manager hoac khoi dong lai may roi chay lai lenh / Close Services and Task Manager or restart the PC, then run the same command again.' }
     if ($rc -ne 0) { Stop-Install $rc ('The install stopped (exit ' + $rc + ').') 'Fix what the agent named above, then run the same command again: it keeps this machine''s identity.' }
     $DlState.Done = $true
@@ -436,6 +450,8 @@ function Install-Agent {
 }
 
 __DEMO_BLOCK__
+__SERVICE_BLOCK__
+if ($ForceStop) { Invoke-ForceStop; $global:LASTEXITCODE = $DlState.Exit; return }
 Install-Agent
 if ($DlState.Demo) {
   try { if ($DlState.Done) { Invoke-Demo } }
@@ -468,6 +484,8 @@ export function installScript(origin: string, hubs: readonly string[] = [], arri
     .join(prereqBlock())
     .split('__ROOT_CERTS_BLOCK__')
     .join(rootCertsBlock())
+    .split('__SERVICE_BLOCK__')
+    .join(SERVICE_BLOCK)
     .split('__DEMO_BLOCK__')
     .join(DEMO_BLOCK.split('__DEMO_MODULES__').join(demoModulesPs()))
     .split('__ARRIVAL_SQL__')

@@ -228,6 +228,26 @@ impl Manager {
     }
 }
 
+/// Recreates the registry key `HKLM\SYSTEM\CurrentControlSet\Services\<name>` of a service the
+/// SCM still holds when the key is missing, with the values [`Manager::create`] registers for
+/// `config` (own process, error normal, LocalSystem unless `service_start_name` names another
+/// account). `Ok(true)`: it was missing and is written; `Ok(false)`: it exists and is left as is.
+/// Used when [`Service::update_config`] fails with
+/// [`codes::FILE_NOT_FOUND`](crate::codes::FILE_NOT_FOUND) (RT-3073).
+pub fn restore_missing_key(name: &str, config: &ServiceConfig) -> Result<bool, Error> {
+    let path = crate::svckey::key_path(name)?;
+    let values = crate::svckey::key_values(config, config.start_type.to_raw());
+    #[cfg(windows)]
+    {
+        crate::sys_reg::create_key_if_missing(&path, &values)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (path, values);
+        Err(Error::Unsupported)
+    }
+}
+
 /// An open service.
 pub struct Service {
     h: sys::ScHandle,

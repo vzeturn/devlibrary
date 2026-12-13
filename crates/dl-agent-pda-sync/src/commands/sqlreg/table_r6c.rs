@@ -104,6 +104,11 @@ fn order() -> Vec<D> {
             POS,
             vec![
                 built(
+                    b::VOID_AUDIT,
+                    &o::void_audit_parameters(&p::OrderItemVoidPayload::default()),
+                )
+                .v("audit"),
+                built(
                     b::VOID_UNSENT,
                     &o::void_unsent_parameters(&p::OrderItemVoidPayload::default()),
                 )

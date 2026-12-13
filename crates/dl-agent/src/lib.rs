@@ -11,6 +11,8 @@ pub mod cli_attach;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod cli_install;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+mod cli_install_scm;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod cli_install_sql;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod cli_install_sql_auto;

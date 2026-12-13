@@ -544,7 +544,21 @@ UPDATE dbo.tmpTrn
 
 DROP TABLE #Void;
 
-EXEC dbo.UpdateTmpInvoice @CheckNo;"#;
+-- POS WIN (frmCheck.cmdVoid_Click, frmCheck.cs:6287-6288) re-totals with UpdateSUMTmpInvoice while TaxByIClass is
+-- off: UpdateTmpInvoice re-prices and takes a LastTrn number. A store that has not granted it keeps the old proc.
+IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+   AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;"#;
+
+/// The audit row POS WIN writes for the voided parent line (frmCheck.cmdVoid_Click, frmCheck.cs:6240-6242); run
+/// before the void deletes the line, by `order.item_void` only (a line edit is no void).
+pub const VOID_AUDIT: &str = r#"SET NOCOUNT ON;
+-- // lint:allow-tracked-write: INSERT INTO TrnActivities -- the POS transaction audit log, one row per voided line.
+INSERT INTO dbo.TrnActivities (tTime, RVC, Cashier, CheckNo, ToCheckNo, TrnNo, ActCode, ActName, TrnAmount)
+SELECT GETDATE(), @RVCNo, @VoidBy, CheckNo, CheckNo, TrnSeq, 9, 'VOID', BaseTTL
+  FROM dbo.tmpTrn WHERE TrnSeq = @TrnSeq AND CheckNo = @CheckNo AND RVC = @RVCNo;"#;
 
 /// C# `OrderCommandSql.VoidSent`, verbatim.
 pub const VOID_SENT: &str = r#"SET NOCOUNT ON;
@@ -598,7 +612,13 @@ WHERE CheckNo = @CheckNo AND TrnSeq = @TrnSeq;
 UPDATE dbo.tmpTrnInfo SET Void = 1 WHERE TrnNo = @TrnSeq;
 DELETE FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnSeq = @TrnSeq;
 
-EXEC dbo.UpdateTmpInvoice @CheckNo;
+-- POS WIN (frmCheck.cmdVoid_Click, frmCheck.cs:6287-6288) re-totals with UpdateSUMTmpInvoice while TaxByIClass is
+-- off: UpdateTmpInvoice re-prices and takes a LastTrn number. A store that has not granted it keeps the old proc.
+IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+   AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 SELECT 0 AS IsOut;"#;
 
@@ -1200,6 +1220,51 @@ DELETE FROM dbo.tmpTrnInfo WHERE CheckNo = @CheckNo;
 -- // lint:allow-tracked-write: DELETE FROM tmpTrn — the open-bill line staging table. Inlined body of the legacy POS proc this call replaces (schema pda dropped); parity-tested against the original. Cooperative write on the SMILE money path.
 DELETE FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
 DELETE FROM dbo.tmpInvoiceInfo WHERE CheckNo = @CheckNo;
+-- // lint:allow-tracked-write: DELETE FROM tmpInvoice — the open-bill header staging table. Inlined body of the legacy POS proc this call replaces (schema pda dropped); parity-tested against the original. Cooperative write on the SMILE money path.
+DELETE FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
+
+UPDATE dbo.checkopenlog
+    SET isOpen = 0, CloseTime = GETDATE(), LastAction = GETDATE()
+    WHERE CheckNo = @CheckNo AND RVC = @RVCNo;"#;
+
+/// `order.check_cancel_empty`: [`CANCEL_ORDER`] with the rows frmCheck.HideCheck leaves (frmCheck.cs:5043-5055):
+/// `InvoiceCxl.PaymentInfo` blank, `tmpTaxTable` deleted, `tmpInvoiceInfo` kept.
+pub const CANCEL_EMPTY_ORDER: &str = r#"SET NOCOUNT ON;
+-- pda.spCancelOrder body inlined (P6a): @RVC=@RVCNo, @CheckNo=@CheckNo.
+-- 5★ guard: refuse to delete a check that already carries order lines (TrnCode=100).
+IF EXISTS (SELECT 1 FROM dbo.tmpTrn
+           WHERE CheckNo = @CheckNo AND RVC = @RVCNo AND TrnCode = 100)
+BEGIN
+    RAISERROR('HAS_ORDERS', 16, 1);
+    RETURN;
+END;
+
+-- POS WIN re-totals first (frmCheck.HideCheck 17099, tax sums), so the archived copy carries 0.00 in ISubR..ITotalR.
+-- POS WIN (frmCheck.cmdVoid_Click, frmCheck.cs:6287-6288) re-totals with UpdateSUMTmpInvoice while TaxByIClass is
+-- off: UpdateTmpInvoice re-prices and takes a LastTrn number. A store that has not granted it keeps the old proc.
+IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+   AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;
+
+-- Desktop parity (frmCheck.HideCheck, frmCheck.cs:3993-4001): archive the cancelled
+-- empty check to InvoiceCxl before the tmpInvoice header is deleted below, so an
+-- empty-check cancel stays visible in the vendor cancel-audit trail. Guarded by
+-- OBJECT_ID so this stays a safe no-op on a deployment without the table.
+IF OBJECT_ID('dbo.InvoiceCxl') IS NOT NULL
+BEGIN
+    -- // lint:allow-tracked-write: INSERT INTO InvoiceCxl — the cancelled-invoice audit table. Additive audit copy ported from frmCheck.HideCheck; cooperative write on the SMILE money path.
+    INSERT INTO dbo.InvoiceCxl SELECT * FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo;
+    UPDATE dbo.InvoiceCxl SET PaymentMode = 'Z_CANCEL', PaymentInfo = '', CloseBy = @CancelBy WHERE CheckNo = @CheckNo;
+END;
+
+-- // lint:allow-tracked-write: DELETE FROM tmpTrnInfo — the open-bill line-info staging table. Inlined body of the legacy POS proc this call replaces (schema pda dropped); parity-tested against the original. Cooperative write on the SMILE money path.
+DELETE FROM dbo.tmpTrnInfo WHERE CheckNo = @CheckNo;
+-- // lint:allow-tracked-write: DELETE FROM tmpTrn — the open-bill line staging table. Inlined body of the legacy POS proc this call replaces (schema pda dropped); parity-tested against the original. Cooperative write on the SMILE money path.
+DELETE FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
+-- // lint:allow-tracked-write: DELETE FROM tmpTaxTable -- the open-bill tax header; frmCheck.HideCheck deletes it with the header (frmCheck.cs:5055).
+DELETE FROM dbo.tmpTaxTable WHERE TCheckNo = @CheckNo;
 -- // lint:allow-tracked-write: DELETE FROM tmpInvoice — the open-bill header staging table. Inlined body of the legacy POS proc this call replaces (schema pda dropped); parity-tested against the original. Cooperative write on the SMILE money path.
 DELETE FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
 
