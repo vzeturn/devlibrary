@@ -124,6 +124,8 @@ pub struct Heartbeat {
     pub last_error: String,
     /// Recent log lines.
     pub logs: Vec<HeartbeatLog>,
+    /// The on-prem sync-parity figures, once per 5-minute cut-off (RT-3078); omitted when none.
+    pub parity: Option<crate::parity::Figures>,
 }
 
 /// `retry.Delay` with the client's deterministic jitter.
@@ -436,33 +438,7 @@ impl Platform {
 
     /// `POST /heartbeat`: one attempt, 10 s, no retry.
     pub fn heartbeat(&self, hb: &Heartbeat) -> Result<(), ApiError> {
-        let mut body = String::new();
-        Obj::new(&mut body)
-            .str("agent_version", &hb.agent_version)
-            .str("device_name", &hb.device_name)
-            .raw("cycle", |o| {
-                Obj::new(o)
-                    .int("read", hb.read)
-                    .int("pushed", hb.pushed)
-                    .int("errored", hb.errored)
-                    .end();
-            })
-            .str("last_error", &hb.last_error)
-            .raw("logs", |o| {
-                let logs = if hb.logs.is_empty() {
-                    None
-                } else {
-                    Some(hb.logs.as_slice())
-                };
-                array(o, logs, |o, l| {
-                    Obj::new(o)
-                        .str("ts", &l.ts.to_rfc3339())
-                        .str("level", &l.level)
-                        .str("msg", &l.msg)
-                        .end();
-                })
-            })
-            .end();
+        let body = heartbeat_body(hb);
         let req = self.request(Method::Post, "/heartbeat", Some(&body), HEARTBEAT_TIMEOUT)?;
         let resp = self
             .http
@@ -470,14 +446,60 @@ impl Platform {
             .map_err(|e| ApiError::Other(format!("agent: heartbeat request failed: {e}")))?;
         if !resp.is_success() {
             return Err(ApiError::Other(format!(
-                "agent: heartbeat: status {}: {}",
+                "{HEARTBEAT_STATUS_PREFIX}{}: {}",
                 resp.status.as_u16(),
                 String::from_utf8_lossy(&resp.body)
             )));
         }
         Ok(())
     }
+}
 
+/// The error text of a non-2xx heartbeat answer, up to the status code.
+pub const HEARTBEAT_STATUS_PREFIX: &str = "agent: heartbeat: status ";
+
+/// Whether `e` is a 400 answer to a heartbeat: a hub older than this agent (a rolled-back
+/// release) refuses fields it does not know, such as `parity` (Go `errHeartbeatRejected`).
+pub fn heartbeat_rejected(e: &ApiError) -> bool {
+    matches!(e, ApiError::Other(m) if m.starts_with(&format!("{HEARTBEAT_STATUS_PREFIX}400:")))
+}
+
+/// The `/heartbeat` JSON body.
+pub fn heartbeat_body(hb: &Heartbeat) -> String {
+    let mut body = String::new();
+    let mut o = Obj::new(&mut body);
+    o.str("agent_version", &hb.agent_version)
+        .str("device_name", &hb.device_name)
+        .raw("cycle", |o| {
+            Obj::new(o)
+                .int("read", hb.read)
+                .int("pushed", hb.pushed)
+                .int("errored", hb.errored)
+                .end();
+        })
+        .str("last_error", &hb.last_error)
+        .raw("logs", |o| {
+            let logs = if hb.logs.is_empty() {
+                None
+            } else {
+                Some(hb.logs.as_slice())
+            };
+            array(o, logs, |o, l| {
+                Obj::new(o)
+                    .str("ts", &l.ts.to_rfc3339())
+                    .str("level", &l.level)
+                    .str("msg", &l.msg)
+                    .end();
+            })
+        });
+    if let Some(p) = &hb.parity {
+        o.raw("parity", |s| p.write_json(s));
+    }
+    o.end();
+    body
+}
+
+impl Platform {
     /// `relayCall`: one POST without retry (the relay loop is its own retry). Returns the
     /// status and at most `2 * MAX_REQUEST_BODY` bytes of the body.
     fn relay_call(&self, path: &str, payload: Option<&str>) -> Result<(u16, Vec<u8>), ApiError> {
@@ -530,6 +552,41 @@ mod tests {
             [ms(1), ms(2), ms(3), ms(4), ms(5), ms(6)],
             [150, 360, 480, 1360, 3200, 3750]
         );
+    }
+
+    #[test]
+    fn heartbeat_parity_shape_matches_the_go_agent() {
+        // Go `HeartbeatBody`: parity is the last key and is omitted when absent.
+        let mut hb = Heartbeat {
+            agent_version: "dl-agent-1".into(),
+            device_name: "H".into(),
+            ..Heartbeat::default()
+        };
+        assert_eq!(
+            heartbeat_body(&hb),
+            r#"{"agent_version":"dl-agent-1","device_name":"H","cycle":{"read":0,"pushed":0,"errored":0},"last_error":"","logs":null}"#
+        );
+        let as_of = 1_765_000_200_000;
+        hb.parity = Some(crate::parity::Figures::compute(
+            as_of,
+            as_of - 600_000,
+            std::collections::BTreeMap::new().iter(),
+        ));
+        let empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+        let want = format!(
+            r#"{{"agent_version":"dl-agent-1","device_name":"H","cycle":{{"read":0,"pushed":0,"errored":0}},"last_error":"","logs":null,"parity":{{"as_of":"2025-12-06T05:50:00Z","since":"2025-12-06T05:40:00Z","items":[{{"data_type":"invoices","count":0,"checksum":"{empty}","latest_change_at":null}},{{"data_type":"invoice_lines","count":0,"checksum":"{empty}","latest_change_at":null}}]}}}}"#
+        );
+        assert_eq!(heartbeat_body(&hb), want);
+    }
+
+    #[test]
+    fn heartbeat_400_is_a_rejection() {
+        assert!(heartbeat_rejected(&ApiError::Other(
+            "agent: heartbeat: status 400: unknown field".into()
+        )));
+        assert!(!heartbeat_rejected(&ApiError::Other(
+            "agent: heartbeat: status 500: x".into()
+        )));
     }
 
     #[test]
