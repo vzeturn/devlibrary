@@ -1253,6 +1253,18 @@ mod tests {
                 "bo.gl.list.taxInvoicesByDate@1",
                 "bo.config.list.taxDefinitions@1",
                 "bo.ar.list.invoiceClients@1",
+                "bo.gl.list.fcurrOpenings@1",
+                "bo.receiving.list.headersByPeriod@1",
+                "fo.report.list.printedBills@1",
+                "bo.ar.list.applications@1",
+                "bo.ar.list.documentStays@1",
+                "bo.ar.list.invoiceDates@1",
+                "fo.report.list.arTransfers@1",
+                "pos.outlet.list.linkFolios@1",
+                "bo.fixedAsset.list.deprPosts@1",
+                "bo.fixedAsset.list.assetAccounts@1",
+                "bo.inventory.list.trnRange@1",
+                "bo.inventory.list.voucherHeaders@1",
             ]
         );
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its
