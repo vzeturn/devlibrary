@@ -20,12 +20,12 @@ use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
     CommandStatus, OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckExpectation,
     OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckOwnerPayload, OrderCheckReopenPayload,
-    OrderCheckResult, OrderCheckSplitPayload, OrderCheckVoidClosedPayload, OrderCoversPayload,
-    OrderCurrencyTenderPayload, OrderDepositSettlePayload, OrderDiscountApplyPayload,
-    OrderDiscountRemovePayload, OrderFocSettlePayload, OrderGiftcardTenderPayload,
-    OrderItemNotePayload, OrderItemPostPayload, OrderItemQtyPayload, OrderItemVoidPayload,
-    OrderItemsMovePayload, OrderPoNumberPayload, OrderRoundingSetPayload, OrderSendPayload,
-    OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload,
+    OrderCheckResult, OrderCheckSplitPayload, OrderCheckVoidClosedPayload, OrderComboPostPayload,
+    OrderCoversPayload, OrderCurrencyTenderPayload, OrderDepositSettlePayload,
+    OrderDiscountApplyPayload, OrderDiscountRemovePayload, OrderFocSettlePayload,
+    OrderGiftcardTenderPayload, OrderItemNotePayload, OrderItemPostPayload, OrderItemQtyPayload,
+    OrderItemVoidPayload, OrderItemsMovePayload, OrderPoNumberPayload, OrderRoundingSetPayload,
+    OrderSendPayload, OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload,
     OrderTenderRemovePayload, OrderTipAddPayload, SyncCommand, check_aggregate,
     money_command_types as m, multi_check_aggregate, order_aggregate, order_command_types as o,
     table_command_types as t,
@@ -416,6 +416,28 @@ impl Agent<'_> {
                 };
                 let key = OrderPoNumberPayload::aggregate_key(RVC, self.check);
                 self.go(&command(t::PO_NUMBER, p.to_element(), &key, None));
+            }
+            "combo" => {
+                self.open();
+                let p = OrderComboPostPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    cashier: CASHIER.to_owned(),
+                    combo_code: "CMB1".to_owned(),
+                    qty: dec("1"),
+                    seat_no: 0,
+                    price: dec("40000"),
+                    note: None,
+                    selected_components: None,
+                };
+                let s = self.seen();
+                self.go(&command(
+                    o::COMBO_POST,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
+                self.send();
             }
             "baseline" => self.baseline(),
             "baseline2" => self.open_post_send(2),
@@ -1028,6 +1050,11 @@ fn replay_covers() {
 #[test]
 fn replay_ponumber() {
     replay("ponumber", include_str!("../scenarios/ponumber.yaml"));
+}
+
+#[test]
+fn replay_combo() {
+    replay("combo", include_str!("../scenarios/combo.yaml"));
 }
 
 #[test]

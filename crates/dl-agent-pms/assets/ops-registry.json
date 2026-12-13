@@ -60758,7 +60758,7 @@
       "calls": [
         {
           "stmt": "pos.check.add.item",
-          "sha256": "5fdcd91b9d28c4ddb75b4f24e7fb9de0e7bc40c6b2bd65b929bf5e04d09f046b",
+          "sha256": "2957028bd977dd0c3a2b11697416f636cf00b53d5eebb902de8663a80424ae74",
           "params": [
             {
               "name": "RVCNo",
@@ -61063,7 +61063,7 @@
       "calls": [
         {
           "stmt": "pos.check.add.combo",
-          "sha256": "ab495d8309512f2b5fcfccff5659f4cf06f13d6fd833efc9121ad2635015a483",
+          "sha256": "c9170e13be051530eb0f0633e65adef4cf8f8a5e4ef8ce0c54760f2a9c619476",
           "params": [
             {
               "name": "RVCNo",

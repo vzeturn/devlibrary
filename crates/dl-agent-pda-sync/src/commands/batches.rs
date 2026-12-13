@@ -292,6 +292,7 @@ BEGIN
             DECLARE @PI_pQty NUMERIC(18,2);
             DECLARE @PI_pPrice NUMERIC(18,2);
             DECLARE @PI_pTrnSeq BIGINT;
+                DECLARE @PI_pName NVARCHAR(200);
             DECLARE @PI_TmpNum BIGINT;
             DECLARE @PI_HasTrn INT = 0;
             DECLARE PCur CURSOR FOR SELECT P.ItemCode, P.iQty, (CASE WHEN P.UseItemPrice = 1 THEN I.Price ELSE P.IPrice END)/COALESCE(C.DecDiv,1)
@@ -300,7 +301,7 @@ BEGIN
                 WHERE PkgCode = @ItemCode
                 ORDER BY P.DisplayOrder;
             OPEN PCur;
-            FETCH NEXT FROM PCur INTO @PI_pICode, @PI_pQty, @PI_pPrice;
+            FETCH NEXT FROM PCur INTO @PI_pICode, @PI_pQty, @PI_pPrice, @PI_pName;
             WHILE @@FETCH_STATUS = 0
             BEGIN
                 SET @PI_HasTrn = 1;
@@ -310,8 +311,8 @@ BEGIN
                 INSERT INTO @PI_SeqOut (v) EXEC dbo.GetRVCSeqNumber 'LastTrn', @PI_PkgRVC, @Cashier, '';
                 SELECT @PI_TmpNum = v FROM @PI_SeqOut;
                 SET @PI_pTrnSeq = CAST(@PI_PkgRVC AS BIGINT) * 100000000 + @PI_TmpNum;
-                EXEC dbo.PostITrn @CheckNo, @PI_pTrnSeq, @Cashier, @PI_pICode, '', @PI_pPrice, @PI_pQty, @PI_OrderNo, @PI_TrnSeq, 0;
-                FETCH NEXT FROM PCur INTO @PI_pICode, @PI_pQty, @PI_pPrice;
+                EXEC dbo.PostITrn @CheckNo, @PI_pTrnSeq, @Cashier, @PI_pICode, @PI_pName, @PI_pPrice, @PI_pQty, @PI_OrderNo, @PI_TrnSeq, 0;
+                FETCH NEXT FROM PCur INTO @PI_pICode, @PI_pQty, @PI_pPrice, @PI_pName;
             END
             CLOSE PCur;
             DEALLOCATE PCur;
@@ -322,7 +323,7 @@ BEGIN
                 SELECT @PI_TmpNum = v FROM @PI_SeqOut;
                 SET @PI_pTrnSeq = CAST(@PI_PkgRVC AS BIGINT) * 100000000 + @PI_TmpNum;
                 SET @PI_pQty = 0;
-                EXEC dbo.PostITrn @CheckNo, @PI_pTrnSeq, @Cashier, @ItemCode, @TrnDesc, @Price, @PI_pQty, @PI_OrderNo, @PI_TrnSeq, 1;
+                EXEC dbo.PostITrn @CheckNo, @PI_pTrnSeq, @Cashier, @ItemCode, @TrnDesc, @Price, @PI_pQty, @PI_OrderNo, @PI_TrnSeq, 1, 0, 0, '', 0, 'PKGBAL';
             END
         END
 
@@ -375,7 +376,12 @@ BEGIN
             END
         END
 
-        EXEC dbo.UpdateTmpInvoice @CheckNo;
+        -- POS WIN re-totals with UpdateSUMTmpInvoice while TaxByIClass is off (frmCheck.cs:5025-5028).
+        IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+           AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+            EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+        ELSE
+            EXEC dbo.UpdateTmpInvoice @CheckNo;
 
         IF ISNULL(@Note,'') <> ''
         BEGIN
@@ -861,14 +867,15 @@ BEGIN
                 DECLARE @PC1_pQty NUMERIC(18,2);
                 DECLARE @PC1_pPrice NUMERIC(18,2);
                 DECLARE @PC1_pTrnSeq BIGINT;
+                DECLARE @PC1_pName NVARCHAR(200);
                 DECLARE @PC1_TmpNum BIGINT;
                 DECLARE @PC1_HasTrn INT = 0;
-                DECLARE PC1Cur CURSOR FOR SELECT P.ItemCode, P.iQty, (CASE WHEN P.UseItemPrice = 1 THEN I.Price ELSE P.IPrice END)/COALESCE(C.DecDiv,1)
+                DECLARE PC1Cur CURSOR FOR SELECT P.ItemCode, P.iQty, (CASE WHEN P.UseItemPrice = 1 THEN I.Price ELSE P.IPrice END)/COALESCE(C.DecDiv,1), I.IName
                     FROM dbo.PkgDef P JOIN dbo.ItemDef I ON P.ItemCode = I.ICode
                     LEFT JOIN dbo.CurrencyDef C ON I.ICurrency = C.CrCode
                     WHERE PkgCode = @ComboCode ORDER BY P.DisplayOrder;
                 OPEN PC1Cur;
-                FETCH NEXT FROM PC1Cur INTO @PC1_pICode, @PC1_pQty, @PC1_pPrice;
+                FETCH NEXT FROM PC1Cur INTO @PC1_pICode, @PC1_pQty, @PC1_pPrice, @PC1_pName;
                 WHILE @@FETCH_STATUS = 0
                 BEGIN
                     SET @PC1_HasTrn = 1;
@@ -878,8 +885,8 @@ BEGIN
                     INSERT INTO @PC1_SeqOut (v) EXEC dbo.GetRVCSeqNumber 'LastTrn', @PC1_PkgRVC, @Cashier, '';
                     SELECT @PC1_TmpNum = v FROM @PC1_SeqOut;
                     SET @PC1_pTrnSeq = @PC1_PkgRVC * 100000000 + @PC1_TmpNum;
-                    EXEC dbo.PostITrn @CheckNo, @PC1_pTrnSeq, @Cashier, @PC1_pICode, '', @PC1_pPrice, @PC1_pQty, @CB_OrderNo, @PC1_TrnSeq, 0;
-                    FETCH NEXT FROM PC1Cur INTO @PC1_pICode, @PC1_pQty, @PC1_pPrice;
+                    EXEC dbo.PostITrn @CheckNo, @PC1_pTrnSeq, @Cashier, @PC1_pICode, @PC1_pName, @PC1_pPrice, @PC1_pQty, @CB_OrderNo, @PC1_TrnSeq, 0;
+                    FETCH NEXT FROM PC1Cur INTO @PC1_pICode, @PC1_pQty, @PC1_pPrice, @PC1_pName;
                 END
                 CLOSE PC1Cur;
                 DEALLOCATE PC1Cur;
@@ -890,7 +897,7 @@ BEGIN
                     SELECT @PC1_TmpNum = v FROM @PC1_SeqOut;
                     SET @PC1_pTrnSeq = @PC1_PkgRVC * 100000000 + @PC1_TmpNum;
                     SET @PC1_pQty = 0;
-                    EXEC dbo.PostITrn @CheckNo, @PC1_pTrnSeq, @Cashier, @ComboCode, @PC1_TrnDesc, @Price, @PC1_pQty, @CB_OrderNo, @PC1_TrnSeq, 1;
+                    EXEC dbo.PostITrn @CheckNo, @PC1_pTrnSeq, @Cashier, @ComboCode, @PC1_TrnDesc, @Price, @PC1_pQty, @CB_OrderNo, @PC1_TrnSeq, 1, 0, 0, '', 0, 'PKGBAL';
                 END
             END
 
@@ -924,7 +931,12 @@ BEGIN
                 WHERE TrnSeq = @PC1_TrnSeq AND CheckNo = @CheckNo AND COALESCE(Rsv2,'') = '';
             END
 
-            EXEC dbo.UpdateTmpInvoice @CheckNo;
+            -- POS WIN re-totals with UpdateSUMTmpInvoice while TaxByIClass is off (frmCheck.cs:5025-5028).
+            IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+               AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+                EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+            ELSE
+                EXEC dbo.UpdateTmpInvoice @CheckNo;
 
             IF ISNULL(@Note,'') <> ''
             BEGIN
@@ -1080,14 +1092,15 @@ BEGIN
                     DECLARE @PC2_pQty NUMERIC(18,2);
                     DECLARE @PC2_pPrice NUMERIC(18,2);
                     DECLARE @PC2_pTrnSeq BIGINT;
+                DECLARE @PC2_pName NVARCHAR(200);
                     DECLARE @PC2_TmpNum BIGINT = NULL;
                     DECLARE @PC2_HasTrn INT = 0;
-                    DECLARE PC2Cur CURSOR FOR SELECT P.ItemCode, P.iQty, (CASE WHEN P.UseItemPrice = 1 THEN I.Price ELSE P.IPrice END)/COALESCE(C.DecDiv,1)
+                    DECLARE PC2Cur CURSOR FOR SELECT P.ItemCode, P.iQty, (CASE WHEN P.UseItemPrice = 1 THEN I.Price ELSE P.IPrice END)/COALESCE(C.DecDiv,1), I.IName
                         FROM dbo.PkgDef P JOIN dbo.ItemDef I ON P.ItemCode = I.ICode
                         LEFT JOIN dbo.CurrencyDef C ON I.ICurrency = C.CrCode
                         WHERE PkgCode = @CompCode ORDER BY P.DisplayOrder;
                     OPEN PC2Cur;
-                    FETCH NEXT FROM PC2Cur INTO @PC2_pICode, @PC2_pQty, @PC2_pPrice;
+                    FETCH NEXT FROM PC2Cur INTO @PC2_pICode, @PC2_pQty, @PC2_pPrice, @PC2_pName;
                     WHILE @@FETCH_STATUS = 0
                     BEGIN
                         SET @PC2_HasTrn = 1;
@@ -1097,8 +1110,8 @@ BEGIN
                         INSERT INTO @PC2_SeqOut (v) EXEC dbo.GetRVCSeqNumber 'LastTrn', @PC2_PkgRVC, @Cashier, '';
                         SELECT @PC2_TmpNum = v FROM @PC2_SeqOut;
                         SET @PC2_pTrnSeq = @PC2_PkgRVC * 100000000 + @PC2_TmpNum;
-                        EXEC dbo.PostITrn @CheckNo, @PC2_pTrnSeq, @Cashier, @PC2_pICode, '', @PC2_pPrice, @PC2_pQty, @CB_OrderNo, @PC2_TrnSeq, 0;
-                        FETCH NEXT FROM PC2Cur INTO @PC2_pICode, @PC2_pQty, @PC2_pPrice;
+                        EXEC dbo.PostITrn @CheckNo, @PC2_pTrnSeq, @Cashier, @PC2_pICode, @PC2_pName, @PC2_pPrice, @PC2_pQty, @CB_OrderNo, @PC2_TrnSeq, 0;
+                        FETCH NEXT FROM PC2Cur INTO @PC2_pICode, @PC2_pQty, @PC2_pPrice, @PC2_pName;
                     END
                     CLOSE PC2Cur;
                     DEALLOCATE PC2Cur;
@@ -1109,7 +1122,7 @@ BEGIN
                         SELECT @PC2_TmpNum = v FROM @PC2_SeqOut;
                         SET @PC2_pTrnSeq = @PC2_PkgRVC * 100000000 + @PC2_TmpNum;
                         SET @PC2_pQty = 0;
-                        EXEC dbo.PostITrn @CheckNo, @PC2_pTrnSeq, @Cashier, @CompCode, @PC2_TrnDesc, @CompPrice, @PC2_pQty, @CB_OrderNo, @PC2_TrnSeq, 1;
+                        EXEC dbo.PostITrn @CheckNo, @PC2_pTrnSeq, @Cashier, @CompCode, @PC2_TrnDesc, @CompPrice, @PC2_pQty, @CB_OrderNo, @PC2_TrnSeq, 1, 0, 0, '', 0, 'PKGBAL';
                     END
                 END
 
@@ -1137,7 +1150,12 @@ BEGIN
                     UPDATE dbo.tmpTrn SET Rsv2 = @PC2_MenuNo WHERE TrnSeq = @PC2_TrnSeq AND CheckNo = @CheckNo AND COALESCE(Rsv2,'') = '';
                 END
 
-                EXEC dbo.UpdateTmpInvoice @CheckNo;
+                -- POS WIN re-totals with UpdateSUMTmpInvoice while TaxByIClass is off (frmCheck.cs:5025-5028).
+                IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+                   AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+                    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+                ELSE
+                    EXEC dbo.UpdateTmpInvoice @CheckNo;
 
                 IF ISNULL(@Note,'') <> ''
                 BEGIN

@@ -29,6 +29,17 @@ accepted differences per column and per row
 | rounding | rounding line 810 set, then sent | order.rounding_set |
 | owner | tmpInvoice.OpenBy changed | order.check_owner |
 | void | close, then ReOpenCheck, cmdVoid_Click per line (payment first), HideCheck on the empty check | order.check_void_closed |
+| itemsmove | frmSplitCheck moves one line to another open check | order.items_move |
+| merge | frmCheck.MergeTable merges a check into another | order.check_merge |
+| tablechange | frmTableInfo.EditTable: new table (occupied, sub-table 2) and guests | order.table_change |
+| tabletransfer | the same save, table only | order.table_transfer |
+| covers | the same save, guests and children | order.covers |
+| ponumber | the same save, bill info | order.po_number |
+| combo | frmPkgItemPosting.PostPkg: package head, components, PKGBAL line | order.combo.post |
+
+Not replayed: `order.room_charge` (needs a second, per-clone FO database for the folio checks and PostToSmile; its
+SQL tests in `tests/commands_money*_sql.rs` run live but are not a POS WIN oracle), voucher tender (no agent verb: the
+cloud keeps vouchers closed on `site_sync`), `order.check_lock` (the cloud does not send it).
 
 ## Gate
 
