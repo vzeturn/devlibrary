@@ -1,0 +1,108 @@
+heavy.sh: VITEST_MAX_WORKERS=2 (nproc 12 / 6 build slots)
+== SQL Server 2022-latest on 127.0.0.1:28198; tests: --test commands_package_sql --test commands_sql --test commands_check_admin_sql --test live_orders --test live_orders_split --test live_orders_tables --test live_orders_combo --test commands_line_edit_sql
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.19s
+     Running tests/commands_check_admin_sql.rs (target/debug/build/dl-agent-pda-sync/2c91e7e0228f179f/out/commands_check_admin_sql-2c91e7e0228f179f)
+
+running 3 tests
+test check_lock_on_the_vendor_schema_writes_the_override_columns ... ok
+test check_lock_without_override_columns_still_takes_the_bill ... ok
+test check_owner_on_the_vendor_schema ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 46.17s
+
+     Running tests/commands_line_edit_sql.rs (target/debug/build/dl-agent-pda-sync/674c9863200bf019/out/commands_line_edit_sql-674c9863200bf019)
+
+running 5 tests
+test a_discounted_line_a_closed_check_and_a_missing_line_are_refused_without_a_write ... ok
+test a_halved_odd_amount_rounds_half_even_as_pos_win_does ... ok
+test a_sent_line_keeps_its_row_grows_by_a_new_line_and_never_shrinks ... ok
+test an_unsent_line_is_posted_again_with_its_new_note_or_quantity ... ok
+test the_current_quantity_writes_nothing ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 44.78s
+
+     Running tests/commands_package_sql.rs (target/debug/build/dl-agent-pda-sync/5b1e9dcbd0ecc947/out/commands_package_sql-5b1e9dcbd0ecc947)
+
+running 1 test
+test a_package_item_posts_its_components_by_name ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.20s
+
+     Running tests/commands_sql.rs (target/debug/build/dl-agent-pda-sync/f5de4f9c66adbaf6/out/commands_sql-f5de4f9c66adbaf6)
+
+running 4 tests
+test a_log_row_without_a_result_reads_back_its_status_and_time ... ok
+test guarded_command_applies_on_the_seen_check_and_is_refused_after_a_pos_win_change ... ok
+test same_command_delivered_twice_at_once_writes_once_and_both_answer_the_same ... ok
+test the_column_probe_names_the_columns_this_store_lacks ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.59s
+
+     Running tests/live_orders.rs (target/debug/build/dl-agent-pda-sync/89743d04940817e4/out/live_orders-89743d04940817e4)
+
+running 3 tests
+test a_check_pos_win_closed_removed_or_changed_is_refused_without_a_write ... ok
+test a_grant_lost_after_bootstrap_rolls_the_verb_back_with_its_journal_row_and_the_replay_applies_once ... ok
+test open_post_send_and_both_voids_apply_exactly_once_as_pda_sync ... FAILED
+
+failures:
+
+---- open_post_send_and_both_voids_apply_exactly_once_as_pda_sync stdout ----
+
+thread 'open_post_send_and_both_voids_apply_exactly_once_as_pda_sync' (2095597) panicked at crates/dl-agent-pda-sync/tests/live_orders.rs:401:5:
+assertion `left == right` failed: the package takes its components and balance line with it, once
+  left: "0"
+ right: "4"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    open_post_send_and_both_voids_apply_exactly_once_as_pda_sync
+
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 37.42s
+
+error: test failed, to rerun pass `-p dl-agent-pda-sync --test live_orders`
+     Running tests/live_orders_combo.rs (target/debug/build/dl-agent-pda-sync/ac39e037e7ffa9e5/out/live_orders_combo-ac39e037e7ffa9e5)
+
+running 2 tests
+test combos_post_their_components_exactly_once ... ok
+test kds_line_states_and_reservations_apply_exactly_once ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.48s
+
+     Running tests/live_orders_split.rs (target/debug/build/dl-agent-pda-sync/c4df6d596f275f62/out/live_orders_split-c4df6d596f275f62)
+
+running 3 tests
+test every_split_kind_moves_the_lines_it_names ... ok
+test refusals_are_logged_and_write_nothing ... ok
+test split_opens_a_check_on_the_same_table_and_moves_the_lines_exactly_once ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.00s
+
+     Running tests/live_orders_tables.rs (target/debug/build/dl-agent-pda-sync/7ed82f76668ab024/out/live_orders_tables-7ed82f76668ab024)
+
+running 3 tests
+test merge_and_move_apply_exactly_once_like_pos_win ... FAILED
+test paid_discounted_or_changed_checks_are_logged_refusals_that_write_nothing ... ok
+test table_change_and_transfer_apply_exactly_once ... ok
+
+failures:
+
+---- merge_and_move_apply_exactly_once_like_pos_win stdout ----
+
+thread 'merge_and_move_apply_exactly_once_like_pos_win' (2104269) panicked at crates/dl-agent-pda-sync/tests/live_orders_tables.rs:251:5:
+assertion `left == right` failed
+  left: ["Z_TRXF|clerk-7|T4"]
+ right: ["Z_CANCEL|clerk-7|T4"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    merge_and_move_apply_exactly_once_like_pos_win
+
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.54s
+
+error: test failed, to rerun pass `-p dl-agent-pda-sync --test live_orders_tables`
+error: 2 targets failed:
+    `-p dl-agent-pda-sync --test live_orders`
+    `-p dl-agent-pda-sync --test live_orders_tables`

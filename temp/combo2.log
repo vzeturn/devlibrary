@@ -1,0 +1,110 @@
+heavy.sh: VITEST_MAX_WORKERS=2 (nproc 12 / 6 build slots)
+== SQL Server 2022-latest on 127.0.0.1:32482; tests: --test parity_replay_live
+   Compiling dl-agent-pda-sync v0.2.3 (/home/imac/Projects/working/wt/dl-rt2195-r3/crates/dl-agent-pda-sync)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.15s
+     Running tests/parity_replay_live.rs (target/debug/build/dl-agent-pda-sync/cc9f5a75b4b71cf6/out/parity_replay_live-cc9f5a75b4b71cf6)
+
+running 1 test
+test replay_combo ... FAILED
+
+failures:
+
+---- replay_combo stdout ----
+PHASE combo/comboopen: A check Some("100000001"), B check 100000001
+# Parity oracle diff
+
+- A: `pda_sync_replay_1ce65338b4c4_ra`
+- B: `pda_sync_replay_1ce65338b4c4_rb`
+- Result: **different** (1 difference(s) in 425 compared table(s), 11 ignored)
+
+## Rules
+
+| kind | match | reason |
+|---|---|---|
+| ignore_table | Pda_* | agent-only journal tables; POS WIN never writes them |
+| ignore_column | *Time | wall clock of the run (OpenTime/CloseTime/sTime/...): A and B run seconds apart |
+| ignore_column | *Date | wall clock of the run (TrnDate/PayDate/...): A and B run seconds apart |
+| ignore_column | UpdateTime | wall clock of the run |
+| ignore_table | CheckOpenLog | PDA lock row of the open check (OpenPC NTPDA); POS WIN does not write it on these paths (agent order.check_open lock, ADR 0182 order residue) |
+| ignore_table | PDASendOrder | PDA send queue row of order.send; POS WIN prints the order itself (PrintOrder 170758; ADR 0182 order residue) |
+| ignore_column | VoidTrn.StsCode3 | void time as text (GetDate() into a varchar, spec V5): wall clock of the run |
+| ignore_column | WSID | workstation name: the agent writes 'NTPDA', the replay runs as workstation '1' (mdlMain.CreateNewCheck 163060) |
+| trim | * | char(n) padding: POS WIN and the agent write the same text into fixed-width columns |
+
+## Tables
+
+| table | rows A | rows B | missing | extra | changed | columns |
+|---|---|---|---|---|---|---|
+| dbo.TmpInvoice | 1 | 1 | 0 | 0 | 1 | 0 |
+
+### dbo.TmpInvoice
+
+- changed `CheckNo=100000001`: InvStatus: 101 -> 102; STaxTotal: null -> 0; LastChgCashier: null -> "TST"
+
+PHASE combo/combo: A check Some("100000001"), B check 100000001
+# Parity oracle diff
+
+- A: `pda_sync_replay_1ce65338b4c4_ra`
+- B: `pda_sync_replay_1ce65338b4c4_rb`
+- Result: **different** (11 difference(s) in 425 compared table(s), 11 ignored)
+
+## Rules
+
+| kind | match | reason |
+|---|---|---|
+| ignore_table | Pda_* | agent-only journal tables; POS WIN never writes them |
+| ignore_column | *Time | wall clock of the run (OpenTime/CloseTime/sTime/...): A and B run seconds apart |
+| ignore_column | *Date | wall clock of the run (TrnDate/PayDate/...): A and B run seconds apart |
+| ignore_column | UpdateTime | wall clock of the run |
+| ignore_table | CheckOpenLog | PDA lock row of the open check (OpenPC NTPDA); POS WIN does not write it on these paths (agent order.check_open lock, ADR 0182 order residue) |
+| ignore_table | PDASendOrder | PDA send queue row of order.send; POS WIN prints the order itself (PrintOrder 170758; ADR 0182 order residue) |
+| ignore_column | VoidTrn.StsCode3 | void time as text (GetDate() into a varchar, spec V5): wall clock of the run |
+| ignore_column | WSID | workstation name: the agent writes 'NTPDA', the replay runs as workstation '1' (mdlMain.CreateNewCheck 163060) |
+| trim | * | char(n) padding: POS WIN and the agent write the same text into fixed-width columns |
+
+## Tables
+
+| table | rows A | rows B | missing | extra | changed | columns |
+|---|---|---|---|---|---|---|
+| dbo.Para | 5 | 5 | 1 | 1 | 0 | 0 |
+| dbo.TmpInvoice | 1 | 1 | 0 | 0 | 1 | 0 |
+| dbo.TmpTrn | 4 | 4 | 0 | 0 | 4 | 0 |
+| dbo.tmpTrnInfo | 4 | 0 | 4 | 0 | 0 | 0 |
+
+### dbo.Para
+
+- missing in B: `ParaName="LastTrn", ParaStr="4", ParaType=null, ParaDesc=null, RVC=1, Status=null`: ParaName="LastTrn", ParaStr="4", ParaType=null, ParaDesc=null, RVC=1, Status=null
+- extra in B: `ParaName="LastTrn", ParaStr="5", ParaType=null, ParaDesc=null, RVC=1, Status=null`: ParaName="LastTrn", ParaStr="5", ParaType=null, ParaDesc=null, RVC=1, Status=null
+
+### dbo.TmpInvoice
+
+- changed `CheckNo=100000001`: TotalPref: 0 -> 40000; ISubR: 0.00 -> 40000.00; ITotalR: 0.00 -> 40000.00
+
+### dbo.TmpTrn
+
+- changed `TrnSeq=100000001`: BaseTTL: null -> 40000; TrnBase: null -> 40000; TrnPref: null -> 40000; NewTrn: false -> true; SubR: null -> 40000.00; SrcR: null -> 0.00; STaxR: null -> 0.00; TaxR: null -> 0.00; TotalR: null -> 40000.00; Rsv2: "" -> null
+- changed `TrnSeq=100000002`: TrnDesc: "Part One" -> ""; BaseTTL: null -> 25000; TrnBase: null -> 25000; TrnPref: null -> 25000; NewTrn: false -> true; SubR: null -> 25000.00; SrcR: null -> 0.00; STaxR: null -> 0.00; TaxR: null -> 0.00; TotalR: null -> 25000.00; Rsv2: "" -> null
+- changed `TrnSeq=100000003`: TrnDesc: "Part Two" -> ""; BaseTTL: null -> 20000; TrnBase: null -> 20000; TrnPref: null -> 20000; NewTrn: false -> true; SubR: null -> 20000.00; SrcR: null -> 0.00; STaxR: null -> 0.00; TaxR: null -> 0.00; TotalR: null -> 20000.00; Rsv2: "" -> null
+- changed `TrnSeq=100000004`: BaseTTL: null -> -45000; TrnBase: null -> -45000; TrnPref: null -> -45000; NewTrn: false -> true; StsCode4: "PKGBAL" -> ""; SubR: null -> -45000.00; SrcR: null -> 0.00; STaxR: null -> 0.00; TaxR: null -> 0.00; TotalR: null -> -45000.00; Rsv2: "" -> null
+
+### dbo.tmpTrnInfo
+
+- missing in B: `CheckNo=100000001, TrnNo=100000001, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000001, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000001, TrnNo=100000002, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000002, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000001, TrnNo=100000003, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000003, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000001, TrnNo=100000004, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000004, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+
+
+thread 'replay_combo' (1256343) panicked at crates/dl-agent-pda-sync/tests/parity_replay_live.rs:893:5:
+combo: A/B diffs not in scenarios/known-diffs.txt: combo/comboopen:TmpInvoice[CheckNo=100000001]: InvStatus 101 -> 102, combo/comboopen:TmpInvoice[CheckNo=100000001]: STaxTotal null -> 0, combo/comboopen:TmpInvoice[CheckNo=100000001]: LastChgCashier null -> "TST", combo/combo:Para[ParaName="LastTrn", ParaStr="4", ParaType=null, ParaDesc=null, RVC=1, Status=null]: missing row ParaName="LastTrn" ParaStr="4" ParaType=null ParaDesc=null RVC=1 Status=null, combo/combo:Para[ParaName="LastTrn", ParaStr="5", ParaType=null, ParaDesc=null, RVC=1, Status=null]: extra row ParaName="LastTrn" ParaStr="5" ParaType=null ParaDesc=null RVC=1 Status=null, combo/combo:TmpInvoice[CheckNo=100000001]: TotalPref 0 -> 40000, combo/combo:TmpInvoice[CheckNo=100000001]: ISubR 0.00 -> 40000.00, combo/combo:TmpInvoice[CheckNo=100000001]: ITotalR 0.00 -> 40000.00, combo/combo:TmpTrn[TrnSeq=100000001]: BaseTTL null -> 40000, combo/combo:TmpTrn[TrnSeq=100000001]: TrnBase null -> 40000, combo/combo:TmpTrn[TrnSeq=100000001]: TrnPref null -> 40000, combo/combo:TmpTrn[TrnSeq=100000001]: NewTrn false -> true, combo/combo:TmpTrn[TrnSeq=100000001]: SubR null -> 40000.00, combo/combo:TmpTrn[TrnSeq=100000001]: SrcR null -> 0.00, combo/combo:TmpTrn[TrnSeq=100000001]: STaxR null -> 0.00, combo/combo:TmpTrn[TrnSeq=100000001]: TaxR null -> 0.00, combo/combo:TmpTrn[TrnSeq=100000001]: TotalR null -> 40000.00, combo/combo:TmpTrn[TrnSeq=100000001]: Rsv2 "" -> null, combo/combo:TmpTrn[TrnSeq=100000002]: TrnDesc "Part One" -> "", combo/combo:TmpTrn[TrnSeq=100000002]: BaseTTL null -> 25000, combo/combo:TmpTrn[TrnSeq=100000002]: TrnBase null -> 25000, combo/combo:TmpTrn[TrnSeq=100000002]: TrnPref null -> 25000, combo/combo:TmpTrn[TrnSeq=100000002]: NewTrn false -> true, combo/combo:TmpTrn[TrnSeq=100000002]: SubR null -> 25000.00, combo/combo:TmpTrn[TrnSeq=100000002]: SrcR null -> 0.00, combo/combo:TmpTrn[TrnSeq=100000002]: STaxR null -> 0.00, combo/combo:TmpTrn[TrnSeq=100000002]: TaxR null -> 0.00, combo/combo:TmpTrn[TrnSeq=100000002]: TotalR null -> 25000.00, combo/combo:TmpTrn[TrnSeq=100000002]: Rsv2 "" -> null, combo/combo:TmpTrn[TrnSeq=100000003]: TrnDesc "Part Two" -> "", combo/combo:TmpTrn[TrnSeq=100000003]: BaseTTL null -> 20000, combo/combo:TmpTrn[TrnSeq=100000003]: TrnBase null -> 20000, combo/combo:TmpTrn[TrnSeq=100000003]: TrnPref null -> 20000, combo/combo:TmpTrn[TrnSeq=100000003]: NewTrn false -> true, combo/combo:TmpTrn[TrnSeq=100000003]: SubR null -> 20000.00, combo/combo:TmpTrn[TrnSeq=100000003]: SrcR null -> 0.00, combo/combo:TmpTrn[TrnSeq=100000003]: STaxR null -> 0.00, combo/combo:TmpTrn[TrnSeq=100000003]: TaxR null -> 0.00, combo/combo:TmpTrn[TrnSeq=100000003]: TotalR null -> 20000.00, combo/combo:TmpTrn[TrnSeq=100000003]: Rsv2 "" -> null, combo/combo:TmpTrn[TrnSeq=100000004]: BaseTTL null -> -45000, combo/combo:TmpTrn[TrnSeq=100000004]: TrnBase null -> -45000, combo/combo:TmpTrn[TrnSeq=100000004]: TrnPref null -> -45000, combo/combo:TmpTrn[TrnSeq=100000004]: NewTrn false -> true, combo/combo:TmpTrn[TrnSeq=100000004]: StsCode4 "PKGBAL" -> "", combo/combo:TmpTrn[TrnSeq=100000004]: SubR null -> -45000.00, combo/combo:TmpTrn[TrnSeq=100000004]: SrcR null -> 0.00, combo/combo:TmpTrn[TrnSeq=100000004]: STaxR null -> 0.00, combo/combo:TmpTrn[TrnSeq=100000004]: TaxR null -> 0.00, combo/combo:TmpTrn[TrnSeq=100000004]: TotalR null -> -45000.00, combo/combo:TmpTrn[TrnSeq=100000004]: Rsv2 "" -> null, combo/combo:tmpTrnInfo[CheckNo=100000001, TrnNo=100000001, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000001 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, combo/combo:tmpTrnInfo[CheckNo=100000001, TrnNo=100000002, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000002 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, combo/combo:tmpTrnInfo[CheckNo=100000001, TrnNo=100000003, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000003 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=2.00 IsDone=null OrderHold=null KdsAcceptedBy=null, combo/combo:tmpTrnInfo[CheckNo=100000001, TrnNo=100000004, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000004 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=0.00 IsDone=null OrderHold=null KdsAcceptedBy=null
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    replay_combo
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 33 filtered out; finished in 51.97s
+
+error: test failed, to rerun pass `-p dl-agent-pda-sync --test parity_replay_live`
+error: 1 target failed:
+    `-p dl-agent-pda-sync --test parity_replay_live`

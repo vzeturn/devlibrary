@@ -1,0 +1,76 @@
+heavy.sh: VITEST_MAX_WORKERS=2 (nproc 12 / 6 build slots)
+== SQL Server 2022-latest on 127.0.0.1:22882; tests: --test parity_replay_live --test parity_oracle_live --test commands_void_closed_sql --test commands_line_edit_sql --test commands_other_pay_sql
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running tests/commands_line_edit_sql.rs (target/debug/build/dl-agent-pda-sync/674c9863200bf019/out/commands_line_edit_sql-674c9863200bf019)
+
+running 5 tests
+test a_discounted_line_a_closed_check_and_a_missing_line_are_refused_without_a_write ... ok
+test a_halved_odd_amount_rounds_half_even_as_pos_win_does ... ok
+test a_sent_line_keeps_its_row_grows_by_a_new_line_and_never_shrinks ... ok
+test an_unsent_line_is_posted_again_with_its_new_note_or_quantity ... ok
+test the_current_quantity_writes_nothing ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 35.35s
+
+     Running tests/commands_other_pay_sql.rs (target/debug/build/dl-agent-pda-sync/9d5f50aa56270b1e/out/commands_other_pay_sql-9d5f50aa56270b1e)
+
+running 3 tests
+test a_tip_adds_a_positive_800_line_on_the_current_round_and_never_a_payment ... ok
+test every_refusal_writes_nothing ... ok
+test the_rounding_line_is_replaced_on_every_call_and_cleared_by_a_null_amount ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.16s
+
+     Running tests/commands_void_closed_sql.rs (target/debug/build/dl-agent-pda-sync/0cd1bcbaf86a9030/out/commands_void_closed_sql-0cd1bcbaf86a9030)
+
+running 7 tests
+test a_cashier_without_pos_win_rights_or_a_store_without_reopen_is_refused ... ok
+test a_closed_card_bill_is_voided_and_its_card_line_archived ... ok
+test a_closed_cash_bill_is_voided_payments_first_to_void_trn_and_invoice_cxl ... ok
+test a_failure_after_the_first_write_rolls_everything_back ... ok
+test a_front_office_room_bill_is_reversed_on_the_folio_and_voided ... ok
+test a_money_card_card_interface_ar_or_voucher_bill_is_refused_with_nothing_written ... ok
+test a_reopen_writes_the_reopen_log_and_deletes_the_member_award_as_pos_win ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.19s
+
+     Running tests/parity_oracle_live.rs (target/debug/build/dl-agent-pda-sync/d79183f2e82993d2/out/parity_oracle_live-d79183f2e82993d2)
+
+running 1 test
+test diff_of_two_clones_shows_exactly_the_rows_the_verbs_wrote ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.00s
+
+     Running tests/parity_replay_live.rs (target/debug/build/dl-agent-pda-sync/cc9f5a75b4b71cf6/out/parity_replay_live-cc9f5a75b4b71cf6)
+
+running 27 tests
+test parity_allow::tests::scenario_allow_file_parses ... ok
+test parity_allow::tests::scenario_allow_is_scoped_to_its_phase ... ok
+test parity_allow::tests::scenario_allow_money_drift_in_a_listed_table_fails ... ok
+test parity_allow::tests::scenario_allow_never_covers_a_one_sided_column ... ok
+test parity_allow::tests::scenario_allow_row_line_takes_one_pinned_row ... ok
+test replay_cancelempty ... ok
+test replay_card ... ok
+test replay_cash ... ok
+test replay_currency ... ok
+test replay_deposit ... ok
+test replay_discount ... ok
+test replay_foc ... ok
+test replay_giftcard ... ok
+test replay_itemqty ... ok
+test replay_note ... ok
+test replay_owner ... ok
+test replay_qr ... ok
+test replay_reopen ... ok
+test replay_rounding ... ok
+test replay_split ... ok
+test replay_tenderremove ... ok
+test replay_tip ... ok
+test replay_void ... ok
+test replay_voidline ... ok
+test replay_voidsent ... ok
+test scenario_checks::scenario_files_are_cited_statements ... ok
+test scenario_checks::scenario_inserts_have_one_value_per_column ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 626.99s
+

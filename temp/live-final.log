@@ -1,0 +1,81 @@
+heavy.sh: VITEST_MAX_WORKERS=2 (nproc 12 / 6 build slots)
+== SQL Server 2022-latest on 127.0.0.1:21467; tests: --test commands_sql --test commands_check_admin_sql --test commands_void_closed_sql --test commands_line_edit_sql --test commands_other_pay_sql --test commands_foc_sql --test commands_discount_sql --test bootstrap_sql_live
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running tests/bootstrap_sql_live.rs (target/debug/build/dl-agent-pda-sync/f88d35190add882f/out/bootstrap_sql_live-f88d35190add882f)
+
+running 1 test
+test a_live_enroll_bootstraps_a_real_server_and_the_preflight_reads_it ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.38s
+
+     Running tests/commands_check_admin_sql.rs (target/debug/build/dl-agent-pda-sync/2c91e7e0228f179f/out/commands_check_admin_sql-2c91e7e0228f179f)
+
+running 3 tests
+test check_lock_on_the_vendor_schema_writes_the_override_columns ... ok
+test check_lock_without_override_columns_still_takes_the_bill ... ok
+test check_owner_on_the_vendor_schema ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 58.03s
+
+     Running tests/commands_discount_sql.rs (target/debug/build/dl-agent-pda-sync/5da485331e5374f2/out/commands_discount_sql-5da485331e5374f2)
+
+running 4 tests
+test an_amount_spreads_over_the_classes_with_its_residue_on_the_first ... ok
+test every_refusal_writes_nothing ... ok
+test line_then_bill_discount_then_remove_match_pos_win ... ok
+test under_discount_no_tax_an_amount_comes_off_the_subtotals_with_its_residue_there ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 27.33s
+
+     Running tests/commands_foc_sql.rs (target/debug/build/dl-agent-pda-sync/5b0f38f8f93600b6/out/commands_foc_sql-5b0f38f8f93600b6)
+
+running 3 tests
+test a_full_foc_writes_one_tender_line_no_payment_and_settles_the_check ... ok
+test a_partial_foc_leaves_the_rest_owed_and_locks_a_second_settlement ... ok
+test every_refusal_writes_nothing ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.12s
+
+     Running tests/commands_line_edit_sql.rs (target/debug/build/dl-agent-pda-sync/674c9863200bf019/out/commands_line_edit_sql-674c9863200bf019)
+
+running 5 tests
+test a_discounted_line_a_closed_check_and_a_missing_line_are_refused_without_a_write ... ok
+test a_halved_odd_amount_rounds_half_even_as_pos_win_does ... ok
+test a_sent_line_keeps_its_row_grows_by_a_new_line_and_never_shrinks ... ok
+test an_unsent_line_is_posted_again_with_its_new_note_or_quantity ... ok
+test the_current_quantity_writes_nothing ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 25.81s
+
+     Running tests/commands_other_pay_sql.rs (target/debug/build/dl-agent-pda-sync/9d5f50aa56270b1e/out/commands_other_pay_sql-9d5f50aa56270b1e)
+
+running 3 tests
+test a_tip_adds_a_positive_800_line_on_the_current_round_and_never_a_payment ... ok
+test every_refusal_writes_nothing ... ok
+test the_rounding_line_is_replaced_on_every_call_and_cleared_by_a_null_amount ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.74s
+
+     Running tests/commands_sql.rs (target/debug/build/dl-agent-pda-sync/f5de4f9c66adbaf6/out/commands_sql-f5de4f9c66adbaf6)
+
+running 4 tests
+test a_log_row_without_a_result_reads_back_its_status_and_time ... ok
+test guarded_command_applies_on_the_seen_check_and_is_refused_after_a_pos_win_change ... ok
+test same_command_delivered_twice_at_once_writes_once_and_both_answer_the_same ... ok
+test the_column_probe_names_the_columns_this_store_lacks ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.41s
+
+     Running tests/commands_void_closed_sql.rs (target/debug/build/dl-agent-pda-sync/0cd1bcbaf86a9030/out/commands_void_closed_sql-0cd1bcbaf86a9030)
+
+running 7 tests
+test a_cashier_without_pos_win_rights_or_a_store_without_reopen_is_refused ... ok
+test a_closed_card_bill_is_voided_and_its_card_line_archived ... ok
+test a_closed_cash_bill_is_voided_payments_first_to_void_trn_and_invoice_cxl ... ok
+test a_failure_after_the_first_write_rolls_everything_back ... ok
+test a_front_office_room_bill_is_reversed_on_the_folio_and_voided ... ok
+test a_money_card_card_interface_ar_or_voucher_bill_is_refused_with_nothing_written ... ok
+test a_reopen_writes_the_reopen_log_and_deletes_the_member_award_as_pos_win ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.33s
+
