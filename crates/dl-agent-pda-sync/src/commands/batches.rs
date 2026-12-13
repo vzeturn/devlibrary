@@ -295,7 +295,7 @@ BEGIN
                 DECLARE @PI_pName NVARCHAR(200);
             DECLARE @PI_TmpNum BIGINT;
             DECLARE @PI_HasTrn INT = 0;
-            DECLARE PCur CURSOR FOR SELECT P.ItemCode, P.iQty, (CASE WHEN P.UseItemPrice = 1 THEN I.Price ELSE P.IPrice END)/COALESCE(C.DecDiv,1)
+            DECLARE PCur CURSOR FOR SELECT P.ItemCode, P.iQty, (CASE WHEN P.UseItemPrice = 1 THEN I.Price ELSE P.IPrice END)/COALESCE(C.DecDiv,1), ISNULL(I.IName,'')
                 FROM dbo.PkgDef P JOIN dbo.ItemDef I ON P.ItemCode = I.ICode
                 LEFT JOIN dbo.CurrencyDef C ON I.ICurrency = C.CrCode
                 WHERE PkgCode = @ItemCode
@@ -1383,11 +1383,25 @@ pub const RE_CALC_BILL: &str = r#"SET NOCOUNT ON;
 /// C# `OrderCommandSql.MoveSourceLines`, verbatim.
 pub const MOVE_SOURCE_LINES: &str = r#"SELECT TrnSeq FROM dbo.TmpTrn WITH (UPDLOCK, HOLDLOCK) WHERE CheckNo = @CheckNo AND RVC = @RVCNo AND TrnCode = 100"#;
 
+/// The rows that travel with line `@TrnSeq` in a POS WIN move: its split-check grid groups rows by `Rsv1` (paid
+/// modifier) / `RefundRef` / own `TrnSeq` and hides `StsCode3` lines under their head (MyCheckDtl.cs:151,
+/// frmSplitCheck.MoveSelected). A `StsCode3` line resolves to its head first.
+pub const MOVE_GROUP_LINES: &str = r#"WITH L AS (
+    SELECT CAST(TrnSeq AS BIGINT) AS Seq, ISNULL(StsCode3, '') AS Under,
+        COALESCE(NULLIF(RTRIM(Rsv1), ''), CAST(CAST(NULLIF(RefundRef, 0) AS BIGINT) AS VARCHAR(50)), CAST(CAST(TrnSeq AS BIGINT) AS VARCHAR(50))) AS Grp
+    FROM dbo.TmpTrn WITH (UPDLOCK, HOLDLOCK) WHERE CheckNo = @CheckNo AND RVC = @RVCNo)
+SELECT m.Seq FROM L r
+LEFT JOIN L p ON CAST(p.Seq AS VARCHAR(50)) = r.Under
+JOIN L m ON m.Grp = COALESCE(p.Grp, r.Grp) AND m.Under = ''
+WHERE r.Seq = @TrnSeq ORDER BY m.Seq;"#;
+
 /// C# `OrderCommandSql.MoveLine`, verbatim.
 pub const MOVE_LINE: &str = r#"UPDATE dbo.TmpTrn SET CheckNo = @ToCheckNo WHERE TrnSeq = @TrnSeq AND CheckNo = @FromCheckNo AND RVC = @RVCNo"#;
 
 /// C# `OrderCommandSql.MoveLineInfo`, verbatim.
 pub const MOVE_LINE_INFO: &str = r#"UPDATE dbo.tmpTrnInfo SET CheckNo = @ToCheckNo WHERE TrnNo = @TrnNo AND CheckNo = @FromCheckNo;
+-- The lines under the moved one (package components) follow it, tmpTrn only (frmSplitCheck.cs:2232-2233).
+UPDATE dbo.TmpTrn SET CheckNo = @ToCheckNo WHERE CheckNo = @FromCheckNo AND StsCode3 = CAST(@TrnNo AS VARCHAR(50));
 -- POS WIN resets the line cursor of both checks after a move (frmSplitCheck.cs:2251-2262).
 IF HAS_PERMS_BY_NAME(N'dbo.tmpInvoiceInfo', N'OBJECT', N'UPDATE', N'CurLine', N'COLUMN') = 1
     EXEC sp_executesql N'UPDATE dbo.tmpInvoiceInfo SET CurLine = 0 WHERE CheckNo IN (@F, @T)', N'@F bigint, @T bigint', @FromCheckNo, @ToCheckNo;"#;

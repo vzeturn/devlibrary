@@ -271,6 +271,7 @@ fn every_table_statement_resolves() {
         cashier: "AN".into(),
         ..p::OrderItemsMovePayload::default()
     };
+    ok(b::MOVE_GROUP_LINES, &t::move_group_parameters(&mv, 3));
     ok(b::MOVE_LINE, &t::move_line_parameters(&mv, 3));
     ok(b::MOVE_LINE_INFO, &t::move_line_info_parameters(&mv, 3));
     ok(b::LOG_TRN_MOVE, &t::log_trn_move_parameters(&mv, &[3, 4]));

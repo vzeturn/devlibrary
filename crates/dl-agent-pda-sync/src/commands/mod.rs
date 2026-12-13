@@ -244,9 +244,9 @@ pub mod params {
     pub use super::sql_table::{
         cancel_empty_parameters, cancel_parameters, empty_bill_facts_parameters, lock_parameters,
         log_trn_move_parameters, merge_line_info_parameters, merge_lines_parameters,
-        missing_columns_parameters, move_line_info_parameters, move_line_parameters,
-        po_number_parameters, table_info_parameters, transfer_header_parameters,
-        transfer_line_info_parameters,
+        missing_columns_parameters, move_group_parameters, move_line_info_parameters,
+        move_line_parameters, po_number_parameters, table_info_parameters,
+        transfer_header_parameters, transfer_line_info_parameters,
     };
     pub use super::sql_txn_counters::{
         LOCK_SQL as COUNTER_LOCK_SQL, OWN_OBJECT_SQL as COUNTER_OWN_OBJECT_SQL,

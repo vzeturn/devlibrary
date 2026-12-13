@@ -118,6 +118,11 @@ fn item_lines() -> Vec<u8> {
     rows(&["TrnSeq"], &[&[V::I(2)], &[V::I(3)]])
 }
 
+/// The rows that move with line `seq` (order.items_move's group read).
+fn group_of(seq: i64) -> Vec<u8> {
+    rows(&["Seq"], &[&[V::I(seq)]])
+}
+
 fn with(mut head: Vec<Vec<u8>>, tail: Vec<Vec<u8>>) -> Vec<Vec<u8>> {
     head.extend(tail);
     head
@@ -343,6 +348,7 @@ pub fn scenarios() -> Vec<Scenario> {
                         no_money(),
                         no_money(),
                         item_lines(),
+                        group_of(2),
                         done(1),
                         done(1),
                         done(0),
@@ -383,6 +389,7 @@ pub fn scenarios() -> Vec<Scenario> {
                     ),
                     vec![
                         one(V::I(9003)),
+                        group_of(2),
                         done(1),
                         done(1),
                         done(0),

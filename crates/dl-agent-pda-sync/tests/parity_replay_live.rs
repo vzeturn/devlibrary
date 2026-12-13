@@ -320,6 +320,56 @@ impl Agent<'_> {
         (self.check, self.line, self.line2) = first;
     }
 
+    /// A package and one more line on the first check, then the second sale line turned into a paid modifier of the
+    /// first on the clone (the same UPDATE the POS WIN side of `movegroup` runs).
+    fn group_setup(&mut self) {
+        for (item_code, price) in [("CMB1", "40000"), ("TST01", "25000")] {
+            let seen = self.seen();
+            let p = OrderItemPostPayload {
+                rvc_no: RVC,
+                check_no: self.check,
+                cashier: CASHIER.to_owned(),
+                item_code: item_code.to_owned(),
+                qty: dec("1"),
+                seat_no: 0,
+                price: dec(price),
+                note: None,
+                open_name: None,
+                allow_zero_open_price: false,
+            };
+            self.go(&command(
+                o::ITEM_POST,
+                p.to_element(),
+                &self.key(),
+                Some(&seen),
+            ));
+        }
+        self.send();
+        exec_on(
+            &self.t.pos.admin,
+            &self.db,
+            &format!(
+                "UPDATE dbo.tmpTrn SET Rsv1 = '{}' WHERE TrnSeq = {}; SELECT 0;",
+                self.line, self.line2
+            ),
+            "paid modifier (setup)",
+        );
+    }
+
+    fn head_of(&self, item_code: &str) -> i64 {
+        let mut c =
+            dl_tds::Client::connect(&self.t.pos.admin.clone().with_database(&self.db)).unwrap();
+        let r = c
+            .query(
+                "SELECT CAST(TrnSeq AS bigint) FROM dbo.tmpTrn WHERE CheckNo = @c AND ItemCode = @i",
+                &[Param::new("c", self.check), Param::new("i", item_code)],
+            )
+            .unwrap();
+        let seq = r.rows()[0].get::<i64>(0).unwrap();
+        c.close();
+        seq
+    }
+
     fn multi(&self, verb: &str, payload: dl_json::Value, other: i64) {
         let (key, _) = multi_check_aggregate::keys(RVC, self.check, other);
         // A multi-check verb carries its expected states in checks[]; an expected_hash is refused.
@@ -366,6 +416,18 @@ impl Agent<'_> {
                     from_check_no: self.check,
                     to_check_no: self.check2,
                     trn_seqs: vec![self.line2],
+                    cashier: CASHIER.to_owned(),
+                    checks: self.expectations(),
+                };
+                self.multi(t::ITEMS_MOVE, p.to_element(), self.check2);
+            }
+            "grpsetup" => self.group_setup(),
+            "movegroup" => {
+                let p = OrderItemsMovePayload {
+                    rvc_no: RVC,
+                    from_check_no: self.check,
+                    to_check_no: self.check2,
+                    trn_seqs: vec![self.line, self.head_of("CMB1")],
                     cashier: CASHIER.to_owned(),
                     checks: self.expectations(),
                 };
@@ -436,6 +498,28 @@ impl Agent<'_> {
                     p.to_element(),
                     &self.key(),
                     Some(&s),
+                ));
+                self.send();
+            }
+            "pkgitem" => {
+                let opened = self.open();
+                let p = OrderItemPostPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    cashier: CASHIER.to_owned(),
+                    item_code: "CMB1".to_owned(),
+                    qty: dec("1"),
+                    seat_no: 0,
+                    price: dec("40000"),
+                    note: None,
+                    open_name: None,
+                    allow_zero_open_price: false,
+                };
+                self.go(&command(
+                    o::ITEM_POST,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&opened),
                 ));
                 self.send();
             }
@@ -1025,6 +1109,11 @@ fn replay_itemsmove() {
 }
 
 #[test]
+fn replay_movegroup() {
+    replay("movegroup", include_str!("../scenarios/movegroup.yaml"));
+}
+
+#[test]
 fn replay_merge() {
     replay("merge", include_str!("../scenarios/merge.yaml"));
 }
@@ -1050,6 +1139,11 @@ fn replay_covers() {
 #[test]
 fn replay_ponumber() {
     replay("ponumber", include_str!("../scenarios/ponumber.yaml"));
+}
+
+#[test]
+fn replay_pkgitem() {
+    replay("pkgitem", include_str!("../scenarios/pkgitem.yaml"));
 }
 
 #[test]

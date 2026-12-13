@@ -497,6 +497,11 @@ fn each_table_statement_is_bound_exactly_its_free_parameters() {
             b::MOVE_SOURCE_LINES,
             p::lock_parameters(RVC, 1),
         ),
+        (
+            "move-group",
+            b::MOVE_GROUP_LINES,
+            p::move_group_parameters(&mv, 5),
+        ),
         ("move-line", b::MOVE_LINE, p::move_line_parameters(&mv, 5)),
         (
             "move-line-info",

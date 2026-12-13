@@ -28,5 +28,15 @@ order.item_qty on an unsent line now edits the row in place as frmCheck.cmdChgQt
 
 Table, multi-check and package verbs (2026-12-13). The agent now follows POS WIN for the merge (frmCheck.cs:8061-8090), the move re-total (frmSplitCheck.cs:2251-2262), the sub-table of a changed table (frmTableInfo.cs:2451-2470) and the package lines (frmPkgItemPosting.cs:1735-1837). Accepted, each listed in known-diffs.txt: kitchen print flags (the replay runs no PrintOrder); the form rewrite of FolioNum and the empty tmpTaxTable fields by frmTableInfo.EditTable; TableList.TableStatus = 1 written by the agent's table change (no POS WIN statement writes it); Rsv2 (menu of the pick) on package lines. Room charge has no replay yet: it needs a per-clone FO database.
 
+A package posted by `order.item_post` keeps the vendor full re-total (`UpdateTmpInvoice`, as for any item), while
+POS WIN routes it to `PostPkg` (frmCheck.cs:8449-8487), which inserts `BaseTTL`, `TrnBase` from `PostITrn`
+(frmPkgItemPosting.cs:1831) and re-totals with `UpdateSUMTmpInvoice` (frmCheck.cs:5025-5028). The replay fixture's
+`PostITrn` returns neither column, so the POS WIN side shows NULL line totals; the agent's run also takes one
+`LastTrn` number for the tax calculation line. Scenarios `pkgitem`; lines in `scenarios/known-diffs.txt`.
+
+`order.items_move` moves what a POS WIN split-check move moves: the rows its grid groups with the line (`Rsv1`
+paid modifiers, `RefundRef` refunds, MyCheckDtl.cs:151) and the `StsCode3` lines under each of them
+(frmSplitCheck.cs:2218-2233). Scenario `movegroup`.
+
 ## Cost (ADR 0244 in pda-order)
 Windows oracle machine budget <= 300,000 VND/month: ADR estimate 276,380 VND at 20 runs x 1h t3.xlarge. Actual setup is a persistent stopped t3.large with an idle-stop alarm (CPU < 3 for 30 min); storage-only cost is an unverified estimate.

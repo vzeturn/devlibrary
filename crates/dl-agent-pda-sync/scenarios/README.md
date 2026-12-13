@@ -36,6 +36,8 @@ accepted differences per column and per row
 | covers | the same save, guests and children | order.covers |
 | ponumber | the same save, bill info | order.po_number |
 | combo | frmPkgItemPosting.PostPkg: package head, components, PKGBAL line | order.combo.post |
+| pkgitem | the same PostPkg, a package tapped on the menu (frmCheck.cs:8449-8487) | order.item_post |
+| movegroup | frmSplitCheck move of a row group: paid modifier and package components travel | order.items_move |
 
 Not replayed: `order.room_charge` (needs a second, per-clone FO database for the folio checks and PostToSmile; its
 SQL tests in `tests/commands_money*_sql.rs` run live but are not a POS WIN oracle), voucher tender (no agent verb: the

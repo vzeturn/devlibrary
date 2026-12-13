@@ -60758,7 +60758,7 @@
       "calls": [
         {
           "stmt": "pos.check.add.item",
-          "sha256": "7cabfd58ffff5aca65470ce5e1b83abfbb9e4dc690cbda401594cdbe31a7e4e7",
+          "sha256": "92f115dc0a898342622f5f3094beb75cec5483450076372b155a8e9d864738ae",
           "params": [
             {
               "name": "RVCNo",
@@ -61588,6 +61588,28 @@
               "nullable": false
             }
           ]
+        },
+        {
+          "stmt": "pos.check.list.itemLines",
+          "variant": "group",
+          "sha256": "2f2b791c261c545baea0ef2f433e6c3c828715561aad4829d7532430b0be6be8",
+          "params": [
+            {
+              "name": "TrnSeq",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            }
+          ]
         }
       ]
     },
@@ -61635,7 +61657,7 @@
         {
           "stmt": "pos.check.change.lineCheck",
           "variant": "lineInfo",
-          "sha256": "cf26bbe9bff8ea6330d3910af663467bac893f3f6723dc8c85b2e5f43c4f7c30",
+          "sha256": "b05c8ef150282547ec049a40c86f66be92c43082d4b58482e35ad175dc47395c",
           "params": [
             {
               "name": "ToCheckNo",

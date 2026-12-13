@@ -135,7 +135,7 @@ fn a_verb_that_fails_after_its_writes_rolls_them_back_in_both_modes() {
     // log lock, the statements, ROLLBACK): no command log row, no COMMIT.
     let cases = [
         (
-            broken("order.items_move", 8, done(0)),
+            broken("order.items_move", 9, done(0)),
             "SELECT TrnSeq FROM dbo.TmpTrn WITH (UPDLOCK, HOLDLOCK)",
             "UPDATE dbo.tmpTrnInfo SET CheckNo",
         ),

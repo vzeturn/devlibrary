@@ -253,7 +253,7 @@ fn merge_and_move_apply_exactly_once_like_pos_win() {
             "SELECT PaymentMode, CloseBy, TableNo FROM dbo.InvoiceCxl WHERE CheckNo = @c",
             &c(source)
         ),
-        ["Z_CANCEL|clerk-7|T4"]
+        ["Z_TRXF|clerk-7|T4"]
     );
     assert_eq!(
         t.one(

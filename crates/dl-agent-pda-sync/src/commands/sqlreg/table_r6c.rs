@@ -226,7 +226,10 @@ fn tables() -> Vec<D> {
         d(
             "pos.check.list.itemLines",
             POS,
-            vec![c(b::MOVE_SOURCE_LINES, lock)],
+            vec![
+                c(b::MOVE_SOURCE_LINES, lock),
+                built(b::MOVE_GROUP_LINES, &t::move_group_parameters(&mv, 0)).v("group"),
+            ],
         ),
         w(
             "pos.check.change.lineCheck",
