@@ -427,9 +427,9 @@ describe('install heals the service, retries known failures and runs detached (R
     expect(table).toContain("if ($rc -eq 73 -or $text -match 'os error 1072|marked for deletion')");
     expect(table).toContain('$f = Wait-SvcGone $Product 90');
     expect(table).toContain("$busy = $text -match 'os error (1056|1061)'");
-    expect(table).toContain('$f = Stop-SvcBusy $Product');
+    expect(table).toContain('$f = Stop-SvcBusy $Product (Split-Path $exe)');
     expect(table).toContain('$f = Repair-SvcKey $Product $exe $data');
-    expect(grabFrom(text, 'Stop-SvcBusy')).toContain('Stop-Process -Id $s.ProcessId -Force');
+    expect(grabFrom(text, 'Stop-SvcBusy')).toContain('$r = Stop-SvcForce $name $dir');
     expect(grabFrom(text, 'Wait-SvcGone')).toContain('[void](Close-SvcHolders)');
     const handoff = grabFrom(text, 'Invoke-Handoff');
     expect(handoff).toContain('for ($try = 1; $try -le 2; $try++)');
@@ -450,7 +450,45 @@ describe('install heals the service, retries known failures and runs detached (R
     const place = text.indexOf('Move-IntoPlace $tmp $Exe');
     expect(place).toBeGreaterThan(text.indexOf('& $verifier verify-self'));
     expect(place).toBeLessThan(text.indexOf('Invoke-Handoff $Exe $argv $Data $Exe'));
-    expect(grabFrom(text, 'Move-IntoPlace')).toContain('Stop-SvcBusy $Product');
+    expect(grabFrom(text, 'Move-IntoPlace')).toContain('$r = Stop-SvcForce $Product (Split-Path $dst)');
+  });
+
+  it('force-stops a service stuck Starting so dl-agent.exe can be replaced (RT-3082 follow-up)', async () => {
+    const text = await installScript(BASE);
+    const force = grabFrom(text, 'Stop-SvcForce');
+    // Pending or refused (1061): no 20 s wait, kill by PID at once with restarts suspended first.
+    expect(force).toContain("if ($state -match 'Pending' -or $refused) { $wait = 0 }");
+    expect(force).toContain('$refused = ($r.Code -eq 1061');
+    expect(force.indexOf('Suspend-SvcRecovery $name')).toBeLessThan(force.indexOf('Stop-ProcHard $procId'));
+    expect(force).toContain('$procId = Get-SvcPid $name');
+    expect(force).toContain('$n = Stop-DirProcs $dir');
+    expect(force).toContain("Wait-FileFree (Join-Path $dir ($name + '.exe')) 30");
+    const pid = grabFrom(text, 'Get-SvcPid');
+    expect(pid).toContain('$s.ProcessId');
+    expect(pid).toContain("Invoke-Sc ('queryex \"' + $name + '\"')");
+    const hard = grabFrom(text, 'Stop-ProcHard');
+    expect(hard).toContain('Stop-Process -Id $procId -Force');
+    expect(hard).toContain('& taskkill.exe /F /T /PID $procId');
+    expect(hard).toContain('$procId -eq $PID');
+    // Leftover dl-agent.exe processes under the install dir, never this PowerShell.
+    const dirProcs = grabFrom(text, 'Get-DirProcs');
+    expect(dirProcs).toContain('$_.ProcessId -ne $PID');
+    expect(dirProcs).toContain('ExecutablePath).ToLower().StartsWith($root)');
+    // Recovery restart suppressed during the replace and put back to what the agent installs.
+    expect(grabFrom(text, 'Suspend-SvcRecovery')).toContain('reset= 0 actions= ""');
+    expect(grabFrom(text, 'Suspend-SvcRecovery')).toContain('/DISABLE');
+    const resume = grabFrom(text, 'Resume-SvcRecovery');
+    expect(resume).toContain('reset= 3600 actions= restart/1000/restart/2000/restart/30000');
+    expect(resume).toContain('start= delayed-auto');
+    expect(resume).toContain('/ENABLE');
+    expect(grabFrom(text, 'Move-IntoPlace')).toContain('finally { if ($r -and $r.Suspended) { Resume-SvcRecovery $Product } }');
+    expect(grabFrom(text, 'Wait-FileFree')).toContain("[IO.File]::Open($path, 'Open', 'ReadWrite', 'None')");
+    // -ForceStop only force-stops and exits.
+    expect(text).toContain('[switch]$ForceStop,');
+    expect(text).toContain('if ($ForceStop) { Invoke-ForceStop; $global:LASTEXITCODE = $DlState.Exit; return }\nInstall-Agent\n');
+    expect(grabFrom(text, 'Invoke-ForceStop')).toContain('$r = Stop-SvcForce $Product $dir');
+    // Every program run ends in .exe.
+    expect(text).toContain("Join-Path $env:SystemRoot 'System32\\sc.exe'");
   });
 
 

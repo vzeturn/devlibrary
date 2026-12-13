@@ -78,6 +78,7 @@ param(
   [string]$Setup = '',
   [string[]]$Replace = @(),
   [switch]$Demo,
+  [switch]$ForceStop,
   [hashtable]$DemoEnv = @{},
   [string[]]$DemoModules = @()
 )
@@ -450,6 +451,7 @@ function Install-Agent {
 
 __DEMO_BLOCK__
 __SERVICE_BLOCK__
+if ($ForceStop) { Invoke-ForceStop; $global:LASTEXITCODE = $DlState.Exit; return }
 Install-Agent
 if ($DlState.Demo) {
   try { if ($DlState.Done) { Invoke-Demo } }
