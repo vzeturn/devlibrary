@@ -9,12 +9,14 @@
 //! not marked collected; a write-back command whose "applied" mark is lost is applied once
 //! more, which writes the same invoice number again.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use dl_json::Value;
 
 use crate::agent_config::write_atomic;
 use crate::gojson::{self, Obj, array};
+use crate::parity::{self, Figures, LedgerEntry};
 
 /// Applied write-back ids kept for idempotency (the oldest are dropped beyond this).
 const MAX_APPLIED: usize = 50_000;
@@ -39,6 +41,11 @@ pub struct Outbox {
     path: PathBuf,
     entries: Vec<Entry>,
     applied: Vec<String>,
+    /// The sync-parity ledger (RT-3078): every bill collected, by source ref, with its change
+    /// time and line keys only.
+    ledger: BTreeMap<String, LedgerEntry>,
+    /// When the ledger started (epoch ms): bills collected before are counted on neither side.
+    parity_since: i64,
 }
 
 fn now_nanos() -> i128 {
@@ -58,7 +65,10 @@ impl Outbox {
             path: path.to_owned(),
             entries: Vec::new(),
             applied: Vec::new(),
+            ledger: BTreeMap::new(),
+            parity_since: 0,
         };
+        let mut seed = true;
         match std::fs::read_to_string(path) {
             Ok(text) => {
                 let v = dl_json::parse(&text).map_err(|e| format!("agent: open outbox: {e}"))?;
@@ -87,6 +97,36 @@ impl Outbox {
                         item_json: s("item"),
                     });
                 }
+                if let Some(ms) = v
+                    .get("parity_since")
+                    .and_then(Value::as_str)
+                    .and_then(|s| s.parse::<i64>().ok())
+                {
+                    ob.parity_since = ms;
+                    seed = false;
+                }
+                for p in v
+                    .get("parity")
+                    .and_then(Value::as_array)
+                    .map(Vec::as_slice)
+                    .unwrap_or(&[])
+                {
+                    let (Some(k), Some(t)) = (
+                        p.get("k").and_then(Value::as_str),
+                        p.get("t").and_then(Value::as_i64),
+                    ) else {
+                        continue;
+                    };
+                    let lines = p
+                        .get("l")
+                        .and_then(Value::as_array)
+                        .map(Vec::as_slice)
+                        .unwrap_or(&[])
+                        .iter()
+                        .filter_map(|l| l.as_str().map(str::to_owned))
+                        .collect();
+                    ob.ledger.insert(k.to_owned(), LedgerEntry { t, lines });
+                }
                 for a in v
                     .get("applied")
                     .and_then(Value::as_array)
@@ -105,6 +145,16 @@ impl Outbox {
                 ob.flush()?;
             }
             Err(e) => return Err(format!("agent: open outbox: {e}")),
+        }
+        if seed {
+            // First run of this build: stamp the ledger start and seed it with the queued bills.
+            ob.parity_since = now_nanos().div_euclid(1_000_000) as i64;
+            for e in &ob.entries {
+                if let Some(le) = parity::entry_of_item(&e.source_ref, &e.item_json) {
+                    ob.ledger.insert(e.source_ref.clone(), le);
+                }
+            }
+            ob.flush()?;
         }
         Ok(ob)
     }
@@ -126,6 +176,19 @@ impl Outbox {
             })
             .raw("applied", |o| {
                 array(o, Some(&self.applied), |o, s| gojson::string(o, s))
+            })
+            .str("parity_since", &self.parity_since.to_string())
+            .raw("parity", |o| {
+                let rows: Vec<(&String, &LedgerEntry)> = self.ledger.iter().collect();
+                array(o, Some(&rows), |o, (k, e)| {
+                    Obj::new(o)
+                        .str("k", k)
+                        .int("t", e.t)
+                        .raw("l", |o| {
+                            array(o, Some(&e.lines), |o, s| gojson::string(o, s))
+                        })
+                        .end();
+                })
             })
             .end();
         write_atomic(&self.path, out.as_bytes()).map_err(|e| format!("agent: write outbox: {e}"))
@@ -150,7 +213,39 @@ impl Outbox {
             Some(x) => *x = e,
             None => self.entries.push(e),
         }
+        self.record_parity(source_ref);
         self.flush()
+    }
+
+    /// `recordParity`: stores the bill's key, change time and line keys. A bill without an
+    /// invoice date is left out (the hub's query leaves it out the same way).
+    fn record_parity(&mut self, source_ref: &str) {
+        let entry = self
+            .entries
+            .iter()
+            .find(|x| x.source_ref == source_ref)
+            .and_then(|x| parity::entry_of_item(source_ref, &x.item_json));
+        match entry {
+            Some(le) => {
+                self.ledger.insert(source_ref.to_owned(), le);
+            }
+            None => {
+                self.ledger.remove(source_ref);
+            }
+        }
+    }
+
+    /// `ParityFigures`: the on-prem figures for the cut-off `as_of` (epoch ms); drops ledger
+    /// entries too old to count again.
+    pub fn parity_figures(&mut self, as_of: i64) -> Result<Figures, String> {
+        let prune_before = as_of - parity::PRUNE_AFTER_MS;
+        let before = self.ledger.len();
+        let f = Figures::compute(as_of, self.parity_since, self.ledger.iter());
+        self.ledger.retain(|_, e| e.t >= prune_before);
+        if self.ledger.len() != before {
+            self.flush()?;
+        }
+        Ok(f)
     }
 
     /// `DrainPush`: up to `n` entries (all when `n <= 0`), oldest first; not removed.
@@ -206,6 +301,32 @@ impl Outbox {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ledger_survives_reopen_and_counts_collected_bills() {
+        let dir = std::env::temp_dir().join(format!("mmei-ledger-{}", std::process::id()));
+        let path = dir.join("outbox.rs.json");
+        let _ = std::fs::remove_file(&path);
+        let mut ob = Outbox::open(&path).unwrap();
+        let item = |d: &str| {
+            format!(
+                r#"{{"source_ref":"FO:1","payload":{{"header":{{"inv_date":"{d}"}},"lines":[{{"merged":{{"line_key":"k"}}}}]}}}}"#
+            )
+        };
+        ob.enqueue("FO:1", item("2999-12-31T00:00:00Z"), "1", "FO")
+            .unwrap();
+        ob.enqueue("FO:2", "{}".into(), "2", "FO").unwrap();
+        let since = ob.parity_since;
+        drop(ob);
+        let mut ob = Outbox::open(&path).unwrap();
+        assert_eq!(ob.parity_since, since);
+        // Far in the future: the bill is inside the window of a far-future cut-off.
+        let as_of = parity::cut_off(32_503_593_600_000 + 12 * 3_600_000);
+        let f = ob.parity_figures(as_of).unwrap();
+        assert_eq!(f.items[0].count, 1, "FO:2 has no inv_date");
+        assert_eq!(f.items[1].count, 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn durable_queue() {
