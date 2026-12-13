@@ -49,6 +49,9 @@ DECLARE @sql nvarchar(max) = N'';
 SELECT @sql = @sql + N'ALTER TABLE dbo.' + QUOTENAME(t) + N' ADD ' + QUOTENAME(c) + N' ' + ty + N' NULL;'
 FROM @cols WHERE COL_LENGTH(N'dbo.' + t, c) IS NULL;
 EXEC (@sql);
+-- The catalog shape types PaymentNo int; a POS WIN number is RVC * 100000000 + seq (numeric(11,0) in the vendor schema).
+IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.tmpPayment') AND name = N'PaymentNo' AND system_type_id = 56)
+    ALTER TABLE dbo.tmpPayment ALTER COLUMN PaymentNo bigint NULL;
 -- The catalog shape gives MoneyCardTrn only its synced columns (and MoneyCardAccount not at all): both are rebuilt with the
 -- vendor columns the money card batches use (identity keys, as POS WIN's tables), empty.
 IF OBJECT_ID(N'dbo.MoneyCardTrn', N'U') IS NOT NULL DROP TABLE dbo.MoneyCardTrn;
@@ -164,10 +167,10 @@ fn tender_lines(live: &Live, check: i64) -> Vec<String> {
     )
 }
 
-/// The payments: PmtCode, PmtDesc, PmtRef, AmountBase.
+/// The payment rows: PmtCode, PmtRef, AmountBase (only cash writes one, as POS WIN's frmPayCash does).
 fn payments(live: &Live, check: i64) -> Vec<String> {
     live.rows(
-        "SELECT PmtCode, PmtDesc, PmtRef, CAST(AmountBase AS decimal(18,0)) FROM dbo.tmpPayment WHERE CheckNo = @c \
+        "SELECT PmtCode, PmtRef, CAST(AmountBase AS decimal(18,0)) FROM dbo.tmpPayment WHERE CheckNo = @c \
          ORDER BY PaymentNo",
         &[Param::new("c", check)],
     )
@@ -216,10 +219,7 @@ fn a_money_card_tender_debits_the_card_on_the_check_then_posts_the_tender_line()
         tender_lines(&live, check),
         [format!("720|MONEYCARD|MONEYCARD|-115500|{CARD}")]
     );
-    assert_eq!(
-        payments(&live, check),
-        [format!("720|MONEYCARD|{CARD}|115500")]
-    );
+    assert_eq!(payments(&live, check), Vec::<String>::new());
     assert_eq!(total(&live, check), "0");
     assert_eq!(
         live.one(
@@ -278,7 +278,10 @@ fn a_member_points_tender_posts_the_store_points_mode_with_the_member_as_the_ref
         tender_lines(&live, check),
         ["750|POINTS|POINTS|-115500|M-0001"]
     );
-    assert_eq!(payments(&live, check), ["750|POINTS|M-0001|115500"]);
+    assert!(
+        payments(&live, check).is_empty(),
+        "only cash writes a payment row"
+    );
     assert_eq!(total(&live, check), "0");
 }
 
@@ -298,13 +301,10 @@ fn a_voucher_and_a_qr_transfer_post_their_store_mode_with_the_serial_as_the_refe
         tender_lines(&live, check),
         [
             "730|VOUCHER|VOUCHER|-50000|VC-0042",
-            "200|CASH|CASH|-65500|R-1"
+            "200|0|Cash Payment|-65500|"
         ]
     );
-    assert_eq!(
-        payments(&live, check),
-        ["730|VOUCHER|VC-0042|50000", "200|CASH|R-1|65500"]
-    );
+    assert_eq!(payments(&live, check), ["200|R-1|65500"]);
     assert_eq!(total(&live, check), "0");
 
     let qr_check = check_again(&live);
@@ -313,7 +313,7 @@ fn a_voucher_and_a_qr_transfer_post_their_store_mode_with_the_serial_as_the_refe
         tender_lines(&live, qr_check),
         ["740|QR|QR|-115500|FT2612060001"]
     );
-    assert_eq!(payments(&live, qr_check), ["740|QR|FT2612060001|115500"]);
+    assert!(payments(&live, qr_check).is_empty());
 }
 
 #[test]

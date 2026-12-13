@@ -19,12 +19,13 @@ use std::collections::HashMap;
 use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
     CommandStatus, OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckOpenPayload,
-    OrderCheckReopenPayload, OrderCheckResult, OrderCheckSplitPayload, OrderCheckVoidClosedPayload,
-    OrderCurrencyTenderPayload, OrderDepositSettlePayload, OrderDiscountApplyPayload,
-    OrderDiscountRemovePayload, OrderGiftcardTenderPayload, OrderItemNotePayload,
-    OrderItemPostPayload, OrderItemVoidPayload, OrderSendPayload, OrderTenderAddPayload,
-    OrderTenderRemovePayload, OrderRoundingSetPayload, OrderCheckOwnerPayload, OrderTipAddPayload, SyncCommand, check_aggregate, money_command_types as m,
-    order_aggregate, order_command_types as o, table_command_types as t,
+    OrderCheckOwnerPayload, OrderCheckReopenPayload, OrderCheckResult, OrderCheckSplitPayload,
+    OrderCheckVoidClosedPayload, OrderCurrencyTenderPayload, OrderDepositSettlePayload,
+    OrderDiscountApplyPayload, OrderDiscountRemovePayload, OrderGiftcardTenderPayload,
+    OrderItemNotePayload, OrderItemPostPayload, OrderItemVoidPayload, OrderRoundingSetPayload,
+    OrderSendPayload, OrderTenderAddPayload, OrderTenderRemovePayload, OrderTipAddPayload,
+    SyncCommand, check_aggregate, money_command_types as m, order_aggregate,
+    order_command_types as o, table_command_types as t,
 };
 use dl_parity_oracle::rules::Rules;
 use dl_parity_oracle::{EXIT_DIFFERENT, EXIT_EQUAL, compare, exit_code, report};
@@ -477,7 +478,12 @@ impl Agent<'_> {
                     cashier: CASHIER.to_owned(),
                 };
                 let s = self.seen();
-                self.go(&command(o::CHECK_OWNER, p.to_element(), &self.key(), Some(&s)));
+                self.go(&command(
+                    o::CHECK_OWNER,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
             }
             "deposit" => self.settle_deposit(),
             "release" => {
