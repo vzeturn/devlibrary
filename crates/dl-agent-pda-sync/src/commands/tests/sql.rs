@@ -142,25 +142,20 @@ fn every_batch_is_the_csharp_text_byte_for_byte() {
         ("PendingSendSeqs", b::PENDING_SEND_SEQS),
         ("SendOrder", b::SEND_ORDER),
         ("SetCovers", b::SET_COVERS),
-        ("TableInfo", b::TABLE_INFO),
-        ("TransferHeader", b::TRANSFER_HEADER),
-        ("TransferLineInfo", b::TRANSFER_LINE_INFO),
         ("LockCheck", b::LOCK_CHECK),
-        ("MergeLines", b::MERGE_LINES),
         ("MergeLineInfo", b::MERGE_LINE_INFO),
         ("CancelOrder", b::CANCEL_ORDER),
-        ("ReCalcBill", b::RE_CALC_BILL),
         ("MoveSourceLines", b::MOVE_SOURCE_LINES),
         ("MoveLine", b::MOVE_LINE),
-        ("MoveLineInfo", b::MOVE_LINE_INFO),
     ];
     // OpenCheck, PostItem, PostCombo and LogTrnMove moved past the C# text (SQL Server 2008 R2:
     // no TRY_CONVERT / THROW / STRING_SPLIT), VoidUnsent and VoidSent for POS WIN parity
     // (RT-2195: re-total with UpdateSUMTmpInvoice): the pin files hold them, and `sql_2008_compat`
-    // guards their constructs.
+    // guards their constructs. TableInfo, TransferHeader, TransferLineInfo, MergeLines, ReCalcBill and MoveLineInfo
+    // left it for POS WIN parity too (RT-2195; `parity_replay_live` is their oracle now).
     assert_eq!(
         cs.len(),
-        rust.len() + 6,
+        rust.len() + 12,
         "every C# batch has its Rust constant"
     );
     for (name, text) in rust {
@@ -222,22 +217,10 @@ fn sha256(text: &str) -> String {
 #[test]
 fn multi_line_batches_are_the_legacy_text_byte_for_byte() {
     // TableCommandSqlTests: SHA-256 of the legacy constant, line endings normalised.
-    for (text, pin) in [
-        (
-            b::TABLE_INFO,
-            "9C011A3C577192D8B8949B4A7A920B48521BD07E3D5808DC5467D4516110AEFF",
-        ),
-        (
-            b::CANCEL_ORDER,
-            "7A6AFA2AA8692C545F81742F2AE3F24514D443CD06DC22962BA1A0409E27B51B",
-        ),
-        (
-            b::RE_CALC_BILL,
-            "736AB5355BCF4BB451EEC589BF32E709C502EA2E7FB8FAA48035F011BC751388",
-        ),
-    ] {
-        assert_eq!(sha256(text), pin);
-    }
+    assert_eq!(
+        sha256(b::CANCEL_ORDER),
+        "7A6AFA2AA8692C545F81742F2AE3F24514D443CD06DC22962BA1A0409E27B51B"
+    );
 }
 
 #[test]
@@ -251,20 +234,8 @@ fn covers_batch_is_the_legacy_text_byte_for_byte() {
 #[test]
 fn one_statement_batches_are_the_legacy_service_statements() {
     assert_eq!(
-        b::TRANSFER_HEADER,
-        "UPDATE dbo.TmpInvoice SET TableNo = @ToTableNo WHERE CheckNo = @CheckNo AND RVC = @RVCNo"
-    );
-    assert_eq!(
-        b::TRANSFER_LINE_INFO,
-        "UPDATE dbo.tmpTrnInfo SET TableNo = @ToTableNo WHERE CheckNo = @CheckNo"
-    );
-    assert_eq!(
         b::LOCK_CHECK,
         "SELECT CheckNo, Status FROM dbo.TmpInvoice WITH (UPDLOCK, HOLDLOCK) WHERE CheckNo = @CheckNo AND RVC = @RVCNo"
-    );
-    assert_eq!(
-        b::MERGE_LINES,
-        "UPDATE dbo.TmpTrn SET CheckNo = @Target WHERE CheckNo = @Source AND RVC = @RVCNo"
     );
     assert_eq!(
         b::MERGE_LINE_INFO,
@@ -277,10 +248,6 @@ fn one_statement_batches_are_the_legacy_service_statements() {
     assert_eq!(
         b::MOVE_LINE,
         "UPDATE dbo.TmpTrn SET CheckNo = @ToCheckNo WHERE TrnSeq = @TrnSeq AND CheckNo = @FromCheckNo AND RVC = @RVCNo"
-    );
-    assert_eq!(
-        b::MOVE_LINE_INFO,
-        "UPDATE dbo.tmpTrnInfo SET CheckNo = @ToCheckNo WHERE TrnNo = @TrnNo AND CheckNo = @FromCheckNo"
     );
 }
 

@@ -18,14 +18,17 @@ use std::collections::HashMap;
 
 use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
-    CommandStatus, OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckOpenPayload,
-    OrderCheckOwnerPayload, OrderCheckReopenPayload, OrderCheckResult, OrderCheckSplitPayload,
-    OrderCheckVoidClosedPayload, OrderCurrencyTenderPayload, OrderDepositSettlePayload,
-    OrderDiscountApplyPayload, OrderDiscountRemovePayload, OrderFocSettlePayload,
-    OrderGiftcardTenderPayload, OrderItemNotePayload, OrderItemPostPayload, OrderItemQtyPayload,
-    OrderItemVoidPayload, OrderRoundingSetPayload, OrderSendPayload, OrderTenderAddPayload,
+    CommandStatus, OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckExpectation,
+    OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckOwnerPayload, OrderCheckReopenPayload,
+    OrderCheckResult, OrderCheckSplitPayload, OrderCheckVoidClosedPayload, OrderCoversPayload,
+    OrderCurrencyTenderPayload, OrderDepositSettlePayload, OrderDiscountApplyPayload,
+    OrderDiscountRemovePayload, OrderFocSettlePayload, OrderGiftcardTenderPayload,
+    OrderItemNotePayload, OrderItemPostPayload, OrderItemQtyPayload, OrderItemVoidPayload,
+    OrderItemsMovePayload, OrderPoNumberPayload, OrderRoundingSetPayload, OrderSendPayload,
+    OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload,
     OrderTenderRemovePayload, OrderTipAddPayload, SyncCommand, check_aggregate,
-    money_command_types as m, order_aggregate, order_command_types as o, table_command_types as t,
+    money_command_types as m, multi_check_aggregate, order_aggregate, order_command_types as o,
+    table_command_types as t,
 };
 use dl_parity_oracle::rules::Rules;
 use dl_parity_oracle::{EXIT_DIFFERENT, EXIT_EQUAL, compare, exit_code, report};
@@ -131,6 +134,8 @@ struct Agent<'a> {
     line: i64,
     /// Second sale line of the split scenario (phase `baseline2`).
     line2: i64,
+    check2: i64,
+    table: &'static str,
 }
 
 impl Agent<'_> {
@@ -167,7 +172,7 @@ impl Agent<'_> {
     fn open(&mut self) -> String {
         let open = OrderCheckOpenPayload {
             rvc_no: RVC,
-            table_no: "T01".to_owned(),
+            table_no: self.table.to_owned(),
             num_guest: 2,
             cashier: CASHIER.to_owned(),
         };
@@ -306,8 +311,112 @@ impl Agent<'_> {
         seq
     }
 
+    /// A second open, sent check with one line on T02; `check` stays the T01 one.
+    fn second(&mut self) {
+        let first = (self.check, self.line, self.line2);
+        self.table = "T02";
+        self.open_post_send(1);
+        self.check2 = self.check;
+        (self.check, self.line, self.line2) = first;
+    }
+
+    fn multi(&self, verb: &str, payload: dl_json::Value, other: i64) {
+        let (key, _) = multi_check_aggregate::keys(RVC, self.check, other);
+        // A multi-check verb carries its expected states in checks[]; an expected_hash is refused.
+        let c = command(verb, payload, &key, None);
+        let r = deliver(&self.cfg, &c);
+        if r.status != CommandStatus::Applied {
+            eprintln!("AGENT {} refused: {:?} {:?}", c.type_, r.status, r.reason);
+        }
+    }
+
+    fn expectations(&self) -> Vec<OrderCheckExpectation> {
+        [self.check, self.check2]
+            .into_iter()
+            .map(|check_no| OrderCheckExpectation {
+                check_no,
+                expected: self.t.seen_on(&self.db, check_no),
+            })
+            .collect()
+    }
+
+    fn table_change(&mut self, table: &str, num_guest: i32) {
+        let p = OrderTableChangePayload {
+            rvc_no: RVC,
+            check_no: self.check,
+            table_no: table.to_owned(),
+            num_guest,
+            cashier: CASHIER.to_owned(),
+        };
+        let s = self.seen();
+        self.go(&command(
+            t::TABLE_CHANGE,
+            p.to_element(),
+            &self.key(),
+            Some(&s),
+        ));
+    }
+
     fn phase(&mut self, name: &str) {
         match name {
+            "second" => self.second(),
+            "itemsmove" => {
+                let p = OrderItemsMovePayload {
+                    rvc_no: RVC,
+                    from_check_no: self.check,
+                    to_check_no: self.check2,
+                    trn_seqs: vec![self.line2],
+                    cashier: CASHIER.to_owned(),
+                    checks: self.expectations(),
+                };
+                self.multi(t::ITEMS_MOVE, p.to_element(), self.check2);
+            }
+            "merge" => {
+                let p = OrderCheckMergePayload {
+                    rvc_no: RVC,
+                    target_check_no: self.check2,
+                    source_check_no: self.check,
+                    cashier: CASHIER.to_owned(),
+                    checks: self.expectations(),
+                };
+                self.multi(t::CHECK_MERGE, p.to_element(), self.check2);
+            }
+            "tablechange" => self.table_change("T02", 3),
+            "tabletransfer" => {
+                let p = OrderTableTransferPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    to_table_no: "T02".to_owned(),
+                    cashier: CASHIER.to_owned(),
+                };
+                let s = self.seen();
+                self.go(&command(
+                    t::TABLE_TRANSFER,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
+            }
+            "covers" => {
+                let p = OrderCoversPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    num_guest: 4,
+                    num_child: 1,
+                    cashier: CASHIER.to_owned(),
+                };
+                let s = self.seen();
+                self.go(&command(o::COVERS, p.to_element(), &self.key(), Some(&s)));
+            }
+            "ponumber" => {
+                let p = OrderPoNumberPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    po_number: Some("PO-7788".to_owned()),
+                };
+                let key = OrderPoNumberPayload::aggregate_key(RVC, self.check);
+                self.go(&command(t::PO_NUMBER, p.to_element(), &key, None));
+            }
             "baseline" => self.baseline(),
             "baseline2" => self.open_post_send(2),
             // cancelempty.yaml: a cutoff far in the future makes the new check "stale".
@@ -704,6 +813,8 @@ fn replay(name: &str, text: &str) {
         check: 0,
         line: 0,
         line2: 0,
+        check2: 0,
+        table: "T01",
     };
     let rules = Rules::parse(RULES).unwrap();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -884,6 +995,39 @@ fn replay_foc() {
 #[test]
 fn replay_itemqty() {
     replay("itemqty", include_str!("../scenarios/itemqty.yaml"));
+}
+
+#[test]
+fn replay_itemsmove() {
+    replay("itemsmove", include_str!("../scenarios/itemsmove.yaml"));
+}
+
+#[test]
+fn replay_merge() {
+    replay("merge", include_str!("../scenarios/merge.yaml"));
+}
+
+#[test]
+fn replay_tablechange() {
+    replay("tablechange", include_str!("../scenarios/tablechange.yaml"));
+}
+
+#[test]
+fn replay_tabletransfer() {
+    replay(
+        "tabletransfer",
+        include_str!("../scenarios/tabletransfer.yaml"),
+    );
+}
+
+#[test]
+fn replay_covers() {
+    replay("covers", include_str!("../scenarios/covers.yaml"));
+}
+
+#[test]
+fn replay_ponumber() {
+    replay("ponumber", include_str!("../scenarios/ponumber.yaml"));
 }
 
 #[test]

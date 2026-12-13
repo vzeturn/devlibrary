@@ -220,6 +220,7 @@ fn tables() -> Vec<D> {
             vec![
                 built(b::MERGE_LINES, &t::merge_lines_parameters(&merge)).v("lines"),
                 built(b::MERGE_LINE_INFO, &t::merge_line_info_parameters(&merge)).v("lineInfo"),
+                built(b::MERGE_CLOSE_SOURCE, &t::merge_close_parameters(&merge)).v("closeSource"),
             ],
         ),
         d(

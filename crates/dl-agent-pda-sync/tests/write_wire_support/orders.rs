@@ -293,7 +293,7 @@ pub fn scenarios() -> Vec<Scenario> {
             ),
             &[
                 "UPDATE dbo.TmpInvoice SET TableNo = @ToTableNo",
-                "UPDATE dbo.tmpTrnInfo SET TableNo = @ToTableNo",
+                "UPDATE dbo.tmpTrnInfo SET TableNo = @T WHERE CheckNo = @C",
             ],
         ),
         framed(
@@ -322,7 +322,7 @@ pub fn scenarios() -> Vec<Scenario> {
             &[
                 "UPDATE dbo.TmpTrn SET CheckNo = @Target",
                 "UPDATE dbo.tmpTrnInfo SET CheckNo = @Target",
-                "pda.spCancelOrder body inlined",
+                "DELETE FROM dbo.tmpInvoiceInfo WHERE CheckNo = @CheckNo",
                 "EXEC dbo.UpdateTmpInvoice @CheckNo",
             ],
         ),

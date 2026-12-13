@@ -15,6 +15,10 @@ IF COL_LENGTH(N'dbo.tmpTrnInfo', N'TableNo') IS NOT NULL
 IF COL_LENGTH(N'dbo.tablelist', N'TableStatus') IS NOT NULL
     EXECUTE sys.sp_executesql N'GRANT UPDATE ON OBJECT::dbo.tablelist (TableStatus) TO [pda_sync];';
 
+-- A bill that changes table takes the next sub-table of the new one (POS WIN frmTableInfo, RT-2195).
+IF COL_LENGTH(N'dbo.tmpInvoice', N'SubTableNo') IS NOT NULL
+    EXECUTE sys.sp_executesql N'GRANT UPDATE ON OBJECT::dbo.tmpInvoice (SubTableNo) TO [pda_sync];';
+
 -- order.check_merge and order.items_move: the lines and their line info change check.
 IF COL_LENGTH(N'dbo.tmpTrn', N'CheckNo') IS NOT NULL
     EXECUTE sys.sp_executesql N'GRANT UPDATE ON OBJECT::dbo.tmpTrn (CheckNo) TO [pda_sync];';
