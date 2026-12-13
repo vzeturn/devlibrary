@@ -1,10 +1,10 @@
-//! Launcher self-update: design + guarded stub (phase 2; ADR 0016 decision 4).
+//! Launcher self-update (phase 2; ADR 0016 decision 4), reachable only through the
+//! launcher_updates flag (default off).
 //!
 //! The launcher is the service binary, so replacing it is the one step that can strand a
 //! machine. The planned mechanism is the 1.x one: stage `launcher.new`, rename-swap on exit,
-//! keep `launcher.prev`. Until that is built and canaried, [`plan`] only answers *whether*
-//! an update would be allowed, and [`apply`] always refuses, so nothing can enable it by
-//! accident.
+//! keep `launcher.prev`. [`plan`] answers whether an update is allowed and
+//! [`check_and_swap`] performs it, only when the flag is on.
 
 use crate::Error;
 use crate::manifest::{Kind, PackageManifest, TrustedKeys, parse_version};
@@ -48,14 +48,6 @@ pub fn plan(
         return Ok(Plan::Skip("a payload update is in flight".into()));
     }
     Ok(Plan::Eligible(m.version.clone()))
-}
-
-/// The public entry stays refused: nothing in this build calls [`Swap`] (ADR 0016 phase 2,
-/// enabled only after the live Windows rollback test).
-pub fn apply(_m: &PackageManifest) -> Result<(), Error> {
-    Err(Error::Store(
-        "launcher self-update is not enabled in this build".into(),
-    ))
 }
 
 /// Unconfirmed starts of a swapped-in launcher after which the previous exe is restored.

@@ -316,7 +316,10 @@ mod tests {
         back.verify(&t).unwrap();
         let mut forged = back.clone();
         forged.kind = Some("content".into());
-        assert!(forged.verify(&t).is_err(), "kind is covered by the signature");
+        assert!(
+            forged.verify(&t).is_err(),
+            "kind is covered by the signature"
+        );
     }
 
     #[test]

@@ -209,6 +209,19 @@ fn manifest_404_means_no_release() {
 }
 
 #[test]
+fn manifest_kind_adds_query() {
+    let hub = FakeHub::default();
+    hub.push(200, "{}");
+    let c = HubClient::new(Box::new(hub.clone()), identity(&["https://a"]));
+    c.manifest_kind("dl-agent", "stable", Some("launcher"))
+        .unwrap();
+    assert_eq!(
+        hub.seen()[0].url,
+        "https://a/v1/releases/dl-agent/stable?kind=launcher"
+    );
+}
+
+#[test]
 fn download_signs_hub_urls_only() {
     let hub = FakeHub::default();
     hub.push(200, "bin").push(200, "cdn");

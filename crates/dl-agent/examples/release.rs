@@ -34,7 +34,10 @@ fn main() -> ExitCode {
         .filter(|a| a.starts_with("--"))
         .collect();
     let (urgent, required) = (flags.contains(&"--urgent"), flags.contains(&"--required"));
-    let kind = flags.iter().find_map(|f| f.strip_prefix("--kind=")).map(str::to_string);
+    let kind = flags
+        .iter()
+        .find_map(|f| f.strip_prefix("--kind="))
+        .map(str::to_string);
     if let Some(bad) = flags
         .iter()
         .find(|f| !["--urgent", "--required"].contains(f) && !f.starts_with("--kind="))
@@ -126,7 +129,12 @@ fn sign_sql(seed_path: &str, key_id: &str, bundle_path: &str) -> Result<String, 
     Ok(dl_json::to_string(&b.to_json()))
 }
 
-fn sign(a: &[String], urgent: bool, required: bool, kind: Option<String>) -> Result<String, String> {
+fn sign(
+    a: &[String],
+    urgent: bool,
+    required: bool,
+    kind: Option<String>,
+) -> Result<String, String> {
     let seed = read_seed(&a[0])?;
     let targets: Vec<&str> = a[5].split(',').collect();
     let urls: Vec<&str> = a[6].split(',').collect();

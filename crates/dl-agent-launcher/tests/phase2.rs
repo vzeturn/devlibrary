@@ -9,7 +9,7 @@ use dl_agent_launcher::boot::{BootMarker, Recovery};
 use dl_agent_launcher::bootstrap::install_embedded;
 use dl_agent_launcher::identity::adopt;
 use dl_agent_launcher::manifest::{Kind, PackageManifest};
-use dl_agent_launcher::selfupdate::{Plan, apply, plan};
+use dl_agent_launcher::selfupdate::{Plan, plan};
 use dl_agent_launcher::store::{FsStore, Store};
 
 fn tmp(name: &str) -> PathBuf {
@@ -158,7 +158,6 @@ fn launcher_self_update_is_guarded_and_disabled() {
     let mut p = m.clone();
     p.kind = Kind::Payload;
     assert!(plan("2.0.0", &p, true, false).is_err());
-    assert!(apply(&m).is_err());
 }
 
 #[test]

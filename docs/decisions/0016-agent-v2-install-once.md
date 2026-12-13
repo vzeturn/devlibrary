@@ -106,15 +106,19 @@ embedded-payload migration, hub endpoints.
   `previous/` directory would clash with the store's `previous` pointer. Test: `tests/migration.rs`.
 - **Content packs** are zip files extracted by `dl-zip` into `content/<ver>.tmp`, then renamed, with
   `content-current`/`content-previous` pointers; hostile names are refused.
-- **Launcher self-update** stays a guarded stub: `plan` allows only a newer, `required` launcher manifest with no
-  payload update in flight; `apply` always refuses ("not enabled"). Design to enable later: stage
-  `launcher.new`, rename-swap, keep `launcher.prev`, boot-marker rollback.
+- **Launcher self-update** is gated by the `launcher_updates` flag (default off): `plan` allows only a newer,
+  `required` launcher manifest with no payload update in flight; `check_and_swap` stages `launcher.new`,
+  rename-swaps, keeps `launcher.prev`, boot-marker rollback. The old `apply` stub is removed.
+- **Hub adapter and flags (slice 1)**: `dl-agent-launcher-bin/src/hub.rs` implements `Hub` over the 1.x signed
+  `HubClient` (`manifest_kind` adds `?kind=`). Release keys are compiled in from `DL_AGENT_RELEASE_KEYS`
+  (`keys::trusted_from_spec`, same release guard in the bin `build.rs`). Flags live in `<data>/launcher.json`
+  (`config::LauncherConfig`): `payload_updates`, `launcher_updates`, `launcher_required`, `channel`,
+  `interval_s`; missing file or all false means no hub access at all.
 
 ## Phase 2 status
 
-Before a canary: the real HTTP hub adapter (signed requests, update polling for payload/content/launcher in the
-launcher bin); a payload that writes `payload.alive`; building the `embed-payload` release; a live Windows test
+Before a canary: canary wiring; a payload that writes `payload.alive`; building the `embed-payload` release; a live Windows test
 of migration (1.4.x agent_update installs the launcher, service restarts, payload runs, identity kept) and of
-rollback; enabling launcher self-update only after that. Done in the library (not wired, `apply` still refuses):
+rollback; enabling launcher self-update only after that. Done in the library (flag off by default):
 `selfupdate::Swap` (stage `launcher.new` after size+sha256 check, rename-swap keeping `launcher.prev`, `launcher.swap`
 start counter, restore of `launcher.prev` after 3 unconfirmed starts), tested in `tests/selfswap.rs`.

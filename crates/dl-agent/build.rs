@@ -32,9 +32,9 @@ fn check(keys: &str) -> Result<(), String> {
         }
         let b64 = b64.trim();
         let ok_key = b64.len() >= 43
-            && b64
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=' | b'-' | b'_'));
+            && b64.bytes().all(|b| {
+                b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=' | b'-' | b'_')
+            });
         if !ok_key {
             return Err("has a malformed public key".into());
         }
