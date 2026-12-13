@@ -4,6 +4,16 @@ use core::fmt;
 pub mod codes {
     /// `ERROR_ACCESS_DENIED`: the caller lacks the rights (often: not elevated).
     pub const ACCESS_DENIED: u32 = 5;
+    /// `ERROR_FILE_NOT_FOUND`: on `ChangeServiceConfigW`, the service's registry key is gone
+    /// while the SCM still holds the service (see [`restore_missing_key`](crate::scm::restore_missing_key));
+    /// on `StartServiceW`, its program file is missing.
+    pub const FILE_NOT_FOUND: u32 = 2;
+    /// `ERROR_PATH_NOT_FOUND`.
+    pub const PATH_NOT_FOUND: u32 = 3;
+    /// `ERROR_VIRUS_INFECTED`: the antivirus blocked the file.
+    pub const VIRUS_INFECTED: u32 = 225;
+    /// `ERROR_VIRUS_DELETED`: the antivirus removed the file.
+    pub const VIRUS_DELETED: u32 = 226;
     /// `ERROR_SERVICE_DOES_NOT_EXIST`.
     pub const SERVICE_DOES_NOT_EXIST: u32 = 1060;
     /// `ERROR_SERVICE_NOT_ACTIVE`: stopping a service that is not running.

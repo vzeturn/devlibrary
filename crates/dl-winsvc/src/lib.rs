@@ -3,7 +3,12 @@
 mod error;
 mod raw;
 mod runtime;
+mod svckey;
 mod wide;
+
+#[cfg(windows)]
+#[path = "sys_reg_windows.rs"]
+mod sys_reg;
 
 #[cfg(windows)]
 #[path = "sys_windows.rs"]
