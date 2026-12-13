@@ -115,4 +115,6 @@ embedded-payload migration, hub endpoints.
 Before a canary: the real HTTP hub adapter (signed requests, update polling for payload/content/launcher in the
 launcher bin); a payload that writes `payload.alive`; building the `embed-payload` release; a live Windows test
 of migration (1.4.x agent_update installs the launcher, service restarts, payload runs, identity kept) and of
-rollback; enabling launcher self-update only after that.
+rollback; enabling launcher self-update only after that. Done in the library (not wired, `apply` still refuses):
+`selfupdate::Swap` (stage `launcher.new` after size+sha256 check, rename-swap keeping `launcher.prev`, `launcher.swap`
+start counter, restore of `launcher.prev` after 3 unconfirmed starts), tested in `tests/selfswap.rs`.

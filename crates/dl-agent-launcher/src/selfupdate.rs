@@ -41,7 +41,109 @@ pub fn plan(
     Ok(Plan::Eligible(m.version.clone()))
 }
 
-/// Not implemented on purpose: see the module doc.
+/// The public entry stays refused: nothing in this build calls [`Swap`] (ADR 0016 phase 2,
+/// enabled only after the live Windows rollback test).
 pub fn apply(_m: &PackageManifest) -> Result<(), Error> {
     Err(Error::Store("launcher self-update is not enabled in this build".into()))
+}
+
+/// Unconfirmed starts of a swapped-in launcher after which the previous exe is restored.
+pub const MAX_SWAP_ATTEMPTS: u64 = 3;
+
+/// What [`Swap::recover`] did.
+#[derive(Debug, PartialEq, Eq)]
+pub enum SwapRecovery {
+    /// No swap pending (or already confirmed).
+    Clean,
+    /// A swap is pending and still within its attempts.
+    Pending(u64),
+    /// The new exe never got confirmed; `launcher.prev` was restored. Exit so the SCM restarts.
+    RestoredPrevious,
+}
+
+/// Rename-swap of the launcher exe (the 1.x technique): stage `launcher.new` next to the exe,
+/// move the exe to `launcher.prev`, move the new one in, count unconfirmed starts in
+/// `launcher.swap`, and restore `launcher.prev` if the new exe is never confirmed.
+pub struct Swap {
+    exe: std::path::PathBuf,
+}
+
+impl Swap {
+    /// For the launcher exe at `exe`; the side files live in the same directory.
+    pub fn new(exe: &std::path::Path) -> Swap {
+        Swap { exe: exe.to_path_buf() }
+    }
+
+    fn side(&self, ext: &str) -> std::path::PathBuf {
+        let mut n = self.exe.as_os_str().to_owned();
+        n.push(".");
+        n.push(ext);
+        n.into()
+    }
+
+    fn io(what: &str, e: std::io::Error) -> Error {
+        Error::Store(format!("{what}: {e}"))
+    }
+
+    fn attempts(&self) -> Option<u64> {
+        std::fs::read_to_string(self.side("swap")).ok()?.trim().parse().ok()
+    }
+
+    /// Writes the verified bytes to `launcher.new` (never touches the running exe).
+    pub fn stage(&self, m: &PackageManifest, bytes: &[u8]) -> Result<(), Error> {
+        if m.kind != Kind::Launcher {
+            return Err(Error::Manifest(format!("not a launcher manifest: {}", m.kind.as_str())));
+        }
+        m.check_bytes(bytes)?;
+        let (new, tmp) = (self.side("new"), self.side("new.tmp"));
+        std::fs::write(&tmp, bytes).map_err(|e| Self::io("stage launcher", e))?;
+        std::fs::rename(&tmp, &new).map_err(|e| Self::io("stage launcher", e))
+    }
+
+    /// Swaps the staged exe in. A failed second rename puts the old exe back. The caller then
+    /// exits so the service manager starts the new exe.
+    pub fn swap(&self) -> Result<(), Error> {
+        let (new, prev) = (self.side("new"), self.side("prev"));
+        if !new.is_file() {
+            return Err(Error::Store("no staged launcher".into()));
+        }
+        let _ = std::fs::remove_file(&prev);
+        std::fs::rename(&self.exe, &prev).map_err(|e| Self::io("keep launcher.prev", e))?;
+        if let Err(e) = std::fs::rename(&new, &self.exe) {
+            let _ = std::fs::rename(&prev, &self.exe);
+            return Err(Self::io("swap launcher", e));
+        }
+        std::fs::write(self.side("swap"), "0").map_err(|e| Self::io("swap marker", e))
+    }
+
+    /// Run first on every start of the (possibly new) launcher: counts the start, and after
+    /// [`MAX_SWAP_ATTEMPTS`] unconfirmed starts restores `launcher.prev`.
+    pub fn recover(&self) -> Result<SwapRecovery, Error> {
+        let Some(n) = self.attempts() else {
+            return Ok(SwapRecovery::Clean);
+        };
+        if n >= MAX_SWAP_ATTEMPTS {
+            let prev = self.side("prev");
+            if prev.is_file() {
+                let bad = self.side("bad");
+                let _ = std::fs::remove_file(&bad);
+                std::fs::rename(&self.exe, &bad).map_err(|e| Self::io("set aside bad launcher", e))?;
+                if let Err(e) = std::fs::rename(&prev, &self.exe) {
+                    let _ = std::fs::rename(&bad, &self.exe);
+                    return Err(Self::io("restore launcher.prev", e));
+                }
+                let _ = std::fs::remove_file(self.side("swap"));
+                return Ok(SwapRecovery::RestoredPrevious);
+            }
+            let _ = std::fs::remove_file(self.side("swap"));
+            return Ok(SwapRecovery::Clean);
+        }
+        std::fs::write(self.side("swap"), (n + 1).to_string()).map_err(|e| Self::io("swap marker", e))?;
+        Ok(SwapRecovery::Pending(n + 1))
+    }
+
+    /// The new launcher ran healthy (payload confirmed): drop the marker.
+    pub fn confirm(&self) {
+        let _ = std::fs::remove_file(self.side("swap"));
+    }
 }
