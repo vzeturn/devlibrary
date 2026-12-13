@@ -13,7 +13,9 @@
  * `irm <hub>/install.ps1 | iex` on 5.1. A build that predates `dl-agent install` is installed by
  * the previous script (`/install/legacy.ps1`, `./legacyScript.ts`) with the same options.
  * Kept free of backticks and dollar-brace so it can live in a raw template literal; the hub
- * origin replaces `__HUB__`, the hub list `__HUBS__`.
+ * origin replaces `__HUB__`, the hub list `__HUBS__`. The hand-off itself (`./service`, RT-3073)
+ * recreates a service key Windows lost, fixes known failures and retries once, and runs detached
+ * as a one-shot SYSTEM task so a closed window or a dropped session does not stop it.
  */
 import { demoModulesPs } from '../domain/demo';
 import { ARRIVAL_LEGACY_SQL_BODY } from './arrival';
@@ -21,6 +23,7 @@ import { DEMO_BLOCK } from './demo';
 import { legacyInstallScript } from './legacyScript';
 import { prereqBlock } from './prereq';
 import { rootCertsBlock } from './rootCerts';
+import { SERVICE_BLOCK } from './service';
 
 const SCRIPT = String.raw`# DevLibrary Agent installer. PowerShell as Administrator:
 #   Windows 10 / Server 2016 and newer:   irm __HUB__/install.ps1 | iex
@@ -333,6 +336,17 @@ function Install-Agent {
     $Exe = Join-Path $pf ('DevLibrary\' + $Product + '\' + $Product + '.exe')
     $Data = Join-Path $env:ProgramData $Product
     $InstallDir = Split-Path $Exe
+    # RT-3073: a detached install still running (window closed, session dropped) is followed, never doubled.
+    $running = Get-InstallRun $Data
+    if ($running) {
+      Say 'An install started earlier is still running; following it instead of starting a second one.'
+      $run = Wait-InstallRun $running
+      Remove-InstallTask
+      Remove-RunSecrets $Data
+      Get-ChildItem -Path $InstallDir -Filter ($Product + '-setup-*') -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+      if ($run.Rc -eq 0) { $DlState.Done = $true; return }
+      Warn ('The earlier install ended with exit ' + $run.Rc + '; running it again with the known fixes.')
+    }
 
     # The build to download: the target's, else -Channel's, else the channel this machine follows.
     $version = ''
@@ -422,8 +436,8 @@ function Install-Agent {
       if ($legacy) { $env:DL_AGENT_SQL_LEGACY = $legacy; $env:DL_AGENT_SQL_LEGACY_FROM = $St.SqlFrom }
       $legacy = $null
     }
-    & $tmp @argv
-    $rc = $LASTEXITCODE
+    Invoke-Handoff $tmp $argv $Data $Exe
+    $rc = $DlState.Rc
     if ($rc -eq 73) { Stop-Install 73 'Windows con giu service cu (dang cho xoa) / Windows still holds the old service (marked for deletion).' 'Dong Services/Task Manager hoac khoi dong lai may roi chay lai lenh / Close Services and Task Manager or restart the PC, then run the same command again.' }
     if ($rc -ne 0) { Stop-Install $rc ('The install stopped (exit ' + $rc + ').') 'Fix what the agent named above, then run the same command again: it keeps this machine''s identity.' }
     $DlState.Done = $true
@@ -446,6 +460,7 @@ function Install-Agent {
 }
 
 __DEMO_BLOCK__
+__SERVICE_BLOCK__
 Install-Agent
 if ($DlState.Demo) {
   try { if ($DlState.Done) { Invoke-Demo } }
@@ -478,6 +493,8 @@ export function installScript(origin: string, hubs: readonly string[] = [], arri
     .join(prereqBlock())
     .split('__ROOT_CERTS_BLOCK__')
     .join(rootCertsBlock())
+    .split('__SERVICE_BLOCK__')
+    .join(SERVICE_BLOCK)
     .split('__DEMO_BLOCK__')
     .join(DEMO_BLOCK.split('__DEMO_MODULES__').join(demoModulesPs()))
     .split('__ARRIVAL_SQL__')
