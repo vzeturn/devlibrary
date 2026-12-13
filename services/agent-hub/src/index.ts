@@ -4,12 +4,14 @@ import { hubUrls, primaryHost, servedOnFallback } from './domain/hubUrls';
 import { HttpError, logError } from './lib/http';
 import { NONCE_TTL_SECONDS } from './middleware/signature';
 import { pruneNonces } from './repo/agents';
+import { pruneRate } from './repo/installReports';
 import { reconcileEdgeCerts } from './services/edgeCert';
 import { adminRoutes } from './routes/admin';
 import { mcpRoutes } from './routes/mcp';
 import { deployRoutes } from './routes/deploy';
 import { agentRoutes } from './routes/agent';
 import { benchRoutes } from './routes/bench';
+import { installReportRoutes } from './routes/installReport';
 import { installRoutes, installScriptResponse, uninstallScriptResponse } from './routes/install';
 import { productRoutes } from './routes/products';
 import { rtRoutes } from './routes/rt';
@@ -27,6 +29,7 @@ app.use('*', async (c, next) => {
 app.get('/healthz', (c) => c.json({ ok: true }));
 app.get('/install.ps1', (c) => installScriptResponse(c.req.url, hubUrls(c.env.HUB_URLS)));
 app.get('/uninstall.ps1', (c) => uninstallScriptResponse(c.req.url));
+app.route('/install', installReportRoutes);
 app.route('/install', installRoutes);
 app.route('/products', productRoutes);
 app.route('/v1', agentRoutes);
@@ -60,6 +63,12 @@ export default {
     ctx.waitUntil(
       pruneNonces(env.DB, nowSeconds() - NONCE_TTL_SECONDS).catch((err: unknown) => {
         logError('prune_nonces_failed', err);
+        throw err;
+      }),
+    );
+    ctx.waitUntil(
+      pruneRate(env.DB, Math.floor(nowSeconds() / 600) - 6).catch((err: unknown) => {
+        logError('prune_install_report_rate_failed', err);
         throw err;
       }),
     );

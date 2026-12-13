@@ -361,6 +361,27 @@ const TOOLS: ToolDef[] = [
       adminJson(ctx, `/admin/reports${qs({ tenant_id: optArg(a, 'tenant_id', ID), severity: optArg(a, 'severity', /^(info|warning|error|critical)$/) })}`),
   },
   {
+    name: 'list_install_reports',
+    access: 'read',
+    description:
+      'install.ps1 runs reported by customer PCs (RT-3072): failures with step, exit code, versions, OS, redacted log tail. Filter by customer (tenant id), since (unix seconds), outcome. group=failures lists the failure fingerprints with counts instead.',
+    inputSchema: obj({
+      customer: str('Tenant id (optional).'),
+      since: { type: 'number', description: 'Unix seconds (optional).' },
+      outcome: { type: 'string', enum: ['success', 'failure'] },
+      group: { type: 'string', enum: ['failures'] },
+    }),
+    run: (ctx, a) => {
+      const since = optInt(a, 'since', 0);
+      const sinceQ = since === undefined ? undefined : String(since);
+      if (optArg(a, 'group', /^failures$/)) return adminJson(ctx, `/admin/install-failures${qs({ since: sinceQ })}`);
+      return adminJson(
+        ctx,
+        `/admin/install-reports${qs({ tenant_id: optArg(a, 'customer', ID), since: sinceQ, outcome: optArg(a, 'outcome', /^(success|failure)$/) })}`,
+      );
+    },
+  },
+  {
     name: 'list_admin_audit',
     access: 'read',
     description:
