@@ -110,6 +110,10 @@ fn every_order_statement_resolves() {
     ok(le::LINE_NOTE, &[Param::new("TrnSeq", 3i64)]);
     ok(le::SET_NOTE, &le::set_note_parameters(3, "no ice"));
     ok(
+        le::SET_QTY,
+        &le::set_qty_parameters(4, 9001, 3, dl_decimal::Decimal::from(2), "TST"),
+    );
+    ok(
         ck::CHANGE_OWNER,
         &ck::check_owner_parameters(&p::OrderCheckOwnerPayload {
             rvc_no: 4,
@@ -267,6 +271,8 @@ fn every_table_statement_resolves() {
         cashier: "AN".into(),
         ..p::OrderItemsMovePayload::default()
     };
+    ok(b::MOVE_GROUP_LINES, &t::move_group_parameters(&mv, 3));
+    ok(b::MOVE_GROUP_TAKES, &t::move_group_parameters(&mv, 3));
     ok(b::MOVE_LINE, &t::move_line_parameters(&mv, 3));
     ok(b::MOVE_LINE_INFO, &t::move_line_info_parameters(&mv, 3));
     ok(b::LOG_TRN_MOVE, &t::log_trn_move_parameters(&mv, &[3, 4]));

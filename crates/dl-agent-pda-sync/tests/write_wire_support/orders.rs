@@ -118,6 +118,11 @@ fn item_lines() -> Vec<u8> {
     rows(&["TrnSeq"], &[&[V::I(2)], &[V::I(3)]])
 }
 
+/// The rows that move with line `seq` (order.items_move's group read).
+fn group_of(seq: i64) -> Vec<u8> {
+    rows(&["Seq"], &[&[V::I(seq)]])
+}
+
 fn with(mut head: Vec<Vec<u8>>, tail: Vec<Vec<u8>>) -> Vec<Vec<u8>> {
     head.extend(tail);
     head
@@ -252,14 +257,19 @@ pub fn scenarios() -> Vec<Scenario> {
             &["DELETE FROM dbo.CGTrn WHERE TrnNo = @TrnSeq AND CGCode = 0;"],
         ),
         framed(
-            "order.item_qty (unsent: void and post)",
+            "order.item_qty (unsent: in place)",
             "order.item_qty",
             r#"{"rvc_no":4,"check_no":9001,"trn_seq":2,"qty":3,"cashier":"AN"}"#,
             with(
-                vec![open(), facts(false), one(V::I4(0)), done(1), posted(4)],
+                vec![
+                    open(),
+                    facts(false),
+                    one(V::I4(0)),
+                    rows(&["LineQtyDone"], &[&[V::I4(1)]]),
+                ],
                 read(9001),
             ),
-            &["-- pda.spVoidItem", "-- For an open-name item"],
+            &["-- 070 grants these columns"],
         ),
         framed(
             "order.item_qty (sent: the extra units)",
@@ -288,7 +298,7 @@ pub fn scenarios() -> Vec<Scenario> {
             ),
             &[
                 "UPDATE dbo.TmpInvoice SET TableNo = @ToTableNo",
-                "UPDATE dbo.tmpTrnInfo SET TableNo = @ToTableNo",
+                "UPDATE dbo.tmpTrnInfo SET TableNo = @T WHERE CheckNo = @C",
             ],
         ),
         framed(
@@ -317,7 +327,7 @@ pub fn scenarios() -> Vec<Scenario> {
             &[
                 "UPDATE dbo.TmpTrn SET CheckNo = @Target",
                 "UPDATE dbo.tmpTrnInfo SET CheckNo = @Target",
-                "pda.spCancelOrder body inlined",
+                "DELETE FROM dbo.tmpInvoiceInfo WHERE CheckNo = @CheckNo",
                 "EXEC dbo.UpdateTmpInvoice @CheckNo",
             ],
         ),
@@ -338,6 +348,7 @@ pub fn scenarios() -> Vec<Scenario> {
                         no_money(),
                         no_money(),
                         item_lines(),
+                        group_of(2),
                         done(1),
                         done(1),
                         done(0),
@@ -373,11 +384,13 @@ pub fn scenarios() -> Vec<Scenario> {
                             state(9001),
                             no_money(),
                             item_lines(),
+                            one(V::I(2)),
                         ],
                         read(9001),
                     ),
                     vec![
                         one(V::I(9003)),
+                        group_of(2),
                         done(1),
                         done(1),
                         done(0),

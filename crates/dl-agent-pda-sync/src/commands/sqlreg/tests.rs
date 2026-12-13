@@ -58,8 +58,10 @@ fn every_registered_text_is_a_pinned_text() {
 }
 
 /// 39 of R5 and R6a, 67 of R6b, 194 of R6c, 4 of the RT-2107 POS verbs,
-/// 2 of RT-2195 (the void audit row and the empty-check cancel), 1 of RT-3050 (the money card debit and its give-back).
-const STATEMENTS: usize = 307;
+/// 5 of RT-2195 (the void audit row, the empty-check cancel, the in-place line quantity, the merge's source close
+/// and the lines a split takes),
+/// 1 of RT-3050 (the money card debit and its give-back).
+const STATEMENTS: usize = 311;
 
 fn check(text: &str, params: &[Param]) -> Result<(), String> {
     let mut db = Db::check(None);

@@ -31,12 +31,18 @@ BEGIN SELECT 1 AS IsOut, 'foc_over_due' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; 
 DECLARE @FS_IYear INT, @FS_IMonth INT, @FS_IDay INT;
 SELECT @FS_IYear = IYear, @FS_IMonth = IMonth, @FS_IDay = IDay FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo;
 
-DECLARE @FS_PMode VARCHAR(30), @FS_PType VARCHAR(20);
+DECLARE @FS_PMode VARCHAR(30);
 SELECT TOP 1
-    @FS_PMode = LTRIM(RTRIM(pm.PMode)),
-    @FS_PType = NULLIF(LTRIM(RTRIM(CONVERT(VARCHAR(20), pm.TrnCode))), '')
+    @FS_PMode = LTRIM(RTRIM(pm.PMode))
 FROM dbo.PaymentMode pm
 WHERE UPPER(LTRIM(RTRIM(pm.PType))) = 'FOC' OR UPPER(LTRIM(RTRIM(pm.PMode))) = 'FOC';
+
+DECLARE @FS_PrefRate FLOAT, @FS_PrefDecNo INT, @FS_PrefDecDiv NUMERIC(18,2), @FS_PrefDiv BIT;
+SELECT TOP 1 @FS_PrefRate = NULLIF(CAST(ExRate AS FLOAT), 0), @FS_PrefDecNo = DecNo, @FS_PrefDecDiv = NULLIF(DecDiv, 0),
+       @FS_PrefDiv = CASE WHEN ISNULL(CAST(DivideBase AS INT), 0) <> 0 THEN 1 ELSE 0 END
+FROM dbo.CurrencyDef WHERE CrPref = 1;
+DECLARE @FS_Pref NUMERIC(18,4) = ROUND(CASE WHEN @FS_PrefDiv = 1 THEN @Amount / ISNULL(@FS_PrefRate, 1)
+                                            ELSE @Amount * ISNULL(@FS_PrefRate, 1) END, ISNULL(@FS_PrefDecNo, 4));
 
 DECLARE @FS_NewSeq TABLE (v BIGINT);
 DECLARE @FS_ParaStr BIGINT;
@@ -50,32 +56,28 @@ DECLARE @FS_Desc NVARCHAR(100) = LEFT(CASE WHEN ISNULL(@Note, N'') = N'' THEN @L
 INSERT INTO dbo.tmpTrn
     (NYear, NMonth, NDay, TrnSeq, CheckNo, TrnTime, Cashier, TrnCode, TrnSub,
      ItemCode, TrnDesc, ItemPrice, BaseSub, BaseTax, BaseTTL, TrnOrg, TrnBase, TrnPref,
-     TrnQty, RVC, OrgCrCode, NewTrn, Refund, Status, OrderNo, OrgCheck, Rsv1)
+     TrnQty, RVC, OrgCrCode, NewTrn, Refund, Status, OrderNo, OrgCheck, Rsv1,
+     TaxNo, SrcNo, STaxNo, BaseSrc, BaseSTax, ClassCode, GroupCode, OrgPrice, AuthorCashier,
+     StsCode1, StsCode2, StsCode3, StsCode4, Rsv2, Rsv3, Rsv4)
 VALUES
     (@FS_IYear, @FS_IMonth, @FS_IDay, @FS_TrnSeq, @CheckNo, GETDATE(), @Cashier, @TrnCode, @TrnSub,
-     '0', LEFT(ISNULL(dbo.Unicode2TCVN(@FS_Desc), ''), 100), 0, 0, 0, @FS_NegAmount, @FS_NegAmount, @FS_NegAmount, 0,
-     1, @RVCNo, 1, 1, 0, 1, 0, @CheckNo, LEFT(ISNULL(dbo.Unicode2TCVN(@Note), ''), 50));
-
-DECLARE @FS_NewPay TABLE (v BIGINT);
-DECLARE @FS_PaymentNo BIGINT;
-INSERT INTO @FS_NewPay(v) EXEC dbo.GetRVCSeqNumber 'LastPayment', @RVCNo, @Cashier, '';
-SELECT @FS_PaymentNo = v FROM @FS_NewPay;
-
-INSERT INTO dbo.tmpPayment
-    (PaymentNo, TrnNo, CheckNo, PayTime, Cashier, PmtCode, PmtApp, CrCode,
-     PmtDesc, PmtRef, AmountORG, AmountBase, AmountPref, RVC, Status, PYear, PMonth, PDay)
-VALUES
-    (@FS_PaymentNo, @FS_TrnSeq, @CheckNo, GETDATE(), @Cashier, @TrnCode, 1, 1,
-     'FOC', LEFT(ISNULL(@Note, N''), 30),
-     @FS_Amount, @FS_Amount, 0,
-     @RVCNo, 1, @FS_IYear, @FS_IMonth, @FS_IDay);
+     '0', LEFT(ISNULL(dbo.Unicode2TCVN(@FS_Desc), ''), 100), 0, 0, 0, @FS_NegAmount, @FS_NegAmount, @FS_NegAmount,
+     -ROUND(@FS_Pref * ISNULL(@FS_PrefDecDiv, 1), 0),
+     0, @RVCNo, 0, 1, 0, 1, 0, @CheckNo, '',
+     0, 0, 0, 0, 0, 0, 0, 0, '', '', '', '', '', '', '', '');
 
 UPDATE dbo.tmpInvoice
    SET PaymentMode = ISNULL(@FS_PMode, 'FOC'),
-       PaymentType = CASE WHEN ISNULL(@FS_PType, '') <> '' THEN @FS_PType ELSE PaymentType END,
+       PaymentType = LEFT(ISNULL(dbo.Unicode2TCVN(@Label), ''), 20),
        PaymentInfo = LEFT(ISNULL(@Note, N''), 50)
  WHERE CheckNo = @CheckNo;
 
-EXEC dbo.UpdateTmpInvoice @CheckNo;
+-- POS WIN (Glob_Add_Trn) re-totals with UpdateSUMTmpInvoice while TaxByIClass is off: UpdateTmpInvoice re-prices the
+-- lines and takes a LastTrn number. A store that has not granted the procedure yet keeps UpdateTmpInvoice.
+IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+   AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@FS_TrnSeq AS BIGINT) AS TrnSeq;"#;

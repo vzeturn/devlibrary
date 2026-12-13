@@ -79,6 +79,14 @@ fn order() -> Vec<D> {
             vec![built(le::SET_NOTE, &le::set_note_parameters(0, ""))],
         ),
         w(
+            "pos.check.change.lineQty",
+            POS,
+            vec![built(
+                le::SET_QTY,
+                &le::set_qty_parameters(0, 0, 0, Default::default(), ""),
+            )],
+        ),
+        w(
             "pos.check.add.item",
             POS,
             vec![built(
@@ -212,12 +220,17 @@ fn tables() -> Vec<D> {
             vec![
                 built(b::MERGE_LINES, &t::merge_lines_parameters(&merge)).v("lines"),
                 built(b::MERGE_LINE_INFO, &t::merge_line_info_parameters(&merge)).v("lineInfo"),
+                built(b::MERGE_CLOSE_SOURCE, &t::merge_close_parameters(&merge)).v("closeSource"),
             ],
         ),
         d(
             "pos.check.list.itemLines",
             POS,
-            vec![c(b::MOVE_SOURCE_LINES, lock)],
+            vec![
+                c(b::MOVE_SOURCE_LINES, lock),
+                built(b::MOVE_GROUP_LINES, &t::move_group_parameters(&mv, 0)).v("group"),
+                built(b::MOVE_GROUP_TAKES, &t::move_group_parameters(&mv, 0)).v("takes"),
+            ],
         ),
         w(
             "pos.check.change.lineCheck",

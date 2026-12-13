@@ -48,6 +48,14 @@ pub fn transfer_line_info_parameters(p: &OrderTableTransferPayload) -> Vec<Param
 pub fn merge_lines_parameters(p: &OrderCheckMergePayload) -> Vec<Param> {
     let mut v = merge_line_info_parameters(p);
     v.push(Param::new("RVCNo", p.rvc_no));
+    v.push(sql::text_param("CancelBy", Some(&p.cashier)));
+    v
+}
+
+/// The parameters of [`b::MERGE_CLOSE_SOURCE`].
+pub fn merge_close_parameters(p: &OrderCheckMergePayload) -> Vec<Param> {
+    let mut v = cancel_parameters(p);
+    v.push(Param::new("Target", p.target_check_no));
     v
 }
 
@@ -94,6 +102,15 @@ pub fn move_line_parameters(p: &OrderItemsMovePayload, trn_seq: i64) -> Vec<Para
         Param::new("ToCheckNo", p.to_check_no),
         Param::new("TrnSeq", trn_seq),
         Param::new("FromCheckNo", p.from_check_no),
+        Param::new("RVCNo", p.rvc_no),
+    ]
+}
+
+/// The parameters of [`b::MOVE_GROUP_LINES`] for the requested line `trn_seq`.
+pub fn move_group_parameters(p: &OrderItemsMovePayload, trn_seq: i64) -> Vec<Param> {
+    vec![
+        Param::new("TrnSeq", trn_seq),
+        Param::new("CheckNo", p.from_check_no),
         Param::new("RVCNo", p.rvc_no),
     ]
 }
@@ -331,7 +348,12 @@ impl TableCommandUnit for SqlSiteCommandUnit<'_> {
             &merge_line_info_parameters(payload),
             ctx,
         )?;
-        sql::execute(self.c, b::CANCEL_ORDER, &cancel_parameters(payload), ctx)?;
+        sql::execute(
+            self.c,
+            b::MERGE_CLOSE_SOURCE,
+            &merge_close_parameters(payload),
+            ctx,
+        )?;
         // Legacy order: the target (now holding every line), then the emptied source.
         self.recalc(payload.target_check_no, ctx)?;
         self.recalc(payload.source_check_no, ctx)
@@ -347,12 +369,59 @@ impl TableCommandUnit for SqlSiteCommandUnit<'_> {
         r.rows().iter().map(|row| sql::int64(row, 0)).collect()
     }
 
+    fn move_group(
+        &mut self,
+        rvc_no: i32,
+        check_no: i64,
+        trn_seqs: &[i64],
+        ctx: &Ctx,
+    ) -> Result<Vec<i64>> {
+        let mut all = std::collections::BTreeSet::new();
+        for seq in trn_seqs {
+            let r = sql::query(
+                self.c,
+                b::MOVE_GROUP_TAKES,
+                &[
+                    Param::new("TrnSeq", *seq),
+                    Param::new("CheckNo", check_no),
+                    Param::new("RVCNo", rvc_no),
+                ],
+                ctx,
+            )?;
+            if r.rows().is_empty() {
+                all.insert(*seq);
+            }
+            for row in r.rows() {
+                all.insert(sql::int64(row, 0)?);
+            }
+        }
+        Ok(all.into_iter().collect())
+    }
+
     fn move_items(
         &mut self,
         payload: &OrderItemsMovePayload,
         trn_seqs: &[i64],
         ctx: &Ctx,
     ) -> Result<Option<i32>> {
+        // The whole POS WIN row group moves (paid modifiers, refund lines, a package head for its component).
+        let mut group = std::collections::BTreeSet::new();
+        for seq in trn_seqs {
+            let r = sql::query(
+                self.c,
+                b::MOVE_GROUP_LINES,
+                &move_group_parameters(payload, *seq),
+                ctx,
+            )?;
+            if r.rows().is_empty() {
+                group.insert(*seq);
+            }
+            for row in r.rows() {
+                group.insert(sql::int64(row, 0)?);
+            }
+        }
+        let trn_seqs: Vec<i64> = group.into_iter().collect();
+        let trn_seqs = trn_seqs.as_slice();
         for seq in trn_seqs {
             if sql::execute(
                 self.c,

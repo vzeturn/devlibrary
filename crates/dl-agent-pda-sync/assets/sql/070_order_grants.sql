@@ -43,5 +43,8 @@ IF COL_LENGTH(N'dbo.tmpInvoiceInfo', N'CurLine') IS NOT NULL
 GRANT UPDATE ON OBJECT::dbo.tmpTrn (NewTrn) TO [pda_sync];
 IF COL_LENGTH(N'dbo.tmpTrnInfo', N'ChkQty') IS NOT NULL
     EXECUTE sys.sp_executesql N'GRANT UPDATE ON OBJECT::dbo.tmpTrnInfo (ChkQty) TO [pda_sync];';
+-- RT-2195: order.item_qty writes an unsent line in place as POS WIN does (mdlMain.SplitTrn); without these it re-posts.
+IF COL_LENGTH(N'dbo.tmpTrn', N'Split') IS NOT NULL
+    EXECUTE sys.sp_executesql N'GRANT UPDATE ON OBJECT::dbo.tmpTrn (BaseSub, BaseSrc, BaseSTax, BaseTax, BaseTTL, TrnOrg, TrnBase, TrnPref, TrnQty, Split) TO [pda_sync];';
 IF OBJECT_ID(N'dbo.UpdateSUMTmpInvoice', N'P') IS NOT NULL
     EXECUTE sys.sp_executesql N'GRANT EXECUTE ON OBJECT::dbo.UpdateSUMTmpInvoice TO [pda_sync];';

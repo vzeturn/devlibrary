@@ -292,15 +292,16 @@ BEGIN
             DECLARE @PI_pQty NUMERIC(18,2);
             DECLARE @PI_pPrice NUMERIC(18,2);
             DECLARE @PI_pTrnSeq BIGINT;
+                DECLARE @PI_pName NVARCHAR(200);
             DECLARE @PI_TmpNum BIGINT;
             DECLARE @PI_HasTrn INT = 0;
-            DECLARE PCur CURSOR FOR SELECT P.ItemCode, P.iQty, (CASE WHEN P.UseItemPrice = 1 THEN I.Price ELSE P.IPrice END)/COALESCE(C.DecDiv,1)
+            DECLARE PCur CURSOR FOR SELECT P.ItemCode, P.iQty, (CASE WHEN P.UseItemPrice = 1 THEN I.Price ELSE P.IPrice END)/COALESCE(C.DecDiv,1), ISNULL(I.IName,'')
                 FROM dbo.PkgDef P JOIN dbo.ItemDef I ON P.ItemCode = I.ICode
                 LEFT JOIN dbo.CurrencyDef C ON I.ICurrency = C.CrCode
                 WHERE PkgCode = @ItemCode
                 ORDER BY P.DisplayOrder;
             OPEN PCur;
-            FETCH NEXT FROM PCur INTO @PI_pICode, @PI_pQty, @PI_pPrice;
+            FETCH NEXT FROM PCur INTO @PI_pICode, @PI_pQty, @PI_pPrice, @PI_pName;
             WHILE @@FETCH_STATUS = 0
             BEGIN
                 SET @PI_HasTrn = 1;
@@ -310,8 +311,8 @@ BEGIN
                 INSERT INTO @PI_SeqOut (v) EXEC dbo.GetRVCSeqNumber 'LastTrn', @PI_PkgRVC, @Cashier, '';
                 SELECT @PI_TmpNum = v FROM @PI_SeqOut;
                 SET @PI_pTrnSeq = CAST(@PI_PkgRVC AS BIGINT) * 100000000 + @PI_TmpNum;
-                EXEC dbo.PostITrn @CheckNo, @PI_pTrnSeq, @Cashier, @PI_pICode, '', @PI_pPrice, @PI_pQty, @PI_OrderNo, @PI_TrnSeq, 0;
-                FETCH NEXT FROM PCur INTO @PI_pICode, @PI_pQty, @PI_pPrice;
+                EXEC dbo.PostITrn @CheckNo, @PI_pTrnSeq, @Cashier, @PI_pICode, @PI_pName, @PI_pPrice, @PI_pQty, @PI_OrderNo, @PI_TrnSeq, 0;
+                FETCH NEXT FROM PCur INTO @PI_pICode, @PI_pQty, @PI_pPrice, @PI_pName;
             END
             CLOSE PCur;
             DEALLOCATE PCur;
@@ -322,7 +323,7 @@ BEGIN
                 SELECT @PI_TmpNum = v FROM @PI_SeqOut;
                 SET @PI_pTrnSeq = CAST(@PI_PkgRVC AS BIGINT) * 100000000 + @PI_TmpNum;
                 SET @PI_pQty = 0;
-                EXEC dbo.PostITrn @CheckNo, @PI_pTrnSeq, @Cashier, @ItemCode, @TrnDesc, @Price, @PI_pQty, @PI_OrderNo, @PI_TrnSeq, 1;
+                EXEC dbo.PostITrn @CheckNo, @PI_pTrnSeq, @Cashier, @ItemCode, @TrnDesc, @Price, @PI_pQty, @PI_OrderNo, @PI_TrnSeq, 1, 0, 0, '', 0, 'PKGBAL';
             END
         END
 
@@ -861,14 +862,15 @@ BEGIN
                 DECLARE @PC1_pQty NUMERIC(18,2);
                 DECLARE @PC1_pPrice NUMERIC(18,2);
                 DECLARE @PC1_pTrnSeq BIGINT;
+                DECLARE @PC1_pName NVARCHAR(200);
                 DECLARE @PC1_TmpNum BIGINT;
                 DECLARE @PC1_HasTrn INT = 0;
-                DECLARE PC1Cur CURSOR FOR SELECT P.ItemCode, P.iQty, (CASE WHEN P.UseItemPrice = 1 THEN I.Price ELSE P.IPrice END)/COALESCE(C.DecDiv,1)
+                DECLARE PC1Cur CURSOR FOR SELECT P.ItemCode, P.iQty, (CASE WHEN P.UseItemPrice = 1 THEN I.Price ELSE P.IPrice END)/COALESCE(C.DecDiv,1), I.IName
                     FROM dbo.PkgDef P JOIN dbo.ItemDef I ON P.ItemCode = I.ICode
                     LEFT JOIN dbo.CurrencyDef C ON I.ICurrency = C.CrCode
                     WHERE PkgCode = @ComboCode ORDER BY P.DisplayOrder;
                 OPEN PC1Cur;
-                FETCH NEXT FROM PC1Cur INTO @PC1_pICode, @PC1_pQty, @PC1_pPrice;
+                FETCH NEXT FROM PC1Cur INTO @PC1_pICode, @PC1_pQty, @PC1_pPrice, @PC1_pName;
                 WHILE @@FETCH_STATUS = 0
                 BEGIN
                     SET @PC1_HasTrn = 1;
@@ -878,8 +880,8 @@ BEGIN
                     INSERT INTO @PC1_SeqOut (v) EXEC dbo.GetRVCSeqNumber 'LastTrn', @PC1_PkgRVC, @Cashier, '';
                     SELECT @PC1_TmpNum = v FROM @PC1_SeqOut;
                     SET @PC1_pTrnSeq = @PC1_PkgRVC * 100000000 + @PC1_TmpNum;
-                    EXEC dbo.PostITrn @CheckNo, @PC1_pTrnSeq, @Cashier, @PC1_pICode, '', @PC1_pPrice, @PC1_pQty, @CB_OrderNo, @PC1_TrnSeq, 0;
-                    FETCH NEXT FROM PC1Cur INTO @PC1_pICode, @PC1_pQty, @PC1_pPrice;
+                    EXEC dbo.PostITrn @CheckNo, @PC1_pTrnSeq, @Cashier, @PC1_pICode, @PC1_pName, @PC1_pPrice, @PC1_pQty, @CB_OrderNo, @PC1_TrnSeq, 0;
+                    FETCH NEXT FROM PC1Cur INTO @PC1_pICode, @PC1_pQty, @PC1_pPrice, @PC1_pName;
                 END
                 CLOSE PC1Cur;
                 DEALLOCATE PC1Cur;
@@ -890,7 +892,7 @@ BEGIN
                     SELECT @PC1_TmpNum = v FROM @PC1_SeqOut;
                     SET @PC1_pTrnSeq = @PC1_PkgRVC * 100000000 + @PC1_TmpNum;
                     SET @PC1_pQty = 0;
-                    EXEC dbo.PostITrn @CheckNo, @PC1_pTrnSeq, @Cashier, @ComboCode, @PC1_TrnDesc, @Price, @PC1_pQty, @CB_OrderNo, @PC1_TrnSeq, 1;
+                    EXEC dbo.PostITrn @CheckNo, @PC1_pTrnSeq, @Cashier, @ComboCode, @PC1_TrnDesc, @Price, @PC1_pQty, @CB_OrderNo, @PC1_TrnSeq, 1, 0, 0, '', 0, 'PKGBAL';
                 END
             END
 
@@ -924,7 +926,12 @@ BEGIN
                 WHERE TrnSeq = @PC1_TrnSeq AND CheckNo = @CheckNo AND COALESCE(Rsv2,'') = '';
             END
 
-            EXEC dbo.UpdateTmpInvoice @CheckNo;
+            -- POS WIN re-totals with UpdateSUMTmpInvoice while TaxByIClass is off (frmCheck.cs:5025-5028).
+            IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+               AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+                EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+            ELSE
+                EXEC dbo.UpdateTmpInvoice @CheckNo;
 
             IF ISNULL(@Note,'') <> ''
             BEGIN
@@ -1080,14 +1087,15 @@ BEGIN
                     DECLARE @PC2_pQty NUMERIC(18,2);
                     DECLARE @PC2_pPrice NUMERIC(18,2);
                     DECLARE @PC2_pTrnSeq BIGINT;
+                DECLARE @PC2_pName NVARCHAR(200);
                     DECLARE @PC2_TmpNum BIGINT = NULL;
                     DECLARE @PC2_HasTrn INT = 0;
-                    DECLARE PC2Cur CURSOR FOR SELECT P.ItemCode, P.iQty, (CASE WHEN P.UseItemPrice = 1 THEN I.Price ELSE P.IPrice END)/COALESCE(C.DecDiv,1)
+                    DECLARE PC2Cur CURSOR FOR SELECT P.ItemCode, P.iQty, (CASE WHEN P.UseItemPrice = 1 THEN I.Price ELSE P.IPrice END)/COALESCE(C.DecDiv,1), I.IName
                         FROM dbo.PkgDef P JOIN dbo.ItemDef I ON P.ItemCode = I.ICode
                         LEFT JOIN dbo.CurrencyDef C ON I.ICurrency = C.CrCode
                         WHERE PkgCode = @CompCode ORDER BY P.DisplayOrder;
                     OPEN PC2Cur;
-                    FETCH NEXT FROM PC2Cur INTO @PC2_pICode, @PC2_pQty, @PC2_pPrice;
+                    FETCH NEXT FROM PC2Cur INTO @PC2_pICode, @PC2_pQty, @PC2_pPrice, @PC2_pName;
                     WHILE @@FETCH_STATUS = 0
                     BEGIN
                         SET @PC2_HasTrn = 1;
@@ -1097,8 +1105,8 @@ BEGIN
                         INSERT INTO @PC2_SeqOut (v) EXEC dbo.GetRVCSeqNumber 'LastTrn', @PC2_PkgRVC, @Cashier, '';
                         SELECT @PC2_TmpNum = v FROM @PC2_SeqOut;
                         SET @PC2_pTrnSeq = @PC2_PkgRVC * 100000000 + @PC2_TmpNum;
-                        EXEC dbo.PostITrn @CheckNo, @PC2_pTrnSeq, @Cashier, @PC2_pICode, '', @PC2_pPrice, @PC2_pQty, @CB_OrderNo, @PC2_TrnSeq, 0;
-                        FETCH NEXT FROM PC2Cur INTO @PC2_pICode, @PC2_pQty, @PC2_pPrice;
+                        EXEC dbo.PostITrn @CheckNo, @PC2_pTrnSeq, @Cashier, @PC2_pICode, @PC2_pName, @PC2_pPrice, @PC2_pQty, @CB_OrderNo, @PC2_TrnSeq, 0;
+                        FETCH NEXT FROM PC2Cur INTO @PC2_pICode, @PC2_pQty, @PC2_pPrice, @PC2_pName;
                     END
                     CLOSE PC2Cur;
                     DEALLOCATE PC2Cur;
@@ -1109,7 +1117,7 @@ BEGIN
                         SELECT @PC2_TmpNum = v FROM @PC2_SeqOut;
                         SET @PC2_pTrnSeq = @PC2_PkgRVC * 100000000 + @PC2_TmpNum;
                         SET @PC2_pQty = 0;
-                        EXEC dbo.PostITrn @CheckNo, @PC2_pTrnSeq, @Cashier, @CompCode, @PC2_TrnDesc, @CompPrice, @PC2_pQty, @CB_OrderNo, @PC2_TrnSeq, 1;
+                        EXEC dbo.PostITrn @CheckNo, @PC2_pTrnSeq, @Cashier, @CompCode, @PC2_TrnDesc, @CompPrice, @PC2_pQty, @CB_OrderNo, @PC2_TrnSeq, 1, 0, 0, '', 0, 'PKGBAL';
                     END
                 END
 
@@ -1137,7 +1145,12 @@ BEGIN
                     UPDATE dbo.tmpTrn SET Rsv2 = @PC2_MenuNo WHERE TrnSeq = @PC2_TrnSeq AND CheckNo = @CheckNo AND COALESCE(Rsv2,'') = '';
                 END
 
-                EXEC dbo.UpdateTmpInvoice @CheckNo;
+                -- POS WIN re-totals with UpdateSUMTmpInvoice while TaxByIClass is off (frmCheck.cs:5025-5028).
+                IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+                   AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+                    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+                ELSE
+                    EXEC dbo.UpdateTmpInvoice @CheckNo;
 
                 IF ISNULL(@Note,'') <> ''
                 BEGIN
@@ -1172,10 +1185,16 @@ SELECT ISNULL(@CB_IsOut,0) AS IsOut, @CB_OutResult AS MessageResult, ISNULL(@CB_
 pub const TABLE_INFO: &str = r#"SET NOCOUNT ON;
 -- pda.spTableInfo body inlined (P6a): @RVC=@RVCNo, @CheckNo=@CheckNo, @ClerkID=@Cashier,
 -- @TableNo=@TableNo, @Adult=@NumGuest, @Child=0, @Note=N''.
+-- POS WIN (frmTableInfo.EditTable) gives a bill that changes table the next sub-table of the new one, and keeps its
+-- child count. A store that has not granted the column yet keeps SubTableNo.
+IF HAS_PERMS_BY_NAME(N'dbo.tmpInvoice', N'OBJECT', N'UPDATE', N'SubTableNo', N'COLUMN') = 1
+    UPDATE dbo.tmpinvoice
+        SET SubTableNo = (SELECT ISNULL(MAX(SubTableNo), 0) + 1 FROM dbo.tmpinvoice WHERE TableNo = @TableNo AND RVC = @RVCNo)
+        WHERE CheckNo = @CheckNo AND RVC = @RVCNo AND LTRIM(RTRIM(ISNULL(TableNo, ''))) <> LTRIM(RTRIM(@TableNo));
+
 UPDATE dbo.tmpinvoice
     SET TableNo = @TableNo,
-        NGuest   = @NumGuest,
-        NChild   = 0
+        NGuest   = @NumGuest
     WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
 
 IF EXISTS (SELECT 1 FROM dbo.tablelist WHERE TableNum = @TableNo AND RVC = @RVCNo)
@@ -1184,19 +1203,76 @@ IF EXISTS (SELECT 1 FROM dbo.tablelist WHERE TableNum = @TableNo AND RVC = @RVCN
         WHERE TableNum = @TableNo AND RVC = @RVCNo;"#;
 
 /// C# `OrderCommandSql.TransferHeader`, verbatim.
-pub const TRANSFER_HEADER: &str =
-    r#"UPDATE dbo.TmpInvoice SET TableNo = @ToTableNo WHERE CheckNo = @CheckNo AND RVC = @RVCNo"#;
+pub const TRANSFER_HEADER: &str = r#"IF HAS_PERMS_BY_NAME(N'dbo.tmpInvoice', N'OBJECT', N'UPDATE', N'SubTableNo', N'COLUMN') = 1
+    UPDATE dbo.TmpInvoice
+        SET SubTableNo = (SELECT ISNULL(MAX(SubTableNo), 0) + 1 FROM dbo.TmpInvoice WHERE TableNo = @ToTableNo AND RVC = @RVCNo)
+        WHERE CheckNo = @CheckNo AND RVC = @RVCNo AND LTRIM(RTRIM(ISNULL(TableNo, ''))) <> @ToTableNo;
+UPDATE dbo.TmpInvoice SET TableNo = @ToTableNo WHERE CheckNo = @CheckNo AND RVC = @RVCNo"#;
 
 /// C# `OrderCommandSql.TransferLineInfo`, verbatim.
-pub const TRANSFER_LINE_INFO: &str =
-    r#"UPDATE dbo.tmpTrnInfo SET TableNo = @ToTableNo WHERE CheckNo = @CheckNo"#;
+pub const TRANSFER_LINE_INFO: &str = r#"IF COL_LENGTH(N'dbo.tmpTrnInfo', N'TableNo') IS NOT NULL
+    EXEC sp_executesql N'UPDATE dbo.tmpTrnInfo SET TableNo = @T WHERE CheckNo = @C', N'@T nvarchar(50), @C bigint', @ToTableNo, @CheckNo;"#;
 
 /// C# `OrderCommandSql.LockCheck`, verbatim.
 pub const LOCK_CHECK: &str = r#"SELECT CheckNo, Status FROM dbo.TmpInvoice WITH (UPDLOCK, HOLDLOCK) WHERE CheckNo = @CheckNo AND RVC = @RVCNo"#;
 
-/// C# `OrderCommandSql.MergeLines`, verbatim.
-pub const MERGE_LINES: &str =
-    r#"UPDATE dbo.TmpTrn SET CheckNo = @Target WHERE CheckNo = @Source AND RVC = @RVCNo"#;
+/// The lines of a merge, as frmCheck.MergeTable (frmCheck.cs:8061-8070): the MOVE audit of every source line, the move
+/// itself, then the source's guests added to the target.
+pub const MERGE_LINES: &str = r#"SET NOCOUNT ON;
+IF OBJECT_ID('dbo.TrnActivities') IS NOT NULL
+    INSERT INTO dbo.TrnActivities (tTime, RVC, Cashier, CheckNo, ToCheckNo, TrnNo, ActCode, ActName, TrnAmount)
+    SELECT GETDATE(), @RVCNo, LEFT(@CancelBy, 30), CheckNo, @Target, TrnSeq, 3, 'MOVE', BaseTTL
+    FROM dbo.TmpTrn WHERE CheckNo = @Source AND RVC = @RVCNo;
+
+UPDATE dbo.TmpTrn SET CheckNo = @Target WHERE CheckNo = @Source AND RVC = @RVCNo;
+
+UPDATE t
+    SET NGuest = ISNULL(t.NGuest, 0) + ISNULL(s.NGuest, 0), NChild = ISNULL(t.NChild, 0) + ISNULL(s.NChild, 0)
+    FROM dbo.tmpInvoice t
+    CROSS JOIN (SELECT NGuest, NChild FROM dbo.tmpInvoice WHERE CheckNo = @Source AND RVC = @RVCNo) s
+    WHERE t.CheckNo = @Target AND t.RVC = @RVCNo;"#;
+
+/// `order.check_merge` closes the emptied source as frmCheck.MergeTable does (frmCheck.cs:8072-8085): the header goes to
+/// `InvoiceCxl` as `Z_TRXF` with the target in `PaymentInfo` and every money column zero, then the open rows go.
+/// The values are written by the INSERT itself, so no UPDATE grant on `InvoiceCxl` is needed.
+pub const MERGE_CLOSE_SOURCE: &str = r#"SET NOCOUNT ON;
+IF EXISTS (SELECT 1 FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND RVC = @RVCNo AND TrnCode = 100)
+BEGIN
+    RAISERROR('HAS_ORDERS', 16, 1);
+    RETURN;
+END;
+
+IF OBJECT_ID('dbo.InvoiceCxl') IS NOT NULL
+    -- // lint:allow-tracked-write: INSERT INTO InvoiceCxl, the cancelled-invoice audit table (frmCheck.MergeTable).
+    INSERT INTO dbo.InvoiceCxl (
+        [CheckNo], [IYear], [IMonth], [IDay], [OpenTime], [OpenBy], [CloseTime], [CloseBy], [SubTotal],
+        [Discount], [SurCharge], [BeforeTax], [TaxTotal], [TotalBase], [TotalPref], [TotalPaid], [ClientCode],
+        [PONumber], [InvStatus], [RVC], [TaxOmit], [DeliverBy], [ReceiveBy], [Refund], [RefundOf],
+        [AuthorCashier], [Status], [SalesAgent1], [Commision1], [SalesAgent2], [Commision2], [StsCode1],
+        [StsCode2], [StsCode3], [StsCode4], [StsCode5], [StsCode6], [StsCode7], [StsCode8], [WSID], [InvType],
+        [MealPeriod], [ShiftPeriod], [TableNo], [SubTableNo], [NGuest], [NChild], [PostedToInterface],
+        [PrintChkSummary], [CardNumber], [TableID], [STaxTotal], [ExRate], [RoomCode], [FolioNum], [PaymentMode],
+        [PaymentType], [PaymentInfo], [MemberID], [MemberSubID])
+    SELECT
+        [CheckNo], [IYear], [IMonth], [IDay], [OpenTime], [OpenBy], GETDATE(), @CancelBy, 0, 0, 0, 0, 0, 0, 0, 0,
+        [ClientCode], [PONumber], [InvStatus], [RVC], [TaxOmit], [DeliverBy], [ReceiveBy], [Refund], [RefundOf],
+        [AuthorCashier], [Status], [SalesAgent1], [Commision1], [SalesAgent2], [Commision2], [StsCode1],
+        [StsCode2], [StsCode3], [StsCode4], [StsCode5], [StsCode6], [StsCode7], [StsCode8], [WSID], [InvType],
+        [MealPeriod], [ShiftPeriod], [TableNo], [SubTableNo], [NGuest], [NChild], [PostedToInterface],
+        [PrintChkSummary], [CardNumber], [TableID], 0, [ExRate], [RoomCode], [FolioNum], 'Z_TRXF', [PaymentType],
+        CAST(@Target AS VARCHAR(20)), [MemberID], [MemberSubID]
+    FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
+
+-- // lint:allow-tracked-write: DELETE of the emptied source's open rows (frmCheck.cs:8081-8085).
+DELETE FROM dbo.tmpTrnInfo WHERE CheckNo = @CheckNo;
+DELETE FROM dbo.tmpInvoiceInfo WHERE CheckNo = @CheckNo;
+IF OBJECT_ID('dbo.tmpTaxTable') IS NOT NULL
+    DELETE FROM dbo.tmpTaxTable WHERE TCheckNo = @CheckNo;
+DELETE FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
+
+UPDATE dbo.checkopenlog
+    SET isOpen = 0, CloseTime = GETDATE(), LastAction = GETDATE()
+    WHERE CheckNo = @CheckNo AND RVC = @RVCNo;"#;
 
 /// C# `OrderCommandSql.MergeLineInfo`, verbatim.
 pub const MERGE_LINE_INFO: &str =
@@ -1286,7 +1362,13 @@ pub const RE_CALC_BILL: &str = r#"SET NOCOUNT ON;
     IF OBJECT_ID('dbo.UpdateTmpInvoice', 'P') IS NOT NULL
     BEGIN
         BEGIN TRY
-            EXEC dbo.UpdateTmpInvoice @CheckNo;
+            -- POS WIN re-totals with UpdateSUMTmpInvoice while TaxByIClass is off (UpdateTmpInvoice re-prices the lines
+            -- and takes LastTrn numbers). A store that has not granted the procedure yet keeps UpdateTmpInvoice.
+            IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+               AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+                EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+            ELSE
+                EXEC dbo.UpdateTmpInvoice @CheckNo;
         END TRY
         BEGIN CATCH
             SELECT
@@ -1301,11 +1383,41 @@ pub const RE_CALC_BILL: &str = r#"SET NOCOUNT ON;
 /// C# `OrderCommandSql.MoveSourceLines`, verbatim.
 pub const MOVE_SOURCE_LINES: &str = r#"SELECT TrnSeq FROM dbo.TmpTrn WITH (UPDLOCK, HOLDLOCK) WHERE CheckNo = @CheckNo AND RVC = @RVCNo AND TrnCode = 100"#;
 
+/// The rows that travel with line `@TrnSeq` in a POS WIN move: its split-check grid groups rows by `Rsv1` (paid
+/// modifier) / `RefundRef` / own `TrnSeq` and hides `StsCode3` lines under their head (MyCheckDtl.cs:151,
+/// frmSplitCheck.MoveSelected). A `StsCode3` line resolves to its head first.
+pub const MOVE_GROUP_LINES: &str = r#"WITH L AS (
+    SELECT CAST(TrnSeq AS BIGINT) AS Seq, ISNULL(StsCode3, '') AS Under,
+        COALESCE(NULLIF(RTRIM(Rsv1), ''), CAST(CAST(NULLIF(RefundRef, 0) AS BIGINT) AS VARCHAR(50)), CAST(CAST(TrnSeq AS BIGINT) AS VARCHAR(50))) AS Grp
+    FROM dbo.TmpTrn WITH (UPDLOCK, HOLDLOCK) WHERE CheckNo = @CheckNo AND RVC = @RVCNo)
+SELECT m.Seq FROM L r
+LEFT JOIN L p ON CAST(p.Seq AS VARCHAR(50)) = r.Under
+JOIN L m ON m.Grp = COALESCE(p.Grp, r.Grp) AND m.Under = ''
+WHERE r.Seq = @TrnSeq ORDER BY m.Seq;"#;
+
+/// Every line a move of `@TrnSeq` takes: the heads [`MOVE_GROUP_LINES`] picks plus the `StsCode3` lines under
+/// them (moved by [`MOVE_LINE_INFO`]), so a split can tell before its first write whether it would empty the check.
+pub const MOVE_GROUP_TAKES: &str = r#"WITH L AS (
+    SELECT CAST(TrnSeq AS BIGINT) AS Seq, ISNULL(StsCode3, '') AS Under,
+        COALESCE(NULLIF(RTRIM(Rsv1), ''), CAST(CAST(NULLIF(RefundRef, 0) AS BIGINT) AS VARCHAR(50)), CAST(CAST(TrnSeq AS BIGINT) AS VARCHAR(50))) AS Grp
+    FROM dbo.TmpTrn WITH (UPDLOCK, HOLDLOCK) WHERE CheckNo = @CheckNo AND RVC = @RVCNo),
+H AS (SELECT m.Seq FROM L r
+    LEFT JOIN L p ON CAST(p.Seq AS VARCHAR(50)) = r.Under
+    JOIN L m ON m.Grp = COALESCE(p.Grp, r.Grp) AND m.Under = ''
+    WHERE r.Seq = @TrnSeq)
+SELECT Seq FROM H
+UNION SELECT u.Seq FROM L u JOIN H ON u.Under = CAST(H.Seq AS VARCHAR(50));"#;
+
 /// C# `OrderCommandSql.MoveLine`, verbatim.
 pub const MOVE_LINE: &str = r#"UPDATE dbo.TmpTrn SET CheckNo = @ToCheckNo WHERE TrnSeq = @TrnSeq AND CheckNo = @FromCheckNo AND RVC = @RVCNo"#;
 
 /// C# `OrderCommandSql.MoveLineInfo`, verbatim.
-pub const MOVE_LINE_INFO: &str = r#"UPDATE dbo.tmpTrnInfo SET CheckNo = @ToCheckNo WHERE TrnNo = @TrnNo AND CheckNo = @FromCheckNo"#;
+pub const MOVE_LINE_INFO: &str = r#"UPDATE dbo.tmpTrnInfo SET CheckNo = @ToCheckNo WHERE TrnNo = @TrnNo AND CheckNo = @FromCheckNo;
+-- The lines under the moved one (package components) follow it, tmpTrn only (frmSplitCheck.cs:2232-2233).
+UPDATE dbo.TmpTrn SET CheckNo = @ToCheckNo WHERE CheckNo = @FromCheckNo AND StsCode3 = CAST(@TrnNo AS VARCHAR(50));
+-- POS WIN resets the line cursor of both checks after a move (frmSplitCheck.cs:2251-2262).
+IF HAS_PERMS_BY_NAME(N'dbo.tmpInvoiceInfo', N'OBJECT', N'UPDATE', N'CurLine', N'COLUMN') = 1
+    EXEC sp_executesql N'UPDATE dbo.tmpInvoiceInfo SET CurLine = 0 WHERE CheckNo IN (@F, @T)', N'@F bigint, @T bigint', @FromCheckNo, @ToCheckNo;"#;
 
 /// C# `OrderCommandSql.LogTrnMove`, verbatim.
 pub const LOG_TRN_MOVE: &str = r#"SET NOCOUNT ON;

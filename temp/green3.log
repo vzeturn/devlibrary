@@ -1,0 +1,270 @@
+heavy.sh: VITEST_MAX_WORKERS=2 (nproc 12 / 6 build slots)
+== SQL Server 2022-latest on 127.0.0.1:33454; tests: --test parity_replay_live
+   Compiling dl-agent-pda-sync v0.2.3 (/home/imac/Projects/working/wt/dl-rt2195-r3/crates/dl-agent-pda-sync)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 13s
+     Running tests/parity_replay_live.rs (target/debug/build/dl-agent-pda-sync/cc9f5a75b4b71cf6/out/parity_replay_live-cc9f5a75b4b71cf6)
+
+running 4 tests
+test replay_itemsmove ... ok
+test replay_movegroup ... FAILED
+test replay_pkgitem ... FAILED
+test replay_split ... ok
+
+failures:
+
+---- replay_movegroup stdout ----
+PHASE movegroup/baseline2: A check Some("100000001"), B check 100000001
+# Parity oracle diff
+
+- A: `pda_sync_replay_c1dbc3efdbc0_ra`
+- B: `pda_sync_replay_c1dbc3efdbc0_rb`
+- Result: **different** (4 difference(s) in 425 compared table(s), 11 ignored)
+
+## Rules
+
+| kind | match | reason |
+|---|---|---|
+| ignore_table | Pda_* | agent-only journal tables; POS WIN never writes them |
+| ignore_column | *Time | wall clock of the run (OpenTime/CloseTime/sTime/...): A and B run seconds apart |
+| ignore_column | *Date | wall clock of the run (TrnDate/PayDate/...): A and B run seconds apart |
+| ignore_column | UpdateTime | wall clock of the run |
+| ignore_table | CheckOpenLog | PDA lock row of the open check (OpenPC NTPDA); POS WIN does not write it on these paths (agent order.check_open lock, ADR 0182 order residue) |
+| ignore_table | PDASendOrder | PDA send queue row of order.send; POS WIN prints the order itself (PrintOrder 170758; ADR 0182 order residue) |
+| ignore_column | VoidTrn.StsCode3 | void time as text (GetDate() into a varchar, spec V5): wall clock of the run |
+| ignore_column | WSID | workstation name: the agent writes 'NTPDA', the replay runs as workstation '1' (mdlMain.CreateNewCheck 163060) |
+| trim | * | char(n) padding: POS WIN and the agent write the same text into fixed-width columns |
+
+## Tables
+
+| table | rows A | rows B | missing | extra | changed | columns |
+|---|---|---|---|---|---|---|
+| dbo.tmpTrnInfo | 2 | 2 | 2 | 2 | 0 | 0 |
+
+### dbo.tmpTrnInfo
+
+- missing in B: `CheckNo=100000001, TrnNo=100000001, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000001, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000001, TrnNo=100000003, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000003, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000001, TrnNo=100000001, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000001, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000001, TrnNo=100000003, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000003, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+
+PHASE movegroup/second: A check Some("100000001"), B check 100000001
+# Parity oracle diff
+
+- A: `pda_sync_replay_c1dbc3efdbc0_ra`
+- B: `pda_sync_replay_c1dbc3efdbc0_rb`
+- Result: **different** (6 difference(s) in 425 compared table(s), 11 ignored)
+
+## Rules
+
+| kind | match | reason |
+|---|---|---|
+| ignore_table | Pda_* | agent-only journal tables; POS WIN never writes them |
+| ignore_column | *Time | wall clock of the run (OpenTime/CloseTime/sTime/...): A and B run seconds apart |
+| ignore_column | *Date | wall clock of the run (TrnDate/PayDate/...): A and B run seconds apart |
+| ignore_column | UpdateTime | wall clock of the run |
+| ignore_table | CheckOpenLog | PDA lock row of the open check (OpenPC NTPDA); POS WIN does not write it on these paths (agent order.check_open lock, ADR 0182 order residue) |
+| ignore_table | PDASendOrder | PDA send queue row of order.send; POS WIN prints the order itself (PrintOrder 170758; ADR 0182 order residue) |
+| ignore_column | VoidTrn.StsCode3 | void time as text (GetDate() into a varchar, spec V5): wall clock of the run |
+| ignore_column | WSID | workstation name: the agent writes 'NTPDA', the replay runs as workstation '1' (mdlMain.CreateNewCheck 163060) |
+| trim | * | char(n) padding: POS WIN and the agent write the same text into fixed-width columns |
+
+## Tables
+
+| table | rows A | rows B | missing | extra | changed | columns |
+|---|---|---|---|---|---|---|
+| dbo.tmpTrnInfo | 3 | 3 | 3 | 3 | 0 | 0 |
+
+### dbo.tmpTrnInfo
+
+- missing in B: `CheckNo=100000001, TrnNo=100000001, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000001, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000001, TrnNo=100000003, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000003, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000002, TrnNo=100000005, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000002, TrnNo=100000005, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000001, TrnNo=100000001, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000001, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000001, TrnNo=100000003, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000003, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000002, TrnNo=100000005, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000002, TrnNo=100000005, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+
+PHASE movegroup/grpsetup: A check Some("100000001"), B check 100000001
+# Parity oracle diff
+
+- A: `pda_sync_replay_c1dbc3efdbc0_ra`
+- B: `pda_sync_replay_c1dbc3efdbc0_rb`
+- Result: **different** (20 difference(s) in 425 compared table(s), 11 ignored)
+
+## Rules
+
+| kind | match | reason |
+|---|---|---|
+| ignore_table | Pda_* | agent-only journal tables; POS WIN never writes them |
+| ignore_column | *Time | wall clock of the run (OpenTime/CloseTime/sTime/...): A and B run seconds apart |
+| ignore_column | *Date | wall clock of the run (TrnDate/PayDate/...): A and B run seconds apart |
+| ignore_column | UpdateTime | wall clock of the run |
+| ignore_table | CheckOpenLog | PDA lock row of the open check (OpenPC NTPDA); POS WIN does not write it on these paths (agent order.check_open lock, ADR 0182 order residue) |
+| ignore_table | PDASendOrder | PDA send queue row of order.send; POS WIN prints the order itself (PrintOrder 170758; ADR 0182 order residue) |
+| ignore_column | VoidTrn.StsCode3 | void time as text (GetDate() into a varchar, spec V5): wall clock of the run |
+| ignore_column | WSID | workstation name: the agent writes 'NTPDA', the replay runs as workstation '1' (mdlMain.CreateNewCheck 163060) |
+| trim | * | char(n) padding: POS WIN and the agent write the same text into fixed-width columns |
+
+## Tables
+
+| table | rows A | rows B | missing | extra | changed | columns |
+|---|---|---|---|---|---|---|
+| dbo.TmpTrn | 8 | 8 | 0 | 0 | 4 | 0 |
+| dbo.tmpTrnInfo | 8 | 8 | 8 | 8 | 0 | 0 |
+
+### dbo.TmpTrn
+
+- changed `TrnSeq=100000007`: Rsv2: "" -> null
+- changed `TrnSeq=100000008`: Rsv2: "" -> null
+- changed `TrnSeq=100000009`: Rsv2: "" -> null
+- changed `TrnSeq=100000010`: Rsv2: "" -> null
+
+### dbo.tmpTrnInfo
+
+- missing in B: `CheckNo=100000001, TrnNo=100000001, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000001, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000001, TrnNo=100000003, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000003, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000001, TrnNo=100000007, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000007, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000001, TrnNo=100000008, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000008, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000001, TrnNo=100000009, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000009, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000001, TrnNo=100000010, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000010, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000001, TrnNo=100000012, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000012, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000002, TrnNo=100000005, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000002, TrnNo=100000005, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000001, TrnNo=100000001, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000001, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000001, TrnNo=100000003, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000003, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000001, TrnNo=100000007, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000007, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000001, TrnNo=100000008, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000008, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000001, TrnNo=100000009, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=2.00, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000009, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=2.00, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000001, TrnNo=100000010, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=0.00, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000010, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=0.00, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000001, TrnNo=100000012, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000012, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000002, TrnNo=100000005, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000002, TrnNo=100000005, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+
+PHASE movegroup/movegroup: A check Some("100000001"), B check 100000001
+# Parity oracle diff
+
+- A: `pda_sync_replay_c1dbc3efdbc0_ra`
+- B: `pda_sync_replay_c1dbc3efdbc0_rb`
+- Result: **different** (20 difference(s) in 425 compared table(s), 11 ignored)
+
+## Rules
+
+| kind | match | reason |
+|---|---|---|
+| ignore_table | Pda_* | agent-only journal tables; POS WIN never writes them |
+| ignore_column | *Time | wall clock of the run (OpenTime/CloseTime/sTime/...): A and B run seconds apart |
+| ignore_column | *Date | wall clock of the run (TrnDate/PayDate/...): A and B run seconds apart |
+| ignore_column | UpdateTime | wall clock of the run |
+| ignore_table | CheckOpenLog | PDA lock row of the open check (OpenPC NTPDA); POS WIN does not write it on these paths (agent order.check_open lock, ADR 0182 order residue) |
+| ignore_table | PDASendOrder | PDA send queue row of order.send; POS WIN prints the order itself (PrintOrder 170758; ADR 0182 order residue) |
+| ignore_column | VoidTrn.StsCode3 | void time as text (GetDate() into a varchar, spec V5): wall clock of the run |
+| ignore_column | WSID | workstation name: the agent writes 'NTPDA', the replay runs as workstation '1' (mdlMain.CreateNewCheck 163060) |
+| trim | * | char(n) padding: POS WIN and the agent write the same text into fixed-width columns |
+
+## Tables
+
+| table | rows A | rows B | missing | extra | changed | columns |
+|---|---|---|---|---|---|---|
+| dbo.TmpTrn | 8 | 8 | 0 | 0 | 4 | 0 |
+| dbo.tmpTrnInfo | 8 | 8 | 8 | 8 | 0 | 0 |
+
+### dbo.TmpTrn
+
+- changed `TrnSeq=100000007`: Rsv2: "" -> null
+- changed `TrnSeq=100000008`: Rsv2: "" -> null
+- changed `TrnSeq=100000009`: Rsv2: "" -> null
+- changed `TrnSeq=100000010`: Rsv2: "" -> null
+
+### dbo.tmpTrnInfo
+
+- missing in B: `CheckNo=100000001, TrnNo=100000008, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000008, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000001, TrnNo=100000009, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000009, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000001, TrnNo=100000010, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000010, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000001, TrnNo=100000012, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000012, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000002, TrnNo=100000001, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000002, TrnNo=100000001, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000002, TrnNo=100000003, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000002, TrnNo=100000003, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000002, TrnNo=100000005, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000002, TrnNo=100000005, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000002, TrnNo=100000007, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000002, TrnNo=100000007, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000001, TrnNo=100000008, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000008, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000001, TrnNo=100000009, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=2.00, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000009, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=2.00, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000001, TrnNo=100000010, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=0.00, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000010, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=0.00, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000001, TrnNo=100000012, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000012, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000002, TrnNo=100000001, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000002, TrnNo=100000001, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000002, TrnNo=100000003, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000002, TrnNo=100000003, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000002, TrnNo=100000005, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000002, TrnNo=100000005, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000002, TrnNo=100000007, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000002, TrnNo=100000007, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+
+
+thread 'replay_movegroup' (1781422) panicked at crates/dl-agent-pda-sync/tests/parity_replay_live.rs:976:5:
+movegroup: A/B diffs not in scenarios/known-diffs.txt: movegroup/baseline2:tmpTrnInfo[CheckNo=100000001, TrnNo=100000001, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000001 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/baseline2:tmpTrnInfo[CheckNo=100000001, TrnNo=100000003, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000003 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/baseline2:tmpTrnInfo[CheckNo=100000001, TrnNo=100000001, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000001 TrnNo=100000001 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=1.00 ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/baseline2:tmpTrnInfo[CheckNo=100000001, TrnNo=100000003, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000001 TrnNo=100000003 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=1.00 ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/second:tmpTrnInfo[CheckNo=100000001, TrnNo=100000001, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000001 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/second:tmpTrnInfo[CheckNo=100000001, TrnNo=100000003, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000003 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/second:tmpTrnInfo[CheckNo=100000002, TrnNo=100000005, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000002 TrnNo=100000005 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/second:tmpTrnInfo[CheckNo=100000001, TrnNo=100000001, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000001 TrnNo=100000001 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=1.00 ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/second:tmpTrnInfo[CheckNo=100000001, TrnNo=100000003, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000001 TrnNo=100000003 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=1.00 ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/second:tmpTrnInfo[CheckNo=100000002, TrnNo=100000005, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000002 TrnNo=100000005 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=1.00 ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/grpsetup:TmpTrn[TrnSeq=100000007]: Rsv2 "" -> null, movegroup/grpsetup:TmpTrn[TrnSeq=100000008]: Rsv2 "" -> null, movegroup/grpsetup:TmpTrn[TrnSeq=100000009]: Rsv2 "" -> null, movegroup/grpsetup:TmpTrn[TrnSeq=100000010]: Rsv2 "" -> null, movegroup/grpsetup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000001, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000001 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/grpsetup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000003, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000003 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/grpsetup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000007, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000007 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/grpsetup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000008, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000008 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/grpsetup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000009, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000009 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=2.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/grpsetup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000010, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000010 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=0.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/grpsetup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000012, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000012 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/grpsetup:tmpTrnInfo[CheckNo=100000002, TrnNo=100000005, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000002 TrnNo=100000005 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/grpsetup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000001, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000001 TrnNo=100000001 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=1.00 ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/grpsetup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000003, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000001 TrnNo=100000003 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=1.00 ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/grpsetup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000007, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000001 TrnNo=100000007 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=1.00 ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/grpsetup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000008, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000001 TrnNo=100000008 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=1.00 ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/grpsetup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000009, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=2.00, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000001 TrnNo=100000009 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=2.00 ChkQty=2.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/grpsetup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000010, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=0.00, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000001 TrnNo=100000010 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=0.00 ChkQty=0.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/grpsetup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000012, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000001 TrnNo=100000012 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=1.00 ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/grpsetup:tmpTrnInfo[CheckNo=100000002, TrnNo=100000005, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000002 TrnNo=100000005 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=1.00 ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/movegroup:TmpTrn[TrnSeq=100000007]: Rsv2 "" -> null, movegroup/movegroup:TmpTrn[TrnSeq=100000008]: Rsv2 "" -> null, movegroup/movegroup:TmpTrn[TrnSeq=100000009]: Rsv2 "" -> null, movegroup/movegroup:TmpTrn[TrnSeq=100000010]: Rsv2 "" -> null, movegroup/movegroup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000008, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000008 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/movegroup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000009, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000009 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=2.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/movegroup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000010, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000010 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=0.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/movegroup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000012, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000012 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/movegroup:tmpTrnInfo[CheckNo=100000002, TrnNo=100000001, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000002 TrnNo=100000001 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/movegroup:tmpTrnInfo[CheckNo=100000002, TrnNo=100000003, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000002 TrnNo=100000003 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/movegroup:tmpTrnInfo[CheckNo=100000002, TrnNo=100000005, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000002 TrnNo=100000005 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/movegroup:tmpTrnInfo[CheckNo=100000002, TrnNo=100000007, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000002 TrnNo=100000007 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/movegroup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000008, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000001 TrnNo=100000008 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=1.00 ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/movegroup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000009, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=2.00, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000001 TrnNo=100000009 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=2.00 ChkQty=2.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/movegroup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000010, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=0.00, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000001 TrnNo=100000010 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=0.00 ChkQty=0.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/movegroup:tmpTrnInfo[CheckNo=100000001, TrnNo=100000012, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000001 TrnNo=100000012 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=1.00 ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/movegroup:tmpTrnInfo[CheckNo=100000002, TrnNo=100000001, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000002 TrnNo=100000001 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=1.00 ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/movegroup:tmpTrnInfo[CheckNo=100000002, TrnNo=100000003, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000002 TrnNo=100000003 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=1.00 ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/movegroup:tmpTrnInfo[CheckNo=100000002, TrnNo=100000005, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000002 TrnNo=100000005 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=1.00 ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, movegroup/movegroup:tmpTrnInfo[CheckNo=100000002, TrnNo=100000007, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000002 TrnNo=100000007 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=1.00 ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- replay_pkgitem stdout ----
+PHASE pkgitem/pkgitem: A check Some("100000001"), B check 100000001
+# Parity oracle diff
+
+- A: `pda_sync_replay_2397d0e285bc_ra`
+- B: `pda_sync_replay_2397d0e285bc_rb`
+- Result: **different** (15 difference(s) in 425 compared table(s), 11 ignored)
+
+## Rules
+
+| kind | match | reason |
+|---|---|---|
+| ignore_table | Pda_* | agent-only journal tables; POS WIN never writes them |
+| ignore_column | *Time | wall clock of the run (OpenTime/CloseTime/sTime/...): A and B run seconds apart |
+| ignore_column | *Date | wall clock of the run (TrnDate/PayDate/...): A and B run seconds apart |
+| ignore_column | UpdateTime | wall clock of the run |
+| ignore_table | CheckOpenLog | PDA lock row of the open check (OpenPC NTPDA); POS WIN does not write it on these paths (agent order.check_open lock, ADR 0182 order residue) |
+| ignore_table | PDASendOrder | PDA send queue row of order.send; POS WIN prints the order itself (PrintOrder 170758; ADR 0182 order residue) |
+| ignore_column | VoidTrn.StsCode3 | void time as text (GetDate() into a varchar, spec V5): wall clock of the run |
+| ignore_column | WSID | workstation name: the agent writes 'NTPDA', the replay runs as workstation '1' (mdlMain.CreateNewCheck 163060) |
+| trim | * | char(n) padding: POS WIN and the agent write the same text into fixed-width columns |
+
+## Tables
+
+| table | rows A | rows B | missing | extra | changed | columns |
+|---|---|---|---|---|---|---|
+| dbo.Para | 5 | 5 | 1 | 1 | 0 | 0 |
+| dbo.TmpInvoice | 1 | 1 | 0 | 0 | 1 | 0 |
+| dbo.TmpTrn | 4 | 4 | 0 | 0 | 4 | 0 |
+| dbo.tmpTrnInfo | 4 | 4 | 4 | 4 | 0 | 0 |
+
+### dbo.Para
+
+- missing in B: `ParaName="LastTrn", ParaStr="4", ParaType=null, ParaDesc=null, RVC=1, Status=null`: ParaName="LastTrn", ParaStr="4", ParaType=null, ParaDesc=null, RVC=1, Status=null
+- extra in B: `ParaName="LastTrn", ParaStr="5", ParaType=null, ParaDesc=null, RVC=1, Status=null`: ParaName="LastTrn", ParaStr="5", ParaType=null, ParaDesc=null, RVC=1, Status=null
+
+### dbo.TmpInvoice
+
+- changed `CheckNo=100000001`: TotalPref: 0 -> 40000; ISubR: 0.00 -> 40000.00; ITotalR: 0.00 -> 40000.00
+
+### dbo.TmpTrn
+
+- changed `TrnSeq=100000001`: BaseTTL: null -> 40000; TrnBase: null -> 40000; TrnPref: null -> 40000; SubR: null -> 40000.00; SrcR: null -> 0.00; STaxR: null -> 0.00; TaxR: null -> 0.00; TotalR: null -> 40000.00; Rsv2: "" -> null
+- changed `TrnSeq=100000002`: BaseTTL: null -> 25000; TrnBase: null -> 25000; TrnPref: null -> 25000; SubR: null -> 25000.00; SrcR: null -> 0.00; STaxR: null -> 0.00; TaxR: null -> 0.00; TotalR: null -> 25000.00; Rsv2: "" -> null
+- changed `TrnSeq=100000003`: BaseTTL: null -> 20000; TrnBase: null -> 20000; TrnPref: null -> 20000; SubR: null -> 20000.00; SrcR: null -> 0.00; STaxR: null -> 0.00; TaxR: null -> 0.00; TotalR: null -> 20000.00; Rsv2: "" -> null
+- changed `TrnSeq=100000004`: BaseTTL: null -> -45000; TrnBase: null -> -45000; TrnPref: null -> -45000; SubR: null -> -45000.00; SrcR: null -> 0.00; STaxR: null -> 0.00; TaxR: null -> 0.00; TotalR: null -> -45000.00; Rsv2: "" -> null
+
+### dbo.tmpTrnInfo
+
+- missing in B: `CheckNo=100000001, TrnNo=100000001, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000001, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000001, TrnNo=100000002, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000002, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000001, TrnNo=100000003, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000003, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- missing in B: `CheckNo=100000001, TrnNo=100000004, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000004, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000001, TrnNo=100000001, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000001, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000001, TrnNo=100000002, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000002, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000001, TrnNo=100000003, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=2.00, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000003, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=2.00, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+- extra in B: `CheckNo=100000001, TrnNo=100000004, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=0.00, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null`: CheckNo=100000001, TrnNo=100000004, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=0.00, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null
+
+
+thread 'replay_pkgitem' (1784621) panicked at crates/dl-agent-pda-sync/tests/parity_replay_live.rs:976:5:
+pkgitem: A/B diffs not in scenarios/known-diffs.txt: pkgitem/pkgitem:Para[ParaName="LastTrn", ParaStr="4", ParaType=null, ParaDesc=null, RVC=1, Status=null]: missing row ParaName="LastTrn" ParaStr="4" ParaType=null ParaDesc=null RVC=1 Status=null, pkgitem/pkgitem:Para[ParaName="LastTrn", ParaStr="5", ParaType=null, ParaDesc=null, RVC=1, Status=null]: extra row ParaName="LastTrn" ParaStr="5" ParaType=null ParaDesc=null RVC=1 Status=null, pkgitem/pkgitem:TmpInvoice[CheckNo=100000001]: TotalPref 0 -> 40000, pkgitem/pkgitem:TmpInvoice[CheckNo=100000001]: ISubR 0.00 -> 40000.00, pkgitem/pkgitem:TmpInvoice[CheckNo=100000001]: ITotalR 0.00 -> 40000.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000001]: BaseTTL null -> 40000, pkgitem/pkgitem:TmpTrn[TrnSeq=100000001]: TrnBase null -> 40000, pkgitem/pkgitem:TmpTrn[TrnSeq=100000001]: TrnPref null -> 40000, pkgitem/pkgitem:TmpTrn[TrnSeq=100000001]: SubR null -> 40000.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000001]: SrcR null -> 0.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000001]: STaxR null -> 0.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000001]: TaxR null -> 0.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000001]: TotalR null -> 40000.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000001]: Rsv2 "" -> null, pkgitem/pkgitem:TmpTrn[TrnSeq=100000002]: BaseTTL null -> 25000, pkgitem/pkgitem:TmpTrn[TrnSeq=100000002]: TrnBase null -> 25000, pkgitem/pkgitem:TmpTrn[TrnSeq=100000002]: TrnPref null -> 25000, pkgitem/pkgitem:TmpTrn[TrnSeq=100000002]: SubR null -> 25000.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000002]: SrcR null -> 0.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000002]: STaxR null -> 0.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000002]: TaxR null -> 0.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000002]: TotalR null -> 25000.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000002]: Rsv2 "" -> null, pkgitem/pkgitem:TmpTrn[TrnSeq=100000003]: BaseTTL null -> 20000, pkgitem/pkgitem:TmpTrn[TrnSeq=100000003]: TrnBase null -> 20000, pkgitem/pkgitem:TmpTrn[TrnSeq=100000003]: TrnPref null -> 20000, pkgitem/pkgitem:TmpTrn[TrnSeq=100000003]: SubR null -> 20000.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000003]: SrcR null -> 0.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000003]: STaxR null -> 0.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000003]: TaxR null -> 0.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000003]: TotalR null -> 20000.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000003]: Rsv2 "" -> null, pkgitem/pkgitem:TmpTrn[TrnSeq=100000004]: BaseTTL null -> -45000, pkgitem/pkgitem:TmpTrn[TrnSeq=100000004]: TrnBase null -> -45000, pkgitem/pkgitem:TmpTrn[TrnSeq=100000004]: TrnPref null -> -45000, pkgitem/pkgitem:TmpTrn[TrnSeq=100000004]: SubR null -> -45000.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000004]: SrcR null -> 0.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000004]: STaxR null -> 0.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000004]: TaxR null -> 0.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000004]: TotalR null -> -45000.00, pkgitem/pkgitem:TmpTrn[TrnSeq=100000004]: Rsv2 "" -> null, pkgitem/pkgitem:tmpTrnInfo[CheckNo=100000001, TrnNo=100000001, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000001 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, pkgitem/pkgitem:tmpTrnInfo[CheckNo=100000001, TrnNo=100000002, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000002 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, pkgitem/pkgitem:tmpTrnInfo[CheckNo=100000001, TrnNo=100000003, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000003 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=2.00 IsDone=null OrderHold=null KdsAcceptedBy=null, pkgitem/pkgitem:tmpTrnInfo[CheckNo=100000001, TrnNo=100000004, PToCheck=null, PToOrder=null, POrderPrinter=null, Void=null, OrderQty=null, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: missing row CheckNo=100000001 TrnNo=100000004 PToCheck=null PToOrder=null POrderPrinter=null Void=null OrderQty=null ChkQty=0.00 IsDone=null OrderHold=null KdsAcceptedBy=null, pkgitem/pkgitem:tmpTrnInfo[CheckNo=100000001, TrnNo=100000001, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000001 TrnNo=100000001 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=1.00 ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, pkgitem/pkgitem:tmpTrnInfo[CheckNo=100000001, TrnNo=100000002, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=1.00, ChkQty=1.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000001 TrnNo=100000002 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=1.00 ChkQty=1.00 IsDone=null OrderHold=null KdsAcceptedBy=null, pkgitem/pkgitem:tmpTrnInfo[CheckNo=100000001, TrnNo=100000003, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=2.00, ChkQty=2.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000001 TrnNo=100000003 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=2.00 ChkQty=2.00 IsDone=null OrderHold=null KdsAcceptedBy=null, pkgitem/pkgitem:tmpTrnInfo[CheckNo=100000001, TrnNo=100000004, PToCheck=false, PToOrder=true, POrderPrinter=null, Void=false, OrderQty=0.00, ChkQty=0.00, IsDone=null, OrderHold=null, KdsAcceptedBy=null]: extra row CheckNo=100000001 TrnNo=100000004 PToCheck=false PToOrder=true POrderPrinter=null Void=false OrderQty=0.00 ChkQty=0.00 IsDone=null OrderHold=null KdsAcceptedBy=null
+
+
+failures:
+    replay_movegroup
+    replay_pkgitem
+
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 32 filtered out; finished in 175.81s
+
+error: test failed, to rerun pass `-p dl-agent-pda-sync --test parity_replay_live`
+error: 1 target failed:
+    `-p dl-agent-pda-sync --test parity_replay_live`

@@ -18,14 +18,17 @@ use std::collections::HashMap;
 
 use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
-    CommandStatus, OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckOpenPayload,
-    OrderCheckOwnerPayload, OrderCheckReopenPayload, OrderCheckResult, OrderCheckSplitPayload,
-    OrderCheckVoidClosedPayload, OrderCurrencyTenderPayload, OrderDepositSettlePayload,
-    OrderDiscountApplyPayload, OrderDiscountRemovePayload, OrderGiftcardTenderPayload,
-    OrderItemNotePayload, OrderItemPostPayload, OrderItemVoidPayload, OrderRoundingSetPayload,
-    OrderSendPayload, OrderTenderAddPayload, OrderTenderRemovePayload, OrderTipAddPayload,
-    SyncCommand, check_aggregate, money_command_types as m, order_aggregate,
-    order_command_types as o, table_command_types as t,
+    CommandStatus, OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckExpectation,
+    OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckOwnerPayload, OrderCheckReopenPayload,
+    OrderCheckResult, OrderCheckSplitPayload, OrderCheckVoidClosedPayload, OrderComboPostPayload,
+    OrderCoversPayload, OrderCurrencyTenderPayload, OrderDepositSettlePayload,
+    OrderDiscountApplyPayload, OrderDiscountRemovePayload, OrderFocSettlePayload,
+    OrderGiftcardTenderPayload, OrderItemNotePayload, OrderItemPostPayload, OrderItemQtyPayload,
+    OrderItemVoidPayload, OrderItemsMovePayload, OrderPoNumberPayload, OrderRoundingSetPayload,
+    OrderSendPayload, OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload,
+    OrderTenderRemovePayload, OrderTipAddPayload, SyncCommand, check_aggregate,
+    money_command_types as m, multi_check_aggregate, order_aggregate, order_command_types as o,
+    table_command_types as t,
 };
 use dl_parity_oracle::rules::Rules;
 use dl_parity_oracle::{EXIT_DIFFERENT, EXIT_EQUAL, compare, exit_code, report};
@@ -131,6 +134,8 @@ struct Agent<'a> {
     line: i64,
     /// Second sale line of the split scenario (phase `baseline2`).
     line2: i64,
+    check2: i64,
+    table: &'static str,
 }
 
 impl Agent<'_> {
@@ -167,7 +172,7 @@ impl Agent<'_> {
     fn open(&mut self) -> String {
         let open = OrderCheckOpenPayload {
             rvc_no: RVC,
-            table_no: "T01".to_owned(),
+            table_no: self.table.to_owned(),
             num_guest: 2,
             cashier: CASHIER.to_owned(),
         };
@@ -306,8 +311,221 @@ impl Agent<'_> {
         seq
     }
 
+    /// A second open, sent check with one line on T02; `check` stays the T01 one.
+    fn second(&mut self) {
+        let first = (self.check, self.line, self.line2);
+        self.table = "T02";
+        self.open_post_send(1);
+        self.check2 = self.check;
+        (self.check, self.line, self.line2) = first;
+    }
+
+    /// A package and two more lines on the first check, then the second sale line turned into a paid modifier of the
+    /// first and the last line into a refund line of it on the clone (the same UPDATEs the POS WIN side of
+    /// `movegroup` runs).
+    fn group_setup(&mut self) {
+        for (item_code, price) in [("CMB1", "40000"), ("TST01", "25000"), ("TST01", "25000")] {
+            let seen = self.seen();
+            let p = OrderItemPostPayload {
+                rvc_no: RVC,
+                check_no: self.check,
+                cashier: CASHIER.to_owned(),
+                item_code: item_code.to_owned(),
+                qty: dec("1"),
+                seat_no: 0,
+                price: dec(price),
+                note: None,
+                open_name: None,
+                allow_zero_open_price: false,
+            };
+            self.go(&command(
+                o::ITEM_POST,
+                p.to_element(),
+                &self.key(),
+                Some(&seen),
+            ));
+        }
+        self.send();
+        exec_on(
+            &self.t.pos.admin,
+            &self.db,
+            &format!(
+                "UPDATE dbo.tmpTrn SET Rsv1 = '{}' WHERE TrnSeq = {}; \
+                 UPDATE dbo.tmpTrn SET Refund = 1, RefundRef = {} WHERE TrnSeq = \
+                 (SELECT MAX(TrnSeq) FROM dbo.tmpTrn WHERE CheckNo = {} AND ItemCode = 'TST01'); SELECT 0;",
+                self.line, self.line2, self.line, self.check
+            ),
+            "paid modifier and refund line (setup)",
+        );
+    }
+
+    fn head_of(&self, item_code: &str) -> i64 {
+        let mut c =
+            dl_tds::Client::connect(&self.t.pos.admin.clone().with_database(&self.db)).unwrap();
+        let r = c
+            .query(
+                "SELECT CAST(TrnSeq AS bigint) FROM dbo.tmpTrn WHERE CheckNo = @c AND ItemCode = @i",
+                &[Param::new("c", self.check), Param::new("i", item_code)],
+            )
+            .unwrap();
+        let seq = r.rows()[0].get::<i64>(0).unwrap();
+        c.close();
+        seq
+    }
+
+    fn multi(&self, verb: &str, payload: dl_json::Value, other: i64) {
+        let (key, _) = multi_check_aggregate::keys(RVC, self.check, other);
+        // A multi-check verb carries its expected states in checks[]; an expected_hash is refused.
+        let c = command(verb, payload, &key, None);
+        let r = deliver(&self.cfg, &c);
+        if r.status != CommandStatus::Applied {
+            eprintln!("AGENT {} refused: {:?} {:?}", c.type_, r.status, r.reason);
+        }
+    }
+
+    fn expectations(&self) -> Vec<OrderCheckExpectation> {
+        [self.check, self.check2]
+            .into_iter()
+            .map(|check_no| OrderCheckExpectation {
+                check_no,
+                expected: self.t.seen_on(&self.db, check_no),
+            })
+            .collect()
+    }
+
+    fn table_change(&mut self, table: &str, num_guest: i32) {
+        let p = OrderTableChangePayload {
+            rvc_no: RVC,
+            check_no: self.check,
+            table_no: table.to_owned(),
+            num_guest,
+            cashier: CASHIER.to_owned(),
+        };
+        let s = self.seen();
+        self.go(&command(
+            t::TABLE_CHANGE,
+            p.to_element(),
+            &self.key(),
+            Some(&s),
+        ));
+    }
+
     fn phase(&mut self, name: &str) {
         match name {
+            "second" => self.second(),
+            "itemsmove" => {
+                let p = OrderItemsMovePayload {
+                    rvc_no: RVC,
+                    from_check_no: self.check,
+                    to_check_no: self.check2,
+                    trn_seqs: vec![self.line2],
+                    cashier: CASHIER.to_owned(),
+                    checks: self.expectations(),
+                };
+                self.multi(t::ITEMS_MOVE, p.to_element(), self.check2);
+            }
+            "grpsetup" => self.group_setup(),
+            "movegroup" => {
+                let p = OrderItemsMovePayload {
+                    rvc_no: RVC,
+                    from_check_no: self.check,
+                    to_check_no: self.check2,
+                    trn_seqs: vec![self.line, self.head_of("CMB1")],
+                    cashier: CASHIER.to_owned(),
+                    checks: self.expectations(),
+                };
+                self.multi(t::ITEMS_MOVE, p.to_element(), self.check2);
+            }
+            "merge" => {
+                let p = OrderCheckMergePayload {
+                    rvc_no: RVC,
+                    target_check_no: self.check2,
+                    source_check_no: self.check,
+                    cashier: CASHIER.to_owned(),
+                    checks: self.expectations(),
+                };
+                self.multi(t::CHECK_MERGE, p.to_element(), self.check2);
+            }
+            "tablechange" => self.table_change("T02", 3),
+            "tabletransfer" => {
+                let p = OrderTableTransferPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    to_table_no: "T02".to_owned(),
+                    cashier: CASHIER.to_owned(),
+                };
+                let s = self.seen();
+                self.go(&command(
+                    t::TABLE_TRANSFER,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
+            }
+            "covers" => {
+                let p = OrderCoversPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    num_guest: 4,
+                    num_child: 1,
+                    cashier: CASHIER.to_owned(),
+                };
+                let s = self.seen();
+                self.go(&command(o::COVERS, p.to_element(), &self.key(), Some(&s)));
+            }
+            "ponumber" => {
+                let p = OrderPoNumberPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    po_number: Some("PO-7788".to_owned()),
+                };
+                let key = OrderPoNumberPayload::aggregate_key(RVC, self.check);
+                self.go(&command(t::PO_NUMBER, p.to_element(), &key, None));
+            }
+            "combo" => {
+                self.open();
+                let p = OrderComboPostPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    cashier: CASHIER.to_owned(),
+                    combo_code: "CMB1".to_owned(),
+                    qty: dec("1"),
+                    seat_no: 0,
+                    price: dec("40000"),
+                    note: None,
+                    selected_components: None,
+                };
+                let s = self.seen();
+                self.go(&command(
+                    o::COMBO_POST,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
+                self.send();
+            }
+            "pkgitem" => {
+                let opened = self.open();
+                let p = OrderItemPostPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    cashier: CASHIER.to_owned(),
+                    item_code: "CMB1".to_owned(),
+                    qty: dec("1"),
+                    seat_no: 0,
+                    price: dec("40000"),
+                    note: None,
+                    open_name: None,
+                    allow_zero_open_price: false,
+                };
+                self.go(&command(
+                    o::ITEM_POST,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&opened),
+                ));
+                self.send();
+            }
             "baseline" => self.baseline(),
             "baseline2" => self.open_post_send(2),
             // cancelempty.yaml: a cutoff far in the future makes the new check "stale".
@@ -495,6 +713,40 @@ impl Agent<'_> {
                 c.close();
                 self.settle_deposit();
             }
+            // foc.yaml: a full-bill FOC on the sent check.
+            "foc" => {
+                let p = OrderFocSettlePayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    cashier: CASHIER.to_owned(),
+                    trn_code: 510,
+                    trn_sub: 1,
+                    amount: dec("25000"),
+                    label: "OFFICE CHECK".to_owned(),
+                    note: Some("VIP".to_owned()),
+                };
+                let s = self.seen();
+                self.go(&command(
+                    m::FOC_SETTLE,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
+            }
+            // itemqty.yaml: the line is still unsent, 1 -> 3.
+            "itemqty" => {
+                let opened = self.open();
+                self.post(&opened, 1);
+                let p = OrderItemQtyPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    trn_seq: self.line,
+                    cashier: CASHIER.to_owned(),
+                    qty: dec("3"),
+                };
+                let s = self.seen();
+                self.go(&command(o::ITEM_QTY, p.to_element(), &self.key(), Some(&s)));
+            }
             "card" => self.tender("C.CARD", Some(1), Some("1234")),
             "qr" => self.tender("PAYMENT", None, Some("QR123")),
             "close" => {
@@ -670,6 +922,8 @@ fn replay(name: &str, text: &str) {
         check: 0,
         line: 0,
         line2: 0,
+        check2: 0,
+        table: "T01",
     };
     let rules = Rules::parse(RULES).unwrap();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -828,13 +1082,11 @@ fn replay_cancelempty() {
 }
 
 #[test]
-#[ignore = "RT-2195: LastTrn and tmpTrn *R columns differ, not classified; see scenarios/README.md"]
 fn replay_currency() {
     replay("currency", include_str!("../scenarios/currency.yaml"));
 }
 
 #[test]
-#[ignore = "RT-2195: gift-card.md does not give the whole 720 tmpTrn row; see scenarios/README.md"]
 fn replay_giftcard() {
     replay("giftcard", include_str!("../scenarios/giftcard.yaml"));
 }
@@ -842,6 +1094,64 @@ fn replay_giftcard() {
 #[test]
 fn replay_deposit() {
     replay("deposit", include_str!("../scenarios/deposit.yaml"));
+}
+
+#[test]
+fn replay_foc() {
+    replay("foc", include_str!("../scenarios/foc.yaml"));
+}
+
+#[test]
+fn replay_itemqty() {
+    replay("itemqty", include_str!("../scenarios/itemqty.yaml"));
+}
+
+#[test]
+fn replay_itemsmove() {
+    replay("itemsmove", include_str!("../scenarios/itemsmove.yaml"));
+}
+
+#[test]
+fn replay_movegroup() {
+    replay("movegroup", include_str!("../scenarios/movegroup.yaml"));
+}
+
+#[test]
+fn replay_merge() {
+    replay("merge", include_str!("../scenarios/merge.yaml"));
+}
+
+#[test]
+fn replay_tablechange() {
+    replay("tablechange", include_str!("../scenarios/tablechange.yaml"));
+}
+
+#[test]
+fn replay_tabletransfer() {
+    replay(
+        "tabletransfer",
+        include_str!("../scenarios/tabletransfer.yaml"),
+    );
+}
+
+#[test]
+fn replay_covers() {
+    replay("covers", include_str!("../scenarios/covers.yaml"));
+}
+
+#[test]
+fn replay_ponumber() {
+    replay("ponumber", include_str!("../scenarios/ponumber.yaml"));
+}
+
+#[test]
+fn replay_pkgitem() {
+    replay("pkgitem", include_str!("../scenarios/pkgitem.yaml"));
+}
+
+#[test]
+fn replay_combo() {
+    replay("combo", include_str!("../scenarios/combo.yaml"));
 }
 
 #[test]

@@ -463,6 +463,23 @@ pub trait OrderCommandUnit {
         ))
     }
 
+    /// Changes the quantity of an unsent line in place, as POS WIN does (RT-2195): same `TrnSeq`. False when the
+    /// store has not granted the columns (nothing written).
+    fn set_line_qty(
+        &mut self,
+        rvc_no: i32,
+        check_no: i64,
+        trn_seq: i64,
+        qty: Decimal,
+        cashier: &str,
+        ctx: &Ctx,
+    ) -> Result<bool> {
+        let _ = (rvc_no, check_no, trn_seq, qty, cashier, ctx);
+        Err(CommandError::invalid(
+            "This order unit does not run order.item_qty.",
+        ))
+    }
+
     /// Replaces the kitchen note (`CGTrn` code 0) of a line in place, `note` empty to clear it (RT-2107 slice 2).
     /// False when the store has no `CGTrn` table (nothing written).
     fn set_line_note(
@@ -577,8 +594,21 @@ pub trait TableCommandUnit {
     /// The item lines (TrnCode 100) of the check, update-locked until commit.
     fn lock_item_lines(&mut self, rvc_no: i32, check_no: i64, ctx: &Ctx) -> Result<Vec<i64>>;
 
-    /// Moves the item lines `trn_seqs`; returns the SQL error number of a MOVE audit the
-    /// store refused (the move stands), `None` when the audit was written.
+    /// Every line a move of `trn_seqs` takes (their POS WIN row groups and the package
+    /// components under them), update-locked until commit; a line the check does not hold
+    /// stands for itself.
+    fn move_group(
+        &mut self,
+        rvc_no: i32,
+        check_no: i64,
+        trn_seqs: &[i64],
+        ctx: &Ctx,
+    ) -> Result<Vec<i64>>;
+
+    /// Moves the item lines `trn_seqs` with their whole POS WIN row groups (paid modifiers,
+    /// refund lines, package components: [`TableCommandUnit::move_group`]); returns the SQL
+    /// error number of a MOVE audit the store refused (the move stands), `None` when the
+    /// audit was written.
     fn move_items(
         &mut self,
         payload: &OrderItemsMovePayload,

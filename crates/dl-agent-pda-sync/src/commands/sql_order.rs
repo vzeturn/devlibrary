@@ -1,6 +1,7 @@
 //! [`OrderCommandUnit`] on the command's SQL connection and transaction, with the legacy
 //! parameter shapes (`SqlOrderCommandUnit.cs`, `SqlOrderCommandUnit.Combo.cs`).
 
+use dl_decimal::Decimal;
 use dl_tds::{Param, Results};
 
 use super::batches as b;
@@ -306,6 +307,18 @@ impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
         ctx: &Ctx,
     ) -> Result<Option<LineEditFacts>> {
         super::sql_line_edit::line_edit_facts(self, rvc_no, check_no, trn_seq, ctx)
+    }
+
+    fn set_line_qty(
+        &mut self,
+        rvc_no: i32,
+        check_no: i64,
+        trn_seq: i64,
+        qty: Decimal,
+        cashier: &str,
+        ctx: &Ctx,
+    ) -> Result<bool> {
+        super::sql_line_edit::set_line_qty(self, rvc_no, check_no, trn_seq, qty, cashier, ctx)
     }
 
     fn set_line_note(

@@ -1,0 +1,22 @@
+heavy.sh: VITEST_MAX_WORKERS=2 (nproc 12 / 6 build slots)
+== SQL Server 2022-latest on 127.0.0.1:25390; tests: --test live_orders --test live_orders_tables
+   Compiling dl-agent-pda-sync v0.2.3 (/home/imac/Projects/working/wt/dl-rt2195-r3/crates/dl-agent-pda-sync)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.98s
+     Running tests/live_orders.rs (target/debug/build/dl-agent-pda-sync/89743d04940817e4/out/live_orders-89743d04940817e4)
+
+running 3 tests
+test a_check_pos_win_closed_removed_or_changed_is_refused_without_a_write ... ok
+test a_grant_lost_after_bootstrap_rolls_the_verb_back_with_its_journal_row_and_the_replay_applies_once ... ok
+test open_post_send_and_both_voids_apply_exactly_once_as_pda_sync ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.91s
+
+     Running tests/live_orders_tables.rs (target/debug/build/dl-agent-pda-sync/7ed82f76668ab024/out/live_orders_tables-7ed82f76668ab024)
+
+running 3 tests
+test merge_and_move_apply_exactly_once_like_pos_win ... ok
+test paid_discounted_or_changed_checks_are_logged_refusals_that_write_nothing ... ok
+test table_change_and_transfer_apply_exactly_once ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 28.39s
+

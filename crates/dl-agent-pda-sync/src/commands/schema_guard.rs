@@ -36,7 +36,6 @@ const TABLE_TRANSFER: &[StoreColumn] = &[
     c("TmpInvoice", "CheckNo"),
     c("TmpInvoice", "RVC"),
     c("TmpInvoice", "Status"),
-    c("tmpTrnInfo", "TableNo"),
     c("tmpTrnInfo", "CheckNo"),
 ];
 

@@ -1,0 +1,94 @@
+# RT-2195, frmPkgItemPosting.PostPkg posts a package: head, two components, the PKGBAL balance line (agent verb order.combo.post).
+# Format, built-ins and phases as split.yaml: citations are POS WIN 6.091 decompile file:line (or the split.yaml
+# method + line for the shared open/post/send block), transcribed from the decompile only, not from the agent.
+# Captures: {seq}/{check} first check (T01), {check2} second check, {trn}/{trn2}/{trn3} lines.
+scenario: combo
+seed_sql: |
+  insert into IClassDef(ClsCode,SLevel,TaxClass) values(1,0,0);
+  insert into TransactionCode(TrnCode,TrnSubCode) values(100,0);
+  insert into TransactionCode(TrnCode,TrnSubCode) values(200,0);
+  select * into #x from ItemDef where ICode='TST01'; update #x set ICode='CMB1',IName='Combo Set',PrintName='Combo Set',Price=40000,IsPkg=1; insert into ItemDef select * from #x; drop table #x;
+  select * into #y from ItemDef where ICode='TST01'; update #y set ICode='CMP1',IName='Part One',PrintName='Part One',Price=25000; insert into ItemDef select * from #y; drop table #y;
+  select * into #z from ItemDef where ICode='TST01'; update #z set ICode='CMP2',IName='Part Two',PrintName='Part Two',Price=10000; insert into ItemDef select * from #z; drop table #z;
+  insert into PkgDef(PkgCode,ItemCode,IQty,IPrice,UseItemPrice,DisplayOrder) values('CMB1','CMP1',1,25000,0,1),('CMB1','CMP2',2,10000,0,2);
+pos_win_sql:
+  - cite: "mdlMain.CreateNewCheck 163000 (sub table)"
+    sql: |
+      select Coalesce(max(SubTableNo),0) as MSub from tmpInvoice where TableNo='T01' and RVC={rvc}
+  - cite: "mdlMain.CreateNewCheck 163010 (CurYear/CurMonth/CurDay are read from Para)"
+    sql: |
+      Select ParaStr from Para where RVC={rvc} And ParaName='CurYear'
+  - cite: "mdlMain.CreateNewCheck 163015 (exchange rate)"
+    sql: |
+      select ExRate from CurrencyDef where CrPref=1
+  - cite: "mdlMain.GetTrnSeq 161544 (LastCheck, not gTrnSeqByTS)"
+    capture: seq
+    sql: |
+      Exec GetRVCSeqNumber 'LastCheck',{rvc},'{clerk}','{wsid}'
+  - cite: "mdlMain.CreateNewCheck 163060 (tmpInvoice insert)"
+    sql: |
+      Insert Into tmpInvoice(CheckNo,OpenTime,OpenBy,SubTotal,Discount,Surcharge,BeforeTax,TaxTotal,TotalPref,TotalBase,TotalPaid,INVStatus,TaxOmit,RVC,Status,IYear,IMonth,IDay,WSID,INVType,TableNo,SubTableNo,NGuest,NChild,MealPeriod,ShiftPeriod,PONumber,ExRate,CardNumber,MemberID,MemberSubID,StsCode1,StsCode2,StsCode3,StsCode4,StsCode5,StsCode6,StsCode7,StsCode8,RoomCode,ClientCode) Values({check},GetDate(),'{clerk}',0,0,0,0,0,0,0,0,101,0,{rvc},1,{y},{m},{d},'{wsid}',0,'T01',1,2,0,1,1,'',1,'','','0','','','','','','','','','','')
+  - cite: "mdlMain.CreateNewCheck 163085 (tmpTaxTable)"
+    sql: |
+      Insert Into tmpTaxTable(TCheckNo,RVC,Company,Address,ClientVAT) Values({check},{rvc},'','','')
+  - cite: "mdlMain.CreateNewCheck 163090 (tmpInvoiceInfo)"
+    sql: |
+      Insert Into tmpInvoiceInfo(CheckNo) Values({check})
+  - cite: "mdlMain.CreateNewCheck 163103 (CheckActivities)"
+    sql: |
+      Insert into CheckActivities(AYear,AMonth,ADay,sTime,RVC,Cashier,CheckNo,Activity,ActCode) Values({y},{m},{d},getdate(),{rvc},'{clerk}',{check},'New Check',1)
+  - cite: "mdlMain.GetTrnSeq 161544 (LastTrn, package head, frmPkgItemPosting.cs:1718)"
+    capture: trn
+    sql: |
+      Exec GetRVCSeqNumber 'LastTrn',{rvc},'{clerk}','{wsid}'
+  - cite: "mdlMain.GetTrnSeq 161544 (LastTrn, first component, frmPkgItemPosting.cs:1760)"
+    capture: c1
+    sql: |
+      Exec GetRVCSeqNumber 'LastTrn',{rvc},'{clerk}','{wsid}'
+  - cite: "mdlMain.GetTrnSeq 161544 (LastTrn, second component)"
+    capture: c2
+    sql: |
+      Exec GetRVCSeqNumber 'LastTrn',{rvc},'{clerk}','{wsid}'
+  - cite: "mdlMain.GetTrnSeq 161544 (LastTrn, balance line, frmPkgItemPosting.cs:1781)"
+    capture: bal
+    sql: |
+      Exec GetRVCSeqNumber 'LastTrn',{rvc},'{clerk}','{wsid}'
+  - cite: "frmPkgItemPosting.cs:1735-1837 (PostPkg: #tmpTn, PostITrn GetOnly, balance line, insert into tmpTrn; the store PostITrn returns no BaseTTL/TrnBase, so the two columns are left out of #tmpTn)"
+    sql: |
+      Create Table #tmpTn(NYear Int,NMonth Int,NDay Int,TrnSeq BigInt,CheckNo BigInt,TrnTime DateTime,Cashier VarChar(50),TrnCode Int,TrnSub Int,ItemCode VarChar(50),TrnDesc VarChar(200),ItemPrice Numeric(18,2),BaseSub Numeric(18,2),BaseTax Numeric(18,2),TaxNo Int,TrnOrg Numeric(18,2),TrnQty Numeric(18,5),RVC Int,OrgCrCode Int,NewTrn bit,Refund int,Status int,ClassCode Int,GroupCode Int,BaseSrc Numeric(18,2),SrcNo Int,BaseSTax Numeric(18,2),STAxNo Int,OrderNo Int,OrgCheck BigInt,StsCode3 VarChar(30),OrgPrice Numeric(18,5),MealPeriod Int,StsCode1 VarChar(30),StsCode4 VarChar(30),Rsv1 VarChar(50),Rsv2 VarChar(50),Rsv3 VarChar(50),Rsv4 VarChar(50))
+      Insert Into #tmpTn Exec PostITrn {check},{trn},'{clerk}','CMB1','Combo Set',40000,1,1,'',0,1,0,'',0,'',null,'',null,null,1
+      Insert Into #tmpTn Exec PostITrn {check},{c1},'{clerk}','CMP1','Part One',25000,1,1,'{trn}',0,null,0,'',0,'',null,'',null,null,1
+      Insert Into #tmpTn Exec PostITrn {check},{c2},'{clerk}','CMP2','Part Two',10000,2,1,'{trn}',0,null,0,'',0,'',null,'',null,null,1
+      Declare @num7 Numeric(18,2),@num8 Numeric(18,2),@num9 Numeric(18,2),@num10 Numeric(18,2),@num11 Numeric(18,5)
+      Select @num7=sum(BaseSub)*-1,@num8=Sum(BaseTax)*-1,@num9=Sum(BaseSrc)*-1,@num10=Sum(BaseSTax)*-1 From #tmpTn Where StsCode3='{trn}'
+      Insert Into #tmpTn Exec PostITrn {check},{bal},'{clerk}','CMB1','Combo Set',40000,0,1,'{trn}',1,0,0,'',0,'PKGBAL',null,'',null,null,1
+      Select @num11=Coalesce(STaxRate,0) from STaxDef where STaxCode=(Select STAxNo From #tmpTn Where TrnSeq={bal})
+      If Coalesce(@num11,0)=0 Begin Set @num7=Coalesce(@num7,0)+Coalesce(@num10,0) Set @num10=0 End
+      Update #tmpTn Set BaseSub=Coalesce(@num7,0),BaseTax=Coalesce(@num8,0),BaseSrc=Coalesce(@num9,0),BaseSTax=Coalesce(@num10,0) Where TrnSeq={bal}
+      Insert into tmpTrn(NYear,NMonth,NDay,TrnSeq,CheckNo,TrnTime,Cashier,TrnCode,TrnSub,ItemCode,TrnDesc,ItemPrice,BaseSub,BaseTax,TaxNo,TrnOrg,TrnQty,RVC,OrgCrCode,NewTrn,Refund,Status,ClassCode,GroupCode,BaseSrc,SrcNo,BaseSTax,STAxNo,OrderNo,OrgCheck,StsCode3,OrgPrice,MealPeriod,StsCode1,StsCode4,Rsv1,Rsv2,Rsv3,Rsv4) Select * from #tmpTn
+      Drop Table #tmpTn
+  - cite: "frmCheck.mSendOrder 17181 (OrderHold; PrintOrder 170758 is printer/KDS work, not replayed)"
+    sql: |
+      Update OrderHold Set HoldStatus=9 From (Select nSeq as mSeq from OrderHold Where CheckNo={check} And HoldStatus=0) U Where nSeq=mSeq
+  - cite: "frmCheck.HideCheck frmCheck.cs:5025-5028 (re-total a bill with lines, TaxByIClass off)"
+    sql: |
+      Exec UpdateSUMTmpInvoice {check}
+  - cite: "frmCheck.HideCheck 17099 (tax sums)"
+    sql: |
+      Exec UpdateSUMTmpInvoice {check}
+  - cite: "frmCheck.HideCheck 17120 (last change)"
+    sql: |
+      Update tmpInvoice Set LastChgTime=GetDate(),LastChgCashier='{clerk}' Where CheckNo={check}
+  - cite: "frmCheck.HideCheck 17130 (status 101 to 102)"
+    sql: |
+      Update tmpInvoice Set INVStatus=102 Where (INVStatus=101 Or INVStatus=103) And CheckNo={check}
+  - cite: "frmCheck.HideCheck 17133 (status 901 to 902)"
+    sql: |
+      Update tmpInvoice Set INVStatus=902 Where (INVStatus=901 Or INVStatus=903) And CheckNo={check}
+  - cite: "frmCheck.HideCheck 17139"
+    sql: |
+      Insert into tmpTrnInfo(CheckNo,TrnNo,ChkQty,POrderTime) select N.CheckNo,N.TrnSeq,N.TrnQty,GetDate() From tmpTrn N Left join tmpTrnInfo F on N.TrnSeq = F.TrnNo where N.CheckNo={check} And F.TrnNo is null
+  - cite: "frmCheck.HideCheck 17145"
+    phase: combo
+    sql: |
+      Update tmpTrn Set NewTrn=0 from (Select TrnSeq as nSeq from tmpTrn Where CheckNo={check}) U Where TrnSeq=nSeq

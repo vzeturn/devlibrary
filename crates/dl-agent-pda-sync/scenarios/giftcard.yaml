@@ -72,8 +72,8 @@ pos_win_sql:
   - cite: "gift-card.md write 1 (frmMoneyCardPay cmdOK_Click 51500-51560 / LocalAddTrn 165741): MoneyCardTrn 301"
     sql: |
       Insert into MoneyCardTrn(TrnType,RVC,CheckNo,Notes,TrnAmount,TrnTime,TrnDate,Cashier,ShiftNo,AccountID) Values(301,{rvc},{check},'{ctrn}',-25000,GetDate(),DATEFROMPARTS({y},{m},{d}),'{clerk}',1,'A1')
-  - cite: "gift-card.md write 2: tmpTrn TrnCode 720, ItemCode 'GC', TrnDesc default 'Gift Card' + ' *' + last 4, amount = -amount (column list as cash.yaml Glob_Add_Trn 163150)"
+  - cite: "frmMoneyCardPay.cs:1594 Add_Trn(720, 0, 'GC', amount -n, TTTL -n, APref 0, OrgCr 0, sSts1 = balance after, sSts2 = AccountID, Rsv3 = MoneyCardTrn identity) -> mdlMain.Glob_Add_Trn 2407-2457; TrnDesc 1582"
     phase: giftcard
     sql: |
-      Insert into tmpTrn(TrnSeq,CheckNo,OrgCheck,NewTrn,TrnTime,Cashier,TrnCode,TrnSub,ItemCode,ClassCode,GroupCode,ItemPrice,TrnDesc,OrgCrCode,TaxNo,SrcNo,STaxNo,TrnQty,TrnOrg,TrnBase,BaseSub,BaseTax,BaseSTax,BaseSrc,BaseTTL,NDay,NMonth,NYear,Refund,RVC,Status,OrderNo,TrnPref,OrgPrice,StsCode1,StsCode2,StsCode3,StsCode4,AuthorCashier,Rsv1,Rsv2,Rsv3,Rsv4) Values({ctrn},{check},{check},1,GetDate(),'{clerk}',720,0,'GC',0,0,0,'Gift Card *1234',0,0,0,0,0,-25000,-25000,0,0,0,0,-25000,{d},{m},{y},0,{rvc},1,0,-25000,0,'','','','','','','','','')
+      Insert into tmpTrn(TrnSeq,CheckNo,OrgCheck,NewTrn,TrnTime,Cashier,TrnCode,TrnSub,ItemCode,ClassCode,GroupCode,ItemPrice,TrnDesc,OrgCrCode,TaxNo,SrcNo,STaxNo,TrnQty,TrnOrg,TrnBase,BaseSub,BaseTax,BaseSTax,BaseSrc,BaseTTL,NDay,NMonth,NYear,Refund,RVC,Status,OrderNo,TrnPref,OrgPrice,StsCode1,StsCode2,StsCode3,StsCode4,AuthorCashier,Rsv1,Rsv2,Rsv3,Rsv4) Values({ctrn},{check},{check},1,GetDate(),'{clerk}',720,0,'GC',0,0,0,'Gift Card *1234',0,0,0,0,0,-25000,-25000,0,0,0,0,-25000,{d},{m},{y},0,{rvc},1,0,0,0,'75000','A1','','','','','',CAST(CAST(IDENT_CURRENT('MoneyCardTrn') AS bigint) AS varchar(20)),'')
       Exec UpdateSUMTmpInvoice {check}

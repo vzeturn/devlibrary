@@ -1,7 +1,8 @@
 //! The line edits of an open check (RT-2107 slice 2): `order.item_note` and `order.item_qty`, as POS WIN edits a line
-//! on its order screen. An unsent line is voided and posted again with the legacy batches in the same transaction
-//! (the legacy `SRsp_ChangeItemQty`: same item, store price, seat, note and open name; the line gets a new `TrnSeq`
-//! and the post's merge marker follows the new note). A sent line keeps its row: its note is rewritten in place, a
+//! on its order screen. A new quantity on an unsent line is written in place, as POS WIN's `cmdChgQty_Click` does it
+//! (same `TrnSeq`, price and note); a store that has not granted the columns yet voids and re-posts. A new note on an unsent line is voided and posted again with the legacy batches in the
+//! same transaction (the legacy `SRsp_ChangeItemQty` re-post: same item, store price, seat and open name; the line gets
+//! a new `TrnSeq` and the post's merge marker follows the new note). A sent line keeps its row: its note is rewritten in place, a
 //! higher quantity posts the extra units as a new unsent line and a lower one is refused (`sent_qty_decrease`: hand
 //! units back with a void). A line a discount names is refused (`discount_on_line`), as its void is. Every refusal
 //! comes before the first write; the check state the user saw rides as the envelope's `expected_hash` (`run_guarded`).
@@ -17,7 +18,7 @@ use crate::contracts::wire::{
 };
 use crate::util::ctx::Ctx;
 
-/// The `VoidTrn.StsCode1` of the void half of a re-post (the legacy `SRsp_ChangeSentItemQty` reason).
+/// The `VoidTrn.StsCode1` of a quantity re-post, the fallback while a store has not granted the in-place update.
 const REPOST_QTY_REASON: &str = "Sửa số lượng";
 /// The `VoidTrn.StsCode1` of the void half of a note re-post.
 const REPOST_NOTE_REASON: &str = "Sửa ghi chú";
@@ -201,19 +202,26 @@ impl SiteCommandExecutor {
                 }
                 let note = f.note.as_deref();
                 let seq = if !f.line.sent {
-                    let void = void_of(
-                        p.rvc_no,
-                        p.check_no,
-                        p.trn_seq,
-                        &p.cashier,
-                        REPOST_QTY_REASON,
-                    );
-                    repost(
-                        unit,
-                        &void,
-                        &post_of(p.rvc_no, p.check_no, &p.cashier, &f, p.qty, note),
-                        t,
-                    )?
+                    if unit
+                        .orders()
+                        .set_line_qty(p.rvc_no, p.check_no, p.trn_seq, p.qty, &p.cashier, t)?
+                    {
+                        p.trn_seq
+                    } else {
+                        let void = void_of(
+                            p.rvc_no,
+                            p.check_no,
+                            p.trn_seq,
+                            &p.cashier,
+                            REPOST_QTY_REASON,
+                        );
+                        repost(
+                            unit,
+                            &void,
+                            &post_of(p.rvc_no, p.check_no, &p.cashier, &f, p.qty, note),
+                            t,
+                        )?
+                    }
                 } else if p.qty > f.qty {
                     // The kitchen keeps what it has; the extra units wait for the next send (POS WIN adds a line).
                     let post = post_of(p.rvc_no, p.check_no, &p.cashier, &f, p.qty - f.qty, note);

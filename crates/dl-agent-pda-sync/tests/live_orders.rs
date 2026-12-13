@@ -398,13 +398,22 @@ fn open_post_send_and_both_voids_apply_exactly_once_as_pda_sync() {
         Some("khach doi mon"),
     ));
     assert_eq!(seqs(&removed), seqs(&voided));
+    let since = [Param::new("c", check), Param::new("s", pkg2)];
+    assert_eq!(
+        t.one(
+            "SELECT COUNT(*) FROM dbo.tmpTrn WHERE CheckNo = @c AND TrnSeq >= @s",
+            &since
+        ),
+        "0",
+        "the package takes its components and balance line with it"
+    );
+    // POS WIN (frmCheck.cmdVoid_Click) archives only a fired line or a re-opened check.
     assert_eq!(
         t.one(
             "SELECT COUNT(*) FROM dbo.VoidTrn WHERE CheckNo = @c AND TrnSeq >= @s",
-            &[Param::new("c", check), Param::new("s", pkg2)]
+            &since
         ),
-        "4",
-        "the package takes its components and balance line with it, once"
+        "0"
     );
     assert_eq!(
         t.one("SELECT COUNT(*) FROM dbo.CGTrn WHERE TrnNo = @c", &c(pkg2)),

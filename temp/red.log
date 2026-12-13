@@ -1,0 +1,32 @@
+heavy.sh: VITEST_MAX_WORKERS=2 (nproc 12 / 6 build slots)
+== SQL Server 2022-latest on 127.0.0.1:39247; tests: --test parity_replay_live --test commands_package_sql
+   Compiling dl-agent-pda-sync v0.2.3 (/home/imac/Projects/working/wt/dl-rt2195-r3/crates/dl-agent-pda-sync)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.59s
+     Running tests/commands_package_sql.rs (target/debug/build/dl-agent-pda-sync/5b1e9dcbd0ecc947/out/commands_package_sql-5b1e9dcbd0ecc947)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/parity_replay_live.rs (target/debug/build/dl-agent-pda-sync/cc9f5a75b4b71cf6/out/parity_replay_live-cc9f5a75b4b71cf6)
+
+running 1 test
+test replay_pkgitem ... FAILED
+
+failures:
+
+---- replay_pkgitem stdout ----
+
+thread 'replay_pkgitem' (1707986) panicked at crates/dl-agent-pda-sync/tests/live_support/oracle.rs:95:25:
+order.item_post: mssql: Cursorfetch: The number of variables declared in the INTO list must match that of selected columns. (number 16924, state 1, class 16, line 187)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    replay_pkgitem
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 34 filtered out; finished in 30.25s
+
+error: test failed, to rerun pass `-p dl-agent-pda-sync --test parity_replay_live`
+error: 1 target failed:
+    `-p dl-agent-pda-sync --test parity_replay_live`
