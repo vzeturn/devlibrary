@@ -462,7 +462,8 @@ describe('install heals the service, retries known failures and runs detached (R
     expect(text).not.toMatch(/\.cmd\b/i);
     expect(text).not.toMatch(/cmd\.exe/i);
     expect(text).not.toMatch(/schtasks\.exe \/Create/);
-    expect(text).not.toContain('NewGuid');
+    // No random file name. The install report's random id (RT-3072) names no file, and PowerShell 2.0 has no New-Guid.
+    expect(text.replace(/# -- install report \(RT-3072\)[\s\S]*?# -- end install report/, '')).not.toContain('NewGuid');
     expect(text).toContain("$tmp = Join-Path (New-Item -ItemType Directory -Force -Path (Join-Path $InstallDir 'update')).FullName ($Product + '.exe')");
     const place = text.indexOf('Move-IntoPlace $tmp $Exe');
     expect(place).toBeGreaterThan(text.indexOf('& $verifier verify-self'));

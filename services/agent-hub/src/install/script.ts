@@ -346,7 +346,7 @@ function Send-InstallReport([string]$outcome, [int]$rc, [string]$message) {
     if ($env:DL_AGENT_NO_REPORT -eq '1') { return }
     $step = [string]$DlState.Step
     if (73 -eq $rc) { $step = 'service-replace' }
-    $id = (New-Guid).Guid
+    $id = [guid]::NewGuid().ToString()
     $idFile = ''
     if ($DlState.Data -and (Test-Path $DlState.Data)) {
       $idFile = Join-Path $DlState.Data 'install-id'
