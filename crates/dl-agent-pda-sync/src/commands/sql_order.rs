@@ -357,6 +357,10 @@ impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
         sql::query(self.c, b::SEND_ORDER, &send_parameters(payload), ctx).map(|_| ())
     }
 
+    fn void_audit(&mut self, payload: &OrderItemVoidPayload, ctx: &Ctx) -> Result<()> {
+        sql::execute(self.c, b::VOID_AUDIT, &void_parameters(payload), ctx).map(|_| ())
+    }
+
     fn void_unsent(&mut self, payload: &OrderItemVoidPayload, ctx: &Ctx) -> Result<()> {
         sql::query(
             self.c,

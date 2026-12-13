@@ -16,11 +16,12 @@ use std::collections::HashMap;
 
 use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
-    CommandStatus, OrderCheckClosePayload, OrderCheckOpenPayload, OrderCheckReopenPayload,
-    OrderCheckResult, OrderCheckSplitPayload, OrderCheckVoidClosedPayload,
+    CommandStatus, OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckOpenPayload,
+    OrderCheckReopenPayload, OrderCheckResult, OrderCheckSplitPayload, OrderCheckVoidClosedPayload,
     OrderDiscountApplyPayload, OrderDiscountRemovePayload, OrderItemNotePayload,
-    OrderItemPostPayload, OrderSendPayload, OrderTenderAddPayload, SyncCommand, check_aggregate,
-    money_command_types as m, order_aggregate, order_command_types as o, table_command_types as t,
+    OrderItemPostPayload, OrderItemVoidPayload, OrderSendPayload, OrderTenderAddPayload,
+    OrderTenderRemovePayload, SyncCommand, check_aggregate, money_command_types as m,
+    order_aggregate, order_command_types as o, table_command_types as t,
 };
 use dl_parity_oracle::rules::Rules;
 use dl_parity_oracle::{EXIT_DIFFERENT, EXIT_EQUAL, compare, exit_code, report};
@@ -153,6 +154,13 @@ impl Agent<'_> {
 
     /// Opens T01 for 2 guests, posts `lines` TST01 lines at 25,000 and sends the order.
     fn open_post_send(&mut self, lines: usize) {
+        let opened = self.open();
+        self.post(&opened, lines);
+        self.send();
+    }
+
+    /// order.check_open; returns the fingerprint the first post must carry.
+    fn open(&mut self) -> String {
         let open = OrderCheckOpenPayload {
             rvc_no: RVC,
             table_no: "T01".to_owned(),
@@ -168,6 +176,10 @@ impl Agent<'_> {
             ))
             .expect("order.check_open on clone B");
         self.check = opened.check_no;
+        opened.fingerprint_after
+    }
+
+    fn post(&mut self, opened: &str, lines: usize) {
         let post = OrderItemPostPayload {
             rvc_no: RVC,
             check_no: self.check,
@@ -185,7 +197,7 @@ impl Agent<'_> {
                 o::ITEM_POST,
                 post.to_element(),
                 &self.key(),
-                Some(&opened.fingerprint_after),
+                Some(opened),
             ))
             .expect("order.item_post on clone B");
         self.line = posted.lines[0].line_seq;
@@ -207,6 +219,9 @@ impl Agent<'_> {
                 .find(|s| *s != self.line)
                 .expect("second line in the order.item_post answer");
         }
+    }
+
+    fn send(&mut self) {
         let send = OrderSendPayload {
             rvc_no: RVC,
             check_no: self.check,
@@ -246,10 +261,104 @@ impl Agent<'_> {
         ));
     }
 
+    fn line_of(&self, trn_code: i32) -> Option<i64> {
+        let mut c =
+            dl_tds::Client::connect(&self.t.pos.admin.clone().with_database(&self.db)).unwrap();
+        let r = c
+            .query(
+                "SELECT CAST(TrnSeq AS bigint) FROM dbo.tmpTrn WHERE CheckNo = @c AND TrnCode = @code",
+                &[
+                    Param::new("c", self.check),
+                    Param::new("code", i64::from(trn_code)),
+                ],
+            )
+            .unwrap();
+        let seq = r.rows().first().map(|row| row.get(0).unwrap());
+        c.close();
+        seq
+    }
+
     fn phase(&mut self, name: &str) {
         match name {
             "baseline" => self.baseline(),
             "baseline2" => self.open_post_send(2),
+            // cancelempty.yaml: a cutoff far in the future makes the new check "stale".
+            "cancel" => {
+                self.open();
+                let p = OrderCheckCancelEmptyPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    table_no: "T01".to_owned(),
+                    cashier: CASHIER.to_owned(),
+                    opened_before: "2099-01-01T00:00:00".to_owned(),
+                };
+                // The empty-bill cancel refuses an expected_hash.
+                self.go(&command(
+                    t::CHECK_CANCEL_EMPTY,
+                    p.to_element(),
+                    &self.key(),
+                    None,
+                ));
+            }
+            // voidline.yaml: the line is still unsent (no order.send).
+            "voidline" => {
+                let opened = self.open();
+                self.post(&opened, 1);
+                let p = OrderItemVoidPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    trn_seq: self.line,
+                    cashier: CASHIER.to_owned(),
+                    sent: false,
+                    reason: None,
+                    author_cashier: None,
+                };
+                let s = self.seen();
+                self.go(&command(
+                    o::ITEM_VOID,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
+            }
+            // voidsent.yaml: the line is sent, so the void carries its reason.
+            "voidsent" => {
+                let p = OrderItemVoidPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    trn_seq: self.line,
+                    cashier: CASHIER.to_owned(),
+                    sent: true,
+                    reason: Some("Wrong item".to_owned()),
+                    author_cashier: Some(CASHIER.to_owned()),
+                };
+                let s = self.seen();
+                self.go(&command(
+                    o::ITEM_VOID,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
+            }
+            "untender" => {
+                let Some(trn_seq) = self.line_of(200) else {
+                    eprintln!("AGENT order.tender_remove skipped: no TrnCode 200 line on clone B");
+                    return;
+                };
+                let p = OrderTenderRemovePayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    trn_seq,
+                    cashier: CASHIER.to_owned(),
+                };
+                let s = self.seen();
+                self.go(&command(
+                    m::TENDER_REMOVE,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
+            }
             "split" => {
                 // order.check_split answers an OrderMultiCheckResult, not an OrderCheckResult.
                 let s = self.seen();
@@ -557,6 +666,13 @@ fn scenario_files_are_cited_statements() {
         ("reopen", include_str!("../scenarios/reopen.yaml")),
         ("split", include_str!("../scenarios/split.yaml")),
         ("void", include_str!("../scenarios/void.yaml")),
+        ("voidline", include_str!("../scenarios/voidline.yaml")),
+        ("voidsent", include_str!("../scenarios/voidsent.yaml")),
+        (
+            "tenderremove",
+            include_str!("../scenarios/tenderremove.yaml"),
+        ),
+        ("cancelempty", include_str!("../scenarios/cancelempty.yaml")),
     ] {
         let sc = parse(text);
         assert!(sc.steps.len() > 5, "{n}");
@@ -599,6 +715,13 @@ fn scenario_inserts_have_one_value_per_column() {
         ("reopen", include_str!("../scenarios/reopen.yaml")),
         ("split", include_str!("../scenarios/split.yaml")),
         ("void", include_str!("../scenarios/void.yaml")),
+        ("voidline", include_str!("../scenarios/voidline.yaml")),
+        ("voidsent", include_str!("../scenarios/voidsent.yaml")),
+        (
+            "tenderremove",
+            include_str!("../scenarios/tenderremove.yaml"),
+        ),
+        ("cancelempty", include_str!("../scenarios/cancelempty.yaml")),
     ] {
         for s in parse(text).steps {
             let sql = s.sql.trim();
@@ -654,6 +777,30 @@ fn replay_reopen() {
 #[test]
 fn replay_void() {
     replay("void", include_str!("../scenarios/void.yaml"));
+}
+
+#[test]
+#[ignore = "open question RT-2195: the agent archives an unsent line in VoidTrn, POS WIN (spec V4, flag6 = re-opened or fired) does not; see scenarios/README.md"]
+fn replay_voidline() {
+    replay("voidline", include_str!("../scenarios/voidline.yaml"));
+}
+
+#[test]
+fn replay_voidsent() {
+    replay("voidsent", include_str!("../scenarios/voidsent.yaml"));
+}
+
+#[test]
+fn replay_tenderremove() {
+    replay(
+        "tenderremove",
+        include_str!("../scenarios/tenderremove.yaml"),
+    );
+}
+
+#[test]
+fn replay_cancelempty() {
+    replay("cancelempty", include_str!("../scenarios/cancelempty.yaml"));
 }
 
 #[test]

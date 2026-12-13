@@ -281,7 +281,7 @@ impl TableCommandUnit for SqlSiteCommandUnit<'_> {
     fn cancel_empty(&mut self, payload: &OrderCheckCancelEmptyPayload, ctx: &Ctx) -> Result<()> {
         sql::execute(
             self.c,
-            b::CANCEL_ORDER,
+            b::CANCEL_EMPTY_ORDER,
             &cancel_empty_parameters(payload),
             ctx,
         )

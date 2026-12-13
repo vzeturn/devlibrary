@@ -268,6 +268,9 @@ pub trait OrderCommandUnit {
     /// Marks the unsent lines as sent to the kitchen (legacy `SqlSendOrder`).
     fn send(&mut self, payload: &OrderSendPayload, ctx: &Ctx) -> Result<()>;
 
+    /// Records the `TrnActivities` VOID row of the line about to be voided (frmCheck.cmdVoid_Click).
+    fn void_audit(&mut self, payload: &OrderItemVoidPayload, ctx: &Ctx) -> Result<()>;
+
     /// Removes an unsent line with its group (legacy `SqlVoidItem`).
     fn void_unsent(&mut self, payload: &OrderItemVoidPayload, ctx: &Ctx) -> Result<()>;
 

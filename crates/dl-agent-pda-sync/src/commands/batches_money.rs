@@ -197,6 +197,12 @@ IF NOT EXISTS (
 )
 BEGIN SELECT 1 AS IsOut, 'tender_not_found' AS Reason; RETURN; END;
 
+-- The audit row of frmCheck.cmdVoid_Click (frmCheck.cs:6240-6242): the voided payment line.
+-- // lint:allow-tracked-write: INSERT INTO TrnActivities -- the POS transaction audit log.
+INSERT INTO dbo.TrnActivities (tTime, RVC, Cashier, CheckNo, ToCheckNo, TrnNo, ActCode, ActName, TrnAmount)
+SELECT GETDATE(), @RVCNo, @Cashier, CheckNo, CheckNo, TrnSeq, 9, 'VOID', BaseTTL
+  FROM dbo.tmpTrn WHERE TrnSeq = @TrnSeq AND CheckNo = @CheckNo;
+
 DELETE FROM dbo.tmpPayment WHERE TrnNo = @TrnSeq AND CheckNo = @CheckNo;
 DELETE FROM dbo.tmpTrn WHERE TrnSeq = @TrnSeq AND CheckNo = @CheckNo AND RVC = @RVCNo;
 
@@ -206,7 +212,13 @@ IF NOT EXISTS (SELECT 1 FROM dbo.tmpTrn tn JOIN dbo.TransactionCode tc ON tn.Trn
    AND EXISTS (SELECT 1 FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo AND ISNULL(FolioNum, 0) <> 0)
     UPDATE dbo.tmpInvoice SET RoomCode = N'', FolioNum = 0, PaymentMode = NULL, PaymentType = NULL, PaymentInfo = NULL WHERE CheckNo = @CheckNo;
 
-EXEC dbo.UpdateTmpInvoice @CheckNo;
+-- POS WIN (frmCheck.cmdVoid_Click, frmCheck.cs:6287-6288) re-totals with UpdateSUMTmpInvoice while TaxByIClass is
+-- off: UpdateTmpInvoice re-prices and takes a LastTrn number. A store that has not granted it keeps the old proc.
+IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+   AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 SELECT 0 AS IsOut, 'ok' AS Reason;"#;
 
