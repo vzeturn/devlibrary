@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 use crate::agent_config::AgentConfig;
 use crate::log::{self, V};
 use crate::outbox::Outbox;
-use crate::platform::{ApiError, Heartbeat, Platform};
+use crate::parity::{self, Figures};
+use crate::platform::{ApiError, Heartbeat, Platform, heartbeat_rejected};
 use crate::sql::{CollectKey, Sql};
 
 mod recollect_step;
@@ -166,6 +167,8 @@ pub struct Runner {
     writeback_worker: bool,
     /// What the write-back worker did since the last cycle.
     writeback_pending: CycleResult,
+    /// The cut-off (epoch ms) of the parity figures the hub last accepted (RT-3078).
+    parity_sent: i64,
     /// When the FO catalog + schema probe last ran (None = never): startup, then
     /// every `CATALOG_EVERY` (RT-0758; the probe scans FolioTransaction).
     catalog_at: Option<Instant>,
@@ -228,6 +231,7 @@ impl Runner {
             writeback_ensured: false,
             writeback_worker: false,
             writeback_pending: CycleResult::default(),
+            parity_sent: 0,
             catalog_at: None,
             reinstall_at: None,
             recollect: Default::default(),
@@ -654,8 +658,26 @@ impl Runner {
         }
     }
 
-    fn send_heartbeat(&self, res: &CycleResult) {
-        let hb = Heartbeat {
+    /// `parityFigures`: the on-prem figures for the current cut-off, or none when the hub
+    /// already has them.
+    fn parity_figures(&mut self) -> Option<Figures> {
+        let now_ms = dl_time::OffsetDateTime::now_utc().unix_millis();
+        let as_of = parity::cut_off(now_ms);
+        if as_of == self.parity_sent {
+            return None;
+        }
+        Some(match self.outbox.parity_figures(as_of) {
+            Ok(f) => f,
+            Err(e) => {
+                log::warn("sync parity figures failed", &[("error", V::S(&e))]);
+                Figures::error(as_of, parity::ERR_LEDGER_READ_FAILED)
+            }
+        })
+    }
+
+    fn send_heartbeat(&mut self, res: &CycleResult) {
+        let parity = self.parity_figures();
+        let mut hb = Heartbeat {
             agent_version: heartbeat_version(),
             device_name: self.device_name.clone(),
             read: res.read,
@@ -663,9 +685,19 @@ impl Runner {
             errored: res.errored,
             last_error: res.first_error().unwrap_or_default().to_owned(),
             logs: log::drain(),
+            parity,
         };
-        if let Err(e) = self.cli.heartbeat(&hb) {
-            log::warn("heartbeat failed", &[("error", V::S(&e.to_string()))]);
+        let mut res = self.cli.heartbeat(&hb);
+        if hb.parity.is_some() && res.as_ref().is_err_and(heartbeat_rejected) {
+            // A hub rolled back to a build without sync parity refuses the field; liveness
+            // matters more than the report, so send without it.
+            hb.parity = None;
+            res = self.cli.heartbeat(&hb);
+        }
+        match (res, &hb.parity) {
+            (Err(e), _) => log::warn("heartbeat failed", &[("error", V::S(&e.to_string()))]),
+            (Ok(()), Some(p)) => self.parity_sent = p.as_of,
+            (Ok(()), None) => {}
         }
     }
 

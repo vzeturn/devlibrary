@@ -29,6 +29,7 @@ pub mod module;
 pub mod money;
 pub mod ops;
 pub mod outbox;
+pub mod parity;
 pub mod pending;
 pub mod platform;
 pub mod pos;
