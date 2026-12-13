@@ -467,11 +467,26 @@ impl HubClient {
     /// `GET /v1/releases/{product}/{channel}`: the manifest text, `None` when there is no
     /// release.
     pub fn manifest(&self, product: &str, channel: &str) -> Result<Option<String>, Error> {
-        let path = format!(
+        self.manifest_kind(product, channel, None)
+    }
+
+    /// [`HubClient::manifest`] of one package kind of a 2.x line (`?kind=launcher|content`,
+    /// ADR 0016); `None` is the payload line.
+    pub fn manifest_kind(
+        &self,
+        product: &str,
+        channel: &str,
+        kind: Option<&str>,
+    ) -> Result<Option<String>, Error> {
+        let mut path = format!(
             "/v1/releases/{}/{}",
             dl_http::encode_path_segment(product),
             dl_http::encode_path_segment(channel)
         );
+        if let Some(kind) = kind {
+            path.push_str("?kind=");
+            path.push_str(&dl_http::encode_query_component(kind));
+        }
         match self.call("GET", &path, b"") {
             Ok(b) => String::from_utf8(b)
                 .map(Some)

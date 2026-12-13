@@ -118,3 +118,17 @@ of migration (1.4.x agent_update installs the launcher, service restarts, payloa
 rollback; enabling launcher self-update only after that. Done in the library (not wired, `apply` still refuses):
 `selfupdate::Swap` (stage `launcher.new` after size+sha256 check, rename-swap keeping `launcher.prev`, `launcher.swap`
 start counter, restore of `launcher.prev` after 3 unconfirmed starts), tested in `tests/selfswap.rs`.
+
+## Phase 3: hub poll loop (off by default)
+
+- The launcher polls the hub from inside the supervisor loop (cargo feature `hub-updates`, default off; a build
+  without it fetches and writes nothing). Signed requests use the adopted 1.x identity; the trust key is the
+  build-time `DL_AGENT_RELEASE_KEYS`, as in 1.x. Channel: `DL_LAUNCHER_CHANNEL`, default `stable`.
+- The launcher reads the release manifest `rel.sh` signs (`artifacts` per target). It refuses one without a signed
+  `kind` (the 1.x line), with `rollout_percent` below 100, or with `min_version`.
+- A check runs every 300 s while the payload is confirmed, or while it is stuck crashing. An applied payload is
+  restarted at once and must earn confirmation; three fast crashes roll it back and the version is remembered in
+  `rejected-payloads`. `last-published-<kind>` keeps the replay guard across restarts.
+- A confirmed payload calls `Swap::confirm`. Launcher self-update stays off.
+- Open before the flag can be turned on: no publish path for a 2.x payload (the hub serves the payload line without
+  `kind`, which the launcher refuses), staged rollout, and the live Windows tests of update and rollback.

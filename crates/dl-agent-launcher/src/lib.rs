@@ -11,6 +11,7 @@ pub mod boot;
 pub mod bootstrap;
 pub mod identity;
 pub mod manifest;
+pub mod poll;
 pub mod selfupdate;
 pub mod store;
 pub mod supervisor;

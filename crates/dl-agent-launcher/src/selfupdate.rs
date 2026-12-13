@@ -7,7 +7,7 @@
 //! accident.
 
 use crate::Error;
-use crate::manifest::{Kind, PackageManifest, TrustedKeys, parse_version};
+use crate::manifest::{Kind, PackageManifest, TrustedKeys, parse_version, release_required};
 use crate::update::Hub;
 
 /// What a launcher update would be allowed to do.
@@ -201,10 +201,12 @@ pub fn check_and_swap<H: Hub>(
     let Some(text) = hub.manifest(Kind::Launcher, channel)? else {
         return Ok(SelfUpdate::Skipped("no launcher manifest".into()));
     };
-    let m = PackageManifest::parse(&text)?;
-    m.verify(trusted)?;
-    if m.channel != channel {
-        return Err(Error::Manifest("manifest is for another channel".into()));
+    let m = PackageManifest::open(&text, trusted)?;
+    let required = required || release_required(&text);
+    if m.product != "dl-agent" || m.channel != channel {
+        return Err(Error::Manifest(
+            "manifest is for another product or channel".into(),
+        ));
     }
     match plan(running, &m, required, payload_update_in_flight)? {
         Plan::Skip(why) => Ok(SelfUpdate::Skipped(why)),

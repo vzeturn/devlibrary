@@ -37,6 +37,39 @@ pub trait Env {
     fn wait(&mut self, ms: u64) -> bool;
 }
 
+/// What an update poll asks the supervisor to do.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Polled {
+    /// Keep running.
+    Nothing,
+    /// This version is now `current` in the store: restart the payload on it.
+    Switched(String),
+    /// The launcher exe was replaced: exit so the service manager starts the new one.
+    Restart,
+}
+
+/// Update port. The poll runs only while the running version is confirmed (so `previous`
+/// is always a proven one) or while it is stuck crashing.
+pub trait Updates<S: Store> {
+    /// The running payload passed its first health probe.
+    fn confirmed(&mut self) {}
+    /// Checks for updates when due.
+    fn poll(&mut self, _store: &mut S, _now_ms: u64) -> Polled {
+        Polled::Nothing
+    }
+    /// `version` was rolled back and must not be installed again.
+    fn rolled_back(&mut self, _version: &str) {}
+}
+
+/// No updates at all.
+pub struct NoUpdates;
+
+impl<S: Store> Updates<S> for NoUpdates {}
+
+fn restart_for_launcher() -> Error {
+    Error::Process("launcher updated; restart".into())
+}
+
 /// Timing knobs.
 #[derive(Clone, Debug)]
 pub struct Policy {
@@ -80,6 +113,8 @@ pub enum Event {
     ProbeKilled(String),
     /// Restart after this delay.
     Restarting(u64),
+    /// An update made this version current; the payload restarts on it at once.
+    Updated(String),
     /// Never-confirmed version replaced by the previous one.
     RolledBack {
         /// Bad version.
@@ -99,6 +134,32 @@ pub fn run<S: Store, R: Runner, P: Probe, E: Env>(
     policy: &Policy,
     events: &mut Vec<Event>,
 ) -> Result<(), Error> {
+    run_with_updates(
+        store,
+        marker,
+        runner,
+        probe,
+        env,
+        &mut NoUpdates,
+        policy,
+        events,
+    )
+}
+
+/// [`run`] with an update port. An applied update restarts the payload on the new version,
+/// which then has to earn confirmation or be rolled back like any unconfirmed one. `Err`
+/// also when the launcher itself was replaced and must be restarted.
+#[allow(clippy::too_many_arguments)]
+pub fn run_with_updates<S: Store, R: Runner, P: Probe, E: Env, U: Updates<S>>(
+    store: &mut S,
+    marker: &BootMarker,
+    runner: &mut R,
+    probe: &mut P,
+    env: &mut E,
+    updates: &mut U,
+    policy: &Policy,
+    events: &mut Vec<Event>,
+) -> Result<(), Error> {
     let mut crashes: u32 = 0;
     let mut backoff = policy.backoff_start_ms;
     let mut begun: Option<String> = None;
@@ -112,6 +173,7 @@ pub fn run<S: Store, R: Runner, P: Probe, E: Env>(
         }
         let started = env.now_ms();
         let mut confirmed = false;
+        let mut switched = false;
         match runner.spawn(&version) {
             Err(_) => events.push(Event::Exited(version.clone(), -1)),
             Ok(mut child) => {
@@ -132,6 +194,7 @@ pub fn run<S: Store, R: Runner, P: Probe, E: Env>(
                             confirmed = true;
                             marker.confirm()?;
                             events.push(Event::Confirmed(version.clone()));
+                            updates.confirmed();
                         }
                     } else {
                         bad_probes += 1;
@@ -141,9 +204,29 @@ pub fn run<S: Store, R: Runner, P: Probe, E: Env>(
                             break -1;
                         }
                     }
+                    if confirmed {
+                        match updates.poll(store, env.now_ms()) {
+                            Polled::Nothing => {}
+                            Polled::Switched(new) => {
+                                child.kill()?;
+                                events.push(Event::Updated(new));
+                                switched = true;
+                                break 0;
+                            }
+                            Polled::Restart => {
+                                child.kill()?;
+                                return Err(restart_for_launcher());
+                            }
+                        }
+                    }
                 };
                 events.push(Event::Exited(version.clone(), code));
             }
+        }
+        if switched {
+            crashes = 0;
+            backoff = policy.backoff_start_ms;
+            continue;
         }
         let ran = env.now_ms().saturating_sub(started);
         if ran >= policy.stable_after_ms {
@@ -158,11 +241,25 @@ pub fn run<S: Store, R: Runner, P: Probe, E: Env>(
             begun = None;
             crashes = 0;
             backoff = policy.backoff_start_ms;
+            updates.rolled_back(&version);
             events.push(Event::RolledBack {
                 from: version,
                 to: store.current().unwrap_or_default(),
             });
             continue;
+        }
+        // A payload that keeps crashing may only be fixable by an update.
+        if crashes >= policy.bad_after_crashes {
+            match updates.poll(store, env.now_ms()) {
+                Polled::Nothing => {}
+                Polled::Switched(new) => {
+                    events.push(Event::Updated(new));
+                    crashes = 0;
+                    backoff = policy.backoff_start_ms;
+                    continue;
+                }
+                Polled::Restart => return Err(restart_for_launcher()),
+            }
         }
         events.push(Event::Restarting(backoff));
         if env.wait(backoff) {

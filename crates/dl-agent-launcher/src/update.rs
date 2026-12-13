@@ -57,8 +57,7 @@ impl<H: Hub, S: Store, C: Health> Updater<'_, H, S, C> {
         let Some(text) = self.hub.manifest(self.kind, self.channel)? else {
             return Ok(Outcome::UpToDate);
         };
-        let m = PackageManifest::parse(&text)?;
-        m.verify(self.trusted)?;
+        let m = PackageManifest::open(&text, self.trusted)?;
         if m.product != self.product || m.kind != self.kind || m.channel != self.channel {
             return Err(Error::Manifest(
                 "manifest is for another product, kind or channel".into(),
