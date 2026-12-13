@@ -634,3 +634,6 @@ bo.is.interfaceSettingSave,bo.config.save.interfaceSetting,rename: SMILE domain 
 bo.is.accountMaps,bo.config.list.accountMaps,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.is.accountMapSave,bo.config.save.accountMap,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.is.accountMapDelete,bo.config.delete.accountMap,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+bo.gl.trnAgg,bo.gl.get.trnAgg,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+bo.gl.relAgg,bo.gl.get.relAgg,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+bo.gl.closingTypes,bo.gl.get.closingTypes,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
