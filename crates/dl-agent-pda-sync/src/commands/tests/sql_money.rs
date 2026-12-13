@@ -50,15 +50,9 @@ fn every_money_batch_is_the_csharp_text_byte_for_byte() {
     // TenderAdd moved past the C# text too (SQL Server 2008 R2: TRY_CAST of BillNoLength; the pin
     // files hold it). CheckClose and RoomChargeAdd moved past the C# text (RT-1558 S028 folio guards, RT-1766
     // reopen sharing the close's PostToSmile block): `sql_money_folio` holds them by their guards.
-    let rust: &[(&str, &str)] = &[("TenderRemove", b::TENDER_REMOVE)];
-    assert_eq!(
-        cs.len(),
-        rust.len() + 3,
-        "every C# batch has its Rust constant"
-    );
-    for (name, text) in rust {
-        assert_eq!(cs.get(*name).map(String::as_str), Some(*text), "{name}");
-    }
+    // TenderRemove moved past it for POS WIN parity (RT-2195: audit row and UpdateSUMTmpInvoice);
+    // the pin files hold it, so no batch of the C# file is compared byte for byte any more.
+    assert_eq!(cs.len(), 4, "a new C# batch needs its Rust constant");
 }
 
 #[test]
@@ -89,11 +83,7 @@ fn each_money_batch_is_bound_exactly_its_free_parameters() {
         ),
     ];
     for (name, sql, params) in cases {
-        let mut free = free(sql, true);
-        if name == "untender" {
-            // The C# unit binds @Cashier on the remove too; the batch does not read it.
-            assert!(free.insert("cashier".into()));
-        }
+        let free = free(sql, true);
         assert_eq!(bound(&params), free, "{name}");
     }
 }

@@ -539,10 +539,20 @@ fn reads() -> Vec<D> {
         w(
             "pos.check.cancel.emptyCheck",
             POS,
-            vec![c(
-                b::CANCEL_ORDER,
-                "CheckNo:bigint RVCNo:int CancelBy:nvarchar",
-            )],
+            vec![
+                // pos.order_residue --apply
+                c(
+                    b::CANCEL_ORDER,
+                    "CheckNo:bigint RVCNo:int CancelBy:nvarchar",
+                )
+                .v("residue"),
+                // order.check_cancel_empty: the rows POS WIN HideCheck leaves (RT-2195)
+                c(
+                    b::CANCEL_EMPTY_ORDER,
+                    "CheckNo:bigint RVCNo:int CancelBy:nvarchar",
+                )
+                .v("hideCheck"),
+            ],
         ),
         w(
             "pos.check.remove.orphanInfo",

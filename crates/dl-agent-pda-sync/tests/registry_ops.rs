@@ -241,7 +241,7 @@ fn every_call_has_its_sha256_and_typed_parameters() {
     }
     assert_eq!(
         (fixed, on_db, holes),
-        (205, 47, 52),
+        (207, 47, 52),
         "fixed texts, texts over a database, templates with typed holes (RT-2017 R6c)"
     );
 }
