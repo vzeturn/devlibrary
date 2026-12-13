@@ -5,7 +5,7 @@
 set -uo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-key="rel-2099:$(printf 'A%.0s' {1..43})"
+key="rel-2027:$(printf 'A%.0s' {1..43})"
 echo "$key" >"$tmp/release.pub"
 # A shim (mise, pyenv) on PATH would read the user's config under the temp HOME: link the real python3.
 mkdir "$tmp/bin" && ln -s "$(python3 -c 'import sys;print(sys.executable)')" "$tmp/bin/python3" || exit 1

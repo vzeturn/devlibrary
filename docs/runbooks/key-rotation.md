@@ -18,6 +18,8 @@ Agents verify manifests against the public keys baked in at build time (`DL_AGEN
 
 The hub serves the stored 1.4.44 bridge manifest to dl-agent agents older than 1.4.44 (`services/agent-hub/src/services/releases.ts`), so their recovery does not need the old seed.
 
+RT-3067: dl-agent 1.4.51 (windows-x86_64) was published with NO release keys compiled in (every other 1.4.45-1.4.57 binary that exists carries rel-2027; 1.4.45 also rel-2026; 1.4.53 is not downloadable). It cannot verify any manifest, so install.ps1 lets the downloaded build check itself when the installed agent is 1.4.51 (same trust as a new PC; size and SHA-256 are still checked). `scripts/release/check-release-keys.sh` now also requires the current signing key id (rel-2027, override `DL_AGENT_REQUIRE_KEY_ID`) in the env and in every binary. 1.4.51's own auto-update cannot be fixed by a signed bridge (it trusts no key): update those PCs by running install.ps1 or by hand.
+
 Rollback: before step 6 the old key still works everywhere; if step 5 fails, sign with rel-2026 again.
 
 ## 2. Hub product keys
