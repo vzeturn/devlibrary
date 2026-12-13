@@ -116,6 +116,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "dl-agent-launcher"
+version = "2.0.0"
+dependencies = [
+ "dl-ed25519",
+ "dl-encoding",
+ "dl-hash",
+ "dl-json",
+]
+
+[[package]]
 name = "dl-agent-membership"
 version = "0.2.3"
 dependencies = [
