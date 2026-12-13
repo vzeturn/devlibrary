@@ -378,3 +378,23 @@ fn the_extension_is_sent_after_a_cfg_advertised_it() {
     assert!(seen.hello_frames[1].get("profile").is_none());
     r.stop();
 }
+
+/// RT-1318: the queue is bounded. Over the cap an op is answered at once, never dropped.
+#[test]
+fn an_op_over_the_inflight_cap_is_answered_busy_and_the_others_apply() {
+    let dir = TestDir::new("busy");
+    let ids: Vec<String> = (1..=wire::INFLIGHT_CAP as u32 + 1).map(op_id).collect();
+    let cloud = FakeCloud::start("CODE-1", vec![Session::new(&ids, End::Hold)]);
+    let cfg = support::write_config(&dir, &cloud.base, Some("CODE-1"));
+    let exec = FakeExec::new(Duration::from_secs(1));
+    let mut r = rig(module(exec), section(&cfg));
+    r.tick_until(5000, |s| s.state == ModuleState::Running);
+
+    let seen = cloud.wait(10_000, |s| s.results.len() == ids.len());
+    let failed: Vec<_> = seen
+        .results
+        .iter()
+        .filter(|(_, s)| s != "applied")
+        .collect();
+    assert_eq!(failed, [&(ids[ids.len() - 1].clone(), "failed".to_owned())]);
+}
