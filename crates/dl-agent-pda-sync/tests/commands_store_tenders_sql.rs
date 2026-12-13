@@ -77,9 +77,10 @@ DELETE FROM dbo.PaymentMode;
 DELETE FROM dbo.GlobPara WHERE ParaName IN ('MoneyCardMode', 'MCardURL');
 INSERT dbo.GlobPara (RVC, ParaName, ParaStr) VALUES (0, 'MoneyCardMode', '1');
 INSERT dbo.PaymentMode (PMode, PType, TrnCode, TrnSub, ZeroPayment) VALUES ('CASH', 'CASH', 200, 0, 0),
- ('MONEYCARD', 'MONEYCARD', 720, 0, 0), ('VOUCHER', 'VOUCHER', 730, 0, 0), ('QR', 'QR', 740, 0, 0);
+ ('MONEYCARD', 'MONEYCARD', 720, 0, 0), ('VOUCHER', 'VOUCHER', 730, 0, 0), ('QR', 'QR', 740, 0, 0),
+ ('POINTS', 'POINTS', 750, 0, 0);
 INSERT dbo.TransactionCode (TrnCode, TrnSubCode, TrnType, TrnName) VALUES (100, 0, 0, N'SALE'), (200, 0, 100, N'CASH'),
- (720, 0, 100, N'MONEYCARD'), (730, 0, 100, N'VOUCHER'), (740, 0, 100, N'QR');
+ (720, 0, 100, N'MONEYCARD'), (730, 0, 100, N'VOUCHER'), (740, 0, 100, N'QR'), (750, 0, 100, N'POINTS');
 INSERT dbo.tmpTrn (NYear, NMonth, NDay, TrnSeq, CheckNo, TrnTime, Cashier, TrnCode, TrnSub, ItemCode, TrnDesc, ItemPrice,
     BaseSub, BaseTax, BaseSrc, BaseSTax, BaseTTL, TrnBase, TrnQty, RVC, Status, ClassCode, OrderNo, OrgCrCode)
 VALUES (2026, 12, 6, @a, @check, GETDATE(), 'clerk', 100, 0, 'CF01', 'Coffee', 100000, 100000, 10500, 5000, 0, 115500,
@@ -263,6 +264,22 @@ fn a_money_card_payment_is_given_back_at_most_once_and_a_short_card_writes_nothi
     );
     live.refused(&pay(card::PAY, check, 1_000), mc::CHECK_NOT_OPEN);
     assert_eq!(card_rows(&live, check).len(), 2, "nothing more written");
+}
+
+#[test]
+fn a_member_points_tender_posts_the_store_points_mode_with_the_member_as_the_reference() {
+    // RT-3050 / RT-2975: POS WIN has no points redeem write (docs/pos-win-verbs/member-points.md); the points payment is the
+    // store's own PaymentMode row, written by the existing order.tender_add (no new verb, no new SQL).
+    let Some(live) = Live::start() else { return };
+    let check = check(&live);
+
+    live.applied(&tender(check, "POINTS", 115_500, "M-0001"));
+    assert_eq!(
+        tender_lines(&live, check),
+        ["750|POINTS|POINTS|-115500|M-0001"]
+    );
+    assert_eq!(payments(&live, check), ["750|POINTS|M-0001|115500"]);
+    assert_eq!(total(&live, check), "0");
 }
 
 #[test]
