@@ -320,10 +320,11 @@ impl Agent<'_> {
         (self.check, self.line, self.line2) = first;
     }
 
-    /// A package and one more line on the first check, then the second sale line turned into a paid modifier of the
-    /// first on the clone (the same UPDATE the POS WIN side of `movegroup` runs).
+    /// A package and two more lines on the first check, then the second sale line turned into a paid modifier of the
+    /// first and the last line into a refund line of it on the clone (the same UPDATEs the POS WIN side of
+    /// `movegroup` runs).
     fn group_setup(&mut self) {
-        for (item_code, price) in [("CMB1", "40000"), ("TST01", "25000")] {
+        for (item_code, price) in [("CMB1", "40000"), ("TST01", "25000"), ("TST01", "25000")] {
             let seen = self.seen();
             let p = OrderItemPostPayload {
                 rvc_no: RVC,
@@ -349,10 +350,12 @@ impl Agent<'_> {
             &self.t.pos.admin,
             &self.db,
             &format!(
-                "UPDATE dbo.tmpTrn SET Rsv1 = '{}' WHERE TrnSeq = {}; SELECT 0;",
-                self.line, self.line2
+                "UPDATE dbo.tmpTrn SET Rsv1 = '{}' WHERE TrnSeq = {}; \
+                 UPDATE dbo.tmpTrn SET Refund = 1, RefundRef = {} WHERE TrnSeq = \
+                 (SELECT MAX(TrnSeq) FROM dbo.tmpTrn WHERE CheckNo = {} AND ItemCode = 'TST01'); SELECT 0;",
+                self.line, self.line2, self.line, self.check
             ),
-            "paid modifier (setup)",
+            "paid modifier and refund line (setup)",
         );
     }
 

@@ -1395,6 +1395,19 @@ LEFT JOIN L p ON CAST(p.Seq AS VARCHAR(50)) = r.Under
 JOIN L m ON m.Grp = COALESCE(p.Grp, r.Grp) AND m.Under = ''
 WHERE r.Seq = @TrnSeq ORDER BY m.Seq;"#;
 
+/// Every line a move of `@TrnSeq` takes: the heads [`MOVE_GROUP_LINES`] picks plus the `StsCode3` lines under
+/// them (moved by [`MOVE_LINE_INFO`]), so a split can tell before its first write whether it would empty the check.
+pub const MOVE_GROUP_TAKES: &str = r#"WITH L AS (
+    SELECT CAST(TrnSeq AS BIGINT) AS Seq, ISNULL(StsCode3, '') AS Under,
+        COALESCE(NULLIF(RTRIM(Rsv1), ''), CAST(CAST(NULLIF(RefundRef, 0) AS BIGINT) AS VARCHAR(50)), CAST(CAST(TrnSeq AS BIGINT) AS VARCHAR(50))) AS Grp
+    FROM dbo.TmpTrn WITH (UPDLOCK, HOLDLOCK) WHERE CheckNo = @CheckNo AND RVC = @RVCNo),
+H AS (SELECT m.Seq FROM L r
+    LEFT JOIN L p ON CAST(p.Seq AS VARCHAR(50)) = r.Under
+    JOIN L m ON m.Grp = COALESCE(p.Grp, r.Grp) AND m.Under = ''
+    WHERE r.Seq = @TrnSeq)
+SELECT Seq FROM H
+UNION SELECT u.Seq FROM L u JOIN H ON u.Under = CAST(H.Seq AS VARCHAR(50));"#;
+
 /// C# `OrderCommandSql.MoveLine`, verbatim.
 pub const MOVE_LINE: &str = r#"UPDATE dbo.TmpTrn SET CheckNo = @ToCheckNo WHERE TrnSeq = @TrnSeq AND CheckNo = @FromCheckNo AND RVC = @RVCNo"#;
 

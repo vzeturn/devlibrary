@@ -369,6 +369,35 @@ impl TableCommandUnit for SqlSiteCommandUnit<'_> {
         r.rows().iter().map(|row| sql::int64(row, 0)).collect()
     }
 
+    fn move_group(
+        &mut self,
+        rvc_no: i32,
+        check_no: i64,
+        trn_seqs: &[i64],
+        ctx: &Ctx,
+    ) -> Result<Vec<i64>> {
+        let mut all = std::collections::BTreeSet::new();
+        for seq in trn_seqs {
+            let r = sql::query(
+                self.c,
+                b::MOVE_GROUP_TAKES,
+                &[
+                    Param::new("TrnSeq", *seq),
+                    Param::new("CheckNo", check_no),
+                    Param::new("RVCNo", rvc_no),
+                ],
+                ctx,
+            )?;
+            if r.rows().is_empty() {
+                all.insert(*seq);
+            }
+            for row in r.rows() {
+                all.insert(sql::int64(row, 0)?);
+            }
+        }
+        Ok(all.into_iter().collect())
+    }
+
     fn move_items(
         &mut self,
         payload: &OrderItemsMovePayload,

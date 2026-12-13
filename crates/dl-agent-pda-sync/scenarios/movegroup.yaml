@@ -1,6 +1,7 @@
 # RT-2195, a split-check move of a line that has a paid modifier (Rsv1) and of a package head (components by StsCode3):
 # POS WIN's grid groups rows by Rsv1 / RefundRef / TrnSeq (MyCheckDtl.cs:151, frmSplitCheck.MoveSelected 2514) and
-# MoveTrn moves each grouped row plus the lines whose StsCode3 is that row (frmSplitCheck.cs:2218-2233).
+# MoveTrn moves each grouped row plus the lines whose StsCode3 is that row (frmSplitCheck.cs:2218-2233). The agent side
+# is order.items_move; the group of the moved line holds a paid modifier (Rsv1) and a refund line (RefundRef).
 scenario: movegroup
 seed_sql: |
   insert into IClassDef(ClsCode,SLevel,TaxClass) values(1,0,0);
@@ -166,9 +167,19 @@ pos_win_sql:
   - cite: "frmCheckPostItem.PostItem 60746 (the line that stays)"
     sql: |
       Exec PostItem {check},{trn4},'{clerk}','TST01','Test Coffee',25000,1,2,0,'',0,''
+  - cite: "mdlMain.GetTrnSeq 161544 (LastTrn, the line that becomes a refund of the first)"
+    capture: trn5
+    sql: |
+      Exec GetRVCSeqNumber 'LastTrn',{rvc},'{clerk}','{wsid}'
+  - cite: "frmCheckPostItem.PostItem 60746 (the line that becomes a refund of the first)"
+    sql: |
+      Exec PostItem {check},{trn5},'{clerk}','TST01','Test Coffee',25000,1,2,0,'',0,''
   - cite: "setup, both sides: the second line becomes a paid modifier of the first (Rsv1 = parent TrnSeq)"
     sql: |
       Update tmpTrn set Rsv1='{trn}' where TrnSeq={trn2}
+  - cite: "setup, both sides: the last line becomes a refund line of the first (Refund = 1, RefundRef = its TrnSeq)"
+    sql: |
+      Update tmpTrn set Refund=1, RefundRef={trn} where TrnSeq={trn5}
   - cite: "frmCheck.mSendOrder 17181 (OrderHold; PrintOrder 170758 is printer/KDS work, not replayed)"
     sql: |
       Update OrderHold Set HoldStatus=9 From (Select nSeq as mSeq from OrderHold Where CheckNo={check} And HoldStatus=0) U Where nSeq=mSeq
@@ -212,6 +223,12 @@ pos_win_sql:
       Update tmpTrn set CheckNo= {check2} where TrnSeq={pk}
       Update tmpTrnInfo set CheckNo= {check2} where TrnNo={pk}
       Update tmpTrn set CheckNo= {check2} where CheckNo={check} And StsCode3='{pk}'
+  - cite: "frmSplitCheck.cs:2218-2233 (MoveTrn of one grouped row, bManualMove: the refund row of the first line's group)"
+    sql: |
+      Insert into TrnActivities(tTime,RVC,Cashier,CheckNo,ToCheckNo,TrnNo,ActCode,ActName,TrnAmount) Select GetDate(),{rvc},'{clerk}',CheckNo,{check2},TrnSeq,3,'MOVE',BaseTTL From tmpTrn Where TrnSeq = {trn5}
+      Update tmpTrn set CheckNo= {check2} where TrnSeq={trn5}
+      Update tmpTrnInfo set CheckNo= {check2} where TrnNo={trn5}
+      Update tmpTrn set CheckNo= {check2} where CheckNo={check} And StsCode3='{trn5}'
   - cite: "frmSplitCheck.cs:2251-2262 (re-total both checks, TaxByIClass off)"
     phase: movegroup
     sql: |

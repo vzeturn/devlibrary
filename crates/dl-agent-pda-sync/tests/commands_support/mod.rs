@@ -164,6 +164,8 @@ pub struct Knobs {
     /// ADR 0144: checks opened at or after the empty-bill cutoff; every other check is stale.
     pub fresh_checks: HashSet<i64>,
     pub move_audit_error: Option<i32>,
+    /// RT-2195: the lines that travel with a moved line (its POS WIN row group and package components).
+    pub move_groups: HashMap<i64, Vec<i64>>,
     /// txn.snapshot: the replace hits another bill's key.
     pub txn_key_conflict: bool,
     /// When set, the cashier write is refused with this reason.

@@ -215,6 +215,22 @@ fn refusals_come_before_any_write() {
 }
 
 #[test]
+fn a_head_line_whose_group_is_the_whole_check_is_refused() {
+    let t = T::new();
+    let from = t.open("T4", &["CF01", "TEA", "CF01"]);
+    // Line 1 carries line 2 as a paid modifier and line 3 as a package component.
+    t.store.knobs().move_groups.insert(1, vec![2, 3]);
+    let opened_before = t.store.state().orders.checks.len();
+    refused(&t.exec(&t.split(from, &[1], None)), table::SPLIT_TAKES_ALL);
+    assert_eq!(
+        t.store.state().orders.checks.len(),
+        opened_before,
+        "no check was opened"
+    );
+    assert!(!t.store.calls().iter().any(|c| c.starts_with("move")));
+}
+
+#[test]
 fn a_bad_payload_or_an_envelope_hash_is_invalid_without_opening_the_store() {
     let t = T::new();
     let runs = t.store.work_runs();

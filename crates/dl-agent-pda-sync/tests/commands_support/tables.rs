@@ -139,12 +139,23 @@ impl TableCommandUnit for Unit<'_> {
             .collect())
     }
 
+    fn move_group(
+        &mut self,
+        _rvc_no: i32,
+        _check_no: i64,
+        trn_seqs: &[i64],
+        _: &Ctx,
+    ) -> Result<Vec<i64>> {
+        Ok(self.group_of(trn_seqs))
+    }
+
     fn move_items(
         &mut self,
         p: &OrderItemsMovePayload,
         trn_seqs: &[i64],
         _: &Ctx,
     ) -> Result<Option<i32>> {
+        let trn_seqs = &self.group_of(trn_seqs);
         let list: Vec<String> = trn_seqs.iter().map(i64::to_string).collect();
         self.owner.call(format!(
             "move {}->{} {}",
@@ -164,5 +175,21 @@ impl TableCommandUnit for Unit<'_> {
         self.touch(p.rvc_no, p.from_check_no);
         self.touch(p.rvc_no, p.to_check_no);
         Ok(self.owner.knobs().move_audit_error)
+    }
+}
+
+impl Unit<'_> {
+    /// The requested lines (in order) and every line the `move_groups` knob ties to them, once each.
+    fn group_of(&self, trn_seqs: &[i64]) -> Vec<i64> {
+        let knobs = self.owner.knobs();
+        let mut all: Vec<i64> = Vec::new();
+        for seq in trn_seqs {
+            for s in std::iter::once(seq).chain(knobs.move_groups.get(seq).into_iter().flatten()) {
+                if !all.contains(s) {
+                    all.push(*s);
+                }
+            }
+        }
+        all
     }
 }

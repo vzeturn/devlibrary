@@ -67,7 +67,10 @@ impl SiteCommandExecutor {
                 if requested.iter().any(|s| !existing.contains(s)) {
                     return Ok(self.reject(c, order::ITEM_NOT_FOUND));
                 }
-                if requested.len() >= existing.len() {
+                // The move takes whole row groups (paid modifiers, refund lines, package
+                // components), so the check is emptied by the group set, not by the request.
+                let moved = unit.tables().move_group(p.rvc_no, p.check_no, &requested, t)?;
+                if existing.iter().all(|s| moved.contains(s)) {
                     return Ok(self.reject(c, table::SPLIT_TAKES_ALL));
                 }
                 let Some(source) = unit.orders().read_check(p.rvc_no, p.check_no, t)? else {
@@ -93,7 +96,7 @@ impl SiteCommandExecutor {
                         "Site command {Id} split {Count} lines {From}->{To}; the store refused the MOVE audit (SQL error {Number})",
                         &[
                             Value::from(c.command_id),
-                            Value::from(requested.len()),
+                            Value::from(moved.len()),
                             Value::from(p.check_no),
                             Value::from(new_check),
                             Value::from(audit_error),
