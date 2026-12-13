@@ -79,7 +79,7 @@ param(
   [string[]]$DemoModules = @()
 )
 
-$DlState = @{ Exit = 0; Extra = @($args); Done = $false; Demo = ([bool]$Demo -or ($env:DL_AGENT_DEMO -eq '1')) }
+$DlState = @{ Exit = 0; Extra = @($args); Done = $false; Demo = ([bool]$Demo -or ($env:DL_AGENT_DEMO -eq '1')); Log = (New-Object Collections.ArrayList); Step = 'start'; Old = ''; New = ''; Lane = ''; Os = ''; Data = '' }
 if ($DemoModules.Count -eq 0 -and $env:DL_AGENT_DEMO_MODULES) { $DemoModules = @(($env:DL_AGENT_DEMO_MODULES -split '[,\s]+') | Where-Object { $_ }) }
 $MaxSkew = 240
 # Secret env a -Setup sub-command reads (DL_AGENT_SETUP_ARGS too): removed when the installer ends.
@@ -87,8 +87,9 @@ $SetupSecrets = @('DL_AGENT_ARRIVAL_TOKEN', 'DL_AGENT_ARRIVAL_PMS', 'DL_AGENT_AR
 # Secret env this script hands to the binary: removed when the installer ends.
 $HandoffSecrets = @('DL_AGENT_ENROLL_CODE', 'DL_AGENT_SQL_CONNECTION', 'DL_AGENT_SQL_LEGACY', 'DL_AGENT_SQL_LEGACY_FROM', 'DL_AGENT_SETUP_ARGS')
 
-function Say([string]$m) { Write-Host ('[dl-agent] ' + $m) }
-function Warn([string]$m) { Write-Host ('[dl-agent] ' + $m) -ForegroundColor Yellow }
+function Add-Log([string]$m) { [void]$DlState.Log.Add($m); if ($DlState.Log.Count -gt 120) { $DlState.Log.RemoveRange(0, 60) } }
+function Say([string]$m) { Add-Log $m; Write-Host ('[dl-agent] ' + $m) }
+function Warn([string]$m) { Add-Log ('WARN ' + $m); Write-Host ('[dl-agent] ' + $m) -ForegroundColor Yellow }
 function UnixNow { [long]([DateTime]::UtcNow - (New-Object DateTime 1970, 1, 1, 0, 0, 0, ([DateTimeKind]::Utc))).TotalSeconds }
 
 # A failure with its exit code and the next step to take.
@@ -284,6 +285,101 @@ function Invoke-Legacy([string]$lane) {
   & ([scriptblock]::Create($text)) @p
 }
 
+# -- install report (RT-3072): what this run did, sent to the hub so a failure on a customer PC is seen at once.
+#    Best effort and never in the way: a 5 s timeout, every error swallowed, nothing asked. Secrets (codes, keys,
+#    tokens, passwords, connection strings) and user names in paths are removed here and again by the hub.
+#    Opt out: env DL_AGENT_NO_REPORT=1. The enrolment code is never sent, only its SHA-256 (names the customer).
+function Protect-Text([string]$t) {
+  if (-not $t) { return '' }
+  foreach ($s in @($Code, $env:DL_AGENT_SQL_PASSWORD, $env:DL_AGENT_SQL_CONNECTION)) { if ($s -and $s.Length -ge 4) { $t = $t.Replace($s, '<redacted>') } }
+  $t = [regex]::Replace($t, '(?i)(-(?:Code|SqlConnection|SqlPassword|Password|Token|Secret|ApiKey|DemoEnv)\s+)(''[^'']*''|"[^"]*"|\S+)', '$1<redacted>')
+  $t = [regex]::Replace($t, '(?i)\b(Server|Data Source|Initial Catalog|Database|User ID|Uid|Password|Pwd|Integrated Security|Trusted_Connection)\s*=\s*[^;\r\n]*', '$1=<redacted>')
+  $t = [regex]::Replace($t, '(?i)\b([\w.-]*(?:password|passwd|pwd|secret|token|api[-_]?key|private[-_]?key|authorization|credential)[\w.-]*)\s*([=:])\s*(''[^'']*''|"[^"]*"|\S+)', '$1$2<redacted>')
+  $t = [regex]::Replace($t, '(?i)\bcode\s*([=:])\s*(''[^'']*''|"[^"]*"|\S+)', 'code$1<redacted>')
+  $t = [regex]::Replace($t, '(?i)\b(Bearer|Basic)\s+[\w.~+/=-]{8,}', '$1 <redacted>')
+  $t = [regex]::Replace($t, '\b[A-Z0-9]{4}-[A-Z0-9]{4}(-[A-Z0-9]{4})*\b', '<code>')
+  $t = [regex]::Replace($t, '(?i)([A-Z]:\\Users\\)[^\\/\s''"]+', '$1<user>')
+  $t = [regex]::Replace($t, '\b(?![0-9a-fA-F]{32,}\b)[A-Za-z0-9+/_-]{40,}={0,2}', '<redacted>')
+  return $t
+}
+
+function Format-JsonString([string]$s) {
+  $bs = [string][char]92
+  $sb = New-Object Text.StringBuilder
+  [void]$sb.Append('"')
+  foreach ($ch in $s.ToCharArray()) {
+    $n = [int]$ch
+    if ($n -eq 34) { [void]$sb.Append($bs + '"') }
+    elseif ($n -eq 92) { [void]$sb.Append($bs + $bs) }
+    elseif ($n -lt 32 -or $n -gt 126) { [void]$sb.Append($bs + 'u' + $n.ToString('x4')) }
+    else { [void]$sb.Append($ch) }
+  }
+  [void]$sb.Append('"')
+  return $sb.ToString()
+}
+
+# The last lines of the newest agent log (the binary's own words about a failed install), '' when none.
+function Get-AgentLogTail([string]$data) {
+  try {
+    $dir = Join-Path $data 'logs'
+    if (-not (Test-Path $dir)) { return @() }
+    $f = @(Get-ChildItem $dir -Filter '*.log' | Sort-Object LastWriteTime -Descending | Select-Object -First 1)
+    if ($f.Count -eq 0 -or $f[0].Length -gt 4MB) { return @() }
+    $lines = [IO.File]::ReadAllLines($f[0].FullName)
+    if ($lines.Count -gt 25) { $lines = $lines[($lines.Count - 25)..($lines.Count - 1)] }
+    return @($lines)
+  } catch { return @() }
+}
+
+function Send-InstallReport([string]$outcome, [int]$rc, [string]$message) {
+  try {
+    if ($env:DL_AGENT_NO_REPORT -eq '1') { return }
+    $step = [string]$DlState.Step
+    if (73 -eq $rc) { $step = 'service-replace' }
+    $id = [Guid]::NewGuid().ToString()
+    $idFile = ''
+    if ($DlState.Data -and (Test-Path $DlState.Data)) {
+      $idFile = Join-Path $DlState.Data 'install-id'
+      if (Test-Path $idFile) { $old = ([IO.File]::ReadAllText($idFile)).Trim(); if ($old -match '^[A-Za-z0-9-]{8,64}$') { $id = $old } }
+      else { [IO.File]::WriteAllText($idFile, $id) }
+    }
+    $lines = @($DlState.Log | Select-Object -Last 40)
+    if ($outcome -eq 'failure' -and $DlState.Data -and ($step -eq 'install' -or $step -eq 'service-replace')) { $lines += @(Get-AgentLogTail $DlState.Data) }
+    $lines = @($lines | Select-Object -Last 40 | ForEach-Object { $x = Protect-Text ([string]$_); if ($x.Length -gt 400) { $x = $x.Substring(0, 400) }; $x })
+    $codeHash = ''
+    if ($Code) {
+      $b = [Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($Code.Trim().ToUpperInvariant()))
+      $codeHash = ([BitConverter]::ToString($b) -replace '-', '').ToLower()
+    }
+    $f = @()
+    $f += '"install_id":' + (Format-JsonString $id)
+    $f += '"outcome":' + (Format-JsonString $outcome)
+    $f += '"step":' + (Format-JsonString $step)
+    $f += '"exit_code":' + $rc
+    $f += '"error":' + (Format-JsonString ((Protect-Text $message) -replace '^(.{900}).*$', '$1'))
+    $f += '"old_version":' + (Format-JsonString ([string]$DlState.Old))
+    $f += '"new_version":' + (Format-JsonString ([string]$DlState.New))
+    $f += '"channel":' + (Format-JsonString ([string]$DlState.Lane))
+    $f += '"target":' + (Format-JsonString ([string]$Target))
+    $f += '"os":' + (Format-JsonString ([string]$DlState.Os))
+    $f += '"ps_version":' + (Format-JsonString ([string]$PSVersionTable.PSVersion))
+    if ($codeHash) { $f += '"code_hash":' + (Format-JsonString $codeHash) }
+    $f += '"log":[' + ((@($lines | ForEach-Object { Format-JsonString ([string]$_) })) -join ',') + ']'
+    $bytes = [Text.Encoding]::UTF8.GetBytes('{' + ($f -join ',') + '}')
+    $req = [Net.HttpWebRequest]::Create($Hub + '/install/report')
+    $req.Method = 'POST'
+    $req.ContentType = 'application/json'
+    $req.Timeout = 5000
+    $req.ReadWriteTimeout = 5000
+    $req.ContentLength = $bytes.Length
+    $stream = $req.GetRequestStream()
+    try { $stream.Write($bytes, 0, $bytes.Length) } finally { $stream.Close() }
+    $resp = $req.GetResponse()
+    $resp.Close()
+  } catch { Write-Verbose ('Install report not sent: ' + $_.Exception.Message) }
+}
+# -- end install report
+
 __PREREQ_BLOCK__
 __ROOT_CERTS_BLOCK__
 function Install-Agent {
@@ -293,6 +389,7 @@ function Install-Agent {
   $tmp = ''
   $mf = ''
   try {
+    $DlState.Step = 'args'
     if ($DlState.Extra.Count -gt 0) { Stop-Install 78 ('Unknown argument: ' + ($DlState.Extra -join ' ')) 'Options are named (-Code, -Channel, -SqlAuth ...); the only positional one is the target: stable, canary or a version.' }
     if ($Target -notmatch '^(|stable|latest|canary|auto|\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?)$') { Stop-Install 78 ('Unknown target ' + $Target) 'Use stable, canary, auto or an exact version (major.minor.patch).' }
     if ($Channel -notmatch '^(|stable|canary)$') { Stop-Install 78 ('Unknown channel ' + $Channel) 'Use -Channel stable or -Channel canary.' }
@@ -305,11 +402,13 @@ function Install-Agent {
       }
       $Target = 'canary'
     } elseif ($DemoModules.Count -gt 0 -or $DemoEnv.Count -gt 0) { Stop-Install 78 '-DemoModules and -DemoEnv go with -Demo.' 'Add -Demo, or leave them out.' }
+    $DlState.Step = 'admin'
     $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
     if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Stop-Install 77 'Not running as Administrator.' 'Open PowerShell with "Run as administrator" and paste the command again.' }
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 }
     catch { Write-Verbose ('This PowerShell cannot ask for TLS 1.2 (old .NET runtime): ' + $_.Exception.Message) }
 
+    $DlState.Step = 'prereq'
     $v = [Environment]::OSVersion.Version
     if ($v.Major -lt 6 -or ($v.Major -eq 6 -and $v.Minor -lt 1)) { Stop-Install 78 ('Windows NT ' + $v + ' is too old.') 'Windows 7 / Server 2008 R2 or newer is needed.' }
     # NT 6.1 build 7600 (no SP1): install SP1 before any download of the agent; skipped or failed, go on without SP1 and .NET 4.8 (RT-2454 7600 bypass).
@@ -319,6 +418,7 @@ function Install-Agent {
     $arch = 'x86'
     if ($env:PROCESSOR_ARCHITECTURE -eq 'AMD64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'AMD64' -or $env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { $arch = 'x86_64' }
     $os = $os + '-' + $arch
+    $DlState.Os = $os
     Confirm-Prereq $v ([Environment]::OSVersion.ServicePack)
     Confirm-RootCerts $v
 
@@ -327,6 +427,7 @@ function Install-Agent {
     $Exe = Join-Path $pf ('DevLibrary\' + $Product + '\' + $Product + '.exe')
     $Data = Join-Path $env:ProgramData $Product
     $InstallDir = Split-Path $Exe
+    $DlState.Data = $Data
 
     # The build to download: the target's, else -Channel's, else the channel this machine follows.
     $version = ''
@@ -336,6 +437,8 @@ function Install-Agent {
     elseif ($Target -and $Target -ne 'auto') { $lane = 'stable' }
     elseif (-not $lane) { $lane = Get-InstalledChannel $Data }
 
+    $DlState.Step = 'info'
+    $DlState.Lane = $lane
     $info = Get-Info $lane $os $version
     $skew = (UnixNow) - [long]$info['server_time']
     if ([Math]::Abs($skew) -gt $MaxSkew) {
@@ -347,6 +450,9 @@ function Install-Agent {
     }
     # Latest of the lane over what is installed: upgrade in place, repair on the same version, no silent downgrade.
     $installed = Get-InstalledVersion $Exe $Data
+    $DlState.Old = $installed
+    $DlState.New = [string]$info['version']
+    if ($info['channel']) { $DlState.Lane = [string]$info['channel'] }
     if ($installed) {
       $cmp = Compare-Version $info['version'] $installed
       if ($cmp -gt 0) { Say ('Upgrading ' + $Product + ' ' + $installed + ' to ' + $info['version'] + ' (' + $info['channel'] + '); identity and settings are kept.') }
@@ -360,16 +466,19 @@ function Install-Agent {
     Set-AvTrust $InstallDir $Data
     Say ('Downloading ' + $Product + ' ' + $info['version'] + ' (' + $info['channel'] + ', ' + $os + ') from ' + $Hub)
 
+    $DlState.Step = 'download'
     $tmp = Join-Path $InstallDir ($Product + '-setup-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.exe')
     try { (New-Client).DownloadFile($Hub + $info['download'], $tmp) }
     catch { $ex = Get-WebError $_; Stop-Install 69 ($Unreachable + ' (download: ' + $ex.Message + ')') 'Run again; if it repeats, allow the hub in the proxy or firewall.' }
     if (-not (Test-Path $tmp)) { Start-Sleep -Seconds 2 }
     if (-not (Test-Path $tmp)) { Show-AvBlock; Stop-Install 69 'The download was removed right after it was written (antivirus).' 'Restore it from the antivirus quarantine or allow the hub''s downloads, then run again.' }
+    $DlState.Step = 'verify-download'
     $size = (Get-Item $tmp).Length
     if ($size -ne [long]$info['size']) { Stop-Install 65 ('The download is ' + $size + ' bytes, expected ' + $info['size'] + '.') 'Run again; if it repeats, a proxy is changing downloads.' }
     $sha = Get-Sha256 $tmp
     if ($sha -ne $info['sha256'].ToLower()) { Stop-Install 65 ('SHA-256 mismatch: got ' + $sha + ', expected ' + $info['sha256'] + '.') 'Run again; if it repeats, a proxy is changing downloads.' }
 
+    $DlState.Step = 'verify-self'
     if (-not (Test-Modern $tmp)) {
       if ($version) { Stop-Install 78 ($Product + ' ' + $version + ' predates version pinning.') 'Install a channel instead: stable or canary.' }
       if ($DlState.Demo) { Stop-Install 78 ($Product + ' ' + $info['version'] + ' predates -Demo.') 'Publish a newer canary build, then run again.' }
@@ -394,6 +503,7 @@ function Install-Agent {
     & $verifier verify-self --manifest $mf --file $tmp --target $os --product $Product
     if ($LASTEXITCODE -ne 0) { Stop-Install 65 'The download failed the release signature check; it was not run.' 'Run again; if it repeats, tell the hub admin (a proxy or an attacker may be changing downloads).' }
 
+    $DlState.Step = 'install'
     # Hand-off: the binary does the machine setup. Secrets travel in env only, removed below.
     $hubs = $Hub
     foreach ($h in ('__HUBS__' -split ',')) { if ($h -and (($hubs -split ',') -notcontains $h)) { $hubs += ',' + $h } }
@@ -421,6 +531,7 @@ function Install-Agent {
     if ($rc -eq 73) { Stop-Install 73 'Windows con giu service cu (dang cho xoa) / Windows still holds the old service (marked for deletion).' 'Dong Services/Task Manager hoac khoi dong lai may roi chay lai lenh / Close Services and Task Manager or restart the PC, then run the same command again.' }
     if ($rc -ne 0) { Stop-Install $rc ('The install stopped (exit ' + $rc + ').') 'Fix what the agent named above, then run the same command again: it keeps this machine''s identity.' }
     $DlState.Done = $true
+    Send-InstallReport 'success' 0 ''
   } catch {
     $rc = 1
     $next = 'Run the same command again; it keeps this machine''s identity.'
@@ -429,6 +540,7 @@ function Install-Agent {
     else { Write-Host ('[dl-agent] FAILED: ' + $_.Exception.Message) -ForegroundColor Red }
     if ($next) { Write-Host ('[dl-agent] Next: ' + $next) -ForegroundColor Yellow }
     $DlState.Exit = $rc
+    if ($rc -ne 3010) { Send-InstallReport 'failure' $rc $_.Exception.Message }
   } finally {
     foreach ($f in @($tmp, $mf)) {
       if ($f -and (Test-Path $f)) {

@@ -26,6 +26,23 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('install script', () => {
+  it('reports every run to the hub, safely (RT-3072)', async () => {
+    const text = await (await get('/install.ps1')).text();
+    expect(text).toContain('function Send-InstallReport');
+    expect(text).toContain("'/install/report'");
+    expect(text).toContain('.Timeout = 5000');
+    expect(text).toContain('DL_AGENT_NO_REPORT');
+    expect(text).toContain('Send-InstallReport \'success\'');
+    expect(text).toContain('Send-InstallReport \'failure\'');
+    for (const step of ['args', 'admin', 'prereq', 'info', 'download', 'verify-self', 'install']) expect(text).toContain("$DlState.Step = '" + step + "'");
+    expect(text).not.toContain('ConvertTo-Json');
+    expect(text).not.toContain('Invoke-RestMethod');
+    expect(text).not.toContain('Get-FileHash');
+    expect(text).not.toContain('`');
+    expect(text).not.toContain('${');
+    expect(text).not.toContain('Get-Content');
+  });
+
   it('serves the installer with this hub as default, never cached', async () => {
     const res = await get('/install.ps1');
     expect(res.status).toBe(200);

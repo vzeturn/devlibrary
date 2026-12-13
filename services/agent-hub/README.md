@@ -88,6 +88,10 @@ Notes:
   (`admin_audit_write_failed`, `fail_open: true`).
 - A cron trigger prunes the nonce replay table every 15 minutes.
 
+## Install reports (RT-3072)
+
+`install.ps1` reports every run to `POST /install/report` (public, bounded: 20 per IP per 10 min, 24 KB body cap, strict schema; secrets, connection strings and user names are redacted in the script and again on the hub). A failure carries step, exit code, old/new version, channel, target, OS, PowerShell version and the last ~40 log lines. The customer is named by the SHA-256 of the enrolment code (never the code), else only an opaque install id. Failures are fingerprinted (step + normalized error) into `install_failures`. Read them with `GET /admin/install-reports?tenant_id=&since=&outcome=`, `GET /admin/install-failures`, or the MCP tool `list_install_reports` (customer, since, outcome, group=failures). Opt out on a PC: `DL_AGENT_NO_REPORT=1`. The hub has no outbound RT client yet, so nothing is filed into RT automatically (`install_failures.rt_notified_count` is reserved for it).
+
 ## Release channels for customers
 
 Rule and background: [ADR 0004](../../docs/decisions/0004-customers-on-stable.md).
