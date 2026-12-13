@@ -770,6 +770,7 @@ pub fn collect(
             inv.lines[*idx].detail.push(d);
         }
     }
+    inv.lines = split::merge_split_folios(std::mem::take(&mut inv.lines), rules);
     apportion_detail_tax(&mut inv.lines, rules)
         .map_err(|e| format!("agent: apportion fo detail tax ({source_ref}): {e}"))?;
     let (lines, had_hk) = eliminate_void_pairs(std::mem::take(&mut inv.lines));
@@ -790,6 +791,9 @@ pub fn collect(
     crate::tcvn3::convert_invoice(&mut inv);
     Ok(inv)
 }
+
+#[path = "fo_split.rs"]
+mod split;
 
 #[cfg(test)]
 #[path = "fo_realign_tests.rs"]
