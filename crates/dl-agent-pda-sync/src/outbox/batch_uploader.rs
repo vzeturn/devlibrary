@@ -16,7 +16,6 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use dl_http::Method;
 use dl_json::Value as Json;
 
 use super::backlog::BacklogReporter;
@@ -26,14 +25,15 @@ use super::parent_pending::{ParentPendingEpisode, ParentPendingTracker};
 use crate::config::codes;
 use crate::config::time::{SharedClock, SystemClock, Timestamp};
 use crate::contracts::time::{DateTimeOffset, TICKS_PER_SECOND};
-use crate::contracts::wire::{sync_streams, with_t_sent};
+use crate::contracts::wire::sync_streams;
 use crate::reporting::{Exception, Logger, Value};
+use crate::transport::compress::UPLOAD_GZIP_MIN_BYTES;
 use crate::transport::retry::is_transient;
 use crate::transport::{SyncHttpClient, SyncResponse, TokenProvider};
 use crate::util::ctx::Ctx;
-use crate::util::hop_clock;
 
 mod drain;
+mod post;
 mod session;
 
 /// `MM.PdaOrder.SyncAgent.Outbox.BatchUploader`: the log category.
@@ -188,6 +188,7 @@ pub struct BatchUploader {
     parents: ParentPendingTracker,
     backlog: BacklogReporter,
     parallel: usize,
+    gzip_min_bytes: i32,
     session: Option<session::SessionLane>,
     /// Streams renumbered by a 409 since the session lane last looked (RT-1318 S6).
     renumbered: Vec<String>,
@@ -223,6 +224,7 @@ impl BatchUploader {
             parents: ParentPendingTracker::new(escalate),
             backlog: BacklogReporter::default(),
             parallel: 1,
+            gzip_min_bytes: UPLOAD_GZIP_MIN_BYTES,
             session: None,
             renumbered: Vec::new(),
         }
@@ -281,11 +283,7 @@ impl BatchUploader {
     ) -> Result<(SyncResponse, Duration), UploadError> {
         self.outbox.mark_attempt(item.id)?;
         let sending = std::time::Instant::now();
-        // RT-1318: the batch is handed to the transport now (`t_sent`).
-        let body = with_t_sent(&item.payload, hop_clock::now_field());
-        let resp = self
-            .http
-            .send(ctx, Method::Post, BATCHES_PATH, &body, Some(bearer))?;
+        let resp = self.post_batch(ctx, BATCHES_PATH, &item.payload, bearer)?;
         Ok((resp, sending.elapsed()))
     }
 
@@ -511,10 +509,7 @@ impl BatchUploader {
     ) -> Result<Outcome, UploadError> {
         let bearer = self.tokens.get_access_token(ctx)?;
         let path = format!("{BATCHES_PATH}?{}", sync_streams::SKIP_ORPHANS_QUERY);
-        let body = with_t_sent(&item.payload, hop_clock::now_field());
-        let resp = self
-            .http
-            .send(ctx, Method::Post, &path, &body, Some(&bearer))?;
+        let resp = self.post_batch(ctx, &path, &item.payload, &bearer)?;
         if resp.is_success() {
             self.outbox.ack(item.id)?;
             self.parents.resolve(&item.stream);

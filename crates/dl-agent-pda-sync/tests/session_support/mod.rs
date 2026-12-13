@@ -33,7 +33,7 @@ use dl_agent_rt::{
 };
 use dl_ws::{Message, Role, WebSocket};
 
-use super::outbox_support::{Agent, Cloud, FakeCloud, agent, ingest};
+use super::outbox_support::{Agent, Cloud, FakeCloud, agent, inflate, ingest};
 use super::support::TestEnv;
 
 pub const STREAM: &str = "open_checks";
@@ -73,6 +73,8 @@ pub struct Hub {
     pub frames: Vec<Vec<u64>>,
     pub exts: Vec<Ext>,
     pub payloads: Vec<String>,
+    /// Payload bytes of each capture frame as sent.
+    pub wire_bytes: Vec<usize>,
     pub duplicates: u32,
     pub errors: Vec<&'static str>,
     /// RT-1318 S7: command payloads still to send on channel 2, in order.
@@ -119,7 +121,7 @@ fn answer(h: &mut Hub, cloud: &Mutex<Cloud>, f: &Frame) -> Answer {
     if let Some((status, body)) = h.refuse_next.pop_front() {
         return Answer::Refuse(status, body);
     }
-    let text = String::from_utf8_lossy(&f.payload);
+    let text = inflate(&f.payload);
     let (status, body) = ingest(&mut cloud.lock().unwrap(), &text, "");
     if (200..300).contains(&status) {
         Answer::Commit
@@ -273,8 +275,8 @@ pub fn serve(
                 seen += 1;
                 h.frames[conn].push(f.seq);
                 h.exts.push(f.ext);
-                h.payloads
-                    .push(String::from_utf8_lossy(&f.payload).into_owned());
+                h.wire_bytes.push(f.payload.len());
+                h.payloads.push(inflate(&f.payload));
                 if f.seq <= h.ack_through {
                     match answer(&mut h, &cloud, &f) {
                         Answer::Commit => {
@@ -321,8 +323,7 @@ pub fn serve(
             }) => h.command_acks.push(through),
             Ok(Event::Data(f)) if f.chan == Channel::Results => {
                 results_seen += 1;
-                h.results
-                    .push(String::from_utf8_lossy(&f.payload).into_owned());
+                h.results.push(inflate(&f.payload));
                 if h.drop_on_result == Some(results_seen) {
                     h.drop_on_result = None;
                     return;

@@ -58,6 +58,25 @@ fn batches_go_as_frames_and_are_deleted_on_the_ack() {
 }
 
 #[test]
+fn a_large_frame_is_sent_gzip() {
+    let mut fx = Fx::new(Some(Duration::from_secs(5)));
+    let uploader = fx.uploader.take().unwrap();
+    // Every batch of the fixture is over one byte.
+    fx.uploader = Some(uploader.with_gzip_min_bytes(1));
+    fx.enqueue(2);
+    fx.cycle_until("the outbox to drain", |fx| fx.depth() == 0);
+    let (sizes, payloads) = fx.hub(|h| (h.wire_bytes.clone(), h.payloads.clone()));
+    assert!(
+        sizes
+            .iter()
+            .zip(&payloads)
+            .all(|(wire, json)| *wire < json.len())
+    );
+    assert_eq!(sizes.len(), 2);
+    assert_eq!(fx.cloud.applied_seqs(), [1, 2]);
+}
+
+#[test]
 fn reconnect_resumes_and_resends_only_the_unacked_frames() {
     let mut fx = Fx::new(Some(Duration::from_secs(5)));
     // The cloud acks frame 1, then the connection drops; POST is down meanwhile.

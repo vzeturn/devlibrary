@@ -32,6 +32,8 @@ pub struct Cloud {
     pub session: Option<SessionHandler>,
     /// `POST /sync/v1/batches` requests seen.
     pub batch_posts: u32,
+    /// Per batch POST: gzip encoded, bytes on the wire, bytes of JSON.
+    pub batch_bodies: Vec<(bool, usize, usize)>,
     pub token_counter: u32,
     pub token_lifetime_seconds: i64,
     pub nonces: HashSet<String>,
@@ -194,8 +196,23 @@ pub fn ingest(st: &mut Cloud, text: &str, query: &str) -> (u16, String) {
     ok("{\"ack\":true}")
 }
 
+/// A body as the cloud reads it: gzip when it starts with the gzip magic bytes.
+pub fn inflate(body: &[u8]) -> String {
+    let plain = if body.starts_with(&[0x1f, 0x8b]) {
+        dl_flate::gzip::decompress(body, 64 << 20).unwrap()
+    } else {
+        body.to_vec()
+    };
+    String::from_utf8_lossy(&plain).into_owned()
+}
+
 fn handle(st: &mut Cloud, agent_id: dl_uuid::Uuid, agent_token: &str, req: &Req) -> (u16, String) {
-    let text = String::from_utf8_lossy(&req.body).into_owned();
+    // As the real cloud: a POST is inflated by its header, never by sniffing.
+    let text = if req.header("Content-Encoding") == Some("gzip") {
+        inflate(&req.body)
+    } else {
+        String::from_utf8_lossy(&req.body).into_owned()
+    };
     let (path, query) = req
         .target
         .split_once('?')
@@ -218,6 +235,8 @@ fn handle(st: &mut Cloud, agent_id: dl_uuid::Uuid, agent_token: &str, req: &Req)
         }
         ("POST", "/sync/v1/batches") => {
             st.batch_posts += 1;
+            let gzip = req.header("Content-Encoding") == Some("gzip");
+            st.batch_bodies.push((gzip, req.body.len(), text.len()));
             if !authorized(st, req) {
                 return (401, String::new());
             }

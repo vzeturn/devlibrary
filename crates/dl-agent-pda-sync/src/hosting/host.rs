@@ -854,6 +854,7 @@ pub fn build_host(
             Some(o.parent_pending_escalate_minutes),
         )
         .with_parallel_streams(usize::try_from(o.upload_parallel_streams).unwrap_or(1))
+        .with_gzip_min_bytes(o.upload_gzip_min_bytes)
         .with_session(crate::session::client_for(
             &o.session,
             &services.sync_http,
