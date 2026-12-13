@@ -304,7 +304,7 @@ function Protect-Text([string]$t) {
   foreach ($s in @($Code, $env:DL_AGENT_SQL_PASSWORD, $env:DL_AGENT_SQL_CONNECTION)) { if ($s -and $s.Length -ge 4) { $t = $t.Replace($s, '<redacted>') } }
   $t = [regex]::Replace($t, '(?i)(-(?:Code|SqlConnection|SqlPassword|Password|Token|Secret|ApiKey|DemoEnv)\s+)(''[^'']*''|"[^"]*"|\S+)', '$1<redacted>')
   $t = [regex]::Replace($t, '(?i)\b(Server|Data Source|Initial Catalog|Database|User ID|Uid|Password|Pwd|Integrated Security|Trusted_Connection)\s*=\s*[^;\r\n]*', '$1=<redacted>')
-  $t = [regex]::Replace($t, '(?i)\b([\w.-]*(?:password|passwd|pwd|secret|token|api[-_]?key|private[-_]?key|authorization|credential)[\w.-]*)\s*([=:])\s*(''[^'']*''|"[^"]*"|\S+)', '$1$2<redacted>')
+  $t = [regex]::Replace($t, '(?i)\b([\w.-]*(?:password|passwd|pwd|secret|token|api[-_]?key|private[-_]?key|authorization|credential)[\w.-]*)\s*([=:])\s*(?:(?:Bearer|Basic)\s+)?(''[^'']*''|"[^"]*"|\S+)', '$1$2<redacted>')
   $t = [regex]::Replace($t, '(?i)\bcode\s*([=:])\s*(''[^'']*''|"[^"]*"|\S+)', 'code$1<redacted>')
   $t = [regex]::Replace($t, '(?i)\b(Bearer|Basic)\s+[\w.~+/=-]{8,}', '$1 <redacted>')
   $t = [regex]::Replace($t, '\b[A-Z0-9]{4}-[A-Z0-9]{4}(-[A-Z0-9]{4})*\b', '<code>')

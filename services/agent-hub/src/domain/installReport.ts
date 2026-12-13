@@ -40,7 +40,7 @@ export function redact(text: string): string {
   return text
     .replace(/(-(?:Code|SqlConnection|SqlPassword|Password|Token|Secret|ApiKey|DemoEnv)\s+)('[^']*'|"[^"]*"|@\{[^}]*\}|\S+)/gi, '$1' + R)
     .replace(/\b(Server|Data Source|Initial Catalog|Database|User ID|Uid|Password|Pwd|Integrated Security|Trusted_Connection)\s*=\s*[^;\r\n]*/gi, '$1=' + R)
-    .replace(/\b([A-Za-z0-9_.-]*(?:password|passwd|pwd|secret|token|api[-_]?key|private[-_]?key|authorization|enroll[-_ ]?code|credential)[A-Za-z0-9_.-]*)\s*([=:])\s*('[^']*'|"[^"]*"|\S+)/gi, '$1$2' + R)
+    .replace(/\b([A-Za-z0-9_.-]*(?:password|passwd|pwd|secret|token|api[-_]?key|private[-_]?key|authorization|enroll[-_ ]?code|credential)[A-Za-z0-9_.-]*)\s*([=:])\s*(?:(?:Bearer|Basic)\s+)?('[^']*'|"[^"]*"|\S+)/gi, '$1$2' + R)
     .replace(/\bcode\s*([=:])\s*('[^']*'|"[^"]*"|\S+)/gi, 'code$1' + R)
     .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, '$1 ' + R)
     .replace(/\b[A-Z0-9]{4}-[A-Z0-9]{4}(?:-[A-Z0-9]{4})*\b/g, '<code>')

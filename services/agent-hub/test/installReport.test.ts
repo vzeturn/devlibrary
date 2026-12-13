@@ -41,6 +41,13 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('redact', () => {
+  it('keeps no token after Bearer/Basic in an authorization value', () => {
+    const a = redact('Authorization: Bearer abc.def.ghijk');
+    const b = redact('authorization=Basic dXNlcjpwYXNz');
+    expect(a).not.toMatch(/abc|ghijk/);
+    expect(b).not.toContain('dXNlcjpwYXNz');
+    expect(redact('Authorization: Bearer abc')).not.toContain('abc');
+  });
   it('removes codes, keys, tokens, passwords, connection strings and user names', () => {
     const out = redact(
       'run -Code ABCD-EFGH-JKLM -SqlPassword hunter2 Server=db1;Password=p@ss;User ID=sa C:\\Users\\alice\\AppData Bearer abcdefgh12345678 token=zzz mail bob@x.com',
