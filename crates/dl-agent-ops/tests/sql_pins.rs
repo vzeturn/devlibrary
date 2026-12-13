@@ -65,8 +65,8 @@ fn arrival_sql_is_unchanged() {
     let f = arrival();
     assert_eq!(
         count(&f, "proc"),
-        92,
-        "the arrival bundle has 92 procedures"
+        93,
+        "the arrival bundle has 93 procedures"
     );
     pins::check_or_write(&pin_file("arrival"), &f);
 }

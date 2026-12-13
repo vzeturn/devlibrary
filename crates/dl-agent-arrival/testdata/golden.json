@@ -7430,13 +7430,13 @@
     "journal_at": "\"2026-11-19T01:02:03.4567+00:00\""
   },
   "bundle": {
-    "bytes": 195243,
-    "bundle_hash": "ea7f8cc43ec08f88",
+    "bytes": 196772,
+    "bundle_hash": "72777762833cf6b1",
     "picture_hash": "26c979cd08417911",
-    "batches": 239,
+    "batches": 241,
     "phases": {
       "picture": 19,
-      "pms": 220
+      "pms": 222
     },
     "batch_hashes": [
       "pms:00d2c08d0a5e20af",
@@ -7541,6 +7541,8 @@
       "pms:0be774d5bd682258",
       "pms:25f53b2e8f81e55d",
       "pms:6ed3deb1c63764da",
+      "pms:433943b79cb288ff",
+      "pms:032700d1c11587ed",
       "pms:fd73c10872f6f52e",
       "pms:8537e79eb4aa2a62",
       "pms:41d1e2f7f13612c3",
@@ -7681,7 +7683,7 @@
     ]
   },
   "catalog": {
-    "version": 8,
+    "version": 9,
     "operations": [
       {
         "name": "auth.login-user",
@@ -8331,6 +8333,29 @@
             "type": "Decimal",
             "required": true,
             "maxLength": 0
+          }
+        ],
+        "resultSets": [
+          {
+            "columns": null,
+            "keyColumns": []
+          }
+        ],
+        "cacheTtlSeconds": 0,
+        "maxRows": 1,
+        "invalidates": null,
+        "deferrable": false
+      },
+      {
+        "name": "folio.pos-signature",
+        "kind": "read",
+        "procedure": "srCI_PosCheckSignature",
+        "parameters": [
+          {
+            "name": "CheckNo",
+            "type": "String",
+            "required": true,
+            "maxLength": 20
           }
         ],
         "resultSets": [
