@@ -131,3 +131,20 @@ fn guards_and_bad_inputs_leave_exe_alone() {
     assert!(check_and_swap(true, &h, &s, &t, "2.0.0", "canary", true, false).is_err());
     assert_eq!(fs::read(&exe).unwrap(), b"old");
 }
+
+#[test]
+fn a_launcher_release_of_another_product_is_refused() {
+    let (exe, s) = setup("product");
+    let mut m = PackageManifest::parse(&signed("2.1.0", b"new")).unwrap();
+    m.product = "other-agent".into();
+    m.sign("k1", &key());
+    let h = FakeHub {
+        manifest: Some(m.to_json()),
+        body: b"new".to_vec(),
+        calls: RefCell::default(),
+    };
+    let out = check_and_swap(true, &h, &s, &trusted(), "2.0.0", "stable", true, false);
+    assert!(matches!(out, Err(Error::Manifest(_))), "{out:?}");
+    assert_eq!(*h.calls.borrow(), ["manifest"], "nothing is downloaded");
+    assert_eq!(fs::read(&exe).unwrap(), b"old");
+}

@@ -1,0 +1,47 @@
+//! What the 2.x launcher tells its payload child (ADR 0016), so that the payload's heartbeat
+//! reports the launcher and payload versions. A 1.x service has neither variable.
+
+use crate::Version;
+
+/// Environment variable with the running launcher's version.
+pub const LAUNCHER_VERSION_VAR: &str = "DL_LAUNCHER_VERSION";
+/// Environment variable with the store version of the running payload.
+pub const PAYLOAD_VERSION_VAR: &str = "DL_PAYLOAD_VERSION";
+
+/// Heartbeat fields `launcher_version` and `payload_version` from the environment read by
+/// `env`. A value that is not x.y.z is left out: the hub would refuse the whole heartbeat.
+pub fn heartbeat_fields(env: impl Fn(&str) -> Option<String>) -> Vec<(&'static str, String)> {
+    [
+        ("launcher_version", LAUNCHER_VERSION_VAR),
+        ("payload_version", PAYLOAD_VERSION_VAR),
+    ]
+    .into_iter()
+    .filter_map(|(field, var)| {
+        let v: Version = env(var)?.parse().ok()?;
+        Some((field, v.to_string()))
+    })
+    .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn versions_are_reported_only_when_the_launcher_set_well_formed_ones() {
+        assert!(heartbeat_fields(|_| None).is_empty());
+        let env = |k: &str| match k {
+            LAUNCHER_VERSION_VAR => Some("2.0.0".to_string()),
+            PAYLOAD_VERSION_VAR => Some("2.0.1".to_string()),
+            _ => None,
+        };
+        assert_eq!(
+            heartbeat_fields(env),
+            [
+                ("launcher_version", "2.0.0".to_string()),
+                ("payload_version", "2.0.1".to_string())
+            ]
+        );
+        assert!(heartbeat_fields(|_| Some("dev".to_string())).is_empty());
+    }
+}

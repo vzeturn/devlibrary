@@ -186,10 +186,15 @@ impl Store for FsStore {
         Ok(())
     }
     fn reject(&mut self, version: &str) -> Result<(), Error> {
-        if self.is_rejected(version) {
+        let mut list = match fs::read_to_string(self.root.join(self.ptr("rejected"))) {
+            Ok(l) => l,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+            // Writing over a list that could not be read would forget its versions.
+            Err(e) => return Err(io("read rejected list", e)),
+        };
+        if list.lines().any(|v| v == version) {
             return Ok(());
         }
-        let mut list = fs::read_to_string(self.root.join(self.ptr("rejected"))).unwrap_or_default();
         list.push_str(version);
         list.push('\n');
         self.write_ptr("rejected", Some(&list))

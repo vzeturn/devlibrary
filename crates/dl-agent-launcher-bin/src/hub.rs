@@ -10,7 +10,7 @@ use dl_agent_launcher::store::Store;
 use dl_agent_launcher::update::Hub;
 
 /// Hub product of every launcher line; the hub stores the other kinds as `dl-agent-<kind>`.
-pub const PRODUCT: &str = "dl-agent";
+pub use dl_agent_launcher::PRODUCT;
 
 /// [`Hub`] over [`HubClient`].
 pub struct HubAdapter {

@@ -8,7 +8,7 @@ use std::rc::Rc;
 use dl_agent_launcher::Error;
 use dl_agent_launcher::boot::BootMarker;
 use dl_agent_launcher::bootstrap::install_embedded;
-use dl_agent_launcher::maintenance::{ConfirmOnly, Maintenance};
+use dl_agent_launcher::maintenance::{ConfirmOnly, Hooks, Maintenance, Poll};
 use dl_agent_launcher::manifest::{Kind, PackageManifest, TrustedKeys};
 use dl_agent_launcher::selfupdate::Swap;
 use dl_agent_launcher::store::{FsStore, Store};
@@ -251,4 +251,52 @@ fn flags_off_never_calls_the_hub() {
     )
     .unwrap();
     assert!(hub.calls.borrow().is_empty());
+}
+
+/// The payload manifest request fails; the launcher line answers.
+struct BrokenPayload(FakeHub);
+impl Hub for BrokenPayload {
+    fn manifest(&self, kind: Kind, channel: &str) -> Result<Option<String>, Error> {
+        if kind == Kind::Payload {
+            return Err(Error::Hub("payload line down".into()));
+        }
+        self.0.manifest(kind, channel)
+    }
+    fn download(&self, url: &str) -> Result<Vec<u8>, Error> {
+        self.0.download(url)
+    }
+}
+
+#[test]
+fn a_failing_payload_check_does_not_skip_the_launcher_check() {
+    for (launcher, swapped) in [
+        (Some(("2.1.0".to_string(), b"new launcher".to_vec())), true),
+        (None, false),
+    ] {
+        let (_d, mut store, _marker, exe) = setup("broken-payload");
+        let hub = BrokenPayload(FakeHub {
+            payload: None,
+            launcher,
+            calls: RefCell::default(),
+        });
+        let t = trusted();
+        let mut m = Maintenance::new(
+            &hub,
+            &t,
+            Swap::new(&exe),
+            "dl-agent",
+            "stable",
+            "2.0.0",
+            0,
+            0,
+        );
+        m.payload_updates = true;
+        m.launcher_updates = true;
+        let out = Hooks::<FsStore>::poll(&mut m, &mut store, 1);
+        if swapped {
+            assert_eq!(out.unwrap(), Poll::LauncherSwapped("2.1.0".into()));
+        } else {
+            assert_eq!(out, Err(Error::Hub("payload line down".into())));
+        }
+    }
 }

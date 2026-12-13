@@ -20,6 +20,9 @@ pub mod update;
 
 use core::fmt;
 
+/// The product every launcher release line carries.
+pub const PRODUCT: &str = "dl-agent";
+
 /// Everything that can go wrong while updating.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {

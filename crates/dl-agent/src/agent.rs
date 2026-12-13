@@ -511,7 +511,11 @@ impl Agent {
             "update": update, "modules": modules,
         });
         if let Some(map) = body.as_object_mut() {
-            for (k, v) in crate::optout::heartbeat_fields(&self.opts.data_dir) {
+            let launcher = crate::launcher_env::heartbeat_fields(|k| std::env::var(k).ok());
+            for (k, v) in crate::optout::heartbeat_fields(&self.opts.data_dir)
+                .into_iter()
+                .chain(launcher)
+            {
                 map.insert(k, v);
             }
         }
