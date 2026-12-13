@@ -5,6 +5,7 @@ All notable changes are listed here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0, minor versions may change APIs.
 
 ## [Unreleased]
+- dl-agent-pda-sync: RT-2195 `order.item_void` (sent line), `order.tender_remove` and `order.check_cancel_empty` are replayed against POS WIN; void and tender removal re-total with `UpdateSUMTmpInvoice` while TaxByIClass is off and write the VOID `TrnActivities` row. New local merge gate `scripts/pda-sync-gate.sh`; verb coverage table in `scenarios/README.md`.
 - dl-agent-pda-sync: RT-2195 closed-bill void (`order.check_void_closed`) is now replayed against POS WIN (`scenarios/void.yaml`: ReOpenCheck, cmdVoid_Click per line, HideCheck). Only difference: the accepted kitchen print flags on the voided `tmpTrnInfo` rows. No agent code change.
 - dl-agent-pda-sync: RT-2195 POS WIN parity: money columns on tender, discount and close lines, the open-check and split-check headers, the Invoice copy on close, send flags and the order round now match the POS WIN replay. Accepted differences (2026-12-11): the agent keeps the kitchen print flags; the `LastTrn` gap after a split.
 - dl-agent-pms: RT-2927 read ops `fo.report.get.dailyRevenueSummary` and `fo.report.list.dailyRevenueReport` (grouped counts on DRDetailTable, ItemPosted, ProfileVisitDetail; the DailyRevenueReport snapshot), with three tables added to the manifest columns. Needs an agent release to reach a site.

@@ -141,8 +141,6 @@ fn every_batch_is_the_csharp_text_byte_for_byte() {
     let rust: &[(&str, &str)] = &[
         ("PendingSendSeqs", b::PENDING_SEND_SEQS),
         ("SendOrder", b::SEND_ORDER),
-        ("VoidUnsent", b::VOID_UNSENT),
-        ("VoidSent", b::VOID_SENT),
         ("SetCovers", b::SET_COVERS),
         ("TableInfo", b::TABLE_INFO),
         ("TransferHeader", b::TRANSFER_HEADER),
@@ -157,11 +155,12 @@ fn every_batch_is_the_csharp_text_byte_for_byte() {
         ("MoveLineInfo", b::MOVE_LINE_INFO),
     ];
     // OpenCheck, PostItem, PostCombo and LogTrnMove moved past the C# text (SQL Server 2008 R2:
-    // no TRY_CONVERT / THROW / STRING_SPLIT): the pin files hold them, and `sql_2008_compat`
+    // no TRY_CONVERT / THROW / STRING_SPLIT), VoidUnsent and VoidSent for POS WIN parity
+    // (RT-2195: re-total with UpdateSUMTmpInvoice): the pin files hold them, and `sql_2008_compat`
     // guards their constructs.
     assert_eq!(
         cs.len(),
-        rust.len() + 4,
+        rust.len() + 6,
         "every C# batch has its Rust constant"
     );
     for (name, text) in rust {

@@ -752,7 +752,9 @@ fn post_send_and_both_voids_apply_with_the_post_state_of_the_check() {
             format!("post {check} TEA x2"),
             format!("send {check}"),
             format!("post {check} CF01 x1"),
+            format!("void-audit {check} 3"),
             format!("void-unsent {check} 3"),
+            format!("void-audit {check} 2"),
             format!("void-sent {check} 2 khách đổi món"),
         ]
     );

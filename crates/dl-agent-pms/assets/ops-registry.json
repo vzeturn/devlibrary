@@ -56847,7 +56847,7 @@
       "calls": [
         {
           "stmt": "pos.payment.remove.tender",
-          "sha256": "f289b8731782d3e73d911ad344648057a968c90eb5ac01bd82542454efde7493",
+          "sha256": "02e8e432247d375dff3ba7b9e645ce444fa1cfd71c6502780d7ddaa6c33c1c8b",
           "open_params": true,
           "params": [
             {
@@ -56863,6 +56863,11 @@
             {
               "name": "TrnSeq",
               "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Cashier",
+              "type": "nvarchar",
               "nullable": false
             }
           ]
@@ -59608,6 +59613,29 @@
       "calls": [
         {
           "stmt": "pos.check.cancel.emptyCheck",
+          "variant": "hideCheck",
+          "sha256": "4de0adb33f1cd98a1dc53527cebd8d6ee33e3fe374128d1f6fe301593d8aaf7d",
+          "params": [
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CancelBy",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "pos.check.cancel.emptyCheck",
+          "variant": "residue",
           "sha256": "7a6afa2aa8692c545f81742f2ae3f24514d443cd06dc22962ba1a0409e27b51b",
           "params": [
             {
@@ -60193,8 +60221,35 @@
       "calls": [
         {
           "stmt": "pos.check.remove.line",
+          "variant": "audit",
+          "sha256": "d3568be676ed98eb27517d253272b5cf13e3f1788b353560f7c30e482751d183",
+          "params": [
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CheckNo",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "TrnSeq",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "VoidBy",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "pos.check.remove.line",
           "variant": "sent",
-          "sha256": "223b263dea00cd034ee198f18f5390e3fcf7154658e91d91d75365d535aedc34",
+          "sha256": "c78f4c37a6f1600e176e1cdcefe20f0d3cc5e8f42094e802bf33cbcc6686c1d8",
           "params": [
             {
               "name": "RVCNo",
@@ -60226,7 +60281,7 @@
         {
           "stmt": "pos.check.remove.line",
           "variant": "unsent",
-          "sha256": "a3083bd08fe86fb1b44799d53d9727f7bee219dba5ed9f01996928b68e3ab1f7",
+          "sha256": "0d4bbe61ae05d4f9b5749817b6486d5970a3abb156ada1a64802343899eb929a",
           "params": [
             {
               "name": "RVCNo",
