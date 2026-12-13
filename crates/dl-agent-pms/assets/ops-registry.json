@@ -4811,7 +4811,10 @@
         "bo.config.save.interfaceSetting",
         "bo.config.list.accountMaps",
         "bo.config.save.accountMap",
-        "bo.config.delete.accountMap"
+        "bo.config.delete.accountMap",
+        "bo.gl.get.trnAgg",
+        "bo.gl.get.relAgg",
+        "bo.gl.get.closingTypes"
       ]
     },
     "azolo-einvoice": {
@@ -8558,6 +8561,21 @@
     {
       "from": "bo.is.accountMapDelete",
       "to": "bo.config.delete.accountMap",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.trnAgg",
+      "to": "bo.gl.get.trnAgg",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.relAgg",
+      "to": "bo.gl.get.relAgg",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.closingTypes",
+      "to": "bo.gl.get.closingTypes",
       "until": "2027-02-28"
     }
   ],
@@ -50441,6 +50459,190 @@
               "size": 30
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.get.trnAgg",
+      "manifest_name": "bo.gl.trnAgg",
+      "manifest_index": 732,
+      "family": "bo",
+      "area": "gl",
+      "verb": "get",
+      "sub": "trnAgg",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GLTRN",
+            "columns": [
+              "AccNo",
+              "DeptCode",
+              "JournalType",
+              "GPeriod"
+            ],
+            "where": [
+              {
+                "column": "GPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "GPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "AccNo",
+              "DeptCode",
+              "JournalType",
+              "GPeriod"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "TrnDb",
+                "as": "debit"
+              },
+              {
+                "fn": "sum",
+                "column": "TrnCr",
+                "as": "credit"
+              }
+            ],
+            "group_by": [
+              "AccNo",
+              "DeptCode",
+              "JournalType",
+              "GPeriod"
+            ],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.get.relAgg",
+      "manifest_name": "bo.gl.relAgg",
+      "manifest_index": 733,
+      "family": "bo",
+      "area": "gl",
+      "verb": "get",
+      "sub": "relAgg",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GLRelationship",
+            "columns": [
+              "Debit",
+              "Credit",
+              "VPeriod"
+            ],
+            "where": [
+              {
+                "column": "VPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "VPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "Debit",
+              "Credit",
+              "VPeriod"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "Amount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "Debit",
+              "Credit",
+              "VPeriod"
+            ],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.get.closingTypes",
+      "manifest_name": "bo.gl.closingTypes",
+      "manifest_index": 734,
+      "family": "bo",
+      "area": "gl",
+      "verb": "get",
+      "sub": "closingTypes",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "JType",
+            "columns": [
+              "JType"
+            ],
+            "where": [
+              {
+                "column": "VoucherType",
+                "op": "=",
+                "param": {
+                  "name": "vt",
+                  "type": "varchar",
+                  "value": "$M",
+                  "size": 2
+                }
+              }
+            ],
+            "order_by": [
+              "JType"
+            ],
+            "max_rows": 1000,
+            "aggregates": [],
+            "group_by": [],
+            "date_bucket": []
+          }
         }
       ]
     }

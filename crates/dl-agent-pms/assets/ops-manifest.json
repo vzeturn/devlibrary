@@ -41995,6 +41995,172 @@
           ]
         }
       ]
+    },
+    {
+      "name": "bo.gl.trnAgg",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GLTRN",
+            "columns": [
+              "AccNo",
+              "DeptCode",
+              "JournalType",
+              "GPeriod"
+            ],
+            "where": [
+              {
+                "column": "GPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "GPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "AccNo",
+              "DeptCode",
+              "JournalType",
+              "GPeriod"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "TrnDb",
+                "as": "debit"
+              },
+              {
+                "fn": "sum",
+                "column": "TrnCr",
+                "as": "credit"
+              }
+            ],
+            "group_by": [
+              "AccNo",
+              "DeptCode",
+              "JournalType",
+              "GPeriod"
+            ],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.relAgg",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GLRelationship",
+            "columns": [
+              "Debit",
+              "Credit",
+              "VPeriod"
+            ],
+            "where": [
+              {
+                "column": "VPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "VPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "Debit",
+              "Credit",
+              "VPeriod"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "Amount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "Debit",
+              "Credit",
+              "VPeriod"
+            ],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.closingTypes",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "JType",
+            "columns": [
+              "JType"
+            ],
+            "where": [
+              {
+                "column": "VoucherType",
+                "op": "=",
+                "param": {
+                  "name": "vt",
+                  "type": "varchar",
+                  "value": "$M",
+                  "size": 2
+                }
+              }
+            ],
+            "order_by": [
+              "JType"
+            ],
+            "max_rows": 1000,
+            "aggregates": [],
+            "group_by": [],
+            "date_bucket": []
+          }
+        }
+      ]
     }
   ]
 }
