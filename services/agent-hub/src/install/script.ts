@@ -368,7 +368,7 @@ function Install-Agent {
     Set-AvTrust $InstallDir $Data
     Say ('Downloading ' + $Product + ' ' + $info['version'] + ' (' + $info['channel'] + ', ' + $os + ') from ' + $Hub)
 
-    $tmp = $Exe + '.new'
+    $tmp = Join-Path (New-Item -ItemType Directory -Force -Path (Join-Path $InstallDir 'update')).FullName ($Product + '.exe')
     try { (New-Client).DownloadFile($Hub + $info['download'], $tmp) }
     catch { $ex = Get-WebError $_; Stop-Install 69 ($Unreachable + ' (download: ' + $ex.Message + ')') 'Run again; if it repeats, allow the hub in the proxy or firewall.' }
     if (-not (Test-Path $tmp)) { Start-Sleep -Seconds 2 }
