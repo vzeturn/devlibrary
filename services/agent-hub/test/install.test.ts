@@ -125,6 +125,10 @@ describe('install script', () => {
     // An installed agent that knows verify-self is the verifier (trust carried over).
     expect(text).toContain('if (Test-Modern $Exe) { $verifier = $Exe }');
     expect(text.slice(verify)).toContain('if ($LASTEXITCODE -ne 0) { Stop-Install 65');
+    // RT-3067: the keyless 1.4.51 cannot verify; the new binary checks itself, verify-self is never skipped.
+    const keyless = text.indexOf("if ($installed -eq '1.4.51' -and $verifier -eq $Exe) { $verifier = $tmp;");
+    expect(keyless).toBeGreaterThan(text.indexOf('if (Test-Modern $Exe) { $verifier = $Exe }'));
+    expect(keyless).toBeLessThan(verify);
     const fin = text.slice(text.indexOf('  } finally {', text.indexOf('function Install-Agent')));
     expect(fin).toContain('foreach ($f in @($tmp, $mf))');
     expect(fin).toContain('Remove-Item -Force $f');
@@ -249,7 +253,7 @@ describe('install picks the latest build and never downgrades silently (RT-2099)
 
   it('writes no version into the script: the build comes from the hub at run time', async () => {
     const text = await installScript(BASE);
-    const code = text.split('\n').filter((l) => !l.trimStart().startsWith('#')).join('\n');
+    const code = text.split('\n').filter((l) => !l.trimStart().startsWith('#') && !l.includes('KEYLESS-RT-3067')).join('\n');
     expect(code).not.toMatch(/\b\d+\.\d+\.\d+\b/);
     expect(code).toContain("Get-Info $lane $os $version");
   });

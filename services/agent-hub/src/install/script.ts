@@ -387,6 +387,10 @@ function Install-Agent {
     [IO.File]::WriteAllText($mf, $manifest)
     $verifier = $tmp
     if (Test-Modern $Exe) { $verifier = $Exe }
+    # dl-agent 1.4.51 was published with no release keys compiled in (RT-3067), so it can verify nothing.
+    # Its verdict is meaningless: the downloaded binary checks itself against its own keys, the same
+    # trust a new PC gets. Size and SHA-256 above are still checked, and verify-self is never skipped.
+    if ($installed -eq '1.4.51' -and $verifier -eq $Exe) { $verifier = $tmp; Warn 'The installed build has no release keys; the new build checks its own release signature.' } # KEYLESS-RT-3067
     & $verifier verify-self --manifest $mf --file $tmp --target $os --product $Product
     if ($LASTEXITCODE -ne 0) { Stop-Install 65 'The download failed the release signature check; it was not run.' 'Run again; if it repeats, tell the hub admin (a proxy or an attacker may be changing downloads).' }
 
