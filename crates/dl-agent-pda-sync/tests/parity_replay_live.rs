@@ -17,10 +17,10 @@ use std::collections::HashMap;
 use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
     CommandStatus, OrderCheckClosePayload, OrderCheckOpenPayload, OrderCheckReopenPayload,
-    OrderCheckResult, OrderCheckSplitPayload, OrderDiscountApplyPayload,
-    OrderDiscountRemovePayload, OrderItemNotePayload, OrderItemPostPayload, OrderSendPayload,
-    OrderTenderAddPayload, SyncCommand, check_aggregate, money_command_types as m, order_aggregate,
-    order_command_types as o, table_command_types as t,
+    OrderCheckResult, OrderCheckSplitPayload, OrderCheckVoidClosedPayload,
+    OrderDiscountApplyPayload, OrderDiscountRemovePayload, OrderItemNotePayload,
+    OrderItemPostPayload, OrderSendPayload, OrderTenderAddPayload, SyncCommand, check_aggregate,
+    money_command_types as m, order_aggregate, order_command_types as o, table_command_types as t,
 };
 use dl_parity_oracle::rules::Rules;
 use dl_parity_oracle::{EXIT_DIFFERENT, EXIT_EQUAL, compare, exit_code, report};
@@ -312,6 +312,25 @@ impl Agent<'_> {
                 };
                 self.go(&command(m::CHECK_REOPEN, p.to_element(), &self.key(), None));
             }
+            // void.yaml: like the reopen, a closed check has no state fingerprint; the verb answers its own result shape.
+            "void" => {
+                let p = OrderCheckVoidClosedPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    cashier: CASHIER.to_owned(),
+                    reason: "Wrong item".to_owned(),
+                };
+                let c = command(m::CHECK_VOID_CLOSED, p.to_element(), &self.key(), None);
+                let r = deliver(&self.cfg, &c);
+                // A refused void would leave B closed and fail on every table: stop with the reason instead.
+                assert_eq!(
+                    r.status,
+                    CommandStatus::Applied,
+                    "{}: {:?}",
+                    c.type_,
+                    r.reason
+                );
+            }
             "apply" => {
                 self.baseline();
                 let p = OrderDiscountApplyPayload {
@@ -397,6 +416,10 @@ reason = "PDA lock row of the open check (OpenPC NTPDA); POS WIN does not write 
 [[ignore_table]]
 match = "PDASendOrder"
 reason = "PDA send queue row of order.send; POS WIN prints the order itself (PrintOrder 170758; ADR 0182 order residue)"
+
+[[ignore_column]]
+match = "VoidTrn.StsCode3"
+reason = "void time as text (GetDate() into a varchar, spec V5): wall clock of the run"
 
 [[ignore_column]]
 match = "WSID"
@@ -533,6 +556,7 @@ fn scenario_files_are_cited_statements() {
         ("qr", include_str!("../scenarios/qr.yaml")),
         ("reopen", include_str!("../scenarios/reopen.yaml")),
         ("split", include_str!("../scenarios/split.yaml")),
+        ("void", include_str!("../scenarios/void.yaml")),
     ] {
         let sc = parse(text);
         assert!(sc.steps.len() > 5, "{n}");
@@ -574,6 +598,7 @@ fn scenario_inserts_have_one_value_per_column() {
         ("qr", include_str!("../scenarios/qr.yaml")),
         ("reopen", include_str!("../scenarios/reopen.yaml")),
         ("split", include_str!("../scenarios/split.yaml")),
+        ("void", include_str!("../scenarios/void.yaml")),
     ] {
         for s in parse(text).steps {
             let sql = s.sql.trim();
@@ -624,6 +649,11 @@ fn replay_qr() {
 #[test]
 fn replay_reopen() {
     replay("reopen", include_str!("../scenarios/reopen.yaml"));
+}
+
+#[test]
+fn replay_void() {
+    replay("void", include_str!("../scenarios/void.yaml"));
 }
 
 #[test]

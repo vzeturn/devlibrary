@@ -5,6 +5,7 @@ All notable changes are listed here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0, minor versions may change APIs.
 
 ## [Unreleased]
+- dl-agent-pda-sync: RT-2195 closed-bill void (`order.check_void_closed`) is now replayed against POS WIN (`scenarios/void.yaml`: ReOpenCheck, cmdVoid_Click per line, HideCheck). Only difference: the accepted kitchen print flags on the voided `tmpTrnInfo` rows. No agent code change.
 - dl-agent-pda-sync: RT-2195 POS WIN parity: money columns on tender, discount and close lines, the open-check and split-check headers, the Invoice copy on close, send flags and the order round now match the POS WIN replay. Accepted differences (2026-12-11): the agent keeps the kitchen print flags; the `LastTrn` gap after a split.
 - dl-agent-pms: RT-2927 read ops `fo.report.get.dailyRevenueSummary` and `fo.report.list.dailyRevenueReport` (grouped counts on DRDetailTable, ItemPosted, ProfileVisitDetail; the DailyRevenueReport snapshot), with three tables added to the manifest columns. Needs an agent release to reach a site.
 - dl-agent ops: RT-1827 35 read-only selects for BO reports 87-104 (FA deprPostLines, GL/AP/AR voucher print headers and lines, stock and receiving voucher print, FO revenue and interface checks, POS invoices and account config); registry 651 -> 686 ops, 13 tables added to the manifest allowlist. Needs an agent release.
