@@ -18,6 +18,9 @@ accepted differences per column and per row
 | split | frmSplit.DoManualSplit moves line 2 to a new check | order.check_split (kind items) |
 | voidline (ignored) | one unsent line voided, then cash close (open question below) | order.item_void |
 | voidsent | one sent line voided with a reason, then cash close | order.item_void |
+| currency (ignored) | 5000 VND + 1 USD for a 25000 bill, 5000 VND change (foreign-currency.md) | order.currency_tender |
+| giftcard (ignored) | money card pays the bill (gift-card.md) | order.giftcard_tender |
+| deposit | deposit taken, then partly released (deposit.md) | order.deposit_settle |
 | tenderremove | cash tender removed (cmdVoid_Click on the payment line), no close | order.tender_remove |
 | cancelempty | unsent line voided, then HideCheck on the empty check | order.check_cancel_empty |
 | void | close, then ReOpenCheck, cmdVoid_Click per line (payment first), HideCheck on the empty check | order.check_void_closed |
@@ -95,3 +98,19 @@ decompile. The specs in `docs/pos-win-verbs` and the pda-order parity specs are 
   NULL, and the agent's void chit and sent-line rules read them. In `void` the same flags are on the voided
   lines (`order.check_void_closed` reuses the reopen moves).
 - `Para` `LastTrn` in `split`: the gap in the sequence number after a split is accepted.
+
+## RT-2195 round 2: measured results
+
+- `deposit`: equal in baseline, take and release; only the accepted kitchen print flags differ. `ItemDef.ICost`
+  units are still unverified, and the FOC PaymentMode at zero total (deposit.md write 4) is not replayed.
+- `currency`: the agent was changed to match the spec and `Add_Trn`: it needed `TrnPref`/`AmountPref`, the
+  `Add_Trn` default columns, and no `PaymentType` write. `tmpPayment` is now equal. Two differences remain,
+  unexplained: `Para LastTrn` (A 3, B 4) and `tmpTrn` `SubR/SrcR/STaxR/TaxR/TotalR` (A NULL, B 0.00).
+  Assumed, not in the spec: `PmtDesc` = currency symbol, `PmtRef` '', `PaymentMode` 'CASH'. The replay sets the
+  CASH mode's `PType` to 'CASH', which the agent looks it up by.
+- `giftcard`: blocked. `MoneyCardTrn` is equal. The spec gives only TrnCode, ItemCode, TrnDesc and the org/base
+  amount of the `tmpTrn` 720 line; side A fills the rest as cash `Add_Trn`, which is an assumption. Measured
+  (A/agent): `TrnPref` -25000/0, `TrnQty` 0/1, `OrgCrCode` 0/1, `TaxNo, SrcNo, STaxNo, BaseSrc, BaseSTax,
+  ClassCode, GroupCode, OrgPrice` 0/NULL, `StsCode1..4, Rsv2..4, AuthorCashier` ''/NULL, `*R` NULL/0,
+  `Para LastTrn` 3/4. Needed: the statement POS WIN sends at `cmdOK_Click` 51500-51560.
+- `tip_add`, `rounding_set`, `foc_settle`: no scenario; the pda-order payment-parity specs were not read in this round.
