@@ -11,6 +11,7 @@ use std::path::PathBuf;
 
 use adapters::{AliveFileProbe, ProcessRunner, SystemEnv};
 use dl_agent_launcher::boot::{BootMarker, Recovery};
+use dl_agent_launcher::maintenance::ConfirmOnly;
 use dl_agent_launcher::store::FsStore;
 use dl_agent_launcher::supervisor::{Event, Policy};
 use dl_agent_launcher::{Error, bootstrap, identity, selfupdate, supervisor};
@@ -81,7 +82,14 @@ fn supervise(data: &std::path::Path, stop: StopSignal) -> Result<(), Error> {
     };
     let mut env = SystemEnv::new(stop);
     let mut events: Vec<Event> = Vec::new();
-    supervisor::run(
+    // Confirms a swapped launcher on the first healthy payload (no-op without a swap marker).
+    // Hub polling (Maintenance) is not wired until the HTTP Hub adapter lands; flags stay off.
+    let mut hooks = ConfirmOnly {
+        swap: selfupdate::Swap::new(
+            &std::env::current_exe().map_err(|e| Error::Store(e.to_string()))?,
+        ),
+    };
+    supervisor::run_with(
         &mut store,
         &marker,
         &mut runner,
@@ -89,6 +97,7 @@ fn supervise(data: &std::path::Path, stop: StopSignal) -> Result<(), Error> {
         &mut env,
         &Policy::default(),
         &mut events,
+        &mut hooks,
     )
 }
 

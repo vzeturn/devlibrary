@@ -10,6 +10,7 @@
 pub mod boot;
 pub mod bootstrap;
 pub mod identity;
+pub mod maintenance;
 pub mod manifest;
 pub mod selfupdate;
 pub mod store;

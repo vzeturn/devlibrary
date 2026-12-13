@@ -5,6 +5,7 @@
 
 use crate::Error;
 use crate::boot::BootMarker;
+use crate::maintenance::{Hooks, NoHooks, Poll};
 use crate::store::Store;
 
 /// A running payload process.
@@ -80,6 +81,12 @@ pub enum Event {
     ProbeKilled(String),
     /// Restart after this delay.
     Restarting(u64),
+    /// A hub payload update became current; the child restarts on it.
+    PayloadUpdated(String),
+    /// A launcher update was swapped in; the service exits to be restarted on it.
+    LauncherSwapped(String),
+    /// A hub poll failed; the running payload is untouched.
+    UpdateFailed(String),
     /// Never-confirmed version replaced by the previous one.
     RolledBack {
         /// Bad version.
@@ -99,6 +106,31 @@ pub fn run<S: Store, R: Runner, P: Probe, E: Env>(
     policy: &Policy,
     events: &mut Vec<Event>,
 ) -> Result<(), Error> {
+    run_with(
+        store,
+        marker,
+        runner,
+        probe,
+        env,
+        policy,
+        events,
+        &mut NoHooks,
+    )
+}
+
+/// [`run`] with hooks: `confirmed` after the first healthy probe, `poll` on healthy probes.
+/// A launcher swap returns `Err` (non-zero exit) so the service manager restarts the new exe.
+#[allow(clippy::too_many_arguments)]
+pub fn run_with<S: Store, R: Runner, P: Probe, E: Env, K: Hooks<S>>(
+    store: &mut S,
+    marker: &BootMarker,
+    runner: &mut R,
+    probe: &mut P,
+    env: &mut E,
+    policy: &Policy,
+    events: &mut Vec<Event>,
+    hooks: &mut K,
+) -> Result<(), Error> {
     let mut crashes: u32 = 0;
     let mut backoff = policy.backoff_start_ms;
     let mut begun: Option<String> = None;
@@ -112,6 +144,7 @@ pub fn run<S: Store, R: Runner, P: Probe, E: Env>(
         }
         let started = env.now_ms();
         let mut confirmed = false;
+        let mut switched = false;
         match runner.spawn(&version) {
             Err(_) => events.push(Event::Exited(version.clone(), -1)),
             Ok(mut child) => {
@@ -132,6 +165,26 @@ pub fn run<S: Store, R: Runner, P: Probe, E: Env>(
                             confirmed = true;
                             marker.confirm()?;
                             events.push(Event::Confirmed(version.clone()));
+                            hooks.confirmed(&version)?;
+                        }
+                        if confirmed {
+                            match hooks.poll(store, env.now_ms()) {
+                                Ok(Poll::Idle) => {}
+                                Ok(Poll::PayloadChanged(v)) => {
+                                    child.kill()?;
+                                    events.push(Event::PayloadUpdated(v));
+                                    switched = true;
+                                    break 0;
+                                }
+                                Ok(Poll::LauncherSwapped(v)) => {
+                                    child.kill()?;
+                                    events.push(Event::LauncherSwapped(v));
+                                    return Err(Error::Process(
+                                        "launcher swapped; restart on the new exe".into(),
+                                    ));
+                                }
+                                Err(e) => events.push(Event::UpdateFailed(e.to_string())),
+                            }
                         }
                     } else {
                         bad_probes += 1;
@@ -144,6 +197,9 @@ pub fn run<S: Store, R: Runner, P: Probe, E: Env>(
                 };
                 events.push(Event::Exited(version.clone(), code));
             }
+        }
+        if switched {
+            continue;
         }
         let ran = env.now_ms().saturating_sub(started);
         if ran >= policy.stable_after_ms {
