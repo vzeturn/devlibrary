@@ -30,6 +30,17 @@ accepted differences per column and per row
   (`tests/live_support/orders.rs` `skip_or_fail`), and `live-sql-host.sh` exits 2 when the container does not
   come up. Without the variable (local runs) a live test still prints `skipped: ...` and passes.
 
+## Run one scenario
+
+One command (throwaway SQL Server in Docker, random sa password, exit status of cargo is propagated):
+
+```
+HEAVY_REMOTE=1 ~/.claude/scripts/heavy.sh --submit --rt RT-2195 -- crates/dl-agent-pda-sync/scripts/live-sql-docker.sh parity_replay_live -- replay_cash --nocapture
+```
+
+The table/column diff lands in `temp/parity-replay/<scenario>/<phase>/report.{md,json}` (a = POS WIN, b = agent).
+Without the `-- replay_cash` filter all scenarios run; `parity_oracle_live` is the oracle self-test.
+
 ## Verbs with no replay
 
 | POS WIN flow | Why not replayed | Evidence |
