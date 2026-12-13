@@ -453,7 +453,39 @@ fn spawn_drops_the_previous_process_heartbeat() {
     let mut runner = ProcessRunner {
         payload_path: Box::new(move |_| missing.clone()),
         data_dir: d.clone(),
+        payload_updates: false,
     };
     assert!(runner.spawn("2.0.1").is_err());
     assert!(!d.join("payload.alive").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn the_payload_is_told_to_leave_updates_to_the_launcher_only_when_the_flag_is_on() {
+    use std::os::unix::fs::PermissionsExt;
+
+    use dl_agent_launcher::supervisor::{Child, Runner};
+
+    let d = tmp("updates-env");
+    let exe = d.join("payload.sh");
+    // Arguments are "run --data <dir>".
+    fs::write(
+        &exe,
+        "#!/bin/sh\necho \"v=$DL_LAUNCHER_PAYLOAD_UPDATES\" > \"$3/seen\"\n",
+    )
+    .unwrap();
+    fs::set_permissions(&exe, fs::Permissions::from_mode(0o755)).unwrap();
+    for (on, want) in [(true, "v=1\n"), (false, "v=\n")] {
+        let exe = exe.clone();
+        let mut runner = ProcessRunner {
+            payload_path: Box::new(move |_| exe.clone()),
+            data_dir: d.clone(),
+            payload_updates: on,
+        };
+        let mut child = runner.spawn("2.0.1").unwrap();
+        while child.try_wait().unwrap().is_none() {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(fs::read_to_string(d.join("seen")).unwrap(), want);
+    }
 }

@@ -86,10 +86,15 @@ fn supervise(data: &std::path::Path, stop: StopSignal) -> Result<(), Error> {
     {
         log(&format!("installed embedded payload {v}"));
     }
+    let config = LauncherConfig::load(data).unwrap_or_else(|e| {
+        log(&format!("{e}; updates stay off"));
+        LauncherConfig::default()
+    });
     let probe_store = FsStore::open(data)?;
     let mut runner = ProcessRunner {
         payload_path: Box::new(move |v| probe_store.payload_path(v)),
         data_dir: data.to_path_buf(),
+        payload_updates: config.payload_updates,
     };
     let mut probe = AliveFileProbe {
         data_dir: data.to_path_buf(),
@@ -98,10 +103,6 @@ fn supervise(data: &std::path::Path, stop: StopSignal) -> Result<(), Error> {
     };
     let mut env = SystemEnv::new(stop);
     let mut events: Vec<Event> = Vec::new();
-    let config = LauncherConfig::load(data).unwrap_or_else(|e| {
-        log(&format!("{e}; updates stay off"));
-        LauncherConfig::default()
-    });
     let started_ms = env.now_ms();
     let mut run = |hooks: &mut dyn Hooks<FsStore>| {
         supervisor::run_with(

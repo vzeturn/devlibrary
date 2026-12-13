@@ -49,6 +49,11 @@ impl Agent {
     /// `update_now` command) skips the site's window and `auto: false`, not the failure cap;
     /// so does the canary channel.
     pub(super) fn try_update(&mut self, now: u64, forced: bool) -> Result<Checked, Error> {
+        if crate::launcher_env::launcher_updates_payload(|k| std::env::var(k).ok()) {
+            return Ok(Checked::Nothing(
+                "the launcher installs payload releases".into(),
+            ));
+        }
         if self.update.pending.is_some() {
             return Ok(Checked::Held("an update is still on probation".into()));
         }
