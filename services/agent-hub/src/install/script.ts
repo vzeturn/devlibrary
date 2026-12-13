@@ -336,18 +336,6 @@ function Install-Agent {
     $Exe = Join-Path $pf ('DevLibrary\' + $Product + '\' + $Product + '.exe')
     $Data = Join-Path $env:ProgramData $Product
     $InstallDir = Split-Path $Exe
-    # RT-3073: a detached install still running (window closed, session dropped) is followed, never doubled.
-    $running = Get-InstallRun $Data
-    if ($running) {
-      Say 'An install started earlier is still running; following it instead of starting a second one.'
-      $run = Wait-InstallRun $running
-      Remove-InstallTask
-      Remove-RunSecrets $Data
-      Get-ChildItem -Path $InstallDir -Filter ($Product + '-setup-*') -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
-      if ($run.Rc -eq 0) { $DlState.Done = $true; return }
-      Warn ('The earlier install ended with exit ' + $run.Rc + '; running it again with the known fixes.')
-    }
-
     # The build to download: the target's, else -Channel's, else the channel this machine follows.
     $version = ''
     $lane = $Channel
@@ -380,7 +368,7 @@ function Install-Agent {
     Set-AvTrust $InstallDir $Data
     Say ('Downloading ' + $Product + ' ' + $info['version'] + ' (' + $info['channel'] + ', ' + $os + ') from ' + $Hub)
 
-    $tmp = Join-Path $InstallDir ($Product + '-setup-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.exe')
+    $tmp = $Exe + '.new'
     try { (New-Client).DownloadFile($Hub + $info['download'], $tmp) }
     catch { $ex = Get-WebError $_; Stop-Install 69 ($Unreachable + ' (download: ' + $ex.Message + ')') 'Run again; if it repeats, allow the hub in the proxy or firewall.' }
     if (-not (Test-Path $tmp)) { Start-Sleep -Seconds 2 }
@@ -436,7 +424,8 @@ function Install-Agent {
       if ($legacy) { $env:DL_AGENT_SQL_LEGACY = $legacy; $env:DL_AGENT_SQL_LEGACY_FROM = $St.SqlFrom }
       $legacy = $null
     }
-    Invoke-Handoff $tmp $argv $Data $Exe
+    Move-IntoPlace $tmp $Exe
+    Invoke-Handoff $Exe $argv $Data $Exe
     $rc = $DlState.Rc
     if ($rc -eq 73) { Stop-Install 73 'Windows con giu service cu (dang cho xoa) / Windows still holds the old service (marked for deletion).' 'Dong Services/Task Manager hoac khoi dong lai may roi chay lai lenh / Close Services and Task Manager or restart the PC, then run the same command again.' }
     if ($rc -ne 0) { Stop-Install $rc ('The install stopped (exit ' + $rc + ').') 'Fix what the agent named above, then run the same command again: it keeps this machine''s identity.' }
