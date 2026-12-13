@@ -8,6 +8,7 @@
 
 mod live_support;
 
+use dl_agent_pda_sync::commands::params::{LINE_EDIT_SET_QTY, set_qty_parameters};
 use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
     OrderCheckOpenPayload, OrderCheckResult, OrderItemNotePayload, OrderItemPostPayload,
@@ -250,4 +251,49 @@ fn a_discounted_line_a_closed_check_and_a_missing_line_are_refused_without_a_wri
     t.refused(&note_cmd(check, seq, Some("x"), None), order::BILL_NOT_OPEN);
     assert_eq!(lines(&t, check), [format!("{seq}|CF01|2|25000|50000|1|")]);
     assert_eq!(voided(&t, seq), "0");
+}
+
+/// POS WIN's `SplitTrn` rounds the removed share with VB `Math.Round`: a half goes to the even number.
+#[test]
+fn a_halved_odd_amount_rounds_half_even_as_pos_win_does() {
+    let Some(t) = Live::start() else { return };
+    let check = open(&t);
+    let seq = post(&t, check, "2", None).trn_seq.unwrap();
+    // Halves of 5 and 7 are 2.5 and 3.5: half-even removes 2 and 4.
+    t.admin(
+        "UPDATE dbo.tmpTrn SET TrnBase = 5, TrnPref = 7 WHERE TrnSeq = @s",
+        &[Param::new("s", seq)],
+    );
+    assert_eq!(t.applied(&qty_cmd(check, seq, "1")).trn_seq, Some(seq));
+    assert_eq!(
+        t.rows(
+            "SELECT CAST(TrnBase AS int), CAST(TrnPref AS int) FROM dbo.tmpTrn WHERE TrnSeq = @s",
+            &[Param::new("s", seq)],
+        ),
+        ["3|3"]
+    );
+}
+
+/// The quantity the line already holds writes nothing, whoever runs the batch.
+#[test]
+fn the_current_quantity_writes_nothing() {
+    let Some(t) = Live::start() else { return };
+    let check = open(&t);
+    let seq = post(&t, check, "2", None).trn_seq.unwrap();
+    t.admin(
+        "IF OBJECT_ID(N'dbo.TrnActivities') IS NULL CREATE TABLE dbo.TrnActivities (tTime datetime, RVC int, Cashier varchar(10), CheckNo bigint, ToCheckNo bigint, TrnNo bigint, ActCode int, ActName varchar(20), TrnAmount float)",
+        &[],
+    );
+    let count = || {
+        t.one(
+            "SELECT CAST((SELECT COUNT(*) FROM dbo.TrnActivities WHERE TrnNo = @s) + (SELECT COUNT(*) FROM dbo.tmpTrn WHERE TrnSeq = @s AND Split = 1) AS int)",
+            &[Param::new("s", seq)],
+        )
+    };
+    let before = count();
+    t.admin(
+        LINE_EDIT_SET_QTY,
+        &set_qty_parameters(RVC, check, seq, dec("2"), CLERK),
+    );
+    assert_eq!(count(), before);
 }

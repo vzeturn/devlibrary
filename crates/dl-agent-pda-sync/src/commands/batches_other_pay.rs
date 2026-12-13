@@ -1,7 +1,8 @@
 //! The SMILE_POS batches of the tip and rounding verbs (RT-2107 S5). POS WIN parity is the contract: a tip is one
 //! positive TrnCode 800 line (ItemCode 'TIP'), the rounding adjustment the single negative TrnCode 810 line, both
 //! written like the tender line of [`super::batches_money::TENDER_ADD`] (the same `tmpTrn` columns, the sequence
-//! from `GetRVCSeqNumber 'LastTrn'`, the amount scaled by the base `CurrencyDef.DecDiv`), then `UpdateTmpInvoice`.
+//! from `GetRVCSeqNumber 'LastTrn'`, the amount scaled by the base `CurrencyDef.DecDiv`), then the re-total POS WIN runs:
+//! `UpdateSUMTmpInvoice` while `TaxByIClass` is off, else `UpdateTmpInvoice`.
 //! Unverified against a real store: the line columns beyond the tender's, and a store with no 800 / 810
 //! `TransactionCode` row (refused `tender_not_configured`, nothing written).
 
@@ -48,7 +49,13 @@ VALUES
      'TIP', 'Tip', 0, 0, 0, @TP_Amount, @TP_Amount, @TP_Amount, 0,
      1, @RVCNo, 1, 1, 0, 1, @TP_Round, @CheckNo, '');
 
-EXEC dbo.UpdateTmpInvoice @CheckNo;
+-- POS WIN (Glob_Add_Trn) re-totals with UpdateSUMTmpInvoice while TaxByIClass is off: UpdateTmpInvoice re-prices the
+-- lines and takes a LastTrn number. A store that has not granted the procedure yet keeps UpdateTmpInvoice.
+IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+   AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@TP_TrnSeq AS BIGINT) AS TrnSeq;"#;
 
@@ -96,6 +103,12 @@ BEGIN
          1, @RVCNo, 1, 1, 0, 1, 0, @CheckNo, '');
 END;
 
-EXEC dbo.UpdateTmpInvoice @CheckNo;
+-- POS WIN (Glob_Add_Trn) re-totals with UpdateSUMTmpInvoice while TaxByIClass is off: UpdateTmpInvoice re-prices the
+-- lines and takes a LastTrn number. A store that has not granted the procedure yet keeps UpdateTmpInvoice.
+IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+   AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;
 
 SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@RS_TrnSeq AS BIGINT) AS TrnSeq;"#;

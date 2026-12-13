@@ -215,7 +215,7 @@ pub mod params {
     };
     pub use super::sql_line_edit::{
         LINE_EDIT_FACTS, LINE_NOTE as LINE_EDIT_NOTE, SET_NOTE as LINE_EDIT_SET_NOTE,
-        set_note_parameters,
+        SET_QTY as LINE_EDIT_SET_QTY, set_note_parameters, set_qty_parameters,
     };
     pub use super::sql_money::{
         check_close_parameters, check_reopen_parameters, check_void_closed_parameters,

@@ -7,7 +7,7 @@ The oracle replays each scenario on clone A (POS WIN 6.091 SQL) and clone B (age
 
 Accepted differences:
 - tmpTrnInfo kitchen print flags (PToCheck, PToOrder, Void, OrderQty): the agent sets them at order.send, the replay does not run POS WIN PrintOrder; the agent's void chit and sent-line rules read them.
-- Para LastTrn gap in split (and where listed in known-diffs.txt): numbering gap accepted.
+- Para LastTrn gap in split: numbering gap accepted (tip and rounding now re-total with UpdateSUMTmpInvoice and draw no extra number).
 - Money, tax, InvStatus, PaymentType/PaymentInfo columns follow POS WIN (fixed in the agent, not accepted).
 - itemqty (unsent line, no send): no tmpTrnInfo row on the agent side (POS WIN writes it when the screen closes, frmCheck.HideCheck 17139) and tmpTrn.NewTrn stays 1 (HideCheck 17145); the agent sets both at order.send.
 - foc, giftcard, currency baselines: the same kitchen print flags as cash.
@@ -21,6 +21,8 @@ Voucher tender is not replayed because the agent has no verb to compare (no vouc
 Money sign convention (checked against the decompile):
 - Tip: POS WIN writes a positive TrnCode 800 line (frmPayment.cs:7134); order.tip_add does the same.
 - Rounding: POS WIN writes the adjustment as it stands into the 810 line (frmPayment.cs:7140-7143), positive when the amount is rounded up (frmPayment.cs:8181-8191). The order.rounding_set wire amount is the negation of that value (the cloud convention), so the stored line matches; a caller must not send POS WIN's sign.
+
+The tip (800) and rounding (810) rows keep the accepted column defaults listed in known-diffs.txt.
 
 order.item_qty on an unsent line now edits the row in place as frmCheck.cmdChgQty_Click (frmCheck.cs:9503-9668) and mdlMain.SplitTrn (mdlMain.cs:1037-1229). It needs the new UPDATE grant in assets/sql/070_order_grants.sql; without it the verb voids and re-posts as before. A sent line still takes extra units as a new line, which POS WIN refuses (frmCheck.cs:9545-9549).
 

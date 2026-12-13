@@ -38,6 +38,9 @@ pub const LINE_NOTE: &str = "SELECT TOP 1 CAST(CGName AS VARBINARY(300)) FROM db
 /// share of the units left (`SubR..TotalR` are not touched), a `PKGBAL` row takes the negated sum of its siblings, and
 /// the row keeps its `TrnSeq`. Params: @CheckNo, @TrnSeq, @Qty, @Cashier, @RVCNo.
 pub const SET_QTY: &str = r#"SET NOCOUNT ON;
+-- frmCheck.cmdChgQty_Click 9624: the quantity the line already holds changes nothing.
+IF EXISTS (SELECT 1 FROM dbo.tmpTrn WHERE TrnSeq = @TrnSeq AND CheckNo = @CheckNo AND TrnQty = @Qty)
+BEGIN SELECT 1 AS LineQtyDone; RETURN; END;
 -- 070 grants these columns; a store that has not run it again keeps the re-post (status 0, nothing written).
 IF ISNULL(HAS_PERMS_BY_NAME(N'dbo.tmpTrn', N'OBJECT', N'UPDATE', N'TrnQty', N'COLUMN'), 0) = 0
 BEGIN SELECT 0 AS LineQtyDone; RETURN; END;
@@ -53,25 +56,39 @@ SELECT GETDATE(), @RVCNo, @Cashier, CheckNo, CheckNo, TrnSeq, 4, 'SPLIT', BaseTT
  WHERE CheckNo = @CheckNo AND (TrnSeq = @TrnSeq OR (StsCode3 = CAST(@TrnSeq AS VARCHAR(20)) AND TrnQty <> 0
        AND UPPER(LTRIM(RTRIM(ISNULL(StsCode4, '')))) <> 'PKGBAL'));
 
+-- VB Math.Round (SplitTrn 1159-1189) rounds a half to the even number; T-SQL ROUND would round it away from zero.
 UPDATE t
    SET BaseSrc  = v.Src,
        BaseSTax = v.STax,
        BaseTax  = v.Tax,
        BaseTTL  = v.Ttl,
        BaseSub  = v.Ttl - v.Src - v.Tax - v.STax,
-       TrnOrg   = t.TrnOrg - ROUND(t.TrnOrg / @Old * @Removed, 0),
-       TrnBase  = t.TrnBase - ROUND(t.TrnBase / @Old * @Removed, 0),
-       TrnPref  = t.TrnPref - ROUND(t.TrnPref / @Old * @Removed, 0),
+       TrnOrg   = t.TrnOrg - m.Org,
+       TrnBase  = t.TrnBase - m.Base,
+       TrnPref  = t.TrnPref - m.Pref,
        TrnQty   = t.TrnQty - CASE WHEN t.TrnSeq = @TrnSeq THEN @Removed ELSE t.TrnQty * @Removed / @Old END,
        Split    = 1
   FROM dbo.tmpTrn t
-  CROSS APPLY (SELECT ISNULL(t.BaseSrc, 0) - ROUND(ISNULL(t.BaseSrc, 0) / @Old * @Removed, 0) AS Src,
-                      ISNULL(t.BaseSTax, 0) - ROUND(ISNULL(t.BaseSTax, 0) / @Old * @Removed, 0) AS STax,
-                      t.BaseTTL - ROUND(t.BaseTTL / @Old * @Removed, 0) AS Ttl) s
+  CROSS APPLY (SELECT MAX(CASE r.n WHEN 1 THEN r.v END) AS Src, MAX(CASE r.n WHEN 2 THEN r.v END) AS STax,
+                      MAX(CASE r.n WHEN 3 THEN r.v END) AS Ttl, MAX(CASE r.n WHEN 4 THEN r.v END) AS Tax,
+                      MAX(CASE r.n WHEN 5 THEN r.v END) AS Org, MAX(CASE r.n WHEN 6 THEN r.v END) AS Base,
+                      MAX(CASE r.n WHEN 7 THEN r.v END) AS Pref
+                 FROM (SELECT x.n, CASE WHEN x.v - FLOOR(x.v) = 0.5 THEN 2 * ROUND(x.v / 2, 0) ELSE ROUND(x.v, 0) END AS v
+                         FROM (VALUES (1, ISNULL(t.BaseSrc, 0) / @Old * @Removed),
+                                      (2, ISNULL(t.BaseSTax, 0) / @Old * @Removed),
+                                      (3, t.BaseTTL / @Old * @Removed),
+                                      (4, ISNULL(t.BaseTax, 0) / @Old * @Removed),
+                                      (5, t.TrnOrg / @Old * @Removed),
+                                      (6, t.TrnBase / @Old * @Removed),
+                                      (7, t.TrnPref / @Old * @Removed)) x(n, v)) r) m
+  CROSS APPLY (SELECT ISNULL(t.BaseSrc, 0) - m.Src AS Src, ISNULL(t.BaseSTax, 0) - m.STax AS STax, t.BaseTTL - m.Ttl AS Ttl) s
   -- SplitTrn 1177-1192: with a tax class the tax is taken again out of the new total.
-  CROSS APPLY (SELECT s.Src, s.STax, s.Ttl, ISNULL((SELECT TOP 1 ROUND(s.Ttl * (c.TaxRate / 100.0) / (1 + c.TaxRate / 100.0), 0)
-                      FROM dbo.TaxClassDef c WHERE c.TaxCode = t.TaxNo AND t.TaxNo > 0 AND c.TaxRate > 0 AND s.Ttl <> 0),
-                      ISNULL(t.BaseTax, 0) - ROUND(ISNULL(t.BaseTax, 0) / @Old * @Removed, 0)) AS Tax) v
+  OUTER APPLY (SELECT TOP 1 s.Ttl * (c.TaxRate / 100.0) / (1 + c.TaxRate / 100.0) AS v
+                 FROM dbo.TaxClassDef c WHERE c.TaxCode = t.TaxNo AND t.TaxNo > 0 AND c.TaxRate > 0 AND s.Ttl <> 0) x
+  CROSS APPLY (SELECT s.Src, s.STax, s.Ttl,
+                      CASE WHEN x.v IS NULL THEN ISNULL(t.BaseTax, 0) - m.Tax
+                           WHEN x.v - FLOOR(x.v) = 0.5 THEN 2 * ROUND(x.v / 2, 0)
+                           ELSE ROUND(x.v, 0) END AS Tax) v
  WHERE t.CheckNo = @CheckNo AND (t.TrnSeq = @TrnSeq OR (t.StsCode3 = CAST(@TrnSeq AS VARCHAR(20)) AND t.TrnQty <> 0
        AND UPPER(LTRIM(RTRIM(ISNULL(t.StsCode4, '')))) <> 'PKGBAL'));
 
