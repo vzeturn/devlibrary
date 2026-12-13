@@ -96,6 +96,11 @@ export async function storeInstallReport(db: D1Database, b: InstallReportBody, s
   return { isNew: count === 1, count };
 }
 
+/** Records how many failures the RT request has been told about. */
+export async function markRtNotified(db: D1Database, fingerprint: string, count: number): Promise<void> {
+  await db.prepare('UPDATE install_failures SET rt_notified_count = ?1 WHERE fingerprint = ?2').bind(count, fingerprint).run();
+}
+
 export async function listInstallReports(db: D1Database, f: InstallReportFilter): Promise<InstallReportRow[]> {
   const res = await db
     .prepare(

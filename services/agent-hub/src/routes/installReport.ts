@@ -4,7 +4,8 @@ import { MAX_BODY_BYTES, cleanLog, fingerprintOf, installReportBody, redact } fr
 import { sha256Hex } from '../lib/crypto';
 import { HttpError, parseJson, validate } from '../lib/http';
 import { findCodeByHash } from '../repo/enrollCodes';
-import { bumpRate, storeInstallReport } from '../repo/installReports';
+import { fileInstallFailure, shouldFile } from '../services/rtFiler';
+import { bumpRate, markRtNotified, storeInstallReport } from '../repo/installReports';
 
 /** At most this many reports per IP per window; an install sends one or two. */
 export const RATE_LIMIT = 20;
@@ -43,5 +44,24 @@ installReportRoutes.post('/report', async (c) => {
     tenantId: code?.tenant_id ?? null,
     siteId: code?.site_id ?? null,
   });
+  if (b.outcome === 'failure' && shouldFile(res.count, res.isNew)) {
+    const filing = fileInstallFailure(c.env, {
+      fingerprint,
+      step: b.step,
+      exitCode: b.exit_code,
+      error,
+      count: res.count,
+      version: b.new_version || b.old_version,
+      tenant: code?.tenant_id ?? null,
+      logTail: cleanLog(b.log),
+    }).then((ok) => (ok ? markRtNotified(c.env.DB, fingerprint, res.count) : undefined)).catch((e: unknown) => {
+      console.warn(JSON.stringify({ event: 'rt_filing_mark_failed', error: e instanceof Error ? e.message : String(e) }));
+    });
+    try {
+      c.executionCtx.waitUntil(filing);
+    } catch {
+      await filing; // no execution context (tests): the work still finishes before the answer
+    }
+  }
   return c.json({ ok: true, fingerprint, new: res.isNew }, 202);
 });

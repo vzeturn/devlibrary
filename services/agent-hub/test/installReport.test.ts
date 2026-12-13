@@ -145,3 +145,50 @@ describe('reading reports', () => {
     expect(j.body.install_reports).toHaveLength(1);
   });
 });
+
+describe('filing in RT (RT-3072)', () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => {
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(new Response('{"request":"RT-1","reused":false}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('files a new fingerprint once, with the bearer and a redacted body, and records the count', async () => {
+    env = testEnv({ MCP_TOKEN: MCP, RT_INGEST_TOKEN: 'tok-rt', RT_INGEST_URL: 'https://rt.test/' });
+    await post(body({ error: 'x -Code ABCD-EFGH-JKLM broke' }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://rt.test/api/ingest/install-failure');
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer tok-rt');
+    const sent = JSON.parse(init.body as string) as Record<string, unknown>;
+    expect(sent).toMatchObject({ project_id: 'dev-library', step: 'download', exit_code: 1, count: 1 });
+    expect(JSON.stringify(sent)).not.toContain('ABCD-EFGH');
+    const row = env.DB.raw.prepare('SELECT rt_notified_count AS n FROM install_failures').get() as { n: number };
+    expect(row.n).toBe(1);
+    await post(body({ error: 'x -Code WXYZ-WXYZ-WXYZ broke' }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('updates RT at a repeat milestone (count 5)', async () => {
+    env = testEnv({ MCP_TOKEN: MCP, RT_INGEST_TOKEN: 'tok-rt' });
+    for (let i = 0; i < 5; i++) await post(body(), '203.0.113.' + (10 + i));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(JSON.parse((fetchMock.mock.calls[1] as [string, RequestInit])[1].body as string)).toMatchObject({ count: 5 });
+  });
+
+  it('does nothing without the token', async () => {
+    await post(body());
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('still answers 202 when RT is down', async () => {
+    env = testEnv({ MCP_TOKEN: MCP, RT_INGEST_TOKEN: 'tok-rt' });
+    fetchMock.mockRejectedValue(new Error('network down'));
+    const res = await post(body());
+    expect(res.status).toBe(202);
+    const row = env.DB.raw.prepare('SELECT rt_notified_count AS n FROM install_failures').get() as { n: number };
+    expect(row.n).toBe(0);
+  });
+});
