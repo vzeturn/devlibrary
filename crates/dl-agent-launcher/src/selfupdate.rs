@@ -7,7 +7,8 @@
 //! accident.
 
 use crate::Error;
-use crate::manifest::{Kind, PackageManifest, parse_version};
+use crate::manifest::{Kind, PackageManifest, TrustedKeys, parse_version};
+use crate::update::Hub;
 
 /// What a launcher update would be allowed to do.
 #[derive(Debug, PartialEq, Eq)]
@@ -27,13 +28,21 @@ pub fn plan(
     payload_update_in_flight: bool,
 ) -> Result<Plan, Error> {
     if m.kind != Kind::Launcher {
-        return Err(Error::Manifest(format!("not a launcher manifest: {}", m.kind.as_str())));
+        return Err(Error::Manifest(format!(
+            "not a launcher manifest: {}",
+            m.kind.as_str()
+        )));
     }
     if parse_version(&m.version)? <= parse_version(running)? {
-        return Ok(Plan::Skip(format!("{} is not newer than {running}", m.version)));
+        return Ok(Plan::Skip(format!(
+            "{} is not newer than {running}",
+            m.version
+        )));
     }
     if !required {
-        return Ok(Plan::Skip("launcher updates only on required releases".into()));
+        return Ok(Plan::Skip(
+            "launcher updates only on required releases".into(),
+        ));
     }
     if payload_update_in_flight {
         return Ok(Plan::Skip("a payload update is in flight".into()));
@@ -44,7 +53,9 @@ pub fn plan(
 /// The public entry stays refused: nothing in this build calls [`Swap`] (ADR 0016 phase 2,
 /// enabled only after the live Windows rollback test).
 pub fn apply(_m: &PackageManifest) -> Result<(), Error> {
-    Err(Error::Store("launcher self-update is not enabled in this build".into()))
+    Err(Error::Store(
+        "launcher self-update is not enabled in this build".into(),
+    ))
 }
 
 /// Unconfirmed starts of a swapped-in launcher after which the previous exe is restored.
@@ -71,7 +82,9 @@ pub struct Swap {
 impl Swap {
     /// For the launcher exe at `exe`; the side files live in the same directory.
     pub fn new(exe: &std::path::Path) -> Swap {
-        Swap { exe: exe.to_path_buf() }
+        Swap {
+            exe: exe.to_path_buf(),
+        }
     }
 
     fn side(&self, ext: &str) -> std::path::PathBuf {
@@ -86,13 +99,20 @@ impl Swap {
     }
 
     fn attempts(&self) -> Option<u64> {
-        std::fs::read_to_string(self.side("swap")).ok()?.trim().parse().ok()
+        std::fs::read_to_string(self.side("swap"))
+            .ok()?
+            .trim()
+            .parse()
+            .ok()
     }
 
     /// Writes the verified bytes to `launcher.new` (never touches the running exe).
     pub fn stage(&self, m: &PackageManifest, bytes: &[u8]) -> Result<(), Error> {
         if m.kind != Kind::Launcher {
-            return Err(Error::Manifest(format!("not a launcher manifest: {}", m.kind.as_str())));
+            return Err(Error::Manifest(format!(
+                "not a launcher manifest: {}",
+                m.kind.as_str()
+            )));
         }
         m.check_bytes(bytes)?;
         let (new, tmp) = (self.side("new"), self.side("new.tmp"));
@@ -127,7 +147,8 @@ impl Swap {
             if prev.is_file() {
                 let bad = self.side("bad");
                 let _ = std::fs::remove_file(&bad);
-                std::fs::rename(&self.exe, &bad).map_err(|e| Self::io("set aside bad launcher", e))?;
+                std::fs::rename(&self.exe, &bad)
+                    .map_err(|e| Self::io("set aside bad launcher", e))?;
                 if let Err(e) = std::fs::rename(&prev, &self.exe) {
                     let _ = std::fs::rename(&bad, &self.exe);
                     return Err(Self::io("restore launcher.prev", e));
@@ -138,12 +159,60 @@ impl Swap {
             let _ = std::fs::remove_file(self.side("swap"));
             return Ok(SwapRecovery::Clean);
         }
-        std::fs::write(self.side("swap"), (n + 1).to_string()).map_err(|e| Self::io("swap marker", e))?;
+        std::fs::write(self.side("swap"), (n + 1).to_string())
+            .map_err(|e| Self::io("swap marker", e))?;
         Ok(SwapRecovery::Pending(n + 1))
     }
 
     /// The new launcher ran healthy (payload confirmed): drop the marker.
     pub fn confirm(&self) {
         let _ = std::fs::remove_file(self.side("swap"));
+    }
+}
+
+/// What [`check_and_swap`] did.
+#[derive(Debug, PartialEq, Eq)]
+pub enum SelfUpdate {
+    /// Feature flag off, or nothing to do; carries the reason.
+    Skipped(String),
+    /// The new launcher is swapped in; the caller must exit so the service manager restarts it.
+    Swapped(String),
+}
+
+/// One launcher self-update check: manifest -> verify -> [`plan`] -> download -> stage -> swap.
+/// Behind `enabled` (default off in the binary): when false nothing is fetched or touched, so
+/// 1.4.x and stable users see no change. Any error before the swap leaves the exe untouched.
+#[allow(clippy::too_many_arguments)]
+pub fn check_and_swap<H: Hub>(
+    enabled: bool,
+    hub: &H,
+    swap: &Swap,
+    trusted: &TrustedKeys,
+    running: &str,
+    channel: &str,
+    required: bool,
+    payload_update_in_flight: bool,
+) -> Result<SelfUpdate, Error> {
+    if !enabled {
+        return Ok(SelfUpdate::Skipped(
+            "launcher self-update is disabled".into(),
+        ));
+    }
+    let Some(text) = hub.manifest(Kind::Launcher, channel)? else {
+        return Ok(SelfUpdate::Skipped("no launcher manifest".into()));
+    };
+    let m = PackageManifest::parse(&text)?;
+    m.verify(trusted)?;
+    if m.channel != channel {
+        return Err(Error::Manifest("manifest is for another channel".into()));
+    }
+    match plan(running, &m, required, payload_update_in_flight)? {
+        Plan::Skip(why) => Ok(SelfUpdate::Skipped(why)),
+        Plan::Eligible(v) => {
+            let bytes = hub.download(&m.url)?;
+            swap.stage(&m, &bytes)?;
+            swap.swap()?;
+            Ok(SelfUpdate::Swapped(v))
+        }
     }
 }

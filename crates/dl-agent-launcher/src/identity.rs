@@ -43,7 +43,11 @@ pub fn adopt(data_dir: &Path) -> Result<Adopted, Error> {
     let hub_urls: Vec<String> = v
         .get("hub_urls")
         .and_then(dl_json::Value::as_array)
-        .map(|a| a.iter().filter_map(|u| u.as_str().map(str::to_string)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|u| u.as_str().map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default();
     if hub_urls.is_empty() {
         return Err(Error::Identity("identity.json: missing hub_urls".into()));

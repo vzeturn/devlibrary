@@ -172,8 +172,7 @@ impl Store for FsStore {
     fn prune(&mut self, keep: &[String]) -> Result<(), Error> {
         for v in self.versions() {
             if !keep.contains(&v) {
-                fs::remove_dir_all(self.dir().join(&v))
-                    .map_err(|e| io("prune", e))?;
+                fs::remove_dir_all(self.dir().join(&v)).map_err(|e| io("prune", e))?;
             }
         }
         Ok(())

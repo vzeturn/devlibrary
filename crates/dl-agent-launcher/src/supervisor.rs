@@ -289,7 +289,13 @@ mod tests {
         marker: BootMarker,
         events: Vec<Event>,
     }
-    fn rig(name: &str, cur: &str, prev: Option<&str>, script: Vec<Option<(u64, i32)>>, stop_after: u32) -> Rig {
+    fn rig(
+        name: &str,
+        cur: &str,
+        prev: Option<&str>,
+        script: Vec<Option<(u64, i32)>>,
+        stop_after: u32,
+    ) -> Rig {
         let clock = Rc::new(Cell::new(0));
         Rig {
             store: Mem {
@@ -330,7 +336,10 @@ mod tests {
         go(&mut r, true).unwrap();
         assert_eq!(
             r.events,
-            vec![Event::Started("2.0.0".into()), Event::Confirmed("2.0.0".into())]
+            vec![
+                Event::Started("2.0.0".into()),
+                Event::Confirmed("2.0.0".into())
+            ]
         );
         assert!(r.marker.read().unwrap().confirmed);
         assert_eq!(r.runner.killed.get(), 1);
@@ -353,7 +362,13 @@ mod tests {
         let delays: Vec<u64> = r
             .events
             .iter()
-            .filter_map(|e| if let Event::Restarting(d) = e { Some(*d) } else { None })
+            .filter_map(|e| {
+                if let Event::Restarting(d) = e {
+                    Some(*d)
+                } else {
+                    None
+                }
+            })
             .collect();
         assert_eq!(&delays[..4], &[1_000, 2_000, 4_000, 8_000]);
         assert!(delays.iter().all(|d| *d <= 60_000));
@@ -378,7 +393,11 @@ mod tests {
         let script = vec![Some((20_000, 1)); 5];
         let mut r = rig("late", "2.0.1", Some("2.0.0"), script, 30);
         go(&mut r, true).unwrap();
-        assert!(!r.events.iter().any(|e| matches!(e, Event::RolledBack { .. })));
+        assert!(
+            !r.events
+                .iter()
+                .any(|e| matches!(e, Event::RolledBack { .. }))
+        );
         assert_eq!(r.store.current().as_deref(), Some("2.0.1"));
     }
 

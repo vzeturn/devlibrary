@@ -119,7 +119,10 @@ impl BootMarker {
         let Some(m) = self.read() else {
             return Ok(Recovery::Clean);
         };
-        if m.confirmed || m.attempts < MAX_BOOT_ATTEMPTS || store.current().as_deref() != Some(&m.version) {
+        if m.confirmed
+            || m.attempts < MAX_BOOT_ATTEMPTS
+            || store.current().as_deref() != Some(&m.version)
+        {
             return Ok(Recovery::Clean);
         }
         if store.previous().is_none() {
@@ -130,6 +133,9 @@ impl BootMarker {
         let keep: Vec<String> = store.current().into_iter().collect();
         store.prune(&keep)?;
         self.clear()?;
-        Ok(Recovery::RolledBack { from: m.version, to })
+        Ok(Recovery::RolledBack {
+            from: m.version,
+            to,
+        })
     }
 }

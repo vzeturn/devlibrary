@@ -34,7 +34,10 @@ fn manifest(kind: Kind, bytes: &[u8]) -> PackageManifest {
 #[test]
 fn stage_refuses_bad_bytes_and_wrong_kind_and_leaves_exe_alone() {
     let (exe, s) = setup("stage");
-    assert!(s.stage(&manifest(Kind::Launcher, b"new"), b"tampered").is_err());
+    assert!(
+        s.stage(&manifest(Kind::Launcher, b"new"), b"tampered")
+            .is_err()
+    );
     assert!(s.stage(&manifest(Kind::Payload, b"new"), b"new").is_err());
     assert!(s.swap().is_err(), "nothing staged");
     assert_eq!(fs::read(&exe).unwrap(), b"old");
@@ -44,7 +47,11 @@ fn stage_refuses_bad_bytes_and_wrong_kind_and_leaves_exe_alone() {
 fn swap_keeps_prev_and_confirm_clears_marker() {
     let (exe, s) = setup("swap");
     s.stage(&manifest(Kind::Launcher, b"new"), b"new").unwrap();
-    assert_eq!(fs::read(&exe).unwrap(), b"old", "staging does not touch the exe");
+    assert_eq!(
+        fs::read(&exe).unwrap(),
+        b"old",
+        "staging does not touch the exe"
+    );
     s.swap().unwrap();
     assert_eq!(fs::read(&exe).unwrap(), b"new");
     assert_eq!(fs::read(exe.with_extension("exe.prev")).unwrap(), b"old");

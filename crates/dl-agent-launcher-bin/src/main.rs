@@ -13,7 +13,7 @@ use adapters::{AliveFileProbe, ProcessRunner, SystemEnv};
 use dl_agent_launcher::boot::{BootMarker, Recovery};
 use dl_agent_launcher::store::FsStore;
 use dl_agent_launcher::supervisor::{Event, Policy};
-use dl_agent_launcher::{Error, bootstrap, identity, supervisor};
+use dl_agent_launcher::{Error, bootstrap, identity, selfupdate, supervisor};
 use dl_winsvc::StopSignal;
 
 const SERVICE: &str = "dl-agent";
@@ -45,7 +45,18 @@ fn log(msg: &str) {
 
 fn supervise(data: &std::path::Path, stop: StopSignal) -> Result<(), Error> {
     let who = identity::adopt(data)?;
-    log(&format!("adopted identity {} ({}/{})", who.agent_id, who.tenant, who.site));
+    log(&format!(
+        "adopted identity {} ({}/{})",
+        who.agent_id, who.tenant, who.site
+    ));
+    if let Ok(exe) = std::env::current_exe() {
+        // No swap marker exists unless self-update ran (flagged off), so this is a no-op today.
+        if selfupdate::Swap::new(&exe).recover()? == selfupdate::SwapRecovery::RestoredPrevious {
+            log("unconfirmed launcher update: restored the previous exe, exiting for restart");
+            // Non-zero exit so the service manager's failure action restarts the restored exe.
+            return Err(Error::Store("restored previous launcher; restart".into()));
+        }
+    }
     let mut store = FsStore::open(data)?;
     let marker = BootMarker::new(data);
     match marker.recover(&mut store)? {
@@ -70,18 +81,28 @@ fn supervise(data: &std::path::Path, stop: StopSignal) -> Result<(), Error> {
     };
     let mut env = SystemEnv::new(stop);
     let mut events: Vec<Event> = Vec::new();
-    supervisor::run(&mut store, &marker, &mut runner, &mut probe, &mut env, &Policy::default(), &mut events)
+    supervisor::run(
+        &mut store,
+        &marker,
+        &mut runner,
+        &mut probe,
+        &mut env,
+        &Policy::default(),
+        &mut events,
+    )
 }
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let data = data_dir(&args);
     let code = if dl_winsvc::is_service_process().unwrap_or(false) {
-        let result = dl_winsvc::run_service_with_exit_code(SERVICE, move |stop| match supervise(&data, stop) {
-            Ok(()) => 0,
-            Err(e) => {
-                log(&e.to_string());
-                1
+        let result = dl_winsvc::run_service_with_exit_code(SERVICE, move |stop| {
+            match supervise(&data, stop) {
+                Ok(()) => 0,
+                Err(e) => {
+                    log(&e.to_string());
+                    1
+                }
             }
         });
         match result {

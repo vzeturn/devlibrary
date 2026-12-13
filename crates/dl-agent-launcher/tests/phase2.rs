@@ -4,13 +4,13 @@
 use std::fs;
 use std::path::PathBuf;
 
+use dl_agent_launcher::Error;
 use dl_agent_launcher::boot::{BootMarker, Recovery};
 use dl_agent_launcher::bootstrap::install_embedded;
 use dl_agent_launcher::identity::adopt;
 use dl_agent_launcher::manifest::{Kind, PackageManifest};
 use dl_agent_launcher::selfupdate::{Plan, apply, plan};
 use dl_agent_launcher::store::{FsStore, Store};
-use dl_agent_launcher::Error;
 
 fn tmp(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("dl-p2-{name}-{}", std::process::id()));
@@ -36,7 +36,10 @@ fn boot_marker_counts_attempts_and_confirm_stops_rollback() {
     assert_eq!(m.read().unwrap().attempts, 3);
     assert_eq!(
         m.recover(&mut store).unwrap(),
-        Recovery::RolledBack { from: "2.0.1".into(), to: "2.0.0".into() }
+        Recovery::RolledBack {
+            from: "2.0.1".into(),
+            to: "2.0.0".into()
+        }
     );
     assert_eq!(store.current().as_deref(), Some("2.0.0"));
     assert!(m.read().is_none());
@@ -87,7 +90,11 @@ fn adopts_14x_identity_without_touching_it() {
 fn adoption_refuses_missing_or_partial_identity() {
     let d = tmp("adopt-none");
     assert!(matches!(adopt(&d), Err(Error::Identity(_))));
-    fs::write(d.join("identity.json"), br#"{"agent_id":"a","tenant":"t","site":"s","hub_urls":["h"]}"#).unwrap();
+    fs::write(
+        d.join("identity.json"),
+        br#"{"agent_id":"a","tenant":"t","site":"s","hub_urls":["h"]}"#,
+    )
+    .unwrap();
     assert!(matches!(adopt(&d), Err(Error::Identity(_)))); // key missing
     fs::write(d.join("identity.key"), b"k").unwrap();
     assert!(adopt(&d).is_ok());
@@ -99,10 +106,18 @@ fn adoption_refuses_missing_or_partial_identity() {
 fn embedded_payload_installs_once() {
     let d = tmp("embed");
     let mut store = FsStore::open(&d).unwrap();
-    assert_eq!(install_embedded(&mut store, "2.0.0", b"payload").unwrap().as_deref(), Some("2.0.0"));
+    assert_eq!(
+        install_embedded(&mut store, "2.0.0", b"payload")
+            .unwrap()
+            .as_deref(),
+        Some("2.0.0")
+    );
     assert_eq!(store.current().as_deref(), Some("2.0.0"));
     // Second start: nothing happens, even with a different embedded version.
-    assert_eq!(install_embedded(&mut store, "2.0.1", b"other").unwrap(), None);
+    assert_eq!(
+        install_embedded(&mut store, "2.0.1", b"other").unwrap(),
+        None
+    );
     assert_eq!(store.current().as_deref(), Some("2.0.0"));
 }
 
@@ -124,10 +139,22 @@ fn launcher_manifest(version: &str) -> PackageManifest {
 #[test]
 fn launcher_self_update_is_guarded_and_disabled() {
     let m = launcher_manifest("2.1.0");
-    assert_eq!(plan("2.0.0", &m, true, false).unwrap(), Plan::Eligible("2.1.0".into()));
-    assert!(matches!(plan("2.0.0", &m, false, false).unwrap(), Plan::Skip(_)));
-    assert!(matches!(plan("2.0.0", &m, true, true).unwrap(), Plan::Skip(_)));
-    assert!(matches!(plan("2.1.0", &m, true, false).unwrap(), Plan::Skip(_)));
+    assert_eq!(
+        plan("2.0.0", &m, true, false).unwrap(),
+        Plan::Eligible("2.1.0".into())
+    );
+    assert!(matches!(
+        plan("2.0.0", &m, false, false).unwrap(),
+        Plan::Skip(_)
+    ));
+    assert!(matches!(
+        plan("2.0.0", &m, true, true).unwrap(),
+        Plan::Skip(_)
+    ));
+    assert!(matches!(
+        plan("2.1.0", &m, true, false).unwrap(),
+        Plan::Skip(_)
+    ));
     let mut p = m.clone();
     p.kind = Kind::Payload;
     assert!(plan("2.0.0", &p, true, false).is_err());
@@ -145,8 +172,10 @@ fn content_pack_is_extracted_flipped_and_a_traversal_name_is_refused() {
     let d = tmp("content");
     let mut store = FsStore::open_kind(&d, Kind::Content).unwrap();
     let mut w = dl_zip::ZipWriter::new(Vec::new());
-    w.add_file("rules/a.json", b"{\"a\":1}", dl_zip::Options::default()).unwrap();
-    w.add_file("b.txt", b"hello", dl_zip::Options::default()).unwrap();
+    w.add_file("rules/a.json", b"{\"a\":1}", dl_zip::Options::default())
+        .unwrap();
+    w.add_file("b.txt", b"hello", dl_zip::Options::default())
+        .unwrap();
     let zip = w.finish().unwrap();
     store.stage("1.0.0", &zip).unwrap();
     store.flip("1.0.0").unwrap();
@@ -157,10 +186,16 @@ fn content_pack_is_extracted_flipped_and_a_traversal_name_is_refused() {
     // The payload store of the same root is untouched.
     assert!(!d.join("current").exists());
     let mut bad = dl_zip::ZipWriter::new(Vec::new());
-    bad.add_file("xx/evil.txt", b"x", dl_zip::Options::default()).unwrap();
+    bad.add_file("xx/evil.txt", b"x", dl_zip::Options::default())
+        .unwrap();
     let mut bad = bad.finish().unwrap();
     // The writer refuses such a name, so patch it in (same length) as a hostile pack would.
-    let pos: Vec<usize> = bad.windows(11).enumerate().filter(|(_, w)| *w == b"xx/evil.txt").map(|(i, _)| i).collect();
+    let pos: Vec<usize> = bad
+        .windows(11)
+        .enumerate()
+        .filter(|(_, w)| *w == b"xx/evil.txt")
+        .map(|(i, _)| i)
+        .collect();
     assert!(!pos.is_empty());
     for i in pos {
         bad[i..i + 2].copy_from_slice(b"..");
