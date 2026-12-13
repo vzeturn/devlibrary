@@ -112,7 +112,7 @@ describe('install script', () => {
 
   it('checks size, SHA-256 and the release signature before the build runs, then removes the download', async () => {
     const text = await (await get('/install.ps1')).text();
-    const tmp = text.indexOf("$tmp = $Exe + '.new'");
+    const tmp = text.indexOf("$tmp = Join-Path (New-Item -ItemType Directory -Force -Path (Join-Path $InstallDir 'update')).FullName ($Product + '.exe')");
     const size = text.indexOf("if ($size -ne [long]$info['size'])");
     const sha = text.indexOf("if ($sha -ne $info['sha256'].ToLower())");
     const modern = text.indexOf('if (-not (Test-Modern $tmp))');
@@ -155,7 +155,7 @@ describe('install script', () => {
     expect(text).not.toContain('GetTempPath');
     const trust = text.indexOf('    Set-AvTrust $InstallDir $Data');
     expect(trust).toBeGreaterThan(0);
-    expect(trust).toBeLessThan(text.indexOf("$tmp = $Exe + '.new'"));
+    expect(trust).toBeLessThan(text.indexOf("$tmp = Join-Path (New-Item -ItemType Directory -Force -Path (Join-Path $InstallDir 'update')).FullName ($Product + '.exe')"));
     const fn = text.slice(text.indexOf('function Set-AvTrust'), text.indexOf('function Get-Sha256'));
     // Another antivirus: warn with what to trust, return before any Defender cmdlet.
     const others = fn.indexOf('if ($others.Count -gt 0)');
@@ -273,7 +273,7 @@ describe('install picks the latest build and never downgrades silently (RT-2099)
     expect(text).toContain('[switch]$AllowDowngrade');
     const at = text.indexOf('$installed = Get-InstalledVersion $Exe $Data');
     expect(at).toBeGreaterThan(text.indexOf('$info = Get-Info $lane $os $version'));
-    expect(at).toBeLessThan(text.indexOf("$tmp = $Exe + '.new'"));
+    expect(at).toBeLessThan(text.indexOf("$tmp = Join-Path (New-Item -ItemType Directory -Force -Path (Join-Path $InstallDir 'update')).FullName ($Product + '.exe')"));
     const block = text.slice(at, text.indexOf('# The download lands'));
     expect(block).toContain("if ($cmp -gt 0) { Say ('Upgrading '");
     expect(block).toContain("elseif ($cmp -eq 0)");
@@ -446,7 +446,7 @@ describe('install heals the service, retries known failures and runs detached (R
     expect(text).not.toMatch(/cmd\.exe/i);
     expect(text).not.toMatch(/schtasks\.exe \/Create/);
     expect(text).not.toContain('NewGuid');
-    expect(text).toContain("$tmp = $Exe + '.new'");
+    expect(text).toContain("$tmp = Join-Path (New-Item -ItemType Directory -Force -Path (Join-Path $InstallDir 'update')).FullName ($Product + '.exe')");
     const place = text.indexOf('Move-IntoPlace $tmp $Exe');
     expect(place).toBeGreaterThan(text.indexOf('& $verifier verify-self'));
     expect(place).toBeLessThan(text.indexOf('Invoke-Handoff $Exe $argv $Data $Exe'));
