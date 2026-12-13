@@ -10,7 +10,10 @@ const PROC: &str = "CREATE PROCEDURE dbo.srCI_PosCheckSignature";
 
 fn rows(conn: &mut dl_tds::Client, check: &str) -> Vec<String> {
     let r = conn
-        .query(&format!("EXEC dbo.srCI_PosCheckSignature @CheckNo = '{check}'"), &[])
+        .query(
+            &format!("EXEC dbo.srCI_PosCheckSignature @CheckNo = '{check}'"),
+            &[],
+        )
         .expect("the procedure never errors");
     r.rows()
         .iter()
@@ -61,9 +64,16 @@ fn pos_signature_answers_the_image_or_an_empty_set() {
          INSERT dbo.PointOfSaleSignature VALUES ('1004', 1, 0x, NULL, '2026-12-01');",
     )
     .expect("seed the signatures");
-    assert_eq!(rows(&mut fo, "1001"), vec!["AABB".to_string()], "the newest image of a signed check");
+    assert_eq!(
+        rows(&mut fo, "1001"),
+        vec!["AABB".to_string()],
+        "the newest image of a signed check"
+    );
     assert!(rows(&mut fo, "1002").is_empty(), "NULL image");
     assert!(rows(&mut fo, "1003").is_empty(), "no row");
     assert!(rows(&mut fo, "1004").is_empty(), "empty image");
-    assert!(rows(&mut fo, "10x4").is_empty(), "a non-numeric check number");
+    assert!(
+        rows(&mut fo, "10x4").is_empty(),
+        "a non-numeric check number"
+    );
 }
