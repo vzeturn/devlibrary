@@ -1250,6 +1250,9 @@ mod tests {
                 "bo.gl.trnAgg@1",
                 "bo.gl.relAgg@1",
                 "bo.gl.closingTypes@1",
+                "bo.gl.trnRows@1",
+                "bo.gl.jvHeaders@1",
+                "bo.gl.relRows@1",
             ]
         );
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its

@@ -42161,6 +42161,166 @@
           }
         }
       ]
+    },
+    {
+      "name": "bo.gl.trnRows",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GLTRN",
+            "columns": [
+              "AccNo",
+              "JournalNo",
+              "JournalType",
+              "GPeriod",
+              "TrnSeq",
+              "TrnDb",
+              "TrnCr",
+              "TrnDesc",
+              "DeptCode"
+            ],
+            "where": [
+              {
+                "column": "GPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "GPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "GPeriod",
+              "JournalNo",
+              "TrnSeq"
+            ],
+            "max_rows": 10000,
+            "aggregates": [],
+            "group_by": [],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.jvHeaders",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "JVoucher",
+            "columns": [
+              "JVNo",
+              "JVPeriod",
+              "JVDate",
+              "PostDate",
+              "JVDesc"
+            ],
+            "where": [
+              {
+                "column": "JVPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "JVPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "JVPeriod",
+              "JVNo"
+            ],
+            "max_rows": 10000,
+            "aggregates": [],
+            "group_by": [],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.relRows",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GLRelationship",
+            "columns": [
+              "VNo",
+              "VPeriod",
+              "Debit",
+              "Credit",
+              "Amount"
+            ],
+            "where": [
+              {
+                "column": "VPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "VPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "VPeriod",
+              "VNo",
+              "Debit",
+              "Credit"
+            ],
+            "max_rows": 10000,
+            "aggregates": [],
+            "group_by": [],
+            "date_bucket": []
+          }
+        }
+      ]
     }
   ]
 }
