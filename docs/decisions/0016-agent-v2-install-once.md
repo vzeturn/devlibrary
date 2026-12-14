@@ -134,3 +134,25 @@ Before a canary (needs real Windows): a payload that writes `payload.alive`; bui
 (1.4.x `agent_update` installs the launcher, service restarts, payload runs, identity kept); rollback of payload and launcher
 under the SCM (rename over the running exe, failure actions on a non-zero exit, DPAPI identity, AV on the child exe); only then
 enabling `launcher_updates`.
+
+### The 1.x command line at the migrated exe path
+
+The 1.4.x service, its watchdog task and its restart helper keep starting the same exe with their own verbs, so the
+launcher dispatches on the first argument (`invocation.rs`): `run` (or none) supervises; `relaunch` runs the 1.x
+restart helper in the launcher itself (it is how the service gets started right after the migration install); every
+other verb (`watchdog`, `status`, `selftest`, `--version`, ...) is answered by the current payload, unpacking the
+embedded one first if needed, and counts no boot. Both kinds of payload process get `DL_LAUNCHER_EXE`, so a watchdog
+task registered by the payload names the launcher, not a versioned payload file.
+
+### Publishing the migration release
+
+- Build: `scripts/build-dl-agent.sh --migration 2.0.0` (launcher with the 2.0.0 payload embedded as `dl-agent[.exe]`,
+  bare payload beside it as `dl-agent-payload[.exe]`); then `rel.sh sign / upload / canary / promote` as for any 1.x
+  release, without `REL_KIND`. On the Fly builder: `REL_MIGRATION=1 scripts/release/canary.sh 2.0.0`.
+- The `dl-agent` line serves both 1.x agents and migrated payload updates: keep the migration release as the newest
+  one on a channel until every 1.x agent of that channel has taken it, or a late 1.x agent gets a bare payload and stays 1.x.
+- Payload updates stay off until `<data>/launcher.json` enables them; until then the payload's own 1.x updater
+  replaces `payload.bin` in place.
+
+Open before a fleet rollout: the payload child is not tied to the launcher by a Windows job object, so a killed or
+crashed launcher (the watchdog kills a stuck service) can leave the old payload running beside the new one.

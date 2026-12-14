@@ -5,6 +5,7 @@
 //! until the service is stopped. Hub updates run only when `launcher.json` enables them.
 
 mod adapters;
+mod forward;
 mod hub;
 
 use std::path::PathBuf;
@@ -12,6 +13,7 @@ use std::path::PathBuf;
 use adapters::{AliveFileProbe, ProcessRunner, SystemEnv};
 use dl_agent_launcher::boot::{BootMarker, Recovery};
 use dl_agent_launcher::config::LauncherConfig;
+use dl_agent_launcher::invocation::{Invocation, classify};
 use dl_agent_launcher::maintenance::{ConfirmOnly, Hooks, Maintenance};
 use dl_agent_launcher::manifest::{Kind, TrustedKeys};
 use dl_agent_launcher::store::FsStore;
@@ -168,6 +170,11 @@ fn supervise(data: &std::path::Path, stop: StopSignal) -> Result<(), Error> {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let data = data_dir(&args);
+    match classify(&args) {
+        Invocation::Supervise => {}
+        Invocation::Relaunch => std::process::exit(dl_agent::relaunch::run(SERVICE)),
+        Invocation::Payload => std::process::exit(forward::run(&data, &args, PAYLOAD)),
+    }
     let code = if dl_winsvc::is_service_process().unwrap_or(false) {
         let result = dl_winsvc::run_service_with_exit_code(SERVICE, move |stop| {
             match supervise(&data, stop) {

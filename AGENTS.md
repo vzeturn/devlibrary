@@ -4,6 +4,8 @@
 
 ## Gotchas
 
+- RT-3075: after the 2.x migration the launcher sits at the 1.x exe path and receives the 1.x verbs (`relaunch`, `watchdog`, ...): it must dispatch on the first argument (`dl-agent-launcher/src/invocation.rs`), never supervise on an unknown one.
+
 - RT-2195: before merging a `dl-agent-pda-sync` / `dl-parity-oracle` / `dl-tds` change run `scripts/pda-sync-gate.sh` (POS WIN parity replay; GitHub Actions does not run). Stage files before judging a commit: a failed `git commit` leaves them staged.
 
 - RT-3050: on macOS run the pda-sync gate inside Linux (`PDA_GATE_LIVE_CMD` -> `live-sql-docker.sh`): host-run bootstrap needs Encrypt::Required and dl-tls has no macOS backend ("TLS is not available"), which reads like an unreachable SQL Server.

@@ -41,7 +41,7 @@ build() {
   if ! command -v x86_64-w64-mingw32-gcc >/dev/null; then /src/scripts/xbuild/setup.sh >/tmp/setup.log 2>&1 || { tail -40 /tmp/setup.log; exit 1; }; fi
   cd /src
   # shellcheck disable=SC2086 # target list is word-split on purpose
-  DL_XBUILD_NATIVE=1 scripts/build-dl-agent.sh "$v" "dist/dl-agent/$v" $DL_BUILD_TARGETS
+  DL_XBUILD_NATIVE=1 scripts/build-dl-agent.sh ${DL_BUILD_MIGRATION:+--migration} "$v" "dist/dl-agent/$v" $DL_BUILD_TARGETS
   for t in $DL_BUILD_TARGETS; do
     f=dl-agent.exe; case $t in linux-*) f=dl-agent ;; esac
     put "$stage/$t/$f" "dist/dl-agent/$v/$t/$f"

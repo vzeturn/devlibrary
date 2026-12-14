@@ -26,6 +26,7 @@
 #   FLY_BUILD_REGION      default sin;  FLY_BUILD_SIZE  default performance-8x (cpus) / 16384 MB
 #   FLY_BUILD_IMAGE       default rust:1-bookworm (toolchain installed on start, ~3 min)
 #   FLY_BUILD_TIMEOUT     seconds, default 5400
+#   REL_MIGRATION=1       the 1.4.x -> 2.x migration release (build-dl-agent.sh --migration)
 #   DL_BUILD_REF          commit to build, default HEAD (must be on GitHub)
 #   CLOUDFLARE_API_TOKEN  R2 edit on the hub's account; handed to the machine for staging
 #   MMEI_BUILD_DEFAULT_SQL_PASSWORD  compiled into the release (pda-sync grant self-repair, einvoice-enroll);
@@ -49,7 +50,7 @@ repo=${DL_BUILD_REPO:-$(git -C "$root" remote get-url origin | sed -E 's#^(https
 [ -n "${DL_AGENT_RELEASE_KEYS:-}" ] || DL_AGENT_RELEASE_KEYS=$(cat "$CFG/release.pub")
 export DL_AGENT_RELEASE_KEYS
 "$(dirname "$0")/check-release-keys.sh" env
-export DL_AGENT_RELEASE_KEYS DL_BUILD_REF=$ref DL_BUILD_REPO=$repo DL_BUILD_VERSION=$v DL_BUILD_TARGETS="${TARGETS[*]}" \
+export DL_AGENT_RELEASE_KEYS DL_BUILD_REF=$ref DL_BUILD_REPO=$repo DL_BUILD_VERSION=$v DL_BUILD_TARGETS="${TARGETS[*]}" DL_BUILD_MIGRATION=${REL_MIGRATION:-} \
   R2_ACCOUNT_ID R2_BUCKET FLY_BUILD_REGION=${FLY_BUILD_REGION:-sin} FLY_BUILD_IMAGE=${FLY_BUILD_IMAGE:-rust:1-bookworm} \
   FLY_BUILD_SIZE=${FLY_BUILD_SIZE:-performance-8x} FLY_BUILD_MEMORY=${FLY_BUILD_MEMORY:-16384}
 
@@ -58,7 +59,7 @@ config() { # machine config JSON on stdout; $1=mask hides secret values
 import base64, json, os, sys
 mask = sys.argv[2] == "mask"
 env = {k: os.environ.get(k, "") for k in ("DL_BUILD_REPO", "DL_BUILD_REF", "DL_BUILD_VERSION", "DL_BUILD_TARGETS",
-       "DL_AGENT_RELEASE_KEYS", "R2_ACCOUNT_ID", "R2_BUCKET", "CLOUDFLARE_API_TOKEN", "MMEI_BUILD_DEFAULT_SQL_PASSWORD")}
+       "DL_AGENT_RELEASE_KEYS", "DL_BUILD_MIGRATION", "R2_ACCOUNT_ID", "R2_BUCKET", "CLOUDFLARE_API_TOKEN", "MMEI_BUILD_DEFAULT_SQL_PASSWORD")}
 for k in ("CLOUDFLARE_API_TOKEN", "MMEI_BUILD_DEFAULT_SQL_PASSWORD"):
     if mask and env[k]: env[k] = "***"
 kind, _, cpus = os.environ["FLY_BUILD_SIZE"].partition("-")

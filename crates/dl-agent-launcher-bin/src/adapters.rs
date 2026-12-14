@@ -5,7 +5,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Child as OsChild, Command};
 use std::time::{Duration, SystemTime};
 
-use dl_agent::launcher_env::{LAUNCHER_VERSION_VAR, PAYLOAD_UPDATES_VAR, PAYLOAD_VERSION_VAR};
+use dl_agent::launcher_env::{
+    LAUNCHER_EXE_VAR, LAUNCHER_VERSION_VAR, PAYLOAD_UPDATES_VAR, PAYLOAD_VERSION_VAR,
+};
 use dl_agent_launcher::Error;
 use dl_agent_launcher::supervisor::{Child, Env, Probe, Runner};
 use dl_winsvc::StopSignal;
@@ -57,6 +59,9 @@ impl Runner for ProcessRunner {
             .env(LAUNCHER_VERSION_VAR, env!("CARGO_PKG_VERSION"))
             .env(PAYLOAD_VERSION_VAR, version)
             .env_remove(PAYLOAD_UPDATES_VAR);
+        if let Ok(launcher) = std::env::current_exe() {
+            command.env(LAUNCHER_EXE_VAR, launcher);
+        }
         if self.payload_updates {
             command.env(PAYLOAD_UPDATES_VAR, "1");
         }
