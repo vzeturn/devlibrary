@@ -647,3 +647,4 @@ bo.fa.departmentSave,bo.fixedAsset.save.department,rename: SMILE domain area <fa
 bo.fa.departmentDelete,bo.fixedAsset.delete.department,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.fa.locationSave,bo.fixedAsset.save.location,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.fa.locationDelete,bo.fixedAsset.delete.location,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+bo.arap.apMovement,bo.ap.list.movement,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]

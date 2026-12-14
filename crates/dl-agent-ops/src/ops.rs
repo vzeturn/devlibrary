@@ -1285,6 +1285,7 @@ mod tests {
                 "bo.fa.departmentDelete@1",
                 "bo.fa.locationSave@1",
                 "bo.fa.locationDelete@1",
+                "bo.arap.apMovement@1",
             ]
         );
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its
@@ -1303,6 +1304,23 @@ mod tests {
         let rights = m.lookup("fo.clerk.rights.get").unwrap();
         assert_eq!(rights.kind, "read");
         assert_eq!(rights.calls[0].proc_name, "UGetUserPermission");
+        // RT-2994: the AP movement report is one idempotent read of the vendor proc APrptMovement,
+        // whose only parameter is the report date, and the proc is on the allowlist.
+        let movement = m.lookup("bo.arap.apMovement").unwrap();
+        assert_eq!(
+            (movement.kind.as_str(), movement.idempotent),
+            ("read", true)
+        );
+        assert_eq!(movement.target_db.as_deref(), Some("SMILE_BO"));
+        assert_eq!(movement.calls.len(), 1);
+        assert_eq!(movement.calls[0].proc_name, "APrptMovement");
+        let margs: Vec<&str> = movement.calls[0]
+            .params
+            .iter()
+            .map(|p| p.arg.as_str())
+            .collect();
+        assert_eq!(margs, ["date"]);
+        assert!(m.allowed("aprptmovement"));
         for p in [
             "login",
             "ugetuserpermission",
