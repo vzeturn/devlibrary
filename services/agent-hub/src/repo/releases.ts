@@ -103,16 +103,18 @@ export async function gateAgents(db: D1Database, product: string, version: strin
  * Fingerprints recorded for a version. With errorsOnly (the version under test), a fingerprint
  * whose reports all come from revoked agents is left out: a revoked agent cannot block a gate
  * forever (RT-2324). The previous-version baseline (errorsOnly false) keeps every fingerprint.
+ * With publishedAt, a fingerprint any agent first saw before the release was published is not new (RT-3249).
  */
-export async function fingerprintsFor(db: D1Database, version: string, errorsOnly: boolean): Promise<string[]> {
+export async function fingerprintsFor(db: D1Database, version: string, errorsOnly: boolean, publishedAt?: number): Promise<string[]> {
   const sql = errorsOnly
     ? `SELECT rv.fingerprint FROM report_versions rv
        WHERE rv.version = ?1 AND rv.severity IN ('error', 'critical')
          AND NOT (EXISTS (SELECT 1 FROM reports r WHERE r.fingerprint = rv.fingerprint)
                   AND NOT EXISTS (SELECT 1 FROM reports r JOIN agents a ON a.id = r.agent_id
-                                  WHERE r.fingerprint = rv.fingerprint AND a.revoked_at IS NULL))`
+                                  WHERE r.fingerprint = rv.fingerprint AND a.revoked_at IS NULL))
+         AND (?2 IS NULL OR NOT EXISTS (SELECT 1 FROM reports r WHERE r.fingerprint = rv.fingerprint AND r.first_seen < ?2))`
     : `SELECT fingerprint FROM report_versions WHERE version = ?1`;
-  const res = await db.prepare(sql).bind(version).all<{ fingerprint: string }>();
+  const res = await (errorsOnly ? db.prepare(sql).bind(version, publishedAt ?? null) : db.prepare(sql).bind(version)).all<{ fingerprint: string }>();
   return res.results.map((r) => r.fingerprint);
 }
 

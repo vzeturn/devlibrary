@@ -29,7 +29,7 @@ async function judge(env: Env, release: ReleaseRow, promotedAt: number, now: num
   const previous = await previousVersion(env.DB, release.product, release.version, release.published_at);
   const [agents, errors, known] = await Promise.all([
     watchAgents(env.DB, release.product, release.version, now),
-    fingerprintsFor(env.DB, release.version, true),
+    fingerprintsFor(env.DB, release.version, true, release.published_at),
     previous ? fingerprintsFor(env.DB, previous, false) : Promise.resolve([] as string[]),
   ]);
   const seen = new Set(known);

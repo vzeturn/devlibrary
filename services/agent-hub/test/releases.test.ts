@@ -9,9 +9,10 @@ async function beat(version: string, extra: Record<string, unknown> = {}): Promi
   const res = await signed(env, canary, 'POST', '/v1/heartbeat', heartbeatBody(canary, version, extra));
   expect(res.status).toBe(200);
 }
-async function report(version: string, fingerprint: string, severity = 'error', from: TestAgent = canary): Promise<void> {
-  const r = { fingerprint, severity, module: 'pda-sync', code: 'x', message: 'm', first_seen: T0, last_seen: T0, count: 1, agent_version: version };
-  expect((await signed(env, from, 'POST', '/v1/reports', { reports: [r] })).status).toBe(200);
+async function report(version: string, fingerprint: string, severity = 'error', from: TestAgent = canary, firstSeen = T0): Promise<void> {
+  const r = { fingerprint, severity, module: 'pda-sync', code: 'x', message: 'm', first_seen: firstSeen, last_seen: Math.max(T0, firstSeen), count: 1, agent_version: version };
+  const res = await signed(env, from, 'POST', '/v1/reports', { reports: [r] });
+  expect(res.status, await res.clone().text()).toBe(200);
 }
 const promote = (body: Record<string, unknown>): Promise<Response> =>
   admin(env, 'POST', '/admin/releases/dl-agent/1.5.1/promote', { manifest: manifestText('1.5.1', 'stable', T0 + 3 * H), ...body });
@@ -94,6 +95,15 @@ describe('releases', () => {
     await report('1.5.1', 'aaaa', 'warning');
     expect(await failing()).toEqual([]);
     await report('1.5.1', 'bbbb', 'critical');
+    expect(await failing()).toEqual(['no_new_errors']);
+  });
+
+  it('gate: no_new_errors ignores a fingerprint first seen before the release was published (RT-3249)', async () => {
+    await soak();
+    await report('1.4.9', '01de', 'error', canary, T0 - 5 * H);
+    await report('1.5.1', '01de', 'error', canary, T0 - 5 * H);
+    expect(await failing()).toEqual([]);
+    await report('1.5.1', '0e11', 'error', canary, T0 + 1);
     expect(await failing()).toEqual(['no_new_errors']);
   });
 
