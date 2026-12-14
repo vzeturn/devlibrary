@@ -44,6 +44,13 @@ pub fn transfer_line_info_parameters(p: &OrderTableTransferPayload) -> Vec<Param
     ]
 }
 
+/// The parameters of [`b::MERGE_LOG_MOVE`] and [`b::MERGE_ARCHIVE_SOURCE`].
+pub fn merge_archive_parameters(p: &OrderCheckMergePayload) -> Vec<Param> {
+    let mut v = merge_lines_parameters(p);
+    v.push(sql::text_param("CancelBy", Some(&p.cashier)));
+    v
+}
+
 /// The parameters of [`b::MERGE_LINES`].
 pub fn merge_lines_parameters(p: &OrderCheckMergePayload) -> Vec<Param> {
     let mut v = merge_line_info_parameters(p);
@@ -321,6 +328,12 @@ impl TableCommandUnit for SqlSiteCommandUnit<'_> {
     fn merge(&mut self, payload: &OrderCheckMergePayload, ctx: &Ctx) -> Result<()> {
         sql::execute(
             self.c,
+            b::MERGE_LOG_MOVE,
+            &merge_archive_parameters(payload),
+            ctx,
+        )?;
+        sql::execute(
+            self.c,
             b::MERGE_LINES,
             &merge_lines_parameters(payload),
             ctx,
@@ -331,7 +344,12 @@ impl TableCommandUnit for SqlSiteCommandUnit<'_> {
             &merge_line_info_parameters(payload),
             ctx,
         )?;
-        sql::execute(self.c, b::CANCEL_ORDER, &cancel_parameters(payload), ctx)?;
+        sql::execute(
+            self.c,
+            b::MERGE_ARCHIVE_SOURCE,
+            &merge_archive_parameters(payload),
+            ctx,
+        )?;
         // Legacy order: the target (now holding every line), then the emptied source.
         self.recalc(payload.target_check_no, ctx)?;
         self.recalc(payload.source_check_no, ctx)

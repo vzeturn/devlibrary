@@ -144,7 +144,6 @@ fn every_batch_is_the_csharp_text_byte_for_byte() {
         ("SetCovers", b::SET_COVERS),
         ("TableInfo", b::TABLE_INFO),
         ("TransferHeader", b::TRANSFER_HEADER),
-        ("TransferLineInfo", b::TRANSFER_LINE_INFO),
         ("LockCheck", b::LOCK_CHECK),
         ("MergeLines", b::MERGE_LINES),
         ("MergeLineInfo", b::MERGE_LINE_INFO),
@@ -156,11 +155,12 @@ fn every_batch_is_the_csharp_text_byte_for_byte() {
     ];
     // OpenCheck, PostItem, PostCombo and LogTrnMove moved past the C# text (SQL Server 2008 R2:
     // no TRY_CONVERT / THROW / STRING_SPLIT), VoidUnsent and VoidSent for POS WIN parity
-    // (RT-2195: re-total with UpdateSUMTmpInvoice): the pin files hold them, and `sql_2008_compat`
+    // (RT-2195: re-total with UpdateSUMTmpInvoice) and TransferLineInfo for the stock POS schema
+    // without tmpTrnInfo.TableNo (RT-3190, COL_LENGTH guard): the pin files hold them, and `sql_2008_compat`
     // guards their constructs.
     assert_eq!(
         cs.len(),
-        rust.len() + 6,
+        rust.len() + 7,
         "every C# batch has its Rust constant"
     );
     for (name, text) in rust {
@@ -256,7 +256,11 @@ fn one_statement_batches_are_the_legacy_service_statements() {
     );
     assert_eq!(
         b::TRANSFER_LINE_INFO,
-        "UPDATE dbo.tmpTrnInfo SET TableNo = @ToTableNo WHERE CheckNo = @CheckNo"
+        r#"IF COL_LENGTH(N'dbo.tmpTrnInfo', N'TableNo') IS NOT NULL
+    EXECUTE sys.sp_executesql
+        N'UPDATE dbo.tmpTrnInfo SET TableNo = @ToTableNo WHERE CheckNo = @CheckNo',
+        N'@ToTableNo nvarchar(4000), @CheckNo bigint',
+        @ToTableNo = @ToTableNo, @CheckNo = @CheckNo;"#
     );
     assert_eq!(
         b::LOCK_CHECK,

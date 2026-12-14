@@ -210,8 +210,14 @@ fn tables() -> Vec<D> {
             "pos.check.change.merge",
             POS,
             vec![
+                built(b::MERGE_LOG_MOVE, &t::merge_archive_parameters(&merge)).v("logMove"),
                 built(b::MERGE_LINES, &t::merge_lines_parameters(&merge)).v("lines"),
                 built(b::MERGE_LINE_INFO, &t::merge_line_info_parameters(&merge)).v("lineInfo"),
+                built(
+                    b::MERGE_ARCHIVE_SOURCE,
+                    &t::merge_archive_parameters(&merge),
+                )
+                .v("archive"),
             ],
         ),
         d(

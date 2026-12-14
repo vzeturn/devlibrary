@@ -1187,9 +1187,14 @@ IF EXISTS (SELECT 1 FROM dbo.tablelist WHERE TableNum = @TableNo AND RVC = @RVCN
 pub const TRANSFER_HEADER: &str =
     r#"UPDATE dbo.TmpInvoice SET TableNo = @ToTableNo WHERE CheckNo = @CheckNo AND RVC = @RVCNo"#;
 
-/// C# `OrderCommandSql.TransferLineInfo`, verbatim.
-pub const TRANSFER_LINE_INFO: &str =
-    r#"UPDATE dbo.tmpTrnInfo SET TableNo = @ToTableNo WHERE CheckNo = @CheckNo"#;
+/// C# `OrderCommandSql.TransferLineInfo`, guarded (RT-3190): `tmpTrnInfo.TableNo` is an OW1e
+/// add-on column; the stock SMILE_POS build has none (the POS WIN transfer only updates
+/// `tmpInvoice`), so the update runs only where the column exists.
+pub const TRANSFER_LINE_INFO: &str = r#"IF COL_LENGTH(N'dbo.tmpTrnInfo', N'TableNo') IS NOT NULL
+    EXECUTE sys.sp_executesql
+        N'UPDATE dbo.tmpTrnInfo SET TableNo = @ToTableNo WHERE CheckNo = @CheckNo',
+        N'@ToTableNo nvarchar(4000), @CheckNo bigint',
+        @ToTableNo = @ToTableNo, @CheckNo = @CheckNo;"#;
 
 /// C# `OrderCommandSql.LockCheck`, verbatim.
 pub const LOCK_CHECK: &str = r#"SELECT CheckNo, Status FROM dbo.TmpInvoice WITH (UPDLOCK, HOLDLOCK) WHERE CheckNo = @CheckNo AND RVC = @RVCNo"#;
@@ -1201,6 +1206,39 @@ pub const MERGE_LINES: &str =
 /// C# `OrderCommandSql.MergeLineInfo`, verbatim.
 pub const MERGE_LINE_INFO: &str =
     r#"UPDATE dbo.tmpTrnInfo SET CheckNo = @Target WHERE CheckNo = @Source"#;
+
+/// `order.check_merge`, first batch (RT-3190, frmCheck merge 20125-20150): the `MOVE` audit rows
+/// of the source lines (written before the lines change check), then the source guests join the target.
+pub const MERGE_LOG_MOVE: &str = r#"SET NOCOUNT ON;
+-- // lint:allow-tracked-write: INSERT INTO TrnActivities — the transaction audit log. POS WIN frmCheck merge writes one MOVE row per moved line; cooperative write on the SMILE money path.
+INSERT INTO dbo.TrnActivities (tTime, RVC, Cashier, CheckNo, ToCheckNo, TrnNo, ActCode, ActName, TrnAmount)
+    SELECT GETDATE(), @RVCNo, @CancelBy, CheckNo, @Target, TrnSeq, 3, 'MOVE', BaseTTL
+    FROM dbo.TmpTrn WHERE CheckNo = @Source AND RVC = @RVCNo;
+UPDATE t SET NGuest = ISNULL(t.NGuest, 0) + ISNULL(s.NGuest, 0), NChild = ISNULL(t.NChild, 0) + ISNULL(s.NChild, 0)
+    FROM dbo.tmpInvoice t
+    JOIN dbo.tmpInvoice s ON s.CheckNo = @Source AND s.RVC = @RVCNo
+    WHERE t.CheckNo = @Target AND t.RVC = @RVCNo;"#;
+
+/// `order.check_merge`, last batch (RT-3190, frmCheck merge 20140-20150): the emptied source check is
+/// archived to `InvoiceCxl` as `Z_TRXF` (PaymentInfo = the target check, totals zero), then removed.
+pub const MERGE_ARCHIVE_SOURCE: &str = r#"SET NOCOUNT ON;
+IF OBJECT_ID('dbo.InvoiceCxl') IS NOT NULL
+BEGIN
+    -- // lint:allow-tracked-write: INSERT INTO InvoiceCxl — the cancelled-invoice audit table. POS WIN frmCheck merge copies the source check there; cooperative write on the SMILE money path.
+    INSERT INTO dbo.InvoiceCxl ([CheckNo], [IYear], [IMonth], [IDay], [OpenTime], [OpenBy], [CloseTime], [CloseBy], [SubTotal], [Discount], [SurCharge], [BeforeTax], [TaxTotal], [TotalBase], [TotalPref], [TotalPaid], [ClientCode], [PONumber], [InvStatus], [RVC], [TaxOmit], [DeliverBy], [ReceiveBy], [Refund], [RefundOf], [AuthorCashier], [Status], [SalesAgent1], [Commision1], [SalesAgent2], [Commision2], [StsCode1], [StsCode2], [StsCode3], [StsCode4], [StsCode5], [StsCode6], [StsCode7], [StsCode8], [WSID], [InvType], [MealPeriod], [ShiftPeriod], [TableNo], [SubTableNo], [NGuest], [NChild], [PostedToInterface], [PrintChkSummary], [CardNumber], [TableID], [STaxTotal], [ExRate], [RoomCode], [FolioNum], [PaymentMode], [PaymentType], [PaymentInfo], [MemberID], [MemberSubID])
+        SELECT [CheckNo], [IYear], [IMonth], [IDay], [OpenTime], [OpenBy], [CloseTime], [CloseBy], [SubTotal], [Discount], [SurCharge], [BeforeTax], [TaxTotal], [TotalBase], [TotalPref], [TotalPaid], [ClientCode], [PONumber], [InvStatus], [RVC], [TaxOmit], [DeliverBy], [ReceiveBy], [Refund], [RefundOf], [AuthorCashier], [Status], [SalesAgent1], [Commision1], [SalesAgent2], [Commision2], [StsCode1], [StsCode2], [StsCode3], [StsCode4], [StsCode5], [StsCode6], [StsCode7], [StsCode8], [WSID], [InvType], [MealPeriod], [ShiftPeriod], [TableNo], [SubTableNo], [NGuest], [NChild], [PostedToInterface], [PrintChkSummary], [CardNumber], [TableID], [STaxTotal], [ExRate], [RoomCode], [FolioNum], [PaymentMode], [PaymentType], [PaymentInfo], [MemberID], [MemberSubID] FROM dbo.tmpInvoice WHERE CheckNo = @Source AND RVC = @RVCNo;
+    UPDATE dbo.InvoiceCxl
+        SET PaymentMode = 'Z_TRXF', PaymentInfo = CONVERT(varchar(30), @Target), CloseTime = GETDATE(), CloseBy = @CancelBy,
+            SubTotal = 0, Discount = 0, SurCharge = 0, BeforeTax = 0, TaxTotal = 0, TotalBase = 0, TotalPref = 0, TotalPaid = 0, STaxTotal = 0
+        WHERE CheckNo = @Source;
+END;
+DELETE FROM dbo.tmpInvoiceInfo WHERE CheckNo = @Source;
+-- // lint:allow-tracked-write: DELETE FROM tmpInvoice — the open-bill header staging table. POS WIN frmCheck merge deletes the emptied source; cooperative write on the SMILE money path.
+DELETE FROM dbo.tmpInvoice WHERE CheckNo = @Source AND RVC = @RVCNo;
+DELETE FROM dbo.tmpTaxTable WHERE TCheckNo = @Source;
+UPDATE dbo.checkopenlog
+    SET isOpen = 0, CloseTime = GETDATE(), LastAction = GETDATE()
+    WHERE CheckNo = @Source AND RVC = @RVCNo;"#;
 
 /// C# `OrderCommandSql.CancelOrder`, verbatim.
 pub const CANCEL_ORDER: &str = r#"SET NOCOUNT ON;

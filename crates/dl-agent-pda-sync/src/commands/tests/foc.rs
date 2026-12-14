@@ -92,7 +92,7 @@ fn every_guard_runs_before_the_first_write() {
 #[test]
 fn the_code_must_be_a_foc_transaction_code_and_the_check_total_is_recalculated() {
     assert!(b::FOC_SETTLE.contains("TrnType = 110"));
-    assert!(b::FOC_SETTLE.contains("EXEC dbo.UpdateTmpInvoice @CheckNo"));
+    assert!(b::FOC_SETTLE.contains("EXEC dbo.UpdateSUMTmpInvoice @CheckNo"));
     assert!(
         b::FOC_SETTLE.contains("'0'"),
         "the FOC line carries ItemCode 0 like the tender batch"
