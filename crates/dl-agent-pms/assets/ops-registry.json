@@ -9265,7 +9265,7 @@
       "area": "ap",
       "verb": "list",
       "sub": "documents",
-      "contract_ver": 1,
+      "contract_ver": 2,
       "kind": "read",
       "target": "BO",
       "target_db": "SMILE_BO",
@@ -9319,6 +9319,26 @@
                   "type": "int",
                   "arg": "clientTo"
                 }
+              },
+              {
+                "column": "InvSeq",
+                "op": ">=",
+                "param": {
+                  "name": "invSeqFrom",
+                  "type": "bigint",
+                  "arg": "invSeqFrom"
+                },
+                "optional": true
+              },
+              {
+                "column": "InvSeq",
+                "op": "<=",
+                "param": {
+                  "name": "invSeqTo",
+                  "type": "bigint",
+                  "arg": "invSeqTo"
+                },
+                "optional": true
               }
             ],
             "order_by": [
@@ -9953,7 +9973,7 @@
       "area": "ar",
       "verb": "list",
       "sub": "documents",
-      "contract_ver": 1,
+      "contract_ver": 2,
       "kind": "read",
       "target": "BO",
       "target_db": "SMILE_BO",
@@ -10007,6 +10027,26 @@
                   "type": "int",
                   "arg": "clientTo"
                 }
+              },
+              {
+                "column": "InvSeq",
+                "op": ">=",
+                "param": {
+                  "name": "invSeqFrom",
+                  "type": "bigint",
+                  "arg": "invSeqFrom"
+                },
+                "optional": true
+              },
+              {
+                "column": "InvSeq",
+                "op": "<=",
+                "param": {
+                  "name": "invSeqTo",
+                  "type": "bigint",
+                  "arg": "invSeqTo"
+                },
+                "optional": true
               }
             ],
             "order_by": [

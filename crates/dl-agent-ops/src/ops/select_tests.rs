@@ -444,3 +444,42 @@ fn daily_revenue_list_sql_equals_the_pms_literals() {
         ]
     );
 }
+
+#[test]
+fn optional_filters_drop_out_of_the_sql_and_need_an_arg() {
+    let opt = |extra: &str| {
+        select_json(
+            "Room",
+            r#"["RoomNo"]"#,
+            &format!(
+                r#"[{{"column":"RoomType","op":"=","param":{PARAM}}},{{"column":"Status","op":">=","param":{{"name":"st","type":"int","arg":"st"{extra}}},"optional":true}}]"#
+            ),
+            r#"["RoomNo"]"#,
+            "5",
+        )
+    };
+    let m = with_select(&opt("")).unwrap();
+    let sel = m.ops[0].calls[0].select.as_ref().unwrap();
+    assert!(!sel.filters[0].optional && sel.filters[1].optional);
+    // sql() keeps every filter; sql_for drops the ones marked inactive.
+    assert_eq!(
+        sel.sql(),
+        "SELECT TOP (5) [RoomNo] FROM [dbo].[Room] WHERE [RoomType] = @roomType AND [Status] >= @st ORDER BY [RoomNo]"
+    );
+    assert_eq!(
+        sel.sql_for(&[true, false]),
+        "SELECT TOP (5) [RoomNo] FROM [dbo].[Room] WHERE [RoomType] = @roomType ORDER BY [RoomNo]"
+    );
+    assert_eq!(
+        sel.sql_for(&[false, false]),
+        "SELECT TOP (5) [RoomNo] FROM [dbo].[Room] ORDER BY [RoomNo]"
+    );
+    // A constant cannot be optional; "optional" must be a bool.
+    let constant = opt("").replace(r#""arg":"st""#, r#""value":1"#);
+    let e = refused(with_select(&constant), "optional constant");
+    assert!(e.contains("optional condition needs an arg"), "{e}");
+    refused(
+        with_select(&opt("").replace(r#""optional":true"#, r#""optional":"yes""#)),
+        "optional not a bool",
+    );
+}

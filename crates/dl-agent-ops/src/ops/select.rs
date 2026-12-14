@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 
 use dl_json::{Map, Value};
 
-use super::{Param, SQL_TYPES, arr, e, fields, i, obj_of, parse_param, s};
+use super::{Param, SQL_TYPES, arr, b, e, fields, i, obj_of, parse_param, s};
 use crate::exec::DEFAULT_MAX_ROWS_PER_SET;
 use crate::json;
 use crate::minire::Regex;
@@ -37,6 +37,9 @@ pub struct Filter {
     pub op: String,
     /// The bound value (an arg or a constant, never an output).
     pub param: Param,
+    /// RT-2782: the condition applies only when its arg is given (absent or null drops the
+    /// condition and its parameter); only an arg-sourced parameter may be optional.
+    pub optional: bool,
 }
 
 /// The aggregate functions a select may compute (ADR 0007 addendum, RT-1129).
@@ -80,6 +83,13 @@ impl Select {
     /// The statement text: identifiers bracket-quoted from the validated manifest, values as
     /// `@name` placeholders only.
     pub fn sql(&self) -> String {
+        self.sql_for(&[])
+    }
+
+    /// The statement with only the filters `active` marks (index-aligned with `filters`;
+    /// a filter past the end of the slice is active). Optional filters whose arg was not
+    /// given are dropped by the binder (RT-2782).
+    pub fn sql_for(&self, active: &[bool]) -> String {
         let q = |c: &String| format!("[{c}]");
         // A grouped column is a day bucket when listed in `date_bucket`.
         let key = |c: &String| {
@@ -111,12 +121,14 @@ impl Select {
             outs.join(", "),
             self.table
         );
-        if !self.filters.is_empty() {
-            let conds: Vec<String> = self
-                .filters
-                .iter()
-                .map(|f| format!("[{}] {} @{}", f.column, f.op, f.param.name))
-                .collect();
+        let conds: Vec<String> = self
+            .filters
+            .iter()
+            .enumerate()
+            .filter(|(n, _)| active.get(*n).copied().unwrap_or(true))
+            .map(|(_, f)| format!("[{}] {} @{}", f.column, f.op, f.param.name))
+            .collect();
+        if !conds.is_empty() {
             sql.push_str(" WHERE ");
             sql.push_str(&conds.join(" AND "));
         }
@@ -218,7 +230,11 @@ pub(super) fn parse_select(v: &Value) -> Result<Select, String> {
     }
     let mut filters = Vec::new();
     for w in arr(o, "where")? {
-        let wo = fields(obj_of(w, "where")?, &["column", "op", "param"], "where")?;
+        let wo = fields(
+            obj_of(w, "where")?,
+            &["column", "op", "param", "optional"],
+            "where",
+        )?;
         let param = match json::field_ci(wo, "param") {
             Some(p) => parse_param(p)?,
             None => return Err(e("where: param is required")),
@@ -227,6 +243,7 @@ pub(super) fn parse_select(v: &Value) -> Result<Select, String> {
             column: s(wo, "column")?,
             op: s(wo, "op")?,
             param,
+            optional: b(wo, "optional")?,
         });
     }
     Ok(Select {
@@ -290,6 +307,12 @@ pub(super) fn validate_select(sel: &Select, tables: &Tables) -> Result<(), Strin
                 "select on {tq}: {}: type {} is not bindable",
                 p.name,
                 json::quote(&p.typ)
+            ));
+        }
+        if f.optional && (p.arg.is_empty() || p.output) {
+            return Err(format!(
+                "select on {tq}: {}: an optional condition needs an arg",
+                p.name
             ));
         }
         if p.output || p.arg.is_empty() != p.has_value() {
