@@ -22,7 +22,7 @@
     "@cloudflare/workers-types": "4.20260702.1",
     "@types/node": "^24.0.0",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
-    "oxlint": "^1.97.0",
+    "oxlint": "1.97.0",
     "typescript": "5.9.3",
     "vitest": "4.1.12",
     "wrangler": "4.171.0"
