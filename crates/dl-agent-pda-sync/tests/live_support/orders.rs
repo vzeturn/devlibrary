@@ -152,7 +152,7 @@ impl Live {
         let log = Logger::none();
         let report = SqlBootstrapper::new(
             Arc::new(LocalSqlDiscovery::new(&log)),
-            Arc::new(SqlServerAdmin::new(pos.admin_credential())),
+            Arc::new(SqlServerAdmin::new(pos.admin_credential()).with_test_sql_encrypt()),
             SchemaFingerprint::new(SyncCatalog::load().unwrap(), 0.85),
             secrets.clone(),
             &log,
@@ -170,7 +170,14 @@ impl Live {
             report.steps
         );
         let pw = String::from_utf8(secrets.load(names::SQL_PASSWORD).unwrap().unwrap()).unwrap();
-        let agent = agent_connection(&pos.instance, &pos.database, &pw);
+        let mut agent = agent_connection(&pos.instance, &pos.database, &pw);
+        // Test harness only (macOS has no TLS backend): honour encrypt=disable of PDA_SYNC_TEST_SQL.
+        if let Some(e) = std::env::var("PDA_SYNC_TEST_SQL")
+            .ok()
+            .and_then(|u| dl_agent_pda_sync::bootstrap::admin::test_sql_encrypt(&u))
+        {
+            agent = agent.with_encrypt(e);
+        }
         Some(Live { pos, agent, dir })
     }
 

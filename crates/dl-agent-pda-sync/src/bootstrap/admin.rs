@@ -399,12 +399,34 @@ pub(crate) fn run(
 #[derive(Debug, Clone)]
 pub struct SqlServerAdmin {
     credential: SqlAdminCredential,
+    /// Test-only override of the session encryption (never set in production).
+    encrypt: Option<dl_tds::Encrypt>,
+}
+
+/// The encryption a `PDA_SYNC_TEST_SQL` connection string asks for when it says
+/// `encrypt=disable` (test harness only; lets macOS, which has no TLS backend, reach a
+/// test server). `None` for anything else, so the default stays `Required`.
+pub fn test_sql_encrypt(url: &str) -> Option<dl_tds::Encrypt> {
+    let cfg: dl_tds::Config = url.parse().ok()?;
+    (cfg.encrypt() == dl_tds::Encrypt::Disabled).then_some(dl_tds::Encrypt::Disabled)
 }
 
 impl SqlServerAdmin {
     /// An admin connecting as `credential`.
     pub fn new(credential: SqlAdminCredential) -> SqlServerAdmin {
-        SqlServerAdmin { credential }
+        SqlServerAdmin {
+            credential,
+            encrypt: None,
+        }
+    }
+
+    /// Test harness only: honour `encrypt=disable` from the `PDA_SYNC_TEST_SQL` string.
+    #[must_use]
+    pub fn with_test_sql_encrypt(mut self) -> SqlServerAdmin {
+        self.encrypt = std::env::var("PDA_SYNC_TEST_SQL")
+            .ok()
+            .and_then(|u| test_sql_encrypt(&u));
+        self
     }
 
     /// The credential.
@@ -418,7 +440,7 @@ impl SqlServerAdmin {
     pub fn admin_connection(&self, instance: &SqlInstance, database: &str) -> dl_tds::Config {
         let c = data_source(&instance.server_name)
             .with_database(database)
-            .with_encrypt(dl_tds::Encrypt::Required)
+            .with_encrypt(self.encrypt.unwrap_or(dl_tds::Encrypt::Required))
             .with_trust_server_certificate(true)
             .with_connect_timeout(CONNECT_TIMEOUT)
             .with_app_name(SETUP_APP_NAME);
@@ -639,6 +661,25 @@ impl SqlAdmin for SqlServerAdmin {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_sql_encrypt_disable_is_honoured_only_when_asked() {
+        assert_eq!(
+            test_sql_encrypt("sqlserver://u:p@h:1433?encrypt=disable"),
+            Some(dl_tds::Encrypt::Disabled)
+        );
+        assert_eq!(
+            test_sql_encrypt("sqlserver://u:p@h:1433?encrypt=true"),
+            None
+        );
+        let w = SqlServerAdmin::new(SqlAdminCredential::windows());
+        let c = w.admin_connection(&SqlInstance::new("SQLBOX", "argument"), "master");
+        assert_eq!(c.encrypt(), dl_tds::Encrypt::Required);
+        let mut t = SqlServerAdmin::new(SqlAdminCredential::windows());
+        t.encrypt = test_sql_encrypt("sqlserver://u:p@h:1433?encrypt=disable");
+        let c = t.admin_connection(&SqlInstance::new("SQLBOX", "argument"), "master");
+        assert_eq!(c.encrypt(), dl_tds::Encrypt::Disabled);
+    }
 
     #[test]
     fn windows_is_the_default_and_a_sql_login_carries_its_name() {

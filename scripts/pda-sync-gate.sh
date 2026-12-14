@@ -21,7 +21,7 @@ export PDA_SYNC_TEST_SQL_REQUIRED=1
 if [ -n "${PDA_GATE_LIVE_CMD:-}" ]; then
   exec bash -c "$PDA_GATE_LIVE_CMD"
 fi
-run=(crates/dl-agent-pda-sync/scripts/live-sql-host.sh parity_replay_live parity_oracle_live)
+run=("$PWD/crates/dl-agent-pda-sync/scripts/live-sql-host.sh" parity_replay_live parity_oracle_live)
 heavy=${HOME}/.claude/scripts/heavy.sh
 [ -x "$heavy" ] && run=("$heavy" "${run[@]}")
 exec "${run[@]}"

@@ -18,14 +18,16 @@ use std::collections::HashMap;
 
 use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
-    CommandStatus, OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckOpenPayload,
-    OrderCheckOwnerPayload, OrderCheckReopenPayload, OrderCheckResult, OrderCheckSplitPayload,
-    OrderCheckVoidClosedPayload, OrderCurrencyTenderPayload, OrderDepositSettlePayload,
-    OrderDiscountApplyPayload, OrderDiscountRemovePayload, OrderGiftcardTenderPayload,
-    OrderItemNotePayload, OrderItemPostPayload, OrderItemVoidPayload, OrderRoundingSetPayload,
-    OrderSendPayload, OrderTenderAddPayload, OrderTenderRemovePayload, OrderTipAddPayload,
-    SyncCommand, check_aggregate, money_command_types as m, order_aggregate,
-    order_command_types as o, table_command_types as t,
+    CommandStatus, OrderCheckCancelEmptyPayload, OrderCheckClosePayload, OrderCheckExpectation,
+    OrderCheckMergePayload, OrderCheckOpenPayload, OrderCheckOwnerPayload, OrderCheckReopenPayload,
+    OrderCheckResult, OrderCheckSplitPayload, OrderCheckVoidClosedPayload,
+    OrderCurrencyTenderPayload, OrderDepositSettlePayload, OrderDiscountApplyPayload,
+    OrderDiscountRemovePayload, OrderFocSettlePayload, OrderGiftcardTenderPayload,
+    OrderItemNotePayload, OrderItemPostPayload, OrderItemQtyPayload, OrderItemVoidPayload,
+    OrderItemsMovePayload, OrderPoNumberPayload, OrderRoundingSetPayload, OrderSendPayload,
+    OrderTableChangePayload, OrderTableTransferPayload, OrderTenderAddPayload,
+    OrderTenderRemovePayload, OrderTipAddPayload, SyncCommand, check_aggregate,
+    money_command_types as m, order_aggregate, order_command_types as o, table_command_types as t,
 };
 use dl_parity_oracle::rules::Rules;
 use dl_parity_oracle::{EXIT_DIFFERENT, EXIT_EQUAL, compare, exit_code, report};
@@ -131,6 +133,7 @@ struct Agent<'a> {
     line: i64,
     /// Second sale line of the split scenario (phase `baseline2`).
     line2: i64,
+    qty: &'static str,
 }
 
 impl Agent<'_> {
@@ -189,7 +192,7 @@ impl Agent<'_> {
             check_no: self.check,
             cashier: CASHIER.to_owned(),
             item_code: "TST01".to_owned(),
-            qty: dec("1"),
+            qty: dec(self.qty),
             seat_no: 0,
             price: dec("25000"),
             note: None,
@@ -405,6 +408,57 @@ impl Agent<'_> {
                     eprintln!("AGENT {} refused: {:?} {:?}", c.type_, r.status, r.reason);
                 }
             }
+            "merge" => {
+                // order.check_merge: the split's new check (the next LastCheck) goes back into the first one.
+                let source = self.check + 1;
+                let p = OrderCheckMergePayload {
+                    rvc_no: RVC,
+                    target_check_no: self.check,
+                    source_check_no: source,
+                    cashier: CASHIER.to_owned(),
+                    checks: vec![
+                        OrderCheckExpectation {
+                            check_no: self.check,
+                            expected: self.seen(),
+                        },
+                        OrderCheckExpectation {
+                            check_no: source,
+                            expected: self.t.seen_on(&self.db, source),
+                        },
+                    ],
+                };
+                let c = command(t::CHECK_MERGE, p.to_element(), &self.key(), None);
+                let r = deliver(&self.cfg, &c);
+                if r.status != CommandStatus::Applied {
+                    eprintln!("AGENT {} refused: {:?} {:?}", c.type_, r.status, r.reason);
+                }
+            }
+            "move" => {
+                // order.items_move: the first line goes from the source to the split's check (the next LastCheck).
+                let to = self.check + 1;
+                let p = OrderItemsMovePayload {
+                    rvc_no: RVC,
+                    from_check_no: self.check,
+                    to_check_no: to,
+                    trn_seqs: vec![self.line],
+                    cashier: CASHIER.to_owned(),
+                    checks: vec![
+                        OrderCheckExpectation {
+                            check_no: self.check,
+                            expected: self.seen(),
+                        },
+                        OrderCheckExpectation {
+                            check_no: to,
+                            expected: self.t.seen_on(&self.db, to),
+                        },
+                    ],
+                };
+                let c = command(t::ITEMS_MOVE, p.to_element(), &self.key(), None);
+                let r = deliver(&self.cfg, &c);
+                if r.status != CommandStatus::Applied {
+                    eprintln!("AGENT {} refused: {:?} {:?}", c.type_, r.status, r.reason);
+                }
+            }
             "note" => {
                 let p = OrderItemNotePayload {
                     rvc_no: RVC,
@@ -437,6 +491,30 @@ impl Agent<'_> {
                     change_base: dec("5000"),
                 };
                 self.money(m::CURRENCY_TENDER, p.to_element());
+            }
+            "qty" => {
+                let p = OrderItemQtyPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    trn_seq: self.line,
+                    qty: dec("2"),
+                    cashier: CASHIER.to_owned(),
+                };
+                let s = self.seen();
+                self.go(&command(o::ITEM_QTY, p.to_element(), &self.key(), Some(&s)));
+            }
+            "foc" => {
+                let p = OrderFocSettlePayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    cashier: CASHIER.to_owned(),
+                    trn_code: 900,
+                    trn_sub: 1,
+                    amount: dec("25000"),
+                    label: "OFFICE".to_owned(),
+                    note: Some("N1".to_owned()),
+                };
+                self.money(m::FOC_SETTLE, p.to_element());
             }
             "giftcard" => {
                 let p = OrderGiftcardTenderPayload {
@@ -480,6 +558,85 @@ impl Agent<'_> {
                 let s = self.seen();
                 self.go(&command(
                     o::CHECK_OWNER,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
+            }
+            // po.yaml: the PO text of the check (tmpInvoice.PONumber).
+            "po" => {
+                let p = OrderPoNumberPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    po_number: Some("GUEST PO 7".to_owned()),
+                };
+                let s = self.seen();
+                self.go(&command(
+                    t::PO_NUMBER,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
+            }
+            // table.yaml: change of the check's table and guests (frmTableInfo.EditTable).
+            "table" => {
+                let p = OrderTableChangePayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    table_no: "T02".to_owned(),
+                    num_guest: 4,
+                    cashier: CASHIER.to_owned(),
+                };
+                let s = self.seen();
+                self.go(&command(
+                    t::TABLE_CHANGE,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
+            }
+            "transfer" => {
+                let p = OrderTableTransferPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    to_table_no: "T02".to_owned(),
+                    cashier: CASHIER.to_owned(),
+                };
+                let s = self.seen();
+                self.go(&command(
+                    t::TABLE_TRANSFER,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
+            }
+            // po.yaml: the PO text of the check (tmpInvoice.PONumber).
+            "po" => {
+                let p = OrderPoNumberPayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    po_number: Some("GUEST PO 7".to_owned()),
+                };
+                let s = self.seen();
+                self.go(&command(
+                    t::PO_NUMBER,
+                    p.to_element(),
+                    &self.key(),
+                    Some(&s),
+                ));
+            }
+            // table.yaml: change of the check's table and guests (frmTableInfo.EditTable).
+            "table" => {
+                let p = OrderTableChangePayload {
+                    rvc_no: RVC,
+                    check_no: self.check,
+                    table_no: "T02".to_owned(),
+                    num_guest: 4,
+                    cashier: CASHIER.to_owned(),
+                };
+                let s = self.seen();
+                self.go(&command(
+                    t::TABLE_CHANGE,
                     p.to_element(),
                     &self.key(),
                     Some(&s),
@@ -670,6 +827,7 @@ fn replay(name: &str, text: &str) {
         check: 0,
         line: 0,
         line2: 0,
+        qty: if name == "item_qty" { "3" } else { "1" },
     };
     let rules = Rules::parse(RULES).unwrap();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -755,6 +913,21 @@ END;
 SELECT 0;"#;
 
 #[test]
+fn replay_merge() {
+    replay("merge", include_str!("../scenarios/merge.yaml"));
+}
+
+#[test]
+fn replay_items_move() {
+    replay("items_move", include_str!("../scenarios/items_move.yaml"));
+}
+
+#[test]
+fn replay_transfer() {
+    replay("transfer", include_str!("../scenarios/transfer.yaml"));
+}
+
+#[test]
 fn replay_note() {
     replay("note", include_str!("../scenarios/note.yaml"));
 }
@@ -775,6 +948,16 @@ fn replay_rounding() {
 }
 
 #[test]
+fn replay_table() {
+    replay("table", include_str!("../scenarios/table.yaml"));
+}
+
+#[test]
+fn replay_po() {
+    replay("po", include_str!("../scenarios/po.yaml"));
+}
+
+#[test]
 fn replay_tip() {
     replay("tip", include_str!("../scenarios/tip.yaml"));
 }
@@ -782,6 +965,16 @@ fn replay_tip() {
 #[test]
 fn replay_discount() {
     replay("discount", include_str!("../scenarios/discount.yaml"));
+}
+
+#[test]
+fn replay_item_qty() {
+    replay("item_qty", include_str!("../scenarios/item_qty.yaml"));
+}
+
+#[test]
+fn replay_foc() {
+    replay("foc", include_str!("../scenarios/foc.yaml"));
 }
 
 #[test]
