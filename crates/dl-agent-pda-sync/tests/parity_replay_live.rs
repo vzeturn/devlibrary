@@ -1021,7 +1021,6 @@ fn replay_cancelempty() {
 }
 
 #[test]
-#[ignore = "RT-2195: LastTrn and tmpTrn *R columns differ, not classified; see scenarios/README.md"]
 fn replay_currency() {
     replay("currency", include_str!("../scenarios/currency.yaml"));
 }

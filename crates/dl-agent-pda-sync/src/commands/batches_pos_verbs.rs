@@ -217,7 +217,13 @@ END;
 UPDATE dbo.tmpInvoice
    SET PaymentMode = @CT_PMode
  WHERE CheckNo = @CheckNo;
-EXEC dbo.UpdateTmpInvoice @CheckNo;
+-- POS WIN (Glob_Add_Trn) re-totals with UpdateSUMTmpInvoice while TaxByIClass is off (as TENDER_ADD; RT-3222): UpdateTmpInvoice
+-- re-prices the lines (*R columns 0.00 where POS WIN leaves NULL) and takes a LastTrn number. A store without the grant keeps UpdateTmpInvoice.
+IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+   AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;
 SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@CT_TrnSeq AS BIGINT) AS TrnSeq;"#;
 
 /// `member.points_balance`: `SUM(MemberPoint.Point)` of a member (POS WIN `frmMemberInfo`); read only.
