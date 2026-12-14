@@ -258,6 +258,11 @@ fn every_table_statement_resolves() {
     ok(b::MERGE_LINES, &t::merge_lines_parameters(&merge));
     ok(b::MERGE_LINE_INFO, &t::merge_line_info_parameters(&merge));
     ok(b::CANCEL_ORDER, &t::cancel_parameters(&merge));
+    ok(b::MERGE_LOG_MOVE, &t::merge_archive_parameters(&merge));
+    ok(
+        b::MERGE_ARCHIVE_SOURCE,
+        &t::merge_archive_parameters(&merge),
+    );
     ok(b::RE_CALC_BILL, &[Param::new("CheckNo", 9001i64)]);
     let mv = p::OrderItemsMovePayload {
         rvc_no: 4,

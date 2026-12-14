@@ -221,7 +221,7 @@ fn a_live_enroll_bootstraps_a_real_server_and_the_preflight_reads_it() {
     assert!(e.to_string().contains("The enrollment code was not used."));
 
     // The setup identity lists, reads the tables and the server.
-    let admin = Arc::new(SqlServerAdmin::new(pos.sa()));
+    let admin = Arc::new(SqlServerAdmin::new(pos.sa()).with_test_sql_encrypt());
     use dl_agent_pda_sync::bootstrap::SqlAdmin;
     assert!(
         admin

@@ -48,34 +48,22 @@ DECLARE @FS_NegAmount NUMERIC(16,0) = -@FS_Amount;
 DECLARE @FS_Desc NVARCHAR(100) = LEFT(CASE WHEN ISNULL(@Note, N'') = N'' THEN @Label ELSE @Label + N'/' + @Note END, 100);
 
 INSERT INTO dbo.tmpTrn
-    (NYear, NMonth, NDay, TrnSeq, CheckNo, TrnTime, Cashier, TrnCode, TrnSub,
-     ItemCode, TrnDesc, ItemPrice, BaseSub, BaseTax, BaseTTL, TrnOrg, TrnBase, TrnPref,
-     TrnQty, RVC, OrgCrCode, NewTrn, Refund, Status, OrderNo, OrgCheck, Rsv1)
+    (TrnSeq, CheckNo, OrgCheck, NewTrn, TrnTime, Cashier, TrnCode, TrnSub, ItemCode, ClassCode, GroupCode, ItemPrice,
+     TrnDesc, OrgCrCode, TaxNo, SrcNo, STaxNo, TrnQty, TrnOrg, TrnBase, BaseSub, BaseTax, BaseSTax, BaseSrc, BaseTTL,
+     NDay, NMonth, NYear, Refund, RVC, Status, OrderNo, TrnPref, OrgPrice, StsCode1, StsCode2, StsCode3, StsCode4,
+     AuthorCashier, Rsv1, Rsv2, Rsv3, Rsv4)
 VALUES
-    (@FS_IYear, @FS_IMonth, @FS_IDay, @FS_TrnSeq, @CheckNo, GETDATE(), @Cashier, @TrnCode, @TrnSub,
-     '0', LEFT(ISNULL(dbo.Unicode2TCVN(@FS_Desc), ''), 100), 0, 0, 0, @FS_NegAmount, @FS_NegAmount, @FS_NegAmount, 0,
-     1, @RVCNo, 1, 1, 0, 1, 0, @CheckNo, LEFT(ISNULL(dbo.Unicode2TCVN(@Note), ''), 50));
+    (@FS_TrnSeq, @CheckNo, @CheckNo, 1, GETDATE(), @Cashier, @TrnCode, @TrnSub, '0', 0, 0, 0,
+     LEFT(ISNULL(dbo.Unicode2TCVN(@FS_Desc), ''), 100), 0, 0, 0, 0, 0, @FS_NegAmount, @FS_NegAmount, 0, 0, 0, 0, @FS_NegAmount,
+     @FS_IDay, @FS_IMonth, @FS_IYear, 0, @RVCNo, 1, 0, @FS_NegAmount, 0, '', '', '', '', '', '', '', '', '');
 
-DECLARE @FS_NewPay TABLE (v BIGINT);
-DECLARE @FS_PaymentNo BIGINT;
-INSERT INTO @FS_NewPay(v) EXEC dbo.GetRVCSeqNumber 'LastPayment', @RVCNo, @Cashier, '';
-SELECT @FS_PaymentNo = v FROM @FS_NewPay;
-
-INSERT INTO dbo.tmpPayment
-    (PaymentNo, TrnNo, CheckNo, PayTime, Cashier, PmtCode, PmtApp, CrCode,
-     PmtDesc, PmtRef, AmountORG, AmountBase, AmountPref, RVC, Status, PYear, PMonth, PDay)
-VALUES
-    (@FS_PaymentNo, @FS_TrnSeq, @CheckNo, GETDATE(), @Cashier, @TrnCode, 1, 1,
-     'FOC', LEFT(ISNULL(@Note, N''), 30),
-     @FS_Amount, @FS_Amount, 0,
-     @RVCNo, 1, @FS_IYear, @FS_IMonth, @FS_IDay);
-
+-- POS WIN frmPayCash: a FOC writes no tmpPayment row; the invoice carries the mode, the note and the FOC label as PaymentType.
 UPDATE dbo.tmpInvoice
    SET PaymentMode = ISNULL(@FS_PMode, 'FOC'),
-       PaymentType = CASE WHEN ISNULL(@FS_PType, '') <> '' THEN @FS_PType ELSE PaymentType END,
+       PaymentType = LEFT(ISNULL(@Label, N''), 20),
        PaymentInfo = LEFT(ISNULL(@Note, N''), 50)
  WHERE CheckNo = @CheckNo;
 
-EXEC dbo.UpdateTmpInvoice @CheckNo;
+EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
 
 SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@FS_TrnSeq AS BIGINT) AS TrnSeq;"#;

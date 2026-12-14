@@ -1,0 +1,87 @@
+# RT-2195 batch 2 (card tender), branch A of the parity oracle (ADR 0244): SQL replay of POS WIN 6.091.
+# Citations are line numbers of ilspy-6091/SMILE_POS_Win-6091.ilspy.cs (method + line), transcribed from the
+# decompile only, not from the agent's batches*.rs. Restricted YAML: "pos_win_sql:" list of
+# "- cite:", optional "capture: <name>" (first column of the first row, used as {name}), "sql: |" block.
+# Built-ins: {rvc}=1 {clerk}=TST {wsid}=1 {y} {m} {d} (Para CurYear/CurMonth/CurDay),
+# Captures in this file: {ctrn} (card line TrnSeq), {cno} (CloseNumber).
+# Card type 1 = the CCardDef row POS WIN would list (frmPayCash 101798, UI only, not seeded); PaymentInfo '1234'
+# is required for C.CARD (101301). POS WIN posts no tmpPayment row for a card (no Add_Pmt in 101518-101546).
+# {seq} = LastCheck sequence, {check} = rvc*100000000 + {seq}, {trn} = LastTrn sequence.
+scenario: item_qty
+seed_sql: |
+  insert into IClassDef(ClsCode,SLevel,TaxClass) values(1,0,0);
+  insert into TransactionCode(TrnCode,TrnSubCode) values(100,0);
+  insert into TransactionCode(TrnCode,TrnSubCode) values(400,0);
+  SET IDENTITY_INSERT dbo.PaymentMode ON;
+  INSERT dbo.PaymentMode (PNo, PMode, PDesc, POrder, PType, Interface, isActive, TrnCode, TrnSub, ZeroPayment, IntFolio) VALUES (2, 'C.CARD', 'Credit Card', 2, 'C.CARD', 0, 1, 400, 0, 0, '');
+  SET IDENTITY_INSERT dbo.PaymentMode OFF;
+pos_win_sql:
+  - cite: "mdlMain.CreateNewCheck 163000 (sub table)"
+    sql: |
+      select Coalesce(max(SubTableNo),0) as MSub from tmpInvoice where TableNo='T01' and RVC={rvc}
+  - cite: "mdlMain.CreateNewCheck 163010 (CurYear/CurMonth/CurDay are read from Para)"
+    sql: |
+      Select ParaStr from Para where RVC={rvc} And ParaName='CurYear'
+  - cite: "mdlMain.CreateNewCheck 163015 (exchange rate)"
+    sql: |
+      select ExRate from CurrencyDef where CrPref=1
+  - cite: "mdlMain.GetTrnSeq 161544 (LastCheck, not gTrnSeqByTS)"
+    capture: seq
+    sql: |
+      Exec GetRVCSeqNumber 'LastCheck',{rvc},'{clerk}','{wsid}'
+  - cite: "mdlMain.CreateNewCheck 163060 (tmpInvoice insert)"
+    sql: |
+      Insert Into tmpInvoice(CheckNo,OpenTime,OpenBy,SubTotal,Discount,Surcharge,BeforeTax,TaxTotal,TotalPref,TotalBase,TotalPaid,INVStatus,TaxOmit,RVC,Status,IYear,IMonth,IDay,WSID,INVType,TableNo,SubTableNo,NGuest,NChild,MealPeriod,ShiftPeriod,PONumber,ExRate,CardNumber,MemberID,MemberSubID,StsCode1,StsCode2,StsCode3,StsCode4,StsCode5,StsCode6,StsCode7,StsCode8,RoomCode,ClientCode) Values({check},GetDate(),'{clerk}',0,0,0,0,0,0,0,0,101,0,{rvc},1,{y},{m},{d},'{wsid}',0,'T01',1,2,0,1,1,'',1,'','','0','','','','','','','','','','')
+  - cite: "mdlMain.CreateNewCheck 163085 (tmpTaxTable)"
+    sql: |
+      Insert Into tmpTaxTable(TCheckNo,RVC,Company,Address,ClientVAT) Values({check},{rvc},'','','')
+  - cite: "mdlMain.CreateNewCheck 163090 (tmpInvoiceInfo)"
+    sql: |
+      Insert Into tmpInvoiceInfo(CheckNo) Values({check})
+  - cite: "mdlMain.CreateNewCheck 163103 (CheckActivities)"
+    sql: |
+      Insert into CheckActivities(AYear,AMonth,ADay,sTime,RVC,Cashier,CheckNo,Activity,ActCode) Values({y},{m},{d},getdate(),{rvc},'{clerk}',{check},'New Check',1)
+  - cite: "mdlMain.GetTrnSeq 161544 (LastTrn, called at 80320 before the post)"
+    capture: trn
+    sql: |
+      Exec GetRVCSeqNumber 'LastTrn',{rvc},'{clerk}','{wsid}'
+  - cite: "frmCheckPostItem.PostItem 60746 / tmStart_Tick 60760 (vendor proc)"
+    sql: |
+      Exec PostItem {check},{trn},'{clerk}','TST01','Test Coffee',25000,3,1,0,'',0,''
+  - cite: "frmCheck.mSendOrder 17181 (OrderHold; PrintOrder 170758 is printer/KDS work, not replayed)"
+    sql: |
+      Update OrderHold Set HoldStatus=9 From (Select nSeq as mSeq from OrderHold Where CheckNo={check} And HoldStatus=0) U Where nSeq=mSeq
+  - cite: "frmCheck.HideCheck 17099 (tax sums)"
+    sql: |
+      Exec UpdateSUMTmpInvoice {check}
+  - cite: "frmCheck.HideCheck 17120 (last change)"
+    sql: |
+      Update tmpInvoice Set LastChgTime=GetDate(),LastChgCashier='{clerk}' Where CheckNo={check}
+  - cite: "frmCheck.HideCheck 17130 (status 101 to 102)"
+    sql: |
+      Update tmpInvoice Set INVStatus=102 Where (INVStatus=101 Or INVStatus=103) And CheckNo={check}
+  - cite: "frmCheck.HideCheck 17133 (status 901 to 902)"
+    sql: |
+      Update tmpInvoice Set INVStatus=902 Where (INVStatus=901 Or INVStatus=903) And CheckNo={check}
+  - cite: "frmCheck.HideCheck 17139"
+    sql: |
+      Insert into tmpTrnInfo(CheckNo,TrnNo,ChkQty,POrderTime) select N.CheckNo,N.TrnSeq,N.TrnQty,GetDate() From tmpTrn N Left join tmpTrnInfo F on N.TrnSeq = F.TrnNo where N.CheckNo={check} And F.TrnNo is null
+  - cite: "frmCheck.HideCheck 17145"
+    phase: baseline
+    sql: |
+      Update tmpTrn Set NewTrn=0 from (Select TrnSeq as nSeq from tmpTrn Where CheckNo={check}) U Where TrnSeq=nSeq
+  - cite: "frmCheck.cmdChgQty_Click 21706-21717 (3 -> 2: SplitTrn(bAuto false, nSplQty=1, check, check, seq, bUpdateInvoice true, bChgQty true)); mdlMain.SplitTrn 161779-161985 (bChgQty: no copy line, tax-class branch skipped for TaxNo 0). Formulas transcribed in T-SQL (double arithmetic, 2 parts: num=2, num2=1, num3=TrnQty)"
+    phase: qty
+    sql: |
+      DECLARE @Q float,@Src float,@Tax float,@STax float,@TTL float,@Org float,@Pref float,@Base float;
+      Select @Q=TrnQty,@Src=BaseSrc,@Tax=BaseTax,@STax=BaseSTax,@TTL=BaseTTL,@Org=TrnOrg,@Pref=TrnPref,@Base=TrnBase From tmpTrn Where TrnSeq={trn};
+      DECLARE @q1 float=1;
+      DECLARE @n19 float=ROUND(@Src/@Q*@q1,0),@n20 float=ROUND(@Tax/@Q*@q1,0),@n21 float=ROUND(@STax/@Q*@q1,0),@n22 float=ROUND(@TTL/@Q*@q1,0),@n24 float=ROUND(@Org/@Q*@q1,0),@n25 float=ROUND(@Pref/@Q*@q1,0),@n26 float=ROUND(@Base/@Q*@q1,0);
+      DECLARE @n27 float=@Src-@n19,@n28 float=@Tax-@n20,@n29 float=@STax-@n21,@n30 float=@TTL-@n22,@n32 float=@Org-@n24,@n33 float=@Pref-@n25,@n34 float=@Base-@n26;
+      DECLARE @n31 float=@n30-@n27-@n28-@n29;
+      Insert into TrnActivities(tTime,RVC,Cashier,CheckNo,ToCheckNo,TrnNo,ActCode,ActName,TrnAmount) Select GetDate(),{rvc},'{clerk}',CheckNo,CheckNo,TrnSeq,4,'SPLIT',BaseTTL From tmpTrn Where TrnSeq = {trn};
+      Update tmpTrn set BaseSub=@n31,BaseSrc=@n27,BaseSTax=@n29,BaseTax=@n28,BaseTTL=@n30,TrnOrg=@n32,TrnBase=@n34,TrnPref=@n33,TrnQty=@Q-@q1,Split=1 Where TrnSeq={trn};
+  - cite: "mdlMain.SplitTrn 161968-161973 (bUpdateInvoice, gTaxByIClass off)"
+    sql: |
+      Exec UpdateSUMTmpInvoice {check}
+      Update tmpInvoiceInfo Set CurLine=0 where CurLine is not null And CheckNo={check}

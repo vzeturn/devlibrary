@@ -173,7 +173,7 @@ fn smile_pos_bootstraps_captures_and_applies_one_kds_command_exactly_once() {
     // The bootstrap steps as the administrator, on the vendor-shaped database.
     let bootstrapper = SqlBootstrapper::new(
         Arc::new(LocalSqlDiscovery::new(&Logger::none())),
-        Arc::new(SqlServerAdmin::new(pos.admin_credential())),
+        Arc::new(SqlServerAdmin::new(pos.admin_credential()).with_test_sql_encrypt()),
         SchemaFingerprint::new(SyncCatalog::load().unwrap(), 0.85),
         env.secrets.clone(),
         &env.log,

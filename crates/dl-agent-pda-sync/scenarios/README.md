@@ -68,12 +68,12 @@ on every host).
 | order.check_owner | replayed | owner |
 | order.currency_tender | ignored | currency; see below |
 | order.giftcard_tender | ignored | giftcard; see below |
-| order.foc_settle | open | ILSPY frmFOCMode 19472, 68405, 68615-69242 |
-| order.check_merge | open | ILSPY 20140-20148: `Update tmpTrn set CheckNo`, `Update tmpTrnInfo set CheckNo`, `Update tmpInvoice set NGuest=NGuest+..`, then an invoice copy |
+| order.foc_settle | replayed (RT-3190) | ILSPY frmFOCMode 19472, 68405, 68615-69242 |
+| order.check_merge | replayed (RT-3190) | ILSPY 20140-20148: `Update tmpTrn set CheckNo`, `Update tmpTrnInfo set CheckNo`, `Update tmpInvoice set NGuest=NGuest+..`, then an invoice copy |
 | order.po_number | open | ILSPY 77590-77603 `CheckInfoUpdate`, 145266-145269, 154501 |
 | order.table_change | open | ILSPY cmdChangeTable_Click 21489, SQL not read |
 | order.covers | N/A (probably) | only `Update tmpInvoice Set NGuest=1` at ILSPY 127325/130270 found |
-| order.items_move (existing target check), order.table_transfer, order.item_qty | needs owner | no matching SQL found by search of the decompile |
+| order.item_qty | needs owner | no matching SQL found by search of the decompile |
 | order.room_charge | needs owner | PostToSmile needs an FO database fixture |
 | order.combo_post | left | frmChoicePost not decompiled |
 | order.check_lock | left | no statement-level POS WIN transcription |

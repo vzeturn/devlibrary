@@ -111,7 +111,7 @@ fn rows_deleted_while_no_agent_ran_are_tombstoned_within_one_verify_cycle() {
     // 010–090 as the administrator; everything after as pda_sync.
     let bootstrapper = SqlBootstrapper::new(
         Arc::new(LocalSqlDiscovery::new(&Logger::none())),
-        Arc::new(SqlServerAdmin::new(pos.admin_credential())),
+        Arc::new(SqlServerAdmin::new(pos.admin_credential()).with_test_sql_encrypt()),
         SchemaFingerprint::new(SyncCatalog::load().unwrap(), 0.85),
         env.secrets.clone(),
         &env.log,

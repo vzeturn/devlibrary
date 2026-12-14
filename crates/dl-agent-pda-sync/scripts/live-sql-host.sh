@@ -11,6 +11,8 @@
 # test-sql-mode).
 # Use live-sql.sh for the containerised two-version run; this one is for a quick per-verb pass under heavy.sh.
 set -u
+# RT-3190: a non-login shell (heavy.sh job) has no ~/.cargo/bin on PATH: `cargo: command not found` (rc 127).
+command -v cargo >/dev/null 2>&1 || PATH="$HOME/.cargo/bin:$PATH"
 [ $# -gt 0 ] || { echo "usage: live-sql-host.sh <test-binary>... [-- <libtest args>]" >&2; exit 64; }
 TESTS=()
 while [ $# -gt 0 ] && [ "$1" != "--" ]; do TESTS+=(--test "$1"); shift; done
