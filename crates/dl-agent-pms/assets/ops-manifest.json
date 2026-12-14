@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "a1acdb3aca5ae498ee1473028afe9cc2a47760d4132cf3956335d407d7fb4c32",
+  "allowlist_hash": "b5a10ea07360654d19b126f276ab7ffb21b1604856de0037e8beb354321edf72",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -308,6 +308,11 @@
     "SMILE_Bo_UserDefineDefSave",
     "SMILE_Bo_GlDeleteBudgetHex",
     "SMILE_Bo_GlGetBudget",
+    "SMILE_Bo_GlTrialBalance",
+    "SMILE_Bo_GlAllocLog",
+    "SMILE_Bo_GlAllocLogRows",
+    "SMILE_Bo_GlAllocLogCreate",
+    "SMILE_Bo_GlAllocLogDelete",
     "SMILE_Bo_GlUpsertBudget",
     "SMILE_Pur_MstLastPrice",
     "SMILE_Pur_MstMinMax",
@@ -44519,6 +44524,165 @@
               "type": "varchar",
               "arg": "toDate",
               "size": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.trialBalance",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlTrialBalance",
+          "params": [
+            {
+              "name": "FromPeriod",
+              "type": "int",
+              "arg": "fromPeriod",
+              "nullable": true
+            },
+            {
+              "name": "ToPeriod",
+              "type": "int",
+              "arg": "toPeriod",
+              "nullable": true
+            },
+            {
+              "name": "OmitZero",
+              "type": "bit",
+              "arg": "omitZero",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.allocLog",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlAllocLog",
+          "params": [
+            {
+              "name": "Account",
+              "type": "varchar",
+              "arg": "account",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "IncludeDeleted",
+              "type": "bit",
+              "arg": "includeDeleted",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.allocLogRows",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlAllocLogRows",
+          "params": [
+            {
+              "name": "SeqNo",
+              "type": "int",
+              "arg": "seqNo"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.allocLogCreate",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlAllocLogCreate",
+          "params": [
+            {
+              "name": "Account",
+              "type": "varchar",
+              "arg": "account",
+              "size": 30
+            },
+            {
+              "name": "Notes",
+              "type": "varchar",
+              "arg": "notes",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "TrnSeqs",
+              "type": "varchar",
+              "arg": "trnSeqs",
+              "size": "max"
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.allocLogDelete",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlAllocLogDelete",
+          "params": [
+            {
+              "name": "SeqNo",
+              "type": "int",
+              "arg": "seqNo"
+            },
+            {
+              "name": "DeleteNotes",
+              "type": "varchar",
+              "arg": "deleteNotes",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
             }
           ]
         }

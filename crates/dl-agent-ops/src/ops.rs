@@ -1294,8 +1294,37 @@ mod tests {
                 "fo.report.list.tenDayForecast@1",
                 "fo.report.list.resForecast@1",
                 "fo.report.list.dailyOccupancyPace@1",
+                "bo.gl.trialBalance@1",
+                "bo.gl.allocLog@1",
+                "bo.gl.allocLogRows@1",
+                "bo.gl.allocLogCreate@1",
+                "bo.gl.allocLogDelete@1",
             ]
         );
+        // RT-3020: the 454 trial balance on a site is one idempotent read of SMILE_Bo_GlTrialBalance
+        // (period range and zero-row switch, all optional) and the proc is on the allowlist.
+        let tb = m.lookup("bo.gl.trialBalance").unwrap();
+        assert_eq!((tb.kind.as_str(), tb.idempotent), ("read", true));
+        assert_eq!(tb.target_db.as_deref(), Some("SMILE_BO"));
+        assert_eq!(tb.calls.len(), 1);
+        assert_eq!(tb.calls[0].proc_name, "SMILE_Bo_GlTrialBalance");
+        let tbargs: Vec<&str> = tb.calls[0].params.iter().map(|p| p.arg.as_str()).collect();
+        assert_eq!(tbargs, ["fromPeriod", "toPeriod", "omitZero"]);
+        assert!(m.allowed("smile_bo_gltrialbalance"));
+        // RT-3020: the GL allocation log is two reads and two writes of site procs of smile_bo_gl_alloc_log.sql.
+        for (name, kind, proc_name) in [
+            ("bo.gl.allocLog", "read", "SMILE_Bo_GlAllocLog"),
+            ("bo.gl.allocLogRows", "read", "SMILE_Bo_GlAllocLogRows"),
+            ("bo.gl.allocLogCreate", "write", "SMILE_Bo_GlAllocLogCreate"),
+            ("bo.gl.allocLogDelete", "write", "SMILE_Bo_GlAllocLogDelete"),
+        ] {
+            let op = m.lookup(name).unwrap();
+            assert_eq!(op.kind, kind, "{name}");
+            assert_eq!(op.target_db.as_deref(), Some("SMILE_BO"), "{name}");
+            assert_eq!(op.calls.len(), 1, "{name}");
+            assert_eq!(op.calls[0].proc_name, proc_name, "{name}");
+            assert!(m.allowed(&proc_name.to_lowercase()), "{name}");
+        }
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its
         // ComputerName is a manifest constant, the rest are caller args.
         let login = m.lookup("fo.clerk.login").unwrap();
