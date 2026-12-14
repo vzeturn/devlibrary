@@ -411,3 +411,36 @@ fn refuses_bad_grouping() {
         "unknown key refused"
     );
 }
+
+/// RT-3208: the SQL the agent builds equals azolo-pms's in-process literals (RT-3194).
+#[test]
+fn daily_revenue_list_sql_equals_the_pms_literals() {
+    let m = Manifest::load().expect("embedded manifest");
+    let sql = |name: &str| -> Vec<String> {
+        let op = m.lookup(name).expect("op");
+        op.calls
+            .iter()
+            .map(|c| c.select.as_ref().expect("select call").sql())
+            .collect()
+    };
+    assert_eq!(
+        sql("fo.report.list.drDetailTable"),
+        [
+            "SELECT TOP (10000) [TransactionDate], [Account], [Code], [DbAmount], [CrAmount], [DbOpen], [CrOpen], [Sts1], [Sts2], [SeqNo], [MemberID], [HotelID] FROM [dbo].[DRDetailTable] WHERE [TransactionDate] >= @fromDate AND [TransactionDate] < @toExclusive ORDER BY [TransactionDate], [SeqNo]"
+        ]
+    );
+    assert_eq!(
+        sql("fo.report.list.postedItemRevenue"),
+        [
+            "SELECT TOP (10000) [TrnDate], [ICode], [FOC], [HotelID] FROM [dbo].[ItemPosted] WHERE [TrnDate] >= @fromDate AND [TrnDate] < @toExclusive ORDER BY [TrnDate], [ICode]",
+            "SELECT TOP (10000) [ICode], [IName], [IUnit] FROM [dbo].[ItemList] ORDER BY [ICode]",
+            "SELECT TOP (10000) [UnitCode], [UnitName] FROM [dbo].[ItemUnit] ORDER BY [UnitCode]",
+        ]
+    );
+    assert_eq!(
+        sql("fo.report.list.clientSegments"),
+        [
+            "SELECT TOP (10000) [ClientCode], [Origin], [MSegment], [MBusiness], [MChanel], [GEO1], [GEO2], [HotelID] FROM [dbo].[ClientSts] ORDER BY [ClientCode]"
+        ]
+    );
+}

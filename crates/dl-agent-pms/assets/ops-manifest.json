@@ -984,6 +984,19 @@
       ]
     },
     {
+      "name": "ClientSts",
+      "columns": [
+        "ClientCode",
+        "GEO1",
+        "GEO2",
+        "HotelID",
+        "MBusiness",
+        "MChanel",
+        "MSegment",
+        "Origin"
+      ]
+    },
+    {
       "name": "CnfList",
       "columns": [
         "bkSts",
@@ -1166,7 +1179,17 @@
     {
       "name": "DRDetailTable",
       "columns": [
+        "Account",
+        "Code",
+        "CrAmount",
+        "CrOpen",
+        "DbAmount",
+        "DbOpen",
         "HotelID",
+        "MemberID",
+        "SeqNo",
+        "Sts1",
+        "Sts2",
         "TransactionDate"
       ]
     },
@@ -42318,6 +42341,168 @@
             "aggregates": [],
             "group_by": [],
             "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.drDetailTable",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "DRDetailTable",
+            "columns": [
+              "TransactionDate",
+              "Account",
+              "Code",
+              "DbAmount",
+              "CrAmount",
+              "DbOpen",
+              "CrOpen",
+              "Sts1",
+              "Sts2",
+              "SeqNo",
+              "MemberID",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "TransactionDate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "TransactionDate",
+                "op": "<",
+                "param": {
+                  "name": "toExclusive",
+                  "type": "date",
+                  "arg": "toExclusive"
+                }
+              }
+            ],
+            "order_by": [
+              "TransactionDate",
+              "SeqNo"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.postedItemRevenue",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ItemPosted",
+            "columns": [
+              "TrnDate",
+              "ICode",
+              "FOC",
+              "HotelID"
+            ],
+            "where": [
+              {
+                "column": "TrnDate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "TrnDate",
+                "op": "<",
+                "param": {
+                  "name": "toExclusive",
+                  "type": "date",
+                  "arg": "toExclusive"
+                }
+              }
+            ],
+            "order_by": [
+              "TrnDate",
+              "ICode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "ItemList",
+            "columns": [
+              "ICode",
+              "IName",
+              "IUnit"
+            ],
+            "where": [],
+            "order_by": [
+              "ICode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "ItemUnit",
+            "columns": [
+              "UnitCode",
+              "UnitName"
+            ],
+            "where": [],
+            "order_by": [
+              "UnitCode"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.clientSegments",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ClientSts",
+            "columns": [
+              "ClientCode",
+              "Origin",
+              "MSegment",
+              "MBusiness",
+              "MChanel",
+              "GEO1",
+              "GEO2",
+              "HotelID"
+            ],
+            "where": [],
+            "order_by": [
+              "ClientCode"
+            ],
+            "max_rows": 10000
           }
         }
       ]
