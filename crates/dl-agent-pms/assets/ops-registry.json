@@ -4814,7 +4814,10 @@
         "bo.config.delete.accountMap",
         "bo.gl.get.trnAgg",
         "bo.gl.get.relAgg",
-        "bo.gl.get.closingTypes"
+        "bo.gl.get.closingTypes",
+        "bo.gl.get.trnRows",
+        "bo.gl.get.jvHeaders",
+        "bo.gl.get.relRows"
       ]
     },
     "azolo-einvoice": {
