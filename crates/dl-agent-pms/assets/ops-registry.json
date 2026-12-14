@@ -57958,7 +57958,7 @@
       "calls": [
         {
           "stmt": "pos.payment.add.foc",
-          "sha256": "53897754907a62b8f4fcd54fcc8b21372f09f62c363ef389d71f2c70678fce45",
+          "sha256": "455fcef5e935b0932bd7d797e79241575bdc6d2e656291fce59013fa2356ba7e",
           "params": [
             {
               "name": "RVCNo",
@@ -58434,7 +58434,7 @@
       "calls": [
         {
           "stmt": "pos.payment.add.giftCard",
-          "sha256": "4803b0ca787972f748d0f28050663c19bff60799afe0ab08f1ca27c45599c59f",
+          "sha256": "566c48ce2d106c38fe9deb7ceec6a1554242e63c1c3b3c0d6ef11e686d1239b8",
           "params": [
             {
               "name": "RVCNo",
@@ -58486,7 +58486,7 @@
       "calls": [
         {
           "stmt": "pos.payment.add.currency",
-          "sha256": "939137e7ef54ecf93e6164c9bc2c1b9958c2c8c0de063032ed7dc270cff15cb2",
+          "sha256": "b502ddee32b2149de6233d6ee07ecea6e43387c326efb1e5b4d5ef149e806566",
           "params": [
             {
               "name": "RVCNo",
@@ -61817,8 +61817,8 @@
         },
         {
           "stmt": "pos.check.get.missingColumns",
-          "variant": "n6",
-          "sha256": "7db9e48f1f59e7c84c1761e048b9f4897412c046fbd061fcfd86038f49ec6e0c",
+          "variant": "n5",
+          "sha256": "fd6b7f264ebc7de66ec0377050c8217899044886cd43f013f80a11e26234f3bf",
           "params": [
             {
               "name": "t#",
@@ -62070,7 +62070,7 @@
         {
           "stmt": "pos.check.change.tableTransfer",
           "variant": "lineInfo",
-          "sha256": "ae9c8e9de985aa84e3cb364a7abdc485cc1a3b1f14954f4907d1d6f49111c16f",
+          "sha256": "fd9c9147f1f53ab353b0a5d898f64d302170478441ee8d7abbad34727ee644ab",
           "params": [
             {
               "name": "ToTableNo",
@@ -62100,6 +62100,33 @@
       "timeout_ms": 15000,
       "idempotent": true,
       "calls": [
+        {
+          "stmt": "pos.check.change.merge",
+          "variant": "archive",
+          "sha256": "0b9942bda7ca75eda55276ee813e668436236b322b4be5051c0b48984d041d04",
+          "params": [
+            {
+              "name": "Target",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Source",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CancelBy",
+              "type": "nvarchar",
+              "nullable": false
+            }
+          ]
+        },
         {
           "stmt": "pos.check.change.merge",
           "variant": "lineInfo",
@@ -62135,6 +62162,33 @@
             {
               "name": "RVCNo",
               "type": "int",
+              "nullable": false
+            }
+          ]
+        },
+        {
+          "stmt": "pos.check.change.merge",
+          "variant": "logMove",
+          "sha256": "8392a1a21661e05c81bef96c2cc8e23d0132460213b95a68e93af56b18be6e83",
+          "params": [
+            {
+              "name": "Target",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "Source",
+              "type": "bigint",
+              "nullable": false
+            },
+            {
+              "name": "RVCNo",
+              "type": "int",
+              "nullable": false
+            },
+            {
+              "name": "CancelBy",
+              "type": "nvarchar",
               "nullable": false
             }
           ]

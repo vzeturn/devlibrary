@@ -1,7 +1,8 @@
 # RT-2195 round 2: POS WIN side of `gift-card.md`. Same format and built-ins as cash.yaml; the baseline
 # (open, post, send) is copied from cash.yaml. Statements after it come from docs/pos-win-verbs/gift-card.md only.
-# Flow: card balance 100000, 25000 drawn for the whole bill. ASSUMED (not in the spec): the Add_Trn arguments the spec
-# does not name are those cash.yaml passes (TrnSub 0, TrnPref = amount); AccountID is the MoneyCardAccount.AccountID.
+# Flow: card balance 100000, 25000 drawn for the whole bill. RT-3222: the 720 line follows the decompiled Add_Trn call
+# (frmMoneyCardPay.cmdOK_Click 1594, TrnPref 0); AccountID is the MoneyCardAccount.AccountID. frmPayment.PayMoneyCard
+# 8795-8799 then runs PostPayment for a whole-bill draw: that settle/close is order.check_close, not replayed here.
 scenario: giftcard
 seed_sql: |
   insert into IClassDef(ClsCode,SLevel,TaxClass) values(1,0,0);
@@ -72,8 +73,8 @@ pos_win_sql:
   - cite: "gift-card.md write 1 (frmMoneyCardPay cmdOK_Click 51500-51560 / LocalAddTrn 165741): MoneyCardTrn 301"
     sql: |
       Insert into MoneyCardTrn(TrnType,RVC,CheckNo,Notes,TrnAmount,TrnTime,TrnDate,Cashier,ShiftNo,AccountID) Values(301,{rvc},{check},'{ctrn}',-25000,GetDate(),DATEFROMPARTS({y},{m},{d}),'{clerk}',1,'A1')
-  - cite: "gift-card.md write 2: tmpTrn TrnCode 720, ItemCode 'GC', TrnDesc default 'Gift Card' + ' *' + last 4, amount = -amount (column list as cash.yaml Glob_Add_Trn 163150)"
+  - cite: "RT-3222 decompile (RE/pos-win-6091 src; Rsv3 = nAddedSeq, the MoneyCardTrn identity LocalAddTrn 472-476 reads back: 2, the seed row is 1): frmMoneyCardPay.cmdOK_Click 1594 Add_Trn(720,0,'GC',0,0,desc,qty 0,price 0,orgprice 0,-amt,-amt,APref 0,0,0,0,0,0,0,0,-amt,OrgCr '0',sSts1 balance-after,sSts2 AccountID,'',sSts '',auth '',nTrnSeq,'','',Rsv3 nAddedSeq) -> mdlMain.Glob_Add_Trn 2407-2455 (UpdateSUMTmpInvoice appended while TaxByIClass is off)"
     phase: giftcard
     sql: |
-      Insert into tmpTrn(TrnSeq,CheckNo,OrgCheck,NewTrn,TrnTime,Cashier,TrnCode,TrnSub,ItemCode,ClassCode,GroupCode,ItemPrice,TrnDesc,OrgCrCode,TaxNo,SrcNo,STaxNo,TrnQty,TrnOrg,TrnBase,BaseSub,BaseTax,BaseSTax,BaseSrc,BaseTTL,NDay,NMonth,NYear,Refund,RVC,Status,OrderNo,TrnPref,OrgPrice,StsCode1,StsCode2,StsCode3,StsCode4,AuthorCashier,Rsv1,Rsv2,Rsv3,Rsv4) Values({ctrn},{check},{check},1,GetDate(),'{clerk}',720,0,'GC',0,0,0,'Gift Card *1234',0,0,0,0,0,-25000,-25000,0,0,0,0,-25000,{d},{m},{y},0,{rvc},1,0,-25000,0,'','','','','','','','','')
+      Insert into tmpTrn(TrnSeq,CheckNo,OrgCheck,NewTrn,TrnTime,Cashier,TrnCode,TrnSub,ItemCode,ClassCode,GroupCode,ItemPrice,TrnDesc,OrgCrCode,TaxNo,SrcNo,STaxNo,TrnQty,TrnOrg,TrnBase,BaseSub,BaseTax,BaseSTax,BaseSrc,BaseTTL,NDay,NMonth,NYear,Refund,RVC,Status,OrderNo,TrnPref,OrgPrice,StsCode1,StsCode2,StsCode3,StsCode4,AuthorCashier,Rsv1,Rsv2,Rsv3,Rsv4) Values({ctrn},{check},{check},1,GetDate(),'{clerk}',720,0,'GC',0,0,0,'Gift Card *1234',0,0,0,0,0,-25000,-25000,0,0,0,0,-25000,{d},{m},{y},0,{rvc},1,0,0,0,'75000','A1','','','','','','2','')
       Exec UpdateSUMTmpInvoice {check}

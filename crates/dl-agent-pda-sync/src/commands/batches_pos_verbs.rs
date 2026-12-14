@@ -56,15 +56,25 @@ DECLARE @GC_Desc NVARCHAR(100) = LEFT(@GC_Name + N' *' + RIGHT(RTRIM(@CardID), 4
 
 INSERT INTO dbo.MoneyCardTrn (TrnType, RVC, CheckNo, Notes, TrnAmount, TrnTime, TrnDate, Cashier, ShiftNo, AccountID)
 VALUES (301, @RVCNo, @CheckNo, CAST(@GC_TrnSeq AS VARCHAR(20)), -@Amount, @MC_Now, @MC_TrnDate, @Cashier, @MC_Shift, @MC_AccountID);
+-- mdlMoneyCard.LocalAddTrn 472-476 reads the new MoneyCardTrn identity back; frmMoneyCardPay.cmdOK_Click 1590 uses 1 when none.
+DECLARE @MC_TrnSeq BIGINT = ISNULL(CAST(SCOPE_IDENTITY() AS BIGINT), 0);
+IF @MC_TrnSeq = 0 SET @MC_TrnSeq = 1;
+-- StsCode1 = card balance after the draw (cmdOK_Click 1594, nCardBalance - num as text, no trailing zeros).
+DECLARE @GC_BalanceAfter VARCHAR(40) = REPLACE(RTRIM(REPLACE(REPLACE(RTRIM(REPLACE(
+    CAST(CAST(@GC_Balance - @Amount AS NUMERIC(19,4)) AS VARCHAR(40)), '0', ' ')), ' ', '0'), '.', ' ')), ' ', '.');
 
+-- The 720 line as frmMoneyCardPay.cmdOK_Click 1594 calls Add_Trn and mdlMain.Glob_Add_Trn 2407-2450 writes it:
+-- TrnQty 0, OrgCrCode 0, APref 0, StsCode1 balance after, StsCode2 AccountID, StsCode4 '' (void reason only), Rsv3 identity.
 INSERT INTO dbo.tmpTrn
-    (NYear, NMonth, NDay, TrnSeq, CheckNo, TrnTime, Cashier, TrnCode, TrnSub,
-     ItemCode, TrnDesc, ItemPrice, BaseSub, BaseTax, BaseTTL, TrnOrg, TrnBase, TrnPref,
-     TrnQty, RVC, OrgCrCode, NewTrn, Refund, Status, OrderNo, OrgCheck, Rsv1)
+    (TrnSeq, CheckNo, OrgCheck, NewTrn, TrnTime, Cashier, TrnCode, TrnSub, ItemCode, ClassCode, GroupCode,
+     ItemPrice, TrnDesc, OrgCrCode, TaxNo, SrcNo, STaxNo, TrnQty, TrnOrg, TrnBase, BaseSub, BaseTax, BaseSTax, BaseSrc, BaseTTL,
+     NDay, NMonth, NYear, Refund, RVC, Status, OrderNo, TrnPref, OrgPrice,
+     StsCode1, StsCode2, StsCode3, StsCode4, AuthorCashier, Rsv1, Rsv2, Rsv3, Rsv4)
 VALUES
-    (@GC_IYear, @GC_IMonth, @GC_IDay, @GC_TrnSeq, @CheckNo, GETDATE(), @Cashier, 720, 0,
-     'GC', LEFT(ISNULL(dbo.Unicode2TCVN(@GC_Desc), ''), 100), 0, 0, 0, @GC_NegAmount, @GC_NegAmount, @GC_NegAmount, 0,
-     1, @RVCNo, 1, 1, 0, 1, 0, @CheckNo, '');
+    (@GC_TrnSeq, @CheckNo, @CheckNo, 1, GETDATE(), @Cashier, 720, 0, 'GC', 0, 0,
+     0, LEFT(ISNULL(dbo.Unicode2TCVN(@GC_Desc), ''), 100), 0, 0, 0, 0, 0, @GC_NegAmount, @GC_NegAmount, 0, 0, 0, 0, @GC_NegAmount,
+     @GC_IDay, @GC_IMonth, @GC_IYear, 0, @RVCNo, 1, 0, 0, 0,
+     @GC_BalanceAfter, @MC_AccountID, '', '', '', '', '', CAST(@MC_TrnSeq AS VARCHAR(20)), '');
 
 IF @Amount = @GC_Balance
    AND ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'MCardCOZeroBal'), '0') = '1'
@@ -72,7 +82,13 @@ IF @Amount = @GC_Balance
        SET AccountStatus = 9, CloseTime = @MC_Now, CloseBy = @Cashier, CloseOnShift = @MC_Shift
      WHERE AccountNo = @MC_AccountNo;
 
-EXEC dbo.UpdateTmpInvoice @CheckNo;
+-- mdlMain.Glob_Add_Trn 2452-2455 re-totals with UpdateSUMTmpInvoice while TaxByIClass is off, as TENDER_ADD:
+-- UpdateTmpInvoice re-prices and takes a LastTrn number. A store that has not granted it keeps the old proc.
+IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+   AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;
 SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@GC_TrnSeq AS BIGINT) AS TrnSeq;"#;
 
 /// `order.deposit_settle`: brings the 304 deposit rows of a check to the required amount (take or release).
