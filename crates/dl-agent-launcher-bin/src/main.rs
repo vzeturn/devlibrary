@@ -13,7 +13,7 @@ use adapters::{AliveFileProbe, ProcessRunner, SystemEnv};
 use dl_agent_launcher::boot::{BootMarker, Recovery};
 use dl_agent_launcher::config::LauncherConfig;
 use dl_agent_launcher::maintenance::{ConfirmOnly, Hooks, Maintenance};
-use dl_agent_launcher::manifest::TrustedKeys;
+use dl_agent_launcher::manifest::{Kind, TrustedKeys};
 use dl_agent_launcher::store::FsStore;
 use dl_agent_launcher::supervisor::{Env, Event, Policy};
 use dl_agent_launcher::{Error, bootstrap, identity, selfupdate, servicelog, supervisor};
@@ -123,7 +123,7 @@ fn supervise(data: &std::path::Path, stop: StopSignal) -> Result<(), Error> {
     let mut confirm_only = ConfirmOnly {
         swap: selfupdate::Swap::new(&exe),
     };
-    if !(config.payload_updates || config.launcher_updates) {
+    if !(config.payload_updates || config.launcher_updates || config.content_updates) {
         return run(&mut confirm_only);
     }
     match online(data) {
@@ -141,7 +141,22 @@ fn supervise(data: &std::path::Path, stop: StopSignal) -> Result<(), Error> {
             );
             maintenance.payload_updates = config.payload_updates;
             maintenance.launcher_updates = config.launcher_updates;
-            run(&mut hub::Logged(maintenance))
+            if config.content_updates {
+                let content = FsStore::open_kind(data, Kind::Content)?;
+                run(&mut hub::Logged(hub::ContentPoller {
+                    inner: maintenance,
+                    hub: &adapter,
+                    content,
+                    trusted: &keys,
+                    product: hub::PRODUCT,
+                    channel: &config.channel,
+                    interval_ms: POLL_MS,
+                    last_published: 0,
+                    next_at: started_ms.saturating_add(POLL_MS),
+                }))
+            } else {
+                run(&mut hub::Logged(maintenance))
+            }
         }
         Err(e) => {
             log(&format!("updates off, the payload keeps running: {e}"));

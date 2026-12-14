@@ -27,6 +27,7 @@ embed-payload = []
 [dev-dependencies]
 dl-ed25519.workspace = true
 dl-hash.workspace = true
+dl-zip.workspace = true
 
 [lints]
 workspace = true

@@ -16,6 +16,8 @@ pub struct LauncherConfig {
     pub payload_updates: bool,
     /// Replace the launcher exe from the hub (needs the live Windows rollback test first).
     pub launcher_updates: bool,
+    /// Poll the hub for content packs (SQL, guides, templates); the payload keeps running.
+    pub content_updates: bool,
 }
 
 impl Default for LauncherConfig {
@@ -24,6 +26,7 @@ impl Default for LauncherConfig {
             channel: "stable".into(),
             payload_updates: false,
             launcher_updates: false,
+            content_updates: false,
         }
     }
 }
@@ -56,6 +59,7 @@ impl LauncherConfig {
             channel: channel.to_string(),
             payload_updates: flag("payload_updates")?,
             launcher_updates: flag("launcher_updates")?,
+            content_updates: flag("content_updates")?,
         })
     }
 }

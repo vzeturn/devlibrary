@@ -512,3 +512,83 @@ fn a_fresh_heartbeat_does_not_confirm_early_and_a_stale_one_is_unhealthy() {
     std::thread::sleep(Duration::from_millis(20));
     assert!(!probe.healthy("2.0.1", 15_000));
 }
+
+fn pack() -> Vec<u8> {
+    let mut w = dl_zip::ZipWriter::new(Vec::new());
+    w.add_file("guides/a.txt", b"hello", dl_zip::Options::default())
+        .unwrap();
+    w.finish().unwrap()
+}
+
+/// Content poller over an idle inner hook, polling at t=0 (interval 0).
+fn poller<'a>(
+    hub: &'a HubAdapter,
+    keys: &'a TrustedKeys,
+    d: &std::path::Path,
+) -> super::ContentPoller<'a, HubAdapter, FsStore, dl_agent_launcher::maintenance::NoHooks> {
+    super::ContentPoller {
+        inner: dl_agent_launcher::maintenance::NoHooks,
+        hub,
+        content: FsStore::open_kind(d, dl_agent_launcher::manifest::Kind::Content).unwrap(),
+        trusted: keys,
+        product: "dl-agent",
+        channel: "canary",
+        interval_ms: 0,
+        last_published: 0,
+        next_at: 0,
+    }
+}
+
+#[test]
+fn a_signed_content_pack_is_extracted_and_current_without_restarting_the_payload() {
+    use dl_agent_launcher::maintenance::{Hooks, Poll};
+    let zip = pack();
+    let hub = FakeHub::new(release("1.2.0", Some("content"), false, &zip), &zip);
+    let (d, mut store) = installed("content-ok");
+    let (adapter, keys) = (hub.adapter(), trusted());
+    let mut p = poller(&adapter, &keys, &d);
+    assert_eq!(p.poll(&mut store, 1).unwrap(), Poll::Idle);
+    assert_eq!(p.content.current().as_deref(), Some("1.2.0"));
+    assert_eq!(
+        fs::read(p.content.content_dir("1.2.0").join("guides/a.txt")).unwrap(),
+        b"hello"
+    );
+    assert_eq!(store.current().as_deref(), Some("2.0.0"));
+}
+
+#[test]
+fn a_bad_signature_or_hash_content_pack_is_refused_and_nothing_changes() {
+    use dl_agent_launcher::maintenance::Hooks;
+    let zip = pack();
+    let good = release("1.2.0", Some("content"), false, &zip);
+    let tampered = [
+        FakeHub::new(good.replace("1.2.0", "1.9.9"), &zip),
+        FakeHub::new(good.clone(), b"not the signed bytes"),
+    ];
+    for (n, hub) in tampered.iter().enumerate() {
+        let (d, mut store) = installed(&format!("content-bad{n}"));
+        let (adapter, keys) = (hub.adapter(), trusted());
+        let mut p = poller(&adapter, &keys, &d);
+        assert!(p.poll(&mut store, 1).is_err());
+        assert_eq!(p.content.current(), None);
+        assert_eq!(store.current().as_deref(), Some("2.0.0"));
+    }
+}
+
+#[test]
+fn a_content_poll_waits_for_its_interval_and_a_payload_manifest_is_not_a_content_pack() {
+    use dl_agent_launcher::maintenance::Hooks;
+    let zip = pack();
+    let (d, mut store) = installed("content-int");
+    let hub = FakeHub::new(release("1.2.0", Some("content"), false, &zip), &zip);
+    let (adapter, keys) = (hub.adapter(), trusted());
+    let mut p = poller(&adapter, &keys, &d);
+    p.next_at = 100;
+    p.poll(&mut store, 99).unwrap();
+    assert_eq!(hub.downloads(), 0);
+    let wrong = FakeHub::new(release("1.2.0", None, false, &zip), &zip);
+    let (adapter, keys) = (wrong.adapter(), trusted());
+    let mut p = poller(&adapter, &keys, &d);
+    assert!(p.poll(&mut store, 1).is_err());
+    assert_eq!(p.content.current(), None);
+}

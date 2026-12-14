@@ -136,6 +136,7 @@ dependencies = [
  "dl-ed25519",
  "dl-hash",
  "dl-winsvc",
+ "dl-zip",
 ]
 
 [[package]]
