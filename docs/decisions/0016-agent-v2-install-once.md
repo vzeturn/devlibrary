@@ -116,7 +116,8 @@ Wired, everything off by default:
 - **Hub adapter** (`dl-agent-launcher-bin/src/hub.rs`): the 1.x signed `HubClient`, identity and release target. Every 15 min
   on a healthy payload it polls `/v1/releases/dl-agent/<channel>[?kind=launcher]` when `<data>/launcher.json` says so
   (`{"channel":"stable|canary","payload_updates":bool,"launcher_updates":bool}`; no file or a bad file = off).
-  Content packs are not polled yet.
+  With `content_updates` (default off) the same hooks then poll `?kind=content` into the separate `content/` store
+  (`ContentPoller`, `src/hub.rs`): signed manifest, hash check, atomic pointer flip; the payload is not restarted.
 - **Manifests**: `PackageManifest::open` verifies the release manifest `rel.sh` signs (artifact for the machine's target,
   else `any`). Trusted keys are compiled in from `DL_AGENT_RELEASE_KEYS`.
 - **Rollback memory**: a rolled-back payload version is written to the store's `rejected` list, and a restored or
