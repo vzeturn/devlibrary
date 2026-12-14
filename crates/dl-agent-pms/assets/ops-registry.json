@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "a1acdb3aca5ae498ee1473028afe9cc2a47760d4132cf3956335d407d7fb4c32",
+    "allowlist_hash": "b5a10ea07360654d19b126f276ab7ffb21b1604856de0037e8beb354321edf72",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -429,6 +429,11 @@
       "SMILE_Bo_UserDefineDefSave",
       "SMILE_Bo_GlDeleteBudgetHex",
       "SMILE_Bo_GlGetBudget",
+      "SMILE_Bo_GlTrialBalance",
+      "SMILE_Bo_GlAllocLog",
+      "SMILE_Bo_GlAllocLogRows",
+      "SMILE_Bo_GlAllocLogCreate",
+      "SMILE_Bo_GlAllocLogDelete",
       "SMILE_Bo_GlUpsertBudget",
       "SMILE_Pur_MstLastPrice",
       "SMILE_Pur_MstMinMax",
@@ -4387,7 +4392,12 @@
         "fo.report.list.productionForecast",
         "fo.report.list.tenDayForecast",
         "fo.report.list.resForecast",
-        "fo.report.list.dailyOccupancyPace"
+        "fo.report.list.dailyOccupancyPace",
+        "bo.gl.get.trialBalance",
+        "bo.gl.list.allocLog",
+        "bo.gl.get.allocLogRows",
+        "bo.gl.create.allocLog",
+        "bo.gl.delete.allocLog"
       ]
     },
     "azolo-pur": {
@@ -4966,7 +4976,12 @@
         "bo.ar.list.statementClient",
         "fo.report.list.statementFolios",
         "fo.report.list.statementLines",
-        "fo.report.list.statementGroups"
+        "fo.report.list.statementGroups",
+        "bo.gl.get.trialBalance",
+        "bo.gl.list.allocLog",
+        "bo.gl.get.allocLogRows",
+        "bo.gl.create.allocLog",
+        "bo.gl.delete.allocLog"
       ]
     },
     "azolo-einvoice": {
@@ -8784,6 +8799,31 @@
     {
       "from": "bo.arap.apMovement",
       "to": "bo.ap.list.movement",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.trialBalance",
+      "to": "bo.gl.get.trialBalance",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.allocLog",
+      "to": "bo.gl.list.allocLog",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.allocLogRows",
+      "to": "bo.gl.get.allocLogRows",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.allocLogCreate",
+      "to": "bo.gl.create.allocLog",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.gl.allocLogDelete",
+      "to": "bo.gl.delete.allocLog",
       "until": "2027-02-28"
     }
   ],
@@ -53368,6 +53408,195 @@
               "type": "varchar",
               "arg": "toDate",
               "size": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.get.trialBalance",
+      "manifest_name": "bo.gl.trialBalance",
+      "manifest_index": 779,
+      "family": "bo",
+      "area": "gl",
+      "verb": "get",
+      "sub": "trialBalance",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlTrialBalance",
+          "params": [
+            {
+              "name": "FromPeriod",
+              "type": "int",
+              "arg": "fromPeriod",
+              "nullable": true
+            },
+            {
+              "name": "ToPeriod",
+              "type": "int",
+              "arg": "toPeriod",
+              "nullable": true
+            },
+            {
+              "name": "OmitZero",
+              "type": "bit",
+              "arg": "omitZero",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.list.allocLog",
+      "manifest_name": "bo.gl.allocLog",
+      "manifest_index": 780,
+      "family": "bo",
+      "area": "gl",
+      "verb": "list",
+      "sub": "allocLog",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlAllocLog",
+          "params": [
+            {
+              "name": "Account",
+              "type": "varchar",
+              "arg": "account",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "IncludeDeleted",
+              "type": "bit",
+              "arg": "includeDeleted",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.get.allocLogRows",
+      "manifest_name": "bo.gl.allocLogRows",
+      "manifest_index": 781,
+      "family": "bo",
+      "area": "gl",
+      "verb": "get",
+      "sub": "allocLogRows",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlAllocLogRows",
+          "params": [
+            {
+              "name": "SeqNo",
+              "type": "int",
+              "arg": "seqNo"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.create.allocLog",
+      "manifest_name": "bo.gl.allocLogCreate",
+      "manifest_index": 782,
+      "family": "bo",
+      "area": "gl",
+      "verb": "create",
+      "sub": "allocLog",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlAllocLogCreate",
+          "params": [
+            {
+              "name": "Account",
+              "type": "varchar",
+              "arg": "account",
+              "size": 30
+            },
+            {
+              "name": "Notes",
+              "type": "varchar",
+              "arg": "notes",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "TrnSeqs",
+              "type": "varchar",
+              "arg": "trnSeqs",
+              "size": "max"
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.delete.allocLog",
+      "manifest_name": "bo.gl.allocLogDelete",
+      "manifest_index": 783,
+      "family": "bo",
+      "area": "gl",
+      "verb": "delete",
+      "sub": "allocLog",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GlAllocLogDelete",
+          "params": [
+            {
+              "name": "SeqNo",
+              "type": "int",
+              "arg": "seqNo"
+            },
+            {
+              "name": "DeleteNotes",
+              "type": "varchar",
+              "arg": "deleteNotes",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
             }
           ]
         }

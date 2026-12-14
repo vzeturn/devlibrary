@@ -648,3 +648,8 @@ bo.fa.departmentDelete,bo.fixedAsset.delete.department,rename: SMILE domain area
 bo.fa.locationSave,bo.fixedAsset.save.location,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.fa.locationDelete,bo.fixedAsset.delete.location,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.arap.apMovement,bo.ap.list.movement,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+bo.gl.trialBalance,bo.gl.get.trialBalance,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+bo.gl.allocLog,bo.gl.list.allocLog,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+bo.gl.allocLogRows,bo.gl.get.allocLogRows,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+bo.gl.allocLogCreate,bo.gl.create.allocLog,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+bo.gl.allocLogDelete,bo.gl.delete.allocLog,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
