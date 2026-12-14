@@ -1277,6 +1277,7 @@ mod tests {
                 "bo.fixedAsset.list.assetAccounts@1",
                 "bo.inventory.list.trnRange@1",
                 "bo.inventory.list.voucherHeaders@1",
+                "bo.gl.list.voucherHeadersByDate@1",
             ]
         );
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its

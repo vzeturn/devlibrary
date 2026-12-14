@@ -4934,7 +4934,8 @@
         "bo.fixedAsset.list.deprPosts",
         "bo.fixedAsset.list.assetAccounts",
         "bo.inventory.list.trnRange",
-        "bo.inventory.list.voucherHeaders"
+        "bo.inventory.list.voucherHeaders",
+        "bo.gl.list.voucherHeadersByDate"
       ]
     },
     "azolo-einvoice": {
@@ -52507,6 +52508,62 @@
             "order_by": [
               "VPeriod",
               "VNo"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.list.voucherHeadersByDate",
+      "manifest_name": "bo.gl.list.voucherHeadersByDate",
+      "manifest_index": 762,
+      "family": "bo",
+      "area": "gl",
+      "verb": "list",
+      "sub": "voucherHeadersByDate",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "JVoucher",
+            "columns": [
+              "JVNo",
+              "JVPeriod",
+              "JVDate",
+              "PostDate",
+              "JType",
+              "JVDesc",
+              "Person"
+            ],
+            "where": [
+              {
+                "column": "JVDate",
+                "op": ">=",
+                "param": {
+                  "name": "dateFrom",
+                  "type": "date",
+                  "arg": "dateFrom"
+                }
+              },
+              {
+                "column": "JVDate",
+                "op": "<",
+                "param": {
+                  "name": "dateToNext",
+                  "type": "date",
+                  "arg": "dateToNext"
+                }
+              }
+            ],
+            "order_by": [
+              "JVDate",
+              "JVNo"
             ],
             "max_rows": 10000
           }
