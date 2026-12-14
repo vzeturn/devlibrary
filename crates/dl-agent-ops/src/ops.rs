@@ -1279,6 +1279,12 @@ mod tests {
                 "bo.inventory.list.voucherHeaders@1",
                 "bo.gl.list.voucherHeadersByDate@1",
                 "bo.purRpt.poLineFacts@1",
+                "bo.fa.masterDepartments@1",
+                "bo.fa.masterLocations@1",
+                "bo.fa.departmentSave@1",
+                "bo.fa.departmentDelete@1",
+                "bo.fa.locationSave@1",
+                "bo.fa.locationDelete@1",
             ]
         );
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its
