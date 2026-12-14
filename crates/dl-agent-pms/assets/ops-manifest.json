@@ -1470,7 +1470,9 @@
         "TransactionSubCode",
         "VoidTransactionFlag",
         "XRef",
-        "ARTransferredFlag"
+        "ARTransferredFlag",
+        "SrcChargeV",
+        "SubAmountV"
       ]
     },
     {
@@ -44207,6 +44209,202 @@
               "size": 20
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.list.statementClient",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ClientName",
+              "InvoiceName",
+              "VATCode",
+              "Address1",
+              "Tel1",
+              "Tel2",
+              "Fax"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": "=",
+                "param": {
+                  "name": "clientFolioNum",
+                  "type": "int",
+                  "arg": "clientFolioNum"
+                }
+              }
+            ],
+            "order_by": [
+              "ClientFolioNum"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.statementFolios",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "ArrivalDate",
+              "DepartureDate",
+              "GroupCode"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "fromFolio",
+                  "type": "int",
+                  "arg": "fromFolio"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "toFolio",
+                  "type": "int",
+                  "arg": "toFolio"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.statementLines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "FolioTransaction",
+            "columns": [
+              "FolioNum",
+              "FolioBalanceCode"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "fromFolio",
+                  "type": "int",
+                  "arg": "fromFolio"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "toFolio",
+                  "type": "int",
+                  "arg": "toFolio"
+                }
+              }
+            ],
+            "order_by": [
+              "FolioNum",
+              "FolioBalanceCode"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "SubAmountV",
+                "as": "subAmountV"
+              },
+              {
+                "fn": "sum",
+                "column": "SrcChargeV",
+                "as": "srcChargeV"
+              },
+              {
+                "fn": "sum",
+                "column": "ServiceCharge",
+                "as": "serviceCharge"
+              },
+              {
+                "fn": "sum",
+                "column": "TaxAmount",
+                "as": "taxAmount"
+              }
+            ],
+            "group_by": [
+              "FolioNum",
+              "FolioBalanceCode"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.statementGroups",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GroupFolio",
+            "columns": [
+              "GroupCode",
+              "GroupName",
+              "FirstArrivalDate",
+              "LastDepartureDate"
+            ],
+            "where": [
+              {
+                "column": "GroupCode",
+                "op": "=",
+                "param": {
+                  "name": "groupCode",
+                  "type": "varchar",
+                  "arg": "groupCode",
+                  "size": 20
+                }
+              }
+            ],
+            "order_by": [
+              "GroupCode"
+            ],
+            "max_rows": 10000
+          }
         }
       ]
     }

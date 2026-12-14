@@ -1286,6 +1286,10 @@ mod tests {
                 "bo.fa.locationSave@1",
                 "bo.fa.locationDelete@1",
                 "bo.arap.apMovement@1",
+                "bo.ar.list.statementClient@1",
+                "fo.report.list.statementFolios@1",
+                "fo.report.list.statementLines@1",
+                "fo.report.list.statementGroups@1",
             ]
         );
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its
