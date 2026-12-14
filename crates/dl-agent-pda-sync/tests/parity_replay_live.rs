@@ -610,38 +610,6 @@ impl Agent<'_> {
                     Some(&s),
                 ));
             }
-            // po.yaml: the PO text of the check (tmpInvoice.PONumber).
-            "po" => {
-                let p = OrderPoNumberPayload {
-                    rvc_no: RVC,
-                    check_no: self.check,
-                    po_number: Some("GUEST PO 7".to_owned()),
-                };
-                let s = self.seen();
-                self.go(&command(
-                    t::PO_NUMBER,
-                    p.to_element(),
-                    &self.key(),
-                    Some(&s),
-                ));
-            }
-            // table.yaml: change of the check's table and guests (frmTableInfo.EditTable).
-            "table" => {
-                let p = OrderTableChangePayload {
-                    rvc_no: RVC,
-                    check_no: self.check,
-                    table_no: "T02".to_owned(),
-                    num_guest: 4,
-                    cashier: CASHIER.to_owned(),
-                };
-                let s = self.seen();
-                self.go(&command(
-                    t::TABLE_CHANGE,
-                    p.to_element(),
-                    &self.key(),
-                    Some(&s),
-                ));
-            }
             "deposit" => self.settle_deposit(),
             "release" => {
                 let mut c =
@@ -1026,7 +994,6 @@ fn replay_currency() {
 }
 
 #[test]
-#[ignore = "RT-2195: gift-card.md does not give the whole 720 tmpTrn row; see scenarios/README.md"]
 fn replay_giftcard() {
     replay("giftcard", include_str!("../scenarios/giftcard.yaml"));
 }

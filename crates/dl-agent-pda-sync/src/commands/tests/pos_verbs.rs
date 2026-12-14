@@ -218,3 +218,41 @@ fn the_batches_write_the_spec_rows() {
         assert!(sql.contains("EXEC dbo.UpdateTmpInvoice @CheckNo"));
     }
 }
+
+/// RT-3222: POS WIN re-totals a tender line in mdlMain.Glob_Add_Trn (mdlMain.cs 2452-2455): UpdateSUMTmpInvoice, and
+/// UpdateTmpInvoice only while TaxByIClass is on, since that one takes a LastTrn number and writes 0.00 into the tender
+/// line's SubR..TotalR (parity replay: Para LastTrn A 3 / B 4, *R A NULL / B 0.00).
+#[test]
+fn the_tenders_re_total_like_pos_win() {
+    let branch = "ParaName = 'TaxByIClass'), '0') IN ('', '0')\n   AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1\n    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;\nELSE\n    EXEC dbo.UpdateTmpInvoice @CheckNo;";
+    for (name, sql) in [
+        ("CURRENCY_TENDER", b::CURRENCY_TENDER),
+        ("GIFTCARD_TENDER", b::GIFTCARD_TENDER),
+    ] {
+        assert!(
+            sql.contains(branch),
+            "{name} must branch on TaxByIClass like TENDER_ADD"
+        );
+        assert_eq!(
+            sql.matches("EXEC dbo.UpdateTmpInvoice").count(),
+            1,
+            "{name}"
+        );
+    }
+}
+
+/// RT-3222: the 720 line is frmMoneyCardPay.cmdOK_Click 1594 -> Glob_Add_Trn 2407-2450: every Add_Trn column, TrnQty 0,
+/// OrgCrCode 0, TrnPref 0 (APref 0.0), StsCode1 = card balance after the draw, StsCode2 = AccountID, Rsv3 = the
+/// MoneyCardTrn identity (LocalAddTrn 472-476, 1 when none).
+#[test]
+fn the_giftcard_line_carries_the_pos_win_add_trn_values() {
+    let sql = b::GIFTCARD_TENDER;
+    assert!(sql.contains(
+        "StsCode1, StsCode2, StsCode3, StsCode4, AuthorCashier, Rsv1, Rsv2, Rsv3, Rsv4)"
+    ));
+    assert!(sql.contains("SCOPE_IDENTITY()"));
+    assert!(sql.contains(
+        "@GC_BalanceAfter, @MC_AccountID, '', '', '', '', '', CAST(@MC_TrnSeq AS VARCHAR(20)), ''"
+    ));
+    assert!(sql.contains("@GC_NegAmount, @GC_NegAmount, 0, 0, 0, 0, @GC_NegAmount,"));
+}

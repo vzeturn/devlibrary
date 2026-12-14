@@ -18,8 +18,8 @@ accepted differences per column and per row
 | split | frmSplit.DoManualSplit moves line 2 to a new check | order.check_split (kind items) |
 | voidline | one unsent line voided, then cash close (no `VoidTrn` row: check not re-opened, line not fired) | order.item_void |
 | voidsent | one sent line voided with a reason, then cash close | order.item_void |
-| currency (ignored) | 5000 VND + 1 USD for a 25000 bill, 5000 VND change (foreign-currency.md) | order.currency_tender |
-| giftcard (ignored) | money card pays the bill (gift-card.md) | order.giftcard_tender |
+| currency | 5000 VND + 1 USD for a 25000 bill, 5000 VND change (foreign-currency.md) | order.currency_tender |
+| giftcard | money card pays the bill (gift-card.md) | order.giftcard_tender |
 | deposit | deposit taken, then partly released (deposit.md) | order.deposit_settle |
 | tenderremove | cash tender removed (cmdVoid_Click on the payment line), no close | order.tender_remove |
 | cancelempty | unsent line voided, then HideCheck on the empty check | order.check_cancel_empty |
@@ -66,8 +66,8 @@ on every host).
 | order.tip_add | replayed | tip |
 | order.rounding_set | replayed | rounding |
 | order.check_owner | replayed | owner |
-| order.currency_tender | ignored | currency; see below |
-| order.giftcard_tender | ignored | giftcard; see below |
+| order.currency_tender | replayed (RT-3222) | currency; see below |
+| order.giftcard_tender | replayed (RT-3222) | giftcard; see below |
 | order.foc_settle | replayed (RT-3190) | ILSPY frmFOCMode 19472, 68405, 68615-69242 |
 | order.check_merge | replayed (RT-3190) | ILSPY 20140-20148: `Update tmpTrn set CheckNo`, `Update tmpTrnInfo set CheckNo`, `Update tmpInvoice set NGuest=NGuest+..`, then an invoice copy |
 | order.po_number | open | ILSPY 77590-77603 `CheckInfoUpdate`, 145266-145269, 154501 |
@@ -103,9 +103,10 @@ on every host).
   classified in RT-3222: `Para LastTrn` (A 3, B 4) and `tmpTrn` `SubR/SrcR/STaxR/TaxR/TotalR` (A NULL, B 0.00) were one divergence: the agent re-totalled with UpdateTmpInvoice where POS WIN (Glob_Add_Trn) uses UpdateSUMTmpInvoice; fixed in CURRENCY_TENDER as in TENDER_ADD. Only the accepted kitchen print flags remain.
   Assumed, not in the spec: `PmtDesc` = currency symbol, `PmtRef` '', `PaymentMode` 'CASH'. The replay sets the
   CASH mode's `PType` to 'CASH', which the agent looks it up by.
-- `giftcard`: blocked. `MoneyCardTrn` is equal. The spec gives only TrnCode, ItemCode, TrnDesc and the org/base
-  amount of the `tmpTrn` 720 line; side A fills the rest as cash `Add_Trn`, which is an assumption. Measured
-  (A/agent): `TrnPref` -25000/0, `TrnQty` 0/1, `OrgCrCode` 0/1, `TaxNo, SrcNo, STaxNo, BaseSrc, BaseSTax,
-  ClassCode, GroupCode, OrgPrice` 0/NULL, `StsCode1..4, Rsv2..4, AuthorCashier` ''/NULL, `*R` NULL/0,
-  `Para LastTrn` 3/4. Needed: the statement POS WIN sends at `cmdOK_Click` 51500-51560.
+- `giftcard`: RT-3222, replayed. Side A now follows the decompiled call (RE/pos-win-6091 src): frmMoneyCardPay
+  .cmdOK_Click 1594 -> mdlMain.Glob_Add_Trn 2407-2455, so the 720 line has TrnQty 0, OrgCrCode 0, TrnPref 0 (APref 0.0,
+  the earlier cash-like -25000 was an assumption), StsCode1 = balance after, StsCode2 = AccountID, Rsv3 = the MoneyCardTrn
+  identity (LocalAddTrn 472-476). The agent writes the same row and re-totals with `UpdateSUMTmpInvoice` (no extra
+  LastTrn, `*R` NULL). Only the accepted kitchen print flags differ. Not replayed: frmPayment.PayMoneyCard 8799
+  PostPayment (settle/close of a whole-bill draw, `order.check_close`) and the void path (negative amount).
 - `foc_settle`: no scenario. `tip_add`, `rounding_set` and `check_owner` are replayed (`tip`, `rounding`, `owner`).
