@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "c90551ffe5498f4715be0f314317c9ca42e25b0987cb223528e43c98f141e70a",
+    "allowlist_hash": "15a63b0ad20eae47eaf38af06972d053999c9edc7eea0e0d2897f021a1a5ef42",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -488,7 +488,13 @@
       "SMILE_Bo_IsInterfaceSettingSave",
       "SMILE_Bo_GetTrnAccountMaps",
       "SMILE_Bo_IsAccountMapSave",
-      "SMILE_Bo_IsAccountMapDelete"
+      "SMILE_Bo_IsAccountMapDelete",
+      "SMILE_Bo_GetFaDepartments",
+      "SMILE_Bo_GetFaLocations",
+      "SMILE_Bo_FaDeptSave",
+      "SMILE_Bo_FaDeptDelete",
+      "SMILE_Bo_FaLocSave",
+      "SMILE_Bo_FaLocDelete"
     ],
     "tables": [
       {
@@ -4937,7 +4943,13 @@
         "bo.fixedAsset.list.assetAccounts",
         "bo.inventory.list.trnRange",
         "bo.inventory.list.voucherHeaders",
-        "bo.gl.list.voucherHeadersByDate"
+        "bo.gl.list.voucherHeadersByDate",
+        "bo.fixedAsset.list.masterDepartments",
+        "bo.fixedAsset.list.masterLocations",
+        "bo.fixedAsset.save.department",
+        "bo.fixedAsset.delete.department",
+        "bo.fixedAsset.save.location",
+        "bo.fixedAsset.delete.location"
       ]
     },
     "azolo-einvoice": {
@@ -8720,6 +8732,36 @@
     {
       "from": "bo.purRpt.poLineFacts",
       "to": "bo.po.list.lineFacts",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.fa.masterDepartments",
+      "to": "bo.fixedAsset.list.masterDepartments",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.fa.masterLocations",
+      "to": "bo.fixedAsset.list.masterLocations",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.fa.departmentSave",
+      "to": "bo.fixedAsset.save.department",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.fa.departmentDelete",
+      "to": "bo.fixedAsset.delete.department",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.fa.locationSave",
+      "to": "bo.fixedAsset.save.location",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.fa.locationDelete",
+      "to": "bo.fixedAsset.delete.location",
       "until": "2027-02-28"
     }
   ],
@@ -52610,6 +52652,276 @@
               "name": "ToPO",
               "type": "int",
               "arg": "toPo"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.fixedAsset.list.masterDepartments",
+      "manifest_name": "bo.fa.masterDepartments",
+      "manifest_index": 764,
+      "family": "bo",
+      "area": "fixedAsset",
+      "verb": "list",
+      "sub": "masterDepartments",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GetFaDepartments",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "bo.fixedAsset.list.masterLocations",
+      "manifest_name": "bo.fa.masterLocations",
+      "manifest_index": 765,
+      "family": "bo",
+      "area": "fixedAsset",
+      "verb": "list",
+      "sub": "masterLocations",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GetFaLocations",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "bo.fixedAsset.save.department",
+      "manifest_name": "bo.fa.departmentSave",
+      "manifest_index": 766,
+      "family": "bo",
+      "area": "fixedAsset",
+      "verb": "save",
+      "sub": "department",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaDeptSave",
+          "params": [
+            {
+              "name": "Code",
+              "type": "varchar",
+              "arg": "code",
+              "size": 30
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "Name",
+              "type": "varchar",
+              "arg": "name",
+              "size": 300
+            },
+            {
+              "name": "ShortName",
+              "type": "varchar",
+              "arg": "shortName",
+              "size": 300
+            },
+            {
+              "name": "Location",
+              "type": "varchar",
+              "arg": "location",
+              "size": 30
+            },
+            {
+              "name": "Tel1",
+              "type": "varchar",
+              "arg": "tel1",
+              "size": 100
+            },
+            {
+              "name": "Tel2",
+              "type": "varchar",
+              "arg": "tel2",
+              "size": 100
+            },
+            {
+              "name": "Fax",
+              "type": "varchar",
+              "arg": "fax",
+              "size": 100
+            },
+            {
+              "name": "Description",
+              "type": "varchar",
+              "arg": "description",
+              "size": 500
+            },
+            {
+              "name": "AccPrefix",
+              "type": "varchar",
+              "arg": "accPrefix",
+              "size": 100
+            },
+            {
+              "name": "AccPostfix",
+              "type": "varchar",
+              "arg": "accPostfix",
+              "size": 100
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.fixedAsset.delete.department",
+      "manifest_name": "bo.fa.departmentDelete",
+      "manifest_index": 767,
+      "family": "bo",
+      "area": "fixedAsset",
+      "verb": "delete",
+      "sub": "department",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaDeptDelete",
+          "params": [
+            {
+              "name": "Code",
+              "type": "varchar",
+              "arg": "code",
+              "size": 30
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.fixedAsset.save.location",
+      "manifest_name": "bo.fa.locationSave",
+      "manifest_index": 768,
+      "family": "bo",
+      "area": "fixedAsset",
+      "verb": "save",
+      "sub": "location",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaLocSave",
+          "params": [
+            {
+              "name": "Code",
+              "type": "varchar",
+              "arg": "code",
+              "size": 30
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "Name",
+              "type": "varchar",
+              "arg": "name",
+              "size": 300
+            },
+            {
+              "name": "Description",
+              "type": "varchar",
+              "arg": "description",
+              "size": 500
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.fixedAsset.delete.location",
+      "manifest_name": "bo.fa.locationDelete",
+      "manifest_index": 769,
+      "family": "bo",
+      "area": "fixedAsset",
+      "verb": "delete",
+      "sub": "location",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaLocDelete",
+          "params": [
+            {
+              "name": "Code",
+              "type": "varchar",
+              "arg": "code",
+              "size": 30
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
             }
           ]
         }

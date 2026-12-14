@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "c90551ffe5498f4715be0f314317c9ca42e25b0987cb223528e43c98f141e70a",
+  "allowlist_hash": "15a63b0ad20eae47eaf38af06972d053999c9edc7eea0e0d2897f021a1a5ef42",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -367,7 +367,13 @@
     "SMILE_Bo_IsInterfaceSettingSave",
     "SMILE_Bo_GetTrnAccountMaps",
     "SMILE_Bo_IsAccountMapSave",
-    "SMILE_Bo_IsAccountMapDelete"
+    "SMILE_Bo_IsAccountMapDelete",
+    "SMILE_Bo_GetFaDepartments",
+    "SMILE_Bo_GetFaLocations",
+    "SMILE_Bo_FaDeptSave",
+    "SMILE_Bo_FaDeptDelete",
+    "SMILE_Bo_FaLocSave",
+    "SMILE_Bo_FaLocDelete"
   ],
   "tables": [
     {
@@ -43902,6 +43908,240 @@
               "name": "ToPO",
               "type": "int",
               "arg": "toPo"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.fa.masterDepartments",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GetFaDepartments",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "bo.fa.masterLocations",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_GetFaLocations",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "bo.fa.departmentSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaDeptSave",
+          "params": [
+            {
+              "name": "Code",
+              "type": "varchar",
+              "arg": "code",
+              "size": 30
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "Name",
+              "type": "varchar",
+              "arg": "name",
+              "size": 300
+            },
+            {
+              "name": "ShortName",
+              "type": "varchar",
+              "arg": "shortName",
+              "size": 300
+            },
+            {
+              "name": "Location",
+              "type": "varchar",
+              "arg": "location",
+              "size": 30
+            },
+            {
+              "name": "Tel1",
+              "type": "varchar",
+              "arg": "tel1",
+              "size": 100
+            },
+            {
+              "name": "Tel2",
+              "type": "varchar",
+              "arg": "tel2",
+              "size": 100
+            },
+            {
+              "name": "Fax",
+              "type": "varchar",
+              "arg": "fax",
+              "size": 100
+            },
+            {
+              "name": "Description",
+              "type": "varchar",
+              "arg": "description",
+              "size": 500
+            },
+            {
+              "name": "AccPrefix",
+              "type": "varchar",
+              "arg": "accPrefix",
+              "size": 100
+            },
+            {
+              "name": "AccPostfix",
+              "type": "varchar",
+              "arg": "accPostfix",
+              "size": 100
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.fa.departmentDelete",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaDeptDelete",
+          "params": [
+            {
+              "name": "Code",
+              "type": "varchar",
+              "arg": "code",
+              "size": 30
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.fa.locationSave",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaLocSave",
+          "params": [
+            {
+              "name": "Code",
+              "type": "varchar",
+              "arg": "code",
+              "size": 30
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "Name",
+              "type": "varchar",
+              "arg": "name",
+              "size": 300
+            },
+            {
+              "name": "Description",
+              "type": "varchar",
+              "arg": "description",
+              "size": 500
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.fa.locationDelete",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaLocDelete",
+          "params": [
+            {
+              "name": "Code",
+              "type": "varchar",
+              "arg": "code",
+              "size": 30
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
             }
           ]
         }
