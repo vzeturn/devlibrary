@@ -5,16 +5,23 @@ fn main() {
     println!("cargo:rerun-if-env-changed=DL_AGENT_RELEASE_KEYS");
     println!("cargo:rerun-if-env-changed=DL_AGENT_ALLOW_NO_KEYS");
     let profile = std::env::var("PROFILE").unwrap_or_default();
-    if profile != "release" || std::env::var("DL_AGENT_ALLOW_NO_KEYS").as_deref() == Ok("1") {
-        return;
-    }
     let keys = std::env::var("DL_AGENT_RELEASE_KEYS").unwrap_or_default();
-    if let Err(why) = check(&keys) {
+    let allow = std::env::var("DL_AGENT_ALLOW_NO_KEYS").as_deref() == Ok("1");
+    if let Err(why) = guard(&profile, &keys, allow) {
         panic!(
             "release build refused: DL_AGENT_RELEASE_KEYS {why}. Set it to \"rel-20xx:<base64 public key>[,...]\" \
              (default file ~/.config/devlibrary-agent-hub/release.pub); without it no agent can verify an update."
         );
     }
+}
+
+/// The build decision: only the release profile needs keys, unless explicitly waived.
+#[allow(dead_code)] // also compiled by tests/build_guard.rs
+fn guard(profile: &str, keys: &str, allow_no_keys: bool) -> Result<(), String> {
+    if profile != "release" || allow_no_keys {
+        return Ok(());
+    }
+    check(keys)
 }
 
 /// Every comma-separated entry must be `rel-20xx:<base64>`, and there must be at least one.
@@ -32,9 +39,9 @@ fn check(keys: &str) -> Result<(), String> {
         }
         let b64 = b64.trim();
         let ok_key = b64.len() >= 43
-            && b64
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=' | b'-' | b'_'));
+            && b64.bytes().all(|b| {
+                b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=' | b'-' | b'_')
+            });
         if !ok_key {
             return Err("has a malformed public key".into());
         }
