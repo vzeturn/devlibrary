@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "1b59ff22e96968d19d56e9c6209f8f28e1e28f0c95718bd5e9f37d2d100c0fb6",
+    "allowlist_hash": "c90551ffe5498f4715be0f314317c9ca42e25b0987cb223528e43c98f141e70a",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -457,6 +457,7 @@
       "SMILE_Pur_StrHandoff",
       "SMILE_Pur_StrReopen",
       "SMILE_Pur_RptReceivingLines",
+      "SMILE_Pur_RptPoLineFacts",
       "rptRevenueDaily",
       "rptRevenueDailyRoomRevenue",
       "rptRevenueDailyFoodAndBeverage",
@@ -4600,7 +4601,8 @@
         "bo.po.list.headersAfter",
         "bo.storeRequisition.handoff",
         "bo.storeRequisition.reopen",
-        "bo.receiving.list.reportLines"
+        "bo.receiving.list.reportLines",
+        "bo.po.list.lineFacts"
       ]
     },
     "azolo-bo": {
@@ -8713,6 +8715,11 @@
     {
       "from": "bo.gl.relRows",
       "to": "bo.gl.get.relRows",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.purRpt.poLineFacts",
+      "to": "bo.po.list.lineFacts",
       "until": "2027-02-28"
     }
   ],
@@ -52567,6 +52574,44 @@
             ],
             "max_rows": 10000
           }
+        }
+      ]
+    },
+    {
+      "name": "bo.po.list.lineFacts",
+      "manifest_name": "bo.purRpt.poLineFacts",
+      "manifest_index": 763,
+      "family": "bo",
+      "area": "po",
+      "verb": "list",
+      "sub": "lineFacts",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_RptPoLineFacts",
+          "params": [
+            {
+              "name": "ClerkID",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "FromPO",
+              "type": "int",
+              "arg": "fromPo"
+            },
+            {
+              "name": "ToPO",
+              "type": "int",
+              "arg": "toPo"
+            }
+          ]
         }
       ]
     }
