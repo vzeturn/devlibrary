@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "15a63b0ad20eae47eaf38af06972d053999c9edc7eea0e0d2897f021a1a5ef42",
+    "allowlist_hash": "6666fcb733af182f3517eec206262debfdfe81a7b812510dbd6133f765b34222",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -458,6 +458,7 @@
       "SMILE_Pur_StrReopen",
       "SMILE_Pur_RptReceivingLines",
       "SMILE_Pur_RptPoLineFacts",
+      "APrptMovement",
       "rptRevenueDaily",
       "rptRevenueDailyRoomRevenue",
       "rptRevenueDailyFoodAndBeverage",
@@ -4375,7 +4376,8 @@
         "fo.report.list.dailyRevenueReport",
         "fo.report.list.drDetailTable",
         "fo.report.list.postedItemRevenue",
-        "fo.report.list.clientSegments"
+        "fo.report.list.clientSegments",
+        "bo.ap.list.movement"
       ]
     },
     "azolo-pur": {
@@ -4949,7 +4951,8 @@
         "bo.fixedAsset.save.department",
         "bo.fixedAsset.delete.department",
         "bo.fixedAsset.save.location",
-        "bo.fixedAsset.delete.location"
+        "bo.fixedAsset.delete.location",
+        "bo.ap.list.movement"
       ]
     },
     "azolo-einvoice": {
@@ -8762,6 +8765,11 @@
     {
       "from": "bo.fa.locationDelete",
       "to": "bo.fixedAsset.delete.location",
+      "until": "2027-02-28"
+    },
+    {
+      "from": "bo.arap.apMovement",
+      "to": "bo.ap.list.movement",
       "until": "2027-02-28"
     }
   ],
@@ -52962,6 +52970,34 @@
               "type": "varchar",
               "arg": "actor",
               "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ap.list.movement",
+      "manifest_name": "bo.arap.apMovement",
+      "manifest_index": 770,
+      "family": "bo",
+      "area": "ap",
+      "verb": "list",
+      "sub": "movement",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "APrptMovement",
+          "params": [
+            {
+              "name": "sDate",
+              "type": "varchar",
+              "arg": "date",
+              "size": 20
             }
           ]
         }

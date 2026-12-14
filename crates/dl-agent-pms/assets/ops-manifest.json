@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "15a63b0ad20eae47eaf38af06972d053999c9edc7eea0e0d2897f021a1a5ef42",
+  "allowlist_hash": "6666fcb733af182f3517eec206262debfdfe81a7b812510dbd6133f765b34222",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -337,6 +337,7 @@
     "SMILE_Pur_StrReopen",
     "SMILE_Pur_RptReceivingLines",
     "SMILE_Pur_RptPoLineFacts",
+    "APrptMovement",
     "rptRevenueDaily",
     "rptRevenueDailyRoomRevenue",
     "rptRevenueDailyFoodAndBeverage",
@@ -44182,6 +44183,28 @@
               "type": "varchar",
               "arg": "actor",
               "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.arap.apMovement",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "APrptMovement",
+          "params": [
+            {
+              "name": "sDate",
+              "type": "varchar",
+              "arg": "date",
+              "size": 20
             }
           ]
         }
