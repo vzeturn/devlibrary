@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "15a63b0ad20eae47eaf38af06972d053999c9edc7eea0e0d2897f021a1a5ef42",
+  "allowlist_hash": "07d241b24b6ed2e1f3c4cfb80a5b6745e270a925d6a50b33cb897af0f45b6268",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -337,6 +337,10 @@
     "SMILE_Pur_StrReopen",
     "SMILE_Pur_RptReceivingLines",
     "SMILE_Pur_RptPoLineFacts",
+    "rptProductionForecast",
+    "rpt4DaysForecast",
+    "rptResForecast",
+    "rptRoomReservationStsQK",
     "rptRevenueDaily",
     "rptRevenueDailyRoomRevenue",
     "rptRevenueDailyFoodAndBeverage",
@@ -44142,6 +44146,118 @@
               "type": "varchar",
               "arg": "actor",
               "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.productionForecast",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "rptProductionForecast",
+          "params": [
+            {
+              "name": "sFromDate",
+              "type": "varchar",
+              "arg": "fromDate",
+              "size": 20
+            },
+            {
+              "name": "sToDate",
+              "type": "varchar",
+              "arg": "toDate",
+              "size": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.tenDayForecast",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "rpt4DaysForecast",
+          "params": [
+            {
+              "name": "sBeginDay",
+              "type": "varchar",
+              "arg": "beginDate",
+              "size": 15
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.resForecast",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "rptResForecast",
+          "params": [
+            {
+              "name": "FromDate",
+              "type": "varchar",
+              "arg": "fromDate",
+              "size": 20
+            },
+            {
+              "name": "ToDate",
+              "type": "varchar",
+              "arg": "toDate",
+              "size": 20
+            },
+            {
+              "name": "sBookstatus",
+              "type": "varchar",
+              "value": "",
+              "size": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.dailyOccupancyPace",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "rptRoomReservationStsQK",
+          "params": [
+            {
+              "name": "FromDate",
+              "type": "varchar",
+              "arg": "fromDate",
+              "size": 20
+            },
+            {
+              "name": "ToDate",
+              "type": "varchar",
+              "arg": "toDate",
+              "size": 20
             }
           ]
         }
