@@ -187,6 +187,7 @@ fn the_embedded_manifest_still_loads() {
             "ClerkGroup",
             "ClerkPermission",
             "ClientContacts",
+            "ClientSts",
             "CnfList",
             "CommentCode",
             "Company",
