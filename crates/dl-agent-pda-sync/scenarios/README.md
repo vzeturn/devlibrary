@@ -100,7 +100,7 @@ on every host).
   units are still unverified, and the FOC PaymentMode at zero total (deposit.md write 4) is not replayed.
 - `currency`: the agent was changed to match the spec and `Add_Trn`: it needed `TrnPref`/`AmountPref`, the
   `Add_Trn` default columns, and no `PaymentType` write. `tmpPayment` is now equal. Two differences remain,
-  unexplained: `Para LastTrn` (A 3, B 4) and `tmpTrn` `SubR/SrcR/STaxR/TaxR/TotalR` (A NULL, B 0.00).
+  classified in RT-3222: `Para LastTrn` (A 3, B 4) and `tmpTrn` `SubR/SrcR/STaxR/TaxR/TotalR` (A NULL, B 0.00) were one divergence: the agent re-totalled with UpdateTmpInvoice where POS WIN (Glob_Add_Trn) uses UpdateSUMTmpInvoice; fixed in CURRENCY_TENDER as in TENDER_ADD. Only the accepted kitchen print flags remain.
   Assumed, not in the spec: `PmtDesc` = currency symbol, `PmtRef` '', `PaymentMode` 'CASH'. The replay sets the
   CASH mode's `PType` to 'CASH', which the agent looks it up by.
 - `giftcard`: blocked. `MoneyCardTrn` is equal. The spec gives only TrnCode, ItemCode, TrnDesc and the org/base
