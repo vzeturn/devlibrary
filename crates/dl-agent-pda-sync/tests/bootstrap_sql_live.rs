@@ -327,6 +327,34 @@ fn a_live_enroll_bootstraps_a_real_server_and_the_preflight_reads_it() {
         pw
     );
 
+    // RT-3230: a store enrolled before script 180 granted InvoiceCxl holds only the two
+    // columns of script 090, so Cancel bill (which also writes PaymentInfo) is refused.
+    pos.exec(
+        "IF COL_LENGTH(N'dbo.InvoiceCxl', N'PaymentInfo') IS NULL ALTER TABLE dbo.InvoiceCxl ADD PaymentInfo nvarchar(50) NULL;
+         REVOKE UPDATE ON OBJECT::dbo.InvoiceCxl FROM [pda_sync];
+         GRANT UPDATE ON OBJECT::dbo.InvoiceCxl (PaymentMode, CloseBy) TO [pda_sync];",
+    );
+    let cancel_refused = || {
+        let mut c =
+            dl_tds::Client::connect(&agent_connection(&pos.instance, &pos.database, &pw)).unwrap();
+        let r = c.batch("UPDATE dbo.InvoiceCxl SET PaymentMode = NULL, PaymentInfo = '', CloseBy = NULL WHERE 1 = 0;");
+        c.close();
+        r.is_err()
+    };
+    let missing = || {
+        SqlOrderGrantsProbe
+            .missing(&pos.instance, &pos.database, &pw, &ctx)
+            .unwrap()
+    };
+    assert!(cancel_refused());
+    assert_eq!(missing(), ["UPDATE dbo.InvoiceCxl(PaymentInfo)"]);
+    // What the service's self-repair runs: the bootstrap applies script 180 again.
+    bootstrapper
+        .run(false, Some(&pos.instance), Some(&pos.database), &ctx)
+        .unwrap();
+    assert!(!cancel_refused());
+    assert!(missing().is_empty(), "{:?}", missing());
+
     // RT-2017: script 270 also narrows SMILE_FO, and its check must see what is left there.
     if let Some(fo) = ScratchFo::create(&pos) {
         use dl_agent_pda_sync::bootstrap::SqlAdmin as _;

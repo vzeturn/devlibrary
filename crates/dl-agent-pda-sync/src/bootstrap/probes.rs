@@ -207,6 +207,11 @@ pub fn counter_grants_missing(rows: &[dl_tds::Value]) -> Vec<String> {
 /// visible but has no such column, else `HAS_PERMS_BY_NAME` on the column.
 pub const MONEY_COLUMN_PROBE_SQL: &str = "SELECT CASE WHEN OBJECT_ID(@obj, N'U') IS NOT NULL AND COL_LENGTH(@obj, @column) IS NULL THEN NULL ELSE HAS_PERMS_BY_NAME(@obj, N'OBJECT', @permission, @column, N'COLUMN') END;";
 
+/// A column grant of [`super::admin::MONEY_GRANTS`]: NULL (not reported) unless the user table
+/// and the column both exist, as script 180 grants only then. `HAS_PERMS_BY_NAME` alone reads 0
+/// on a table the build lacks, which would report missing grants no script can give.
+pub const MONEY_GRANT_COLUMN_PROBE_SQL: &str = "SELECT CASE WHEN OBJECT_ID(@obj, N'U') IS NULL OR COL_LENGTH(@obj, @column) IS NULL THEN NULL ELSE HAS_PERMS_BY_NAME(@obj, N'OBJECT', @permission, @column, N'COLUMN') END;";
+
 /// The tables script 150 grants on only when `OBJECT_ID(obj, N'U')` finds a user table (and
 /// that the `TxnShiftGrants` exists check skips the same way). RT-2406: at An Lâm Ninh Vân Bay
 /// `dbo.DailyCashLog` is not a user table, so the setup granted nothing, the exists check read
@@ -284,12 +289,12 @@ impl OrderGrantsProbe for SqlOrderGrantsProbe {
                     Param::new("permission", *permission),
                 ];
                 let sql = match column {
-                    None => "SELECT HAS_PERMS_BY_NAME(@obj, N'OBJECT', @permission);",
-                    // HAS_PERMS_BY_NAME reads 0, not NULL, for a column the build lacks:
-                    // a visible table without the column has nothing to grant (as script 180).
+                    // Script 180 grants only on a user table (and an existing column); a view or
+                    // synonym of the name, or a column the build lacks, has nothing to grant.
+                    None => USER_TABLE_PROBE_SQL,
                     Some(col) => {
                         params.push(Param::new("column", col));
-                        MONEY_COLUMN_PROBE_SQL
+                        MONEY_GRANT_COLUMN_PROBE_SQL
                     }
                 };
                 let r = run(&mut c, sql, &params, PROBE_TIMEOUT, ctx)?;

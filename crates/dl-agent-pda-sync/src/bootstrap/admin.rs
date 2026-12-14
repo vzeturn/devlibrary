@@ -183,7 +183,14 @@ pub const MONEY_GRANTS: &[(&str, &str, &[&str])] = &[
     (
         "tmpInvoice",
         "UPDATE",
-        &["PaymentMode", "PaymentType", "PaymentInfo", "MealPeriod"],
+        &[
+            "PaymentMode",
+            "PaymentType",
+            "PaymentInfo",
+            "MealPeriod",
+            "LastChgTime",
+            "LastChgCashier",
+        ],
     ),
     ("tmpTaxTable", "INSERT", &[]),
     (
@@ -210,6 +217,30 @@ pub const MONEY_GRANTS: &[(&str, &str, &[&str])] = &[
     ("tmpTrnInfo", "DELETE", &[]),
     ("tmpARInv", "DELETE", &[]),
     ("tmpCCInv", "DELETE", &[]),
+    ("Invoice", "DELETE", &[]),
+    ("Payment", "DELETE", &[]),
+    ("Trn", "DELETE", &[]),
+    ("tmpInvoice", "INSERT", &[]),
+    ("tmpTrnInfo", "INSERT", &[]),
+    ("MemberPoint", "DELETE", &[]),
+    ("VoidTrn", "INSERT", &[]),
+    ("TrnActivities", "INSERT", &[]),
+    ("tmpTrnInfo", "UPDATE", &["Void"]),
+    ("tmpTrn", "UPDATE", &["DscRef"]),
+    ("CGTrn", "DELETE", &[]),
+    ("Card_Trans", "DELETE", &[]),
+    ("VoucherDtl", "DELETE", &[]),
+    ("VoucherDtl", "UPDATE", &[]),
+    ("VoucherType", "UPDATE", &["VoucherLastNum"]),
+    ("POSFolioTrn", "DELETE", &[]),
+    ("checkopenlog", "INSERT", &[]),
+    // RT-3230: cancel and closed-bill void write these; the script grants the whole table.
+    ("InvoiceCxl", "INSERT", &[]),
+    (
+        "InvoiceCxl",
+        "UPDATE",
+        &["PaymentMode", "PaymentInfo", "CloseBy"],
+    ),
     (
         "checkopenlog",
         "UPDATE",
@@ -757,7 +788,7 @@ mod tests {
         assert!(q.ends_with("p.permission_name = 'UPDATE' AND p.major_id = OBJECT_ID(N'dbo.checkopenlog', N'U') AND p.minor_id IN (0, COLUMNPROPERTY(OBJECT_ID(N'dbo.checkopenlog', N'U'), N'LastAction', 'ColumnId')))))) THEN 1 ELSE 0 END"));
         // A column grant is checked on each column of script 180's list, skipping a column the build lacks.
         assert!(q.contains("(COL_LENGTH(N'dbo.tmpInvoice', N'PaymentInfo') IS NULL OR EXISTS ("));
-        assert_eq!(q.matches("COL_LENGTH(").count(), 12);
+        assert_eq!(q.matches("COL_LENGTH(").count(), 20);
         assert_eq!(
             q.matches(" AND (OBJECT_ID(").count(),
             MONEY_GRANTS.len() - 1
