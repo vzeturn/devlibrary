@@ -22,7 +22,7 @@ Notes:
   takes a separately signed stable manifest: `{"manifest": "<text>", "force"?: true, "reason"?: "…"}`.
   A failing gate answers `409 {"error":"gate_failed","checks":[…]}`; `force` needs a `reason`, both are recorded.
 - Canary gate (`src/domain/gate.ts`, pure): `min_agents`, `soak`, `modules_running` (`disabled` counts as
-  healthy), `no_new_errors` (error/critical fingerprints not seen on the previous release), `no_rollback`.
+  healthy), `no_new_errors` (error/critical fingerprints not seen on the previous release and not first seen by any agent before this release was published), `no_rollback`.
   Defaults come from `GATE_MIN_AGENTS` (1) and `GATE_SOAK_HOURS` (2). Version history and
   `update_check` follow the `product` an agent sends in its heartbeat (default `dl-agent`), so product
   agents built on the runtime (for example `azolo-agent`) have their own release line. The first release

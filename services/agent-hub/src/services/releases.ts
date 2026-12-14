@@ -109,7 +109,7 @@ export async function gateStatus(env: Env, product: string, version: string, now
   const previous = await previousVersion(env.DB, product, version, canary.published_at);
   const [agents, errorFingerprints, previousFingerprints] = await Promise.all([
     gateAgents(env.DB, product, version),
-    fingerprintsFor(env.DB, version, true),
+    fingerprintsFor(env.DB, version, true, canary.published_at),
     previous ? fingerprintsFor(env.DB, previous, false) : Promise.resolve([]),
   ]);
   const requirement = await requirementOf(env, product);
