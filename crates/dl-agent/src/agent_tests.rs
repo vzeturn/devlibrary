@@ -612,13 +612,21 @@ fn a_failed_version_that_runs_again_boots_idle_not_rolled_back() {
     let hub = FakeHub::default();
     let mut a = agent(&d, &hub, Vec::new());
     let running = a.opts.version.clone();
-    let other: crate::Version = "0.0.1".parse().unwrap();
-    // A different failed version still reads as a rollback of that version.
+    let other: crate::Version = "999.0.0".parse().unwrap();
+    // A newer failed version still reads as a rollback of that version.
     a.update.record_failure(&other, 10);
     a.update.save(&a.opts.data_dir).unwrap();
     drop(a);
     let a = agent(&d, &hub, Vec::new());
-    assert_eq!(a.update_status, ("rolled_back", "0.0.1".to_string()));
+    assert_eq!(a.update_status, ("rolled_back", "999.0.0".to_string()));
+    // RT-3075: a failed version older than the running one (a 1.x state) is not a rollback.
+    let mut a = a;
+    a.update.failures.clear();
+    a.update.record_failure(&"0.0.1".parse().unwrap(), 15);
+    a.update.save(&a.opts.data_dir).unwrap();
+    drop(a);
+    let a = agent(&d, &hub, Vec::new());
+    assert_eq!(a.update_status, ("idle", running.to_string()));
     // The failed version is the one running now: nothing to report.
     let mut a = a;
     a.update.record_failure(&running, 20);

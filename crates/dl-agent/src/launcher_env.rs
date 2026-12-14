@@ -37,7 +37,17 @@ pub fn touch_alive(dir: &Path, env: impl Fn(&str) -> Option<String>) -> std::io:
     if env(LAUNCHER_VERSION_VAR).is_none() {
         return Ok(());
     }
-    std::fs::write(dir.join("payload.alive"), b"")
+    let ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis());
+    write_alive(dir, ms)
+}
+
+/// Writes the unix time in ms into the alive file. The content changes on every beat: an
+/// empty file rewritten empty is not a change, and NTFS leaves its modification time alone
+/// then, so the launcher read a live payload as silent and killed it every ~5 min (RT-3075).
+pub fn write_alive(dir: &Path, unix_ms: u128) -> std::io::Result<()> {
+    std::fs::write(dir.join("payload.alive"), unix_ms.to_string())
 }
 
 /// Heartbeat fields `launcher_version` and `payload_version` from the environment read by
@@ -89,6 +99,19 @@ mod tests {
         assert!(!dir.join("payload.alive").exists());
         touch_alive(&dir, |_| Some("2.0.0".to_string())).unwrap();
         assert!(dir.join("payload.alive").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn every_beat_changes_the_alive_file_content() {
+        let dir = std::env::temp_dir().join(format!("dl-alive-c-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        write_alive(&dir, 1_000).unwrap();
+        let first = std::fs::read(dir.join("payload.alive")).unwrap();
+        write_alive(&dir, 61_000).unwrap();
+        let second = std::fs::read(dir.join("payload.alive")).unwrap();
+        assert!(!first.is_empty(), "an empty rewrite leaves the mtime alone");
+        assert_ne!(first, second);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

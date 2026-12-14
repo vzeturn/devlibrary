@@ -513,6 +513,46 @@ fn a_fresh_heartbeat_does_not_confirm_early_and_a_stale_one_is_unhealthy() {
     assert!(!probe.healthy("2.0.1", 15_000));
 }
 
+/// RT-3075: the payload's rewrite of the file may leave its mtime old; the unix ms it wrote
+/// into the content still vouches for it, and a stale content does not.
+#[test]
+fn an_old_mtime_with_a_fresh_beat_inside_is_healthy() {
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+    use dl_agent_launcher::supervisor::Probe;
+
+    let d = tmp("probe-content");
+    let path = d.join("payload.alive");
+    let ms = |ago: u64| {
+        let t = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+        (t - Duration::from_secs(ago)).as_millis().to_string()
+    };
+    let old = SystemTime::now() - Duration::from_secs(3600);
+    let set = |content: String| {
+        fs::write(&path, content).unwrap();
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+    };
+    let mut probe = crate::adapters::AliveFileProbe {
+        data_dir: d.clone(),
+        stale_after: Duration::from_secs(300),
+        grace_ms: 15_000,
+    };
+    set(ms(10));
+    assert!(probe.healthy("2.0.1", 60_000), "fresh beat, old mtime");
+    set(ms(3600));
+    assert!(!probe.healthy("2.0.1", 60_000), "stale beat, old mtime");
+    set(String::new());
+    assert!(
+        !probe.healthy("2.0.1", 60_000),
+        "empty file: the mtime decides"
+    );
+}
+
 fn pack() -> Vec<u8> {
     let mut w = dl_zip::ZipWriter::new(Vec::new());
     w.add_file("guides/a.txt", b"hello", dl_zip::Options::default())

@@ -178,7 +178,9 @@ impl Agent {
         let update_status = match (&update.pending, update.failed_versions().last()) {
             (Some(p), _) => ("probation", p.version.to_string()),
             // A version that failed and is running again was committed by hand or republished: not a rollback.
-            (None, Some(f)) if f.to_string() != current => ("rolled_back", f.to_string()),
+            // Only a failed version newer than the running one was rolled back from: a 1.x
+            // state's failed versions are older than a 2.x payload (RT-3075).
+            (None, Some(f)) if *f > opts.version => ("rolled_back", f.to_string()),
             (None, _) => ("idle", current),
         };
         Ok(Agent {
