@@ -84,9 +84,21 @@ pub struct AliveFileProbe {
     pub grace_ms: u64,
 }
 
+/// Age of the alive file: the fresher of its modification time and the unix ms the payload
+/// wrote into it (the file system may not touch the mtime of a rewrite; RT-3075).
 fn alive_age(path: &Path) -> Option<Duration> {
     let m = fs::metadata(path).ok()?.modified().ok()?;
-    SystemTime::now().duration_since(m).ok()
+    let now = SystemTime::now();
+    let by_mtime = now.duration_since(m).ok();
+    let by_content = fs::read_to_string(path)
+        .ok()
+        .and_then(|s| s.trim().parse::<u64>().ok())
+        .map(|ms| SystemTime::UNIX_EPOCH + Duration::from_millis(ms))
+        .and_then(|at| now.duration_since(at).ok());
+    match (by_mtime, by_content) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
+    }
 }
 
 impl Probe for AliveFileProbe {
