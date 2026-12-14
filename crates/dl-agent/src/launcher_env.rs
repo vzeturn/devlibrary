@@ -31,6 +31,70 @@ pub fn launcher_updates_payload(env: impl Fn(&str) -> Option<String>) -> bool {
     env(PAYLOAD_UPDATES_VAR).as_deref() == Some("1")
 }
 
+/// What the payload writes when a migrated host has no `<data>/launcher.json`: the launcher's
+/// own store updater on, on the host's channel (RT-3075). Launcher self-update stays off: it
+/// is the guarded, separately enabled path of ADR 0016.
+pub fn default_launcher_json(channel: &str) -> String {
+    let channel = if channel == "canary" {
+        "canary"
+    } else {
+        "stable"
+    };
+    format!("{{\"channel\":\"{channel}\",\"payload_updates\":true}}\n")
+}
+
+/// Under a launcher without a `launcher.json`, writes one that turns the store update path on.
+/// Returns whether it wrote the file. Never replaces an existing file (the owner's or an
+/// earlier run's): the content goes to a temp file first, then a hard link claims the name,
+/// which fails when the name is taken and leaves no half-written `launcher.json`. The launcher
+/// reads it only at its start, see [`restart_launcher_service`].
+pub fn enable_store_updates(
+    dir: &Path,
+    channel: &str,
+    env: impl Fn(&str) -> Option<String>,
+) -> std::io::Result<bool> {
+    if env(LAUNCHER_VERSION_VAR).is_none() || launcher_updates_payload(&env) {
+        return Ok(false);
+    }
+    let target = dir.join("launcher.json");
+    if target.exists() {
+        return Ok(false);
+    }
+    let tmp = dir.join(format!("launcher.json.{}.tmp", std::process::id()));
+    std::fs::write(&tmp, default_launcher_json(channel))?;
+    let linked = std::fs::hard_link(&tmp, &target);
+    let _ = std::fs::remove_file(&tmp);
+    match linked {
+        Ok(()) => Ok(true),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+/// How long the stop of the launcher service may take.
+const STOP_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Restarts the launcher's own service so that it re-reads `launcher.json`: the restart helper
+/// (`<launcher exe> relaunch`, which the launcher 2.0.0 already dispatches) is started
+/// detached, then the service is stopped through the service manager; the helper starts it
+/// again. Fails without a launcher (no `DL_LAUNCHER_EXE`). The stop ends this process.
+pub fn restart_launcher_service(
+    dir: &Path,
+    service: &str,
+    env: impl Fn(&str) -> Option<String>,
+    spawn_helper: impl FnOnce(&Path, &Path) -> Result<(), crate::Error>,
+    control: &dyn dl_winsvc::control::ServiceControl,
+) -> Result<(), String> {
+    let exe = env(LAUNCHER_EXE_VAR)
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .ok_or_else(|| "not running under a launcher".to_string())?;
+    spawn_helper(&exe, dir).map_err(|e| format!("restart helper: {e}"))?;
+    control
+        .stop(service, STOP_WAIT)
+        .map_err(|e| format!("stop {service}: {e}"))
+}
+
 /// Under the launcher, refreshes `<dir>/payload.alive`, its sign that the payload's main loop
 /// still turns. A 1.x service writes nothing.
 pub fn touch_alive(dir: &Path, env: impl Fn(&str) -> Option<String>) -> std::io::Result<()> {
@@ -131,5 +195,109 @@ mod tests {
             ]
         );
         assert!(heartbeat_fields(|_| Some("dev".to_string())).is_empty());
+    }
+    fn tmp(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("dl-switch-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn under_launcher(k: &str) -> Option<String> {
+        match k {
+            LAUNCHER_VERSION_VAR => Some("2.0.0".into()),
+            LAUNCHER_EXE_VAR => Some("dl-agent.exe".into()),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn launcher_json_is_written_when_absent_under_a_launcher() {
+        let d = tmp("write");
+        assert!(enable_store_updates(&d, "canary", under_launcher).unwrap());
+        let text = std::fs::read_to_string(d.join("launcher.json")).unwrap();
+        assert_eq!(text, "{\"channel\":\"canary\",\"payload_updates\":true}\n");
+        let names: Vec<_> = std::fs::read_dir(&d).unwrap().collect();
+        assert_eq!(names.len(), 1, "no temp file is left behind");
+        assert!(!enable_store_updates(&d, "canary", under_launcher).unwrap());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn an_existing_launcher_json_is_never_overwritten() {
+        let d = tmp("keep");
+        std::fs::write(d.join("launcher.json"), "{\"payload_updates\":false}").unwrap();
+        assert!(!enable_store_updates(&d, "stable", under_launcher).unwrap());
+        assert_eq!(
+            std::fs::read_to_string(d.join("launcher.json")).unwrap(),
+            "{\"payload_updates\":false}"
+        );
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn nothing_is_written_without_a_launcher_or_when_it_already_updates() {
+        let d = tmp("none");
+        assert!(!enable_store_updates(&d, "stable", |_| None).unwrap());
+        let on = |k: &str| match k {
+            PAYLOAD_UPDATES_VAR => Some("1".to_string()),
+            other => under_launcher(other),
+        };
+        assert!(!enable_store_updates(&d, "stable", on).unwrap());
+        assert!(!d.join("launcher.json").exists());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn the_written_file_is_what_the_launcher_reads() {
+        let c = default_launcher_json("canary");
+        let v = dl_json::parse(&c).unwrap();
+        assert_eq!(
+            v.get("payload_updates").and_then(|x| x.as_bool()),
+            Some(true)
+        );
+        assert_eq!(v.get("channel").and_then(|x| x.as_str()), Some("canary"));
+        assert!(default_launcher_json("weird").contains("\"stable\""));
+    }
+
+    #[test]
+    fn the_service_restart_starts_the_helper_then_stops_the_service() {
+        use dl_winsvc::control::{Call, FakeControl};
+        use dl_winsvc::scm::{StartType, State};
+        let ctl = FakeControl::new().with_service("dl-agent", State::Running, StartType::Automatic);
+        let mut seen = None;
+        restart_launcher_service(
+            Path::new("data"),
+            "dl-agent",
+            under_launcher,
+            |exe, dir| {
+                seen = Some((exe.to_path_buf(), dir.to_path_buf()));
+                Ok(())
+            },
+            &ctl,
+        )
+        .unwrap();
+        assert_eq!(
+            seen,
+            Some((PathBuf::from("dl-agent.exe"), PathBuf::from("data")))
+        );
+        assert_eq!(ctl.calls(), vec![Call::Stop("dl-agent".into())]);
+    }
+
+    #[test]
+    fn the_service_restart_needs_a_launcher_and_a_helper() {
+        use dl_winsvc::control::FakeControl;
+        let ctl = FakeControl::new();
+        let e = restart_launcher_service(Path::new("d"), "s", |_| None, |_, _| Ok(()), &ctl);
+        assert!(e.unwrap_err().contains("launcher"));
+        let e = restart_launcher_service(
+            Path::new("d"),
+            "s",
+            under_launcher,
+            |_, _| Err(crate::Error::Config("x".into())),
+            &ctl,
+        );
+        assert!(e.is_err());
+        assert!(ctl.calls().is_empty(), "no stop without a running helper");
     }
 }

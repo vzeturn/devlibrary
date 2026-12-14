@@ -7,6 +7,7 @@ use dl_json::{Value, json};
 /// Kinds the runtime handles itself; any other kind goes to the named module.
 pub const BUILT_IN: &[&str] = &[
     "restart",
+    "restart_service",
     "restart_module",
     "update_now",
     "retry_update",

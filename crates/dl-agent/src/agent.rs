@@ -266,6 +266,16 @@ impl Agent {
                 &e.to_string(),
             ),
         }
+        match crate::launcher_env::enable_store_updates(&self.opts.data_dir, &self.channel, |k| {
+            std::env::var(k).ok()
+        }) {
+            Ok(true) => dl_log::info!(
+                "no launcher.json: wrote one that turns the store payload updates on; \
+                 a restart_service command applies it"
+            ),
+            Ok(false) => {}
+            Err(e) => dl_log::warn!("cannot write launcher.json"; error = %e),
+        }
         let action = on_boot(&mut self.update, &self.opts.version);
         self.update.save(&self.opts.data_dir)?;
         #[cfg(windows)]
@@ -612,6 +622,41 @@ impl Agent {
         Exit::Revoked
     }
 
+    fn launcher_service(&self) -> &str {
+        self.opts.own_service.as_deref().unwrap_or("dl-agent")
+    }
+
+    /// `restart_service`: checks that this process runs under a launcher and that its
+    /// `launcher.json` exists (RT-3075); the stop itself follows the answer.
+    fn restart_service(&self) -> (bool, String) {
+        let env = |k: &str| std::env::var(k).ok();
+        if env(crate::launcher_env::LAUNCHER_EXE_VAR).is_none() {
+            return (false, "not running under a launcher".into());
+        }
+        if let Err(e) =
+            crate::launcher_env::enable_store_updates(&self.opts.data_dir, &self.channel, env)
+        {
+            return (false, format!("cannot write launcher.json: {e}"));
+        }
+        (
+            true,
+            format!("restarting service {}", self.launcher_service()),
+        )
+    }
+
+    fn stop_launcher_service(&self) {
+        let service = self.launcher_service().to_string();
+        if let Err(e) = crate::launcher_env::restart_launcher_service(
+            &self.opts.data_dir,
+            &service,
+            |k| std::env::var(k).ok(),
+            crate::relaunch::spawn_helper,
+            dl_winsvc::control::system().as_ref(),
+        ) {
+            dl_log::warn!("cannot restart the launcher service"; error = %e);
+        }
+    }
+
     fn answer(&self, id: &str, ok: bool, output: impl Into<String>) {
         self.outbox.push(CommandResult::new(id, ok, output, now()));
     }
@@ -631,6 +676,16 @@ impl Agent {
             "restart" => {
                 self.answer(&cmd.id, true, "restarting");
                 Some(Exit::Restart)
+            }
+            "restart_service" => {
+                let (ok, out) = self.restart_service();
+                self.answer(&cmd.id, ok, out);
+                if ok {
+                    // The stop ends this process: the answer goes out first.
+                    self.flush_results();
+                    self.stop_launcher_service();
+                }
+                None
             }
             "restart_module" => {
                 let name = cmd
