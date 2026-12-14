@@ -1,7 +1,7 @@
 //! What the 2.x launcher tells its payload child (ADR 0016), so that the payload's heartbeat
 //! reports the launcher and payload versions. A 1.x service has neither variable.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::Version;
 
@@ -9,6 +9,17 @@ use crate::Version;
 pub const LAUNCHER_VERSION_VAR: &str = "DL_LAUNCHER_VERSION";
 /// Environment variable with the store version of the running payload.
 pub const PAYLOAD_VERSION_VAR: &str = "DL_PAYLOAD_VERSION";
+
+/// Environment variable with the launcher's exe path: the one the service and its watchdog
+/// task must name, not the versioned payload file.
+pub const LAUNCHER_EXE_VAR: &str = "DL_LAUNCHER_EXE";
+
+/// The exe to register with the system: the launcher when it started this process.
+pub fn service_exe(current: PathBuf, env: impl Fn(&str) -> Option<String>) -> PathBuf {
+    env(LAUNCHER_EXE_VAR)
+        .filter(|v| !v.is_empty())
+        .map_or(current, PathBuf::from)
+}
 
 /// Set to `1` when the launcher itself installs payload releases.
 pub const PAYLOAD_UPDATES_VAR: &str = "DL_LAUNCHER_PAYLOAD_UPDATES";
@@ -55,6 +66,18 @@ mod tests {
         assert!(launcher_updates_payload(
             |k| (k == PAYLOAD_UPDATES_VAR).then(|| "1".to_string())
         ));
+    }
+
+    #[test]
+    fn the_registered_exe_is_the_launcher_when_it_started_this_process() {
+        let payload = PathBuf::from("versions/2.0.0/payload.bin");
+        assert_eq!(service_exe(payload.clone(), |_| None), payload);
+        assert_eq!(
+            service_exe(payload.clone(), |_| Some(String::new())),
+            payload
+        );
+        let env = |k: &str| (k == LAUNCHER_EXE_VAR).then(|| "dl-agent.exe".to_string());
+        assert_eq!(service_exe(payload, env), PathBuf::from("dl-agent.exe"));
     }
 
     #[test]

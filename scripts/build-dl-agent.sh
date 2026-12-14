@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Builds dl-agent release binaries for every site target in a container.
 #
-#   scripts/build-dl-agent.sh [--fault probation] <version> [out-dir] [targets...]
+#   scripts/build-dl-agent.sh [--fault probation | --migration] <version> [out-dir] [targets...]
+#
+# --migration builds the one release that moves 1.4.x to 2.x (ADR 0016): dl-agent.<exe> in the
+# output is the launcher with the dl-agent payload of the same <version> (2.0.0 or newer)
+# compiled in; the bare payload stays beside it as dl-agent-payload.<exe> (not published).
+# Windows targets only (default windows-x86_64 windows7-x86_64): the launcher is a Windows service.
 #
 # --fault probation builds the rollback smoke test (crates/dl-agent/PROTOCOL.md §6.6): a
 # binary that never passes probation, so every agent that takes it rolls back and reports
@@ -26,6 +31,11 @@
 # libssl pulls in crashed in OpenSSL when two threads opened TLS at once (1.2.0 canary).
 set -euo pipefail
 fault=
+migration=
+if [ "${1:-}" = --migration ]; then
+  migration=1
+  shift
+fi
 if [ "${1:-}" = --fault ]; then
   case ${2:-} in
     probation) fault=probation ;;
@@ -34,11 +44,24 @@ if [ "${1:-}" = --fault ]; then
   shift 2
   echo "warning: FAULT BUILD ($fault): never publish it to stable or to a customer site" >&2
 fi
-version=${1:?usage: build-dl-agent.sh [--fault probation] <version> [out-dir] [targets...]}
+version=${1:?usage: build-dl-agent.sh [--fault probation | --migration] <version> [out-dir] [targets...]}
+if [ -n "$migration" ]; then
+  [ -z "$fault" ] || { echo "--migration cannot be a fault build" >&2; exit 2; }
+  [[ $version =~ ^([0-9]+)\.[0-9]+\.[0-9]+$ ]] && [ "${BASH_REMATCH[1]}" -ge 2 ] \
+    || { echo "--migration needs a version of 2.0.0 or newer, got $version" >&2; exit 2; }
+fi
 out=${2:-dist/dl-agent/$version${fault:+-fault-$fault}}
 shift $(( $# >= 2 ? 2 : 1 ))
 targets=("$@")
-[ ${#targets[@]} -eq 0 ] && targets=(linux-x86_64 windows-x86_64 windows-x86 windows7-x86_64 windows7-x86)
+if [ ${#targets[@]} -eq 0 ]; then
+  if [ -n "$migration" ]; then targets=(windows-x86_64 windows7-x86_64)
+  else targets=(linux-x86_64 windows-x86_64 windows-x86 windows7-x86_64 windows7-x86); fi
+fi
+if [ -n "$migration" ]; then
+  for t in "${targets[@]}"; do
+    case $t in windows*) ;; *) echo "--migration builds Windows targets only, not $t" >&2; exit 2 ;; esac
+  done
+fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 keys=${DL_AGENT_RELEASE_KEYS-$(cat "$HOME/.config/devlibrary-agent-hub/release.pub" 2>/dev/null || true)}
 DL_AGENT_RELEASE_KEYS=$keys "$root/scripts/release/check-release-keys.sh" env
@@ -62,6 +85,74 @@ on_bin() {
   if [ -n "$native" ]; then WINEDEBUG=-all "$@"; else docker run --rm -v "$root/$out/$t:/b" -e WINEDEBUG=-all "$image" "$@"; fi
 }
 sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi; }
+# shellcheck disable=SC2086 # $std and $feat are word-split on purpose
+# build_bin <version> <cargo build args...>: one release build for the loop's target. In a
+# container the launcher's payload path is given relative to the mounted repo.
+build_bin() {
+  local v=$1; shift
+  if [ -n "$native" ]; then
+    (cd "$root" && env DL_AGENT_VERSION="$v" DL_AGENT_RELEASE_KEYS="$keys" ${fault:+DL_AGENT_FAULT=$fault} \
+      ${payload:+DL_LAUNCHER_PAYLOAD="$root/$payload" DL_LAUNCHER_PAYLOAD_VERSION="$v"} \
+      CARGO_TARGET_DIR="$root/target/xbuild" RUSTFLAGS="$rf" \
+      cargo $tc build -q --release --target "$tgt" $std "$@")
+    bdir=$root/$out/$t
+  else
+    docker run --rm -v "$root:/src" -e DL_AGENT_VERSION="$v" -e DL_AGENT_RELEASE_KEYS="$keys" \
+      -e MMEI_BUILD_DEFAULT_SQL_PASSWORD ${fault:+-e DL_AGENT_FAULT=$fault} \
+      ${payload:+-e DL_LAUNCHER_PAYLOAD="/src/$payload" -e DL_LAUNCHER_PAYLOAD_VERSION="$v"} \
+      -e CARGO_TARGET_DIR=/src/target/xbuild -e RUSTFLAGS="$rf" "$image" \
+      cargo $tc build -q --release --target "$tgt" $std "$@"
+    bdir=/b
+  fi
+}
+# check_image: what every published binary ($bdir/dl-agent$exe) must satisfy for target $t.
+check_image() {
+  if [ -n "$exe" ]; then
+    # Only Windows system DLLs may be imported (no MinGW runtime DLLs to ship; winspool.drv
+    # is the print spooler the pms-device module prints through, present since NT), and the
+    # Win7 builds must not need bcryptprimitives.dll (Windows 8+).
+    dlls=$(on_bin x86_64-w64-mingw32-objdump -p "$bdir/dl-agent.exe" \
+      | awk '/DLL Name:/ {print tolower($3)}' | sort -u | tr '\n' ' ')
+    for d in $dlls; do
+      case $d in kernel32.dll|advapi32.dll|ws2_32.dll|ntdll.dll|userenv.dll|secur32.dll|crypt32.dll|bcrypt.dll|ncrypt.dll|api-ms-win-core-synch-l1-2-0.dll|msvcrt.dll|shell32.dll|ole32.dll|oleaut32.dll|user32.dll|iphlpapi.dll|netapi32.dll|version.dll|wtsapi32.dll|winspool.drv) ;;
+        bcryptprimitives.dll) case $t in windows7-*) echo "$t imports $d (Windows 8+)" >&2; exit 1 ;; esac ;;
+        *) echo "$t imports non-system DLL $d" >&2; exit 1 ;;
+      esac
+    done
+    echo "$t imports: $dlls"
+  fi
+  if [ -n "$feat" ]; then
+    # RT-2467: Windows 7 has no winsqlite3.dll; SQLite is compiled in (dl-sqlite/bundled), so the
+    # exe must not carry the name of the OS library it would load otherwise.
+    if on_bin grep -qaF winsqlite3 "$bdir/dl-agent.exe"; then echo "$t still refers to winsqlite3.dll" >&2; exit 1; fi
+    echo "$t SQLite: bundled (no winsqlite3 reference)"
+  fi
+  if [ -n "${spec:-}" ]; then
+    # No implicit TLS read may be left anywhere (std, deps, CRT): see the spec note above.
+    # The PE still has the MinGW CRT TLS directory (callbacks + an 8-byte template), which
+    # no code reads through gs:0x58.
+    reads=$(on_bin x86_64-w64-mingw32-objdump -d --no-show-raw-insn "$bdir/dl-agent.exe" | grep -c '%gs:0x58' || true)
+    [ "$reads" = 0 ] || { echo "$t still has $reads implicit TLS reads (gs:0x58)" >&2; exit 1; }
+    echo "$t implicit TLS reads (gs:0x58): 0"
+  fi
+}
+# add_launcher: replaces the built payload with the 2.x launcher that carries it (ADR 0016).
+add_launcher() {
+  payload=$out/$t/dl-agent-payload$exe
+  mv "$root/$out/$t/dl-agent$exe" "$root/$payload"
+  build_bin "$version" -p dl-agent-launcher-bin --features embed-payload
+  payload=
+  cp "$root/target/xbuild/$triple/release/dl-agent-launcher$exe" "$root/$out/$t/dl-agent$exe"
+  check_image
+  # `--version` through the launcher unpacks the embedded payload and asks it: the answer and
+  # the stored copy prove the migration path. Only the Win7 x64 build runs under wine (above).
+  [ "$t" = windows7-x86_64 ] || return 0
+  local got
+  got=$(on_bin bash -c 'd=$(mktemp -d); /usr/lib/wine/wine64 "$1" --version --data "$d" 2>/dev/null; if [ -s "$d/versions/$2/payload.bin" ]; then echo " stored=ok"; fi; rm -rf "$d"' \
+    _ "$bdir/dl-agent.exe" "$version" | tr -d '\r' | tr '\n' ' ' || true)
+  case $got in *"$version"*stored=ok*) echo "$t launcher smoke: $got" ;; *) echo "launcher smoke failed for $t: $got" >&2; exit 1 ;; esac
+}
+payload=
 mkdir -p "$root/$out"
 for t in "${targets[@]}"; do
   spec=
@@ -93,49 +184,11 @@ for t in "${targets[@]}"; do
     grep -q '"has-thread-local": false' "$sj" || { echo "$t: cannot turn off has-thread-local in $sj" >&2; exit 1; }
     if [ -n "$native" ]; then tgt=$sj; else tgt=/src/target/xbuild/spec/$triple.json; fi
   fi
-  if [ -n "$native" ]; then
-    (cd "$root" && env DL_AGENT_VERSION="$version" DL_AGENT_RELEASE_KEYS="$keys" ${fault:+DL_AGENT_FAULT=$fault} \
-      CARGO_TARGET_DIR="$root/target/xbuild" RUSTFLAGS="$rf" \
-      cargo $tc build -q --release -p dl-agent-bin --bin dl-agent --target "$tgt" $std $feat)
-    bdir=$root/$out/$t
-  else
-    docker run --rm -v "$root:/src" -e DL_AGENT_VERSION="$version" -e DL_AGENT_RELEASE_KEYS="$keys" \
-      -e MMEI_BUILD_DEFAULT_SQL_PASSWORD ${fault:+-e DL_AGENT_FAULT=$fault} \
-      -e CARGO_TARGET_DIR=/src/target/xbuild -e RUSTFLAGS="$rf" "$image" \
-      cargo $tc build -q --release -p dl-agent-bin --bin dl-agent --target "$tgt" $std $feat
-    bdir=/b
-  fi
+  build_bin "$version" -p dl-agent-bin --bin dl-agent $feat
   mkdir -p "$root/$out/$t"
   cp "$root/target/xbuild/$triple/release/dl-agent$exe" "$root/$out/$t/dl-agent$exe"
   "$root/scripts/release/check-release-keys.sh" bin "$root/$out/$t/dl-agent$exe"
-  if [ -n "$exe" ]; then
-    # Only Windows system DLLs may be imported (no MinGW runtime DLLs to ship; winspool.drv
-    # is the print spooler the pms-device module prints through, present since NT), and the
-    # Win7 builds must not need bcryptprimitives.dll (Windows 8+).
-    dlls=$(on_bin x86_64-w64-mingw32-objdump -p "$bdir/dl-agent.exe" \
-      | awk '/DLL Name:/ {print tolower($3)}' | sort -u | tr '\n' ' ')
-    for d in $dlls; do
-      case $d in kernel32.dll|advapi32.dll|ws2_32.dll|ntdll.dll|userenv.dll|secur32.dll|crypt32.dll|bcrypt.dll|ncrypt.dll|api-ms-win-core-synch-l1-2-0.dll|msvcrt.dll|shell32.dll|ole32.dll|oleaut32.dll|user32.dll|iphlpapi.dll|netapi32.dll|version.dll|wtsapi32.dll|winspool.drv) ;;
-        bcryptprimitives.dll) case $t in windows7-*) echo "$t imports $d (Windows 8+)" >&2; exit 1 ;; esac ;;
-        *) echo "$t imports non-system DLL $d" >&2; exit 1 ;;
-      esac
-    done
-    echo "$t imports: $dlls"
-  fi
-  if [ -n "$feat" ]; then
-    # RT-2467: Windows 7 has no winsqlite3.dll; SQLite is compiled in (dl-sqlite/bundled), so the
-    # exe must not carry the name of the OS library it would load otherwise.
-    if on_bin grep -qaF winsqlite3 "$bdir/dl-agent.exe"; then echo "$t still refers to winsqlite3.dll" >&2; exit 1; fi
-    echo "$t SQLite: bundled (no winsqlite3 reference)"
-  fi
-  if [ -n "${spec:-}" ]; then
-    # No implicit TLS read may be left anywhere (std, deps, CRT): see the spec note above.
-    # The PE still has the MinGW CRT TLS directory (callbacks + an 8-byte template), which
-    # no code reads through gs:0x58.
-    reads=$(on_bin x86_64-w64-mingw32-objdump -d --no-show-raw-insn "$bdir/dl-agent.exe" | grep -c '%gs:0x58' || true)
-    [ "$reads" = 0 ] || { echo "$t still has $reads implicit TLS reads (gs:0x58)" >&2; exit 1; }
-    echo "$t implicit TLS reads (gs:0x58): 0"
-  fi
+  check_image
   if [ -z "$exe" ]; then
     # Must stay dynamically linked (see above) and start in the build image.
     on_bin readelf -l "$bdir/dl-agent" | grep -q 'program interpreter' \
@@ -152,5 +205,6 @@ for t in "${targets[@]}"; do
     got=$(on_bin bash -c 'd=$(mktemp -d); /usr/lib/wine/wine64 "$1" run --data "$d" >/dev/null 2>&1; e=$?; [ -s "$d/logs/agent.log" ] && grep -q "not enrolled" "$d/logs/agent.log" && echo "exit=$e log=ok" || echo "exit=$e log=missing"; rm -rf "$d"' _ "$bdir/dl-agent.exe" || true)
     case $got in "exit=78 log=ok") echo "$t wine run smoke: $got" ;; *) echo "wine run smoke failed for $t: $got" >&2; exit 1 ;; esac
   fi
+  if [ -n "$migration" ]; then add_launcher; fi
   echo "$t $(sha256 "$root/$out/$t/dl-agent$exe" | cut -d' ' -f1)"
 done

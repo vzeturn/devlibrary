@@ -11,6 +11,7 @@ pub mod boot;
 pub mod bootstrap;
 pub mod config;
 pub mod identity;
+pub mod invocation;
 pub mod maintenance;
 pub mod manifest;
 pub mod selfupdate;
