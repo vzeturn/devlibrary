@@ -195,10 +195,20 @@ pub(super) fn bind_args(op: &ops::Op, args: &J) -> Result<Vec<BoundCall>, String
             outputs: Vec::new(),
         };
         if let Some(sel) = &c.select {
+            // An optional filter whose arg is absent or null is dropped with its parameter.
+            let mut active = Vec::with_capacity(sel.filters.len());
             for f in &sel.filters {
+                let given = !matches!(args.get(&f.param.arg), None | Some(J::Null));
+                if f.optional && !given {
+                    // The arg name still belongs to the op: it is not "extra".
+                    used.insert(f.param.arg.as_str());
+                    active.push(false);
+                    continue;
+                }
+                active.push(true);
                 bc.params.push(bind_input(&f.param, args, &mut used)?);
             }
-            bc.sql = Some(sel.sql());
+            bc.sql = Some(sel.sql_for(&active));
             calls.push(bc);
             continue;
         }

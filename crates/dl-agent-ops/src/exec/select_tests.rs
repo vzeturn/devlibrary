@@ -411,3 +411,105 @@ fn the_embedded_manifest_still_loads() {
     }
     assert!(m.lookup("fo.masterdata.transactioncodes").is_some());
 }
+
+// RT-2782: bo.arap.arDocuments / apDocuments read an optional InvSeq range. The ops come
+// from the embedded manifest, so the shipped SQL is what is pinned.
+const AR_SQL_V1: &str = "SELECT TOP (10000) [InvSeq], [ClientFolioNum], [InvoicePaymentFlag], [InvoicePaymentNum], [GLPeriod], [CreatedDate], [DueDate], [VoucherNo], [Description], [FolioNum], [FolioBalanceCode], [OriginalAmount], [Balance], [GLAmount], [GLBalance], [InvoiceSeri], [InvoiceNumber], [InWords1], [InWords2], [DisputedFlag], [isTax], [GroupCode], [RefNo], [PostToGL] FROM [dbo].[ARInvoicePayment] WHERE [ClientFolioNum] >= @clientFrom AND [ClientFolioNum] <= @clientTo ORDER BY [CreatedDate], [InvSeq]";
+const AP_SQL_V1: &str = "SELECT TOP (10000) [InvSeq], [ClientFolioNum], [InvoicePaymentFlag], [InvoicePaymentNum], [GLPeriod], [CreatedDate], [DueDate], [VoucherNo], [Description], [FolioNum], [FolioBalanceCode], [OriginalAmount], [Balance], [GLAmount], [GLBalance], [InvoiceSeri], [InvoiceNumber], [InWords1], [InWords2], [DisputedFlag], [isTax], [GroupCode], [RefNo], [PostToGL] FROM [dbo].[APInvoicePayment] WHERE [ClientFolioNum] >= @clientFrom AND [ClientFolioNum] <= @clientTo ORDER BY [CreatedDate], [InvSeq]";
+
+fn range_sql(name: &str, a: &str) -> Result<String, String> {
+    let m = Manifest::load().unwrap();
+    let op = m.lookup(name).unwrap();
+    bind_args(op, &args(a)).map(|calls| calls[0].sql.clone().unwrap())
+}
+
+#[test]
+fn doc_reads_without_the_range_args_keep_the_v1_sql_and_params() {
+    let m = Manifest::load().unwrap();
+    for (name, v1) in [
+        ("bo.arap.arDocuments", AR_SQL_V1),
+        ("bo.arap.apDocuments", AP_SQL_V1),
+    ] {
+        let op = m.lookup(name).unwrap();
+        assert_eq!(op.contract_ver, 2, "{name}: the range args are contract 2");
+        for a in [
+            r#"{"clientFrom":1,"clientTo":9}"#,
+            r#"{"clientFrom":1,"clientTo":9,"invSeqFrom":null,"invSeqTo":null}"#,
+        ] {
+            let calls = bind_args(op, &args(a)).unwrap();
+            assert_eq!(calls[0].sql.as_deref(), Some(v1), "{name} {a}");
+            let names: Vec<&str> = calls[0].params.iter().map(|p| p.name()).collect();
+            assert_eq!(names, ["clientFrom", "clientTo"], "{name} {a}");
+            // The client-name call never takes the range.
+            assert!(!calls[1].sql.as_deref().unwrap().contains("InvSeq"));
+        }
+    }
+}
+
+#[test]
+fn doc_reads_with_the_range_args_filter_on_invseq_inclusive() {
+    let m = Manifest::load().unwrap();
+    for (name, v1) in [
+        ("bo.arap.arDocuments", AR_SQL_V1),
+        ("bo.arap.apDocuments", AP_SQL_V1),
+    ] {
+        let op = m.lookup(name).unwrap();
+        let (head, order) = v1.split_once(" ORDER BY ").unwrap();
+        let both = r#"{"clientFrom":1,"clientTo":9,"invSeqFrom":100,"invSeqTo":199}"#;
+        let calls = bind_args(op, &args(both)).unwrap();
+        assert_eq!(
+            calls[0].sql.as_deref(),
+            Some(
+                format!(
+                    "{head} AND [InvSeq] >= @invSeqFrom AND [InvSeq] <= @invSeqTo ORDER BY {order}"
+                )
+                .as_str()
+            ),
+            "{name}"
+        );
+        let names: Vec<&str> = calls[0].params.iter().map(|p| p.name()).collect();
+        assert_eq!(names, ["clientFrom", "clientTo", "invSeqFrom", "invSeqTo"]);
+        // One bound alone applies alone; bigint values past 32 bits are accepted.
+        let from = r#"{"clientFrom":1,"clientTo":9,"invSeqFrom":5000000000}"#;
+        let to = r#"{"clientFrom":1,"clientTo":9,"invSeqTo":0}"#;
+        assert_eq!(
+            bind_args(op, &args(from)).unwrap()[0].sql.as_deref(),
+            Some(format!("{head} AND [InvSeq] >= @invSeqFrom ORDER BY {order}").as_str())
+        );
+        assert_eq!(
+            bind_args(op, &args(to)).unwrap()[0].sql.as_deref(),
+            Some(format!("{head} AND [InvSeq] <= @invSeqTo ORDER BY {order}").as_str())
+        );
+    }
+}
+
+#[test]
+fn doc_reads_refuse_bad_range_arg_types() {
+    for name in ["bo.arap.arDocuments", "bo.arap.apDocuments"] {
+        for (bad, want) in [
+            (r#""12""#, "bigint expects an integer"),
+            ("1.5", "bigint expects an integer"),
+            ("true", "bigint expects an integer"),
+            ("[1]", "bigint expects an integer"),
+            ("99999999999999999999", "bigint out of range"),
+        ] {
+            for arg in ["invSeqFrom", "invSeqTo"] {
+                let a = format!(r#"{{"clientFrom":1,"clientTo":9,"{arg}":{bad}}}"#);
+                assert_eq!(
+                    range_sql(name, &a).unwrap_err(),
+                    format!("invalid_args: {arg}: {want}"),
+                    "{name} {a}"
+                );
+            }
+        }
+        // The client range stays required and no other arg is accepted.
+        assert_eq!(
+            range_sql(name, r#"{"clientFrom":1}"#).unwrap_err(),
+            "invalid_args: clientTo: required"
+        );
+        assert_eq!(
+            range_sql(name, r#"{"clientFrom":1,"clientTo":9,"invSeq":3}"#).unwrap_err(),
+            "invalid_args: invSeq: not an argument of this op"
+        );
+    }
+}
