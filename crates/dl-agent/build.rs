@@ -17,7 +17,7 @@ fn main() {
 
 /// The build decision: only the release profile needs keys, unless explicitly waived.
 #[allow(dead_code)] // also compiled by tests/build_guard.rs
-fn guard(profile: &str, keys: &str, allow_no_keys: bool) -> Result<(), String> {
+pub fn guard(profile: &str, keys: &str, allow_no_keys: bool) -> Result<(), String> {
     if profile != "release" || allow_no_keys {
         return Ok(());
     }
