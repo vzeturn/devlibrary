@@ -1,3 +1,0 @@
-heavy.sh: VITEST_MAX_WORKERS=2 (nproc 12 / 6 build slots)
-    Checking dl-agent-pda-sync v0.2.3 (/home/imac/Projects/working/wt/dl-rt2195-r3/crates/dl-agent-pda-sync)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.32s

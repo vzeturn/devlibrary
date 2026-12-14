@@ -10,3 +10,4 @@ bin/
 obj/
 /dist
 win-run-out/
+/temp/

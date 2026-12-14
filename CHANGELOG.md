@@ -5,6 +5,7 @@ All notable changes are listed here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0, minor versions may change APIs.
 
 ## [Unreleased]
+- dl-agent-pda-sync: RT-2195 the POS WIN parity replay accepts the kitchen print flag rows of the refund line in `movegroup`; all 30 replay scenarios pass.
 - dl-agent-pda-sync: RT-1318 a capture batch of 8 KiB or more is uploaded gzip compressed, on the POST (`Content-Encoding: gzip`, the signature covers the compressed bytes) and in a `dl-rt/1` session frame; the cloud already reads both (PDAOrder ADR 0202). The 400-row batch of the test goes from 23671 to 1257 bytes. `UploadGzipMinBytes` sets the threshold, 0 turns it off.
 - agent-hub: RT-3072 the served install.ps1 sends its install report on PowerShell 2.0-4.0 too (Server 2008 R2 / 2012 R2): the report id used `New-Guid` (PowerShell 5.0), whose failure was swallowed, so those PCs never reported. A behaviour test now runs the reporter in pwsh against a local hub.
 - dl-agent-arrival: RT-3142 catalog v9 adds op `folio.pos-signature` (param `CheckNo`) and proc `srCI_PosCheckSignature`, which answers the POS check signature image (hex) from `SMILE_PICTURE.dbo.PointOfSaleSignature`; an unsigned check or a missing table returns an empty set, never an error. Live test `sql_pos_signature` (env `ARRIVAL_AGENT_TEST_SQL`). Needs an agent release to reach a hotel.

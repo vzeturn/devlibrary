@@ -84,13 +84,15 @@ on every host).
 | order.currency_tender | replayed | currency |
 | order.giftcard_tender | replayed | giftcard |
 | order.foc_settle | replayed | foc |
-| order.check_merge | open | ILSPY 20140-20148: `Update tmpTrn set CheckNo`, `Update tmpTrnInfo set CheckNo`, `Update tmpInvoice set NGuest=NGuest+..`, then an invoice copy |
-| order.po_number | open | ILSPY 77590-77603 `CheckInfoUpdate`, 145266-145269, 154501 |
-| order.table_change | open | ILSPY cmdChangeTable_Click 21489, SQL not read |
-| order.covers | N/A (probably) | only `Update tmpInvoice Set NGuest=1` at ILSPY 127325/130270 found |
-| order.items_move (existing target check), order.table_transfer | needs owner | no matching SQL found by search of the decompile |
+| order.check_merge | replayed | merge |
+| order.items_move | replayed (one line, and a row group into an existing check) | itemsmove, movegroup |
+| order.table_change | replayed | tablechange |
+| order.table_transfer | replayed | tabletransfer |
+| order.covers | replayed | covers |
+| order.po_number | replayed | ponumber |
+| order.item_qty | replayed | itemqty |
+| order.combo.post | replayed | combo, pkgitem |
 | order.room_charge | needs owner | PostToSmile needs an FO database fixture |
-| order.combo_post | left | frmChoicePost not decompiled |
 | order.check_lock | left | no statement-level POS WIN transcription |
 | voucher tender | N/A | no agent verb (`src/contracts/wire/money.rs`) |
 | txn.* | N/A here | cloud-authoritative tenants only (`txn_authority=cloud`), not a site_sync order/money verb (pda-order CLAUDE.md, RT-0826) |
