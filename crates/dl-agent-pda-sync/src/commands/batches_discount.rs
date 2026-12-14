@@ -3,7 +3,8 @@
 //! `frmDiscountAdv.Discount`, `mdlMain.Glob_Add_Trn`, `frmCheck.cmdVoid_Click`) and the vendor `UpdateTmpInvoice`:
 //! - guard: open check, no tender (`TrnCode >= 200`: "Payment exists, cannot apply discount!"), a `DiscountCode` row;
 //! - the discountable sale lines: `TrnCode` 100, no `RefundRef`, no `DscRef`, not the target of a `RefundRef`, whose class
-//!   has a `DiscountDtl` row for the RVC, the check's meal period and the code (POS WIN's inner join), grouped by class
+//!   has a `DiscountDtl` row for the RVC, the check's meal period (0 reads as 1) and the code (POS WIN's inner join,
+//!   also for a typed value, whose rate then replaces the row's), grouped by class
 //!   with the `IClassDef` tax links;
 //! - per class: `ROUND(sum * rate, 0)` of BaseSub, BaseTax, BaseSrc, BaseSTax (tax, service and special tax 0 when
 //!   `GlobPara DiscountNoTax` = 1); an amount gives the blended rate amount / class totals and its rounding residue goes to
@@ -30,6 +31,8 @@ SELECT @DA_Status = Status, @DA_Meal = MealPeriod, @DA_IYear = IYear, @DA_IMonth
 FROM dbo.tmpInvoice WITH (UPDLOCK, HOLDLOCK) WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
 IF ISNULL(@DA_Status, 0) <> 1
 BEGIN SELECT 1 AS IsOut, 'check_not_open' AS Reason, CAST(0 AS BIGINT) AS TrnSeq, CAST(0 AS DECIMAL(18,2)) AS Amount, CAST(0 AS DECIMAL(18,2)) AS CheckTotal; RETURN; END;
+-- frmCheck: a check with no meal period reads the period 1 rows ('If MyPeriod = 0 Then MyPeriod = 1').
+IF ISNULL(@DA_Meal, 0) = 0 SET @DA_Meal = 1;
 
 -- frmCheck.cmdDiscount_Click: 'Payment exists, cannot apply discount!'.
 IF EXISTS (SELECT 1 FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnCode >= 200)
