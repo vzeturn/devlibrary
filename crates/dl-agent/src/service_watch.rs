@@ -215,6 +215,7 @@ pub fn ensure(app: &App, dir: &Path) {
             return Ok(false);
         }
         let exe = crate::error::io("locate executable", std::env::current_exe())?;
+        let exe = crate::launcher_env::service_exe(exe, |k| std::env::var(k).ok());
         register(app, &exe.display().to_string(), &dir.display().to_string())?;
         Ok(true)
     };
