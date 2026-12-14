@@ -1,7 +1,9 @@
 //! [`TdsConnector`] against the scripted TDS server of `dl_tds::fake`: the rung that
 //! connects, the port a session reached, and what the hub sees in `describe()`.
 
-use dl_tds::fake::{FakeServer, Script, assert_offers_tls10, tls_client_available};
+use dl_tds::fake::{FakeServer, Script};
+#[cfg(any(windows, all(unix, not(target_vendor = "apple"))))]
+use dl_tds::fake::{assert_offers_tls10, tls_client_available};
 
 use super::*;
 
