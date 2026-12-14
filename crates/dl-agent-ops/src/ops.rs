@@ -1290,6 +1290,10 @@ mod tests {
                 "fo.report.list.statementFolios@1",
                 "fo.report.list.statementLines@1",
                 "fo.report.list.statementGroups@1",
+                "fo.report.list.productionForecast@1",
+                "fo.report.list.tenDayForecast@1",
+                "fo.report.list.resForecast@1",
+                "fo.report.list.dailyOccupancyPace@1",
             ]
         );
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its
