@@ -640,3 +640,4 @@ bo.gl.closingTypes,bo.gl.get.closingTypes,rename: SMILE domain area <family>.<ar
 bo.gl.trnRows,bo.gl.get.trnRows,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.gl.jvHeaders,bo.gl.get.jvHeaders,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
 bo.gl.relRows,bo.gl.get.relRows,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
+bo.purRpt.poLineFacts,bo.po.list.lineFacts,rename: SMILE domain area <family>.<area>.<verb>[.<sub>]
