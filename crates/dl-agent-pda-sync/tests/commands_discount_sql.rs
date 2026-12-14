@@ -528,3 +528,42 @@ fn every_refusal_writes_nothing() {
         assert_eq!(lines(), before_pay);
     }
 }
+
+/// RT-3091: `frmCheck` reads a check with no meal period as period 1 (`If MyPeriod = 0 Then MyPeriod = 1`), so the
+/// `DiscountDtl` rows of period 1 apply to it.
+#[test]
+fn a_check_without_a_meal_period_reads_the_period_1_rows_like_pos_win() {
+    let Some(live) = Live::start() else { return };
+    let check = check(&live);
+    live.admin("UPDATE dbo.DiscountDtl SET MealPeriod = 1", &[]);
+    live.admin(
+        "UPDATE dbo.tmpInvoice SET MealPeriod = 0 WHERE CheckNo = @c",
+        &[Param::new("c", check)],
+    );
+    let bill = applied(
+        &live,
+        &apply_cmd(&live, check, |p| p.percent = Some(Decimal::from(10))),
+    );
+    assert_eq!(bill.check_total, dec("187110"));
+}
+
+/// RT-3091: a code whose outlet rows carry rate 0 takes its value from the clerk (POS WIN's discount panel asks for it):
+/// without one nothing is discounted, with a typed percent the rows only pick the classes.
+#[test]
+fn a_code_with_rate_0_rows_applies_only_with_a_typed_value() {
+    let Some(live) = Live::start() else { return };
+    let check = check(&live);
+    live.admin(
+        "UPDATE dbo.DiscountDtl SET DisCount = '0' WHERE DscCode = 'D10'",
+        &[],
+    );
+    live.refused(
+        &apply_cmd(&live, check, |_| {}),
+        reason::DISCOUNT_NOT_ALLOWED,
+    );
+    let bill = applied(
+        &live,
+        &apply_cmd(&live, check, |p| p.percent = Some(Decimal::from(10))),
+    );
+    assert_eq!(bill.check_total, dec("187110"));
+}

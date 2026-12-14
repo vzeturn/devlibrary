@@ -58214,7 +58214,7 @@
       "calls": [
         {
           "stmt": "pos.check.apply.discount",
-          "sha256": "8393d7c8772ee8b9c52d590e9528ba8b99cb9ab89fa66ef007c848520161f00d",
+          "sha256": "612d4775f25a792d970be52878fb4054ebd3c8147759c6d9a4bdd11398afefa6",
           "params": [
             {
               "name": "RVCNo",
