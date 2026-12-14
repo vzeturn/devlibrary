@@ -729,3 +729,20 @@ fn update_checks_resume_once_probation_commits() {
     assert_eq!(urls(&hub), ["https://hub/v1/releases/dl-agent/stable"]);
     a.supervisor.stop_all(STOP_WAIT);
 }
+
+#[test]
+fn restart_service_is_refused_without_a_launcher_and_stops_nothing() {
+    let d = TestDir::new("restart-service");
+    let hub = FakeHub::default();
+    let mut a = agent(&d, &hub, vec![]);
+    let cmd = Command::from_json(&json!({"id": "c9", "kind": "restart_service"})).unwrap();
+    assert!(cmd.is_built_in());
+    // Tests run without the launcher's variables.
+    assert!(std::env::var(crate::launcher_env::LAUNCHER_EXE_VAR).is_err());
+    assert_eq!(a.run_command(cmd, 1), None);
+    let out = a.outbox.take();
+    assert_eq!(out.len(), 1);
+    assert!(!out[0].ok);
+    assert!(out[0].output.contains("launcher"));
+    assert!(!a.opts.data_dir.join("launcher.json").exists());
+}

@@ -156,3 +156,12 @@ task registered by the payload names the launcher, not a versioned payload file.
 
 Open before a fleet rollout: the payload child is not tied to the launcher by a Windows job object, so a killed or
 crashed launcher (the watchdog kills a stuck service) can leave the old payload running beside the new one.
+
+
+## Switching migrated hosts to the store path (RT-3075)
+
+Hosts migrated from 1.x without `<data>/launcher.json` ran the launcher with every update path off, so payload releases still came through the payload's own 1.x updater, which overwrites `payload.bin` inside the store entry. The launcher reads `launcher.json` once, at its start, and the 2.0.0 launcher binaries on hosts cannot change. The switch therefore lives in the payload:
+
+- On boot, a payload that runs under a launcher (`DL_LAUNCHER_VERSION` set) and finds no `launcher.json` writes one (`{"channel": <host channel>, "payload_updates": true}`; launcher self-update stays off). The write is atomic (temp file, then a hard link that fails when the name exists), so an existing file is never replaced.
+- The hub command `restart_service` (built-in) applies it: the payload starts the launcher's own `relaunch` helper (already dispatched by 2.0.0) detached and stops the service through the service manager; the helper starts it again and the launcher reads the file. It fails with a message when the payload has no launcher.
+- Until that restart, `DL_LAUNCHER_PAYLOAD_UPDATES` is unset, so the payload's 1.x updater stays on: there is no window without an updater. After it, the launcher sets the variable and the 1.x updater stands down.
