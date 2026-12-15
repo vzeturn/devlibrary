@@ -1314,6 +1314,7 @@ mod tests {
                 "bo.gl.list.jvDescByPeriod@1",
                 "bo.ar.save.master@1",
                 "bo.ar.list.periodDetail@1",
+                "fo.reservation.create.booking@1",
             ]
         );
         // RT-3020: the 454 trial balance on a site is one idempotent read of SMILE_Bo_GlTrialBalance

@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "4b8d260b138685e94f042f58a9b475479c091322a607c4a8e80a54bff5dea711",
+    "allowlist_hash": "8327d4f315d91b7e8c9d3a930bc25448cf56e5fe7c0815a713f5393e2a9d1aa8",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -141,6 +141,7 @@
       "rptRegForeigners",
       "rptReservMasterList",
       "rptRoomDiscrepancy",
+      "SMILE_Fo_CreateReservation",
       "SMILE_Fo_PostPosBatch",
       "SMILE_Pos_AddPayment",
       "SMILE_Pos_ClaimPost",
@@ -4404,7 +4405,8 @@
         "bo.gl.get.allocLogRows",
         "bo.gl.create.allocLog",
         "bo.gl.delete.allocLog",
-        "fo.report.list.revenueDayCounts"
+        "fo.report.list.revenueDayCounts",
+        "fo.reservation.create.booking"
       ]
     },
     "azolo-pur": {
@@ -55020,6 +55022,139 @@
             ],
             "max_rows": 10000
           }
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.create.booking",
+      "manifest_name": "fo.reservation.create.booking",
+      "manifest_index": 799,
+      "family": "fo",
+      "area": "reservation",
+      "verb": "create",
+      "sub": "booking",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Fo_CreateReservation",
+          "params": [
+            {
+              "name": "CreateKey",
+              "type": "varchar",
+              "arg": "createKey",
+              "size": 64
+            },
+            {
+              "name": "RoomType",
+              "type": "varchar",
+              "arg": "roomType",
+              "size": 10
+            },
+            {
+              "name": "ArrivalDate",
+              "type": "date",
+              "arg": "arrivalDate"
+            },
+            {
+              "name": "DepartureDate",
+              "type": "date",
+              "arg": "departureDate"
+            },
+            {
+              "name": "NumAdult",
+              "type": "int",
+              "arg": "numAdult"
+            },
+            {
+              "name": "NumChild",
+              "type": "int",
+              "arg": "numChild"
+            },
+            {
+              "name": "LastName",
+              "type": "varchar",
+              "arg": "lastName",
+              "size": 500
+            },
+            {
+              "name": "FirstName",
+              "type": "varchar",
+              "arg": "firstName",
+              "size": 500,
+              "nullable": true
+            },
+            {
+              "name": "TitleCode",
+              "type": "varchar",
+              "arg": "titleCode",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "Tel",
+              "type": "varchar",
+              "arg": "tel",
+              "size": 255,
+              "nullable": true
+            },
+            {
+              "name": "Mail",
+              "type": "varchar",
+              "arg": "mail",
+              "size": 255,
+              "nullable": true
+            },
+            {
+              "name": "RateCode",
+              "type": "varchar",
+              "arg": "rateCode",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "RateAmount",
+              "type": "varchar",
+              "arg": "rateAmount",
+              "size": 32,
+              "nullable": true
+            },
+            {
+              "name": "HotelId",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "ClerkId",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "BookStatus",
+              "type": "int",
+              "arg": "bookStatus",
+              "nullable": true
+            },
+            {
+              "name": "ConfirmOverbook",
+              "type": "bit",
+              "arg": "confirmOverbook",
+              "nullable": true
+            },
+            {
+              "name": "ConfirmGuestConflict",
+              "type": "bit",
+              "arg": "confirmGuestConflict",
+              "nullable": true
+            }
+          ]
         }
       ]
     }
