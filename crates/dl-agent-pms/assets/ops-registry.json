@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "48dcb581ec79d7a214f7f744d24374141d42cef8e4738bb372a6f39018087d77",
+    "allowlist_hash": "a0919bd632ceaac86cfbe79252a7d3470abcf6f0b46748ea50b77348830e8bb9",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -144,7 +144,9 @@
       "SMILE_Fo_CheckIn",
       "SMILE_Fo_CheckOut",
       "SMILE_Fo_CreateReservation",
+      "SMILE_Fo_PostFolioTransaction",
       "SMILE_Fo_PostPosBatch",
+      "SMILE_Fo_RoomMove",
       "SMILE_Pos_AddPayment",
       "SMILE_Pos_ClaimPost",
       "SMILE_Pos_CloseBill",
@@ -4412,7 +4414,9 @@
         "fo.report.list.revenueDayCounts",
         "fo.reservation.create.booking",
         "fo.stay.update.checkIn",
-        "fo.stay.update.checkOut"
+        "fo.stay.update.checkOut",
+        "fo.stay.update.roomMove",
+        "fo.folio.create.transaction"
       ]
     },
     "azolo-pur": {
@@ -55393,6 +55397,165 @@
               "type": "varchar",
               "arg": "futurePostings",
               "size": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.stay.update.roomMove",
+      "manifest_name": "fo.stay.update.roomMove",
+      "manifest_index": 804,
+      "family": "fo",
+      "area": "stay",
+      "verb": "update",
+      "sub": "roomMove",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Fo_RoomMove",
+          "params": [
+            {
+              "name": "ReqKey",
+              "type": "varchar",
+              "arg": "reqKey",
+              "size": 64
+            },
+            {
+              "name": "FolioNum",
+              "type": "varchar",
+              "arg": "folioNum",
+              "size": 18
+            },
+            {
+              "name": "ToRoom",
+              "type": "varchar",
+              "arg": "toRoom",
+              "size": 10
+            },
+            {
+              "name": "HotelId",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "ClerkId",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "ConfirmRoomTypeChange",
+              "type": "bit",
+              "arg": "confirmRoomTypeChange",
+              "nullable": true
+            },
+            {
+              "name": "ConfirmNonVci",
+              "type": "bit",
+              "arg": "confirmNonVci",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.folio.create.transaction",
+      "manifest_name": "fo.folio.create.transaction",
+      "manifest_index": 805,
+      "family": "fo",
+      "area": "folio",
+      "verb": "create",
+      "sub": "transaction",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Fo_PostFolioTransaction",
+          "params": [
+            {
+              "name": "ReqKey",
+              "type": "varchar",
+              "arg": "reqKey",
+              "size": 64
+            },
+            {
+              "name": "FolioNum",
+              "type": "varchar",
+              "arg": "folioNum",
+              "size": 18
+            },
+            {
+              "name": "TrnCode",
+              "type": "varchar",
+              "arg": "trnCode",
+              "size": 10
+            },
+            {
+              "name": "TrnSubCode",
+              "type": "varchar",
+              "arg": "trnSubCode",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "Amount",
+              "type": "varchar",
+              "arg": "amount",
+              "size": 20
+            },
+            {
+              "name": "Comment",
+              "type": "nvarchar",
+              "arg": "comment",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "Description",
+              "type": "nvarchar",
+              "arg": "description",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "RoomCode",
+              "type": "varchar",
+              "arg": "roomCode",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "Window",
+              "type": "varchar",
+              "arg": "folioBalanceCode",
+              "size": 5,
+              "nullable": true
+            },
+            {
+              "name": "HotelId",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "ClerkId",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
             }
           ]
         }
