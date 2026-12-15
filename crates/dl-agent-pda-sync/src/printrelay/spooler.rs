@@ -79,6 +79,89 @@ pub fn spooler_error(
 pub struct SpoolerQueues {
     /// (trimmed name, exact name), first of case-insensitive duplicates kept.
     queues: Mutex<Arc<Vec<(String, String)>>>,
+    /// The printers with an installed driver this agent last reported to the order hub
+    /// (RT-3433), same shape; any of them may be chosen as a job's target.
+    installed: Mutex<Arc<Vec<(String, String)>>>,
+}
+
+/// One installed printer as `OrderHub.ReportInstalledPrinters` takes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstalledPrinterReport {
+    /// The exact printer name.
+    pub name: String,
+    /// The port.
+    pub port: String,
+    /// The driver name.
+    pub driver: String,
+}
+
+/// The hub's `IInstalledPrinterStore.MaxPrinters`.
+pub const MAX_INSTALLED_PRINTERS: usize = 100;
+/// The hub's `IInstalledPrinterStore.MaxTextLength` (UTF-16 units).
+pub const MAX_INSTALLED_TEXT: usize = 200;
+
+fn utf16_len(s: &str) -> usize {
+    s.encode_utf16().count()
+}
+
+fn clip(s: &str) -> String {
+    let mut out = String::new();
+    let mut used = 0;
+    for c in s.trim().chars() {
+        used += c.len_utf16();
+        if used > MAX_INSTALLED_TEXT {
+            break;
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// The report of the spooler's printers. The hub refuses a whole list holding one bad
+/// entry, so entries it would refuse (empty or over-long name, control characters) are
+/// dropped, port and driver are clipped, case-insensitive duplicates keep the first, and
+/// the list is capped. An empty input gives an empty report.
+pub fn installed_report(
+    printers: &[dl_winos::spooler::PrinterInfo],
+) -> Vec<InstalledPrinterReport> {
+    let mut out: Vec<InstalledPrinterReport> = Vec::new();
+    for p in printers {
+        let name = p.name.trim();
+        if name.is_empty()
+            || utf16_len(name) > MAX_INSTALLED_TEXT
+            || [name, &p.port, &p.driver]
+                .iter()
+                .any(|s| s.chars().any(char::is_control))
+            || out.iter().any(|r| eq_ignore_case(&r.name, name))
+        {
+            continue;
+        }
+        if out.len() == MAX_INSTALLED_PRINTERS {
+            break;
+        }
+        out.push(InstalledPrinterReport {
+            name: name.to_owned(),
+            port: clip(&p.port),
+            driver: clip(&p.driver),
+        });
+    }
+    out
+}
+
+/// The hub argument for a report (camelCase, as the SignalR JSON protocol binds it).
+pub fn installed_payload(report: &[InstalledPrinterReport]) -> dl_json::Value {
+    dl_json::Value::Array(
+        report
+            .iter()
+            .map(|r| {
+                let mut m = dl_json::Map::new();
+                m.insert("name", dl_json::Value::from(r.name.as_str()));
+                m.insert("port", dl_json::Value::from(r.port.as_str()));
+                m.insert("driver", dl_json::Value::from(r.driver.as_str()));
+                dl_json::Value::Object(m)
+            })
+            .collect(),
+    )
 }
 
 impl SpoolerQueues {
@@ -97,6 +180,23 @@ impl SpoolerQueues {
     /// How many queues are allowed.
     pub fn count(&self) -> usize {
         self.current().len()
+            + self
+                .installed
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .len()
+    }
+
+    /// Allows the printers just reported to the hub (replaces the previous report).
+    pub fn set_installed(&self, report: &[InstalledPrinterReport]) {
+        let list = report
+            .iter()
+            .map(|r| (r.name.trim().to_owned(), r.name.clone()))
+            .collect();
+        *self
+            .installed
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Arc::new(list);
     }
 
     /// Replaces the allowed set with the USB/WSD queues of a fresh discovery.
@@ -118,10 +218,19 @@ impl SpoolerQueues {
     /// was reported (`TryResolve`).
     pub fn try_resolve(&self, address: &str) -> Option<String> {
         let requested = print_spooler_address::try_parse(Some(address))?;
-        self.current()
-            .iter()
-            .find(|(k, _)| eq_ignore_case(k, &requested))
-            .map(|(_, exact)| exact.clone())
+        let find = |list: &[(String, String)]| {
+            list.iter()
+                .find(|(k, _)| eq_ignore_case(k, &requested))
+                .map(|(_, exact)| exact.clone())
+        };
+        find(&self.current()).or_else(|| {
+            let installed = self
+                .installed
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone();
+            find(&installed)
+        })
     }
 }
 
@@ -330,6 +439,58 @@ mod tests {
         assert_eq!(s.try_resolve(" SPOOLER: bar").as_deref(), Some("Bar "));
         assert_eq!(s.try_resolve("spooler:Kitchen"), None);
         assert_eq!(s.try_resolve("Cashier"), None);
+    }
+
+    fn pi(name: &str, port: &str, driver: &str) -> dl_winos::spooler::PrinterInfo {
+        dl_winos::spooler::PrinterInfo {
+            name: name.into(),
+            port: port.into(),
+            driver: driver.into(),
+            is_default: false,
+            attributes: 0,
+        }
+    }
+
+    #[test]
+    fn installed_printers_map_to_the_hub_payload_and_an_empty_list_stays_empty() {
+        assert_eq!(
+            installed_payload(&installed_report(&[])),
+            dl_json::Value::Array(vec![])
+        );
+        let r = installed_report(&[
+            pi(" Bar ", "USB001", "Epson"),
+            pi("bar", "x", "y"),
+            pi("", "p", "d"),
+            pi("Bad\u{7}", "p", "d"),
+            pi("Kitchen", &"p".repeat(300), "d"),
+        ]);
+        assert_eq!(r.len(), 2);
+        assert_eq!(r[0].name, "Bar");
+        assert_eq!(r[1].port.len(), MAX_INSTALLED_TEXT);
+        let v = installed_payload(&r[..1]);
+        let first = v.as_array().and_then(|a| a.first()).expect("one entry");
+        assert_eq!(first.get("name").and_then(|n| n.as_str()), Some("Bar"));
+        assert_eq!(first.get("driver").and_then(|n| n.as_str()), Some("Epson"));
+    }
+
+    #[test]
+    fn the_installed_list_is_capped() {
+        let many: Vec<_> = (0..150).map(|i| pi(&format!("P{i}"), "", "")).collect();
+        assert_eq!(installed_report(&many).len(), MAX_INSTALLED_PRINTERS);
+    }
+
+    #[test]
+    fn the_allow_list_accepts_a_reported_installed_printer_by_name() {
+        let s = SpoolerQueues::new();
+        assert_eq!(s.try_resolve("spooler:Epson TM"), None);
+        s.set_installed(&installed_report(&[pi("Epson TM", "IP_1.2.3.4", "EPSON")]));
+        assert_eq!(
+            s.try_resolve("spooler:epson tm").as_deref(),
+            Some("Epson TM")
+        );
+        assert_eq!(s.count(), 1);
+        s.set_installed(&[]);
+        assert_eq!(s.try_resolve("spooler:Epson TM"), None);
     }
 
     #[test]
