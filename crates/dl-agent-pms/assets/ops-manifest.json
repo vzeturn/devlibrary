@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "80ff2ab6a55dacc078cb096d3b24f6ccc69b297a8b0c80094cb0b5299de9a727",
+  "allowlist_hash": "38492f66ac72e0417ac1c4f88e205d5c56ecd6ed5fe79985f0a1cef5ec4137ea",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -267,6 +267,10 @@
     "SMILE_Bo_FaGetAsset",
     "SMILE_Bo_FaGetDepreciation",
     "SMILE_Bo_FaGetAssetCard",
+    "SMILE_Bo_FaGetDeprGroups",
+    "SMILE_Bo_FaGetDeprCheck",
+    "SMILE_Bo_FaGetDeprRuns",
+    "SMILE_Bo_FaDeprPost",
     "SMILE_Bo_FaGetRcvAssetRegCheck",
     "SMILE_Bo_FaGetRcvAssetRegLines",
     "SMILE_Bo_FaGetRcvAssetRegLogs",
@@ -47460,6 +47464,180 @@
               "name": "PageSize",
               "type": "int",
               "arg": "pageSize"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.fixedAsset.list.deprGroups",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaGetDeprGroups",
+          "params": []
+        }
+      ]
+    },
+    {
+      "name": "bo.fixedAsset.get.deprCheck",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaGetDeprCheck",
+          "params": [
+            {
+              "name": "AssetGroup",
+              "type": "varchar",
+              "arg": "assetGroup",
+              "size": 20
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            },
+            {
+              "name": "Status",
+              "type": "varchar",
+              "arg": "status",
+              "size": 12,
+              "nullable": true
+            },
+            {
+              "name": "Top",
+              "type": "int",
+              "arg": "top"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.fixedAsset.list.deprRuns",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaGetDeprRuns",
+          "params": [
+            {
+              "name": "AssetGroup",
+              "type": "varchar",
+              "arg": "assetGroup",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period",
+              "nullable": true
+            },
+            {
+              "name": "RunID",
+              "type": "bigint",
+              "arg": "runId",
+              "nullable": true
+            },
+            {
+              "name": "Top",
+              "type": "int",
+              "arg": "top"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.fixedAsset.post.deprRun",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaDeprPost",
+          "params": [
+            {
+              "name": "PostKey",
+              "type": "varchar",
+              "arg": "postKey",
+              "size": 64
+            },
+            {
+              "name": "AssetGroup",
+              "type": "varchar",
+              "arg": "assetGroup",
+              "size": 20
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            },
+            {
+              "name": "JType",
+              "type": "varchar",
+              "arg": "jType",
+              "size": 20
+            },
+            {
+              "name": "VoucherDate",
+              "type": "date",
+              "arg": "voucherDate"
+            },
+            {
+              "name": "VDesc",
+              "type": "varchar",
+              "arg": "vDesc",
+              "size": 100
+            },
+            {
+              "name": "ExpectedAmount",
+              "type": "varchar",
+              "arg": "expectedAmount",
+              "size": 20
+            },
+            {
+              "name": "ExpectedCount",
+              "type": "int",
+              "arg": "expectedCount"
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
             }
           ]
         }
