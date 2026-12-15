@@ -5,6 +5,7 @@ All notable changes are listed here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0, minor versions may change APIs.
 
 ## [Unreleased]
+- dl-agent: `bo.inventory.list.trnDetail` (INVTrn with IUnit, ITrnSub, StsCode) and `bo.gl.list.jvDescByPeriod` (JVoucher JVNo, JVPeriod, JVDesc of one period; free text, refused on the ops-console path by azolo-bo) selects for BO reports 68 and 73 (RT-3024)
 - dl-agent: `bo.ar.apply.documents` (SMILE_Bo_ArapApply), the versioned AR/AP apply and FIFO apply site call for azolo-bo (RT-3025).
 - dl-agent: `bo.ar.get.scriptVersion` (SMILE_Bo_ArapScriptVersion), the AR/AP site script version azolo-bo compares before it opens a versioned switch (RT-3025).
 - dl-agent ops: RT-3025 `bo.ar.delete.application` keyed write calling the azolo-bo site procedure `SMILE_Bo_ArapUnapply` (deletes the apply lines of one payment, vendor recalculation, the client version checked). Proc allow-list and its hash updated; azolo-bo profile carries the op.
