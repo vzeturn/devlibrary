@@ -5,6 +5,7 @@ All notable changes are listed here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0, minor versions may change APIs.
 
 ## [Unreleased]
+- dl-agent: `bo.ar.save.ems` (SMILE_Bo_ArapEmsStamp, keyed EMS number stamp) and `bo.ar.list.glPullable` (SMILE_Bo_ArapGlPullable, the ledger lines free to take into an AR/AP document) site calls for azolo-bo (RT-3025).
 - dl-agent: `bo.ar.save.master` (SMILE_Bo_ArapMasterSave), the keyed AR/AP class code, account group and client number counter save site call for azolo-bo (RT-3025).
 - dl-agent: `bo.inventory.list.trnDetail` (INVTrn with IUnit, ITrnSub, StsCode) and `bo.gl.list.jvDescByPeriod` (JVoucher JVNo, JVPeriod, JVDesc of one period; free text, refused on the ops-console path by azolo-bo) selects for BO reports 68 and 73 (RT-3024)
 - dl-agent: `bo.ar.list.periodDetail` selects (ARInvoicePayment, ARTransactionDetail sums and RefNumber links, InvoiceTable, Department, CLIENT) for BO report 18 ARDetail_Thien; carries client names, refused on the ops-console path by azolo-bo
