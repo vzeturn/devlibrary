@@ -4984,6 +4984,7 @@
         "bo.ar.list.documentStays",
         "bo.ar.list.invoiceDates",
         "fo.report.list.arTransfers",
+        "fo.report.list.autoPostCodes",
         "pos.outlet.list.linkFolios",
         "bo.fixedAsset.list.deprPosts",
         "bo.fixedAsset.list.assetAccounts",
@@ -55575,6 +55576,48 @@
               "size": 8
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.autoPostCodes",
+      "manifest_name": "fo.report.list.autoPostCodes",
+      "manifest_index": 805,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "autoPostCodes",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "TransactionCode",
+            "columns": [
+              "TransactionCode",
+              "TransactionSubCode"
+            ],
+            "where": [
+              {
+                "column": "AutoPost",
+                "op": "=",
+                "param": {
+                  "name": "autoPost",
+                  "type": "int",
+                  "value": 9
+                }
+              }
+            ],
+            "order_by": [
+              "TransactionCode",
+              "TransactionSubCode"
+            ],
+            "max_rows": 10000
+          }
         }
       ]
     }
