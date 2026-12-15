@@ -176,6 +176,7 @@ func cmdFlyBuild(args []string) error {
 		return fmt.Errorf("FLY_BUILD_MEMORY: %w", err)
 	}
 	script, err := os.ReadFile(filepath.Join(root, "scripts/release/machine-build.sh"))
+	script = withXbuildSetup(script)
 	if err != nil {
 		return err
 	}

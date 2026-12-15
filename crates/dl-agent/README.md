@@ -393,7 +393,7 @@ go run -C tools/dlops . rel promote 1.3.17      # once the gate passes (stable m
 `canary.sh` runs, in order: `fly-build.sh` creates a Fly Machine (`auto_destroy`, restart
 `no`, `performance-8x`, image `rust:1-bookworm` or `FLY_BUILD_IMAGE`) through the Machines API;
 the machine downloads the pushed commit (`DL_BUILD_REF`, default `HEAD`; push first), installs
-the toolchain with `scripts/xbuild/setup.sh` (the same script the Dockerfile runs), runs
+the toolchain with the `xbuildSetup` steps of `tools/dlops/xbuildsetup.go` (the Dockerfile repeats them), runs
 `DL_XBUILD_NATIVE=1 scripts/build-dl-agent.sh` (same DLL, glibc and wine checks), stages the
 unsigned binaries, log and exit status in R2 `dl-agent-builds/<version>/` and exits, and Fly
 removes it. `fly-build.sh` waits (default 90 min), prints the log tail and destroys the machine

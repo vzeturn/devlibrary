@@ -16,10 +16,10 @@ import (
 	"time"
 )
 
-// toolchainLabel is the first 12 hex chars of sha256(Dockerfile + setup.sh); fly-build checks it.
+// toolchainLabel is the first 12 hex chars of sha256(Dockerfile); fly-build checks it.
 func toolchainLabel(root string) (string, error) {
 	h := sha256.New()
-	for _, p := range []string{"scripts/xbuild/Dockerfile", "scripts/xbuild/setup.sh"} {
+	for _, p := range []string{"scripts/xbuild/Dockerfile"} {
 		b, err := os.ReadFile(filepath.Join(root, p))
 		if err != nil {
 			return "", err
