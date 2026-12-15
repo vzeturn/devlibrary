@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "b5a10ea07360654d19b126f276ab7ffb21b1604856de0037e8beb354321edf72",
+    "allowlist_hash": "652761df2bd7c4cab87adbfe4468aea1c270bd5097d819b32e50f77b03ad059f",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -370,6 +370,7 @@
       "SMILE_Bo_ArapGlPost",
       "SMILE_Bo_ArapGlUnpost",
       "SMILE_Bo_ArapMasterLists",
+      "SMILE_Bo_ArapVersions",
       "SMILE_Bo_ArapRebalance",
       "SMILE_Bo_FaAdjust",
       "SMILE_Bo_FaBatch",
@@ -4653,6 +4654,7 @@
         "bo.gl.post.arap",
         "bo.gl.unpost.arap",
         "bo.ar.list.masterLists",
+        "bo.ar.get.versions",
         "bo.ar.list.member",
         "bo.ar.get.memberRelation",
         "bo.ar.get.memberStatus",
@@ -10459,6 +10461,46 @@
               "type": "varchar",
               "arg": "ledger",
               "size": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.get.versions",
+      "manifest_name": "bo.ar.get.versions",
+      "manifest_index": 788,
+      "family": "bo",
+      "area": "ar",
+      "verb": "get",
+      "sub": "versions",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_ArapVersions",
+          "params": [
+            {
+              "name": "Ledger",
+              "type": "varchar",
+              "arg": "ledger",
+              "size": 2
+            },
+            {
+              "name": "Client",
+              "type": "bigint",
+              "arg": "client",
+              "nullable": true
+            },
+            {
+              "name": "InvSeq",
+              "type": "bigint",
+              "arg": "invSeq",
+              "nullable": true
             }
           ]
         }
