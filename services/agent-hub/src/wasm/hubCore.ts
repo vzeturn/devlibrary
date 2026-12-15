@@ -3,7 +3,7 @@
 import wasmModule from './dl_hub_core.wasm';
 
 /** Same order as the op constants in crates/dl-hub-core/src/call.rs. */
-const OPS = ['compare', 'bump', 'ramp', 'offered', 'bucket', 'inRollout', 'edge', 'hubUrls', 'script'] as const;
+const OPS = ['compare', 'bump', 'ramp', 'offered', 'bucket', 'inRollout', 'edge', 'hubUrls', 'script', 'benchData'] as const;
 
 const x = new WebAssembly.Instance(wasmModule, {}).exports as unknown as {
   memory: WebAssembly.Memory;
@@ -15,17 +15,30 @@ const x = new WebAssembly.Instance(wasmModule, {}).exports as unknown as {
 const te = new TextEncoder();
 const td = new TextDecoder();
 
+let scratch = new Uint8Array(4096);
+const lens: number[] = [];
+
 /** Runs one decision in Rust; arguments travel as length-framed UTF-8 text (`String(arg)`). */
 export function call(op: (typeof OPS)[number], ...args: unknown[]): string {
-  const parts = args.map((a) => te.encode(String(a)));
-  const chunks = [te.encode(`${parts.map((p) => p.length).join(',')}\n`), ...parts];
-  const total = chunks.reduce((n, c) => n + c.length, 0);
+  // Every argument is encoded into one reused buffer (no per-argument allocation), then copied once into wasm memory.
+  let need = 0;
+  for (const a of args) need += String(a).length * 3;
+  if (scratch.length < need) scratch = new Uint8Array(need * 2);
+  lens.length = 0;
+  let body = 0;
+  for (const a of args) {
+    const n = te.encodeInto(String(a), scratch.subarray(body)).written;
+    lens.push(n);
+    body += n;
+  }
+  const head = te.encode(`${lens.join(',')}\n`);
+  const total = head.length + body;
   const ptr = x.dl_alloc(total);
   try {
     // One frame written straight into wasm memory (a per-byte array spread cost 5.3 ms per /install.ps1, RT-3590).
     const view = new Uint8Array(x.memory.buffer, ptr, total);
-    let off = 0;
-    for (const c of chunks) { view.set(c, off); off += c.length; }
+    view.set(head, 0);
+    view.set(scratch.subarray(0, body), head.length);
     const n = x.dl_call(OPS.indexOf(op), ptr, total);
     const out = td.decode(new Uint8Array(x.memory.buffer, x.dl_result(), n));
     if (op === 'script' && !out) throw new Error(`hub-core: no script template "${String(args[0])}"`); // 500, never an empty 200

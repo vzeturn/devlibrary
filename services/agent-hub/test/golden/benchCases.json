@@ -1,0 +1,506 @@
+[
+ {
+  "hub": "https://hub.test",
+  "label": "l",
+  "tenant_id": "t1",
+  "site_id": "s1",
+  "expires_at": 1800000000,
+  "code": "ABCD-1234",
+  "steps": [],
+  "sql_databases": [],
+  "sql_fixups": [],
+  "sql_names": [],
+  "sql_parts": true,
+  "remove_legacy": true,
+  "sql_grant_service": false
+ },
+ {
+  "hub": "https://hub.test",
+  "label": "L'abel ‘x’",
+  "tenant_id": "t1",
+  "site_id": "s1",
+  "expires_at": 1800000000,
+  "code": "ABCD-1234",
+  "steps": [
+   {
+    "setup": "dl-agent",
+    "args": [
+     "install",
+     "--code",
+     "it's",
+     ""
+    ],
+    "env": {
+     "A": "x",
+     "B": "{{SQL_SERVER}}",
+     "C'": "‘‚‛’é"
+    }
+   },
+   {
+    "setup": "mod ‘q’",
+    "args": [],
+    "env": {}
+   }
+  ],
+  "sql_databases": [
+   "A",
+   "B'"
+  ],
+  "sql_fixups": [
+   {
+    "name": "f1",
+    "database": "DB1",
+    "sql_inline": "SELECT 1; -- é 😀\r\n\tGO"
+   },
+   {
+    "database": "DB2",
+    "sql_url": "https://x.test/a.sql",
+    "sha256": "ab"
+   },
+   {
+    "name": "n'ame",
+    "database": "DB3",
+    "sql_inline": "a"
+   },
+   {
+    "database": "DB4",
+    "sql_inline": "ab"
+   },
+   {
+    "database": "DB5",
+    "sql_inline": "abc"
+   }
+  ],
+  "sql_names": [
+   "A",
+   "B"
+  ],
+  "sql_parts": true,
+  "remove_legacy": true,
+  "sql_grant_service": false,
+  "sql_grant_create": [
+   "SMILE_PICTURE",
+   "X'Y"
+  ]
+ },
+ {
+  "hub": "https://hub.test",
+  "label": "l",
+  "tenant_id": "t1",
+  "site_id": "s1",
+  "expires_at": 0,
+  "code": "ABCD-1234",
+  "steps": [],
+  "sql_databases": [],
+  "sql_fixups": [],
+  "sql_names": [],
+  "sql_parts": false,
+  "remove_legacy": false,
+  "sql_grant_service": true
+ },
+ {
+  "hub": "https://hub.test",
+  "label": "L'abel ‘x’",
+  "tenant_id": "t1",
+  "site_id": "s1",
+  "expires_at": 0,
+  "code": "ABCD-1234",
+  "steps": [
+   {
+    "setup": "dl-agent",
+    "args": [
+     "install",
+     "--code",
+     "it's",
+     ""
+    ],
+    "env": {
+     "A": "x",
+     "B": "{{SQL_SERVER}}",
+     "C'": "‘‚‛’é"
+    }
+   },
+   {
+    "setup": "mod ‘q’",
+    "args": [],
+    "env": {}
+   }
+  ],
+  "sql_databases": [
+   "A",
+   "B'"
+  ],
+  "sql_fixups": [
+   {
+    "name": "f1",
+    "database": "DB1",
+    "sql_inline": "SELECT 1; -- é 😀\r\n\tGO"
+   },
+   {
+    "database": "DB2",
+    "sql_url": "https://x.test/a.sql",
+    "sha256": "ab"
+   },
+   {
+    "name": "n'ame",
+    "database": "DB3",
+    "sql_inline": "a"
+   },
+   {
+    "database": "DB4",
+    "sql_inline": "ab"
+   },
+   {
+    "database": "DB5",
+    "sql_inline": "abc"
+   }
+  ],
+  "sql_names": [
+   "A",
+   "B"
+  ],
+  "sql_parts": false,
+  "remove_legacy": false,
+  "sql_grant_service": true,
+  "sql_grant_create": [
+   "SMILE_PICTURE",
+   "X'Y"
+  ]
+ },
+ {
+  "hub": "https://hub.test",
+  "label": "l",
+  "tenant_id": "t1",
+  "site_id": "s1",
+  "expires_at": 951782400,
+  "code": "ABCD-1234",
+  "steps": [],
+  "sql_databases": [],
+  "sql_fixups": [],
+  "sql_names": [],
+  "sql_parts": true,
+  "remove_legacy": false,
+  "sql_grant_service": false
+ },
+ {
+  "hub": "https://hub.test",
+  "label": "L'abel ‘x’",
+  "tenant_id": "t1",
+  "site_id": "s1",
+  "expires_at": 951782400,
+  "code": "ABCD-1234",
+  "steps": [
+   {
+    "setup": "dl-agent",
+    "args": [
+     "install",
+     "--code",
+     "it's",
+     ""
+    ],
+    "env": {
+     "A": "x",
+     "B": "{{SQL_SERVER}}",
+     "C'": "‘‚‛’é"
+    }
+   },
+   {
+    "setup": "mod ‘q’",
+    "args": [],
+    "env": {}
+   }
+  ],
+  "sql_databases": [
+   "A",
+   "B'"
+  ],
+  "sql_fixups": [
+   {
+    "name": "f1",
+    "database": "DB1",
+    "sql_inline": "SELECT 1; -- é 😀\r\n\tGO"
+   },
+   {
+    "database": "DB2",
+    "sql_url": "https://x.test/a.sql",
+    "sha256": "ab"
+   },
+   {
+    "name": "n'ame",
+    "database": "DB3",
+    "sql_inline": "a"
+   },
+   {
+    "database": "DB4",
+    "sql_inline": "ab"
+   },
+   {
+    "database": "DB5",
+    "sql_inline": "abc"
+   }
+  ],
+  "sql_names": [
+   "A",
+   "B"
+  ],
+  "sql_parts": true,
+  "remove_legacy": false,
+  "sql_grant_service": false,
+  "sql_grant_create": [
+   "SMILE_PICTURE",
+   "X'Y"
+  ]
+ },
+ {
+  "hub": "https://hub.test",
+  "label": "l",
+  "tenant_id": "t1",
+  "site_id": "s1",
+  "expires_at": 4102444799,
+  "code": "ABCD-1234",
+  "steps": [],
+  "sql_databases": [],
+  "sql_fixups": [],
+  "sql_names": [],
+  "sql_parts": false,
+  "remove_legacy": true,
+  "sql_grant_service": true
+ },
+ {
+  "hub": "https://hub.test",
+  "label": "L'abel ‘x’",
+  "tenant_id": "t1",
+  "site_id": "s1",
+  "expires_at": 4102444799,
+  "code": "ABCD-1234",
+  "steps": [
+   {
+    "setup": "dl-agent",
+    "args": [
+     "install",
+     "--code",
+     "it's",
+     ""
+    ],
+    "env": {
+     "A": "x",
+     "B": "{{SQL_SERVER}}",
+     "C'": "‘‚‛’é"
+    }
+   },
+   {
+    "setup": "mod ‘q’",
+    "args": [],
+    "env": {}
+   }
+  ],
+  "sql_databases": [
+   "A",
+   "B'"
+  ],
+  "sql_fixups": [
+   {
+    "name": "f1",
+    "database": "DB1",
+    "sql_inline": "SELECT 1; -- é 😀\r\n\tGO"
+   },
+   {
+    "database": "DB2",
+    "sql_url": "https://x.test/a.sql",
+    "sha256": "ab"
+   },
+   {
+    "name": "n'ame",
+    "database": "DB3",
+    "sql_inline": "a"
+   },
+   {
+    "database": "DB4",
+    "sql_inline": "ab"
+   },
+   {
+    "database": "DB5",
+    "sql_inline": "abc"
+   }
+  ],
+  "sql_names": [
+   "A",
+   "B"
+  ],
+  "sql_parts": false,
+  "remove_legacy": true,
+  "sql_grant_service": true,
+  "sql_grant_create": [
+   "SMILE_PICTURE",
+   "X'Y"
+  ]
+ },
+ {
+  "hub": "https://hub.test",
+  "label": "l",
+  "tenant_id": "t1",
+  "site_id": "s1",
+  "expires_at": 1709210096,
+  "code": "ABCD-1234",
+  "steps": [],
+  "sql_databases": [],
+  "sql_fixups": [],
+  "sql_names": [],
+  "sql_parts": true,
+  "remove_legacy": false,
+  "sql_grant_service": false
+ },
+ {
+  "hub": "https://hub.test",
+  "label": "L'abel ‘x’",
+  "tenant_id": "t1",
+  "site_id": "s1",
+  "expires_at": 1709210096,
+  "code": "ABCD-1234",
+  "steps": [
+   {
+    "setup": "dl-agent",
+    "args": [
+     "install",
+     "--code",
+     "it's",
+     ""
+    ],
+    "env": {
+     "A": "x",
+     "B": "{{SQL_SERVER}}",
+     "C'": "‘‚‛’é"
+    }
+   },
+   {
+    "setup": "mod ‘q’",
+    "args": [],
+    "env": {}
+   }
+  ],
+  "sql_databases": [
+   "A",
+   "B'"
+  ],
+  "sql_fixups": [
+   {
+    "name": "f1",
+    "database": "DB1",
+    "sql_inline": "SELECT 1; -- é 😀\r\n\tGO"
+   },
+   {
+    "database": "DB2",
+    "sql_url": "https://x.test/a.sql",
+    "sha256": "ab"
+   },
+   {
+    "name": "n'ame",
+    "database": "DB3",
+    "sql_inline": "a"
+   },
+   {
+    "database": "DB4",
+    "sql_inline": "ab"
+   },
+   {
+    "database": "DB5",
+    "sql_inline": "abc"
+   }
+  ],
+  "sql_names": [
+   "A",
+   "B"
+  ],
+  "sql_parts": true,
+  "remove_legacy": false,
+  "sql_grant_service": false,
+  "sql_grant_create": [
+   "SMILE_PICTURE",
+   "X'Y"
+  ]
+ },
+ {
+  "hub": "https://hub.test",
+  "label": "l",
+  "tenant_id": "t1",
+  "site_id": "s1",
+  "expires_at": 253402300799,
+  "code": "ABCD-1234",
+  "steps": [],
+  "sql_databases": [],
+  "sql_fixups": [],
+  "sql_names": [],
+  "sql_parts": false,
+  "remove_legacy": false,
+  "sql_grant_service": true
+ },
+ {
+  "hub": "https://hub.test",
+  "label": "L'abel ‘x’",
+  "tenant_id": "t1",
+  "site_id": "s1",
+  "expires_at": 253402300799,
+  "code": "ABCD-1234",
+  "steps": [
+   {
+    "setup": "dl-agent",
+    "args": [
+     "install",
+     "--code",
+     "it's",
+     ""
+    ],
+    "env": {
+     "A": "x",
+     "B": "{{SQL_SERVER}}",
+     "C'": "‘‚‛’é"
+    }
+   },
+   {
+    "setup": "mod ‘q’",
+    "args": [],
+    "env": {}
+   }
+  ],
+  "sql_databases": [
+   "A",
+   "B'"
+  ],
+  "sql_fixups": [
+   {
+    "name": "f1",
+    "database": "DB1",
+    "sql_inline": "SELECT 1; -- é 😀\r\n\tGO"
+   },
+   {
+    "database": "DB2",
+    "sql_url": "https://x.test/a.sql",
+    "sha256": "ab"
+   },
+   {
+    "name": "n'ame",
+    "database": "DB3",
+    "sql_inline": "a"
+   },
+   {
+    "database": "DB4",
+    "sql_inline": "ab"
+   },
+   {
+    "database": "DB5",
+    "sql_inline": "abc"
+   }
+  ],
+  "sql_names": [
+   "A",
+   "B"
+  ],
+  "sql_parts": false,
+  "remove_legacy": false,
+  "sql_grant_service": true,
+  "sql_grant_create": [
+   "SMILE_PICTURE",
+   "X'Y"
+  ]
+ }
+]

@@ -12,35 +12,14 @@
  * one is masked before it reaches the console or the log.
  */
 import type { BenchStep, SqlFixup } from '../domain/bench';
-import { toBase64 } from '../lib/crypto';
 import { call } from '../wasm/hubCore';
 import { ARRIVAL_LEGACY_SQL_BODY } from './arrival';
-import { LEGACY_SERVICE_PATTERN, SQL_BINARY_PATTERN, SQL_SERVICE_PATTERN } from './benchLegacy';
 
 export { LEGACY_SERVICE_PATTERN, SQL_BINARY_PATTERN, SQL_SERVICE_PATTERN } from './benchLegacy';
 
 /** A PowerShell single-quoted literal: quote characters (ASCII and the typographic ones PowerShell also honours) are doubled. */
 export function psQuote(value: string): string {
   return `'${value.replace(/['‘’‚‛]/g, (q) => q + q)}'`;
-}
-
-function psArray(items: readonly string[]): string {
-  return items.length ? `@(${items.map(psQuote).join(', ')})` : '@()';
-}
-
-function psStep(s: BenchStep): string {
-  const env = Object.entries(s.env)
-    .map(([k, v]) => `${psQuote(k)} = ${psQuote(v)}`)
-    .join('; ');
-  return `  @{ Setup = ${psQuote(s.setup)}; Argv = ${psArray(s.args)}; Env = @{ ${env} } }`;
-}
-
-function psFixup(f: SqlFixup, i: number): string {
-  const sql64 = f.sql_inline === undefined ? '' : toBase64(new TextEncoder().encode(f.sql_inline));
-  return [
-    `  @{ Name = ${psQuote(f.name ?? `fixup ${i + 1}`)}; Database = ${psQuote(f.database)}`,
-    `Url = ${psQuote(f.sql_url ?? '')}; Sha256 = ${psQuote(f.sha256 ?? '')}; Sql64 = ${psQuote(sql64)} }`,
-  ].join('; ');
 }
 
 export interface BenchScriptInput {
@@ -65,27 +44,25 @@ export interface BenchScriptInput {
   sql_grant_create?: string[];
 }
 
+/** The generated data block, built in Rust (RT-3590): arguments are flattened, see `crates/dl-hub-core/src/benchdata.rs`. */
+export function benchData(b: BenchScriptInput): string {
+  const items: string[] = [...b.sql_databases, ...b.sql_names, ...(b.sql_grant_create ?? [])];
+  for (const s of b.steps) {
+    const env = Object.entries(s.env);
+    items.push(s.setup, String(s.args.length), ...s.args, String(env.length), ...env.flat());
+  }
+  for (const f of b.sql_fixups) items.push(f.name === undefined ? '0' : `1${f.name}`, f.database, f.sql_url ?? '', f.sha256 ?? '', f.sql_inline ?? '');
+  const flags = [b.remove_legacy, b.sql_parts, b.sql_grant_service].map((x) => (x ? '1' : '0')).join('');
+  const counts = [b.sql_databases.length, b.sql_names.length, b.sql_grant_create?.length ?? 0, b.steps.length, b.sql_fixups.length].join(',');
+  if (items.some((i) => i.includes('\u0001'))) throw new Error('bench: control character in a value');
+  return call(
+    'benchData', b.hub, b.label, b.tenant_id, b.site_id, b.expires_at, b.code, flags,
+    counts, items.join('\u0001'),
+  );
+}
+
 export function benchScript(b: BenchScriptInput): string {
-  const expires = new Date(b.expires_at * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-  const data = [
-    `$Hub = ${psQuote(b.hub)}`,
-    `$Label = ${psQuote(b.label)}`,
-    `$Tenant = ${psQuote(b.tenant_id)}`,
-    `$Site = ${psQuote(b.site_id)}`,
-    `$Expires = ${psQuote(expires)}`,
-    `$Code = ${psQuote(b.code)}`,
-    `$SqlDatabases = ${psArray(b.sql_databases)}`,
-    `$SqlNames = ${psArray(b.sql_names)}`,
-    `$SqlGrantCreate = ${psArray(b.sql_grant_create ?? [])}`,
-    `$Steps = @(\n${b.steps.map(psStep).join(',\n')}\n)`,
-    `$Fixups = @(\n${b.sql_fixups.map(psFixup).join(',\n')}\n)`,
-    `$SqlParts = ${b.sql_parts ? '$true' : '$false'}`,
-    `$RemoveLegacy = ${b.remove_legacy ? '$true' : '$false'}`,
-    `$SqlGrantService = ${b.sql_grant_service ? '$true' : '$false'}`,
-    `$LegacyPattern = ${psQuote(LEGACY_SERVICE_PATTERN)}`,
-    `$SqlServicePattern = ${psQuote(SQL_SERVICE_PATTERN)}`,
-    `$SqlBinaryPattern = ${psQuote(SQL_BINARY_PATTERN)}`,
-  ].join('\n');
+  const data = benchData(b);
   const legacy = call('script', 'bench_legacy');
   return call('script', 'bench', '__LEGACY__', legacy, '__ARRIVAL__', ARRIVAL_LEGACY_SQL_BODY, '__DATA__', data);
 }

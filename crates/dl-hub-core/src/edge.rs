@@ -92,7 +92,9 @@ fn parse(raw: &str) -> Parsed {
     let path_end = after.find(['?', '#']).unwrap_or(after.len());
     // A non-empty query or fragment (an empty "?" / "#" is falsy for URL.search / URL.hash).
     let tail = after.len() > path_end && {
-        let (q, f) = after[path_end..].split_once('#').map_or((&after[path_end..], ""), |(q, f)| (q, f));
+        let (q, f) = after[path_end..]
+            .split_once('#')
+            .map_or((&after[path_end..], ""), |(q, f)| (q, f));
         q.len() > 1 || !f.is_empty()
     };
     let path = &after[..path_end];
@@ -205,30 +207,59 @@ mod tests {
 
     #[test]
     fn hub_urls_normalise_dedupe_and_cap() {
-        assert_eq!(hub_urls(LIST), ["https://hub.test", "https://agent-hub.example.workers.dev"]);
-        assert_eq!(hub_urls("https://a.test:443/x//, https://A.test/x"), ["https://a.test/x"]);
-        assert_eq!(hub_urls("http://hub.test, ftp://x.test, , http://localhost:8787/"), ["http://localhost:8787"]);
+        assert_eq!(
+            hub_urls(LIST),
+            ["https://hub.test", "https://agent-hub.example.workers.dev"]
+        );
+        assert_eq!(
+            hub_urls("https://a.test:443/x//, https://A.test/x"),
+            ["https://a.test/x"]
+        );
+        assert_eq!(
+            hub_urls("http://hub.test, ftp://x.test, , http://localhost:8787/"),
+            ["http://localhost:8787"]
+        );
         let six = "https://a.test,https://b.test,https://c.test,https://d.test,https://e.test,https://f.test";
         assert_eq!(hub_urls(six).len(), MAX_HUB_URLS);
     }
 
     #[test]
     fn exotic_config_is_invalid() {
-        for v in ["https://u:p@a.test", "https://a.test?q=1", "https://a.test/#x", "https://[::1]", "https://a.test/%41", "https://1.2.3/", "https://a.test/../x", "https://exämple.test", "x.test"] {
+        for v in [
+            "https://u:p@a.test",
+            "https://a.test?q=1",
+            "https://a.test/#x",
+            "https://[::1]",
+            "https://a.test/%41",
+            "https://1.2.3/",
+            "https://a.test/../x",
+            "https://exämple.test",
+            "x.test",
+        ] {
             assert!(hub_urls(v).is_empty(), "{v}");
         }
     }
 
     #[test]
     fn primary_host_keeps_a_non_default_port() {
-        assert_eq!(primary_host("https://a.test:8443/x").as_deref(), Some("a.test:8443"));
-        assert_eq!(primary_host("https://a.test:443").as_deref(), Some("a.test"));
+        assert_eq!(
+            primary_host("https://a.test:8443/x").as_deref(),
+            Some("a.test:8443")
+        );
+        assert_eq!(
+            primary_host("https://a.test:443").as_deref(),
+            Some("a.test")
+        );
         assert_eq!(primary_host(""), None);
     }
 
     #[test]
     fn fallback_paths() {
-        assert!(served_on_fallback("/v1/heartbeat") && served_on_fallback("/install/x") && served_on_fallback("/uninstall.ps1"));
+        assert!(
+            served_on_fallback("/v1/heartbeat")
+                && served_on_fallback("/install/x")
+                && served_on_fallback("/uninstall.ps1")
+        );
         assert!(!served_on_fallback("/admin/agents") && !served_on_fallback("/v1"));
     }
 
@@ -237,8 +268,14 @@ mod tests {
         let ok = Edge::Json(200, r#"{"ok":true}"#);
         let nf = Edge::Json(404, r#"{"error":"not_found"}"#);
         assert_eq!(decide("GET", "https://hub.test/healthz", LIST), ok);
-        assert_eq!(decide("GET", "https://other.test/admin/agents?x=%41", LIST), nf);
-        assert_eq!(decide("GET", "https://other.test/v1/heartbeat", LIST), Edge::Pass);
+        assert_eq!(
+            decide("GET", "https://other.test/admin/agents?x=%41", LIST),
+            nf
+        );
+        assert_eq!(
+            decide("GET", "https://other.test/v1/heartbeat", LIST),
+            Edge::Pass
+        );
         assert_eq!(decide("GET", "https://hub.test/admin", LIST), Edge::Pass);
         assert_eq!(decide("POST", "https://hub.test/healthz", LIST), Edge::Pass);
         assert_eq!(decide("HEAD", "https://hub.test/healthz", LIST), ok);
