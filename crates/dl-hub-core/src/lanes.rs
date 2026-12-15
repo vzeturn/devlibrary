@@ -151,17 +151,6 @@ pub fn rollout_bucket(agent_id: &str, product: &str, version: &str) -> u32 {
     ((u32::from(h[0]) << 8) | u32::from(h[1])) % 100
 }
 
-/// `rollout_bucket` over already joined `agent|product|version` text.
-pub fn rollout_bucket_joined(joined: &str) -> u32 {
-    let h = Sha256::digest(joined);
-    ((u32::from(h[0]) << 8) | u32::from(h[1])) % 100
-}
-
-/// `in_rollout` over already joined text.
-pub fn in_rollout_joined(joined: &str, percent: f64) -> bool {
-    f64::from(rollout_bucket_joined(joined)) < js_min(percent, 100.0)
-}
-
 /// `inRollout`: the agent's bucket is below `min(percent, 100)`.
 pub fn in_rollout(agent_id: &str, product: &str, version: &str, percent: f64) -> bool {
     f64::from(rollout_bucket(agent_id, product, version)) < js_min(percent, 100.0)

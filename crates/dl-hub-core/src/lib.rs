@@ -4,6 +4,7 @@
 //! because the differential test in the Worker compares against the original TS.
 
 mod abi;
+mod call;
 pub mod js;
 pub mod lanes;
 pub mod version;

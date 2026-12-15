@@ -354,8 +354,9 @@ The per-heartbeat decisions of the update lanes run in Rust: `crates/dl-hub-core
 `inRollout`, ramp parse and percent, `offeredPercent`, `bumpOf`, `compareVersions`), compiled to
 `wasm32-unknown-unknown` with a plain C ABI and loaded by `src/wasm/hubCore.ts` (wrangler bundles the
 `.wasm` import; vitest gets it from `vitest.config.ts`). `src/domain/lanes.ts` and `version.ts` keep
-their exports and delegate. The original TypeScript is `test/oracle/lanesOracle.ts`, used only by
-`test/hubCoreWasm.test.ts` (existing cases plus 1200 seeded generated inputs per function, 0 mismatches).
+their exports and delegate. One export, `dl_call`, takes length-framed text; the marshalling is in Rust
+(`call.rs`). `test/hubCoreWasm.test.ts` replays `test/fixtures/hub-core-golden.json`: inputs and outputs
+generated once from the original TypeScript (existing cases plus 1200 seeded inputs per function).
 
 The built `src/wasm/dl_hub_core.wasm` is committed so a deploy needs no Rust toolchain. After changing
 the crate run `npm run build:wasm` (needs `rustup target add wasm32-unknown-unknown`) and commit the file.
