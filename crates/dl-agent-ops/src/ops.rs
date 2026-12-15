@@ -1318,7 +1318,9 @@ mod tests {
                 "fo.stay.update.checkIn@1",
                 "fo.stay.update.checkOut@1",
                 "bo.ar.save.ems@1",
+                "fo.stay.update.roomMove@1",
                 "bo.ar.list.glPullable@1",
+                "fo.folio.create.transaction@1",
             ]
         );
         // RT-3020: the 454 trial balance on a site is one idempotent read of SMILE_Bo_GlTrialBalance

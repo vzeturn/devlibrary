@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 - dl-agent: `bo.ar.save.ems` (SMILE_Bo_ArapEmsStamp, keyed EMS number stamp) and `bo.ar.list.glPullable` (SMILE_Bo_ArapGlPullable, the ledger lines free to take into an AR/AP document) site calls for azolo-bo (RT-3025).
+- dl-agent ops: RT-2978 round 3 `fo.stay.update.roomMove` and `fo.folio.create.transaction` keyed writes calling the azolo site procedures `SMILE_Fo_RoomMove` and `SMILE_Fo_PostFolioTransaction` (one transaction each under the shared SMILE_FolioTransaction applock: the room move of the VB6 frmRoomPlan, and the folio posting with guards, atomic RefNumber and the vendor PostOneTransaction), steps 3 to 5 of the azolo FO E2E; registry 783 ops, `allowlist_hash` moved.
 - dl-agent: `bo.ar.save.master` (SMILE_Bo_ArapMasterSave), the keyed AR/AP class code, account group and client number counter save site call for azolo-bo (RT-3025).
 - dl-agent: `bo.inventory.list.trnDetail` (INVTrn with IUnit, ITrnSub, StsCode) and `bo.gl.list.jvDescByPeriod` (JVoucher JVNo, JVPeriod, JVDesc of one period; free text, refused on the ops-console path by azolo-bo) selects for BO reports 68 and 73 (RT-3024)
 - dl-agent: `bo.ar.list.periodDetail` selects (ARInvoicePayment, ARTransactionDetail sums and RefNumber links, InvoiceTable, Department, CLIENT) for BO report 18 ARDetail_Thien; carries client names, refused on the ops-console path by azolo-bo
