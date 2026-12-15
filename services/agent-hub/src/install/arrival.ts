@@ -1,3 +1,5 @@
+import { call } from '../wasm/hubCore';
+
 /**
  * Check-In (arrival) piece of the bench script (RT-0164 SMILE100): the SQL Server connection the
  * old MM-Arrival agent used, offered as the saved answer so the fresh dl-agent enrol on a hotel PC
@@ -20,30 +22,4 @@ export const ARRIVAL_OLD_DIR = 'MM-Arrival Agent';
 /** Where the old agent's connection came from, shown instead of "dl-agent already has". */
 export const ARRIVAL_SQL_SOURCE = 'The old Check-In agent used this SQL Server connection';
 
-export const ARRIVAL_LEGACY_SQL_BODY = String.raw`
-# The SQL Server connection of the old MM-Arrival agent (its appsettings.Production.json, also in the
-# folder remove_legacy renamed), server part only with its authentication, or ''.
-function Get-ArrivalLegacySql {
-  $roots = @($env:ProgramW6432, $env:ProgramFiles, [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) | Where-Object { $_ } | Select-Object -Unique
-  $dirs = @()
-  foreach ($root in $roots) {
-    $dirs += (Join-Path $root '${ARRIVAL_OLD_DIR}')
-    $dirs += @(Get-ChildItem -Path $root -Filter '${ARRIVAL_OLD_DIR}.bench-old-*' -ErrorAction SilentlyContinue | Where-Object { $_.PSIsContainer } | Sort-Object Name -Descending | ForEach-Object { $_.FullName })
-  }
-  foreach ($d in $dirs) {
-    $f = Join-Path $d 'appsettings.Production.json'
-    if (-not (Test-Path -LiteralPath $f)) { continue }
-    try {
-      $m = [regex]::Match([IO.File]::ReadAllText($f), '"PmsConnectionString"\s*:\s*"((?:[^"\\]|\\.)*)"')
-      if (-not $m.Success) { continue }
-      $b = New-Object Data.SqlClient.SqlConnectionStringBuilder ([regex]::Unescape($m.Groups[1].Value))
-      if (-not $b.DataSource) { continue }
-      Add-Secret $b.Password
-      [void]$b.Remove('Initial Catalog')
-      $St.SqlFrom = '${ARRIVAL_SQL_SOURCE} (' + $f + ')'
-      return ($b.ConnectionString + ';')
-    } catch { Warn ('The old Check-In agent settings could not be read (' + $_.Exception.Message + '): ' + $f) }
-  }
-  return ''
-}
-`;
+export const ARRIVAL_LEGACY_SQL_BODY = call('script', 'arrival');
