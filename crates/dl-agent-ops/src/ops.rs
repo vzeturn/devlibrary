@@ -1304,6 +1304,9 @@ mod tests {
                 "bo.gl.list.relOpening@1",
                 "bo.inventory.list.receivingLines@1",
                 "bo.ar.get.versions@1",
+                "bo.gl.list.trnOrgRows@1",
+                "bo.gl.list.jvHeadersPerson@1",
+                "bo.fixedAsset.list.assetCards@1",
             ]
         );
         // RT-3020: the 454 trial balance on a site is one idempotent read of SMILE_Bo_GlTrialBalance
