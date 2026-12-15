@@ -12,7 +12,7 @@
 
 - RT-2195: before merging a `dl-agent-pda-sync` / `dl-parity-oracle` / `dl-tds` change run `go run -C tools/dlops . pda-sync-gate` (POS WIN parity replay; GitHub Actions does not run). Stage files before judging a commit: a failed `git commit` leaves them staged.
 
-- RT-3050: on macOS run the pda-sync gate inside Linux (`PDA_GATE_LIVE_CMD` -> `dlops live-sql-docker`): host-run bootstrap needs Encrypt::Required and dl-tls has no macOS backend ("TLS is not available"), which reads like an unreachable SQL Server.
+- RT-3050: on macOS run the pda-sync gate inside Linux (`PDA_GATE_LIVE_CMD="go run -C tools/dlops . live-sql-docker parity_replay_live parity_oracle_live"`): host-run bootstrap needs Encrypt::Required and dl-tls has no macOS backend ("TLS is not available"), which reads like an unreachable SQL Server.
 
 - RT-2195: a new or changed SQL text in `dl-agent-pda-sync` must also be registered in `commands/sqlreg` (else registry wire mode answers `not a registered statement`), re-pinned (`DL_WRITE_PINS=1` on `dl-agent-ops --test sql_pins` and `--lib sql_variants`) and merged into the ops registry (header of `tests/registry_ops.rs`).
 
