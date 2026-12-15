@@ -4984,6 +4984,7 @@
         "bo.ar.list.documentStays",
         "bo.ar.list.invoiceDates",
         "fo.report.list.arTransfers",
+        "fo.report.list.autoPostCodes",
         "pos.outlet.list.linkFolios",
         "bo.fixedAsset.list.deprPosts",
         "bo.fixedAsset.list.assetAccounts",
@@ -4992,6 +4993,7 @@
         "bo.inventory.list.trnDetail",
         "bo.gl.list.jvDescByPeriod",
         "bo.ar.list.periodDetail",
+        "bo.ap.list.paymentList",
         "bo.inventory.list.receivingLines",
         "bo.gl.list.trnOrgRows",
         "bo.gl.list.jvHeadersPerson",
@@ -55141,6 +55143,185 @@
       ]
     },
     {
+      "name": "bo.ap.list.paymentList",
+      "manifest_name": "bo.ap.list.paymentList",
+      "manifest_index": 804,
+      "family": "bo",
+      "area": "ap",
+      "verb": "list",
+      "sub": "paymentList",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "APInvoicePayment",
+            "columns": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "CreatedDate",
+              "VoucherNo",
+              "Description",
+              "OriginalAmount",
+              "Balance",
+              "isPrepaid",
+              "RefNo",
+              "InvoicePaymentFlag",
+              "InvoiceSeri",
+              "InvoiceNumber",
+              "GLPeriod"
+            ],
+            "where": [
+              {
+                "column": "GLPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "GLPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "ClientFolioNum",
+              "CreatedDate",
+              "InvoicePaymentNum"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "APInvoicePayment",
+            "columns": [
+              "ClientFolioNum"
+            ],
+            "where": [
+              {
+                "column": "GLPeriod",
+                "op": "<",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "ClientFolioNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "OriginalAmount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "ClientFolioNum"
+            ]
+          }
+        },
+        {
+          "select": {
+            "table": "APInvoicePayment",
+            "columns": [
+              "ClientFolioNum"
+            ],
+            "where": [
+              {
+                "column": "GLPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "ClientFolioNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "OriginalAmount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "ClientFolioNum"
+            ]
+          }
+        },
+        {
+          "select": {
+            "table": "ReceivingHeader",
+            "columns": [
+              "VNo",
+              "VPeriod",
+              "VDesc"
+            ],
+            "where": [
+              {
+                "column": "VPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "VPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "VNo",
+              "VPeriod",
+              "VDesc"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ClientName"
+            ],
+            "where": [],
+            "order_by": [
+              "ClientFolioNum"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
       "name": "fo.reservation.create.booking",
       "manifest_name": "fo.reservation.create.booking",
       "manifest_index": 799,
@@ -55395,6 +55576,48 @@
               "size": 8
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.autoPostCodes",
+      "manifest_name": "fo.report.list.autoPostCodes",
+      "manifest_index": 805,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "autoPostCodes",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "TransactionCode",
+            "columns": [
+              "TransactionCode",
+              "TransactionSubCode"
+            ],
+            "where": [
+              {
+                "column": "AutoPost",
+                "op": "=",
+                "param": {
+                  "name": "autoPost",
+                  "type": "int",
+                  "value": 9
+                }
+              }
+            ],
+            "order_by": [
+              "TransactionCode",
+              "TransactionSubCode"
+            ],
+            "max_rows": 10000
+          }
         }
       ]
     }
