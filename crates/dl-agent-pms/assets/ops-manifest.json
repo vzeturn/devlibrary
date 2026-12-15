@@ -45775,6 +45775,234 @@
           ]
         }
       ]
+    },
+    {
+      "name": "bo.ar.list.periodDetail",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ARInvoicePayment",
+            "columns": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "InvoicePaymentFlag",
+              "FolioBalanceCode",
+              "VoucherNo",
+              "InvoiceNumber",
+              "Description",
+              "OriginalAmount",
+              "CreatedDate",
+              "FolioNum",
+              "RefNo",
+              "GLPeriod",
+              "ArrivalDate",
+              "DepartureDate"
+            ],
+            "where": [],
+            "order_by": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "InvoicePaymentFlag",
+              "FolioBalanceCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "ARTransactionDetail",
+            "columns": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "InvoicePaymentFlag",
+              "FolioBalanceCode"
+            ],
+            "where": [
+              {
+                "column": "isApply",
+                "op": "=",
+                "param": {
+                  "name": "applied",
+                  "type": "bit",
+                  "value": true
+                }
+              },
+              {
+                "column": "ARTransactionTime",
+                "op": "<",
+                "param": {
+                  "name": "openBefore",
+                  "type": "date",
+                  "arg": "openBefore"
+                }
+              }
+            ],
+            "order_by": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "InvoicePaymentFlag",
+              "FolioBalanceCode"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "Amount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "InvoicePaymentFlag",
+              "FolioBalanceCode"
+            ]
+          }
+        },
+        {
+          "select": {
+            "table": "ARTransactionDetail",
+            "columns": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "InvoicePaymentFlag",
+              "FolioBalanceCode"
+            ],
+            "where": [
+              {
+                "column": "isApply",
+                "op": "=",
+                "param": {
+                  "name": "applied",
+                  "type": "bit",
+                  "value": true
+                }
+              }
+            ],
+            "order_by": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "InvoicePaymentFlag",
+              "FolioBalanceCode"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "Amount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "InvoicePaymentFlag",
+              "FolioBalanceCode"
+            ]
+          }
+        },
+        {
+          "select": {
+            "table": "ARTransactionDetail",
+            "columns": [
+              "ClientFolioNum",
+              "RefNumber",
+              "InvoicePaymentNum"
+            ],
+            "where": [
+              {
+                "column": "RefNumber",
+                "op": "<>",
+                "param": {
+                  "name": "none",
+                  "type": "int",
+                  "value": 0
+                }
+              }
+            ],
+            "order_by": [
+              "ClientFolioNum",
+              "RefNumber",
+              "InvoicePaymentNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "count",
+                "as": "n"
+              }
+            ],
+            "group_by": [
+              "ClientFolioNum",
+              "RefNumber",
+              "InvoicePaymentNum"
+            ]
+          }
+        },
+        {
+          "select": {
+            "table": "InvoiceTable",
+            "columns": [
+              "sRefID",
+              "InvoiceNumber",
+              "InvoiceDate"
+            ],
+            "where": [],
+            "order_by": [
+              "sRefID",
+              "InvoiceNumber",
+              "InvoiceDate"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "count",
+                "as": "n"
+              }
+            ],
+            "group_by": [
+              "sRefID",
+              "InvoiceNumber",
+              "InvoiceDate"
+            ]
+          }
+        },
+        {
+          "select": {
+            "table": "Department",
+            "columns": [
+              "DepartmentCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [
+              "DepartmentCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ClientName",
+              "ARAccGroup"
+            ],
+            "where": [],
+            "order_by": [
+              "ClientFolioNum"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
     }
   ]
 }
