@@ -361,6 +361,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "dl-hub-core"
+version = "0.2.3"
+dependencies = [
+ "dl-hash",
+]
+
+[[package]]
 name = "dl-json"
 version = "0.2.3"
 dependencies = [

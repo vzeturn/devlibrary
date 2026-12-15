@@ -1,5 +1,7 @@
 // Update lanes (PROTOCOL §5.1–5.2, docs/decisions/0001-update-lanes.md) as pure functions:
 // how far a stable release moves, which gate it needs and how many stable agents get it now.
+// The per-heartbeat decisions (bump, ramp, bucket, rollout test) run in Rust: crates/dl-hub-core (RT-3566).
+import { call } from '../wasm/hubCore';
 
 /** The semver step from the current stable to a promoted release; `initial` when there is no stable yet. */
 export type Bump = 'major' | 'minor' | 'patch' | 'initial';
@@ -28,19 +30,6 @@ export const DEFAULT_RAMP: ReadonlyArray<RampStep> = [
   { afterHours: 48, percent: 100 },
 ];
 
-function core(version: string): number[] {
-  const [main = ''] = version.split('-', 1);
-  return main.split('.').map((p) => Number.parseInt(p, 10) || 0);
-}
-
-export function bumpOf(currentStable: string | null, next: string): Bump {
-  if (currentStable === null) return 'initial';
-  const [a, b] = [core(currentStable), core(next)];
-  if ((a[0] ?? 0) !== (b[0] ?? 0)) return 'major';
-  if ((a[1] ?? 0) !== (b[1] ?? 0)) return 'minor';
-  return 'patch';
-}
-
 export function gateRules(cfg: LaneConfig, bump: Bump): { soakHours: number; minAgents: number } {
   switch (bump) {
     case 'major':
@@ -52,51 +41,31 @@ export function gateRules(cfg: LaneConfig, bump: Bump): { soakHours: number; min
   }
 }
 
-/**
- * Parses `"hours:percent,…"` (e.g. `"0:10,24:50,48:100"`). Hours must rise, percents must not
- * fall and the last step must reach 100 (a ramp that never finishes would strand agents);
- * anything else falls back to {@link DEFAULT_RAMP}.
- */
+const rampText = (ramp: ReadonlyArray<RampStep>): string => ramp.map((s) => `${s.afterHours}:${s.percent}`).join(',');
+
+/** Parses `"hours:percent,…"`; an invalid or empty ramp falls back to {@link DEFAULT_RAMP}. */
 export function parseRamp(text: string | undefined): ReadonlyArray<RampStep> {
-  if (!text?.trim()) return DEFAULT_RAMP;
-  const steps: RampStep[] = [];
-  for (const part of text.split(',')) {
-    const m = /^\s*(\d{1,4}):(\d{1,3})\s*$/.exec(part);
-    if (!m) return DEFAULT_RAMP;
-    const step = { afterHours: Number(m[1]), percent: Number(m[2]) };
-    const prev = steps.at(-1);
-    if (step.percent > 100 || (prev && (step.afterHours <= prev.afterHours || step.percent < prev.percent))) return DEFAULT_RAMP;
-    steps.push(step);
-  }
-  return steps.at(-1)?.percent === 100 ? steps : DEFAULT_RAMP;
+  const steps = call('ramp', text ?? '');
+  // Rust answers "" for the default ramp: callers keep getting the shared constant.
+  return steps === '' ? DEFAULT_RAMP : steps.split(',').map((s) => ({ afterHours: Number(s.split(':')[0]), percent: Number(s.split(':')[1]) }));
 }
 
 /** The ramp's percent `elapsedSeconds` after promotion (0 before its first step). */
-export function rampPercent(steps: ReadonlyArray<RampStep>, elapsedSeconds: number): number {
-  let pct = 0;
-  for (const s of steps) if (elapsedSeconds >= s.afterHours * 3600) pct = s.percent;
-  return pct;
-}
+export const rampPercent = (steps: ReadonlyArray<RampStep>, elapsedSeconds: number): number =>
+  Number(call('offered', 'minor', rampText(steps), elapsedSeconds, Number.POSITIVE_INFINITY));
 
 /**
  * Share of stable agents offered a promoted release now, capped by the signed manifest's
  * `rollout_percent`; `null` for a major, which only opted-in tenants and sites get.
  */
 export function offeredPercent(bump: Bump, ramp: ReadonlyArray<RampStep>, elapsedSeconds: number, ceiling: number): number | null {
-  if (bump === 'major') return null;
-  const lane = bump === 'minor' ? rampPercent(ramp, elapsedSeconds) : 100;
-  return Math.min(lane, ceiling);
+  const r = call('offered', bump, rampText(ramp), elapsedSeconds, ceiling);
+  return r === '' ? null : Number(r);
 }
 
-/**
- * The agent's bucket 0–99 for one release, exactly as dl-agent computes it (`channel.rs`
- * `rollout_bucket`): `sha256(agent_id|product|version)[0..2]` big-endian, mod 100.
- */
-export async function rolloutBucket(agentId: string, product: string, version: string): Promise<number> {
-  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${agentId}|${product}|${version}`)));
-  return (((h[0] ?? 0) << 8) | (h[1] ?? 0)) % 100;
-}
+/** The agent's bucket 0–99 for one release, as dl-agent computes it (`channel.rs` `rollout_bucket`). */
+export const rolloutBucket = (agentId: string, product: string, version: string): number => Number(call('bucket', agentId, product, version));
 
-export async function inRollout(agentId: string, product: string, version: string, percent: number): Promise<boolean> {
-  return (await rolloutBucket(agentId, product, version)) < Math.min(percent, 100);
-}
+export const inRollout = (agentId: string, product: string, version: string, percent: number): boolean => call('inRollout', agentId, product, version, percent) === '1';
+
+export const bumpOf = (currentStable: string | null, next: string): Bump => call('bump', currentStable === null ? 0 : 1, currentStable ?? '', next) as Bump;
