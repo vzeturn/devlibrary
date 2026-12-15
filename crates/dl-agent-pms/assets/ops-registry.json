@@ -829,7 +829,8 @@
           "Status",
           "AssetGroup",
           "DbAccount",
-          "CrAccount"
+          "CrAccount",
+          "Description"
         ]
       },
       {
@@ -10792,7 +10793,8 @@
               "ProductionCountry",
               "ProductionYear",
               "StartPeriod",
-              "EndPeriod"
+              "EndPeriod",
+              "Description"
             ],
             "where": [
               {
