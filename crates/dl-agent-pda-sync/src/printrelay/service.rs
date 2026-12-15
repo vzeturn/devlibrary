@@ -12,7 +12,9 @@ use super::engine::{PrintRelayEngine, PrintRelayEngineParts, PrintRelayJob, Prin
 use super::journal::PrintJournal;
 use super::policy::PrinterTargetPolicy;
 use super::raw_tcp::{RawPrinter, RawTcpPrinter};
-use super::spooler::{SpoolerPrinter, SpoolerQueues, WindowsSpoolerPrinter};
+use super::spooler::{
+    SpoolerPrinter, SpoolerQueues, WindowsSpoolerPrinter, installed_payload, installed_report,
+};
 use crate::config::time::SharedClock;
 use crate::config::{AgentOptions, AgentPaths};
 use crate::contracts::json::dto;
@@ -338,6 +340,29 @@ impl PrintRelayService {
         )
     }
 
+    /// Reports the spooler's printers to the hub (`ReportInstalledPrinters`, RT-3433) and
+    /// allows jobs to print to them. Never fatal: a failure only leaves the picker as it was.
+    fn report_installed_printers(&self, hub: &HubConnection) {
+        let printers = match dl_winos::spooler::printers() {
+            Ok(p) => p,
+            Err(e) => {
+                self.log
+                    .warn(&format!("Installed printers could not be read: {e}"), &[]);
+                return;
+            }
+        };
+        let report = installed_report(&printers);
+        let args = vec![installed_payload(&report)];
+        match hub.invoke("ReportInstalledPrinters", args, Some(HUB_CALL_TIMEOUT)) {
+            Ok(_) => self.deps.spooler_queues.set_installed(&report),
+            Err(e) => self.log.warn_ex(
+                hub_exception(&e),
+                "Installed printers could not be reported",
+                &[],
+            ),
+        }
+    }
+
     /// One hub connection until it closes; returns why it ended (`RunConnectionAsync`).
     fn run_connection(
         &self,
@@ -376,6 +401,7 @@ impl PrintRelayService {
                 reason
             }
             Ok(rvcs) => {
+                self.report_installed_printers(&hub);
                 engine.connect(Some(Arc::new(HubLink(hub.clone()))));
                 state.was_up = true;
                 state.failures = 0;
