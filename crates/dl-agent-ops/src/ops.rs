@@ -1332,6 +1332,10 @@ mod tests {
                 "bo.fixedAsset.get.assetInquiry@1",
                 "bo.fixedAsset.list.depreciation@1",
                 "bo.fixedAsset.list.assetCard@1",
+                "bo.fixedAsset.list.deprGroups@1",
+                "bo.fixedAsset.get.deprCheck@1",
+                "bo.fixedAsset.list.deprRuns@1",
+                "bo.fixedAsset.post.deprRun@1",
             ]
         );
         // RT-3026: the stock handoff of an agent tenant is one keyed write of SMILE_Pur_BoHandoffRun (the request key is the
