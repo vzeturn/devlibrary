@@ -5,6 +5,8 @@
 
 mod abi;
 mod call;
+pub mod edge;
 pub mod js;
 pub mod lanes;
+pub mod scripts;
 pub mod version;

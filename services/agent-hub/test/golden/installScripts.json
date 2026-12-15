@@ -1,0 +1,22 @@
+{
+ "install https://hub.test  default": "090c005fe6a972026b4d51eb98f3668f3be20ed2cc757f92bff5bb62ac8b928a:76800",
+ "legacyInstall https://hub.test  default": "d68dfe02770546b7390c1c3a90b605f28fc909cc627fd9a75450aee2b43f7353:26837",
+ "legacy https://hub.test  default": "26d6ec4716ff76af614ee963c74012e7d6f74bfa84526358a0a7470d0806dbde:28284",
+ "install https://hub.test  custom": "d2378e9ebfefb7d43ddc2d52f6b2bbf542f6f140b91e5e4fa3b0def57debc182:75380",
+ "legacyInstall https://hub.test  custom": "00aae6570a8b3686b817b316a049c43f2555eb6b0757eb84353b5b734eaa6960:26864",
+ "install https://hub.test https://a.test|https://b.test/p default": "f4a9c024e95e7c0de476ae65204262399f3aa085697bd9c6dbb3a84698ff2f48:76831",
+ "legacyInstall https://hub.test https://a.test|https://b.test/p default": "322653770248f7192d6b984da0d8eee8d088811276533e6d528e096adab69992:26868",
+ "legacy https://hub.test https://a.test|https://b.test/p default": "1c0b0e9bc64fc62dd8fa28555b17787039bdd4cd9791c3e3bf64aa629a91b945:28315",
+ "install https://hub.test https://a.test|https://b.test/p custom": "29e1be2519927e71ee8b2c4657be5628290afa7d38dbea6bfc95fc67b323567e:75442",
+ "legacyInstall https://hub.test https://a.test|https://b.test/p custom": "a7eba5703b1f560f2d6525034f8cf83d5298ec2faa16d683d3780d027ac4d5af:26926",
+ "install http://localhost:8787/x  default": "54f33e84de5a39b81bf9881af0afcba8f5ed78bbb0c6605a030a6d898a759ca3:76842",
+ "legacyInstall http://localhost:8787/x  default": "c6fe17402b7e5b87849d3bb513492fffdb251498ca06fd35c27dfc20b5d34499:26851",
+ "legacy http://localhost:8787/x  default": "120327036c065d00983f1c64eea44036ed380e0c712ecb0168df3a6544cf876f:28298",
+ "install http://localhost:8787/x  custom": "48fc8135eef03f452ecce4922fede4187fbe54af188a084a6def3c3bca73677e:75429",
+ "legacyInstall http://localhost:8787/x  custom": "0c3388fadbf10d22764cec5b4cc4328a389ed77d3a94832ab3e4b240f530079e:26885",
+ "install http://localhost:8787/x https://a.test|https://b.test/p default": "f99811103eb38b7f7184aaf119ac5dc33ee069d7eadcff72ee0deaed6d4cdc4d:76873",
+ "legacyInstall http://localhost:8787/x https://a.test|https://b.test/p default": "f3f65d483e1dd91611c5f3ab41f07de4690c0ed11fcb42f7fa1b5499e56c2822:26882",
+ "legacy http://localhost:8787/x https://a.test|https://b.test/p default": "ee8ca75db3a1a09ccf60853337a973fd953c64af43d04194b036616f144cfb41:28329",
+ "install http://localhost:8787/x https://a.test|https://b.test/p custom": "5902181cb371e58aa6cf9df71a23b11453e9299799f498b633f09d32ee05c065:75491",
+ "legacyInstall http://localhost:8787/x https://a.test|https://b.test/p custom": "c7c389dd21921d47aff1f356ac35c6935dd604f1a27b10afed3252b292465d27:26947"
+}
