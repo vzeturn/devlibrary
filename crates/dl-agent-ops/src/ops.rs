@@ -1321,6 +1321,7 @@ mod tests {
                 "bo.ar.list.glPullable@1",
                 "bo.ap.list.paymentList@1",
                 "fo.report.list.autoPostCodes@1",
+                "bo.ar.save.document@1",
             ]
         );
         // RT-3020: the 454 trial balance on a site is one idempotent read of SMILE_Bo_GlTrialBalance
