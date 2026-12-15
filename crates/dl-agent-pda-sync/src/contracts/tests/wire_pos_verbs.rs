@@ -187,3 +187,29 @@ fn valid_payloads_have_no_problem_and_each_bound_is_checked() {
         .is_some()
     );
 }
+
+const CLOUD_FX: &str = r#"{"rvc_no":4,"check_no":7001,"cashier":"clerk-7","cr_code":2,"pay_base":1000000,"foreign_amount":50.5,"change_base":0,"ex_rate":25000,"reference":"USD"}"#;
+const CLOUD_FX_NO_REF: &str = r#"{"rvc_no":4,"check_no":7001,"cashier":"clerk-7","cr_code":3,"pay_base":250000,"foreign_amount":12,"change_base":5000,"ex_rate":0.0425}"#;
+
+#[test]
+fn the_cloud_tender_foreign_payload_decodes_and_maps_to_a_currency_tender() {
+    // Samples from azolo-pda-order 1857fc0a (apps/sql-sync-agent/rust/src/contracts/tests/wire_fx.rs), RT-2973.
+    assert_eq!(money_command_types::TENDER_FOREIGN, "order.tender_foreign");
+    assert!(money_command_types::ALL.contains(&money_command_types::TENDER_FOREIGN));
+    assert!(money_command_types::ALL.contains(&money_command_types::CURRENCY_TENDER));
+    let p = OrderTenderForeignPayload::from_json(CLOUD_FX).unwrap();
+    assert_eq!(p.reference.as_deref(), Some("USD"));
+    assert_eq!(p.problem(), None);
+    let c = p.to_currency_tender();
+    assert_eq!(c.base_cash, Decimal::ZERO);
+    assert_eq!(c.foreign_base, Decimal::from(1_000_000));
+    assert_eq!(c.foreign_amount, "50.5".parse().unwrap());
+    let q = OrderTenderForeignPayload::from_json(CLOUD_FX_NO_REF).unwrap();
+    assert_eq!(q.reference, None);
+    assert_eq!(q.to_currency_tender().foreign_base, Decimal::from(255_000));
+    assert_eq!(q.to_currency_tender().problem(), None);
+    assert_eq!(
+        OrderTenderForeignPayload::from_json(&p.to_json()).unwrap(),
+        p
+    );
+}

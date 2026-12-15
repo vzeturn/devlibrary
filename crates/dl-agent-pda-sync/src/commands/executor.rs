@@ -478,6 +478,7 @@ impl SiteCommandExecutor {
             money_command_types::FOC_SETTLE => self.foc_settle(c, ctx),
             money_command_types::GIFTCARD_TENDER => self.giftcard_tender(c, ctx),
             money_command_types::CURRENCY_TENDER => self.currency_tender(c, ctx),
+            money_command_types::TENDER_FOREIGN => self.tender_foreign(c, ctx),
             money_command_types::DEPOSIT_SETTLE => self.deposit_settle(c, ctx),
             money_command_types::POINTS_BALANCE => self.points_balance(c, ctx),
             money_command_types::CHECK_VOID_CLOSED => self.check_void_closed(c, ctx),

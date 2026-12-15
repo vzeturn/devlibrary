@@ -195,6 +195,90 @@ impl WireJson for OrderCurrencyTenderPayload {
     }
 }
 
+/// Payload of `order.tender_foreign` as the cloud sends it (RT-2973; azolo-pda-order `OrderTenderForeignPayload`): one
+/// foreign cash tender, no base cash. `pay_base` is what it settles, `change_base` the base change returned;
+/// `ex_rate` and `reference` are the cashier's rate and label (not written by the agent).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct OrderTenderForeignPayload {
+    /// RVC.
+    pub rvc_no: i32,
+    /// Check.
+    pub check_no: i64,
+    /// Cashier.
+    pub cashier: String,
+    /// The foreign currency (`CurrencyDef.CrCode`, above 1).
+    pub cr_code: i32,
+    /// What this payment settles, base currency.
+    pub pay_base: Decimal,
+    /// Foreign cash handed over, in that currency.
+    pub foreign_amount: Decimal,
+    /// Change returned in base currency.
+    pub change_base: Decimal,
+    /// The rate the cloud priced `pay_base` with.
+    pub ex_rate: Decimal,
+    /// Free label of the tender.
+    pub reference: Option<String>,
+}
+
+impl OrderTenderForeignPayload {
+    /// The same settlement as an `order.currency_tender` payload: no base cash, the foreign cash is
+    /// `pay_base + change_base` in the base currency.
+    pub fn to_currency_tender(&self) -> OrderCurrencyTenderPayload {
+        OrderCurrencyTenderPayload {
+            rvc_no: self.rvc_no,
+            check_no: self.check_no,
+            cashier: self.cashier.clone(),
+            pay_base: self.pay_base,
+            base_cash: Decimal::ZERO,
+            cr_code: self.cr_code,
+            foreign_amount: self.foreign_amount,
+            foreign_base: self.pay_base + self.change_base,
+            change_base: self.change_base,
+        }
+    }
+
+    /// The validation problem, `None` when valid.
+    pub fn problem(&self) -> Option<&'static str> {
+        if self.ex_rate < Decimal::ZERO || !in_range(self.ex_rate) {
+            return Some("ex_rate must be in [0, 9999999999]");
+        }
+        if self.reference.as_deref().is_some_and(|n| utf16_len(n) > 30) {
+            return Some("reference must be at most 30 characters");
+        }
+        self.to_currency_tender().problem()
+    }
+}
+
+impl WireJson for OrderTenderForeignPayload {
+    fn write_json(&self, w: &mut Writer) {
+        w.begin_object();
+        w.key("rvc_no").int(self.rvc_no.into());
+        w.key("check_no").int(self.check_no);
+        w.key("cashier").string(&self.cashier);
+        w.key("cr_code").int(self.cr_code.into());
+        w.key("pay_base").decimal(&self.pay_base);
+        w.key("foreign_amount").decimal(&self.foreign_amount);
+        w.key("change_base").decimal(&self.change_base);
+        w.key("ex_rate").decimal(&self.ex_rate);
+        json::opt_str(w, "reference", &self.reference);
+        w.end_object();
+    }
+
+    fn read_json(o: Obj<'_>) -> Result<Self, ReadError> {
+        Ok(OrderTenderForeignPayload {
+            rvc_no: o.int("rvc_no")?,
+            check_no: o.int("check_no")?,
+            cashier: o.string("cashier")?,
+            cr_code: o.int("cr_code")?,
+            pay_base: o.decimal("pay_base")?,
+            foreign_amount: o.decimal("foreign_amount")?,
+            change_base: o.decimal("change_base")?,
+            ex_rate: o.decimal("ex_rate")?,
+            reference: o.opt_string("reference")?,
+        })
+    }
+}
+
 /// Payload of `order.deposit_settle`: take or release the card deposit of a check so that it equals the deposit its
 /// lines require (`ItemDef.ICost` x qty).
 #[derive(Debug, Clone, PartialEq, Default)]

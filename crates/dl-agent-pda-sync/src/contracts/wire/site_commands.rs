@@ -195,6 +195,7 @@ pub mod site_command_contract {
         spec(m::FOC_SETTLE, Interactive, 3),        // RT-2107 S6
         spec(m::GIFTCARD_TENDER, Interactive, 3),   // RT-2107 gift card
         spec(m::CURRENCY_TENDER, Interactive, 3),   // RT-2107 foreign currency
+        spec(m::TENDER_FOREIGN, Interactive, 3),    // RT-3599 the cloud's name of it
         spec(m::DEPOSIT_SETTLE, Interactive, 3),    // RT-2107 deposit
         spec(m::POINTS_BALANCE, Interactive, 3),    // RT-2107 member points read
         spec(m::CHECK_VOID_CLOSED, Interactive, 3), // RT-2107 closed-bill void

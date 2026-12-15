@@ -39,6 +39,9 @@ pub mod money_command_types {
     pub const GIFTCARD_TENDER: &str = "order.giftcard_tender";
     /// Cash settle with base currency and one foreign currency (RT-2107, POS WIN foreign currency payment).
     pub const CURRENCY_TENDER: &str = "order.currency_tender";
+    /// The cloud's name (RT-2973, RT-3599) of the foreign-currency cash tender: one foreign currency, no base cash.
+    /// Handled like [`CURRENCY_TENDER`] after mapping the payload (`OrderTenderForeignPayload`).
+    pub const TENDER_FOREIGN: &str = "order.tender_foreign";
     /// Take or release the card deposit of a check (RT-2107, POS WIN deposit, MoneyCardTrn 304).
     pub const DEPOSIT_SETTLE: &str = "order.deposit_settle";
     /// Read the member points balance (RT-2107, POS WIN member points).
@@ -59,6 +62,7 @@ pub mod money_command_types {
         FOC_SETTLE,
         GIFTCARD_TENDER,
         CURRENCY_TENDER,
+        TENDER_FOREIGN,
         DEPOSIT_SETTLE,
         POINTS_BALANCE,
         CHECK_VOID_CLOSED,
