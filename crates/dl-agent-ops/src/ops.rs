@@ -1322,8 +1322,36 @@ mod tests {
                 "bo.ap.list.paymentList@1",
                 "fo.report.list.autoPostCodes@1",
                 "bo.ar.save.document@1",
+                "bo.inventory.list.stockHandoffQueue@1",
+                "bo.inventory.list.stockHandoffs@1",
+                "bo.inventory.handoff.stockVoucher@1",
             ]
         );
+        // RT-3026: the stock handoff of an agent tenant is one keyed write of SMILE_Pur_BoHandoffRun (the request key is the
+        // site log row's RequestId, so a replay writes nothing) and two reads; all three procs are on the allowlist.
+        let sh = m.lookup("bo.inventory.handoff.stockVoucher").unwrap();
+        assert_eq!((sh.kind.as_str(), sh.idempotent), ("write", true));
+        assert_eq!(sh.target_db.as_deref(), Some("SMILE_BO"));
+        assert_eq!(sh.calls[0].proc_name, "SMILE_Pur_BoHandoffRun");
+        let sargs: Vec<&str> = sh.calls[0].params.iter().map(|p| p.arg.as_str()).collect();
+        assert_eq!(
+            sargs,
+            [
+                "requestKey",
+                "vSeq",
+                "fingerprint",
+                "boClerkId",
+                "foClerkId",
+                "hotelId"
+            ]
+        );
+        for p in [
+            "smile_pur_bohandoffrun",
+            "smile_pur_bohandoffqueuerun",
+            "smile_pur_bohandofflistrun",
+        ] {
+            assert!(m.allowed(p), "{p}");
+        }
         // RT-3020: the 454 trial balance on a site is one idempotent read of SMILE_Bo_GlTrialBalance
         // (period range and zero-row switch, all optional) and the proc is on the allowlist.
         let tb = m.lookup("bo.gl.trialBalance").unwrap();

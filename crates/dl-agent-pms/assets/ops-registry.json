@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "64295f1f79976631d12356d08ad6dd690a4f8088be9a3b0148998d0b7fa7c536",
+    "allowlist_hash": "9a3df8cb3ac0bd2cd1c101557766cfa74cd4c916dc9c90d5012c9018ffc836f8",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -437,6 +437,9 @@
       "SMILE_Bo_InvRcvEntryHeader",
       "SMILE_Bo_InvRcvEntrySave",
       "SMILE_Bo_InvVoidRcvPost",
+      "SMILE_Pur_BoHandoffQueueRun",
+      "SMILE_Pur_BoHandoffListRun",
+      "SMILE_Pur_BoHandoffRun",
       "SMILE_Bo_UserDefineDefSave",
       "SMILE_Bo_GlDeleteBudgetHex",
       "SMILE_Bo_GlGetBudget",
@@ -4997,6 +5000,9 @@
         "bo.ar.list.periodDetail",
         "bo.ap.list.paymentList",
         "bo.inventory.list.receivingLines",
+        "bo.inventory.list.stockHandoffQueue",
+        "bo.inventory.list.stockHandoffs",
+        "bo.inventory.handoff.stockVoucher",
         "bo.gl.list.trnOrgRows",
         "bo.gl.list.jvHeadersPerson",
         "bo.fixedAsset.list.assetCards",
@@ -55101,6 +55107,145 @@
             ],
             "max_rows": 10000
           }
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.list.stockHandoffQueue",
+      "manifest_name": "bo.inventory.list.stockHandoffQueue",
+      "manifest_index": 807,
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "stockHandoffQueue",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_BoHandoffQueueRun",
+          "params": [
+            {
+              "name": "ClerkId",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "MaxRows",
+              "type": "int",
+              "arg": "maxRows"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.list.stockHandoffs",
+      "manifest_name": "bo.inventory.list.stockHandoffs",
+      "manifest_index": 808,
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "stockHandoffs",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_BoHandoffListRun",
+          "params": [
+            {
+              "name": "ClerkId",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "MaxRows",
+              "type": "int",
+              "arg": "maxRows"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.handoff.stockVoucher",
+      "manifest_name": "bo.inventory.handoff.stockVoucher",
+      "manifest_index": 809,
+      "family": "bo",
+      "area": "inventory",
+      "verb": "handoff",
+      "sub": "stockVoucher",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_BoHandoffRun",
+          "params": [
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64
+            },
+            {
+              "name": "VSeq",
+              "type": "bigint",
+              "arg": "vSeq"
+            },
+            {
+              "name": "Fingerprint",
+              "type": "varchar",
+              "arg": "fingerprint",
+              "size": 64
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "FoClerkId",
+              "type": "varchar",
+              "arg": "foClerkId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            }
+          ]
         }
       ]
     },
