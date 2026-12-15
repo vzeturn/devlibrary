@@ -1326,6 +1326,9 @@ mod tests {
                 "bo.inventory.list.stockHandoffs@1",
                 "bo.inventory.handoff.stockVoucher@1",
                 "bo.inventory.get.stockHandoffScriptVersion@1",
+                "bo.ar.save.transfer@1",
+                "bo.ar.save.split@1",
+                "bo.ar.save.client@1",
             ]
         );
         // RT-3026: the stock handoff of an agent tenant is one keyed write of SMILE_Pur_BoHandoffRun (the request key is the
