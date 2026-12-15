@@ -542,7 +542,7 @@ mod tests {
                 "bo.arap.memberRelation@1",
                 "bo.arap.memberStatus@1",
                 "bo.arap.memberTitle@1",
-                "bo.arap.rebalance@1",
+                "bo.arap.rebalance@2",
                 "bo.auth.clerk@1",
                 "bo.auth.functions@1",
                 "bo.auth.permissions@1",

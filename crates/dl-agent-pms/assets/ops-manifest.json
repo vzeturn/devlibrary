@@ -5567,7 +5567,7 @@
     },
     {
       "name": "bo.arap.rebalance",
-      "contract_ver": 1,
+      "contract_ver": 2,
       "kind": "write",
       "target": "BO",
       "target_db": "SMILE_BO",
@@ -5613,6 +5613,17 @@
               "type": "varchar",
               "arg": "actor",
               "size": 50
+            },
+            {
+              "name": "Preview",
+              "type": "bit",
+              "arg": "preview"
+            },
+            {
+              "name": "ExpectedVer",
+              "type": "int",
+              "arg": "expectedVer",
+              "nullable": true
             }
           ]
         }

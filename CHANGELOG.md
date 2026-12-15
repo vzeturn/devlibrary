@@ -5,6 +5,7 @@ All notable changes are listed here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0, minor versions may change APIs.
 
 ## [Unreleased]
+- dl-agent ops: RT-3025 `bo.arap.rebalance` contract 2: `Preview` (bit; the azolo-bo site procedure runs the vendor recalculation under a savepoint and rolls it back) and `ExpectedVer` (the ClientVer / LedgerVer of `bo.ar.get.versions`; an apply with a stale one is refused, THROW 58951).
 - dl-agent ops: RT-3025 `bo.arap.glPost` / `bo.arap.glUnpost` contract 2: new `ExpectedDocVer` int argument (the document version of `bo.ar.get.versions`); the azolo-bo site procedures refuse a stale version (THROW 58951). An agent on contract 1 is refused by the cloud before any call.
 - dl-agent ops: RT-3025 `bo.ar.get.versions` read-only call of the site procedure `SMILE_Bo_ArapVersions` (azolo-bo `smile_bo_arap.sql`): the client, document, master and ledger checksums of an AR/AP document and its lines, so the azolo-bo AR/AP screens carry a document version on agent tenants. Proc allow-list and its hash updated; azolo-bo profile carries the op.
 - dl-agent ops: RT-3024 `bo.inventory.list.receivingLines` read-only selects of ReceivingHeader (voucher, date, supplier code and name) and ReceivingDetail (lines by ITrnDate) over `[dateFrom, dateToNext)` for the azolo-bo Inventory reports 59, 60 and 70 on hotel data. The supplier name is a business contact: the clouds keep this op out of the ops console.
