@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "5615eefa398948efe4224d9fa9fcf15f42a9cc07389d0cf7cb8e19583c0d6041",
+    "allowlist_hash": "4b8d260b138685e94f042f58a9b475479c091322a607c4a8e80a54bff5dea711",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -374,6 +374,7 @@
       "SMILE_Bo_ArapUnapply",
       "SMILE_Bo_ArapScriptVersion",
       "SMILE_Bo_ArapApply",
+      "SMILE_Bo_ArapMasterSave",
       "SMILE_Bo_ArapRebalance",
       "SMILE_Bo_FaAdjust",
       "SMILE_Bo_FaBatch",
@@ -4662,6 +4663,7 @@
         "bo.ar.delete.application",
         "bo.ar.get.scriptVersion",
         "bo.ar.apply.documents",
+        "bo.ar.save.master",
         "bo.ar.list.member",
         "bo.ar.get.memberRelation",
         "bo.ar.get.memberStatus",
@@ -10693,6 +10695,166 @@
               "name": "ExpectedVer",
               "type": "int",
               "arg": "expectedVer"
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.save.master",
+      "manifest_name": "bo.ar.save.master",
+      "manifest_index": 797,
+      "family": "bo",
+      "area": "ar",
+      "verb": "save",
+      "sub": "master",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_ArapMasterSave",
+          "params": [
+            {
+              "name": "SaveKey",
+              "type": "varchar",
+              "arg": "saveKey",
+              "size": 64
+            },
+            {
+              "name": "Kind",
+              "type": "varchar",
+              "arg": "kind",
+              "size": 10
+            },
+            {
+              "name": "Ledger",
+              "type": "varchar",
+              "arg": "ledger",
+              "size": 2,
+              "nullable": true
+            },
+            {
+              "name": "Action",
+              "type": "varchar",
+              "arg": "action",
+              "size": 10
+            },
+            {
+              "name": "Code",
+              "type": "varchar",
+              "arg": "code",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "ExpectedFp",
+              "type": "varchar",
+              "arg": "expectedFp",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "ExpectedLastNum",
+              "type": "bigint",
+              "arg": "expectedLastNum",
+              "nullable": true
+            },
+            {
+              "name": "LastNum",
+              "type": "bigint",
+              "arg": "lastNum",
+              "nullable": true
+            },
+            {
+              "name": "Description",
+              "type": "varchar",
+              "arg": "description",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "DefaultTransfer",
+              "type": "int",
+              "arg": "defaultTransfer",
+              "nullable": true
+            },
+            {
+              "name": "ClassCode",
+              "type": "varchar",
+              "arg": "classCode",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "ClassOrder",
+              "type": "int",
+              "arg": "classOrder",
+              "nullable": true
+            },
+            {
+              "name": "AccNo",
+              "type": "varchar",
+              "arg": "accNo",
+              "size": 40,
+              "nullable": true
+            },
+            {
+              "name": "PrepaidAccNo",
+              "type": "varchar",
+              "arg": "prepaidAccNo",
+              "size": 40,
+              "nullable": true
+            },
+            {
+              "name": "StsCode1",
+              "type": "varchar",
+              "arg": "stsCode1",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "StsCode2",
+              "type": "varchar",
+              "arg": "stsCode2",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "StsCode3",
+              "type": "varchar",
+              "arg": "stsCode3",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "StsCode4",
+              "type": "varchar",
+              "arg": "stsCode4",
+              "size": 20,
+              "nullable": true
             },
             {
               "name": "HotelID",
