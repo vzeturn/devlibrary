@@ -4992,6 +4992,7 @@
         "bo.inventory.list.trnDetail",
         "bo.gl.list.jvDescByPeriod",
         "bo.ar.list.periodDetail",
+        "bo.ap.list.paymentList",
         "bo.inventory.list.receivingLines",
         "bo.gl.list.trnOrgRows",
         "bo.gl.list.jvHeadersPerson",
@@ -55130,6 +55131,185 @@
               "ClientFolioNum",
               "ClientName",
               "ARAccGroup"
+            ],
+            "where": [],
+            "order_by": [
+              "ClientFolioNum"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.ap.list.paymentList",
+      "manifest_name": "bo.ap.list.paymentList",
+      "manifest_index": 804,
+      "family": "bo",
+      "area": "ap",
+      "verb": "list",
+      "sub": "paymentList",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "APInvoicePayment",
+            "columns": [
+              "ClientFolioNum",
+              "InvoicePaymentNum",
+              "CreatedDate",
+              "VoucherNo",
+              "Description",
+              "OriginalAmount",
+              "Balance",
+              "isPrepaid",
+              "RefNo",
+              "InvoicePaymentFlag",
+              "InvoiceSeri",
+              "InvoiceNumber",
+              "GLPeriod"
+            ],
+            "where": [
+              {
+                "column": "GLPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "GLPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "ClientFolioNum",
+              "CreatedDate",
+              "InvoicePaymentNum"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "APInvoicePayment",
+            "columns": [
+              "ClientFolioNum"
+            ],
+            "where": [
+              {
+                "column": "GLPeriod",
+                "op": "<",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "ClientFolioNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "OriginalAmount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "ClientFolioNum"
+            ]
+          }
+        },
+        {
+          "select": {
+            "table": "APInvoicePayment",
+            "columns": [
+              "ClientFolioNum"
+            ],
+            "where": [
+              {
+                "column": "GLPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "ClientFolioNum"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "OriginalAmount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "ClientFolioNum"
+            ]
+          }
+        },
+        {
+          "select": {
+            "table": "ReceivingHeader",
+            "columns": [
+              "VNo",
+              "VPeriod",
+              "VDesc"
+            ],
+            "where": [
+              {
+                "column": "VPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "VPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "VNo",
+              "VPeriod",
+              "VDesc"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ClientName"
             ],
             "where": [],
             "order_by": [
