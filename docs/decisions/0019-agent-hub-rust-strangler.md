@@ -10,6 +10,7 @@ agent-hub is a Hono Worker (about 12k lines of TS). The repo has no third-party 
 
 - One deployable Worker. TS stays the entry and calls Rust first; Rust answers `status\nbody` or `""` (defer to TS). Route groups move one per PR, each with a differential test (TS oracle vs Rust) that must show 0 mismatches.
 - First slice: fallback-host gate and GET /healthz (op `edge`, crates/dl-hub-core/src/edge.rs). Rust takes only plain URLs and defers anything the WHATWG parser might normalise differently.
+- HUB_URLS parsing now lives only in Rust (op `hubUrls`). Entries with IPv6 hosts, short IPv4 (e.g. `127.1`), percent-escapes or IDN hosts are dropped by design: the WHATWG normalisation of these is not reimplemented. The production value (two plain https hostnames, wrangler.jsonc) parses identically to the old TS (pinned in test/hubCoreCall.test.ts).
 - The op order in call.rs and OPS in hubCore.ts must stay equal.
 
 ## Revisit

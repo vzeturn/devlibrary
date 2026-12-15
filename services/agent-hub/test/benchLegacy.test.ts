@@ -7,12 +7,11 @@ import { app } from '../src/index';
 import { usesSqlParts } from '../src/domain/bench';
 import { LEGACY_SERVICE_PATTERN, SQL_BINARY_PATTERN, SQL_SERVICE_PATTERN } from '../src/install/benchLegacy';
 import { call } from '../src/wasm/hubCore';
-
-const LEGACY_BODY = call('script', 'bench_legacy');
 import { benchScript, psQuote } from '../src/install/benchScript';
 import { importAesKey, seal } from '../src/lib/crypto';
 import { admin, b64, setNow, T0, testEnv, type TestEnv } from './helpers';
 
+const LEGACY_BODY = call('script', 'bench_legacy'); // digest-pinned in hubCoreCall.test.ts
 const BASE = 'https://hub.test';
 let env: TestEnv;
 
