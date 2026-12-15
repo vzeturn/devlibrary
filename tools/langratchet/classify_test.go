@@ -1,6 +1,16 @@
 package main
 
-import "testing"
+import (
+	"testing"
+)
+
+func TestRepoRootEnv(t *testing.T) {
+	t.Setenv("LANGRATCHET_ROOT", "/some/root")
+	got, err := repoRoot()
+	if err != nil || got != "/some/root" {
+		t.Fatalf("got %q %v", got, err)
+	}
+}
 
 func TestIsForeignCode(t *testing.T) {
 	for p, want := range map[string]bool{

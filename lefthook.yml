@@ -2,8 +2,8 @@
 pre-commit:
   commands:
     rust-go-guard:
-      run: go run -C tools/langratchet . guard
+      run: LANGRATCHET_ROOT="$PWD" go run -C tools/langratchet . guard
 pre-push:
   commands:
     rust-go-ratchet:
-      run: go run -C tools/langratchet . check
+      run: LANGRATCHET_ROOT="$PWD" go run -C tools/langratchet . check
