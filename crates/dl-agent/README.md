@@ -385,9 +385,9 @@ export CLOUDFLARE_API_TOKEN=…    # R2 edit on the hub's account
 export DL_AGENT_RELEASE_SEED=…   # release seed (base64), or DL_AGENT_RELEASE_SEED_FILE
 export AGENT_HUB_ADMIN_TOKEN=… AGENT_HUB_ACCESS_CLIENT_ID=… AGENT_HUB_ACCESS_CLIENT_SECRET=…
 export MMEI_BUILD_DEFAULT_SQL_PASSWORD=…   # compiled in (pda-sync grant self-repair, einvoice-enroll); see below
-scripts/release/canary.sh 1.3.17           # build + sign + upload + publish canary
-scripts/release/rel.sh gate 1.3.17         # later: the canary gate
-scripts/release/rel.sh promote 1.3.17      # once the gate passes (stable manifest signed already)
+go run -C tools/dlops . canary 1.3.17           # build + sign + upload + publish canary
+go run -C tools/dlops . rel gate 1.3.17         # later: the canary gate
+go run -C tools/dlops . rel promote 1.3.17      # once the gate passes (stable manifest signed already)
 ```
 
 `canary.sh` runs, in order: `fly-build.sh` creates a Fly Machine (`auto_destroy`, restart
@@ -403,10 +403,10 @@ mode-600 temp file only for the signer and removed; it never reaches the build m
 `rel.sh upload` puts the artifacts at `dl-agent/<version>/<target>/` and `rel.sh canary`
 publishes. Every credential is read from the environment and handed to `curl` through a
 process-substitution config, never argv; the machine sees the Cloudflare token for staging
-only while it lives. `FLY_BUILD_DRY_RUN=1 scripts/release/fly-build.sh <version>` prints the
+only while it lives. `FLY_BUILD_DRY_RUN=1 go run -C tools/dlops . fly-build <version>` prints the
 machine config with secrets masked.
 
-**Warm build machine (RT-1340).** One-time: `scripts/release/warm-setup.sh` builds the toolchain image
+**Warm build machine (RT-1340).** One-time: `go run -C tools/dlops . warm-setup` builds the toolchain image
 on Fly's remote builder, creates the 30 GB volume `dlxcache` and the stopped machine `dl-xbuild-warm`
 (re-run it after `scripts/xbuild/` changes; the volume is kept). `fly-build.sh` then uses it
 automatically: it updates the machine's environment, starts it, waits for it to stop and stops it

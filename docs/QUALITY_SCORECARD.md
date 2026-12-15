@@ -23,7 +23,7 @@ Rubric: `~/.claude/docs/quality-rubric-100.md` (12 dimensions, 100/50/0 % per cr
 
 | Dim | Score | Max | Evidence |
 |---|---:|---:|---|
-| D1 Business fit | 9 | 12 | `docs/plans/2026-11-20-dl-agent-parity-matrix.md`, module reports in `docs/plans/`; exceptions partial; pilot only via `scripts/release/client-copy.sh` (chưa kiểm chứng at a real site) |
+| D1 Business fit | 9 | 12 | `docs/plans/2026-11-20-dl-agent-parity-matrix.md`, module reports in `docs/plans/`; exceptions partial; pilot only via `go run -C tools/dlops . client-copy` (chưa kiểm chứng at a real site) |
 | D2 Money/data integrity | 6.5 | 12 | `crates/dl-decimal` (7 rounding modes, tests); run-once restores in `docs/plans/2026-11-19-backup-module-report.md`; `services/agent-hub/migrations/0007_diagnostics_audit.sql` + `test/adminAudit.test.ts`; idempotency not proven for every write (chưa kiểm chứng) |
 | D3 Security | 6 | 12 | `unsafe` denied in `Cargo.toml`; `dl-jwt`, `dl-otp`, `dl-hash`; `docs/decisions/0005-central-vault.md`, `0006-vault-owner-held-seal.md`; `SECURITY.md`; zero third-party deps + `Cargo.lock`; no SAST, no cargo-audit/SBOM in `.github/workflows/ci.yml`, no threat model or pentest |
 | D4 Reliability | 6.5 | 10 | `crates/dl-agent-arrival/src/agent/journal.rs` (outbox/journal), problem reports (`migrations/0012_report_command.sql`), back-off in backup syncloop; backup exists but no restore drill record, no RPO/RTO |
@@ -31,7 +31,7 @@ Rubric: `~/.claude/docs/quality-rubric-100.md` (12 dimensions, 100/50/0 % per cr
 | D6 Testing | 3 | 9 | ~3690 `#[test]`, `services/agent-hub/test/*.test.ts`, doctests per README; live-SQL tests not run in cloud; no coverage ratchet, no property/mutation/chaos |
 | D7 Performance | 1.5 | 7 | `crates/dl-bench`, `docs/plans/2026-11-19-bench-report.md` (client measurement, not a load test); no p95 budget, no load test, no query-plan review |
 | D8 Observability | 3.5 | 8 | `crates/dl-log` (structured logs); heartbeat + selftest (`docs/plans/2026-11-19-selftest-report.md`); no metrics dashboards, no SLO alerts, no postmortem process |
-| D9 Release | 4.5 | 6 | `.github/workflows/ci.yml`, `release.yml`; `scripts/release/canary.sh`; `migrations/0005_update_lanes.sql`, `0006_kill_switch.sql`; `CHANGELOG.md` (Keep a Changelog); no documented migration rollback |
+| D9 Release | 4.5 | 6 | `.github/workflows/ci.yml`, `release.yml`; `go run -C tools/dlops . canary`; `migrations/0005_update_lanes.sql`, `0006_kill_switch.sql`; `CHANGELOG.md` (Keep a Changelog); no documented migration rollback |
 | D10 UX/a11y/i18n | N/A | N/A | No end-user UI in this repo |
 | D11 Compliance | 2 | 4 | `crates/dl-vn` (tax code, amount in words, VietQR), `crates/dl-agent-einvoice`; PCI scope and PDPL not documented (chưa kiểm chứng) |
 | D12 Docs | 3.5 | 4 | `README.md`, per-crate READMEs with compiled examples, `CONTRIBUTING.md`, `services/agent-hub/README.md`, ADRs + CHANGELOG; no dedicated ops/backup/incident doc |

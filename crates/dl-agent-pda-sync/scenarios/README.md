@@ -37,7 +37,7 @@ runs the live replay under `heavy.sh` when a change touches the pda-sync SQL and
 - `parity-static` runs on every PR: `cargo test -p dl-parity-oracle` plus the static scenario checks
   (`cargo test -p dl-agent-pda-sync --test parity_replay_live scenario_`: every statement cited, one value
   per insert column).
-- `parity-live` runs `scripts/pda-sync/live-sql-host.sh parity_replay_live parity_oracle_live` on SQL Server 2022 when a PR
+- `parity-live` runs `go run -C tools/dlops . live-sql-host parity_replay_live parity_oracle_live` on SQL Server 2022 when a PR
   changes `src/commands/`, `assets/sql/`, `scenarios/`, `testdata/sql/`, `tests/parity_*`, `tests/live_support/`,
   `crates/dl-parity-oracle/` or `crates/dl-tds/`.
 - No silent skip: `PDA_SYNC_TEST_SQL_REQUIRED=1` makes a missing `PDA_SYNC_TEST_SQL` or fixture panic.

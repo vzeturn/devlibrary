@@ -17,7 +17,7 @@ import (
 	"strings"
 )
 
-var gateFilter = regexp.MustCompile(`^(crates/dl-agent-pda-sync/(src/commands/|assets/sql/|scenarios/|testdata/sql/|tests/parity_|tests/live_support/)|scripts/pda-sync/live-sql-(host|docker)\.sh|crates/dl-parity-oracle/|crates/dl-tds/|tools/dlops/gate\.go|\.github/workflows/parity-oracle\.yml)`)
+var gateFilter = regexp.MustCompile(`^(crates/dl-agent-pda-sync/(src/commands/|assets/sql/|scenarios/|testdata/sql/|tests/parity_|tests/live_support/)|tools/dlops/livesql\.go|crates/dl-parity-oracle/|crates/dl-tds/|tools/dlops/gate\.go|\.github/workflows/parity-oracle\.yml)`)
 
 func gitOut(dir string, args ...string) (string, error) {
 	c := exec.Command("git", args...)
@@ -64,7 +64,11 @@ func cmdGate(args []string) error {
 	if live := os.Getenv("PDA_GATE_LIVE_CMD"); live != "" {
 		c = exec.Command("bash", "-c", live)
 	} else {
-		run := []string{filepath.Join(root, "scripts/pda-sync/live-sql-host.sh"), "parity_replay_live", "parity_oracle_live"}
+		self, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		run := []string{self, "live-sql-host", "parity_replay_live", "parity_oracle_live"}
 		heavy := filepath.Join(os.Getenv("HOME"), ".claude/scripts/heavy.sh")
 		if st, err := os.Stat(heavy); err == nil && st.Mode()&0o111 != 0 {
 			run = append([]string{heavy}, run...)

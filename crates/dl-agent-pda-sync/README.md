@@ -72,7 +72,7 @@ Live SQL tests run when `PDA_SYNC_TEST_SQL` holds a dl-tds URL of a login that m
 create databases; each test creates and drops its own `pda_sync_test_*` database.
 `tests/live_orders*.rs` run every order, combo, covers, table, KDS and reservation command
 as `pda_sync` against the SMILE_POS fixture (`testdata/sql/smile_pos_*.sql`), each one
-delivered twice; `scripts/pda-sync/live-sql.sh` runs all live tests on SQL Server 2022 and 2017.
+delivered twice; `go run -C tools/dlops . live-sql` runs all live tests on SQL Server 2022 and 2017.
 
 The module declares the PDA cloud to the dl-agent watchdog from the first heartbeat the
 cloud accepted (`reporting/cloud_link.rs`), and every Error site event also goes to the

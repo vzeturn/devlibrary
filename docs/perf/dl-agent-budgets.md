@@ -10,7 +10,7 @@ only, so there is no port: the work is inside the loop.
 ```sh
 ~/.claude/scripts/heavy.sh dlops perf run          # in-process loop timings, 3 runs, lowest counts
 ~/.claude/scripts/heavy.sh dlops perf run --e2e    # plus the release binary against a local fake hub
-PERF_GATE=1 scripts/release/canary.sh <version>         # refuses a build over budget before publishing
+PERF_GATE=1 go run -C tools/dlops . canary <version>         # refuses a build over budget before publishing
 go test -C tools/dlops -run Perf
 ```
 

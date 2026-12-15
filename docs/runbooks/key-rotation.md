@@ -8,7 +8,7 @@ Agents verify manifests against the public keys baked in at build time (`DL_AGEN
 
 1. Keygen: `cargo run -p dl-agent --example release -- keygen <seed-file> rel-2027`. It writes the seed to the file you name (outside the repo, mode 600) and prints only the `key-id:public-key` pair. Keep the seed out of the repo and out of subagent reach.
 2. Bridge release: build with `DL_AGENT_RELEASE_KEYS` holding BOTH public pairs (rel-2026 and rel-2027). Sign it with the OLD key (`DL_AGENT_RELEASE_KEY_ID=rel-2026`).
-3. Canary, gate, promote with `scripts/release/rel.sh`: `sign <version> canary`, `upload`, `canary`, `gate`, then `sign <version> stable` and `promote`. Promote only when every gate check passes.
+3. Canary, gate, promote with `go run -C tools/dlops . rel`: `sign <version> canary`, `upload`, `canary`, `gate`, then `sign <version> stable` and `promote`. Promote only when every gate check passes.
 4. Wait for the fleet: `GET /admin/agents` and check the versions column. Every agent that must keep updating runs the bridge version or later. Offline machines: update them by hand or revoke them (`POST /admin/agents/:id/revoke`).
 5. Switch signing: set `DL_AGENT_RELEASE_KEY_ID=rel-2027` and the new seed (via `DL_AGENT_RELEASE_SEED` or `DL_AGENT_RELEASE_SEED_FILE`), release a normal version signed by the new key through the same canary, gate, promote path. Confirm agents take it.
 6. Drop the old key: in a LATER release build with only the rel-2027 public key. Run the same path.
@@ -18,7 +18,7 @@ Agents verify manifests against the public keys baked in at build time (`DL_AGEN
 
 The hub serves the stored 1.4.44 bridge manifest to dl-agent agents older than 1.4.44 (`services/agent-hub/src/services/releases.ts`), so their recovery does not need the old seed.
 
-RT-3067: dl-agent 1.4.51 (windows-x86_64) was published with NO release keys compiled in (every other 1.4.45-1.4.57 binary that exists carries rel-2027; 1.4.45 also rel-2026; 1.4.53 is not downloadable). It cannot verify any manifest, so install.ps1 lets the downloaded build check itself when the installed agent is 1.4.51 (same trust as a new PC; size and SHA-256 are still checked). `scripts/release/check-release-keys.sh` now also requires the current signing key id (rel-2027, override `DL_AGENT_REQUIRE_KEY_ID`) in the env and in every binary. 1.4.51's own auto-update cannot be fixed by a signed bridge (it trusts no key): update those PCs by running install.ps1 or by hand.
+RT-3067: dl-agent 1.4.51 (windows-x86_64) was published with NO release keys compiled in (every other 1.4.45-1.4.57 binary that exists carries rel-2027; 1.4.45 also rel-2026; 1.4.53 is not downloadable). It cannot verify any manifest, so install.ps1 lets the downloaded build check itself when the installed agent is 1.4.51 (same trust as a new PC; size and SHA-256 are still checked). `go run -C tools/dlops . check-release-keys` now also requires the current signing key id (rel-2027, override `DL_AGENT_REQUIRE_KEY_ID`) in the env and in every binary. 1.4.51's own auto-update cannot be fixed by a signed bridge (it trusts no key): update those PCs by running install.ps1 or by hand.
 
 Rollback: before step 6 the old key still works everywhere; if step 5 fails, sign with rel-2026 again.
 

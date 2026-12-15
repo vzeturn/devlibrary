@@ -27,5 +27,5 @@ A rule without a reason, an unknown section or key is exit 2. See the module doc
 
 PR gate, scenarios and the verbs with no replay: `crates/dl-agent-pda-sync/scenarios/README.md`.
 
-Live test: `scripts/pda-sync/live-sql-host.sh parity_oracle_live` (two fixture clones, one verb pair
+Live test: `go run -C tools/dlops . live-sql-host parity_oracle_live` (two fixture clones, one verb pair
 on clone B, exact diff).

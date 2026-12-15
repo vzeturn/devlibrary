@@ -5,6 +5,7 @@ All notable changes are listed here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0, minor versions may change APIs.
 
 ## [Unreleased]
+- tooling (RT-3608, M2b): the host-side release scripts moved to `tools/dlops`: `rel` (fetch, sign, upload, canary, gate, promote; REL_KIND payload, launcher, content), `canary`, `fly-build`, `warm-setup`, `client-copy`, `check-release-keys`, `live-sql`, `live-sql-host`, `live-sql-docker` (the pda-sync gate calls `live-sql-host` itself). `fly-build` dry-run output is byte-identical to the old script for the normal and `--migration` builds. In-container scripts stay as ADR 0018 exception E5. Rust+Go 95.97% to 96.13%.
 - dl-agent: `bo.ar.save.document` (SMILE_Bo_ArapDocSave, the keyed AR/AP invoice or payment save with its lines, exe tax split, vendor balances and from-GL pull) site call for azolo-bo (RT-3025).
 ||||||| parent of 379c206 (feat(dl-rt-client,dl-config,dlkit): shared RT client, layered config and Go module (RT-3591))
 - shared kit (RT-3591): new crates `dl-rt-client` (typed Request Tracking client) and `dl-config` (layered file+env config), and Go module `go/dlkit` (rtclient, config, log) for Go consumers such as cc-admin.
