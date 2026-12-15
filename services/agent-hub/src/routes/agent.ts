@@ -4,7 +4,7 @@ import { MAX_SCHEMA_BYTES, schemaSnapshotBody } from '../domain/schemaDict';
 import { attachBody, commandResultBody, enrollBody, heartbeatBody, MAX_SELFTEST_BYTES, reportsBody, selftestBody } from '../domain/schemas';
 import { HttpError, parseJson, validate } from '../lib/http';
 import { requireSignedAgent } from '../middleware/signature';
-import { commandResult, heartbeat, reports } from '../services/agentApi';
+import { agentChannel, commandResult, heartbeat, reports } from '../services/agentApi';
 import { attach } from '../services/attach';
 import { DIAGNOSTICS_PREFIX, MAX_DIAGNOSTICS_BYTES, storeDiagnostics } from '../services/diagnostics';
 import { enroll } from '../services/enroll';
@@ -13,6 +13,8 @@ import { manifestText, parseKind } from '../services/releases';
 import { storeSelftest } from '../services/selftest';
 
 const CHANNELS = new Set(['canary', 'stable']);
+
+const isLauncher2 = (ua: string | undefined): boolean => /^dl-agent\/([2-9]|\d{2,})\./.test(ua ?? '');
 
 export const agentRoutes = new Hono<AppEnv>();
 
@@ -79,7 +81,13 @@ agentRoutes.post('/commands/:id/result', async (c) => {
 agentRoutes.get('/releases/:product/:channel', async (c) => {
   const channel = c.req.param('channel');
   if (!CHANNELS.has(channel)) throw new HttpError(404, 'no_release');
-  const text = await manifestText(c.env, c.req.param('product'), channel as 'canary' | 'stable', c.get('agent'), nowSeconds(), parseKind(c.req.query('kind')));
+  const kind = parseKind(c.req.query('kind'));
+  // RT-3075: the 2.x launcher polls the channel in its launcher.json, which can be stale 'stable';
+  // the hub knows the agent's real channel, so a canary agent is upgraded to canary, never the reverse.
+  // Only 2.x clients: a 1.x agent may carry a local `dl-agent install stable` opt-out the hub never learns.
+  let served = channel as 'canary' | 'stable';
+  if (served === 'stable' && kind === 'payload' && isLauncher2(c.req.header('User-Agent')) && (await agentChannel(c.env.DB, c.get('agent'))) === 'canary') served = 'canary';
+  const text = await manifestText(c.env, c.req.param('product'), served, c.get('agent'), nowSeconds(), kind);
   return c.body(text, 200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
 });
 
