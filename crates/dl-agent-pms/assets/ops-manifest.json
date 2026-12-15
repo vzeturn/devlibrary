@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "fdfdf18ecbc9a02f20a495b9a58a0b08255f4bbddc7f24f653acdcd17eb0103d",
+  "allowlist_hash": "a90cbc56537cb8bd277422ef747ee8150d98559ff29bbe376e1d8bb1dadf7529",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -398,7 +398,10 @@
     "SMILE_Bo_FaDeptSave",
     "SMILE_Bo_FaDeptDelete",
     "SMILE_Bo_FaLocSave",
-    "SMILE_Bo_FaLocDelete"
+    "SMILE_Bo_FaLocDelete",
+    "SMILE_Bo_ArapTransfer",
+    "SMILE_Bo_ArapSplit",
+    "SMILE_Bo_ArapClientSave"
   ],
   "tables": [
     {
@@ -46922,6 +46925,417 @@
         {
           "proc": "SMILE_Pur_BoHandoffScriptVersion",
           "params": []
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.save.transfer",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_ArapTransfer",
+          "params": [
+            {
+              "name": "SaveKey",
+              "type": "varchar",
+              "arg": "saveKey",
+              "size": 64
+            },
+            {
+              "name": "Ledger",
+              "type": "varchar",
+              "arg": "ledger",
+              "size": 2
+            },
+            {
+              "name": "InvSeq",
+              "type": "bigint",
+              "arg": "invSeq"
+            },
+            {
+              "name": "ToClient",
+              "type": "bigint",
+              "arg": "toClient"
+            },
+            {
+              "name": "ExpectedVer",
+              "type": "int",
+              "arg": "expectedVer",
+              "nullable": true
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.save.split",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 120000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_ArapSplit",
+          "params": [
+            {
+              "name": "SaveKey",
+              "type": "varchar",
+              "arg": "saveKey",
+              "size": 64
+            },
+            {
+              "name": "Ledger",
+              "type": "varchar",
+              "arg": "ledger",
+              "size": 2
+            },
+            {
+              "name": "InvSeq",
+              "type": "bigint",
+              "arg": "invSeq"
+            },
+            {
+              "name": "ExpectedVer",
+              "type": "int",
+              "arg": "expectedVer",
+              "nullable": true
+            },
+            {
+              "name": "Parts",
+              "type": "varchar",
+              "arg": "parts",
+              "size": "max"
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.save.client",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_ArapClientSave",
+          "params": [
+            {
+              "name": "SaveKey",
+              "type": "varchar",
+              "arg": "saveKey",
+              "size": 64
+            },
+            {
+              "name": "Ledger",
+              "type": "varchar",
+              "arg": "ledger",
+              "size": 2
+            },
+            {
+              "name": "Client",
+              "type": "bigint",
+              "arg": "client",
+              "nullable": true
+            },
+            {
+              "name": "NewNum",
+              "type": "bigint",
+              "arg": "newNum",
+              "nullable": true
+            },
+            {
+              "name": "ExpectedVer",
+              "type": "int",
+              "arg": "expectedVer",
+              "nullable": true
+            },
+            {
+              "name": "Name",
+              "type": "varchar",
+              "arg": "name",
+              "size": 150,
+              "nullable": true
+            },
+            {
+              "name": "IsCompany",
+              "type": "bit",
+              "arg": "isCompany",
+              "nullable": true
+            },
+            {
+              "name": "Address1",
+              "type": "varchar",
+              "arg": "address1",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "Address2",
+              "type": "varchar",
+              "arg": "address2",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "Address3",
+              "type": "varchar",
+              "arg": "address3",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "Address4",
+              "type": "varchar",
+              "arg": "address4",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "Tel1",
+              "type": "varchar",
+              "arg": "tel1",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "Tel2",
+              "type": "varchar",
+              "arg": "tel2",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "Fax",
+              "type": "varchar",
+              "arg": "fax",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "Country",
+              "type": "varchar",
+              "arg": "country",
+              "size": 3,
+              "nullable": true
+            },
+            {
+              "name": "Postal",
+              "type": "varchar",
+              "arg": "postal",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "ContactPerson",
+              "type": "varchar",
+              "arg": "contactPerson",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "VatCode",
+              "type": "varchar",
+              "arg": "vatCode",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "Attention",
+              "type": "varchar",
+              "arg": "attention",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "Email",
+              "type": "varchar",
+              "arg": "email",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "InvoiceName",
+              "type": "varchar",
+              "arg": "invoiceName",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "ClassCode",
+              "type": "varchar",
+              "arg": "classCode",
+              "size": 2,
+              "nullable": true
+            },
+            {
+              "name": "AccGroup",
+              "type": "varchar",
+              "arg": "accGroup",
+              "size": 5,
+              "nullable": true
+            },
+            {
+              "name": "BillingCycle",
+              "type": "varchar",
+              "arg": "billingCycle",
+              "size": 2,
+              "nullable": true
+            },
+            {
+              "name": "CreditLimit",
+              "type": "varchar",
+              "arg": "creditLimit",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "CreditHold",
+              "type": "bit",
+              "arg": "creditHold",
+              "nullable": true
+            },
+            {
+              "name": "DueDays",
+              "type": "int",
+              "arg": "dueDays",
+              "nullable": true
+            },
+            {
+              "name": "RateCode",
+              "type": "varchar",
+              "arg": "rateCode",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "SalesPerson",
+              "type": "varchar",
+              "arg": "salesPerson",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "Notes",
+              "type": "varchar",
+              "arg": "notes",
+              "size": 350,
+              "nullable": true
+            },
+            {
+              "name": "Website",
+              "type": "varchar",
+              "arg": "website",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "SwiftCode",
+              "type": "varchar",
+              "arg": "swiftCode",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "ExternalNum",
+              "type": "varchar",
+              "arg": "externalNum",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "Currency",
+              "type": "varchar",
+              "arg": "currency",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "MasterAccount",
+              "type": "bigint",
+              "arg": "masterAccount",
+              "nullable": true
+            },
+            {
+              "name": "Deleted",
+              "type": "bit",
+              "arg": "deleted",
+              "nullable": true
+            },
+            {
+              "name": "Contacts",
+              "type": "varchar",
+              "arg": "contacts",
+              "size": "max",
+              "nullable": true
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            }
+          ]
         }
       ]
     }
