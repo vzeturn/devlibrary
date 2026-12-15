@@ -12,7 +12,7 @@ use crate::contracts::wire::{
 };
 
 const CS_MONEY: &str =
-    include_str!("../../../testdata/cs/Commands/OrderCommandSql.BatchesMoney.cs");
+    include_str!("../../../testdata/cs/Commands/OrderCommandSql.BatchesMoney.cs.txt");
 
 fn tender() -> OrderTenderAddPayload {
     OrderTenderAddPayload {

@@ -2,10 +2,10 @@
 # RT-2195 (ADR 0244): build SMILE_POS + SMILE_FO from the schema-only vendor scripts and the synthetic seed on one
 # throwaway SQL Server container, then check: 0 errors, object counts as expected, no top-level INSERT/BULK in the
 # two schema files. Run under heavy.sh on the build runner:
-#   ~/.claude/scripts/heavy.sh crates/dl-agent-pda-sync/scripts/oracle-schema-check.sh
+#   ~/.claude/scripts/heavy.sh scripts/pda-sync/oracle-schema-check.sh
 # The sa password is random and never printed; the container is removed on exit.
 set -u
-HERE=$(cd "$(dirname "$0")/.." && pwd)
+HERE=$(cd "$(dirname "$0")/../../crates/dl-agent-pda-sync" && pwd)
 SQL="$HERE/testdata/sql/oracle"
 TAG=${MSSQL_TAG:-2022-latest}
 NAME="dl-oracle-schema-$$"

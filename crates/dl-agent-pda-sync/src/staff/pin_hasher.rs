@@ -39,7 +39,7 @@ pub(crate) mod tests {
     use super::*;
 
     /// The C# test holding the golden vector shared with the cloud's `Tokens` tests.
-    const CS_TESTS: &str = include_str!("../../testdata/cs/Staff/StaffPinHasherTests.cs");
+    const CS_TESTS: &str = include_str!("../../testdata/cs/Staff/StaffPinHasherTests.cs.txt");
 
     /// The first string literal after `marker` in the C# test.
     pub fn golden(marker: &str) -> &'static str {

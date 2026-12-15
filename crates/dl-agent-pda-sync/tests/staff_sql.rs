@@ -11,7 +11,7 @@ use dl_agent_pda_sync::staff::{SqlStaffSource, StaffSource};
 use dl_agent_pda_sync::util::ctx::Ctx;
 use std::collections::HashMap;
 
-const CS_TESTS: &str = include_str!("../testdata/cs/Staff/StaffPinHasherTests.cs");
+const CS_TESTS: &str = include_str!("../testdata/cs/Staff/StaffPinHasherTests.cs.txt");
 
 fn golden(marker: &str) -> &'static str {
     let at = CS_TESTS.find(marker).unwrap() + marker.len();

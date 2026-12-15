@@ -1,11 +1,9 @@
 # Allowlist for new non-Rust/Go code files (tools/langratchet guard). One glob per line,
 # each citing the ADR that grants it. "**" crosses directories. Additions need an ADR edit.
-**/testdata/**                 # ADR 0018 exception E1: reference oracles/vector generators (C#/Python/TS/sh)
-**/oracle-flexgrid/**          # ADR 0018 exception E1: POS WIN oracle harness
-crates/dl-agent-pda-sync/scripts/oracle-*.sh  # ADR 0018 exception E1: oracle VM drivers
-crates/*/tests/fixtures/**     # ADR 0018 exception E1: fixture generators
+tools/oracle-flexgrid/**        # ADR 0018 exception E1: POS WIN oracle harness
+scripts/pda-sync/oracle-*.sh  # ADR 0018 exception E1: oracle VM drivers
 bindings/dotnet/**             # ADR 0018 exception E2: .NET SDK binding must be C#
-crates/dl-agent/assets/*.ps1   # ADR 0018 exception E3: Windows-side PowerShell asset
+deploy/migrate/*.ps1            # ADR 0018 exception E3: Windows-side PowerShell asset
 services/agent-hub/test/**     # ADR 0018 step 1: differential tests (TS oracle vs Rust) while routes are ported; src/ gets no new TS files
 services/agent-hub/src/wasm/*.ts    # ADR 0018 exception E4: Workers wasm loader glue
 services/agent-hub/vitest.config.ts # ADR 0018 exception E4: vitest wasm plugin

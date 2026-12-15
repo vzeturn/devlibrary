@@ -462,7 +462,7 @@ fn matches_dotnet_for_every_one_and_two_byte_input() {
 
 // ---- Staff PIN (golden vector shared with the cloud) -----------------------------------
 
-const STAFF_PIN_TESTS: &str = include_str!("../../../testdata/cs/Staff/StaffPinHasherTests.cs");
+const STAFF_PIN_TESTS: &str = include_str!("../../../testdata/cs/Staff/StaffPinHasherTests.cs.txt");
 
 /// The value of a C# string literal that follows `marker` in the test source.
 fn literal_after<'a>(src: &'a str, marker: &str) -> &'a str {

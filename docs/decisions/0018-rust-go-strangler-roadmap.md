@@ -30,17 +30,17 @@ Non-Rust/Go code by directory (lines):
 | Area | Lines | Languages | Disposition |
 |---|---|---|---|
 | services/agent-hub | 17,702 | TS 17,622 (of it about 7,400 tests), JS 80 | Step 1 |
-| crates/*/testdata, tests/fixtures, oracle scripts | about 5,300 (C# 3,282 pda-sync oracle, 186 dl-zip, 64 dl-signalr; Python 2,100 vector generators; Shell 300+; TS 16) | C#, Python, Shell, TS | Exception E1 |
+| tools/oracle-flexgrid, scripts/pda-sync (RT-3588: crates/ holds none) | about 470 (C# 230 ActiveX stand-in, Shell 261, PS 17 oracle drivers) | C#, Shell, PS | Exception E1 |
 | scripts/ (release, twin, sr-sql-ro, perf, latency-probe, ops-registry, schema, xbuild, top level) | about 2,030 | Shell 1,141, JS 865, PS 168, Py 30 | Steps 2 to 4 (E3 for guest PS) |
 | bindings/dotnet | 237 | C# 219, PS 18 | Exception E2 |
-| crates/dl-agent/assets (Migrate-Iis.ps1) | 321 | PowerShell | Exception E3 |
+| deploy/migrate (Migrate-Iis.ps1) | 321 | PowerShell | Exception E3 |
 | services/vault/scripts | 130 | Shell | Step 3 |
 
 ## Exceptions (excluded from the 100% target; each needs this ADR to change)
 
-- E1 Reference oracles and fixture generators (C# POS WIN oracle, Python vector generators such as dl-decimal, dl-jwt, dl-qr, dl-uuid, dl-time, dl-otp, dl-tds, dl-agent-rt, shell VM drivers): their value is being an independent implementation that Rust is compared against (RT-2195, ADR 0016-pos-win-parity). Porting to Rust would make the oracle share the code under test. Plan: keep frozen; vectors already generated are committed, so generators run only on regeneration.
+- E1 (narrowed by RT-3588) Reference oracle harness outside crates/: tools/oracle-flexgrid (C# ActiveX stand-in for the POS WIN oracle machine) and scripts/pda-sync/oracle-*.sh (VM drivers). Vector generators (C#/Python/JS/TS/sh under crates/*/testdata) were deleted: their outputs are committed golden fixtures; the generators stay in git history (see docs/oracle-generators.md). The C# sources the pda-sync tests diff against are frozen text snapshots (testdata/cs/**/*.cs.txt).
 - E2 bindings/dotnet: the .NET SDK binding must be C# (consumers P/Invoke from .NET); thin layer over dl-ffi.
-- E3 Windows-side PowerShell (crates/dl-agent/assets/Migrate-Iis.ps1, scripts/twin/guest/guest.ps1, scripts/release/client-copy/verify.ps1, bindings/dotnet/build-native.ps1): run by Windows PowerShell on hosts and guests where only the OS shell is guaranteed (Windows 7 targets per RT-2454 included). Revisit per script: where the agent already runs (Migrate-Iis), Rust via the existing agent is the plan; until a differential test proves identical IIS state it stays.
+- E3 Windows-side PowerShell (deploy/migrate/Migrate-Iis.ps1, scripts/twin/guest/guest.ps1, scripts/release/client-copy/verify.ps1, bindings/dotnet/build-native.ps1): run by Windows PowerShell on hosts and guests where only the OS shell is guaranteed (Windows 7 targets per RT-2454 included). Revisit per script: where the agent already runs (Migrate-Iis), Rust via the existing agent is the plan; until a differential test proves identical IIS state it stays.
 - E4 Workers wasm glue (services/agent-hub/src/wasm/*.ts, services/agent-hub/vitest.config.ts): the Cloudflare Workers runtime instantiates wasm only from JS, so a thin TS loader (RT-3566, 73 lines) and the vitest wasm plugin are required while the hub runs as a TS Worker; they go when the whole Worker moves to Rust (workers-rs).
 
 ## Roadmap (ordered)

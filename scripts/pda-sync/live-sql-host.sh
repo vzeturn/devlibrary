@@ -2,7 +2,7 @@
 # Live SQL Server tests of dl-agent-pda-sync on the HOST toolchain (the build runner), against one throwaway
 # SQL Server container published on 127.0.0.1 (RT-2107 test POS).
 #
-#   crates/dl-agent-pda-sync/scripts/live-sql-host.sh <test-binary>... [-- <test filter / libtest args>]
+#   scripts/pda-sync/live-sql-host.sh <test-binary>... [-- <test filter / libtest args>]
 #
 # Starts mcr.microsoft.com/mssql/server:${MSSQL_TAG:-2022-latest} with a random sa password (never printed), waits until it
 # accepts connections, runs `cargo test -p dl-agent-pda-sync --test <each> --no-fail-fast -- --test-threads=1` with

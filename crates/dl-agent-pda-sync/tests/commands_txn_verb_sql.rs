@@ -7,8 +7,8 @@ use dl_agent_pda_sync::commands::{FoPostLine, params};
 use dl_agent_pda_sync::contracts::DateTime;
 use dl_decimal::Decimal;
 
-const CS_COUNTERS: &str = include_str!("../testdata/cs/Commands/SqlTxnCounterUnit.cs");
-const CS_ROOM_CHARGE: &str = include_str!("../testdata/cs/Commands/SqlTxnRoomChargeUnit.cs");
+const CS_COUNTERS: &str = include_str!("../testdata/cs/Commands/SqlTxnCounterUnit.cs.txt");
+const CS_ROOM_CHARGE: &str = include_str!("../testdata/cs/Commands/SqlTxnRoomChargeUnit.cs.txt");
 
 /// The value of the C# `const string {name}`: a raw string (dedented by its closing quotes)
 /// or the concatenation of its `"..."` pieces.

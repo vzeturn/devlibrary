@@ -1,7 +1,7 @@
 #!/bin/bash
 # The live SQL Server tests of dl-agent-pda-sync, on throwaway SQL Server containers.
 #
-#   crates/dl-agent-pda-sync/scripts/live-sql.sh [<mssql tag>...]
+#   scripts/pda-sync/live-sql.sh [<mssql tag>...]
 #
 # Tags default to 2022-latest and 2017-latest. For each tag it starts
 # mcr.microsoft.com/mssql/server:<tag> on a private docker network and runs the
@@ -11,7 +11,7 @@
 # Everything the script creates (containers, network, target volume) is removed on exit.
 # Logs: target/pda-live/<tag>.log. Run it under the machine's heavy-job lock.
 set -u
-ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 NET=dl-pda-net
 SQL=dl-sql-pda
 RUNNER=dl-pda-test

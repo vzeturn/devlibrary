@@ -45,7 +45,7 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           changed=$(git diff --name-only "origin/$BASE...HEAD")
-          if printf '%s\n' "$changed" | grep -E '^(crates/dl-agent-pda-sync/(src/commands/|assets/sql/|scenarios/|testdata/sql/|tests/parity_|tests/live_support/|scripts/live-sql-(host|docker)\.sh)|crates/dl-parity-oracle/|crates/dl-tds/|\.github/workflows/parity-oracle\.yml)'; then
+          if printf '%s\n' "$changed" | grep -E '^(crates/dl-agent-pda-sync/(src/commands/|assets/sql/|scenarios/|testdata/sql/|tests/parity_|tests/live_support/)|scripts/pda-sync/live-sql-(host|docker)\.sh|crates/dl-parity-oracle/|crates/dl-tds/|\.github/workflows/parity-oracle\.yml)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -59,4 +59,4 @@ jobs:
         if: steps.filter.outputs.run == 'true'
         env:
           PDA_SYNC_TEST_SQL_REQUIRED: "1"
-        run: crates/dl-agent-pda-sync/scripts/live-sql-host.sh parity_replay_live parity_oracle_live
+        run: scripts/pda-sync/live-sql-host.sh parity_replay_live parity_oracle_live
