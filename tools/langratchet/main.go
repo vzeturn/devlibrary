@@ -99,7 +99,12 @@ func summarize(langs []sccLang, byDir bool) *result {
 	return r
 }
 
+// repoRoot prefers LANGRATCHET_ROOT (lefthook passes the repo root): inside a git hook
+// GIT_DIR is set, so after "go run -C" git rev-parse --show-toplevel returns the cwd.
 func repoRoot() (string, error) {
+	if r := os.Getenv("LANGRATCHET_ROOT"); r != "" {
+		return r, nil
+	}
 	out, err := exec.Command("git", "rev-parse", "--show-toplevel").Output()
 	if err != nil {
 		return "", err
