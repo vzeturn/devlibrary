@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "8327d4f315d91b7e8c9d3a930bc25448cf56e5fe7c0815a713f5393e2a9d1aa8",
+    "allowlist_hash": "798bd4a1a685fdce91a30720834d25fb00bc39fa1e0dd90ee9bed6b75dc3440e",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -141,6 +141,8 @@
       "rptRegForeigners",
       "rptReservMasterList",
       "rptRoomDiscrepancy",
+      "SMILE_Fo_CheckIn",
+      "SMILE_Fo_CheckOut",
       "SMILE_Fo_CreateReservation",
       "SMILE_Fo_PostPosBatch",
       "SMILE_Pos_AddPayment",
@@ -4406,7 +4408,9 @@
         "bo.gl.create.allocLog",
         "bo.gl.delete.allocLog",
         "fo.report.list.revenueDayCounts",
-        "fo.reservation.create.booking"
+        "fo.reservation.create.booking",
+        "fo.stay.update.checkIn",
+        "fo.stay.update.checkOut"
       ]
     },
     "azolo-pur": {
@@ -55153,6 +55157,131 @@
               "type": "bit",
               "arg": "confirmGuestConflict",
               "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.stay.update.checkIn",
+      "manifest_name": "fo.stay.update.checkIn",
+      "manifest_index": 800,
+      "family": "fo",
+      "area": "stay",
+      "verb": "update",
+      "sub": "checkIn",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Fo_CheckIn",
+          "params": [
+            {
+              "name": "ReqKey",
+              "type": "varchar",
+              "arg": "reqKey",
+              "size": 64
+            },
+            {
+              "name": "FolioNum",
+              "type": "varchar",
+              "arg": "folioNum",
+              "size": 18
+            },
+            {
+              "name": "RoomCode",
+              "type": "varchar",
+              "arg": "roomCode",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "HotelId",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "ClerkId",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "ConfirmOos",
+              "type": "bit",
+              "arg": "confirmOos",
+              "nullable": true
+            },
+            {
+              "name": "AllowNotReady",
+              "type": "bit",
+              "arg": "allowNotReady",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.stay.update.checkOut",
+      "manifest_name": "fo.stay.update.checkOut",
+      "manifest_index": 801,
+      "family": "fo",
+      "area": "stay",
+      "verb": "update",
+      "sub": "checkOut",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Fo_CheckOut",
+          "params": [
+            {
+              "name": "ReqKey",
+              "type": "varchar",
+              "arg": "reqKey",
+              "size": 64
+            },
+            {
+              "name": "FolioNum",
+              "type": "varchar",
+              "arg": "folioNum",
+              "size": 18
+            },
+            {
+              "name": "FolioSubNum",
+              "type": "varchar",
+              "arg": "folioSubNum",
+              "size": 10
+            },
+            {
+              "name": "HotelId",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "ClerkId",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "FuturePostings",
+              "type": "varchar",
+              "arg": "futurePostings",
+              "size": 8
             }
           ]
         }
