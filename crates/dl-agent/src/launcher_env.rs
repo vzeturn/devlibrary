@@ -21,6 +21,23 @@ pub fn service_exe(current: PathBuf, env: impl Fn(&str) -> Option<String>) -> Pa
         .map_or(current, PathBuf::from)
 }
 
+/// The bytes every launcher exe carries (`dl_agent_launcher::mark::LAUNCHER_MARK`; a test in
+/// that crate pins the two together). Built at run time so that this exe does not contain them.
+pub fn launcher_mark() -> Vec<u8> {
+    [
+        std::hint::black_box(b"DL-LAUNCHER-".as_slice()),
+        std::hint::black_box(b"EXE-MARK/1".as_slice()),
+    ]
+    .concat()
+}
+
+/// Whether `bytes` is a launcher exe (the migration release), which must never be installed as
+/// the payload of a host that already runs under a launcher.
+pub fn is_launcher_exe(bytes: &[u8]) -> bool {
+    let mark = launcher_mark();
+    bytes.windows(mark.len()).any(|w| w == mark.as_slice())
+}
+
 /// Set to `1` when the launcher itself installs payload releases.
 pub const PAYLOAD_UPDATES_VAR: &str = "DL_LAUNCHER_PAYLOAD_UPDATES";
 
@@ -187,6 +204,15 @@ pub fn missing_launcher_reason(env: impl Fn(&str) -> Option<String>) -> Option<S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_launcher_exe_is_told_from_a_payload() {
+        let mut exe = vec![0u8; 100];
+        exe.extend_from_slice(&launcher_mark());
+        assert!(is_launcher_exe(&exe));
+        assert!(!is_launcher_exe(b"MZ plain payload"));
+        assert!(!is_launcher_exe(&[]));
+    }
 
     #[test]
     fn the_payload_updater_is_held_only_when_the_launcher_says_it_updates() {

@@ -58,8 +58,16 @@ struct MemStore {
     dirs: BTreeMap<String, Vec<u8>>,
     cur: Option<String>,
     prev: Option<String>,
+    rejected: Vec<String>,
 }
 impl Store for MemStore {
+    fn reject(&mut self, v: &str) -> Result<(), Error> {
+        self.rejected.push(v.into());
+        Ok(())
+    }
+    fn is_rejected(&self, v: &str) -> bool {
+        self.rejected.iter().any(|r| r == v)
+    }
     fn current(&self) -> Option<String> {
         self.cur.clone()
     }
@@ -279,4 +287,23 @@ fn an_unreadable_rejected_list_is_an_error_and_is_not_overwritten() {
     std::fs::write(&list, b"2.0.1\n\xff\n").unwrap();
     assert!(matches!(store.reject("2.0.2"), Err(Error::Store(_))));
     assert_eq!(std::fs::read(&list).unwrap(), b"2.0.1\n\xff\n");
+}
+
+#[test]
+fn a_launcher_exe_is_never_staged_as_the_payload_and_not_fetched_again() {
+    let mut body = b"MZ migration build ".to_vec();
+    body.extend_from_slice(&dl_agent_launcher::mark::LAUNCHER_MARK);
+    let hub = FakeHub {
+        manifest: Some(manifest("2.0.5", &body, 10).to_json()),
+        body,
+        calls: RefCell::default(),
+    };
+    let mut s = base();
+    assert!(matches!(run(&hub, &mut s, true), Err(Error::Manifest(_))));
+    assert_eq!(s.current().as_deref(), Some("2.0.0"));
+    assert_eq!(s.versions(), vec!["2.0.0"]);
+    assert!(s.rejected.contains(&"2.0.5".to_string()));
+    // Rejected: the next check does not download it again.
+    assert_eq!(run(&hub, &mut s, true).unwrap(), Outcome::UpToDate);
+    assert_eq!(hub.calls.borrow().len(), 3);
 }
