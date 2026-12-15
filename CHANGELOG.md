@@ -5,6 +5,7 @@ All notable changes are listed here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0, minor versions may change APIs.
 
 ## [Unreleased]
+- dl-agent: `bo.ar.apply.documents` (SMILE_Bo_ArapApply), the versioned AR/AP apply and FIFO apply site call for azolo-bo (RT-3025).
 - dl-agent: `bo.ar.get.scriptVersion` (SMILE_Bo_ArapScriptVersion), the AR/AP site script version azolo-bo compares before it opens a versioned switch (RT-3025).
 - dl-agent ops: RT-3025 `bo.ar.delete.application` keyed write calling the azolo-bo site procedure `SMILE_Bo_ArapUnapply` (deletes the apply lines of one payment, vendor recalculation, the client version checked). Proc allow-list and its hash updated; azolo-bo profile carries the op.
 - dl-agent ops: RT-3024 `AssetItem.Description` joins the table allow-list and the `bo.fixedAsset.list.assetCards` select (asset card 31 shows the asset description); no new op, `allowlist_hash` unchanged. Needs an agent release.

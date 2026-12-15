@@ -1309,6 +1309,7 @@ mod tests {
                 "bo.fixedAsset.list.assetCards@1",
                 "bo.ar.delete.application@1",
                 "bo.ar.get.scriptVersion@1",
+                "bo.ar.apply.documents@1",
             ]
         );
         // RT-3020: the 454 trial balance on a site is one idempotent read of SMILE_Bo_GlTrialBalance

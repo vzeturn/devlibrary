@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "3583df9b2c3755fea2d64e6f97df3ea2a26354f699eb8805a431066594a8e165",
+    "allowlist_hash": "5615eefa398948efe4224d9fa9fcf15f42a9cc07389d0cf7cb8e19583c0d6041",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -373,6 +373,7 @@
       "SMILE_Bo_ArapVersions",
       "SMILE_Bo_ArapUnapply",
       "SMILE_Bo_ArapScriptVersion",
+      "SMILE_Bo_ArapApply",
       "SMILE_Bo_ArapRebalance",
       "SMILE_Bo_FaAdjust",
       "SMILE_Bo_FaBatch",
@@ -4660,6 +4661,7 @@
         "bo.ar.get.versions",
         "bo.ar.delete.application",
         "bo.ar.get.scriptVersion",
+        "bo.ar.apply.documents",
         "bo.ar.list.member",
         "bo.ar.get.memberRelation",
         "bo.ar.get.memberStatus",
@@ -10629,6 +10631,87 @@
         {
           "proc": "SMILE_Bo_ArapScriptVersion",
           "params": []
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.apply.documents",
+      "manifest_name": "bo.ar.apply.documents",
+      "manifest_index": 794,
+      "family": "bo",
+      "area": "ar",
+      "verb": "apply",
+      "sub": "documents",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_ArapApply",
+          "params": [
+            {
+              "name": "ApplyKey",
+              "type": "varchar",
+              "arg": "applyKey",
+              "size": 64
+            },
+            {
+              "name": "Ledger",
+              "type": "varchar",
+              "arg": "ledger",
+              "size": 2
+            },
+            {
+              "name": "Client",
+              "type": "bigint",
+              "arg": "client"
+            },
+            {
+              "name": "Pairs",
+              "type": "nvarchar",
+              "arg": "pairs",
+              "size": "max"
+            },
+            {
+              "name": "ApplyDate",
+              "type": "date",
+              "arg": "applyDate",
+              "nullable": true
+            },
+            {
+              "name": "Command",
+              "type": "varchar",
+              "arg": "command",
+              "size": 10
+            },
+            {
+              "name": "ExpectedVer",
+              "type": "int",
+              "arg": "expectedVer"
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            }
+          ]
         }
       ]
     },
