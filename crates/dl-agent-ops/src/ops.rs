@@ -1302,6 +1302,7 @@ mod tests {
                 "fo.report.list.revenueDayCounts@1",
                 "bo.gl.list.trnOpening@1",
                 "bo.gl.list.relOpening@1",
+                "bo.inventory.list.receivingLines@1",
             ]
         );
         // RT-3020: the 454 trial balance on a site is one idempotent read of SMILE_Bo_GlTrialBalance

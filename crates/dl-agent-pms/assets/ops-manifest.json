@@ -45008,6 +45008,99 @@
           }
         }
       ]
+    },
+    {
+      "name": "bo.inventory.list.receivingLines",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ReceivingHeader",
+            "columns": [
+              "VSeq",
+              "VNo",
+              "VDate",
+              "VPeriod",
+              "VDesc",
+              "VendorCode",
+              "VendorName",
+              "InvoiceNumber"
+            ],
+            "where": [
+              {
+                "column": "VDate",
+                "op": ">=",
+                "param": {
+                  "name": "dateFrom",
+                  "type": "date",
+                  "arg": "dateFrom"
+                }
+              },
+              {
+                "column": "VDate",
+                "op": "<",
+                "param": {
+                  "name": "dateToNext",
+                  "type": "date",
+                  "arg": "dateToNext"
+                }
+              }
+            ],
+            "order_by": [
+              "VDate",
+              "VNo"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "ReceivingDetail",
+            "columns": [
+              "CheckNo",
+              "ITrnSeq",
+              "ITrnDate",
+              "IVCode",
+              "TrnQty",
+              "UPrice",
+              "subAmount",
+              "TaTolAmount",
+              "Location",
+              "Department"
+            ],
+            "where": [
+              {
+                "column": "ITrnDate",
+                "op": ">=",
+                "param": {
+                  "name": "dateFrom",
+                  "type": "date",
+                  "arg": "dateFrom"
+                }
+              },
+              {
+                "column": "ITrnDate",
+                "op": "<",
+                "param": {
+                  "name": "dateToNext",
+                  "type": "date",
+                  "arg": "dateToNext"
+                }
+              }
+            ],
+            "order_by": [
+              "CheckNo",
+              "ITrnSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
     }
   ]
 }
