@@ -112,6 +112,11 @@ pub fn reuse(
     if found.is_empty() {
         return Ok(None);
     }
+    // RT-3438: the install itself grants the service account (LocalSystem) on the local SMILE
+    // databases, so the sign-in below passes without a separate manual run.
+    if let Some(server) = local_sql_server() {
+        crate::sql::selfgrant_install::run_install(dir, &server);
+    }
     println!(
         "SQL login: trying the {} login(s) this machine already uses, best first.",
         found.len()
