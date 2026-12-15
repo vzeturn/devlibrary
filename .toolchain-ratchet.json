@@ -1,10 +1,10 @@
 {
   "banned": [
+    "tsc",
     "eslint",
     "prettier",
     "jest",
-    "webpack",
-    "typescript-cli:tsc-in-typecheck-script"
+    "webpack"
   ],
   "rt": "RT-3603"
 }
