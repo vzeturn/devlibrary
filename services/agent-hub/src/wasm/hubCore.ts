@@ -1,5 +1,5 @@
 // Loader for crates/dl-hub-core (RT-3566): plain C ABI, numbers plus UTF-8 / f64 buffers in wasm memory.
-// Rebuild the committed .wasm with scripts/build-wasm.sh. wrangler bundles the import as a compiled module.
+// Rebuild the committed .wasm with npm run build:wasm. wrangler bundles the import as a compiled module.
 import wasmModule from './dl_hub_core.wasm';
 import type { Bump, RampStep } from '../domain/lanes';
 
