@@ -4968,6 +4968,7 @@
         "bo.fixedAsset.list.assetAccounts",
         "bo.inventory.list.trnRange",
         "bo.inventory.list.voucherHeaders",
+        "bo.inventory.list.receivingLines",
         "bo.gl.list.voucherHeadersByDate",
         "bo.fixedAsset.list.masterDepartments",
         "bo.fixedAsset.list.masterLocations",
