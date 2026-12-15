@@ -20,11 +20,9 @@
 import { demoModulesPs } from '../domain/demo';
 import { call } from '../wasm/hubCore';
 import { ARRIVAL_LEGACY_SQL_BODY } from './arrival';
-import { DEMO_BLOCK } from './demo';
 import { legacyInstallScript } from './legacyScript';
-import { prereqBlock } from './prereq';
-import { rootCertsBlock } from './rootCerts';
-import { SERVICE_BLOCK } from './service';
+import { prereqPairs } from './prereq';
+import { rootCertRows } from './rootCerts';
 
 const ARRIVAL_START = '#<arrival-sql>\n';
 const ARRIVAL_END = '#</arrival-sql>\n';
@@ -36,12 +34,11 @@ const ARRIVAL_END = '#</arrival-sql>\n';
  */
 export function installScript(origin: string, hubs: readonly string[] = [], arrivalSql: string = ARRIVAL_LEGACY_SQL_BODY): string {
   return call(
-    'script', 'install',
-    '__PREREQ_BLOCK__', prereqBlock(),
-    '__ROOT_CERTS_BLOCK__', rootCertsBlock(),
-    '__SERVICE_BLOCK__', SERVICE_BLOCK,
-    '__DEMO_BLOCK__', DEMO_BLOCK.split('__DEMO_MODULES__').join(demoModulesPs()),
-    '__ARRIVAL_SQL__', arrivalSql,
+    'script', 'install_full',
+    ...prereqPairs(),
+    '__ROOT_CERTS__', rootCertRows(),
+    '__DEMO_MODULES__', demoModulesPs(),
+    ...(arrivalSql === ARRIVAL_LEGACY_SQL_BODY ? [] : ['__ARRIVAL_SQL__', arrivalSql]),
     '__HUBS__', hubs.join(','),
     '__HUB__', origin,
   );
