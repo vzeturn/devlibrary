@@ -46315,6 +46315,38 @@
       ]
     },
     {
+      "name": "bo.ar.list.glPullable",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 10000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_ArapGlPullable",
+          "params": [
+            {
+              "name": "ClientNum",
+              "type": "bigint",
+              "arg": "clientNum"
+            },
+            {
+              "name": "AccNo",
+              "type": "varchar",
+              "arg": "accNo",
+              "size": 20
+            },
+            {
+              "name": "ToPeriod",
+              "type": "int",
+              "arg": "toPeriod"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "fo.stay.update.roomMove",
       "contract_ver": 1,
       "kind": "write",
@@ -46368,38 +46400,6 @@
               "type": "bit",
               "arg": "confirmNonVci",
               "nullable": true
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "bo.ar.list.glPullable",
-      "contract_ver": 1,
-      "kind": "read",
-      "target": "BO",
-      "target_db": "SMILE_BO",
-      "timeout_ms": 10000,
-      "idempotent": true,
-      "calls": [
-        {
-          "proc": "SMILE_Bo_ArapGlPullable",
-          "params": [
-            {
-              "name": "ClientNum",
-              "type": "bigint",
-              "arg": "clientNum"
-            },
-            {
-              "name": "AccNo",
-              "type": "varchar",
-              "arg": "accNo",
-              "size": 20
-            },
-            {
-              "name": "ToPeriod",
-              "type": "int",
-              "arg": "toPeriod"
             }
           ]
         }

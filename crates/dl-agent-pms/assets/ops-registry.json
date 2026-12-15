@@ -55405,7 +55405,7 @@
     {
       "name": "fo.stay.update.roomMove",
       "manifest_name": "fo.stay.update.roomMove",
-      "manifest_index": 802,
+      "manifest_index": 804,
       "family": "fo",
       "area": "stay",
       "verb": "update",
@@ -55470,7 +55470,7 @@
     {
       "name": "fo.folio.create.transaction",
       "manifest_name": "fo.folio.create.transaction",
-      "manifest_index": 803,
+      "manifest_index": 805,
       "family": "fo",
       "area": "folio",
       "verb": "create",

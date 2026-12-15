@@ -1318,8 +1318,8 @@ mod tests {
                 "fo.stay.update.checkIn@1",
                 "fo.stay.update.checkOut@1",
                 "bo.ar.save.ems@1",
-                "fo.stay.update.roomMove@1",
                 "bo.ar.list.glPullable@1",
+                "fo.stay.update.roomMove@1",
                 "fo.folio.create.transaction@1",
             ]
         );
