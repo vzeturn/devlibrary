@@ -85,4 +85,4 @@ parameter is not declared, a parameter has another type). It means the module bu
 know yet (a new statement is not fine; a new column of a registered table written by the diff is, once it is in
 `ALLOWED_UPDATE_COLS`). Roll back, then add the statement to `crates/dl-agent-hotellink/src/sqlreg/table.rs` and
 regenerate the registry (`DL_DUMP_MODULE_OPS=/tmp/h.json cargo test -p dl-agent-hotellink --test registry_ops`, then
-`node scripts/ops-registry/merge-module-ops.mjs /tmp/h.json`).
+`go run -C tools/dlops . ops-registry merge /tmp/h.json`).

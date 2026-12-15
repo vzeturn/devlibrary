@@ -1,6 +1,6 @@
 //! RT-2055 drift tests for the op registry (`assets/ops-registry.json`, ADR 0013): the one place that defines
 //! ops, names, profiles, aliases and limits. The embedded manifest and the agent constants are generated from it
-//! (`node scripts/ops-registry/generate.mjs`); these tests fail the build when any of them drift apart.
+//! (`go run -C tools/dlops . ops-registry generate`); these tests fail the build when any of them drift apart.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -370,7 +370,7 @@ fn embedded_manifest_is_generated_from_the_registry() {
     ] {
         assert_eq!(
             embedded[key], reg["manifest"][key],
-            "manifest header {key} drifted: run scripts/ops-registry/generate.mjs"
+            "manifest header {key} drifted: run tools/dlops (ops-registry generate)"
         );
     }
     let mut from_registry: BTreeMap<usize, Value> = BTreeMap::new();
@@ -401,7 +401,7 @@ fn embedded_manifest_is_generated_from_the_registry() {
         assert_eq!(
             from_registry.get(&i),
             Some(e),
-            "op {} drifted from the registry: run scripts/ops-registry/generate.mjs",
+            "op {} drifted from the registry: run tools/dlops (ops-registry generate)",
             s(e, "name")
         );
     }

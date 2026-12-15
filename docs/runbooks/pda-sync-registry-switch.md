@@ -157,6 +157,6 @@ write verbs send the same statements in the same transaction in both modes, so t
   module ops never reach a hello or `registry_hash`).
 - Refresh the registry after a statement change on purpose:
   `DL_DUMP_MODULE_OPS=/tmp/pda-sync-ops.json cargo test -p dl-agent-pda-sync --test registry_ops`, then
-  `node scripts/ops-registry/merge-module-ops.mjs /tmp/pda-sync-ops.json azolo-pda-order`.
+  `go run -C tools/dlops . ops-registry merge /tmp/pda-sync-ops.json azolo-pda-order`.
 - Not yet run against a real SQL Server in registry mode: the wire test uses a scripted server that answers no
   rows, so the texts behind a row (Front Office, A/R, picture) are compared one by one.

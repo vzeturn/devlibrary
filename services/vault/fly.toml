@@ -3,7 +3,8 @@ app = "dl-vault"
 primary_region = "sin"
 
 [build]
-  dockerfile = "Dockerfile"
+  # The build context is the repo root (see Dockerfile header and README).
+  dockerfile = "services/vault/Dockerfile"
 
 [env]
   BAO_ADDR = "http://127.0.0.1:8200"

@@ -30,9 +30,9 @@ accepted differences per column and per row
 
 ## Gate
 
-The local gate is the merge gate (GitHub Actions does not run for this repo): `scripts/pda-sync-gate.sh [base-ref]`
+The local gate is the merge gate (GitHub Actions does not run for this repo): `go run -C tools/dlops . pda-sync-gate [base-ref]`
 runs the live replay under `heavy.sh` when a change touches the pda-sync SQL and exits non-zero when it fails
-(`scripts/pda-sync-gate.test.sh` tests that). The workflow `.github/workflows/parity-oracle.yml` states the same paths:
+(`go test -C tools/dlops -run Gate` tests that). The workflow `.github/workflows/parity-oracle.yml` states the same paths:
 
 - `parity-static` runs on every PR: `cargo test -p dl-parity-oracle` plus the static scenario checks
   (`cargo test -p dl-agent-pda-sync --test parity_replay_live scenario_`: every statement cited, one value

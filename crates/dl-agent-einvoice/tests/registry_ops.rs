@@ -2,7 +2,7 @@
 //! code registers (RT-2055 R2), the statement texts are the pinned ones, and the names follow
 //! the registry's closed lists. Refresh the registry on purpose:
 //! `DL_DUMP_MODULE_OPS=/tmp/einvoice-ops.json cargo test -p dl-agent-einvoice --test registry_ops`
-//! then `node scripts/ops-registry/merge-module-ops.mjs /tmp/einvoice-ops.json`.
+//! then `go run -C tools/dlops . ops-registry merge /tmp/einvoice-ops.json`.
 
 use std::path::Path;
 

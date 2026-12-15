@@ -7,8 +7,8 @@ registry change merges to `main`, refresh them from a checkout with the cloud re
 
 ```sh
 git fetch origin
-node scripts/ops-registry/sync-clouds.mjs            # writes the copies in ../azolo-pms ../azolo-pur ../azolo-bo
-node scripts/ops-registry/sync-clouds.mjs --check    # read-only: fails when a cloud copy differs from origin/main
+go run -C tools/dlops . ops-registry sync-clouds            # writes the copies in ../azolo-pms ../azolo-pur ../azolo-bo
+go run -C tools/dlops . ops-registry sync-clouds --check    # read-only: fails when a cloud copy differs from origin/main
 ```
 
 Then one PR per cloud (its `packages/shared` tests check the pin offline). Each cloud's own

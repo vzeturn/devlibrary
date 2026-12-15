@@ -81,4 +81,4 @@ parameter is not declared, a parameter has another type). It means the module bu
 know yet (a new column the install added to a registered table is fine; a new statement is not). Roll back, then add
 the statement to `crates/dl-agent-membership/src/sqlreg/table.rs` and regenerate the registry
 (`DL_DUMP_MODULE_OPS=/tmp/m.json cargo test -p dl-agent-membership --test registry_ops`, then
-`node scripts/ops-registry/merge-module-ops.mjs /tmp/m.json`).
+`go run -C tools/dlops . ops-registry merge /tmp/m.json`).

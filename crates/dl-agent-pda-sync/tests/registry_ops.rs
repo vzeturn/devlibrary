@@ -2,7 +2,7 @@
 //! code registers (RT-2017 R5), the statement texts are the pinned ones, and the names follow the
 //! registry's closed lists. Refresh the registry on purpose:
 //! `DL_DUMP_MODULE_OPS=/tmp/pda-sync-ops.json cargo test -p dl-agent-pda-sync --test registry_ops`
-//! then `node scripts/ops-registry/merge-module-ops.mjs /tmp/pda-sync-ops.json azolo-pda-order`.
+//! then `go run -C tools/dlops . ops-registry merge /tmp/pda-sync-ops.json azolo-pda-order`.
 
 use dl_agent_pda_sync::commands::sqlreg::export::{
     MODULE, PROFILE, registry_op_names, registry_ops_json,

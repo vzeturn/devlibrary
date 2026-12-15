@@ -91,7 +91,7 @@ Go module: `go get github.com/vzeturn/devlibrary/go/dlkit` (source `go/dlkit`).
 | dl-ffi | C ABI over DevLibrary for .NET, Go, Flutter, wasm hosts | extern "C" exports | W M L | yes |
 | dl-hub-core | Pure agent-hub decisions (update lanes, rollout bucket, version compare), builds to wasm32 | version compare, rollout bucket | any (wasm32) | yes |
 
-Non-crate tooling: `scripts/release/lib.sh` (release targets), `scripts/pda-sync-gate.sh`, `tools/langratchet` (run `go run -C tools/langratchet . check`).
+Non-crate tooling: `scripts/release/lib.sh` (release targets), `go run -C tools/dlops . pda-sync-gate`, `tools/langratchet` (run `go run -C tools/langratchet . check`).
 
 ## Other reusable
 
