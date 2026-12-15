@@ -7,6 +7,7 @@ All notable changes are listed here. The format follows
 ## [Unreleased]
 - dl-agent: `bo.ar.save.master` (SMILE_Bo_ArapMasterSave), the keyed AR/AP class code, account group and client number counter save site call for azolo-bo (RT-3025).
 - dl-agent: `bo.inventory.list.trnDetail` (INVTrn with IUnit, ITrnSub, StsCode) and `bo.gl.list.jvDescByPeriod` (JVoucher JVNo, JVPeriod, JVDesc of one period; free text, refused on the ops-console path by azolo-bo) selects for BO reports 68 and 73 (RT-3024)
+- dl-agent: `bo.ar.list.periodDetail` selects (ARInvoicePayment, ARTransactionDetail sums and RefNumber links, InvoiceTable, Department, CLIENT) for BO report 18 ARDetail_Thien; carries client names, refused on the ops-console path by azolo-bo
 - dl-agent: `bo.ar.apply.documents` (SMILE_Bo_ArapApply), the versioned AR/AP apply and FIFO apply site call for azolo-bo (RT-3025).
 - dl-agent: `bo.ar.get.scriptVersion` (SMILE_Bo_ArapScriptVersion), the AR/AP site script version azolo-bo compares before it opens a versioned switch (RT-3025).
 - dl-agent ops: RT-3025 `bo.ar.delete.application` keyed write calling the azolo-bo site procedure `SMILE_Bo_ArapUnapply` (deletes the apply lines of one payment, vendor recalculation, the client version checked). Proc allow-list and its hash updated; azolo-bo profile carries the op.
