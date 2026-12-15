@@ -4,6 +4,8 @@
 
 ## Gotchas
 
+- RT-3566: before writing new Rust/Go code search `docs/shared-modules.md` and `crates/`; shared modules live here and projects import them; a new shared crate gets a catalog row.
+
 - RT-3075: after the 2.x migration the launcher sits at the 1.x exe path and receives the 1.x verbs (`relaunch`, `watchdog`, ...): it must dispatch on the first argument (`dl-agent-launcher/src/invocation.rs`), never supervise on an unknown one.
 
 - RT-3075: a `--migration` build (launcher exe with embedded payload, e.g. 2.0.5) stays on canary: launcher-2.0.0 hosts read stable and lack the `DL-LAUNCHER-EXE-MARK/1` check, so they would install it as their payload. Move stable launcher hosts with a launcher self-update (`REL_KIND=launcher`) or a bare payload; `scripts/build-dl-agent.sh` fails when the mark is misplaced.
