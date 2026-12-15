@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func fakeBin(t *testing.T, name, body string) {
@@ -66,5 +67,28 @@ func TestVaultBackupUploads(t *testing.T) {
 	}
 	if auth != "Bearer cf" || body != "snap\n" {
 		t.Errorf("auth %q body %q", auth, body)
+	}
+}
+
+func TestVaultBackupStalledServerTimesOut(t *testing.T) {
+	fakeBin(t, "bao", "echo snap >\"$5\"")
+	done := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-done }))
+	defer srv.Close()
+	defer close(done)
+	oldB, oldC := r2Base, vaultHTTP
+	r2Base = srv.URL
+	vaultHTTP = &http.Client{Timeout: 300 * time.Millisecond}
+	defer func() { r2Base, vaultHTTP = oldB, oldC }()
+	t.Setenv("BAO_BACKUP_TOKEN", "t")
+	t.Setenv("CLOUDFLARE_API_TOKEN", "cf")
+	t.Setenv("CF_ACCOUNT_ID", "acc")
+	t.Setenv("R2_BUCKET", "bk")
+	start := time.Now()
+	if vaultBackup("once") == nil {
+		t.Fatal("stalled upload reported success")
+	}
+	if time.Since(start) > 5*time.Second {
+		t.Fatal("did not time out")
 	}
 }

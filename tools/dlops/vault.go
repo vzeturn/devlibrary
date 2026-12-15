@@ -69,6 +69,9 @@ func vaultEntrypoint() error {
 	return syscall.Exec(bao, []string{"bao", "server", "-config=/openbao/config/dl-vault.hcl"}, os.Environ())
 }
 
+// vaultHTTP bounds every request so a stalled server cannot hang the backup loop.
+var vaultHTTP = &http.Client{Timeout: 10 * time.Minute}
+
 func vaultLog(event, detail string) {
 	b, _ := json.Marshal(map[string]string{"ts": time.Now().UTC().Format("2006-01-02T15:04:05Z"), "event": event, "detail": detail})
 	// Same key order as the old shell logger: ts, event, detail.
@@ -115,7 +118,7 @@ func vaultSnapshotOnce() error {
 	url := fmt.Sprintf("%s/client/v4/accounts/%s/r2/buckets/%s/objects/%s", r2Base, os.Getenv("CF_ACCOUNT_ID"), os.Getenv("R2_BUCKET"), key)
 	req, _ := http.NewRequest(http.MethodPut, url, bytes.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+os.Getenv("CLOUDFLARE_API_TOKEN"))
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := vaultHTTP.Do(req)
 	if err == nil {
 		io.Copy(io.Discard, resp.Body)
 		resp.Body.Close()
@@ -193,7 +196,7 @@ func vaultUnseal(args []string) error {
 	key := strings.TrimSpace(strings.SplitN(string(plain), "\n", 2)[0])
 	body, _ := json.Marshal(map[string]string{"key": key})
 	req, _ := http.NewRequest(http.MethodPut, strings.TrimRight(addr, "/")+"/v1/sys/unseal", bytes.NewReader(body))
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := vaultHTTP.Do(req)
 	if err != nil {
 		return fmt.Errorf("unseal request failed: %w", err)
 	}
