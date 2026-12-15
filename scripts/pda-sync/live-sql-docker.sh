@@ -2,10 +2,10 @@
 # Live SQL Server tests of dl-agent-pda-sync on a machine without a usable host toolchain (RT-2195): the tests run in a
 # Linux Rust container next to one throwaway SQL Server container. Same arguments as live-sql-host.sh.
 #
-#   crates/dl-agent-pda-sync/scripts/live-sql-docker.sh <test-binary>|--lib ... [-- <libtest args>]
+#   scripts/pda-sync/live-sql-docker.sh <test-binary>|--lib ... [-- <libtest args>]
 #
 # One scenario with its table/column diff:
-#   crates/dl-agent-pda-sync/scripts/live-sql-docker.sh parity_replay_live -- replay_cash --nocapture
+#   scripts/pda-sync/live-sql-docker.sh parity_replay_live -- replay_cash --nocapture
 # Reports: temp/parity-replay/<scenario>/<phase>/report.{md,json}. Exit status is that of cargo test.
 # The SQL password is random and never printed. Cargo registry and target are kept in docker volumes.
 set -u
@@ -16,7 +16,7 @@ while [ $# -gt 0 ] && [ "$1" != "--" ]; do
   shift
 done
 [ "${1:-}" = "--" ] && shift
-ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 NET="dl-pda-net-$$"
 SQL="dl-pda-sql-$$"
 cleanup() { docker rm -f "$SQL" >/dev/null 2>&1; docker network rm "$NET" >/dev/null 2>&1; }

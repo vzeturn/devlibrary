@@ -5,7 +5,7 @@
 //! verbs wrote. The untouched source against clone A diffs to zero.
 //!
 //! Gated on `PDA_SYNC_TEST_SQL`; run with `--test-threads=1` (the `pda_sync` login is
-//! server-wide): `scripts/live-sql-host.sh parity_oracle_live`.
+//! server-wide): `scripts/pda-sync/live-sql-host.sh parity_oracle_live`.
 
 mod live_support;
 

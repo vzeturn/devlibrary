@@ -82,7 +82,7 @@ pub fn is_protected(para_name: &str) -> bool {
 mod tests {
     use super::*;
 
-    const DOTNET: &str = include_str!("../../../testdata/cs/Wire/OutletParams.cs");
+    const DOTNET: &str = include_str!("../../../testdata/cs/Wire/OutletParams.cs.txt");
 
     /// The quoted strings between `open` and the next `;` of the .NET source.
     fn quoted_after(open: &str) -> Vec<String> {

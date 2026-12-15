@@ -22,13 +22,13 @@ use crate::contracts::wire::{
 
 const RVC: i32 = 3;
 
-const CS_BATCHES: &str = include_str!("../../../testdata/cs/Commands/OrderCommandSql.Batches.cs");
-const CS_OW1C: &str = include_str!("../../../testdata/cs/Commands/OrderCommandSql.BatchesOw1c.cs");
-const CS_OW1D: &str = include_str!("../../../testdata/cs/Commands/OrderCommandSql.BatchesOw1d.cs");
-const CS_OW1E: &str = include_str!("../../../testdata/cs/Commands/OrderCommandSql.BatchesOw1e.cs");
-const CS_ORDER_UNIT: &str = include_str!("../../../testdata/cs/Commands/SqlOrderCommandUnit.cs");
-const CS_TABLE_UNIT: &str = include_str!("../../../testdata/cs/Commands/SqlTableCommandUnit.cs");
-const CS_STORE: &str = include_str!("../../../testdata/cs/Commands/SqlSiteCommandStore.cs");
+const CS_BATCHES: &str = include_str!("../../../testdata/cs/Commands/OrderCommandSql.Batches.cs.txt");
+const CS_OW1C: &str = include_str!("../../../testdata/cs/Commands/OrderCommandSql.BatchesOw1c.cs.txt");
+const CS_OW1D: &str = include_str!("../../../testdata/cs/Commands/OrderCommandSql.BatchesOw1d.cs.txt");
+const CS_OW1E: &str = include_str!("../../../testdata/cs/Commands/OrderCommandSql.BatchesOw1e.cs.txt");
+const CS_ORDER_UNIT: &str = include_str!("../../../testdata/cs/Commands/SqlOrderCommandUnit.cs.txt");
+const CS_TABLE_UNIT: &str = include_str!("../../../testdata/cs/Commands/SqlTableCommandUnit.cs.txt");
+const CS_STORE: &str = include_str!("../../../testdata/cs/Commands/SqlSiteCommandStore.cs.txt");
 
 // ---- a reader of C# string constants: verbatim and regular literals joined by `+`,
 // ---- references to constants declared earlier in the same file

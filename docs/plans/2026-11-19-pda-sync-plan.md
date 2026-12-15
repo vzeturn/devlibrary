@@ -65,7 +65,7 @@ Dropped from the port:
    - the same answer both times;
    - the change captured back into the outbox.
 
-**Live results (2026-11-19).** `crates/dl-agent-pda-sync/scripts/live-sql.sh` runs every `PDA_SYNC_TEST_SQL`-gated test on throwaway containers. All 10 tests pass on both servers:
+**Live results (2026-11-19).** `scripts/pda-sync/live-sql.sh` runs every `PDA_SYNC_TEST_SQL`-gated test on throwaway containers. All 10 tests pass on both servers:
 
 | Server | `live_smile_pos` | `bootstrap_sql_live` | `capture_runner_sql` | `commands_sql` | `staff_sql` |
 |---|---|---|---|---|---|

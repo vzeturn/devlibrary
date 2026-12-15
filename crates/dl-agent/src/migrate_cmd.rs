@@ -47,7 +47,7 @@ pub const TOOL_VARS: &[(&str, &str)] = &[
 /// The product tool, vendored byte for byte from azolo-checkinonline
 /// `deploy/migrate/Migrate-Iis.ps1` at commit c4961082 (RT-2153). It ships inside the signed
 /// agent binary, so nothing is downloaded; [`install_tool`] writes it to `<data dir>/tools`.
-pub const MIGRATE_IIS: &[u8] = include_bytes!("../assets/Migrate-Iis.ps1");
+pub const MIGRATE_IIS: &[u8] = include_bytes!("../../../deploy/migrate/Migrate-Iis.ps1");
 /// File name of the tool under `<data dir>/tools`.
 pub const MIGRATE_IIS_NAME: &str = "Migrate-Iis.ps1";
 /// Most characters of the tool's own error text kept in the answer.

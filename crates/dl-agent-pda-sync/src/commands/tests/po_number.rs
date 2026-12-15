@@ -11,7 +11,7 @@ use crate::commands::sql_text as q;
 use crate::contracts::wire::{OrderPoNumberPayload, table_command_types};
 
 const CS_PO_NUMBER: &str =
-    include_str!("../../../testdata/cs/Commands/OrderCommandSql.PoNumber.cs");
+    include_str!("../../../testdata/cs/Commands/OrderCommandSql.PoNumber.cs.txt");
 
 fn payload(text: &str) -> OrderPoNumberPayload {
     OrderPoNumberPayload {

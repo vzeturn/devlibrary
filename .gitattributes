@@ -2,4 +2,4 @@
 # are compared byte for byte, and a CRLF checkout on Windows broke them.
 * text=auto eol=lf
 # The vendored product tool is kept byte for byte (CRLF, as in azolo-checkinonline), RT-2153.
-crates/dl-agent/assets/Migrate-Iis.ps1 -text
+deploy/migrate/Migrate-Iis.ps1 -text
