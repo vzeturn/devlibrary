@@ -40,7 +40,21 @@ Note: no crate yet wraps the RT HTTP API itself (see Gaps); build it on dl-http 
 
 ## Config
 
-No shared config crate (see Gaps). Parsing building blocks: dl-json, dl-cli (flags), dl-encoding.
+| Crate / package | Purpose | Key API | Import |
+|---|---|---|---|
+| dl-config | Layered flat config: defaults, JSON file, env (`PREFIX_A__B` -> `a.b`); secret-safe Debug | Config, load_file, load_env, require, get_u64 | `dl-config = { git = "https://github.com/vzeturn/devlibrary", package = "dl-config" }` |
+| Go dlkit/config | Go twin of dl-config | config.Config | `import "github.com/vzeturn/devlibrary/go/dlkit/config"` |
+
+Parsing building blocks: dl-json, dl-cli (flags), dl-encoding.
+
+## Request Tracking client
+
+| Crate / package | Purpose | Key API | Import |
+|---|---|---|---|
+| dl-rt-client | Typed RT hub client over the MCP `run` tool (paging, SSE, envelope); reuses dl-http, dl-json, dl-jwt, dl-log, dl-config | RtConfig, RtClient, run, requests, get, comment, confirm | `dl-rt-client = { git = "https://github.com/vzeturn/devlibrary", package = "dl-rt-client" }` |
+| Go dlkit/rtclient | Go twin (consumer: cc-admin, replaces its internal/dispatch/rt.go client) | rtclient.Client, FromClaudeJSON, FromToken | `import "github.com/vzeturn/devlibrary/go/dlkit/rtclient"` |
+
+The RT hub itself is TypeScript and cannot import these.
 
 ## Logging
 
@@ -49,6 +63,12 @@ No shared config crate (see Gaps). Parsing building blocks: dl-json, dl-cli (fla
 | dl-log | Structured logging: levels, text/JSON, rotating files | Logger, Level, file rotation | W M L | yes |
 
 Use dl-log for new code; the logger inside dl-agent-ops is agent-internal.
+
+| Go package | Purpose | Import |
+|---|---|---|
+| dlkit/log | slog wrapper: level parsing, secret-named attributes redacted | `import "github.com/vzeturn/devlibrary/go/dlkit/log"` |
+
+Go module: `go get github.com/vzeturn/devlibrary/go/dlkit` (source `go/dlkit`).
 
 ## Print / POS
 
@@ -112,8 +132,5 @@ These depend on dl-agent; import only to build a dl-agent product module.
 
 ## Gaps (no shared crate yet; do not create RTs from this list)
 
-- RT client (HTTP API wrapper for Request Tracking): proposed `dl-rt-client`.
-- Config (layered file/env/remote config with typed getters): proposed `dl-config`.
-- Go equivalents of dl-log, dl-config, RT client: proposed Go module `devlibrary/go/dlkit` (or generate from dl-ffi).
 - Receipt/ESC-POS formatting on top of dl-winos RAW spooler: proposed `dl-escpos`.
 - macOS TLS backend for dl-tls (blocks dl-http/dl-tds on macOS, RT-3050): proposed `dl-tls` Secure Transport backend.

@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 - dl-agent: `bo.ar.save.document` (SMILE_Bo_ArapDocSave, the keyed AR/AP invoice or payment save with its lines, exe tax split, vendor balances and from-GL pull) site call for azolo-bo (RT-3025).
+||||||| parent of 379c206 (feat(dl-rt-client,dl-config,dlkit): shared RT client, layered config and Go module (RT-3591))
+- shared kit (RT-3591): new crates `dl-rt-client` (typed Request Tracking client) and `dl-config` (layered file+env config), and Go module `go/dlkit` (rtclient, config, log) for Go consumers such as cc-admin.
 - dl-agent: `bo.ar.save.ems` (SMILE_Bo_ArapEmsStamp, keyed EMS number stamp) and `bo.ar.list.glPullable` (SMILE_Bo_ArapGlPullable, the ledger lines free to take into an AR/AP document) site calls for azolo-bo (RT-3025).
 - dl-agent: `fo.report.list.autoPostCodes` select (TransactionCode rows with AutoPost = 9) next to `fo.report.list.arTransfers` for BO report 19 Rpt_checkDoubleAR on an agent tenant (RT-3024)
 - dl-agent: `bo.ap.list.paymentList` selects (APInvoicePayment lines of the period and the per-client sums before and up to it, ReceivingHeader VDesc, CLIENT names; refused on the ops-console path by azolo-bo) for BO report 2 APrptPaymentList (RT-3024)

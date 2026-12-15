@@ -294,6 +294,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "dl-config"
+version = "0.2.3"
+dependencies = [
+ "dl-json",
+]
+
+[[package]]
 name = "dl-decimal"
 version = "0.2.3"
 dependencies = [
@@ -432,6 +439,17 @@ name = "dl-rand"
 version = "0.2.3"
 dependencies = [
  "dl-bench",
+]
+
+[[package]]
+name = "dl-rt-client"
+version = "0.2.3"
+dependencies = [
+ "dl-config",
+ "dl-http",
+ "dl-json",
+ "dl-jwt",
+ "dl-log",
 ]
 
 [[package]]

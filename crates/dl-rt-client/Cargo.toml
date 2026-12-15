@@ -1,0 +1,21 @@
+[package]
+name = "dl-rt-client"
+description = "Typed client for the Request Tracking hub MCP run tool."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+readme = "README.md"
+
+[dependencies]
+dl-http.workspace = true
+dl-json.workspace = true
+dl-jwt.workspace = true
+dl-log.workspace = true
+dl-config.workspace = true
+
+[lints]
+workspace = true

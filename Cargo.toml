@@ -38,6 +38,8 @@ dl-tds = { path = "crates/dl-tds" }
 dl-ws = { path = "crates/dl-ws" }
 dl-ed25519 = { path = "crates/dl-ed25519" }
 dl-flate = { path = "crates/dl-flate" }
+dl-config = { path = "crates/dl-config" }
+dl-rt-client = { path = "crates/dl-rt-client" }
 dl-sqlite = { path = "crates/dl-sqlite" }
 dl-zip = { path = "crates/dl-zip" }
 dl-winos = { path = "crates/dl-winos" }
