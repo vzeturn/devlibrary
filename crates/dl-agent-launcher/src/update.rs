@@ -81,6 +81,15 @@ impl<H: Hub, S: Store, C: Health> Updater<'_, H, S, C> {
         }
         let bytes = self.hub.download(&m.url)?;
         m.check_bytes(&bytes)?;
+        if self.kind == Kind::Payload && crate::mark::is_launcher_exe(&bytes) {
+            // The migration release sits on the plain release line: keep the current payload
+            // and do not download it again until a newer release (RT-3075).
+            self.store.reject(&m.version)?;
+            return Err(Error::Manifest(format!(
+                "{} is a launcher exe, not a payload: kept the current payload",
+                m.version
+            )));
+        }
         self.store.stage(&m.version, &bytes)?;
         self.store.flip(&m.version)?;
         if !self.health.healthy(&m.version) {

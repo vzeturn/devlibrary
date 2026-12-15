@@ -95,6 +95,18 @@ impl Agent {
             return Ok(self.defer(format!("{version} waits: {reason}")));
         }
         let bytes = self.hub.download(&artifact.url)?;
+        if std::env::var_os(crate::launcher_env::LAUNCHER_EXE_VAR).is_some()
+            && crate::launcher_env::is_launcher_exe(&bytes)
+        {
+            // The migration release (launcher with the payload embedded) is for hosts
+            // without a launcher; here it would replace the payload with a second launcher
+            // (RT-3075). Counts as a failed version so it is not fetched on every beat.
+            self.update.record_failure(&version, now);
+            self.update.save(&self.opts.data_dir)?;
+            return Err(Error::Manifest(format!(
+                "{version} is a launcher exe, not a payload: kept the current payload"
+            )));
+        }
         // Record the probation before the swap: a crash in between then rolls back
         // or (if the swap never happened) is forgotten at the next boot.
         self.update.accept(&m);
