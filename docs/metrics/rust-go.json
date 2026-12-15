@@ -1,0 +1,20 @@
+{
+  "measured_at": "2026-12-15",
+  "base_commit": "a351d63",
+  "tool": "scc, exclude vendor,node_modules,dist,target,.git,generated",
+  "rust": 419654,
+  "go": 517,
+  "other": 26124,
+  "total": 446295,
+  "pct": 94.1465,
+  "by_lang": {
+    "C#": 3751,
+    "Go": 517,
+    "JavaScript": 959,
+    "Powershell": 522,
+    "Python": 1681,
+    "Rust": 419654,
+    "Shell": 1573,
+    "TypeScript": 17638
+  }
+}
