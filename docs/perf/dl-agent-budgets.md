@@ -2,19 +2,19 @@
 
 Rule: profile, fix only what the profile ranks, and keep the output equal to the old output
 (an equivalence test per fix). The budgets live in `dl-agent-budgets.json`; a budget only goes
-down (`scripts/perf/check.mjs --ratchet` lowers, never raises). dl-agent is already Rust and std
+down (`dlops perf check --ratchet` lowers, never raises). dl-agent is already Rust and std
 only, so there is no port: the work is inside the loop.
 
 ## Run it
 
 ```sh
-~/.claude/scripts/heavy.sh scripts/perf/run.sh          # in-process loop timings, 3 runs, lowest counts
-~/.claude/scripts/heavy.sh scripts/perf/run.sh --e2e    # plus the release binary against a local fake hub
+~/.claude/scripts/heavy.sh dlops perf run          # in-process loop timings, 3 runs, lowest counts
+~/.claude/scripts/heavy.sh dlops perf run --e2e    # plus the release binary against a local fake hub
 PERF_GATE=1 scripts/release/canary.sh <version>         # refuses a build over budget before publishing
-node --test scripts/perf/check.test.mjs
+go test -C tools/dlops -run Perf
 ```
 
-Local only: the in-process cases use a fake hub, the e2e case `scripts/perf/fake-hub.mjs` on 127.0.0.1.
+Local only: the in-process cases use a fake hub, the e2e case `dlops perf (fake hub)` on 127.0.0.1.
 No SQL Server, no customer machine. Numbers below: Intel iMac (20 threads), macOS, release profile, 05/12/2026.
 
 ## Baseline, before and after

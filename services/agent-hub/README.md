@@ -252,15 +252,15 @@ hash in `schema_snapshots`, so each SMILE version seen on a site stays on record
   `optional_absent` and left out of the percent (`present` over the objects the site needs); a
   database never snapshotted stays `missing`, and an optional table that is there but short of
   columns is still `drift`.
-- `scripts/schema/coverage-gaps.mjs` turns the answer into `{gaps, batches, explained}`: file ONE request per
+- `dlops schema coverage-gaps` turns the answer into `{gaps, batches, explained}`: file ONE request per
   batch (project; marker `[schema-gap-batch:<project>]`, the object markers listed inside) so a family of
   same-cause gaps is decided together, not table by table (RT-1573); file nothing for `explained` (the
   optional objects, with reason). Accept a gap request only after the matrix was re-run on every snapshotted site.
 
 ```sh
-node scripts/schema/expected-objects.mjs [agent_id ...] > coverage.json
+go run -C tools/dlops . schema expected-objects [agent_id ...] > coverage.json
 ( . scripts/release/lib.sh; admin POST /admin/schema/coverage -H 'content-type: application/json' --data-binary @coverage.json ) \
-  | node scripts/schema/coverage-gaps.mjs
+  | go run -C tools/dlops . schema coverage-gaps
 ```
 
 ## Guided install page (RT-0292)
@@ -340,7 +340,7 @@ Publish a run after testing: `AGENT_HUB_ADMIN_TOKEN=… AGENT_HUB_ACCESS_CLIENT_
 TEST_RUNNER=cloud pnpm test:publish` (typecheck + vitest, then `PUT /admin/test-runs/agent-hub`; the hub
 keeps 20 per suite; `--dry-run` only prints). Exit 1 when a check failed, 2 when publishing failed.
 
-Rust results (RT-0287): `node scripts/publish-cargo-run.mjs [--ref <sha|branch>] [--windows]` from the
+Rust results (RT-0287): `go run -C tools/dlops . cargo-run [--ref <sha|branch>] [--windows]` from the
 repository root, with the same variables, publishes suite `cargo`. `--ref` tests any commit (a pull
 request's head, for example) in a temporary worktree. Running a pull request's tests runs its code, so
 the cargo processes get a scrubbed environment (PATH, HOME and the toolchain folders only: no token,

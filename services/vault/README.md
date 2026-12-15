@@ -8,13 +8,13 @@ who holds the unseal shares and what each AI may do: [ADR 0006](../../docs/decis
 | File | Purpose |
 |---|---|
 | `fly.toml` | app `dl-vault` (`sin`), volume `vault_data` at `/openbao/data`, port 443 only, health check that tolerates a sealed vault |
-| `Dockerfile` | `openbao/openbao:2.2.0` plus `curl`/`jq`, the config and the scripts |
+| `Dockerfile` | multi-stage: builds `tools/dlops` (Go), then `openbao/openbao:2.2.0` plus the config; build context is the repo root (`docker build -f services/vault/Dockerfile .`) |
 | `config.hcl` | Raft at `/openbao/data/raft`, listener `:8200` (TLS at the edge), `api_addr` `https://dl-vault.fly.dev` |
 | `policies/*.hcl` | `hub-ai` (read `hub/`, `projects/`, `shared/`), `cloud-ai` (read `cloud/`, `shared/`), `importer` (create/update only, no read), `backup` (snapshot only), `hub-admin` (root-equivalent for the RT hub, accident denies: seal/rekey/generate-root/raw/audit/unmount kv/approle, its own grant; may rotate only its own secret ID) |
-| `scripts/entrypoint.sh` | starts the server, and the backup loop when `BAO_BACKUP_TOKEN` is set |
-| `scripts/backup.sh` | `once` / `loop`: Raft snapshot, then upload to R2 `dl-vault-backups/dl-vault/<UTC>.snap` |
-| `scripts/bootstrap.sh` | one-time, two steps: `init` (3 shares, threshold 2, encrypted to the owner's PGP key) and, after the owner's unseal, `configure` (audit, kv-v2 at `kv/`, policies, AppRoles, backup token, revoke root); safe to re-run after a partial failure |
-| `scripts/unseal.sh` | the owner's step on the owner's machine: decrypt one share with gpg and send it to `sys/unseal` via stdin |
+| `dlops vault entrypoint` | starts the server, and the backup loop when `BAO_BACKUP_TOKEN` is set |
+| `dlops vault backup` | `once` / `loop`: Raft snapshot, then upload to R2 `dl-vault-backups/dl-vault/<UTC>.snap` |
+| `dlops vault bootstrap` | one-time, two steps: `init` (3 shares, threshold 2, encrypted to the owner's PGP key) and, after the owner's unseal, `configure` (audit, kv-v2 at `kv/`, policies, AppRoles, backup token, revoke root); safe to re-run after a partial failure |
+| `dlops vault unseal` | the owner's step on the owner's machine: decrypt one share with gpg and send it to `sys/unseal` via stdin |
 
 ## Setting it up (S2)
 
@@ -24,14 +24,14 @@ fly volumes create vault_data -a dl-vault -r sin -s 1 --yes
 cd services/vault && fly deploy -a dl-vault --remote-only --depot=false
 export BAO_ADDR=https://dl-vault.fly.dev                       # bao CLI + jq on the operator machine
 # The owner's public key, three times (base64 of `gpg --export <id>`); shares come back encrypted to it.
-OWNER_PGP_KEYS=owner.b64,owner.b64,owner.b64 scripts/bootstrap.sh init
+OWNER_PGP_KEYS=owner.b64,owner.b64,owner.b64 dlops vault bootstrap init
 #   -> hand ~/.config/dl-vault/owner-shares.json to the owner (it holds only encrypted shares)
-#   -> the owner, on their own machine: scripts/unseal.sh owner-shares.json 0; ... 1
-scripts/bootstrap.sh configure                                 # revokes the root token at the end
+#   -> the owner, on their own machine: dlops vault unseal owner-shares.json 0; ... 1
+dlops vault bootstrap configure                                 # revokes the root token at the end
 # backup loop: an R2-only Cloudflare token, the account id, backup_token from state.json
 fly secrets set -a dl-vault --stage CLOUDFLARE_API_TOKEN=... CF_ACCOUNT_ID=... BAO_BACKUP_TOKEN=...
 fly deploy -a dl-vault --remote-only --depot=false             # reseals: the owner unseals again
-fly ssh console -a dl-vault -C '/usr/local/bin/backup.sh once'  # or wait for the loop; fly logs shows backup.uploaded
+fly ssh console -a dl-vault -C '/usr/local/bin/dlops vault backup once'  # or wait for the loop; fly logs shows backup.uploaded
 ```
 
 Bucket `dl-vault-backups` gets an R2 lifecycle rule that deletes objects after 30 days (about
@@ -49,7 +49,7 @@ value has been placed.
 
 ## Operating it
 
-- **Sealed after a restart or deploy**: the owner runs `scripts/unseal.sh owner-shares.json
+- **Sealed after a restart or deploy**: the owner runs `dlops vault unseal owner-shares.json
   <i>` with two different indexes (`BAO_ADDR=https://dl-vault.fly.dev`; needs gpg, jq, curl).
   `GET /v1/sys/health` answers `sealed: true` until then. `bao operator unseal` is not used:
   it reads a key only from a terminal or argv.

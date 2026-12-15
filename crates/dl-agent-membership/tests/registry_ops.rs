@@ -2,7 +2,7 @@
 //! code registers (RT-2055 R3), the statement texts are the pinned ones, and the names follow the
 //! registry's closed lists. Refresh the registry on purpose:
 //! `DL_DUMP_MODULE_OPS=/tmp/membership-ops.json cargo test -p dl-agent-membership --test registry_ops`
-//! then `node scripts/ops-registry/merge-module-ops.mjs /tmp/membership-ops.json`.
+//! then `go run -C tools/dlops . ops-registry merge /tmp/membership-ops.json`.
 
 use std::path::Path;
 

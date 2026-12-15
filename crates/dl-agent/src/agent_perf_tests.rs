@@ -1,5 +1,5 @@
 //! Latency checks of the agent loop (RT-2078). The timing cases are `#[ignore]`d: run
-//! `scripts/perf/run.sh`, which prints `PERF name=value unit` lines and compares them with
+//! `dlops perf run`, which prints `PERF name=value unit` lines and compares them with
 //! `docs/perf/dl-agent-budgets.json`. The plain cases pin the behaviour the budgets rely on.
 
 use std::sync::Arc;
@@ -174,7 +174,7 @@ fn time_us(n: u32, mut f: impl FnMut()) -> f64 {
 }
 
 #[test]
-#[ignore = "timing: run through scripts/perf/run.sh"]
+#[ignore = "timing: run through dlops perf run"]
 fn perf_heartbeat_parts() {
     let d = TestDir::new("perf-parts");
     let hub = FakeHub::default();
@@ -215,7 +215,7 @@ fn perf_heartbeat_parts() {
 }
 
 #[test]
-#[ignore = "timing: run through scripts/perf/run.sh"]
+#[ignore = "timing: run through dlops perf run"]
 fn perf_agent_loop() {
     // Cold start: construct, boot and the first loop step (one heartbeat to a fake hub).
     let mut cold = Vec::new();

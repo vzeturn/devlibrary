@@ -1,0 +1,7 @@
+# Keep the root build context small (services/vault/Dockerfile builds from the repo root).
+.git
+**/target
+**/node_modules
+temp
+**/dist
+**/.DS_Store

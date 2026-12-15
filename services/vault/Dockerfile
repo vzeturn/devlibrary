@@ -1,7 +1,11 @@
+# Build context is the REPO ROOT (docker build -f services/vault/Dockerfile .).
+FROM golang:1.22-alpine AS build
+WORKDIR /src
+COPY tools/dlops/ ./
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /dlops .
+
 FROM openbao/openbao:2.2.0
 USER root
-RUN apk add --no-cache curl jq
-COPY config.hcl /openbao/config/dl-vault.hcl
-COPY scripts/entrypoint.sh scripts/backup.sh /usr/local/bin/
-RUN chmod 0755 /usr/local/bin/entrypoint.sh /usr/local/bin/backup.sh
-ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+COPY --from=build /dlops /usr/local/bin/dlops
+COPY services/vault/config.hcl /openbao/config/dl-vault.hcl
+ENTRYPOINT ["/usr/local/bin/dlops", "vault", "entrypoint"]
