@@ -139,11 +139,20 @@ check_image() {
 # add_launcher: replaces the built payload with the 2.x launcher that carries it (ADR 0016).
 add_launcher() {
   payload=$out/$t/dl-agent-payload$exe
+  local payload_file=$payload
   mv "$root/$out/$t/dl-agent$exe" "$root/$payload"
   build_bin "$version" -p dl-agent-launcher-bin --features embed-payload
   payload=
   cp "$root/target/xbuild/$triple/release/dl-agent-launcher$exe" "$root/$out/$t/dl-agent$exe"
   check_image
+  # RT-3075: launcher hosts refuse any release carrying the mark as a payload, so the payload must
+  # not and the launcher must.
+  local pm lm
+  pm=$(grep -c -a 'DL-LAUNCHER-EXE-MARK/1' "$root/$payload_file" || true)
+  lm=$(grep -c -a 'DL-LAUNCHER-EXE-MARK/1' "$root/$out/$t/dl-agent$exe" || true)
+  [ "$pm" = 0 ] || { echo "$t payload carries the launcher mark ($pm)" >&2; exit 1; }
+  [ "$lm" -ge 1 ] || { echo "$t launcher lacks the launcher mark" >&2; exit 1; }
+  echo "$t launcher mark: payload=$pm launcher=$lm"
   # `--version` through the launcher unpacks the embedded payload and asks it: the answer and
   # the stored copy prove the migration path. Only the Win7 x64 build runs under wine (above).
   [ "$t" = windows7-x86_64 ] || return 0

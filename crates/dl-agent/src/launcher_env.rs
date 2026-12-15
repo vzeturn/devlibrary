@@ -24,11 +24,21 @@ pub fn service_exe(current: PathBuf, env: impl Fn(&str) -> Option<String>) -> Pa
 /// The bytes every launcher exe carries (`dl_agent_launcher::mark::LAUNCHER_MARK`; a test in
 /// that crate pins the two together). Built at run time so that this exe does not contain them.
 pub fn launcher_mark() -> Vec<u8> {
-    [
-        std::hint::black_box(b"DL-LAUNCHER-".as_slice()),
-        std::hint::black_box(b"EXE-MARK/1".as_slice()),
-    ]
-    .concat()
+    // Two literals were merged into one contiguous string by the linker (RT-3075), so the bytes
+    // are stored XOR-masked and unmasked through black_box.
+    const KEY: u8 = 0x5a;
+    const MASKED: [u8; 22] = {
+        let plain = *b"DL-LAUNCHER-EXE-MARK/1"; // const-evaluated: not stored unmasked
+        let mut out = [0u8; 22];
+        let mut i = 0;
+        while i < 22 {
+            out[i] = plain[i] ^ KEY;
+            i += 1;
+        }
+        out
+    };
+    let key = std::hint::black_box(KEY);
+    std::hint::black_box(&MASKED).iter().map(|b| b ^ key).collect()
 }
 
 /// Whether `bytes` is a launcher exe (the migration release), which must never be installed as
