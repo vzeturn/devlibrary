@@ -1299,6 +1299,7 @@ mod tests {
                 "bo.gl.allocLogRows@1",
                 "bo.gl.allocLogCreate@1",
                 "bo.gl.allocLogDelete@1",
+                "fo.report.list.revenueDayCounts@1",
             ]
         );
         // RT-3020: the 454 trial balance on a site is one idempotent read of SMILE_Bo_GlTrialBalance
