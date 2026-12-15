@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "a90cbc56537cb8bd277422ef747ee8150d98559ff29bbe376e1d8bb1dadf7529",
+    "allowlist_hash": "80ff2ab6a55dacc078cb096d3b24f6ccc69b297a8b0c80094cb0b5299de9a727",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -385,6 +385,9 @@
       "SMILE_Bo_FaAdjust",
       "SMILE_Bo_FaBatch",
       "SMILE_Bo_FaDispose",
+      "SMILE_Bo_FaGetAsset",
+      "SMILE_Bo_FaGetDepreciation",
+      "SMILE_Bo_FaGetAssetCard",
       "SMILE_Bo_FaGetRcvAssetRegCheck",
       "SMILE_Bo_FaGetRcvAssetRegLines",
       "SMILE_Bo_FaGetRcvAssetRegLogs",
@@ -5030,7 +5033,10 @@
         "bo.gl.delete.allocLog",
         "bo.ar.save.transfer",
         "bo.ar.save.split",
-        "bo.ar.save.client"
+        "bo.ar.save.client",
+        "bo.fixedAsset.get.assetInquiry",
+        "bo.fixedAsset.list.depreciation",
+        "bo.fixedAsset.list.assetCard"
       ]
     },
     "azolo-einvoice": {
@@ -56458,6 +56464,147 @@
               "type": "varchar",
               "arg": "actor",
               "size": 50
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.fixedAsset.get.assetInquiry",
+      "manifest_name": "bo.fixedAsset.get.assetInquiry",
+      "manifest_index": 814,
+      "family": "bo",
+      "area": "fixedAsset",
+      "verb": "get",
+      "sub": "assetInquiry",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaGetAsset",
+          "params": [
+            {
+              "name": "Code",
+              "type": "varchar",
+              "arg": "code",
+              "size": 35
+            },
+            {
+              "name": "RevealPd",
+              "type": "bit",
+              "arg": "revealPd"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.fixedAsset.list.depreciation",
+      "manifest_name": "bo.fixedAsset.list.depreciation",
+      "manifest_index": 815,
+      "family": "bo",
+      "area": "fixedAsset",
+      "verb": "list",
+      "sub": "depreciation",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaGetDepreciation",
+          "params": [
+            {
+              "name": "Code",
+              "type": "varchar",
+              "arg": "code",
+              "size": 35
+            },
+            {
+              "name": "PeriodFrom",
+              "type": "int",
+              "arg": "periodFrom",
+              "nullable": true
+            },
+            {
+              "name": "PeriodTo",
+              "type": "int",
+              "arg": "periodTo",
+              "nullable": true
+            },
+            {
+              "name": "Page",
+              "type": "int",
+              "arg": "page"
+            },
+            {
+              "name": "PageSize",
+              "type": "int",
+              "arg": "pageSize"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.fixedAsset.list.assetCard",
+      "manifest_name": "bo.fixedAsset.list.assetCard",
+      "manifest_index": 816,
+      "family": "bo",
+      "area": "fixedAsset",
+      "verb": "list",
+      "sub": "assetCard",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaGetAssetCard",
+          "params": [
+            {
+              "name": "Class",
+              "type": "varchar",
+              "arg": "class",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "Dept",
+              "type": "varchar",
+              "arg": "dept",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period",
+              "nullable": true
+            },
+            {
+              "name": "ToPeriod",
+              "type": "int",
+              "arg": "toPeriod",
+              "nullable": true
+            },
+            {
+              "name": "Page",
+              "type": "int",
+              "arg": "page"
+            },
+            {
+              "name": "PageSize",
+              "type": "int",
+              "arg": "pageSize"
             }
           ]
         }
