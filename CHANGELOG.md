@@ -5,6 +5,8 @@ All notable changes are listed here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0, minor versions may change APIs.
 
 ## [Unreleased]
+- dl-agent: `bo.ar.get.scriptVersion` (SMILE_Bo_ArapScriptVersion), the AR/AP site script version azolo-bo compares before it opens a versioned switch (RT-3025).
+- dl-agent ops: RT-3025 `bo.ar.delete.application` keyed write calling the azolo-bo site procedure `SMILE_Bo_ArapUnapply` (deletes the apply lines of one payment, vendor recalculation, the client version checked). Proc allow-list and its hash updated; azolo-bo profile carries the op.
 - dl-agent ops: RT-3024 three read-only select ops for azolo-bo reports: `bo.gl.list.trnOrgRows` (GLTRN rows with Sts2, OrgCurr, OrgAmount over a period and account range, for the ledgers 41, 42, 45), `bo.gl.list.jvHeadersPerson` (JVoucher headers with the Person column, for the cash book 46: a person name, so the clouds keep this op out of the ops console) and `bo.fixedAsset.list.assetCards` (AssetItem purchase date, production country and year, for the asset card 31); `azolo-bo` profile; registry 768 -> 771 ops. Needs an agent release.
 - dl-agent ops: RT-3025 `bo.arap.rebalance` contract 2: `Preview` (bit; the azolo-bo site procedure runs the vendor recalculation under a savepoint and rolls it back) and `ExpectedVer` (the ClientVer / LedgerVer of `bo.ar.get.versions`; an apply with a stale one is refused, THROW 58951).
 - dl-agent ops: RT-3025 `bo.arap.glPost` / `bo.arap.glUnpost` contract 2: new `ExpectedDocVer` int argument (the document version of `bo.ar.get.versions`); the azolo-bo site procedures refuse a stale version (THROW 58951). An agent on contract 1 is refused by the cloud before any call.
