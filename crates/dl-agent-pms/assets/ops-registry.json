@@ -4942,6 +4942,8 @@
         "bo.gl.get.trnAgg",
         "bo.gl.get.relAgg",
         "bo.gl.get.closingTypes",
+        "bo.gl.list.trnOpening",
+        "bo.gl.list.relOpening",
         "bo.gl.get.trnRows",
         "bo.gl.get.jvHeaders",
         "bo.gl.get.relRows",
@@ -53822,6 +53824,122 @@
             "date_bucket": [
               "ReportDate"
             ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.list.trnOpening",
+      "manifest_name": "bo.gl.list.trnOpening",
+      "manifest_index": 785,
+      "family": "bo",
+      "area": "gl",
+      "verb": "list",
+      "sub": "trnOpening",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GLTRN",
+            "columns": [
+              "AccNo",
+              "DeptCode",
+              "JournalType"
+            ],
+            "where": [
+              {
+                "column": "GPeriod",
+                "op": "<",
+                "param": {
+                  "name": "beforePeriod",
+                  "type": "int",
+                  "arg": "beforePeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "AccNo",
+              "DeptCode",
+              "JournalType"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "TrnDb",
+                "as": "debit"
+              },
+              {
+                "fn": "sum",
+                "column": "TrnCr",
+                "as": "credit"
+              }
+            ],
+            "group_by": [
+              "AccNo",
+              "DeptCode",
+              "JournalType"
+            ],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.list.relOpening",
+      "manifest_name": "bo.gl.list.relOpening",
+      "manifest_index": 786,
+      "family": "bo",
+      "area": "gl",
+      "verb": "list",
+      "sub": "relOpening",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GLRelationship",
+            "columns": [
+              "Debit",
+              "Credit"
+            ],
+            "where": [
+              {
+                "column": "VPeriod",
+                "op": "<",
+                "param": {
+                  "name": "beforePeriod",
+                  "type": "int",
+                  "arg": "beforePeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "Debit",
+              "Credit"
+            ],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "sum",
+                "column": "Amount",
+                "as": "amount"
+              }
+            ],
+            "group_by": [
+              "Debit",
+              "Credit"
+            ],
+            "date_bucket": []
           }
         }
       ]
