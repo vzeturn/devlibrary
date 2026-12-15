@@ -1,0 +1,1 @@
+DONE | cd41c60 | fmt+clippy -D warnings exit 0; live test not run (no SQL Server) | oracle test used Live::start (catalog-shaped fixture, no CheckActivities.ActCode); now start_with adds ActCode int/Activity varchar(50) if missing. Risk: other unmapped columns could surface next in CI.

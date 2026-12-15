@@ -1,0 +1,4 @@
+DONE | f2cbb87 (fix/rt-3177-split-folio) | cargo test -p dl-agent-einvoice: all pass (lib 234, incl. 2 new fo::split tests with FO:97365 numbers) | risks below
+Root cause: FO splits one charge into several FolioTransaction rows (35274 + 35273, same OriginFolioNumber); ItemPosted keeps the pre-split TransactionID, so items (80000 gross -> 70547 net) hang on one half only.
+Fix: new src/fo_split.rs merge_split_folios (called before apportion_detail_tax in fo.rs collect) folds item-less sibling halves (same origin folio, trn code, tax rate/codes) into the item line only if the line fails validate alone and passes merged. validate() and tolerance untouched (domain.rs not in diff).
+Risks: not run against live data; pda-sync gate n/a. fo.rs is at exactly 800 lines. Heuristic: a split whose items do not match the combined halves stays rejected (guard still fires).
