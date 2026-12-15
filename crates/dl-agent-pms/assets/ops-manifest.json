@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "9a3df8cb3ac0bd2cd1c101557766cfa74cd4c916dc9c90d5012c9018ffc836f8",
+  "allowlist_hash": "fdfdf18ecbc9a02f20a495b9a58a0b08255f4bbddc7f24f653acdcd17eb0103d",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -319,6 +319,7 @@
     "SMILE_Pur_BoHandoffQueueRun",
     "SMILE_Pur_BoHandoffListRun",
     "SMILE_Pur_BoHandoffRun",
+    "SMILE_Pur_BoHandoffScriptVersion",
     "SMILE_Bo_UserDefineDefSave",
     "SMILE_Bo_GlDeleteBudgetHex",
     "SMILE_Bo_GlGetBudget",
@@ -46906,6 +46907,21 @@
               "nullable": true
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.get.stockHandoffScriptVersion",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 10000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_BoHandoffScriptVersion",
+          "params": []
         }
       ]
     }

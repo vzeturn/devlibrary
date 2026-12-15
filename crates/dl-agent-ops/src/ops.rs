@@ -1325,6 +1325,7 @@ mod tests {
                 "bo.inventory.list.stockHandoffQueue@1",
                 "bo.inventory.list.stockHandoffs@1",
                 "bo.inventory.handoff.stockVoucher@1",
+                "bo.inventory.get.stockHandoffScriptVersion@1",
             ]
         );
         // RT-3026: the stock handoff of an agent tenant is one keyed write of SMILE_Pur_BoHandoffRun (the request key is the
@@ -1349,9 +1350,17 @@ mod tests {
             "smile_pur_bohandoffrun",
             "smile_pur_bohandoffqueuerun",
             "smile_pur_bohandofflistrun",
+            "smile_pur_bohandoffscriptversion",
         ] {
             assert!(m.allowed(p), "{p}");
         }
+        // RT-3026 review: the version gate is a parameterless idempotent read.
+        let shv = m
+            .lookup("bo.inventory.get.stockHandoffScriptVersion")
+            .unwrap();
+        assert_eq!((shv.kind.as_str(), shv.idempotent), ("read", true));
+        assert_eq!(shv.calls[0].proc_name, "SMILE_Pur_BoHandoffScriptVersion");
+        assert!(shv.calls[0].params.is_empty());
         // RT-3020: the 454 trial balance on a site is one idempotent read of SMILE_Bo_GlTrialBalance
         // (period range and zero-row switch, all optional) and the proc is on the allowlist.
         let tb = m.lookup("bo.gl.trialBalance").unwrap();
