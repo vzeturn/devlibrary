@@ -276,6 +276,9 @@ impl Agent {
             Ok(false) => {}
             Err(e) => dl_log::warn!("cannot write launcher.json"; error = %e),
         }
+        if let Some(why) = crate::launcher_env::missing_launcher_reason(|k| std::env::var(k).ok()) {
+            dl_log::warn!("{}", why);
+        }
         let action = on_boot(&mut self.update, &self.opts.version);
         self.update.save(&self.opts.data_dir)?;
         #[cfg(windows)]
@@ -640,8 +643,8 @@ impl Agent {
     /// `launcher.json` exists (RT-3075); the stop itself follows the answer.
     fn restart_service(&self) -> (bool, String) {
         let env = |k: &str| std::env::var(k).ok();
-        if env(crate::launcher_env::LAUNCHER_EXE_VAR).is_none() {
-            return (false, "not running under a launcher".into());
+        if let Some(why) = crate::launcher_env::missing_launcher_reason(env) {
+            return (false, why);
         }
         if let Err(e) =
             crate::launcher_env::enable_store_updates(&self.opts.data_dir, &self.channel, env)

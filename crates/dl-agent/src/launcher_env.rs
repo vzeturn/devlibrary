@@ -169,6 +169,21 @@ pub fn heartbeat_fields(env: impl Fn(&str) -> Option<String>) -> Vec<(&'static s
     .collect()
 }
 
+/// Why this payload has no launcher, or `None` under one (RT-3075). A 1.x host that took a bare
+/// 2.x payload (a release built without `--migration`) reports its 2.x version yet runs on the 1.x
+/// service entry; it only reaches the launcher through the next migration release.
+pub fn missing_launcher_reason(env: impl Fn(&str) -> Option<String>) -> Option<String> {
+    if env(LAUNCHER_EXE_VAR).is_some() {
+        return None;
+    }
+    Some(
+        "not running under a launcher: this 2.x payload was installed by a 1.x updater from a \
+         release without the embedded launcher; the next migration release \
+         (build-dl-agent.sh --migration) moves the host to the launcher"
+            .to_string(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -192,6 +207,16 @@ mod tests {
         );
         let env = |k: &str| (k == LAUNCHER_EXE_VAR).then(|| "dl-agent.exe".to_string());
         assert_eq!(service_exe(payload, env), PathBuf::from("dl-agent.exe"));
+    }
+
+    #[test]
+    fn a_payload_without_a_launcher_says_how_it_migrates() {
+        let none = |_: &str| None;
+        let why = missing_launcher_reason(none).unwrap();
+        assert!(why.starts_with("not running under a launcher"));
+        assert!(why.contains("--migration"));
+        let under = |k: &str| (k == LAUNCHER_EXE_VAR).then(|| "dl-agent.exe".to_string());
+        assert_eq!(missing_launcher_reason(under), None);
     }
 
     #[test]

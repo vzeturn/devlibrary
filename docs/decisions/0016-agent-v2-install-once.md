@@ -151,6 +151,7 @@ task registered by the payload names the launcher, not a versioned payload file.
   release, without `REL_KIND`. On the Fly builder: `REL_MIGRATION=1 scripts/release/canary.sh 2.0.0`.
 - The `dl-agent` line serves both 1.x agents and migrated payload updates: keep the migration release as the newest
   one on a channel until every 1.x agent of that channel has taken it, or a late 1.x agent gets a bare payload and stays 1.x.
+- RT-3075: every release after the migration one that is built without `--migration` puts a bare payload on the line; a 1.4.x host that updates then reports 2.x with no launcher (ADR hosts ADMIN-PC, WIN-LL6DB0H4B5L; `restart_service` answers "not running under a launcher"). Such a host moves only with a newer migration release taken by its 1.x updater, so publish it on a channel holding just those hosts, not on the stable line that launcher hosts also read.
 - Payload updates stay off until `<data>/launcher.json` enables them; until then the payload's own 1.x updater
   replaces `payload.bin` in place.
 
