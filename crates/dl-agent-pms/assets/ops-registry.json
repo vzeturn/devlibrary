@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "48dcb581ec79d7a214f7f744d24374141d42cef8e4738bb372a6f39018087d77",
+    "allowlist_hash": "64295f1f79976631d12356d08ad6dd690a4f8088be9a3b0148998d0b7fa7c536",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -380,6 +380,7 @@
       "SMILE_Bo_ArapMasterSave",
       "SMILE_Bo_ArapEmsStamp",
       "SMILE_Bo_ArapGlPullable",
+      "SMILE_Bo_ArapDocSave",
       "SMILE_Bo_ArapRebalance",
       "SMILE_Bo_FaAdjust",
       "SMILE_Bo_FaBatch",
@@ -4674,6 +4675,7 @@
         "bo.ar.save.master",
         "bo.ar.save.ems",
         "bo.ar.list.glPullable",
+        "bo.ar.save.document",
         "bo.ar.list.member",
         "bo.ar.get.memberRelation",
         "bo.ar.get.memberStatus",
@@ -10994,6 +10996,243 @@
               "name": "ToPeriod",
               "type": "int",
               "arg": "toPeriod"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.save.document",
+      "manifest_name": "bo.ar.save.document",
+      "manifest_index": 806,
+      "family": "bo",
+      "area": "ar",
+      "verb": "save",
+      "sub": "document",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 120000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_ArapDocSave",
+          "params": [
+            {
+              "name": "SaveKey",
+              "type": "varchar",
+              "arg": "saveKey",
+              "size": 64
+            },
+            {
+              "name": "Ledger",
+              "type": "varchar",
+              "arg": "ledger",
+              "size": 2
+            },
+            {
+              "name": "InvSeq",
+              "type": "bigint",
+              "arg": "invSeq",
+              "nullable": true
+            },
+            {
+              "name": "ExpectedVer",
+              "type": "int",
+              "arg": "expectedVer",
+              "nullable": true
+            },
+            {
+              "name": "VerScope",
+              "type": "varchar",
+              "arg": "verScope",
+              "size": 1,
+              "nullable": true
+            },
+            {
+              "name": "HeaderOnly",
+              "type": "bit",
+              "arg": "headerOnly"
+            },
+            {
+              "name": "Kind",
+              "type": "varchar",
+              "arg": "kind",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "Client",
+              "type": "bigint",
+              "arg": "client",
+              "nullable": true
+            },
+            {
+              "name": "Bal",
+              "type": "varchar",
+              "arg": "bal",
+              "size": 5,
+              "nullable": true
+            },
+            {
+              "name": "Created",
+              "type": "date",
+              "arg": "created",
+              "nullable": true
+            },
+            {
+              "name": "Due",
+              "type": "date",
+              "arg": "due",
+              "nullable": true
+            },
+            {
+              "name": "InvDate",
+              "type": "date",
+              "arg": "invDate",
+              "nullable": true
+            },
+            {
+              "name": "Description",
+              "type": "varchar",
+              "arg": "description",
+              "size": 500,
+              "nullable": true
+            },
+            {
+              "name": "JType",
+              "type": "varchar",
+              "arg": "jType",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "VoucherNo",
+              "type": "varchar",
+              "arg": "voucherNo",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "RefNo",
+              "type": "varchar",
+              "arg": "refNo",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "InvoiceSeri",
+              "type": "varchar",
+              "arg": "invoiceSeri",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "InvoiceNumber",
+              "type": "varchar",
+              "arg": "invoiceNumber",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "InvoiceForm",
+              "type": "varchar",
+              "arg": "invoiceForm",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "IsTax",
+              "type": "bit",
+              "arg": "isTax",
+              "nullable": true
+            },
+            {
+              "name": "TaxCode",
+              "type": "varchar",
+              "arg": "taxCode",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "ClientVatCode",
+              "type": "varchar",
+              "arg": "clientVatCode",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "Disputed",
+              "type": "bit",
+              "arg": "disputed",
+              "nullable": true
+            },
+            {
+              "name": "DisputedAmount",
+              "type": "varchar",
+              "arg": "disputedAmount",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "Person",
+              "type": "varchar",
+              "arg": "person",
+              "size": 150,
+              "nullable": true
+            },
+            {
+              "name": "IsPrepaid",
+              "type": "bit",
+              "arg": "isPrepaid",
+              "nullable": true
+            },
+            {
+              "name": "Lines",
+              "type": "varchar",
+              "arg": "lines",
+              "size": "max",
+              "nullable": true
+            },
+            {
+              "name": "GlSeqs",
+              "type": "varchar",
+              "arg": "glSeqs",
+              "size": "max",
+              "nullable": true
+            },
+            {
+              "name": "GlAccNo",
+              "type": "varchar",
+              "arg": "glAccNo",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "GlSign",
+              "type": "smallint",
+              "arg": "glSign",
+              "nullable": true
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
             }
           ]
         }
