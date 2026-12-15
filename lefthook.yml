@@ -2,8 +2,8 @@
 pre-commit:
   commands:
     rust-go-guard:
-      run: go run ./tools/langratchet guard
+      run: go run -C tools/langratchet . guard
 pre-push:
   commands:
     rust-go-ratchet:
-      run: go run ./tools/langratchet check
+      run: go run -C tools/langratchet . check

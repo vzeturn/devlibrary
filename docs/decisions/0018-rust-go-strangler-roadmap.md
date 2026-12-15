@@ -6,7 +6,7 @@ Status: accepted (owner goal 2026-12-15: Rust/Go 100/100; new backend and toolin
 
 Rust+Go share = (Rust + Go code lines) / (all programming-language code lines), from `scc` code lines (no comments, no blanks), excluding `vendor,node_modules,dist,target,.git,generated`.
 Counted languages: Rust, Go, TypeScript, JavaScript, C#, Python, Shell, PowerShell, Batch, Java, C, C++, Ruby, PHP, Kotlin. Not counted (data, docs, config): Markdown, JSON, SQL, TOML, YAML, HCL, CSV, plain text, MSBuild, Dockerfile, C headers.
-Tool: `go run ./tools/langratchet measure` (JSON; `-by-dir` adds the per-directory split of non-Rust/Go code). Baseline: `docs/metrics/rust-go.json`.
+Tool: `go run -C tools/langratchet . measure` (JSON; `-by-dir` adds the per-directory split of non-Rust/Go code). Baseline: `docs/metrics/rust-go.json`.
 Target: 100% of the counted set after the exceptions below are excluded from the denominator (exceptions are listed, not hidden: the raw number stays published as `pct`).
 
 ## Baseline (main a351d63, 2026-12-15)
@@ -60,7 +60,7 @@ Total about 12 to 14 sprints. Order is by value over cost: step 1a first (hot pa
 
 ## Guard and ratchet
 
-- `go run ./tools/langratchet guard` (pre-commit): fails when `git diff --cached --name-status` adds (A, or copy) a file with a non-Rust/Go code extension not matched by `docs/metrics/rust-go-allow.txt`. Every allowlist line cites an ADR; a line without one is an error.
-- `go run ./tools/langratchet check` (pre-push): fails when the measured pct is below the baseline in `docs/metrics/rust-go.json`. After a port lands, raise the baseline by re-running `measure` and committing the new file.
+- `go run -C tools/langratchet . guard` (pre-commit): fails when `git diff --cached --name-status` adds (A, or copy) a file with a non-Rust/Go code extension not matched by `docs/metrics/rust-go-allow.txt`. Every allowlist line cites an ADR; a line without one is an error.
+- `go run -C tools/langratchet . check` (pre-push): fails when the measured pct is below the baseline in `docs/metrics/rust-go.json`. After a port lands, raise the baseline by re-running `measure` and committing the new file.
 - Hooks: `lefthook.yml` at the repo root. Install per clone with `lefthook install`; nothing is installed globally. Both commands need `scc` on PATH (or `SCC=/path/to/scc`).
-- The allowlist entry for `services/agent-hub/**` is transitional (step 1: maintenance of existing TS only, no new routes) and is removed in step 1c.
+- The allowlist entry `services/agent-hub/test/**` is transitional: it admits differential tests (TS oracle vs Rust) while routes are ported, and is removed in step 1c. `services/agent-hub/src/` admits no new TS file; existing files may only be edited or deleted.
