@@ -71,6 +71,46 @@ pub fn enable_store_updates(
     }
 }
 
+/// Under a launcher with a `launcher.json` whose `channel` differs from the one this payload
+/// updates on, rewrites only that field (other keys kept; temp file, then rename). The file is
+/// written at boot, before the first heartbeat told the hub-assigned channel, so a canary host
+/// can carry `stable` (RT-3075). Returns whether it rewrote. An unreadable or non-object file
+/// is left alone. The launcher reads it only at its start.
+pub fn sync_channel(
+    dir: &Path,
+    channel: &str,
+    env: impl Fn(&str) -> Option<String>,
+) -> std::io::Result<bool> {
+    if env(LAUNCHER_VERSION_VAR).is_none() {
+        return Ok(false);
+    }
+    let channel = if channel == "canary" {
+        "canary"
+    } else {
+        "stable"
+    };
+    let target = dir.join("launcher.json");
+    let Ok(bytes) = std::fs::read(&target) else {
+        return Ok(false);
+    };
+    let Ok(mut doc) = dl_json::parse_slice(&bytes) else {
+        return Ok(false);
+    };
+    let Some(obj) = doc.as_object_mut() else {
+        return Ok(false);
+    };
+    if obj.get("channel").and_then(dl_json::Value::as_str) == Some(channel) {
+        return Ok(false);
+    }
+    obj.insert("channel", channel);
+    let tmp = dir.join(format!("launcher.json.{}.tmp", std::process::id()));
+    std::fs::write(&tmp, format!("{}\n", dl_json::to_string(&doc)))?;
+    std::fs::rename(&tmp, &target).inspect_err(|_| {
+        let _ = std::fs::remove_file(&tmp);
+    })?;
+    Ok(true)
+}
+
 /// How long the stop of the launcher service may take.
 const STOP_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
 
@@ -220,6 +260,45 @@ mod tests {
         let names: Vec<_> = std::fs::read_dir(&d).unwrap().collect();
         assert_eq!(names.len(), 1, "no temp file is left behind");
         assert!(!enable_store_updates(&d, "canary", under_launcher).unwrap());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn sync_channel_rewrites_only_the_channel_field() {
+        let d = tmp("sync");
+        let f = d.join("launcher.json");
+        std::fs::write(
+            &f,
+            "{\"channel\":\"stable\",\"payload_updates\":true,\"x\":1}",
+        )
+        .unwrap();
+        assert!(sync_channel(&d, "canary", under_launcher).unwrap());
+        let v = dl_json::parse_slice(&std::fs::read(&f).unwrap()).unwrap();
+        assert_eq!(
+            v.get("channel").and_then(dl_json::Value::as_str),
+            Some("canary")
+        );
+        assert_eq!(
+            v.get("payload_updates").and_then(dl_json::Value::as_bool),
+            Some(true)
+        );
+        assert!(v.get("x").is_some());
+        assert!(
+            !sync_channel(&d, "canary", under_launcher).unwrap(),
+            "same channel: no write"
+        );
+        assert!(
+            !sync_channel(&d, "canary", |_| None).unwrap(),
+            "no launcher: no write"
+        );
+        assert_eq!(
+            std::fs::read_dir(&d).unwrap().count(),
+            1,
+            "no temp file is left behind"
+        );
+        std::fs::write(&f, "not json").unwrap();
+        assert!(!sync_channel(&d, "stable", under_launcher).unwrap());
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "not json");
         std::fs::remove_dir_all(&d).unwrap();
     }
 

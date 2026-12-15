@@ -584,6 +584,16 @@ impl Agent {
         self.adopt_hub_urls(answer.hub_urls.as_ref());
         // A channel chosen on this machine (dl-agent install stable|canary) wins.
         self.channel = crate::optout::channel(&self.opts.data_dir).unwrap_or(answer.channel);
+        // RT-3075: launcher.json was written at boot with the pre-heartbeat channel; follow the real one.
+        match crate::launcher_env::sync_channel(&self.opts.data_dir, &self.channel, |k| {
+            std::env::var(k).ok()
+        }) {
+            Ok(true) => {
+                dl_log::info!("launcher.json channel follows the hub"; channel = %self.channel)
+            }
+            Ok(false) => {}
+            Err(e) => dl_log::warn!("cannot update launcher.json channel"; error = %e),
+        }
         self.heartbeat_seconds = answer.heartbeat_seconds;
         self.next_heartbeat = now + answer.heartbeat_seconds;
         if let Some(c) = answer.config {

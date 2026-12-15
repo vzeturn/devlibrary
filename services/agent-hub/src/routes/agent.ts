@@ -4,7 +4,7 @@ import { MAX_SCHEMA_BYTES, schemaSnapshotBody } from '../domain/schemaDict';
 import { attachBody, commandResultBody, enrollBody, heartbeatBody, MAX_SELFTEST_BYTES, reportsBody, selftestBody } from '../domain/schemas';
 import { HttpError, parseJson, validate } from '../lib/http';
 import { requireSignedAgent } from '../middleware/signature';
-import { commandResult, heartbeat, reports } from '../services/agentApi';
+import { agentChannel, commandResult, heartbeat, reports } from '../services/agentApi';
 import { attach } from '../services/attach';
 import { DIAGNOSTICS_PREFIX, MAX_DIAGNOSTICS_BYTES, storeDiagnostics } from '../services/diagnostics';
 import { enroll } from '../services/enroll';
@@ -79,7 +79,12 @@ agentRoutes.post('/commands/:id/result', async (c) => {
 agentRoutes.get('/releases/:product/:channel', async (c) => {
   const channel = c.req.param('channel');
   if (!CHANNELS.has(channel)) throw new HttpError(404, 'no_release');
-  const text = await manifestText(c.env, c.req.param('product'), channel as 'canary' | 'stable', c.get('agent'), nowSeconds(), parseKind(c.req.query('kind')));
+  const kind = parseKind(c.req.query('kind'));
+  // RT-3075: the 2.x launcher polls the channel in its launcher.json, which can be stale 'stable';
+  // the hub knows the agent's real channel, so a canary agent is upgraded to canary, never the reverse.
+  let served = channel as 'canary' | 'stable';
+  if (served === 'stable' && kind === 'payload' && (await agentChannel(c.env.DB, c.get('agent'))) === 'canary') served = 'canary';
+  const text = await manifestText(c.env, c.req.param('product'), served, c.get('agent'), nowSeconds(), kind);
   return c.body(text, 200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
 });
 
