@@ -147,23 +147,16 @@ func fail(err error) {
 }
 
 func runCheck(root string) error {
-	raw, err := os.ReadFile(filepath.Join(root, baselineFile))
+	ref, label, err := reference(root)
 	if err != nil {
 		return err
-	}
-	var base result
-	if err := json.Unmarshal(raw, &base); err != nil {
-		return fmt.Errorf("%s: %w", baselineFile, err)
 	}
 	cur, err := measure(root, false)
 	if err != nil {
 		return err
 	}
-	fmt.Printf("rust+go %.2f%% (baseline %.2f%%)\n", cur.Pct, base.Pct)
-	if cur.Pct < base.Pct {
-		return fmt.Errorf("Rust/Go share fell from %.2f%% to %.2f%%: port instead of adding foreign code (ADR 0018)", base.Pct, cur.Pct)
-	}
-	return nil
+	fmt.Printf("%s %.4f%% -> branch %.4f%%\n", label, ref, cur.Pct)
+	return decide(ref, cur.Pct)
 }
 
 func runGuard(root string) error {
