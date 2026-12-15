@@ -4971,6 +4971,9 @@
         "bo.inventory.list.trnRange",
         "bo.inventory.list.voucherHeaders",
         "bo.inventory.list.receivingLines",
+        "bo.gl.list.trnOrgRows",
+        "bo.gl.list.jvHeadersPerson",
+        "bo.fixedAsset.list.assetCards",
         "bo.gl.list.voucherHeadersByDate",
         "bo.fixedAsset.list.masterDepartments",
         "bo.fixedAsset.list.masterLocations",
@@ -10513,6 +10516,199 @@
               "nullable": true
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.list.trnOrgRows",
+      "manifest_name": "bo.gl.list.trnOrgRows",
+      "manifest_index": 789,
+      "family": "bo",
+      "area": "gl",
+      "verb": "list",
+      "sub": "trnOrgRows",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GLTRN",
+            "columns": [
+              "AccNo",
+              "JournalNo",
+              "GPeriod",
+              "TrnSeq",
+              "TrnDb",
+              "TrnCr",
+              "TrnDesc",
+              "Sts2",
+              "OrgCurr",
+              "OrgAmount"
+            ],
+            "where": [
+              {
+                "column": "GPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "GPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              },
+              {
+                "column": "AccNo",
+                "op": ">=",
+                "param": {
+                  "name": "accFrom",
+                  "type": "varchar",
+                  "arg": "accFrom",
+                  "size": 20
+                }
+              },
+              {
+                "column": "AccNo",
+                "op": "<",
+                "param": {
+                  "name": "accToExcl",
+                  "type": "varchar",
+                  "arg": "accToExcl",
+                  "size": 20
+                }
+              }
+            ],
+            "order_by": [
+              "AccNo",
+              "GPeriod",
+              "JournalNo",
+              "TrnSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.list.jvHeadersPerson",
+      "manifest_name": "bo.gl.list.jvHeadersPerson",
+      "manifest_index": 790,
+      "family": "bo",
+      "area": "gl",
+      "verb": "list",
+      "sub": "jvHeadersPerson",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "JVoucher",
+            "columns": [
+              "JVNo",
+              "JVPeriod",
+              "JVDate",
+              "JVDesc",
+              "Person"
+            ],
+            "where": [
+              {
+                "column": "JVPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "JVPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              }
+            ],
+            "order_by": [
+              "JVPeriod",
+              "JVNo"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.fixedAsset.list.assetCards",
+      "manifest_name": "bo.fixedAsset.list.assetCards",
+      "manifest_index": 791,
+      "family": "bo",
+      "area": "fixedAsset",
+      "verb": "list",
+      "sub": "assetCards",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "AssetItem",
+            "columns": [
+              "AssetItemCode",
+              "AssetClassCode",
+              "RemarkedName",
+              "PurchaseDate",
+              "ProductionCountry",
+              "ProductionYear",
+              "StartPeriod",
+              "EndPeriod"
+            ],
+            "where": [
+              {
+                "column": "AssetItemCode",
+                "op": ">=",
+                "param": {
+                  "name": "codeFrom",
+                  "type": "varchar",
+                  "arg": "codeFrom",
+                  "size": 35
+                }
+              },
+              {
+                "column": "AssetItemCode",
+                "op": "<=",
+                "param": {
+                  "name": "codeTo",
+                  "type": "varchar",
+                  "arg": "codeTo",
+                  "size": 35
+                }
+              }
+            ],
+            "order_by": [
+              "AssetItemCode"
+            ],
+            "max_rows": 10000
+          }
         }
       ]
     },
