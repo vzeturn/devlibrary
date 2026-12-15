@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "64295f1f79976631d12356d08ad6dd690a4f8088be9a3b0148998d0b7fa7c536",
+  "allowlist_hash": "fdfdf18ecbc9a02f20a495b9a58a0b08255f4bbddc7f24f653acdcd17eb0103d",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -316,6 +316,10 @@
     "SMILE_Bo_InvRcvEntryHeader",
     "SMILE_Bo_InvRcvEntrySave",
     "SMILE_Bo_InvVoidRcvPost",
+    "SMILE_Pur_BoHandoffQueueRun",
+    "SMILE_Pur_BoHandoffListRun",
+    "SMILE_Pur_BoHandoffRun",
+    "SMILE_Pur_BoHandoffScriptVersion",
     "SMILE_Bo_UserDefineDefSave",
     "SMILE_Bo_GlDeleteBudgetHex",
     "SMILE_Bo_GlGetBudget",
@@ -46782,6 +46786,142 @@
               "size": 50
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.list.stockHandoffQueue",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_BoHandoffQueueRun",
+          "params": [
+            {
+              "name": "ClerkId",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "MaxRows",
+              "type": "int",
+              "arg": "maxRows"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.list.stockHandoffs",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_BoHandoffListRun",
+          "params": [
+            {
+              "name": "ClerkId",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "MaxRows",
+              "type": "int",
+              "arg": "maxRows"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.handoff.stockVoucher",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_BoHandoffRun",
+          "params": [
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64
+            },
+            {
+              "name": "VSeq",
+              "type": "bigint",
+              "arg": "vSeq"
+            },
+            {
+              "name": "Fingerprint",
+              "type": "varchar",
+              "arg": "fingerprint",
+              "size": 64
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "FoClerkId",
+              "type": "varchar",
+              "arg": "foClerkId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.get.stockHandoffScriptVersion",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 10000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Pur_BoHandoffScriptVersion",
+          "params": []
         }
       ]
     }
