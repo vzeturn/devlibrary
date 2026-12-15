@@ -5,6 +5,7 @@
   "description": "Control plane for dl-agent: enrolment, signed heartbeats, commands, problem reports, releases and the canary gate.",
   "scripts": {
     "dev": "wrangler dev",
+    "build:wasm": "bash scripts/build-wasm.sh",
     "typecheck": "tsgo --noEmit && tsgo --noEmit -p test",
     "typecheck:tsc": "tsc --noEmit && tsc --noEmit -p test",
     "lint": "oxlint src test scripts",

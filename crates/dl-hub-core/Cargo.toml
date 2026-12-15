@@ -1,0 +1,28 @@
+[package]
+name = "dl-hub-core"
+description = "Pure agent-hub decisions (update-offer lanes, rollout bucket, version compare) compiled to wasm32 for the Cloudflare Worker."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+readme = "README.md"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+dl-hash.workspace = true
+
+# Same as the workspace table, kept local only so abi.rs may opt in to unsafe (raw wasm ABI).
+[lints.rust]
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+missing_docs = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "warn"
