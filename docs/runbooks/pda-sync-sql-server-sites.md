@@ -5,9 +5,9 @@ SMILE POS runs on SQL Server. Mode switching itself is in `pda-sync-registry-swi
 
 ## Supported servers
 
-- SQL Server 2017 and 2022 are the versions the live tests run on (`scripts/live-sql.sh` defaults to
+- SQL Server 2017 and 2022 are the versions the live tests run on (`go run -C tools/dlops . live-sql` defaults to
   `2022-latest` and `2017-latest`). Any other version is untested: run the live tests on that tag first
-  (`scripts/pda-sync/live-sql.sh <tag>`).
+  (`go run -C tools/dlops . live-sql <tag>`).
 - SQL Server 2008 and 2008 R2 (major 10, RT-2467/RT-2494 An Lam): the preflight accepts major 10 and the
   enroll bootstrap (scripts 050..270 and the narrowing probes) uses only 2008 T-SQL (`sp_addrolemember`,
   `sp_droprolemember`, `IS_MEMBER`). `tests/sql_2008_compat.rs` fails on any 2012+ only construct in those
@@ -39,9 +39,9 @@ SMILE POS runs on SQL Server. Mode switching itself is in `pda-sync-registry-swi
 
    ```
    HEAVY_REMOTE=1 ~/.claude/scripts/heavy.sh --submit --rt RT-x -- \
-     env PDA_SYNC_TEST_SQL_MODE=legacy bash scripts/pda-sync/live-sql-host.sh <test binaries>
+     env PDA_SYNC_TEST_SQL_MODE=legacy bash go run -C tools/dlops . live-sql-host <test binaries>
    HEAVY_REMOTE=1 ~/.claude/scripts/heavy.sh --submit --rt RT-x -- \
-     env PDA_SYNC_TEST_SQL_MODE=registry bash scripts/pda-sync/live-sql-host.sh <test binaries>
+     env PDA_SYNC_TEST_SQL_MODE=registry bash go run -C tools/dlops . live-sql-host <test binaries>
    ```
 
    The test binaries are every `tests/*_sql.rs`, `tests/*_live*.rs` and `tests/live_*.rs`.

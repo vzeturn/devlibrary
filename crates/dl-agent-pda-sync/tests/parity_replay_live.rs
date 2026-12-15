@@ -7,7 +7,7 @@
 //! RT-2195 report, the agent is not changed here.
 //!
 //! Gated on `PDA_SYNC_TEST_SQL`; run with `--test-threads=1`:
-//! `scripts/pda-sync/live-sql-host.sh parity_replay_live`.
+//! `go run -C tools/dlops . live-sql-host parity_replay_live`.
 
 mod live_support;
 mod parity_allow;

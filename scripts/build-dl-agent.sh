@@ -30,6 +30,34 @@
 # dl-tls loads the system libssl with dlopen, and a static glibc next to the libc that
 # libssl pulls in crashed in OpenSSL when two threads opened TLS at once (1.2.0 canary).
 set -euo pipefail
+
+# Release key guard (RT-3608: ported to `dlops check-release-keys` on hosts; this container-side copy
+# exists because the build image has no Go). Same rules: every key entry is rel-20xx:<key> and the
+# current signing key id (DL_AGENT_REQUIRE_KEY_ID, default rel-2027) is present; keys are never printed.
+key_guard() {
+  local need=${DL_AGENT_REQUIRE_KEY_ID:-rel-2027} mode=$1 e
+  shift
+  case $mode in
+  env)
+    [ -n "${1:-}" ] || { echo "release key guard: DL_AGENT_RELEASE_KEYS is empty: refusing a release build that no agent could verify updates for" >&2; exit 1; }
+    local es cur=0
+    IFS=, read -ra es <<<"$1"
+    for e in "${es[@]}"; do
+      e=${e//[[:space:]]/}
+      [ -n "$e" ] || continue
+      [[ $e =~ ^rel-20[0-9]{2}:[A-Za-z0-9+/=_-]{43,}$ ]] || { echo "release key guard: malformed DL_AGENT_RELEASE_KEYS entry (want rel-20xx:<key>)" >&2; exit 1; }
+      [[ $e == "$need":* ]] && cur=1
+    done
+    [ $cur = 1 ] || { echo "release key guard: DL_AGENT_RELEASE_KEYS lacks the current signing key $need" >&2; exit 1; }
+    ;;
+  bin)
+    for e in "$@"; do
+      LC_ALL=C grep -aqE 'rel-20[0-9]{2}:[A-Za-z0-9+/=_-]{43,}' "$e" || { echo "release key guard: $e has no compiled-in release key: refusing to publish" >&2; exit 1; }
+      LC_ALL=C grep -aqE "$need:[A-Za-z0-9+/=_-]{43,}" "$e" || { echo "release key guard: $e does not embed the current signing key $need: refusing to publish" >&2; exit 1; }
+    done
+    ;;
+  esac
+}
 fault=
 migration=
 if [ "${1:-}" = --migration ]; then
@@ -64,7 +92,7 @@ if [ -n "$migration" ]; then
 fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 keys=${DL_AGENT_RELEASE_KEYS-$(cat "$HOME/.config/devlibrary-agent-hub/release.pub" 2>/dev/null || true)}
-DL_AGENT_RELEASE_KEYS=$keys "$root/scripts/release/check-release-keys.sh" env
+key_guard env "$keys"
 image=dl-agent-xbuild:local
 native=${DL_XBUILD_NATIVE:-}
 # The zero-prompt `einvoice-enroll` default SQL password is compiled in from this variable.
@@ -196,7 +224,7 @@ for t in "${targets[@]}"; do
   build_bin "$version" -p dl-agent-bin --bin dl-agent $feat
   mkdir -p "$root/$out/$t"
   cp "$root/target/xbuild/$triple/release/dl-agent$exe" "$root/$out/$t/dl-agent$exe"
-  "$root/scripts/release/check-release-keys.sh" bin "$root/$out/$t/dl-agent$exe"
+  key_guard bin "$root/$out/$t/dl-agent$exe"
   check_image
   if [ -z "$exe" ]; then
     # Must stay dynamically linked (see above) and start in the build image.

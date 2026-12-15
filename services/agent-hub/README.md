@@ -259,7 +259,7 @@ hash in `schema_snapshots`, so each SMILE version seen on a site stays on record
 
 ```sh
 go run -C tools/dlops . schema expected-objects [agent_id ...] > coverage.json
-( . scripts/release/lib.sh; admin POST /admin/schema/coverage -H 'content-type: application/json' --data-binary @coverage.json ) \
+( . tools/dlops/rellib.go; admin POST /admin/schema/coverage -H 'content-type: application/json' --data-binary @coverage.json ) \
   | go run -C tools/dlops . schema coverage-gaps
 ```
 

@@ -47,15 +47,24 @@ func flagValue(args []string, f, def string) string {
 }
 
 var commands = map[string]func([]string) error{
-	"latency":       cmdLatency,
-	"ops-registry":  cmdOpsRegistry,
-	"perf":          cmdPerf,
-	"schema":        cmdSchema,
-	"sr-sql-ro":     cmdSrSqlRo,
-	"cargo-run":     cmdCargoRun,
-	"pda-sync-gate": cmdGate,
-	"twin":          func(a []string) error { return exitCode(runTwin(a)) },
-	"vault":         vaultMain}
+	"latency":            cmdLatency,
+	"ops-registry":       cmdOpsRegistry,
+	"perf":               cmdPerf,
+	"rel":                cmdRel,
+	"canary":             cmdCanary,
+	"warm-setup":         cmdWarmSetup,
+	"client-copy":        cmdClientCopy,
+	"live-sql":           cmdLiveSQL,
+	"live-sql-host":      cmdLiveSQLHost,
+	"live-sql-docker":    cmdLiveSQLDocker,
+	"fly-build":          cmdFlyBuild,
+	"check-release-keys": cmdCheckReleaseKeys,
+	"schema":             cmdSchema,
+	"sr-sql-ro":          cmdSrSqlRo,
+	"cargo-run":          cmdCargoRun,
+	"pda-sync-gate":      cmdGate,
+	"twin":               func(a []string) error { return exitCode(runTwin(a)) },
+	"vault":              vaultMain}
 
 func main() {
 	if len(os.Args) < 2 {

@@ -6,7 +6,7 @@ name: parity-oracle
 # - parity-live replays the scenarios on SQL Server 2022 when a PR changes the agent SQL
 #   (commands, sql assets, scenarios, the live test support, the oracle or dl-tds), and always on main.
 #   PDA_SYNC_TEST_SQL_REQUIRED=1 turns a missing SQL server into a failed test, never a skip,
-#   and live-sql-host.sh exits 2 when the container does not come up.
+#   and dlops live-sql-host exits 2 when the container does not come up.
 #   A PR outside the filter gets a visible notice that the live replay did not run.
 
 on:
@@ -59,4 +59,4 @@ jobs:
         if: steps.filter.outputs.run == 'true'
         env:
           PDA_SYNC_TEST_SQL_REQUIRED: "1"
-        run: scripts/pda-sync/live-sql-host.sh parity_replay_live parity_oracle_live
+        run: go run -C tools/dlops . live-sql-host parity_replay_live parity_oracle_live

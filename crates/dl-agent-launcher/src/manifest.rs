@@ -211,7 +211,7 @@ impl PackageManifest {
             .map_err(|_| Error::Signature("bad signature".into()))
     }
 
-    /// Parses and verifies what the hub serves: the release manifest `scripts/release/rel.sh`
+    /// Parses and verifies what the hub serves: the release manifest `go run -C tools/dlops . rel`
     /// signs (`artifacts` list, signed `kind`, absent = payload), picking the build for `target`
     /// (else `any`), or the flat package manifest. In the first case `signature` covers the
     /// whole release document, so it cannot be re-checked with [`PackageManifest::verify`].
