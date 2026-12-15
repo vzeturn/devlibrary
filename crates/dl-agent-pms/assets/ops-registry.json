@@ -10276,7 +10276,7 @@
       "area": "gl",
       "verb": "post",
       "sub": "arap",
-      "contract_ver": 1,
+      "contract_ver": 2,
       "kind": "write",
       "target": "BO",
       "target_db": "SMILE_BO",
@@ -10358,6 +10358,11 @@
               "arg": "wsid",
               "size": 200,
               "nullable": true
+            },
+            {
+              "name": "ExpectedDocVer",
+              "type": "int",
+              "arg": "expectedDocVer"
             }
           ]
         }
@@ -10371,7 +10376,7 @@
       "area": "gl",
       "verb": "unpost",
       "sub": "arap",
-      "contract_ver": 1,
+      "contract_ver": 2,
       "kind": "write",
       "target": "BO",
       "target_db": "SMILE_BO",
@@ -10433,6 +10438,11 @@
               "arg": "hotelId",
               "size": 50,
               "nullable": true
+            },
+            {
+              "name": "ExpectedDocVer",
+              "type": "int",
+              "arg": "expectedDocVer"
             }
           ]
         }
