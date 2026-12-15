@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "07d241b24b6ed2e1f3c4cfb80a5b6745e270a925d6a50b33cb897af0f45b6268",
+  "allowlist_hash": "ff23cb26c809932b216c63253eff1f92d4db8d5ece2eda0b39a5e2da185ece42",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -20,6 +20,7 @@
     "rptRegForeigners",
     "rptReservMasterList",
     "rptRoomDiscrepancy",
+    "SMILE_Fo_CreateReservation",
     "SMILE_Fo_PostPosBatch",
     "SMILE_Pos_AddPayment",
     "SMILE_Pos_ClaimPost",
@@ -44465,6 +44466,133 @@
               "ReportDate"
             ]
           }
+        }
+      ]
+    },
+    {
+      "name": "fo.reservation.create.booking",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Fo_CreateReservation",
+          "params": [
+            {
+              "name": "CreateKey",
+              "type": "varchar",
+              "arg": "createKey",
+              "size": 64
+            },
+            {
+              "name": "RoomType",
+              "type": "varchar",
+              "arg": "roomType",
+              "size": 10
+            },
+            {
+              "name": "ArrivalDate",
+              "type": "date",
+              "arg": "arrivalDate"
+            },
+            {
+              "name": "DepartureDate",
+              "type": "date",
+              "arg": "departureDate"
+            },
+            {
+              "name": "NumAdult",
+              "type": "int",
+              "arg": "numAdult"
+            },
+            {
+              "name": "NumChild",
+              "type": "int",
+              "arg": "numChild"
+            },
+            {
+              "name": "LastName",
+              "type": "varchar",
+              "arg": "lastName",
+              "size": 500
+            },
+            {
+              "name": "FirstName",
+              "type": "varchar",
+              "arg": "firstName",
+              "size": 500,
+              "nullable": true
+            },
+            {
+              "name": "TitleCode",
+              "type": "varchar",
+              "arg": "titleCode",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "Tel",
+              "type": "varchar",
+              "arg": "tel",
+              "size": 255,
+              "nullable": true
+            },
+            {
+              "name": "Mail",
+              "type": "varchar",
+              "arg": "mail",
+              "size": 255,
+              "nullable": true
+            },
+            {
+              "name": "RateCode",
+              "type": "varchar",
+              "arg": "rateCode",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "RateAmount",
+              "type": "varchar",
+              "arg": "rateAmount",
+              "size": 32,
+              "nullable": true
+            },
+            {
+              "name": "HotelId",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "ClerkId",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "BookStatus",
+              "type": "int",
+              "arg": "bookStatus",
+              "nullable": true
+            },
+            {
+              "name": "ConfirmOverbook",
+              "type": "bit",
+              "arg": "confirmOverbook",
+              "nullable": true
+            },
+            {
+              "name": "ConfirmGuestConflict",
+              "type": "bit",
+              "arg": "confirmGuestConflict",
+              "nullable": true
+            }
+          ]
         }
       ]
     }
