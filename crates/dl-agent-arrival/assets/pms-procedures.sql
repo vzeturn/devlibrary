@@ -1524,14 +1524,18 @@ BEGIN
 
     -- RT-1431: join on the code AND the sub code, both trimmed and without padding (NULL, blank, 0 and 00 are sub 0).
     -- Another sub code of the same code is never taken: no match falls back to sub 0, then to the line's own text.
-    SELECT K.CodeKey, K.SubKey, TC.Description, TC.TransactionGroup
+    SELECT K.CodeKey, K.SubKey, TC.Description, TC.TransactionGroup, S0.Description AS Sub0Description
     INTO #bk
     FROM (SELECT DISTINCT FT.CodeKey, FT.SubKey FROM #bl FT) K
     OUTER APPLY (SELECT TOP 1 T.Description, T.TransactionGroup FROM dbo.TransactionCode T WITH (NOLOCK)
                  WHERE LTRIM(RTRIM(CAST(T.TransactionCode AS varchar(20)))) = K.CodeKey
                    AND (CASE WHEN LTRIM(RTRIM(CAST(T.TransactionSubCode AS varchar(20)))) = '' THEN '0' ELSE ISNULL(NULLIF(REPLACE(LTRIM(REPLACE(LTRIM(RTRIM(CAST(T.TransactionSubCode AS varchar(20)))), '0', ' ')), ' ', '0'), ''), '0') END = K.SubKey
                         OR CASE WHEN LTRIM(RTRIM(CAST(T.TransactionSubCode AS varchar(20)))) = '' THEN '0' ELSE ISNULL(NULLIF(REPLACE(LTRIM(REPLACE(LTRIM(RTRIM(CAST(T.TransactionSubCode AS varchar(20)))), '0', ' ')), ' ', '0'), ''), '0') END = '0')
-                 ORDER BY CASE WHEN CASE WHEN LTRIM(RTRIM(CAST(T.TransactionSubCode AS varchar(20)))) = '' THEN '0' ELSE ISNULL(NULLIF(REPLACE(LTRIM(REPLACE(LTRIM(RTRIM(CAST(T.TransactionSubCode AS varchar(20)))), '0', ' ')), ' ', '0'), ''), '0') END = K.SubKey THEN 0 ELSE 1 END) TC;
+                 ORDER BY CASE WHEN CASE WHEN LTRIM(RTRIM(CAST(T.TransactionSubCode AS varchar(20)))) = '' THEN '0' ELSE ISNULL(NULLIF(REPLACE(LTRIM(REPLACE(LTRIM(RTRIM(CAST(T.TransactionSubCode AS varchar(20)))), '0', ' ')), ' ', '0'), ''), '0') END = K.SubKey THEN 0 ELSE 1 END) TC
+    -- RT-2955: the code's own text (sub code 0), the way SMILE's folio prints it, whatever sub code the line was posted with.
+    OUTER APPLY (SELECT TOP 1 T0.Description FROM dbo.TransactionCode T0 WITH (NOLOCK)
+                 WHERE LTRIM(RTRIM(CAST(T0.TransactionCode AS varchar(20)))) = K.CodeKey
+                   AND CASE WHEN LTRIM(RTRIM(CAST(T0.TransactionSubCode AS varchar(20)))) = '' THEN '0' ELSE ISNULL(NULLIF(REPLACE(LTRIM(REPLACE(LTRIM(RTRIM(CAST(T0.TransactionSubCode AS varchar(20)))), '0', ' ')), ' ', '0'), ''), '0') END = '0') S0;
 
     SELECT
         FT.FolioNum,
@@ -1554,7 +1558,9 @@ BEGIN
         TC.TransactionGroup AS TransactionGroup, -- RT-1496: 2 payment, 3 transfer: printed as paid, not as a discount
         -- RT-2091: the line's remark (FolioTransaction.Comment, TCVN-3 like Description), printed in the folio's Note
         -- column. Not part of the bill hash; an older agent's procedure has no Note and the column stays empty.
-        NULLIF(LTRIM(RTRIM(dbo.fTCVNToUnicode(ISNULL(FT.Comment, N'')))), N'') AS Note
+        NULLIF(LTRIM(RTRIM(dbo.fTCVNToUnicode(ISNULL(FT.Comment, N'')))), N'') AS Note,
+        -- RT-2955: the transaction code's sub-0 description (the Muine folio prints it instead of the merged sub code names).
+        NULLIF(LTRIM(RTRIM(dbo.fTCVNToUnicode(ISNULL(TC.Sub0Description, '')))), '') AS CodeDescription
     FROM #bl FT
     LEFT JOIN #bk TC ON TC.CodeKey = FT.CodeKey AND TC.SubKey = FT.SubKey
     ORDER BY FT.TransactionDate;

@@ -135,8 +135,9 @@ fn bill_procedure_returns_the_line_note() {
         "TC.TransactionGroup AS TransactionGroup, -- RT-1496: 2 payment, 3 transfer: printed as paid, not as a discount\n"
     ));
     assert!(select.contains(
-        "        NULLIF(LTRIM(RTRIM(dbo.fTCVNToUnicode(ISNULL(FT.Comment, N'')))), N'') AS Note\n    FROM #bl FT\n"
+        "        NULLIF(LTRIM(RTRIM(dbo.fTCVNToUnicode(ISNULL(FT.Comment, N'')))), N'') AS Note,\n"
     ));
+    assert!(select.contains("AS CodeDescription\n    FROM #bl FT\n"));
 }
 
 /// RT-2111: srCI_FolioInformation returns the booking's company (Folio.CompanyName) and the first non-cancelled
@@ -151,4 +152,20 @@ fn folio_information_returns_company_and_guest_address() {
     assert!(sql.contains(
         "    OUTER APPLY (\n        SELECT TOP 1 NULLIF(LTRIM(RTRIM(dbo.fTCVNToUnicode(ISNULL(A.Address1, N'')))), N'') AS GuestAddress\n        FROM dbo.AdditionalName A WITH (NOLOCK)\n        WHERE A.FolioNum = F.FolioNum AND ISNULL(A.ACancelNum, 0) = 0\n        ORDER BY A.IdAddition\n    ) GA\n    WHERE F.FolioNum = @FolioNum;"
     ));
+}
+
+/// RT-3494 / RT-2955: the bill procedure returns the transaction code's sub-0 text as `CodeDescription`
+/// (checkin commit ef788400), so a Check-In bill shows the revenue name, not the merged sub code names.
+#[test]
+fn bill_procedure_returns_the_code_description_of_sub_code_zero() {
+    let bill = bill_batch();
+    assert!(
+        bill.contains("Sub0Description"),
+        "the sub-0 OUTER APPLY is missing"
+    );
+    assert!(bill.contains("OUTER APPLY (SELECT TOP 1 T0.Description FROM dbo.TransactionCode"));
+    assert!(
+        bill.contains("AS CodeDescription"),
+        "the CodeDescription column is missing"
+    );
 }
