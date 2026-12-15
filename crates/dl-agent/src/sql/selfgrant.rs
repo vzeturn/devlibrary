@@ -24,6 +24,8 @@ use crate::Error;
 
 /// Config key of the setting (module section of `sql`).
 pub const SETTING_KEY: &str = "sql_self_grant";
+/// Logins the agent never creates users for or changes (same list as the restore-test verb).
+pub const PROTECTED_USERS: [&str; 2] = ["smile", "smilepms"];
 /// Optional extra roles the module section may declare (only [`EXTRA_ROLES`] are honoured).
 pub const ROLES_KEY: &str = "sql_self_grant_roles";
 /// Problem report code.
@@ -476,6 +478,14 @@ pub fn repair(req: &Request<'_>, candidates: &[Candidate], opener: &dyn Opener) 
     if !triggers(req.number) {
         return Outcome::new(req, Status::NoChange);
     }
+    if PROTECTED_USERS
+        .iter()
+        .any(|p| req.user.eq_ignore_ascii_case(p))
+    {
+        let mut out = Outcome::new(req, Status::Failed);
+        out.error = Some(format!("{} is a protected login: left untouched", req.user));
+        return out;
+    }
     let mut notes = Vec::new();
     for cand in candidates {
         let mut session = match opener.open(cand) {
@@ -578,6 +588,19 @@ pub fn candidates(
     env: &dyn Fn(&str) -> Option<String>,
     build_password: &str,
 ) -> Vec<Candidate> {
+    candidates_with(doc, db, service, env, build_password, None)
+}
+
+/// [`candidates`] with the server to use for the default login when `sql.json` declares no
+/// database to take it from (the installer, RT-3438).
+pub fn candidates_with(
+    doc: &Value,
+    db: &str,
+    service: &str,
+    env: &dyn Fn(&str) -> Option<String>,
+    build_password: &str,
+    fallback: Option<dl_tds::Config>,
+) -> Vec<Candidate> {
     let mut out: Vec<Candidate> = Vec::new();
     let mut seen: Vec<(String, String)> = Vec::new();
     let mut base: Option<dl_tds::Config> = None;
@@ -616,7 +639,7 @@ pub fn candidates(
     let password = env(DEFAULT_PASSWORD_ENV)
         .filter(|v| !v.is_empty())
         .unwrap_or_else(|| build_password.to_string());
-    if let Some(base) = base.or_else(|| first_config(doc))
+    if let Some(base) = base.or_else(|| first_config(doc)).or(fallback)
         && !password.is_empty()
         && !user.eq_ignore_ascii_case(service)
     {
@@ -633,6 +656,13 @@ fn first_config(doc: &Value) -> Option<dl_tds::Config> {
         .as_object()?
         .iter()
         .find_map(|(_, e)| secret::resolve(e).ok()?.0.parse().ok())
+}
+
+/// One of the SMILE databases the modules use (any case).
+pub fn is_smile_db(db: &str) -> bool {
+    super::setup::SMILE_DATABASES
+        .iter()
+        .any(|d| d.eq_ignore_ascii_case(db))
 }
 
 /// The whole live repair for `db` declared in the data directory's `sql.json`.
@@ -668,6 +698,17 @@ pub fn run_live(
             Err(e) => return fail("", format!("connection string: {e}")),
         },
         Some(Err(e)) => return fail("", e.to_string()),
+        // A SMILE database the modules need counts as declared (RT-3438): it lives on the
+        // server of any declared database, signed in as the same login.
+        None if is_smile_db(db) => match first_config(&doc) {
+            Some(c) => c.with_database(db),
+            None => {
+                return fail(
+                    "",
+                    format!("{db} is not declared and sql.json has no server"),
+                );
+            }
+        },
         None => return fail("", format!("{db} is not declared")),
     };
     let user = service_user(&cfg);

@@ -26,6 +26,7 @@ pub mod pool;
 pub mod probe;
 pub mod secret;
 pub mod selfgrant;
+pub mod selfgrant_install;
 pub mod setup;
 pub mod survey;
 pub mod transport;
