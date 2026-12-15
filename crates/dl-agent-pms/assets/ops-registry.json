@@ -4977,6 +4977,8 @@
         "bo.fixedAsset.list.assetAccounts",
         "bo.inventory.list.trnRange",
         "bo.inventory.list.voucherHeaders",
+        "bo.inventory.list.trnDetail",
+        "bo.gl.list.jvDescByPeriod",
         "bo.inventory.list.receivingLines",
         "bo.gl.list.trnOrgRows",
         "bo.gl.list.jvHeadersPerson",
@@ -54494,6 +54496,130 @@
             "order_by": [
               "CheckNo",
               "ITrnSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.list.trnDetail",
+      "manifest_name": "bo.inventory.list.trnDetail",
+      "manifest_index": 795,
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "trnDetail",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "INVTrn",
+            "columns": [
+              "ITrnSeq",
+              "IPeriod",
+              "ITrnCode",
+              "ITrnSub",
+              "VoucherNo",
+              "ICode",
+              "RVC",
+              "WithRVC",
+              "TrnQty",
+              "IUnit",
+              "Amount",
+              "DbAcc",
+              "CrAcc",
+              "StsCode"
+            ],
+            "where": [
+              {
+                "column": "IPeriod",
+                "op": ">=",
+                "param": {
+                  "name": "fromPeriod",
+                  "type": "int",
+                  "arg": "fromPeriod"
+                }
+              },
+              {
+                "column": "IPeriod",
+                "op": "<=",
+                "param": {
+                  "name": "toPeriod",
+                  "type": "int",
+                  "arg": "toPeriod"
+                }
+              },
+              {
+                "column": "RVC",
+                "op": ">=",
+                "param": {
+                  "name": "rvcFrom",
+                  "type": "int",
+                  "arg": "rvcFrom"
+                }
+              },
+              {
+                "column": "RVC",
+                "op": "<=",
+                "param": {
+                  "name": "rvcTo",
+                  "type": "int",
+                  "arg": "rvcTo"
+                }
+              }
+            ],
+            "order_by": [
+              "IPeriod",
+              "ITrnSeq"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "bo.gl.list.jvDescByPeriod",
+      "manifest_name": "bo.gl.list.jvDescByPeriod",
+      "manifest_index": 796,
+      "family": "bo",
+      "area": "gl",
+      "verb": "list",
+      "sub": "jvDescByPeriod",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "JVoucher",
+            "columns": [
+              "JVSeq",
+              "JVNo",
+              "JVPeriod",
+              "JVDesc"
+            ],
+            "where": [
+              {
+                "column": "JVPeriod",
+                "op": "=",
+                "param": {
+                  "name": "period",
+                  "type": "int",
+                  "arg": "period"
+                }
+              }
+            ],
+            "order_by": [
+              "JVSeq"
             ],
             "max_rows": 10000
           }
