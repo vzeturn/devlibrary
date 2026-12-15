@@ -21,6 +21,22 @@ func TestDecide(t *testing.T) {
 	}
 }
 
+func TestCacheKeyMissesOnConfigChange(t *testing.T) {
+	a := cacheKey("abc", "vendor,dist", "scc 3.0")
+	if a != cacheKey("abc", "vendor,dist", "scc 3.0") {
+		t.Fatal("key not stable")
+	}
+	if a == cacheKey("abc", "vendor", "scc 3.0") {
+		t.Fatal("excludes change must miss cache")
+	}
+	if a == cacheKey("abc", "vendor,dist", "scc 3.1") {
+		t.Fatal("scc version change must miss cache")
+	}
+	if a == cacheKey("abd", "vendor,dist", "scc 3.0") {
+		t.Fatal("sha change must miss cache")
+	}
+}
+
 func TestMergeBaseMissingOrigin(t *testing.T) {
 	if _, err := mergeBaseSha(t.TempDir()); err == nil {
 		t.Fatal("expected error outside a repo / without origin/main")

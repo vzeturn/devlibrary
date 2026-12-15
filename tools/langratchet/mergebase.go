@@ -1,13 +1,40 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 )
+
+// classifyVersion must be bumped whenever counting rules (countedLangs, summarize) change.
+const classifyVersion = "1"
+
+// cacheKey binds a cached measurement to the sha and to everything that shapes the number.
+func cacheKey(sha, excludes, sccVersion string) string {
+	var langs []string
+	for l, ok := range countedLangs {
+		if ok {
+			langs = append(langs, l)
+		}
+	}
+	sort.Strings(langs)
+	h := sha256.Sum256([]byte(strings.Join([]string{excludes, sccVersion, classifyVersion, strings.Join(langs, ",")}, "\x00")))
+	return sha + "-" + hex.EncodeToString(h[:6])
+}
+
+func sccVersion() string {
+	out, err := exec.Command(sccBin(), "--version").Output()
+	if err != nil {
+		return "unknown"
+	}
+	return strings.TrimSpace(string(out))
+}
 
 // tolerance is the allowed drop in percentage points (rounding noise between trees).
 const tolerance = 0.01
@@ -52,7 +79,7 @@ func measureCommit(root, sha string) (*result, error) {
 		if !filepath.IsAbs(d) {
 			d = filepath.Join(root, d)
 		}
-		cacheFile = filepath.Join(d, "langratchet-cache", sha+".json")
+		cacheFile = filepath.Join(d, "langratchet-cache", cacheKey(sha, sccExclude, sccVersion())+".json")
 		if b, err := os.ReadFile(cacheFile); err == nil {
 			var r result
 			if json.Unmarshal(b, &r) == nil {
@@ -78,6 +105,8 @@ func measureCommit(root, sha string) (*result, error) {
 		return nil, err
 	}
 	if err := arch.Run(); err != nil {
+		_ = tar.Process.Kill()
+		_ = tar.Wait()
 		return nil, fmt.Errorf("git archive %s: %w", sha, err)
 	}
 	if err := tar.Wait(); err != nil {
