@@ -15,14 +15,20 @@ describe('stable request from a canary agent', () => {
   it('serves canary to a canary agent', async () => {
     const agent = await enrollAgent(env, 'c1', { version: '2.0.2' });
     await admin(env, 'PUT', `/admin/agents/${agent.id}/channel`, { channel: 'canary' });
-    const res = await signed(env, agent, 'GET', '/v1/releases/dl-agent/stable');
+    const res = await signed(env, agent, 'GET', '/v1/releases/dl-agent/stable', undefined, { userAgent: 'dl-agent/2.0.0' });
     expect(res.status).toBe(200);
     expect(await res.text()).toBe(manifestText('2.0.3', 'canary', T0 - 100));
   });
 
+  it.each([['dl-agent/1.5.0'], [undefined]])('keeps a canary agent with user-agent %s on stable (local opt-out)', async (userAgent) => {
+    const agent = await enrollAgent(env, 'c3', { version: '1.5.0' });
+    await admin(env, 'PUT', `/admin/agents/${agent.id}/channel`, { channel: 'canary' });
+    expect((await signed(env, agent, 'GET', '/v1/releases/dl-agent/stable', undefined, { userAgent })).status).toBe(404);
+  });
+
   it('keeps a stable agent on stable', async () => {
     const agent = await enrollAgent(env, 's1', { version: '2.0.2' });
-    expect((await signed(env, agent, 'GET', '/v1/releases/dl-agent/stable')).status).toBe(404);
+    expect((await signed(env, agent, 'GET', '/v1/releases/dl-agent/stable', undefined, { userAgent: 'dl-agent/2.0.0' })).status).toBe(404);
   });
 
   it('still holds a canary agent', async () => {

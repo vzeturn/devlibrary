@@ -50,6 +50,7 @@ export interface SignOptions {
   sendBody?: string;
   /** Another hub host (the fallback); the signature covers the path only. */
   base?: string;
+  userAgent?: string;
 }
 
 let nonceCounter = 0;
@@ -65,12 +66,13 @@ export async function signed(env: Env, agent: TestAgent, method: string, path: s
   const canonical = canonicalString(method, path, time, nonce, await sha256Hex(text));
   const key = (opt.signWith ?? agent.keys).privateKey;
   const sig = await crypto.subtle.sign({ name: 'Ed25519' }, key, new TextEncoder().encode(canonical));
-  const headers = {
+  const headers: Record<string, string> = {
     'X-Agent-Id': opt.agentId ?? agent.id,
     'X-Agent-Time': time,
     'X-Agent-Nonce': nonce,
     'X-Agent-Signature': b64(sig),
   };
+  if (opt.userAgent) headers['User-Agent'] = opt.userAgent;
   const init: RequestInit = { method, headers };
   if (body !== undefined) init.body = opt.sendBody ?? text;
   return app.request(`${opt.base ?? URL_BASE}${path}`, init, env);
