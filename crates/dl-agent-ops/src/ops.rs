@@ -1291,6 +1291,8 @@ mod tests {
                 "fo.report.list.dailyOccupancyPace@1",
                 "fo.report.list.revenueDayCounts@1",
                 "fo.reservation.create.booking@1",
+                "fo.stay.update.checkIn@1",
+                "fo.stay.update.checkOut@1",
             ]
         );
         // RT-0528: the clerk login is a keyless, non-idempotent write on vendor LogIn; its

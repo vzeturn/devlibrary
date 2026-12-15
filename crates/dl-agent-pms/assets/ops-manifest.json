@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "ff23cb26c809932b216c63253eff1f92d4db8d5ece2eda0b39a5e2da185ece42",
+  "allowlist_hash": "45a1bdd6c332629f6bf9abc25e9428a8fcd1b8c99d56d05151b2e967a105aafe",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -20,6 +20,8 @@
     "rptRegForeigners",
     "rptReservMasterList",
     "rptRoomDiscrepancy",
+    "SMILE_Fo_CheckIn",
+    "SMILE_Fo_CheckOut",
     "SMILE_Fo_CreateReservation",
     "SMILE_Fo_PostPosBatch",
     "SMILE_Pos_AddPayment",
@@ -44591,6 +44593,119 @@
               "type": "bit",
               "arg": "confirmGuestConflict",
               "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.stay.update.checkIn",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Fo_CheckIn",
+          "params": [
+            {
+              "name": "ReqKey",
+              "type": "varchar",
+              "arg": "reqKey",
+              "size": 64
+            },
+            {
+              "name": "FolioNum",
+              "type": "varchar",
+              "arg": "folioNum",
+              "size": 18
+            },
+            {
+              "name": "RoomCode",
+              "type": "varchar",
+              "arg": "roomCode",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "HotelId",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "ClerkId",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "ConfirmOos",
+              "type": "bit",
+              "arg": "confirmOos",
+              "nullable": true
+            },
+            {
+              "name": "AllowNotReady",
+              "type": "bit",
+              "arg": "allowNotReady",
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fo.stay.update.checkOut",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Fo_CheckOut",
+          "params": [
+            {
+              "name": "ReqKey",
+              "type": "varchar",
+              "arg": "reqKey",
+              "size": 64
+            },
+            {
+              "name": "FolioNum",
+              "type": "varchar",
+              "arg": "folioNum",
+              "size": 18
+            },
+            {
+              "name": "FolioSubNum",
+              "type": "varchar",
+              "arg": "folioSubNum",
+              "size": 10
+            },
+            {
+              "name": "HotelId",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "ClerkId",
+              "type": "varchar",
+              "arg": "clerkId",
+              "size": 10
+            },
+            {
+              "name": "FuturePostings",
+              "type": "varchar",
+              "arg": "futurePostings",
+              "size": 8
             }
           ]
         }
