@@ -13,6 +13,8 @@ const RAMP: u32 = 2;
 const OFFERED: u32 = 3;
 const BUCKET: u32 = 4;
 const IN_ROLLOUT: u32 = 5;
+/// RT-3590: edge preamble (fallback-host gate, `/healthz`); answers `status\nbody`, or `""` to defer to TS.
+const EDGE: u32 = 6;
 
 /// Splits a frame into its arguments; a malformed frame yields none.
 fn args(frame: &[u8]) -> Vec<String> {
@@ -103,6 +105,10 @@ pub fn run(op: u32, frame: &[u8]) -> String {
             .map_or(String::new(), fmt),
         BUCKET => lanes::rollout_bucket(g(0), g(1), g(2)).to_string(),
         IN_ROLLOUT => u8::from(lanes::in_rollout(g(0), g(1), g(2), num(g(3)))).to_string(),
+        EDGE => match crate::edge::decide(g(0), g(1), g(2)) {
+            crate::edge::Edge::Json(status, body) => format!("{status}\n{body}"),
+            crate::edge::Edge::Defer => String::new(),
+        },
         _ => String::new(),
     }
 }
@@ -138,6 +144,22 @@ mod tests {
             "1"
         );
         assert_eq!(run(99, &frame(&[])), "");
+    }
+
+    #[test]
+    fn edge_op_answers_status_and_body_or_defers() {
+        assert_eq!(
+            run(EDGE, &frame(&["GET", "https://a.test/healthz", ""])),
+            "200\n{\"ok\":true}"
+        );
+        assert_eq!(
+            run(
+                EDGE,
+                &frame(&["GET", "https://a.test/admin", "https://b.test"])
+            ),
+            "404\n{\"error\":\"not_found\"}"
+        );
+        assert_eq!(run(EDGE, &frame(&["GET", "https://a.test/admin", ""])), "");
     }
 
     #[test]

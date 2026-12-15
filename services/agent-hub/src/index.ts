@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { nowSeconds, type AppEnv, type Env } from './env';
+import { call as hubCore } from './wasm/hubCore';
 import { hubUrls, primaryHost, servedOnFallback } from './domain/hubUrls';
 import { HttpError, logError } from './lib/http';
 import { NONCE_TTL_SECONDS } from './middleware/signature';
@@ -19,7 +20,10 @@ import { rtRoutes } from './routes/rt';
 export const app = new Hono<AppEnv>();
 
 // The fallback host (workers.dev) serves agents only; admin, bench and products stay on the primary host.
+// RT-3590: Rust (crates/dl-hub-core edge.rs) decides the gate and /healthz; "" means it defers to the TS below.
 app.use('*', async (c, next) => {
+  const edge = hubCore('edge', c.req.method, c.req.url, c.env.HUB_URLS ?? '');
+  if (edge) return c.body(edge.slice(edge.indexOf('\n') + 1), Number(edge.slice(0, edge.indexOf('\n'))) as 200 | 404, { 'Content-Type': 'application/json' });
   const primary = primaryHost(c.env.HUB_URLS);
   const url = new URL(c.req.url);
   if (primary && url.host !== primary && !servedOnFallback(url.pathname)) return c.json({ error: 'not_found' }, 404);
