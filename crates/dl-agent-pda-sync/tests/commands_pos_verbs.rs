@@ -10,8 +10,8 @@ use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
     CommandStatus, MemberPointsBalancePayload, OrderCheckOpenPayload, OrderCheckResult,
     OrderCurrencyTenderPayload, OrderDepositSettlePayload, OrderGiftcardTenderPayload,
-    OrderItemPostPayload, SyncCommand, SyncCommandResult, money_command_types as m,
-    order_aggregate, order_command_types as o,
+    OrderItemPostPayload, OrderTenderForeignPayload, SyncCommand, SyncCommandResult,
+    money_command_types as m, order_aggregate, order_command_types as o,
 };
 use dl_agent_pda_sync::reporting::Logger;
 use dl_agent_pda_sync::util::ctx::Ctx;
@@ -220,6 +220,44 @@ fn a_currency_tender_posts_when_the_parts_add_up() {
     let r = exec(&store, &currency(check, 250_000, 100_000, 160_000, 10_000));
     assert_eq!(r.status, CommandStatus::Applied, "{:?}", r.reason);
     assert_eq!(calls(&store, "currency"), 1);
+}
+
+/// Sample taken from azolo-pda-order 1857fc0a (`wire_fx.rs`), RT-2973; the check number is filled in.
+fn cloud_foreign(check: i64, pay: i64, change: i64) -> SyncCommand {
+    let json = format!(
+        r#"{{"rvc_no":{RVC},"check_no":{check},"cashier":"clerk-7","cr_code":2,"pay_base":{pay},"foreign_amount":10,"change_base":{change},"ex_rate":25000,"reference":"USD"}}"#
+    );
+    let p = OrderTenderForeignPayload::from_json(&json).expect("the cloud payload decodes");
+    command(
+        m::TENDER_FOREIGN,
+        p.to_element(),
+        format!("check:{RVC}:{check}"),
+    )
+}
+
+#[test]
+fn tender_foreign_and_currency_tender_reach_the_same_handler() {
+    let store = FakeStore::new();
+    let check = check_with_item(&store, 250_000);
+    let r = exec(&store, &cloud_foreign(check, 250_000, 0));
+    assert_eq!(r.status, CommandStatus::Applied, "{:?}", r.reason);
+    assert_eq!(calls(&store, "currency"), 1);
+    let store = FakeStore::new();
+    let check = check_with_item(&store, 250_000);
+    let r = exec(&store, &currency(check, 250_000, 0, 250_000, 0));
+    assert_eq!(r.status, CommandStatus::Applied, "{:?}", r.reason);
+    assert_eq!(calls(&store, "currency"), 1);
+}
+
+#[test]
+fn a_bad_tender_foreign_payload_never_reaches_the_store() {
+    let store = FakeStore::new();
+    let check = check_with_item(&store, 250_000);
+    let mut c = cloud_foreign(check, 250_000, 0);
+    c.payload = Json::Null;
+    let r = exec(&store, &c);
+    assert_eq!(r.status, CommandStatus::Rejected);
+    assert_eq!(calls(&store, "currency"), 0);
 }
 
 #[test]

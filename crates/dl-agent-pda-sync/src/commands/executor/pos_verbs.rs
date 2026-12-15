@@ -8,7 +8,7 @@ use super::SiteCommandExecutor;
 use crate::commands::error::Result;
 use crate::contracts::wire::{
     MemberPointsBalancePayload, OrderCurrencyTenderPayload, OrderDepositSettlePayload,
-    OrderGiftcardTenderPayload, SyncCommand, SyncCommandResult,
+    OrderGiftcardTenderPayload, OrderTenderForeignPayload, SyncCommand, SyncCommandResult,
 };
 use crate::util::ctx::Ctx;
 
@@ -46,12 +46,41 @@ impl SiteCommandExecutor {
             Ok(p) => p,
             Err(r) => return Ok(*r),
         };
+        self.post_currency(c, &p, ctx, |r| r)
+    }
+
+    /// `order.tender_foreign` (RT-3599, the cloud's name): the same posting as `order.currency_tender` with no base
+    /// cash; the refusals carry the cloud's reasons (`fx_command_reasons`).
+    pub(super) fn tender_foreign(&self, c: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
+        let p = match self.payload(
+            c,
+            "an order.tender_foreign",
+            OrderTenderForeignPayload::problem,
+        ) {
+            Ok(p) => p.to_currency_tender(),
+            Err(r) => return Ok(*r),
+        };
+        self.post_currency(c, &p, ctx, |r| match r {
+            "currency_unknown" => "currency_not_found",
+            "tender_over_due" => "fx_over_due",
+            "tender_unbalanced" => "fx_change_invalid",
+            other => other,
+        })
+    }
+
+    fn post_currency(
+        &self,
+        c: &SyncCommand,
+        p: &OrderCurrencyTenderPayload,
+        ctx: &Ctx,
+        reason_of: impl Fn(&str) -> &str,
+    ) -> Result<SyncCommandResult> {
         self.run_guarded(
             c,
             &mut |unit, t| {
-                let posted = unit.orders().add_currency(&p, t)?;
+                let posted = unit.orders().add_currency(p, t)?;
                 if let Some(reason) = &posted.reason {
-                    return Ok(self.reject(c, reason));
+                    return Ok(self.reject(c, reason_of(reason)));
                 }
                 self.applied_check(c, unit, p.rvc_no, p.check_no, t, Some(posted.trn_seq), None)
             },

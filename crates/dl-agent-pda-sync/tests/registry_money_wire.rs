@@ -21,7 +21,8 @@ use dl_agent_pda_sync::contracts::wire::{
     OrderCheckVoidClosedPayload, OrderCurrencyTenderPayload, OrderDepositSettlePayload,
     OrderDiscountApplyPayload, OrderDiscountRemovePayload, OrderFocSettlePayload,
     OrderGiftcardTenderPayload, OrderRoomChargePayload, OrderRoundingSetPayload,
-    OrderTenderAddPayload, OrderTenderRemovePayload, OrderTipAddPayload, SyncCommand,
+    OrderTenderAddPayload, OrderTenderForeignPayload, OrderTenderRemovePayload, OrderTipAddPayload,
+    SyncCommand,
 };
 use dl_agent_pda_sync::reporting::Logger;
 use dl_agent_pda_sync::util::ctx::Ctx;
@@ -154,6 +155,21 @@ fn commands() -> Vec<(&'static str, Json)> {
                 foreign_amount: d("10"),
                 foreign_base: d("160000"),
                 change_base: d("10000"),
+            }
+            .to_element(),
+        ),
+        (
+            "order.tender_foreign",
+            OrderTenderForeignPayload {
+                rvc_no,
+                check_no,
+                cashier: cashier.clone(),
+                cr_code: 2,
+                pay_base: d("250000"),
+                foreign_amount: d("10"),
+                change_base: d("10000"),
+                ex_rate: d("16000"),
+                reference: None,
             }
             .to_element(),
         ),
