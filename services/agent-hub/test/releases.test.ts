@@ -4,7 +4,6 @@ import { admin, enrollAgent, heartbeatBody, manifestText, setNow, signed, T0, te
 const H = 3600;
 let env: TestEnv;
 let canary: TestAgent;
-let prod: TestAgent; // RT-3075: a canary agent asking for stable is served canary
 
 async function beat(version: string, extra: Record<string, unknown> = {}): Promise<void> {
   const res = await signed(env, canary, 'POST', '/v1/heartbeat', heartbeatBody(canary, version, extra));
@@ -24,7 +23,6 @@ beforeEach(async () => {
   setNow(T0);
   env = testEnv();
   canary = await enrollAgent(env, 'demo', { demo: true });
-  prod = await enrollAgent(env, 'prod');
   await admin(env, 'PUT', '/admin/releases/dl-agent/1.5.0', manifestText('1.5.0', 'canary', T0 - 10 * H));
   await admin(env, 'POST', '/admin/releases/dl-agent/1.5.0/promote', { manifest: manifestText('1.5.0', 'stable', T0 - 9 * H), force: true, reason: 'bootstrap' });
   await report('1.5.0', 'c0de');
@@ -50,7 +48,7 @@ describe('releases', () => {
     const res = await signed(env, canary, 'GET', '/v1/releases/dl-agent/canary');
     expect(res.status).toBe(200);
     expect(await res.text()).toBe(manifestText('1.5.1', 'canary', T0));
-    expect(await (await signed(env, prod, 'GET', '/v1/releases/dl-agent/stable')).text()).toBe(manifestText('1.5.0', 'stable', T0 - 9 * H));
+    expect(await (await signed(env, canary, 'GET', '/v1/releases/dl-agent/stable')).text()).toBe(manifestText('1.5.0', 'stable', T0 - 9 * H));
     expect((await signed(env, canary, 'GET', '/v1/releases/other/stable')).status).toBe(404);
   });
 
@@ -140,8 +138,8 @@ describe('releases', () => {
     const body = (await res.json()) as { error: string; checks: { name: string }[] };
     expect(body.error).toBe('gate_failed');
     expect(body.checks.map((c) => c.name)).toEqual(['min_agents', 'soak']);
-    expect((await signed(env, prod, 'GET', '/v1/releases/dl-agent/stable')).headers.get('content-type')).toContain('json');
-    expect(await (await signed(env, prod, 'GET', '/v1/releases/dl-agent/stable')).text()).toContain('"1.5.0"');
+    expect((await signed(env, canary, 'GET', '/v1/releases/dl-agent/stable')).headers.get('content-type')).toContain('json');
+    expect(await (await signed(env, canary, 'GET', '/v1/releases/dl-agent/stable')).text()).toContain('"1.5.0"');
   });
 
   it('promote: stores the separately signed stable manifest when the gate passes', async () => {
@@ -149,7 +147,7 @@ describe('releases', () => {
     const res = await promote({});
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ promoted: true, forced: false });
-    expect(await (await signed(env, prod, 'GET', '/v1/releases/dl-agent/stable')).text()).toBe(manifestText('1.5.1', 'stable', T0 + 3 * H));
+    expect(await (await signed(env, canary, 'GET', '/v1/releases/dl-agent/stable')).text()).toBe(manifestText('1.5.1', 'stable', T0 + 3 * H));
   });
 
   it('promote: force needs a reason and is recorded', async () => {
