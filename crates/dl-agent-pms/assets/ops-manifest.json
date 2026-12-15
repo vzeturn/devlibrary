@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "798bd4a1a685fdce91a30720834d25fb00bc39fa1e0dd90ee9bed6b75dc3440e",
+  "allowlist_hash": "48dcb581ec79d7a214f7f744d24374141d42cef8e4738bb372a6f39018087d77",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -257,6 +257,8 @@
     "SMILE_Bo_ArapScriptVersion",
     "SMILE_Bo_ArapApply",
     "SMILE_Bo_ArapMasterSave",
+    "SMILE_Bo_ArapEmsStamp",
+    "SMILE_Bo_ArapGlPullable",
     "SMILE_Bo_ArapRebalance",
     "SMILE_Bo_FaAdjust",
     "SMILE_Bo_FaBatch",
@@ -46242,6 +46244,101 @@
               "type": "varchar",
               "arg": "futurePostings",
               "size": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.save.ems",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_ArapEmsStamp",
+          "params": [
+            {
+              "name": "SaveKey",
+              "type": "varchar",
+              "arg": "saveKey",
+              "size": 64
+            },
+            {
+              "name": "ClientNum",
+              "type": "bigint",
+              "arg": "clientNum"
+            },
+            {
+              "name": "From",
+              "type": "date",
+              "arg": "from"
+            },
+            {
+              "name": "To",
+              "type": "date",
+              "arg": "to"
+            },
+            {
+              "name": "EmsCode",
+              "type": "varchar",
+              "arg": "emsCode",
+              "size": 250,
+              "nullable": true
+            },
+            {
+              "name": "Notes",
+              "type": "varchar",
+              "arg": "notes",
+              "size": 250,
+              "nullable": true
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.list.glPullable",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 10000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_ArapGlPullable",
+          "params": [
+            {
+              "name": "ClientNum",
+              "type": "bigint",
+              "arg": "clientNum"
+            },
+            {
+              "name": "AccNo",
+              "type": "varchar",
+              "arg": "accNo",
+              "size": 20
+            },
+            {
+              "name": "ToPeriod",
+              "type": "int",
+              "arg": "toPeriod"
             }
           ]
         }
