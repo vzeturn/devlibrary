@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../src/index';
-import { hubUrls, MAX_HUB_URLS, primaryHost, servedOnFallback, validHubUrl } from '../src/domain/hubUrls';
+import { hubUrls } from '../src/domain/hubUrls';
 import { ADMIN, createCode, createTenant, enrollAgent, enrollRequest, heartbeatBody, newKeys, setNow, signed, T0, testEnv, type TestEnv } from './helpers';
 
 const LIST = 'https://hub.test, https://agent-hub.example.workers.dev/';
@@ -15,20 +15,13 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('hub host list', () => {
-  it('keeps https (http only on loopback), no credentials or query, deduplicated and capped', () => {
-    expect(validHubUrl(' https://agent.pms.id.vn/ ')).toBe('https://agent.pms.id.vn');
-    expect(validHubUrl('http://127.0.0.1:8787')).toBe('http://127.0.0.1:8787');
-    for (const bad of ['http://agent.pms.id.vn', 'https://u:p@x.test', 'https://x.test/?a=1', 'https://x.test/#f', 'ftp://x', 'x.test']) {
-      expect(validHubUrl(bad), bad).toBeNull();
-    }
+  it('keeps https (http only on loopback), deduplicated and capped', () => {
+    expect(hubUrls(' https://agent.pms.id.vn/ ')).toEqual(['https://agent.pms.id.vn']);
+    expect(hubUrls('http://127.0.0.1:8787')).toEqual(['http://127.0.0.1:8787']);
+    for (const bad of ['http://agent.pms.id.vn', 'https://u:p@x.test', 'https://x.test/?a=1', 'https://x.test/#f', 'ftp://x', 'x.test']) expect(hubUrls(bad), bad).toEqual([]);
     expect(hubUrls('https://a.test,https://a.test/, http://evil.test ,')).toEqual(['https://a.test']);
-    expect(hubUrls(Array.from({ length: 8 }, (_, i) => `https://h${i}.test`).join(','))).toHaveLength(MAX_HUB_URLS);
+    expect(hubUrls(Array.from({ length: 8 }, (_, i) => `https://h${i}.test`).join(','))).toHaveLength(5);
     expect(hubUrls(undefined)).toEqual([]);
-    expect(primaryHost(LIST)).toBe('hub.test');
-    expect(primaryHost('')).toBeNull();
-    expect(servedOnFallback('/v1/heartbeat')).toBe(true);
-    expect(servedOnFallback('/uninstall.ps1')).toBe(true);
-    expect(servedOnFallback('/admin/agents')).toBe(false);
   });
 
   it('hands the list out on enrol and on every heartbeat', async () => {

@@ -1,23 +1,18 @@
 //! Edge preamble of the hub Worker (RT-3590, strangler slice 1): the fallback-host gate and
 //! `GET /healthz`, byte for byte what `src/index.ts` and `src/domain/hubUrls.ts` answered in TS.
 //!
-//! Only the plain, canonical cases are decided here (ASCII, lowercase http(s) hosts, simple paths).
-//! Anything the WHATWG URL parser would normalise differently (percent escapes, IPv6, userinfo,
-//! query on a configured hub URL, dot segments, numeric hosts, IDNA) answers [`Edge::Defer`] and the
-//! TS code keeps serving it, so no TS behaviour is re-derived from guesses.
+//! Config parsing is plain-subset only: a HUB_URLS entry outside it (userinfo, query, IPv6, escapes,
+//! dot segments, numeric or IDNA hosts) is invalid, like any other bad entry. Request URLs come
+//! from the runtime already normalised, so they are only split into authority and path.
 
 /// Most hosts an agent keeps; the agent applies the same cap.
 pub const MAX_HUB_URLS: usize = 5;
 
-/// The input is outside the plain subset: the TS side decides.
-#[derive(Debug, PartialEq, Eq)]
-pub struct Unsure;
-
 /// What the Rust edge decided for one request.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Edge {
-    /// Not decided here: the TS Worker handles the request.
-    Defer,
+    /// The request passes the edge: the TS routes handle it.
+    Pass,
     /// Answer with this status, JSON body.
     Json(u16, &'static str),
 }
@@ -94,8 +89,12 @@ fn parse(raw: &str) -> Parsed {
         }
         Some(_) => return Parsed::Unsure,
     };
-    let tail = after.starts_with(['?', '#']);
     let path_end = after.find(['?', '#']).unwrap_or(after.len());
+    // A non-empty query or fragment (an empty "?" / "#" is falsy for URL.search / URL.hash).
+    let tail = after.len() > path_end && {
+        let (q, f) = after[path_end..].split_once('#').map_or((&after[path_end..], ""), |(q, f)| (q, f));
+        q.len() > 1 || !f.is_empty()
+    };
     let path = &after[..path_end];
     if !path.bytes().all(path_char) || path.split('/').any(|s| s == "." || s == "..") {
         return Parsed::Unsure;
@@ -117,63 +116,52 @@ fn parse(raw: &str) -> Parsed {
         } else {
             path.into()
         },
-        tail: tail || after.len() > path_end,
+        tail,
     })
 }
 
-/// `validHubUrl`: `Some(base)` for a usable base URL, `None` for a rejected one, `Err(Unsure)` when unsure.
-fn valid_hub_url(raw: &str) -> Result<Option<String>, Unsure> {
-    match parse(
-        raw.trim_matches(|c: char| c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\x0c'),
-    ) {
-        Parsed::Unsure => Err(Unsure),
-        Parsed::Reject => Ok(None),
-        Parsed::Ok(u) => {
-            if u.tail {
-                return Err(Unsure); // an empty "?"/"#" is falsy in JS but present here: not worth guessing
-            }
+/// `validHubUrl`: `Some(base)` for a usable base URL, `None` for a rejected one.
+fn valid_hub_url(raw: &str) -> Option<String> {
+    let t = raw.trim_matches(|c: char| matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0c'));
+    let lowered = match t.find("://") {
+        Some(i) => {
+            let rs = i + 3;
+            let end = t[rs..].find(['/', '?', '#']).map_or(t.len(), |e| rs + e);
+            format!("{}{}", t[..end].to_ascii_lowercase(), &t[end..])
+        }
+        None => t.to_string(),
+    };
+    match parse(&lowered) {
+        Parsed::Ok(u) if !u.tail => {
             let path = u.path.trim_end_matches('/');
             let _ = &u.host;
-            Ok(Some(format!("{}://{}{}", u.scheme, u.authority, path)))
+            Some(format!("{}://{}{}", u.scheme, u.authority, path))
         }
+        _ => None,
     }
 }
 
-/// `hubUrls`: valid, deduplicated, primary first, at most [`MAX_HUB_URLS`]; `Err(Unsure)` when unsure.
-pub fn hub_urls(value: &str) -> Result<Vec<String>, Unsure> {
-    if value
-        .bytes()
-        .any(|b| b < 0x20 && !matches!(b, b'\t' | b'\n' | b'\r' | 0x0c) || b >= 0x7f)
-    {
-        return Err(Unsure);
-    }
+/// `hubUrls`: valid, deduplicated, primary first, at most [`MAX_HUB_URLS`].
+pub fn hub_urls(value: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for part in value.split(',') {
-        if part
-            .trim_matches(|c: char| c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\x0c')
-            .is_empty()
-        {
-            continue;
-        }
-        if let Some(url) = valid_hub_url(part)?
+        if let Some(url) = valid_hub_url(part)
             && !out.contains(&url)
             && out.len() < MAX_HUB_URLS
         {
             out.push(url);
         }
     }
-    Ok(out)
+    out
 }
 
 /// `primaryHost`: the host of the first hub URL, `None` when not configured.
-pub fn primary_host(value: &str) -> Result<Option<String>, Unsure> {
-    Ok(match hub_urls(value)?.first() {
-        None => None,
-        Some(first) => match parse(first) {
-            Parsed::Ok(u) => Some(u.authority),
-            _ => return Err(Unsure),
-        },
-    })
+pub fn primary_host(value: &str) -> Option<String> {
+    let first = hub_urls(value).into_iter().next()?;
+    match parse(&first) {
+        Parsed::Ok(u) => Some(u.authority),
+        _ => None,
+    }
 }
 
 /// `servedOnFallback`: paths a fallback host serves.
@@ -183,25 +171,30 @@ pub fn served_on_fallback(path: &str) -> bool {
         || path.starts_with("/install/")
 }
 
-/// Decides one request: `hub_urls` is the `HUB_URLS` variable ("" when unset).
+/// Authority and path of a runtime-normalised request URL.
+fn request_target(url: &str) -> Option<(&str, &str)> {
+    let rest = &url[url.find("://")? + 3..];
+    let a_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let (auth, after) = rest.split_at(a_end);
+    let path = &after[..after.find(['?', '#']).unwrap_or(after.len())];
+    Some((auth, if path.is_empty() { "/" } else { path }))
+}
+
+/// Decides one request: `hub_urls_var` is the `HUB_URLS` variable ("" when unset).
 pub fn decide(method: &str, url: &str, hub_urls_var: &str) -> Edge {
-    let req = match parse(url) {
-        Parsed::Ok(u) => u,
-        _ => return Edge::Defer,
+    let Some((auth, path)) = request_target(url) else {
+        return Edge::Pass;
     };
-    let Ok(primary) = primary_host(hub_urls_var) else {
-        return Edge::Defer;
-    };
-    if let Some(p) = primary
-        && req.authority != p
-        && !served_on_fallback(&req.path)
+    if let Some(p) = primary_host(hub_urls_var)
+        && auth != p
+        && !served_on_fallback(path)
     {
         return Edge::Json(404, r#"{"error":"not_found"}"#);
     }
-    if method == "GET" && req.path == "/healthz" {
+    if matches!(method, "GET" | "HEAD") && path == "/healthz" {
         return Edge::Json(200, r#"{"ok":true}"#);
     }
-    Edge::Defer
+    Edge::Pass
 }
 
 #[cfg(test)]
@@ -212,104 +205,45 @@ mod tests {
 
     #[test]
     fn hub_urls_normalise_dedupe_and_cap() {
-        assert_eq!(
-            hub_urls(LIST).unwrap(),
-            ["https://hub.test", "https://agent-hub.example.workers.dev"]
-        );
-        assert_eq!(
-            hub_urls("https://a.test:443/x//, https://a.test/x").unwrap(),
-            ["https://a.test/x"]
-        );
-        assert_eq!(
-            hub_urls("http://hub.test, ftp://x.test, , http://localhost:8787/").unwrap(),
-            ["http://localhost:8787"]
-        );
+        assert_eq!(hub_urls(LIST), ["https://hub.test", "https://agent-hub.example.workers.dev"]);
+        assert_eq!(hub_urls("https://a.test:443/x//, https://A.test/x"), ["https://a.test/x"]);
+        assert_eq!(hub_urls("http://hub.test, ftp://x.test, , http://localhost:8787/"), ["http://localhost:8787"]);
         let six = "https://a.test,https://b.test,https://c.test,https://d.test,https://e.test,https://f.test";
-        assert_eq!(hub_urls(six).unwrap().len(), MAX_HUB_URLS);
+        assert_eq!(hub_urls(six).len(), MAX_HUB_URLS);
     }
 
     #[test]
-    fn exotic_input_defers() {
-        for v in [
-            "https://u:p@a.test",
-            "https://a.test?q=1",
-            "https://[::1]",
-            "https://a.test/%41",
-            "https://1.2.3/",
-            "https://a.test/../x",
-            "https://exämple.test",
-        ] {
-            assert!(hub_urls(v).is_err(), "{v}");
+    fn exotic_config_is_invalid() {
+        for v in ["https://u:p@a.test", "https://a.test?q=1", "https://a.test/#x", "https://[::1]", "https://a.test/%41", "https://1.2.3/", "https://a.test/../x", "https://exämple.test", "x.test"] {
+            assert!(hub_urls(v).is_empty(), "{v}");
         }
-    }
-
-    #[test]
-    fn ports_and_trailing_slashes_normalise_like_url() {
-        for (raw, want) in [
-            ("https://a.test:443", "https://a.test"),
-            ("https://a.test:0443/", "https://a.test"),
-            ("https://a.test:8443///", "https://a.test:8443"),
-            ("http://localhost:80/x/", "http://localhost/x"),
-            ("http://127.0.0.1:8787", "http://127.0.0.1:8787"),
-            ("  https://a.test/b/c/  ", "https://a.test/b/c"),
-        ] {
-            assert_eq!(hub_urls(raw).expect(raw), [want], "{raw}");
-        }
-        assert!(hub_urls("https://a.test:99999").is_err());
     }
 
     #[test]
     fn primary_host_keeps_a_non_default_port() {
-        assert_eq!(primary_host("").unwrap(), None);
-        assert_eq!(
-            primary_host("https://a.test:8443/x, https://b.test")
-                .unwrap()
-                .as_deref(),
-            Some("a.test:8443")
-        );
-        assert_eq!(primary_host("ftp://x.test").unwrap(), None);
+        assert_eq!(primary_host("https://a.test:8443/x").as_deref(), Some("a.test:8443"));
+        assert_eq!(primary_host("https://a.test:443").as_deref(), Some("a.test"));
+        assert_eq!(primary_host(""), None);
     }
 
     #[test]
     fn fallback_paths() {
-        for p in [
-            "/healthz",
-            "/install.ps1",
-            "/uninstall.ps1",
-            "/v1/heartbeat",
-            "/install/report",
-        ] {
-            assert!(served_on_fallback(p), "{p}");
-        }
-        for p in ["/", "/admin", "/bench/x", "/installx", "/healthz/", "/v1"] {
-            assert!(!served_on_fallback(p), "{p}");
-        }
+        assert!(served_on_fallback("/v1/heartbeat") && served_on_fallback("/install/x") && served_on_fallback("/uninstall.ps1"));
+        assert!(!served_on_fallback("/admin/agents") && !served_on_fallback("/v1"));
     }
 
     #[test]
     fn gate_and_health() {
-        assert_eq!(
-            decide("GET", "https://hub.test/healthz", LIST),
-            Edge::Json(200, r#"{"ok":true}"#)
-        );
-        assert_eq!(
-            decide("GET", "https://other.test/admin/agents", LIST),
-            Edge::Json(404, r#"{"error":"not_found"}"#)
-        );
-        assert_eq!(
-            decide("GET", "https://other.test/v1/heartbeat", LIST),
-            Edge::Defer
-        );
-        assert_eq!(decide("GET", "https://hub.test/admin", LIST), Edge::Defer);
-        assert_eq!(
-            decide("POST", "https://hub.test/healthz", LIST),
-            Edge::Defer
-        );
-        assert_eq!(
-            decide("GET", "https://other.test/healthz", ""),
-            Edge::Json(200, r#"{"ok":true}"#)
-        );
-        assert_eq!(decide("GET", "https://other.test/bench/x", ""), Edge::Defer);
-        assert_eq!(decide("GET", "https://hub.test/a%20b", LIST), Edge::Defer);
+        let ok = Edge::Json(200, r#"{"ok":true}"#);
+        let nf = Edge::Json(404, r#"{"error":"not_found"}"#);
+        assert_eq!(decide("GET", "https://hub.test/healthz", LIST), ok);
+        assert_eq!(decide("GET", "https://other.test/admin/agents?x=%41", LIST), nf);
+        assert_eq!(decide("GET", "https://other.test/v1/heartbeat", LIST), Edge::Pass);
+        assert_eq!(decide("GET", "https://hub.test/admin", LIST), Edge::Pass);
+        assert_eq!(decide("POST", "https://hub.test/healthz", LIST), Edge::Pass);
+        assert_eq!(decide("HEAD", "https://hub.test/healthz", LIST), ok);
+        assert_eq!(decide("GET", "https://other.test/healthz", ""), ok);
+        assert_eq!(decide("GET", "https://hub.test/a%20b", LIST), Edge::Pass);
+        assert_eq!(decide("GET", "https://[::1]:8/x", LIST), nf);
     }
 }

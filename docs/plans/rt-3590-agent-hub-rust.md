@@ -31,16 +31,16 @@ Other big files: install/script.ts 639, install/benchScript.ts 556, install/lega
 
 ## Strangler shape
 
-One deployable Worker. The TS Hono app stays the entry. Per request it first calls the Rust wasm (`dl_call`, op `edge`) and the Rust side answers `status\nbody` or defers (empty) to the TS handler. Rust handles only the plain subset of inputs and defers anything the WHATWG URL parser could treat differently. Slices move behind the same call, one route group per PR, each with a differential test (old TS handler vs Rust) under services/agent-hub/test.
+One deployable Worker. The TS Hono app stays the entry. Per request it first calls the Rust wasm (`dl_call`, op `edge`): Rust answers `status\nbody` (host gate 404, `/healthz` 200) or `""` to continue into the TS routes. The TS gate and `/healthz` are deleted, Rust is the only implementation. Slices move behind the same call, one route group per PR, each with a differential or golden test under services/agent-hub/test.
 
 Workers-rs/worker-build is not used yet: the toolchain and third-party crates are not available here (see ADR). When the whole Worker moves (ADR 0018 E4) the wasm glue and the TS entry go away.
 
 ## Port order
 
-1. Edge preamble: host gate + /healthz (slice 1, done in this PR, crates/dl-hub-core/src/edge.rs).
+1. Edge preamble: host gate + /healthz (slice 1, done, crates/dl-hub-core/src/edge.rs; the TS copy is deleted).
 2. Heartbeat and update-offer (agent.ts POST /heartbeat, GET update offer; ADR 0018 step 1a; compare/bump/ramp/offered ops already in Rust).
 3. products.ts, deploy.ts, bench.ts (small, read mostly).
-4. install.ts and installReport.ts, scripts (script.ts, benchScript.ts, legacyScript.ts are text templates).
+4. install scripts (slice 2, done: script.ts, benchScript.ts, legacyScript.ts, benchLegacy.ts templates now in crates/dl-hub-core/src/scripts), then install.ts and installReport.ts routes.
 5. agent.ts rest (enroll, attach, reports, selftest).
 6. admin.ts + statusPage.ts (largest, D1 heavy).
 7. rt.ts and mcp.ts (auth with Access JWT; dl-jwt).
@@ -56,4 +56,8 @@ Each needs its own new module in crates/dl-hub-core (e.g. products.rs); the shar
 
 ## Slice 1 status
 
-Edge preamble ported. Differential test test/edgeRust.test.ts: 8 HUB_URLS lists x 8 hosts x 12 paths x 3 methods against a TS oracle: 0 mismatches.
+Edge preamble ported and the TS duplicate deleted. Differential test test/edgeRust.test.ts: 9 HUB_URLS lists x 11 hosts x 17 paths x 3 methods (GET, POST, HEAD) against a frozen copy of the old TS: 0 mismatches. Deliberate deviation: exotic HUB_URLS config entries (IPv6 host, short IPv4, percent escapes, non-ASCII host) are invalid in Rust; the old TS accepted some of them, they are not valid hub origins.
+
+## Slice 2 status
+
+The four PowerShell installer templates (install 560, legacy 431, bench 468, bench legacy 252 lines) live as raw strings in crates/dl-hub-core/src/scripts; op `script` takes the template name and marker/value pairs and substitutes in the caller's order. The TS functions keep their signatures and pass the blocks TS still owns (prereq, service, demo, root certs, arrival SQL, the bench data block). Golden test: test/installGolden.test.ts (16 installScript/legacyInstallScript/legacyScript digests) and test/benchGolden.test.ts (16 bench payloads), digests captured from the old TS before it was deleted: byte-identical.
