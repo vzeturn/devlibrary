@@ -503,6 +503,160 @@
   },
   "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Too small: expected number to be >=60\"]}"
  },
+ "mint/ttl5p5": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Invalid input: expected int, received number\"]}"
+ },
+ "mint/ttlHighFrac": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Invalid input: expected int, received number\"]}"
+ },
+ "mint/ttl1e21": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Too big: expected int to be <=9007199254740991\",\"ttl_seconds: Too big: expected number to be <=604800\"]}"
+ },
+ "mint/ttlNeg1e21": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Too small: expected int to be >=-9007199254740991\",\"ttl_seconds: Too small: expected number to be >=60\"]}"
+ },
+ "mint/ttlSafe2": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Too big: expected int to be <=9007199254740991\",\"ttl_seconds: Too big: expected number to be <=604800\"]}"
+ },
+ "mint/ttlNegBig": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Too small: expected int to be >=-9007199254740991\",\"ttl_seconds: Too small: expected number to be >=60\"]}"
+ },
+ "mint/ttlTrue": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Invalid input: expected number, received boolean\"]}"
+ },
+ "mint/ttlArr": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Invalid input: expected number, received array\"]}"
+ },
+ "mint/ttlLead0": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/ttlPlus": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/ttlDot": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/ttlDotFirst": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/ttlHex": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/ttlNaN": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/ttlInf": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/trailComma": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/single": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/unquoted": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/comment": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/nbsp": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/emptyKey": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/deepDefer": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"(root): Invalid input: expected object, received array\"]}"
+ },
  "mint/deep": {
   "status": 201,
   "headers": {
@@ -719,6 +873,51 @@
    "content-type": "application/json"
   },
   "body": "{\"error\":\"invalid_body\",\"issues\":[\"code: Too small: expected string to have >=4 characters\"]}"
+ },
+ "status/trail": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "status/codeBool": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"code: Invalid input: expected string, received boolean\"]}"
+ },
+ "status/dupCode": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"code: Too small: expected string to have >=4 characters\"]}"
+ },
+ "status/dupCode2": {
+  "status": 200,
+  "headers": {
+   "cache-control": "no-store",
+   "content-type": "application/json"
+  },
+  "body": "{\"state\":\"unknown\",\"product\":null,\"site\":null,\"expires_at\":null,\"agent\":null}"
+ },
+ "status/codeNl": {
+  "status": 200,
+  "headers": {
+   "cache-control": "no-store",
+   "content-type": "application/json"
+  },
+  "body": "{\"state\":\"unknown\",\"product\":null,\"site\":null,\"expires_at\":null,\"agent\":null}"
+ },
+ "status/codeLead": {
+  "status": 200,
+  "headers": {
+   "cache-control": "no-store",
+   "content-type": "application/json"
+  },
+  "body": "{\"state\":\"unknown\",\"product\":null,\"site\":null,\"expires_at\":null,\"agent\":null}"
  },
  "status/codeNull": {
   "status": 400,
