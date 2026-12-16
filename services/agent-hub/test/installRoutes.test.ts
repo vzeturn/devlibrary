@@ -43,7 +43,7 @@ async function seed(env: TestEnv): Promise<void> {
   ];
   for (const [version, channel, manifest] of rows) await putRelease(env.DB, { product: 'dl-agent', version, channel: channel as 'canary', manifest, published_at: T0 + rows.length, created_at: T0 });
   await putRelease(env.DB, { product: 'other', version: '1.0.0', channel: 'stable', manifest: man('1.0.0', 'stable', art('https://dl.test/o.exe')), published_at: T0, created_at: T0 });
-  for (const [k, v] of [['dl-agent/1.1.0/windows-x86_64/dl-agent.exe', 'one'], ['dl-agent/1.2.0/a b/dl.exe', 'two'], ['dl-agent/2.1.0/w.exe', 'stable'], ['dl-agent/1.18.0/a.exe', 'esc'], ['dl-agent/ü/é.exe', 'uni']]) await env.ARTIFACTS.put(k, v);
+  for (const [k, v] of [['dl-agent/1.1.0/windows-x86_64/dl-agent.exe', 'one'], ['dl-agent/1.2.0/a b/dl.exe', 'two'], ['dl-agent/2.1.0/w.exe', 'stable'], ['dl-agent/1.18.0/a.exe', 'esc'], ['dl-agent/ü/é.exe', 'uni']]) await env.ARTIFACTS.put(k as string, v as string);
 }
 
 const versions = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '2.0.0', '2.1.0', '3.0.0', '9.9.9', 'bad..', 'a/b', '1.0.0-rc.1'];
@@ -109,7 +109,7 @@ afterEach(() => {
 describe('install routes answer exactly as the TypeScript original', () => {
   it('matches every captured response', async () => {
     const got = await run();
-    if (process.env.UPDATE_GOLDEN) writeFileSync(new URL('./golden/installRoutes.json', import.meta.url), JSON.stringify({ hdrs, got }));
+    if (process.env.UPDATE_GOLDEN) writeFileSync(new URL('./golden/installRoutes.json', import.meta.url).pathname, JSON.stringify({ hdrs, got }));
     expect(got.length).toBeGreaterThan(400);
     expect({ hdrs, got }).toEqual(golden);
   });

@@ -9,6 +9,7 @@ mod call;
 mod der;
 pub mod edge;
 mod health;
+mod install_route;
 pub mod js;
 mod json;
 pub mod lanes;
