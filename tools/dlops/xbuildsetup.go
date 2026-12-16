@@ -3,7 +3,7 @@ package main
 import "strings"
 
 // xbuildSetup installs the dl-agent cross-build toolchain on a Debian 12 host that already has
-// rustup (RT-3613, replaces scripts/xbuild/setup.sh). The Dockerfile in scripts/xbuild repeats
+// rustup (RT-3613, replaces the removed setup script). The Dockerfile in scripts/xbuild repeats
 // these steps as RUN lines (TestXbuildDockerfileMatchesSetup keeps them equal); the one-shot Fly
 // build machine on plain rust:1-bookworm gets them as the xbuild_setup shell function that
 // withXbuildSetup injects into machine-build.sh.

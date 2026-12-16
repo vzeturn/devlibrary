@@ -22,6 +22,25 @@ func TestXbuildDockerfileMatchesSetup(t *testing.T) {
 	}
 }
 
+func TestNoGoSourceReferencesSetupSh(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if f == "xbuildsetup_test.go" {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), "xbuild/setup.sh") || strings.Contains(string(b), `"setup.sh"`) {
+			t.Errorf("%s references the removed setup.sh", f)
+		}
+	}
+}
+
 func TestWithXbuildSetup(t *testing.T) {
 	out := string(withXbuildSetup([]byte("#!/usr/bin/env bash\necho hi\n")))
 	if !strings.HasPrefix(out, "#!/usr/bin/env bash\nxbuild_setup() {") || !strings.HasSuffix(out, "}\necho hi\n") {

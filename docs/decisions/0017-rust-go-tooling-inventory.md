@@ -22,7 +22,6 @@ Update RT-3589: the node/bash scripts listed here for latency-probe, ops-registr
 | scripts/release/rel.sh | bash | already-native | release/signing/canary orchestration over cargo, ssh, fly and docker; compile and sign run in native binaries |
 | scripts/release/wait-build.test.sh | bash | already-native | release/signing/canary orchestration over cargo, ssh, fly and docker; compile and sign run in native binaries |
 | scripts/release/warm-setup.sh | bash | already-native | release/signing/canary orchestration over cargo, ssh, fly and docker; compile and sign run in native binaries |
-| scripts/xbuild/setup.sh | bash | already-native | installs the cross-compile toolchain (cargo-xwin, targets); setup only |
 | services/agent-hub/package.json | pnpm scripts: tsgo, oxlint, vitest, wrangler | replaced (typecheck/lint); vitest + wrangler stay | typecheck now tsgo (Go) with tsc fallback, lint oxlint (Rust). vitest is JS (Vite/rolldown based), not Rust; it stays because no Rust/Go test runner can run the Workers vitest pool (workerd/miniflare, D1 bindings). wrangler bundles with esbuild (Go) = already native; the CLI itself is the only Workers/D1 deploy path |
 | services/agent-hub/scripts/publish-test-run.mjs | node | not-replaceable | runs vitest and PUTs the summary to the hub; it wraps vitest (JS), so it stays Node |
 
@@ -50,7 +49,6 @@ Rust workspace crates build, test and lint with cargo (cargo build/test/clippy);
 | scripts/release/rel.sh | bash | already-native (orchestrates cargo/docker/ssh) | thin shell orchestration over cargo/docker/ssh; the work runs in Rust/native binaries |
 | scripts/release/wait-build.test.sh | bash | already-native (orchestrates cargo/docker/ssh) | thin shell orchestration over cargo/docker/ssh; the work runs in Rust/native binaries |
 | scripts/release/warm-setup.sh | bash | already-native (orchestrates cargo/docker/ssh) | thin shell orchestration over cargo/docker/ssh; the work runs in Rust/native binaries |
-| scripts/xbuild/setup.sh | bash | already-native (orchestrates cargo/docker/ssh) | thin shell orchestration over cargo/docker/ssh; the work runs in Rust/native binaries |
 | services/agent-hub/package.json | pnpm scripts (tsgo, oxlint, vitest, wrangler) | replaced (typecheck tsgo default, tsc fallback; oxlint lint added); vitest/wrangler not-replaceable | vitest is already Rust-based tooling-adjacent (Vite/Oxc); wrangler (workerd) has no Rust/Go equivalent for D1/deploy |
 | services/agent-hub/scripts/publish-test-run.mjs | node (.mjs) | not-replaceable (this pass) | glue/test scripts over fetch/fs/child_process, run by node --test; no compute hot path |
 

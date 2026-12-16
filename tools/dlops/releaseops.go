@@ -52,7 +52,7 @@ func cmdWarmSetup([]string) error {
 		return err
 	}
 	defer os.RemoveAll(tmp)
-	for _, p := range []string{"Dockerfile", "setup.sh"} {
+	for _, p := range []string{"Dockerfile"} {
 		b, err := os.ReadFile(filepath.Join(root, "scripts/xbuild", p))
 		if err != nil {
 			return err

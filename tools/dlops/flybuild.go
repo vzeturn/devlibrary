@@ -16,9 +16,7 @@ package main
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -176,10 +174,10 @@ func cmdFlyBuild(args []string) error {
 		return fmt.Errorf("FLY_BUILD_MEMORY: %w", err)
 	}
 	script, err := os.ReadFile(filepath.Join(root, "scripts/release/machine-build.sh"))
-	script = withXbuildSetup(script)
 	if err != nil {
 		return err
 	}
+	script = withXbuildSetup(script)
 	env := flyEnv{repo, ref, v, strings.Join(e.targets, " "), keys, os.Getenv("REL_MIGRATION"), e.account, e.bucket,
 		os.Getenv("CLOUDFLARE_API_TOKEN"), os.Getenv("MMEI_BUILD_DEFAULT_SQL_PASSWORD")}
 	region, image := envDef("FLY_BUILD_REGION", "sin"), envDef("FLY_BUILD_IMAGE", "rust:1-bookworm")
@@ -284,15 +282,10 @@ func (f *flyBuild) run(v, ref, size, region string, env flyEnv, image string, me
 
 	targets := strings.Fields(env.Targets)
 	if warm != "" {
-		sum := sha256.New()
-		for _, p := range []string{"scripts/xbuild/Dockerfile", "scripts/xbuild/setup.sh"} {
-			b, e := os.ReadFile(filepath.Join(f.e.root, p))
-			if e != nil {
-				return e
-			}
-			sum.Write(b)
+		tc, e := toolchainLabel(f.e.root)
+		if e != nil {
+			return e
 		}
-		tc := hex.EncodeToString(sum.Sum(nil))[:12]
 		st, cur, e := f.do("GET", f.api+"/"+warm, nil)
 		if e != nil {
 			return e
