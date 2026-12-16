@@ -12,6 +12,7 @@ mod legacy;
 mod prereq;
 mod root_certs;
 mod service;
+mod uninstall;
 
 /// The template called `name`, or `None`.
 fn template(name: &str) -> Option<&'static str> {
@@ -25,6 +26,7 @@ fn template(name: &str) -> Option<&'static str> {
         "demo" => demo::TEXT,
         "arrival" => arrival::TEXT,
         "root_certs" => root_certs::TEXT,
+        "uninstall" => uninstall::TEXT,
         _ => return None,
     })
 }
