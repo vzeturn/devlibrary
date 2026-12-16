@@ -375,6 +375,16 @@ fn decode(s: &str) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// The TypeScript install script block pins the same Microsoft files (`src/install/prereq.ts`).
+    #[test]
+    fn the_prereq_files_match_the_script_block_pins() {
+        let ts = include_str!("../../../services/agent-hub/src/install/prereq.ts");
+        for (url, size, _) in [DOTNET48, SP1_X64] {
+            assert!(ts.contains(url), "{url}");
+            assert!(ts.contains(&format!("size: {size}")) || ts.contains(&fmt(size as f64)), "{size}");
+        }
+    }
+
     const SHA: &str = "abababababababababababababababababababababababababababababababab";
 
     fn man(url: &str) -> String {

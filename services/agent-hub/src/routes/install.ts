@@ -29,44 +29,34 @@ installRoutes.get('/info/:product/:channel/:target', async (c) => {
 
 installRoutes.get('/download/:product/:channel/:version/:target', async (c) => {
   const p = validate(params, c.req.param());
-  const version = validate(name, c.req.param('version'));
-  const d = await download(c.env, new URL(c.req.url).origin, p.product, p.channel as Channel, version, p.target);
+  const d = await download(c.env, new URL(c.req.url).origin, p.product, p.channel as Channel, validate(name, c.req.param('version')), p.target);
   if (d.tag === 'R') return c.redirect(d.f[0] ?? '', 302);
-  const [key = '', file = '', type = '', cache = ''] = d.f;
-  const object = await c.env.ARTIFACTS.get(key);
+  const object = await c.env.ARTIFACTS.get(d.f[0] ?? '');
   if (!object) throw new HttpError(404, 'artifact_not_found');
-  return new Response(object.body, {
-    status: 200,
-    headers: { 'Content-Type': type, 'Content-Length': String(object.size), 'Content-Disposition': `attachment; filename="${file}"`, 'Cache-Control': cache },
-  });
+  return file(object.body, String(object.size), d.f.slice(1));
 });
 
 /** The signed manifest of one release, for the installer's `verify-self` check. */
 installRoutes.get('/manifest/:product/:channel/:version', async (c) => {
   const p = validate(params.omit({ target: true }), c.req.param());
-  const v = validate(version, c.req.param('version'));
-  const m = await releaseManifest(c.env, p.product, p.channel as Channel, v);
+  const m = await releaseManifest(c.env, p.product, p.channel as Channel, validate(version, c.req.param('version')));
   return send(m.answer, m.text);
 });
 
 /**
- * Microsoft's .NET 4.8 offline installer, streamed for Windows 7 (RT-2454): a box with .NET 3.5 cannot speak TLS 1.2 to
- * Microsoft but reaches this hub. The installer checks size and SHA-256. The op names the file; this fetches it.
+ * Microsoft's .NET 4.8 offline installer and Service Pack 1 (x64) for Windows 7 (RT-2454): a box with .NET 3.5 cannot
+ * speak TLS 1.2 to Microsoft but reaches this hub. The installer checks size and SHA-256. The op names the file; this fetches it.
  */
-installRoutes.get('/prereq/dotnet48.exe', (c) => prereq('dotnet48'));
-
-/** Service Pack 1 (x64) for Windows 7 / Server 2008 R2 (RT-2454): streamed for a box whose own route to Microsoft fails. */
-installRoutes.get('/prereq/sp1-x64.exe', (c) => prereq('sp1-x64'));
-
-async function prereq(which: string): Promise<Response> {
-  const d = decide(['prereq', which]);
-  const [url = '', size = '', file = '', type = '', cache = ''] = d.f;
+for (const which of ['dotnet48', 'sp1-x64']) installRoutes.get(`/prereq/${which}.exe`, async () => {
+  const [url = '', size = '', ...rest] = decide(['prereq', which]).f;
   const up = await fetch(url);
   if (!up.ok || !up.body) throw new HttpError(502, 'prereq_unavailable');
-  return new Response(up.body, {
-    status: 200,
-    headers: { 'Content-Type': type, 'Content-Length': up.headers.get('Content-Length') ?? size, 'Content-Disposition': `attachment; filename="${file}"`, 'Cache-Control': cache },
-  });
+  return file(up.body, up.headers.get('Content-Length') ?? size, rest);
+});
+
+/** A download: `[filename, type, cache]` from the op. */
+function file(body: BodyInit, length: string, [name = '', type = '', cache = '']: string[]): Response {
+  return new Response(body, { headers: { 'Content-Type': type, 'Content-Length': length, 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': cache } });
 }
 
 /** Builds the Response of a `B` (body in the answer) or `H` (body given) answer. */
