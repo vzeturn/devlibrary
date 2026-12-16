@@ -57,10 +57,11 @@ const SEED: &str = r#"
 DELETE FROM dbo.DiscountCode; DELETE FROM dbo.DiscountDtl; DELETE FROM dbo.IClassDef; DELETE FROM dbo.TransactionCode;
 INSERT dbo.DiscountCode (DscCode, DscName, RVC, DscByAmount, DscOnTotal, DscAmount, isOpen, isVoucher, RequireStaff, isAuto) VALUES
  (N'D10', N'Giam 10', 25, 0, 0, 10, 1, 0, 0, 0), (N'AMT', N'Giam tien', 25, 1, 1, 20000, 1, 0, 0, 0),
- (N'VCH', N'Voucher', 25, 0, 0, 10, 1, 1, 0, 0), (N'NOCLS', N'No class', 25, 0, 0, 10, 1, 0, 0, 0);
+ (N'VCH', N'Voucher', 25, 0, 0, 10, 1, 1, 0, 0), (N'NOCLS', N'No class', 25, 0, 0, 10, 1, 0, 0, 0),
+ (N'FREE10', N'Free 10', 25, 0, 0, 10, 1, 0, 0, 0), (N'FREEAMT', N'Free amount', 25, 1, 1, 20000, 1, 0, 0, 0);
 INSERT dbo.DiscountDtl (DscCode, ClsCode, RVC, MealPeriod, DisCount) VALUES
  ('D10', '1', 25, @meal, '10'), ('D10', '2', 25, @meal, '20'), ('AMT', '1', 25, @meal, '0'), ('AMT', '2', 25, @meal, '0'),
- ('VCH', '1', 25, @meal, '10');
+ ('VCH', '1', 25, @meal, '10'), ('NOCLS', '9', 25, @meal, '10');
 INSERT dbo.IClassDef (ClsCode, ClsName, TaxClass, SurChgCls, STaxClass) VALUES (1, N'Food', 1, 1, 1), (2, N'Bev', 2, 1, 1);
 INSERT dbo.TransactionCode (TrnCode, TrnSubCode, TrnType, TrnName) VALUES (100, 0, 0, N'SALE'), (110, 0, 1, N'DISCOUNT');
 INSERT dbo.tmpTrn (NYear, NMonth, NDay, TrnSeq, CheckNo, TrnTime, Cashier, TrnCode, TrnSub, ItemCode, TrnDesc, ItemPrice,
@@ -566,4 +567,29 @@ fn a_code_with_rate_0_rows_applies_only_with_a_typed_value() {
         &apply_cmd(&live, check, |p| p.percent = Some(Decimal::from(10))),
     );
     assert_eq!(bill.check_total, dec("187110"));
+}
+
+/// RT-3091 (owner 2026-12-15): a code with no `DiscountDtl` row for the outlet applies to every class and meal period:
+/// a percent code takes its own rate from `DscAmount`, an amount code spreads its amount, and a code restricted to other
+/// classes (NOCLS) is still refused.
+#[test]
+fn a_code_without_discount_dtl_rows_applies_to_every_class() {
+    let Some(live) = Live::start() else { return };
+    let check = check(&live);
+    let bill = applied(
+        &live,
+        &apply_cmd(&live, check, |p| p.dsc_code = "FREE10".into()),
+    );
+    assert_eq!(bill.check_total, dec("187110"));
+    // A fresh check (the first one's lines are discounted) on a meal period the code has no row for.
+    let check = self::check(&live);
+    live.admin(
+        "UPDATE dbo.tmpInvoice SET MealPeriod = 7 WHERE CheckNo = @c",
+        &[Param::new("c", check)],
+    );
+    let bill = applied(
+        &live,
+        &apply_cmd(&live, check, |p| p.dsc_code = "FREEAMT".into()),
+    );
+    assert_eq!(bill.amount, dec("-20000"));
 }
