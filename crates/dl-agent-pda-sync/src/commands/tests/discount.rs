@@ -175,3 +175,23 @@ fn a_removed_discount_is_archived_only_when_printed_or_reopened() {
     assert!(archive.contains("i.TrnNo = tmpTrn.TrnSeq AND (i.PToCheck = 1 OR i.PToOrder = 1)"));
     assert!(sql.contains("FROM dbo.ReOpenLog WHERE CheckNo = @CheckNo"));
 }
+
+/// RT-3091 (owner 2026-12-15): a code that has no `DiscountDtl` row at all for the outlet applies to every class of every
+/// meal period; the class join is only an inner join for a restricted code.
+#[test]
+fn a_code_without_discount_dtl_rows_is_unrestricted() {
+    let sql = b::DISCOUNT_APPLY;
+    assert!(sql.contains(
+        "DECLARE @DA_Restricted BIT = CASE WHEN EXISTS (SELECT 1 FROM dbo.DiscountDtl WHERE RVC = @RVCNo AND DscCode = @DscCode)"
+    ));
+    assert!(sql.contains("LEFT JOIN (SELECT x.ClsCode, MAX(x.Rate) AS DtlRate"));
+    assert!(sql.contains("WHERE @DA_Restricted = 0 OR d.ClsCode IS NOT NULL"));
+    // the code's own percent (DscAmount) stands in for a missing row rate
+    assert!(sql.contains(
+        "Rate = ISNULL(DtlRate, CASE WHEN @DA_ByAmount = 0 THEN @DA_DscAmount END) / 100"
+    ));
+    // the restriction check runs before the first write
+    let restricted = sql.find("@DA_Restricted BIT").unwrap();
+    let first_write = sql.find("INSERT INTO dbo.tmpTrn").unwrap();
+    assert!(restricted < first_write);
+}

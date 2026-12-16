@@ -5,6 +5,7 @@ All notable changes are listed here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0, minor versions may change APIs.
 
 ## [Unreleased]
+- dl-agent pda-sync (RT-3091): `order.discount_apply` no longer refuses `discount_not_allowed` for a discount code that has NO `DiscountDtl` row for the outlet: such a code applies to every discountable item class and meal (owner 2026-12-15); a code with rows stays restricted to its class + meal. A percent code takes its own rate (`DscAmount`) when a class row carries none. Needs an agent release.
 - agent-hub (RT-3590 slice 8): the decision glue of `services/lanes.ts` (stable offer, rollout percent, canary watch with selftest parsing and the sticky auto-rollback) runs in `crates/dl-hub-core/src/lanes.rs` (wasm ops `offer`, `rollout`, `watch`, one packed call each); TS keeps the D1/KV reads and writes. ADR 0020
 - agent-hub (RT-3590 slice 6): the canary gate (`domain/gate.ts`) and canary lane health (`domain/canary-health.ts`) now run in `crates/dl-hub-core` (wasm ops `gate`, `canary`), one wasm call per evaluation; 1300 goldens captured from the TS before the port match exactly. Added CPU 27 us (gate) and 16 us (canary) median per call, inside the 50 us budget.
 - tooling (RT-3590 slice 4): the POS WIN oracle scripts moved to `tools/dlops`: `oracle-win start|stop|status` and `oracle-schema-check` (same behaviour and exit codes; unit tests use a fake runner). Rust+Go 96.31% to 96.35%.

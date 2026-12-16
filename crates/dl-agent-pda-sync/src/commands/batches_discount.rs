@@ -4,7 +4,8 @@
 //! - guard: open check, no tender (`TrnCode >= 200`: "Payment exists, cannot apply discount!"), a `DiscountCode` row;
 //! - the discountable sale lines: `TrnCode` 100, no `RefundRef`, no `DscRef`, not the target of a `RefundRef`, whose class
 //!   has a `DiscountDtl` row for the RVC, the check's meal period (0 reads as 1) and the code (POS WIN's inner join,
-//!   also for a typed value, whose rate then replaces the row's), grouped by class
+//!   also for a typed value, whose rate then replaces the row's), grouped by class; a code with no `DiscountDtl` row at
+//!   all for the RVC is unrestricted (every class, every meal period; RT-3091, owner 2026-12-15)
 //!   with the `IClassDef` tax links;
 //! - per class: `ROUND(sum * rate, 0)` of BaseSub, BaseTax, BaseSrc, BaseSTax (tax, service and special tax 0 when
 //!   `GlobPara DiscountNoTax` = 1); an amount gives the blended rate amount / class totals and its rounding residue goes to
@@ -80,16 +81,20 @@ WHERE tn.CheckNo = @CheckNo AND tn.TrnCode = 100
 DECLARE @DA_Cls TABLE (Ord INT IDENTITY(1,1) PRIMARY KEY, ClassCode INT, TaxNo INT, SrcNo INT, STaxNo INT, DtlRate DECIMAL(19,10),
                        Rate DECIMAL(19,10), Sub MONEY, Tax MONEY, Src MONEY, STax MONEY, TTL MONEY,
                        DSub MONEY, DTax MONEY, DSrc MONEY, DSTax MONEY);
+-- RT-3091 (owner 2026-12-15): a code with no DiscountDtl row for this outlet at all applies to every discountable class
+-- of every meal period; one with rows is restricted to those rows (class + meal period), as POS WIN's inner join.
+DECLARE @DA_Restricted BIT = CASE WHEN EXISTS (SELECT 1 FROM dbo.DiscountDtl WHERE RVC = @RVCNo AND DscCode = @DscCode) THEN 1 ELSE 0 END;
 INSERT INTO @DA_Cls (ClassCode, TaxNo, SrcNo, STaxNo, DtlRate, Sub, Tax, Src, STax, TTL)
 SELECT l.ClassCode, ic.TaxClass, ic.SurChgCls, ic.STaxClass, MAX(d.DtlRate),
        SUM(l.BaseSub), SUM(l.BaseTax), SUM(l.BaseSrc), SUM(l.BaseSTax), SUM(l.BaseTTL)
 FROM @DA_Lines l
 JOIN dbo.IClassDef ic ON ic.ClsCode = l.ClassCode
-JOIN (SELECT x.ClsCode, MAX(x.Rate) AS DtlRate
+LEFT JOIN (SELECT x.ClsCode, MAX(x.Rate) AS DtlRate
       FROM (SELECT CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9]%' AND LEN(v.s) <= 9 THEN CAST(v.s AS INT) END AS ClsCode, CAST(DisCount AS DECIMAL(19,10)) AS Rate
             FROM dbo.DiscountDtl CROSS APPLY (SELECT LTRIM(RTRIM(ClsCode)) AS s) v
             WHERE RVC = @RVCNo AND MealPeriod = @DA_Meal AND DscCode = @DscCode) x
       GROUP BY x.ClsCode) d ON d.ClsCode = l.ClassCode
+WHERE @DA_Restricted = 0 OR d.ClsCode IS NOT NULL
 GROUP BY l.ClassCode, ic.TaxClass, ic.SurChgCls, ic.STaxClass
 ORDER BY l.ClassCode;
 IF NOT EXISTS (SELECT 1 FROM @DA_Cls)
@@ -115,8 +120,8 @@ IF @Percent IS NOT NULL
     UPDATE @DA_Cls SET Rate = @Percent / 100;
 ELSE IF @DA_AmountUnits IS NULL
 BEGIN
-    -- The code's own per-class rate (DiscountDtl.DisCount); a class at 0 is not discounted.
-    UPDATE @DA_Cls SET Rate = DtlRate / 100;
+    -- The code's own per-class rate (DiscountDtl.DisCount, or the code's DscAmount percent when it has no rows); a class at 0 is not discounted.
+    UPDATE @DA_Cls SET Rate = ISNULL(DtlRate, CASE WHEN @DA_ByAmount = 0 THEN @DA_DscAmount END) / 100;
     DELETE FROM @DA_Cls WHERE ISNULL(Rate, 0) <= 0;
     IF NOT EXISTS (SELECT 1 FROM @DA_Cls)
     BEGIN SELECT 1 AS IsOut, 'discount_not_allowed' AS Reason, CAST(0 AS BIGINT) AS TrnSeq, CAST(0 AS DECIMAL(18,2)) AS Amount, CAST(0 AS DECIMAL(18,2)) AS CheckTotal; RETURN; END;
