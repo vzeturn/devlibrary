@@ -168,23 +168,7 @@ impl SelectQuerier<'_> {
             "agent: select procedure predates the pending split; upgrading it",
             &attrs,
         );
-        let installed = if self.sql.registry.is_some() {
-            let body = crate::install::SCRIPTS
-                .iter()
-                .find(|(n, _)| *n == script)
-                .map(|(n, b)| (*n, *b))
-                .ok_or_else(|| format!("agent: no embedded script {script}"))?;
-            self.sql.provision(source, &[body], true, INSTALL_TIMEOUT)
-        } else {
-            self.sql
-                .conn(source)
-                .with(INSTALL_TIMEOUT, |c| {
-                    Ok(crate::install::install_script_into(c, script))
-                })
-                .map_err(|e| err(&format!("agent: upgrade select sp ({source})"), e))
-                .and_then(|r| r)
-        };
-        if let Err(e) = installed {
+        if let Err(e) = self.install_select(source, script) {
             crate::log::error(
                 "agent: select procedure upgrade failed; keeping the single old call until the next start",
                 &[
@@ -197,6 +181,86 @@ impl SelectQuerier<'_> {
         }
         crate::log::info("agent: select procedure upgraded", &attrs);
         Ok(true)
+    }
+}
+
+/// RT-3688 (port of azolo-einvoice RT-3683): SQL Server error 208 naming the marker
+/// table `dbo.MMEI_Collected`.
+fn is_missing_marker_table(e: &str) -> bool {
+    let l = e.to_ascii_lowercase();
+    l.contains("invalid object name") && l.contains("mmei_collected")
+}
+
+/// Runs `run`; on a missing-marker-table error calls `heal` and, when it installed the
+/// objects, runs `run` exactly once more (a second failure is returned as is).
+fn retry_after_marker_heal<T>(
+    mut run: impl FnMut() -> Result<T, String>,
+    heal: impl FnOnce() -> bool,
+) -> Result<T, String> {
+    match run() {
+        Err(e) if is_missing_marker_table(&e) && heal() => run(),
+        other => other,
+    }
+}
+
+impl SelectQuerier<'_> {
+    /// Installs the marker objects with the agent's own select procedure (registry mode
+    /// provisions the same scripts). Prerequisites run before the select script.
+    fn install_select(&self, source: &str, script: &str) -> Result<(), String> {
+        if self.sql.registry.is_some() {
+            let mut bodies = Vec::new();
+            for n in crate::install::SELECT_PREREQ_SCRIPTS
+                .iter()
+                .copied()
+                .chain([script])
+            {
+                let b = crate::install::SCRIPTS
+                    .iter()
+                    .find(|(s, _)| *s == n)
+                    .map(|(s, b)| (*s, *b))
+                    .ok_or_else(|| format!("agent: no embedded script {n}"))?;
+                bodies.push(b);
+            }
+            self.sql.provision(source, &bodies, true, INSTALL_TIMEOUT)
+        } else {
+            self.sql
+                .conn(source)
+                .with(INSTALL_TIMEOUT, |c| {
+                    Ok(crate::install::install_script_into(c, script))
+                })
+                .map_err(|e| err(&format!("agent: upgrade select sp ({source})"), e))
+                .and_then(|r| r)
+        }
+    }
+
+    /// Installs the marker table (with the agent's own select procedure) and reports
+    /// whether it did. A DBA-owned procedure name is never touched.
+    fn heal_marker_table(&self, source: &str, sp: &str) -> bool {
+        let Some(script) = crate::install::own_select_script(source, sp) else {
+            return false;
+        };
+        let attrs = [("procedure", V::S(sp)), ("source", V::S(source))];
+        crate::log::warn(
+            "agent: marker table dbo.MMEI_Collected missing; installing it",
+            &attrs,
+        );
+        match self.install_select(source, script) {
+            Ok(()) => {
+                crate::log::info("agent: marker table installed", &attrs);
+                true
+            }
+            Err(e) => {
+                crate::log::error(
+                    "agent: marker table install failed",
+                    &[
+                        ("procedure", V::S(sp)),
+                        ("source", V::S(source)),
+                        ("error", V::S(&e)),
+                    ],
+                );
+                false
+            }
+        }
     }
 }
 
@@ -245,15 +309,20 @@ impl PendingQuerier for SelectQuerier<'_> {
                 .arg("ChangedFrom", Arg::OptTime(call.changed_from))
                 .arg("After", Arg::OptStr(call.after.as_deref()));
         }
-        let rs = self.sql.run(&q, timeout).map_err(|e| {
-            err(
-                &format!(
-                    "agent: select pending collect ({source}, mode {})",
-                    call.mode
-                ),
-                e,
-            )
-        })?;
+        let rs = retry_after_marker_heal(
+            || {
+                self.sql.run(&q, timeout).map_err(|e| {
+                    err(
+                        &format!(
+                            "agent: select pending collect ({source}, mode {})",
+                            call.mode
+                        ),
+                        e,
+                    )
+                })
+            },
+            || self.heal_marker_table(source, sp),
+        )?;
         rs.rows()
             .iter()
             .map(|r| {
@@ -965,6 +1034,75 @@ pub mod drift;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_marker_table_is_recognised() {
+        assert!(is_missing_marker_table(
+            "agent: select pending collect (POS, mode 0): mssql: Invalid object name 'dbo.MMEI_Collected'."
+        ));
+        assert!(!is_missing_marker_table(
+            "Invalid object name 'dbo.Invoice'."
+        ));
+    }
+
+    #[test]
+    fn marker_208_heals_and_retries_once() {
+        let mut runs = 0;
+        let mut heals = 0;
+        let r = retry_after_marker_heal(
+            || {
+                runs += 1;
+                if runs == 1 {
+                    Err("Invalid object name 'dbo.MMEI_Collected'.".to_owned())
+                } else {
+                    Ok(7)
+                }
+            },
+            || {
+                heals += 1;
+                true
+            },
+        );
+        assert_eq!(r, Ok(7));
+        assert_eq!((runs, heals), (2, 1));
+    }
+
+    #[test]
+    fn second_marker_208_is_not_retried_again() {
+        let mut runs = 0;
+        let r: Result<i32, String> = retry_after_marker_heal(
+            || {
+                runs += 1;
+                Err("Invalid object name 'dbo.MMEI_Collected'.".to_owned())
+            },
+            || true,
+        );
+        assert!(r.is_err());
+        assert_eq!(runs, 2);
+    }
+
+    #[test]
+    fn failed_heal_or_other_error_does_not_retry() {
+        let mut runs = 0;
+        let r: Result<i32, String> = retry_after_marker_heal(
+            || {
+                runs += 1;
+                Err("Invalid object name 'dbo.MMEI_Collected'.".to_owned())
+            },
+            || false,
+        );
+        assert!(r.is_err());
+        assert_eq!(runs, 1);
+        let mut runs = 0;
+        let _: Result<i32, String> = retry_after_marker_heal(
+            || {
+                runs += 1;
+                Err("timeout".to_owned())
+            },
+            || panic!("must not heal"),
+        );
+        assert_eq!(runs, 1);
+    }
 
     #[test]
     fn sp_names() {
