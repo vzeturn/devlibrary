@@ -20,6 +20,9 @@ const HUB_URLS: u32 = 7;
 const SCRIPT: u32 = 8;
 /// RT-3590: the bench script's generated data block (see `benchdata`).
 const BENCH_DATA: u32 = 9;
+/// RT-3590: canary gate and canary lane health (see `health`).
+const GATE: u32 = 10;
+const CANARY: u32 = 11;
 
 /// Splits a frame into its arguments; a malformed frame yields none.
 fn args(frame: &[u8]) -> Vec<String> {
@@ -43,7 +46,7 @@ fn args(frame: &[u8]) -> Vec<String> {
 }
 
 /// A JS number back from `String(n)`; unparsable text is NaN like `Number()`.
-fn num(s: &str) -> f64 {
+pub(crate) fn num(s: &str) -> f64 {
     s.trim().parse().unwrap_or(f64::NAN)
 }
 
@@ -117,6 +120,8 @@ pub fn run(op: u32, frame: &[u8]) -> String {
         HUB_URLS => crate::edge::hub_urls(g(0)).join("\n"),
         SCRIPT => crate::scripts::render(g(0), a.get(1..).unwrap_or_default()),
         BENCH_DATA => crate::benchdata::data(&a),
+        GATE => crate::health::gate(&a),
+        CANARY => crate::health::canary(&a),
         _ => String::new(),
     }
 }

@@ -7,6 +7,7 @@ mod abi;
 mod benchdata;
 mod call;
 pub mod edge;
+mod health;
 pub mod js;
 pub mod lanes;
 pub mod scripts;
