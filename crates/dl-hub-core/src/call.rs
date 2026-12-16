@@ -23,6 +23,10 @@ const BENCH_DATA: u32 = 9;
 /// RT-3590: canary gate and canary lane health (see `health`).
 const GATE: u32 = 10;
 const CANARY: u32 = 11;
+/// RT-3590 slice 7: site readiness (see `site`), CSR gate and certificate leaf (see `der`).
+const SITE: u32 = 12;
+const CSR: u32 = 13;
+const CERT: u32 = 14;
 
 /// Splits a frame into its arguments; a malformed frame yields none.
 fn args(frame: &[u8]) -> Vec<String> {
@@ -138,6 +142,9 @@ pub fn run(op: u32, frame: &[u8]) -> String {
         BENCH_DATA => crate::benchdata::data(&a),
         GATE => packed(&a).map_or_else(String::new, |p| crate::health::gate(&p)),
         CANARY => packed(&a).map_or_else(String::new, |p| crate::health::canary(&p)),
+        SITE => crate::site::check(&a),
+        CSR => crate::der::csr(g(0), g(1)),
+        CERT => crate::der::leaf_cert(g(0)),
         _ => String::new(),
     }
 }

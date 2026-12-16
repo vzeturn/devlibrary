@@ -1,5 +1,7 @@
 // Site readiness (PROTOCOL §9.5): a product's requirements checked against an agent's last survey.
 import { z } from 'zod';
+import { call } from '../wasm/hubCore';
+import { unpack } from './gate';
 
 /** Grants the survey reports per database; `sysadmin` and `db_owner` satisfy every one. */
 export const grantName = z.enum([
@@ -53,82 +55,16 @@ export interface SiteCheck {
   reasons: SiteReason[];
 }
 
-type Obj = Record<string, unknown>;
-const obj = (v: unknown): Obj => (v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {});
-const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-
-function ntBelow(actual: string, min: string): boolean {
-  const a = actual.split('.').map(Number);
-  const m = min.split('.').map(Number);
-  for (let i = 0; i < m.length; i++) {
-    const x = a[i] ?? 0;
-    const y = m[i] ?? 0;
-    if (x !== y) return x < y;
-  }
-  return false;
-}
-
-/** Whether a site meets `req`, from the survey received at `surveyAt` (`null`: none yet). */
+/** Whether a site meets `req`, from the survey received at `surveyAt` (`null`: none yet). Runs in Rust (RT-3590 slice 7). */
 export function checkSite(req: SiteRequirement, survey: unknown, surveyAt: number | null, now: number): SiteCheck {
-  if (survey === null || survey === undefined || surveyAt === null) {
-    return { eligible: false, reasons: [{ code: 'no_survey', detail: 'the agent has not sent a site survey yet' }] };
-  }
+  const none = survey === null || survey === undefined || surveyAt === null;
+  const answer = call('site', JSON.stringify(req), none ? '' : JSON.stringify(survey), none ? '' : surveyAt, now, SURVEY_STALE_SECONDS);
+  if (answer === '') throw new Error('hub-core: site check failed');
+  const p = unpack(answer);
   const reasons: SiteReason[] = [];
-  if (now - surveyAt > SURVEY_STALE_SECONDS) {
-    reasons.push({ code: 'survey_stale', detail: `last survey ${Math.floor((now - surveyAt) / 86400)} days old` });
-  }
-  const host = obj(obj(survey).host);
-  const family = typeof host.family === 'string' ? host.family : null;
-  if (req.host.families && !(family !== null && req.host.families.includes(family))) {
-    reasons.push({ code: 'os_family', detail: `os ${family ?? 'unknown'} not in ${req.host.families.join(', ')}` });
-  }
-  if (req.host.min_nt_version && family === 'windows') {
-    const nt = typeof host.nt_version === 'string' ? host.nt_version : null;
-    if (nt === null || ntBelow(nt, req.host.min_nt_version)) {
-      reasons.push({ code: 'windows_too_old', detail: `Windows NT ${nt ?? 'unknown'} < ${req.host.min_nt_version}` });
-    }
-  }
-
-  const databases = obj(obj(survey).databases);
-  for (const [name, need] of Object.entries(req.databases)) {
-    const db = databases[name];
-    if (db === undefined) {
-      reasons.push({ code: 'database_not_surveyed', database: name, detail: `${name}: not declared or never reached` });
-      continue;
-    }
-    const d = obj(db);
-    const major = num(obj(d.engine).major);
-    if (need.min_engine_major !== undefined && (major === null || major < need.min_engine_major)) {
-      reasons.push({ code: 'engine_too_old', database: name, detail: `${name}: SQL Server major ${major ?? '?'} < ${need.min_engine_major}` });
-    }
-    const compat = num(obj(d.database).compatibility_level);
-    if (need.min_compatibility !== undefined && (compat === null || compat < need.min_compatibility)) {
-      reasons.push({ code: 'compatibility_too_low', database: name, detail: `${name}: compat ${compat ?? '?'} < ${need.min_compatibility}` });
-    }
-    const grants = obj(d.grants);
-    const owner = grants.sysadmin === true || grants.db_owner === true;
-    const missing = owner ? [] : need.grants.filter((g) => grants[g] !== true);
-    if (missing.length) {
-      reasons.push({ code: 'grant_missing', database: name, detail: `${name}: login lacks ${missing.join(', ')}` });
-    }
-    const warnings = Array.isArray(d.warnings) ? d.warnings.filter((w): w is string => typeof w === 'string') : [];
-    const forbidden = need.forbid_warnings.filter((w) => warnings.includes(w));
-    if (forbidden.length) {
-      reasons.push({ code: 'warning', database: name, detail: `${name}: ${forbidden.join(', ')}` });
-    }
-    if (need.probe_ok) {
-      const probe = d.probe;
-      if (probe === undefined) {
-        reasons.push({ code: 'probe_absent', database: name, detail: `${name}: schema not probed yet (run sql.probe)` });
-      } else if (obj(probe).ok !== true) {
-        const items = Array.isArray(obj(probe).missing) ? (obj(probe).missing as unknown[]) : [];
-        const list = items
-          .slice(0, 5)
-          .map((m) => `${String(obj(m).kind ?? '?')} ${String(obj(m).name ?? '?')}`)
-          .join(', ');
-        reasons.push({ code: 'schema_missing', database: name, detail: `${name}: missing ${items.length} (${list})` });
-      }
-    }
+  for (let i = 1; i < p.length; i += 4) {
+    const detail = p[i + 3] as string;
+    reasons.push(p[i + 1] === '1' ? { code: p[i] as string, database: p[i + 2] as string, detail } : { code: p[i] as string, detail });
   }
   return { eligible: reasons.length === 0, reasons };
 }
