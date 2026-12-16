@@ -1,30 +1,6 @@
 import type { Channel, Env } from '../env';
-import { manifest as manifestSchema } from '../domain/schemas';
-import { HttpError, parseJson, validate } from '../lib/http';
+import { decide, type Answer } from '../wasm/installRoute';
 import { getRelease, latestRelease } from '../repo/releases';
-
-/** What the installer needs to fetch and check one build. */
-export interface InstallInfo {
-  product: string;
-  channel: Channel;
-  version: string;
-  target: string;
-  sha256: string;
-  size: number;
-  /** The hub's clock (Unix seconds), so the installer can refuse a machine the hub would reject. */
-  server_time: number;
-  /** Public download path on this hub. */
-  download: string;
-}
-
-const ARTIFACT_PATH = '/v1/artifacts/';
-
-function artifactOf(text: string, target: string): { url: string; sha256: string; size: number; version: string } {
-  const m = validate(manifestSchema, parseJson(text));
-  const a = m.artifacts.find((x) => x.target === target);
-  if (!a) throw new HttpError(404, 'no_artifact', { target, available: m.artifacts.map((x) => x.target) });
-  return { url: a.url, sha256: a.sha256, size: a.size, version: m.version };
-}
 
 /** A release by version: on `channel`, else on the other one (a version pin names no channel). */
 async function releaseOf(env: Env, product: string, version: string, channel: Channel): Promise<{ manifest: string; channel: Channel } | null> {
@@ -35,56 +11,20 @@ async function releaseOf(env: Env, product: string, version: string, channel: Ch
   return null;
 }
 
-/** The build of the latest release on `channel` for `target`, or of `version` when given. */
-export async function installInfo(env: Env, product: string, channel: Channel, target: string, now: number, version?: string): Promise<InstallInfo> {
+/** `info`: the installer's `key=value` lines (PowerShell 2.0 has no JSON); the op reads the manifest and decides. */
+export async function installInfo(env: Env, product: string, channel: Channel, target: string, now: number, version?: string): Promise<Answer> {
   const row = version ? await releaseOf(env, product, version, channel) : await latestRelease(env.DB, product, channel);
-  if (!row) throw new HttpError(404, version ? 'release_not_found' : 'no_release');
-  const at: Channel = row.channel;
-  const a = artifactOf(row.manifest, target);
-  return {
-    product,
-    channel: at,
-    version: a.version,
-    target,
-    sha256: a.sha256,
-    size: a.size,
-    server_time: now,
-    download: `/install/download/${encodeURIComponent(product)}/${at}/${encodeURIComponent(a.version)}/${encodeURIComponent(target)}`,
-  };
+  return decide(['info', product, target, now, version ? 1 : 0, row ? 1 : 0, row ? row.channel : '', row?.manifest ?? ''], row?.manifest);
 }
 
-/** `key=value` lines: PowerShell 2.0 (Windows 7) has no JSON parser. */
-export function infoText(i: InstallInfo): string {
-  return Object.entries(i)
-    .map(([k, v]) => `${k}=${String(v)}`)
-    .join('\n')
-    .concat('\n');
-}
-
-export type Download = { kind: 'object'; object: R2ObjectBody } | { kind: 'redirect'; url: string };
-
-/**
- * The published build of one release. Builds stored on this hub stream from R2 (the agent route
- * needs a signed agent, which a machine being installed is not yet); others redirect.
- */
-export async function download(env: Env, origin: string, product: string, channel: Channel, version: string, target: string): Promise<Download> {
+/** `download`: a redirect, an R2 object, or an error. */
+export async function download(env: Env, origin: string, product: string, channel: Channel, version: string, target: string): Promise<Answer> {
   const row = await getRelease(env.DB, product, version, channel);
-  if (!row) throw new HttpError(404, 'release_not_found');
-  const { url } = artifactOf(row.manifest, target);
-  const parsed = new URL(url);
-  if (parsed.origin !== origin || !parsed.pathname.startsWith(ARTIFACT_PATH)) return { kind: 'redirect', url };
-  const key = decodeURIComponent(parsed.pathname.slice(ARTIFACT_PATH.length));
-  const object = await env.ARTIFACTS.get(key);
-  if (!object) throw new HttpError(404, 'artifact_not_found');
-  return { kind: 'object', object };
+  return decide(['download', origin, product, version, target, row ? 1 : 0, row?.manifest ?? ''], row?.manifest);
 }
 
-/**
- * The signed manifest of one release, as published: the installer has the downloaded build
- * check its Ed25519 signature (`dl-agent verify-self`) before it runs it.
- */
-export async function releaseManifest(env: Env, product: string, channel: Channel, version: string): Promise<string> {
+/** The signed manifest of one release, as published: the installer has the downloaded build check its Ed25519 signature (`dl-agent verify-self`) before it runs it. */
+export async function releaseManifest(env: Env, product: string, channel: Channel, version: string): Promise<{ answer: Answer; text: string }> {
   const row = await getRelease(env.DB, product, version, channel);
-  if (!row) throw new HttpError(404, 'release_not_found');
-  return row.manifest;
+  return { answer: decide(['manifest', row ? 1 : 0]), text: row?.manifest ?? '' };
 }
