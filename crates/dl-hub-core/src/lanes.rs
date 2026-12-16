@@ -348,4 +348,9 @@ mod tests {
         let a = ["0", "60", "3", "0.5", "0", "0", "0", "", "1", "id", "1", "0", "0", "0", "1", "not json", "0"];
         assert_eq!(watch(&a), "Es0");
     }
+
+    #[test]
+    fn bucket_pins_the_old_lanes_test_case() {
+        assert_eq!(rollout_bucket("agent-1", "dl-agent", "1.4.0"), 14);
+    }
 }
