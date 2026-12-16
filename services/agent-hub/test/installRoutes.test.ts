@@ -36,7 +36,7 @@ async function run(): Promise<string[]> {
       // The origin only reaches the scripts and the same-origin download check.
       if (origin !== BASE && !/^\/(install\.ps1|uninstall\.ps1|install\/legacy\.ps1|install\/download\/dl-agent\/canary)/.test(path)) continue;
       if (path.startsWith('/install/prereq/')) {
-        for (const [i, u] of ups.entries()) {
+        for (const u of ups) {
           vi.stubGlobal('fetch', async () => new Response(u.body ? 'payload' : null, { status: u.ok ? 200 : 500, headers: u.len ? { 'Content-Length': u.len } : {} }));
           got.push(await snap(shared, origin, path));
         }
