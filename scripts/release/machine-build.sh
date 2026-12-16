@@ -53,7 +53,7 @@ build() {
     export PATH=$PATH:/usr/local/go/bin
   fi
   # shellcheck disable=SC2086 # target list is word-split on purpose
-  DLOPS_ROOT=/src DL_XBUILD_NATIVE=1 go run -C tools/dlops . build-dl-agent ${DL_BUILD_MIGRATION:+--migration} "$v" "dist/dl-agent/$v" $DL_BUILD_TARGETS
+  GOCACHE=${GOCACHE:-/tmp/gocache} DLOPS_ROOT=/src DL_XBUILD_NATIVE=1 go run -C tools/dlops . build-dl-agent ${DL_BUILD_MIGRATION:+--migration} "$v" "dist/dl-agent/$v" $DL_BUILD_TARGETS
   for t in $DL_BUILD_TARGETS; do
     f=dl-agent.exe; case $t in linux-*) f=dl-agent ;; esac
     put "$stage/$t/$f" "dist/dl-agent/$v/$t/$f"
