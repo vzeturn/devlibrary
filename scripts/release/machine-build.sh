@@ -47,7 +47,7 @@ build() {
       aarch64) goarch=arm64; gosha=52ce172f96e21da53b1ae9079808560d49b02ac86cecfa457217597f9bc28ab3 ;;
       *) echo "no Go for $(uname -m)" >&2; exit 1 ;;
     esac
-    curl -sS -f -o /tmp/go.tgz "https://go.dev/dl/go1.23.12.linux-$goarch.tar.gz"
+    curl -sS -fL -o /tmp/go.tgz "https://go.dev/dl/go1.23.12.linux-$goarch.tar.gz"
     echo "$gosha  /tmp/go.tgz" | sha256sum -c - >/dev/null
     tar -C /usr/local -xzf /tmp/go.tgz && rm -f /tmp/go.tgz
     export PATH=$PATH:/usr/local/go/bin
