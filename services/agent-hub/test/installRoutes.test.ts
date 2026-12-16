@@ -51,6 +51,14 @@ let shared: TestEnv;
 beforeEach(async () => (vi.useFakeTimers({ toFake: ['Date'] }), setNow(T0), (shared = testEnv()), seed(shared)));
 afterEach(() => void (vi.useRealTimers(), vi.unstubAllGlobals()));
 
+it('answers 404 artifact_not_found for a key with a control character', async () => {
+  for (const tail of ['key%09x', 'key%0Ax', 'key%0Dx']) {
+    await putRelease(shared.DB, { product: 'dl-agent', version: '9.0.0', channel: 'canary', manifest: (rows as string[][])[0]![2]!.replace('https://dl.test/a.exe', `${BASE}/v1/artifacts/${tail}`), published_at: T0 + 24, created_at: T0 });
+    const res = await app.request(`${BASE}/install/download/dl-agent/canary/9.0.0/windows-x86_64`, {}, shared);
+    expect([res.status, await res.text()]).toEqual([404, '{"error":"artifact_not_found"}']);
+  }
+});
+
 describe('install routes answer exactly as the TypeScript original', () => {
   it('matches every captured response', async () => {
     const got = await run();

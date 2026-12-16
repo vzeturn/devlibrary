@@ -339,7 +339,8 @@ fn download(a: &[&str]) -> String {
     }
     match decode(&path[ARTIFACT_PATH.len()..]) {
         Some(key) if !key.contains(['\t', '\n', '\r']) => format!("O\t{key}\t{}.exe\tapplication/octet-stream\t{CACHE}", g(2)),
-        _ => "X".into(),
+        Some(_) => "E\t404\tartifact_not_found\t{}".into(),
+        None => "X".into(),
     }
 }
 
@@ -479,7 +480,7 @@ mod tests {
         for bad in ["k%09x", "k%0Ax", "k%0Dx"] {
             let m = man(&format!("https://hub.test/v1/artifacts/{bad}"));
             let args = ["download", hub, "p", "1.2.3", "windows-x86_64", "1", &m, "0"];
-            assert_eq!(run(&args), "X", "{bad}");
+            assert_eq!(run(&args), "E\t404\tartifact_not_found\t{}", "{bad}");
         }
         let far = man("https://dl.test/a.exe?x=1#f");
         assert_eq!(
