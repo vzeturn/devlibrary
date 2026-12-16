@@ -16,6 +16,7 @@
  * Everything here is quoted into PowerShell, so each value is checked against a strict charset first.
  */
 import type { BenchStep } from '../domain/bench';
+import { call } from '../wasm/hubCore';
 
 /**
  * `-Replace` patterns (`-like` against service name and display name) of the Go agent: `MM-EInvoice Agent`
@@ -25,10 +26,13 @@ export const EINVOICE_GO_SERVICES = ['*MM-EInvoice*', 'MMEI-Agent'] as const;
 
 /** The one-time enrolment token of the E-Invoice platform (MM-EINVOICE internal/webapi/enroll.go tokenPattern). */
 const TOKEN = /^[A-Za-z0-9_-]{1,128}$/;
-/** A dl-agent enrol code. */
-const CODE = /^[A-Za-z0-9-]{1,64}$/;
-/** An https origin, optionally with a plain path: no quotes, spaces or PowerShell metacharacters. */
-const BASE_URL = /^https:\/\/[A-Za-z0-9.-]{1,255}(:[0-9]{1,5})?(\/[A-Za-z0-9._~\/-]{0,200})?$/;
+
+/** One call into the Rust templates; `!what` is a rejected value. */
+function script(name: string, ...a: string[]): string {
+  const s = call('script', name, ...a);
+  if (s.startsWith('!')) throw new Error(`einvoice: invalid ${s.slice(1)}`);
+  return s;
+}
 
 function check(value: string, re: RegExp, what: string): string {
   if (!re.test(value)) throw new Error(`einvoice: invalid ${what}`);
@@ -37,9 +41,7 @@ function check(value: string, re: RegExp, what: string): string {
 
 /** Arguments of `einvoice-enroll` for a switch. The token travels in `DL_AGENT_EINVOICE_TOKEN`, never here. */
 export function einvoiceSetupArgs(platformUrl: string, opts: { sqlPrompt?: boolean } = {}): string[] {
-  const args = ['--platform-url', check(platformUrl.replace(/\/+$/, ''), BASE_URL, 'platform URL'), '--switch'];
-  if (opts.sqlPrompt) args.push('--sql-prompt');
-  return args;
+  return script('einvoice_args', platformUrl, opts.sqlPrompt ? '1' : '').split(' ');
 }
 
 export interface EinvoicePilot {
@@ -62,26 +64,8 @@ export interface EinvoicePilot {
  * service. Re-running it is safe: dl-agent is kept and `--switch` keeps its own enrolment unspent.
  */
 export function einvoicePilotScript(p: EinvoicePilot): string {
-  const hub = check(p.hub.replace(/\/+$/, ''), BASE_URL, 'hub URL');
-  const code = check(p.code, CODE, 'enrol code');
-  const token = check(p.token, TOKEN, 'token');
-  const setupArgs = einvoiceSetupArgs(p.platformUrl, { sqlPrompt: p.sqlPrompt }).join(' ');
-  const replace = EINVOICE_GO_SERVICES.map((s) => `'${s}'`).join(',');
-  const channel = p.canary ? ' -Channel canary' : '';
-  return [
-    '# Azolo E-Invoice: switch this PC from the MM-EInvoice agent to dl-agent',
-    '$ErrorActionPreference = "Stop"',
-    'try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }',
-    `$env:DL_AGENT_EINVOICE_TOKEN = '${token}'`,
-    `$env:DL_AGENT_SETUP_ARGS = '${setupArgs}'`,
-    'try {',
-    `    & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('${hub}/install.ps1'))) -Code '${code}' -Setup einvoice-enroll -Replace ${replace}${channel}`,
-    '} finally {',
-    '    Remove-Item Env:\\DL_AGENT_EINVOICE_TOKEN -ErrorAction SilentlyContinue',
-    '    Remove-Item Env:\\DL_AGENT_SETUP_ARGS -ErrorAction SilentlyContinue',
-    '}',
-    '',
-  ].join('\r\n');
+  // Validated and rendered by `crates/dl-hub-core/src/scripts/einvoice.rs` (RT-3590).
+  return script('einvoice_pilot', p.hub, p.code, p.token, p.platformUrl, p.sqlPrompt ? '1' : '', p.canary ? '1' : '');
 }
 
 /**

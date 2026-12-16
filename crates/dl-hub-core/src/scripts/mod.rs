@@ -7,6 +7,7 @@ mod arrival;
 mod bench;
 mod bench_legacy;
 mod demo;
+mod einvoice;
 mod install;
 mod legacy;
 mod prereq;
@@ -63,6 +64,11 @@ fn expand(text: &str, table: &[Entry<'_>], out: &mut String) {
 /// `install_full` also splices the prereq, root-cert, service, demo and arrival blocks (the arrival one
 /// only when `pairs` does not carry `__ARRIVAL_SQL__`), like the TS `installScript` chain it replaces.
 pub fn render(name: &str, pairs: &[String]) -> String {
+    match name {
+        "einvoice_pilot" => return einvoice::pilot(pairs),
+        "einvoice_args" => return einvoice::args(pairs),
+        _ => {}
+    }
     let (tpl, blocks): (&str, Vec<Entry<'_>>) = if name == "install_full" {
         let own = pairs
             .chunks(2)
@@ -117,6 +123,42 @@ mod tests {
         assert!(t.contains("Get-ArrivalLegacySql"));
         let o = render("install_full", &pairs(&["__ARRIVAL_SQL__", "ARR-OVERRIDE"]));
         assert!(o.contains("ARR-OVERRIDE") && !o.contains("__ARRIVAL_SQL__"));
+    }
+
+    #[test]
+    fn einvoice_pilot_validates_and_fills_with_crlf() {
+        let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let ok = [
+            "https://h.test/",
+            "AB-1",
+            "t__HUB__",
+            "https://e.test",
+            "1",
+            "1",
+        ];
+        let t = render("einvoice_pilot", &v(&ok));
+        assert!(t.contains("-Replace '*MM-EInvoice*','MMEI-Agent' -Channel canary\r\n"));
+        assert!(t.contains("TOKEN = 't__HUB__'") && t.contains("--switch --sql-prompt'"));
+        for (i, bad) in [
+            (0, "http://h.test"),
+            (1, "a b"),
+            (2, "t'"),
+            (3, "https://e.test/a b"),
+        ] {
+            let mut a = ok;
+            a[i] = bad;
+            assert!(render("einvoice_pilot", &v(&a)).starts_with('!'), "{bad}");
+        }
+        let mut a = ok;
+        a[0] = "https://h.test/__CODE__";
+        a[3] = "https://e.test/__TOKEN__";
+        let t = render("einvoice_pilot", &v(&a));
+        assert!(t.contains("'https://h.test/__CODE__/install.ps1'"));
+        assert!(t.contains("--platform-url https://e.test/__TOKEN__ "));
+        assert_eq!(
+            render("einvoice_args", &v(&["https://e.test/", ""])),
+            "--platform-url https://e.test --switch"
+        );
     }
 
     #[test]
