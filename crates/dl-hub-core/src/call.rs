@@ -33,6 +33,8 @@ const ROLLOUT: u32 = 16;
 const WATCH: u32 = 17;
 /// RT-3590 slice 9: install route decisions (see `install_route`).
 const INSTALL: u32 = 18;
+/// RT-3590 slice 10: products, bench and deploy route decisions (see `products_route`).
+const PRODUCTS: u32 = 19;
 
 /// Splits a frame into its arguments; a malformed frame yields none.
 fn args(frame: &[u8]) -> Vec<String> {
@@ -155,6 +157,7 @@ pub fn run(op: u32, frame: &[u8]) -> String {
         ROLLOUT => packed(&a).map_or_else(String::new, |p| lanes::rollout(&p)),
         WATCH => packed(&a).map_or_else(String::new, |p| lanes::watch(&p)),
         INSTALL => packed(&a).map_or_else(String::new, |p| crate::install_route::run(&p)),
+        PRODUCTS => packed(&a).map_or_else(String::new, |p| crate::products_route::run(&p)),
         _ => String::new(),
     }
 }

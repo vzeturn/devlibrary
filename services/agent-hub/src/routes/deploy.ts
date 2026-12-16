@@ -1,11 +1,8 @@
 import { Hono } from 'hono';
-import { z } from 'zod';
 import { nowSeconds, type AppEnv } from '../env';
-import { parseJson, validate } from '../lib/http';
-import { renderDeployPage } from '../install/deployPage';
+import { decideStatus } from '../wasm/productsRoute';
+import { deployReply } from '../install/deployPage';
 import { deployStatus } from '../services/deployStatus';
-
-const statusBody = z.object({ code: z.string().min(4).max(64) });
 
 /**
  * Public guided install (RT-0292): `GET /deploy#code=…` is one page with three steps and a live
@@ -17,15 +14,11 @@ export const deployRoutes = new Hono<AppEnv>();
 
 deployRoutes.get('/', (c) => {
   const nonce = crypto.randomUUID().replace(/-/g, '');
-  return c.html(renderDeployPage(new URL(c.req.url).origin, nonce), 200, {
-    'Cache-Control': 'no-store',
-    'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
-    'Referrer-Policy': 'no-referrer',
-    'X-Content-Type-Options': 'nosniff',
-  });
+  const r = deployReply(new URL(c.req.url).origin, nonce);
+  return c.html(r.body ?? '', r.status, r.headers);
 });
 
 deployRoutes.post('/status', async (c) => {
-  const body = validate(statusBody, parseJson(await c.req.text()));
-  return c.json(await deployStatus(c.env, body.code, nowSeconds()), 200, { 'Cache-Control': 'no-store' });
+  const code = decideStatus(await c.req.text());
+  return c.json(await deployStatus(c.env, code, nowSeconds()), 200, { 'Cache-Control': 'no-store' });
 });
