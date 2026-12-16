@@ -28,6 +28,10 @@ impl Json {
     }
 }
 
+/// Nesting deeper than this reads as invalid. A deliberate divergence from V8 JSON.parse (RT-3590 A1, ADR 0020):
+/// it bounds the recursive descent under wasm and hostile bodies; real payloads nest under 10.
+const MAX_DEPTH: u32 = 200;
+
 /// Parses a whole document.
 pub fn parse(text: &str) -> Option<Json> {
     let mut p = P { s: text.as_bytes(), i: 0, depth: 0 };
@@ -108,7 +112,7 @@ impl P<'_> {
     fn nested(&mut self, f: impl FnOnce(&mut Self) -> Option<Json>) -> Option<Json> {
         self.i += 1;
         self.depth += 1;
-        if self.depth > 200 {
+        if self.depth > MAX_DEPTH {
             return None;
         }
         let v = f(self);
@@ -203,5 +207,13 @@ mod tests {
             assert_eq!(parse(bad), None, "{bad}");
         }
         assert_eq!(parse(&"[".repeat(300)), None);
+    }
+
+    #[test]
+    fn nesting_limit_is_pinned_at_the_boundary() {
+        let nest = |n: usize| format!("{}{}", "[".repeat(n), "]".repeat(n));
+        assert_eq!(MAX_DEPTH, 200);
+        assert!(parse(&nest(MAX_DEPTH as usize)).is_some());
+        assert_eq!(parse(&nest(MAX_DEPTH as usize + 1)), None);
     }
 }

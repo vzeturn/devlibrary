@@ -1,0 +1,1011 @@
+{
+ "mint/minimal": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-t1\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/full": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-t.2_x-3\",\"site_id\":\"s-1\",\"expires_at\":1763463600,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/ttlMin": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763460060,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/ttlMax": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1764064800,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/ttlLow": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Too small: expected number to be >=60\"]}"
+ },
+ "mint/ttlHigh": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Too big: expected number to be <=604800\"]}"
+ },
+ "mint/ttlFrac": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Invalid input: expected int, received number\"]}"
+ },
+ "mint/ttlExp": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763460100,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/ttlStr": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Invalid input: expected number, received string\"]}"
+ },
+ "mint/ttlNull": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Invalid input: expected number, received null\"]}"
+ },
+ "mint/ttlHuge": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Invalid input: expected number, received Infinity\"]}"
+ },
+ "mint/ttlBig": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Too big: expected int to be <=9007199254740991\",\"ttl_seconds: Too big: expected number to be <=604800\"]}"
+ },
+ "mint/demoStr": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"demo: Invalid input: expected boolean, received string\"]}"
+ },
+ "mint/demoNull": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"demo: Invalid input: expected boolean, received null\"]}"
+ },
+ "mint/noExternal": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"external_id: Invalid input: expected string, received undefined\"]}"
+ },
+ "mint/noName": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"name: Invalid input: expected string, received undefined\"]}"
+ },
+ "mint/empty": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"external_id: Invalid input: expected string, received undefined\",\"name: Invalid input: expected string, received undefined\"]}"
+ },
+ "mint/extId65": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"external_id: letters, digits, . _ - only\"]}"
+ },
+ "mint/extId64": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"external_id_too_long\"}"
+ },
+ "mint/extIdEmpty": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"external_id: letters, digits, . _ - only\"]}"
+ },
+ "mint/extIdSpace": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"external_id: letters, digits, . _ - only\"]}"
+ },
+ "mint/extIdSlash": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"external_id: letters, digits, . _ - only\"]}"
+ },
+ "mint/extIdNl": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"external_id: letters, digits, . _ - only\"]}"
+ },
+ "mint/extIdUni": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"external_id: letters, digits, . _ - only\"]}"
+ },
+ "mint/extIdNum": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"external_id: Invalid input: expected string, received number\"]}"
+ },
+ "mint/siteBad": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"site_id: letters, digits, . _ - only\"]}"
+ },
+ "mint/siteEmpty": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"site_id: letters, digits, . _ - only\"]}"
+ },
+ "mint/siteNull": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"site_id: Invalid input: expected string, received null\"]}"
+ },
+ "mint/nameEmpty": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"name: Too small: expected string to have >=1 characters\"]}"
+ },
+ "mint/name200": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/name201": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"name: Too big: expected string to have <=200 characters\"]}"
+ },
+ "mint/nameNum": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"name: Invalid input: expected string, received number\"]}"
+ },
+ "mint/nameUni": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/nameAstral200": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/nameAstral101": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/nameTab": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/nameNl": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/nameLone": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/nameFffd": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/nameNul": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/nameUs": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/nameQuote": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/extra": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/dupKey": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-b\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/protoKey": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/arr": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"(root): Invalid input: expected object, received array\"]}"
+ },
+ "mint/nul": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"(root): Invalid input: expected object, received null\"]}"
+ },
+ "mint/str": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"(root): Invalid input: expected object, received string\"]}"
+ },
+ "mint/num": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"(root): Invalid input: expected object, received number\"]}"
+ },
+ "mint/tru": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"(root): Invalid input: expected object, received boolean\"]}"
+ },
+ "mint/blank": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/space": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/trunc": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/garbage": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/bom": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/padded": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/trailing": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/rawNl": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/jNul": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/jLone": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/jLoneLow": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/jPair": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/jTabEsc": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/jUs": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/jExt": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-ab\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/jExtLone": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"external_id: letters, digits, . _ - only\"]}"
+ },
+ "mint/jBadEsc": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/jKeyEsc": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/ttlNegZero": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Too small: expected number to be >=60\"]}"
+ },
+ "mint/ttl60p0": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763460060,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/ttlE": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763460060,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/ttlNeg": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Too small: expected number to be >=60\"]}"
+ },
+ "mint/ttl5p5": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Invalid input: expected int, received number\"]}"
+ },
+ "mint/ttlHighFrac": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Invalid input: expected int, received number\"]}"
+ },
+ "mint/ttl1e21": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Too big: expected int to be <=9007199254740991\",\"ttl_seconds: Too big: expected number to be <=604800\"]}"
+ },
+ "mint/ttlNeg1e21": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Too small: expected int to be >=-9007199254740991\",\"ttl_seconds: Too small: expected number to be >=60\"]}"
+ },
+ "mint/ttlSafe2": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Too big: expected int to be <=9007199254740991\",\"ttl_seconds: Too big: expected number to be <=604800\"]}"
+ },
+ "mint/ttlNegBig": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Too small: expected int to be >=-9007199254740991\",\"ttl_seconds: Too small: expected number to be >=60\"]}"
+ },
+ "mint/ttlTrue": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Invalid input: expected number, received boolean\"]}"
+ },
+ "mint/ttlArr": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"ttl_seconds: Invalid input: expected number, received array\"]}"
+ },
+ "mint/ttlLead0": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/ttlPlus": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/ttlDot": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/ttlDotFirst": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/ttlHex": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/ttlNaN": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/ttlInf": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/trailComma": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/single": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/unquoted": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/comment": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/nbsp": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "mint/emptyKey": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/deepDefer": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"(root): Invalid input: expected object, received array\"]}"
+ },
+ "mint/deep": {
+  "status": 201,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"id\":\"UUID\",\"code\":\"CODE\",\"tenant_id\":\"einvoice-a\",\"site_id\":\"main\",\"expires_at\":1763546400,\"install_command\":\"try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch { }; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://hub.test/install.ps1'))) -Code 'CODE'\",\"deploy_url\":\"https://hub.test/deploy#code=CODE\"}"
+ },
+ "mint/nameArr": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"name: Invalid input: expected string, received array\"]}"
+ },
+ "mint/nameObj": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"name: Invalid input: expected string, received object\"]}"
+ },
+ "mint/extNull": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"external_id: Invalid input: expected string, received null\",\"name: Invalid input: expected string, received null\"]}"
+ },
+ "mint/allBad": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"external_id: letters, digits, . _ - only\",\"name: Too small: expected string to have >=1 characters\",\"site_id: letters, digits, . _ - only\",\"ttl_seconds: Too small: expected number to be >=60\",\"demo: Invalid input: expected boolean, received number\"]}"
+ },
+ "mint/noKey": {
+  "status": 401,
+  "headers": {
+   "content-type": "application/json",
+   "www-authenticate": "Bearer"
+  },
+  "body": "{\"error\":\"unauthorized\"}"
+ },
+ "mint/badKey": {
+  "status": 401,
+  "headers": {
+   "content-type": "application/json",
+   "www-authenticate": "Bearer"
+  },
+  "body": "{\"error\":\"unauthorized\"}"
+ },
+ "mint/otherProduct": {
+  "status": 401,
+  "headers": {
+   "content-type": "application/json",
+   "www-authenticate": "Bearer"
+  },
+  "body": "{\"error\":\"unauthorized\"}"
+ },
+ "mint/upperProduct": {
+  "status": 401,
+  "headers": {
+   "content-type": "application/json",
+   "www-authenticate": "Bearer"
+  },
+  "body": "{\"error\":\"unauthorized\"}"
+ },
+ "mint/blankBodyNoKey": {
+  "status": 401,
+  "headers": {
+   "content-type": "application/json",
+   "www-authenticate": "Bearer"
+  },
+  "body": "{\"error\":\"unauthorized\"}"
+ },
+ "status/unknown": {
+  "status": 200,
+  "headers": {
+   "cache-control": "no-store",
+   "content-type": "application/json"
+  },
+  "body": "{\"state\":\"unknown\",\"product\":null,\"site\":null,\"expires_at\":null,\"agent\":null}"
+ },
+ "status/short": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"code: Too small: expected string to have >=4 characters\"]}"
+ },
+ "status/min": {
+  "status": 200,
+  "headers": {
+   "cache-control": "no-store",
+   "content-type": "application/json"
+  },
+  "body": "{\"state\":\"unknown\",\"product\":null,\"site\":null,\"expires_at\":null,\"agent\":null}"
+ },
+ "status/long64": {
+  "status": 200,
+  "headers": {
+   "cache-control": "no-store",
+   "content-type": "application/json"
+  },
+  "body": "{\"state\":\"unknown\",\"product\":null,\"site\":null,\"expires_at\":null,\"agent\":null}"
+ },
+ "status/long65": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"code: Too big: expected string to have <=64 characters\"]}"
+ },
+ "status/astral": {
+  "status": 200,
+  "headers": {
+   "cache-control": "no-store",
+   "content-type": "application/json"
+  },
+  "body": "{\"state\":\"unknown\",\"product\":null,\"site\":null,\"expires_at\":null,\"agent\":null}"
+ },
+ "status/num": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"code: Invalid input: expected string, received number\"]}"
+ },
+ "status/missing": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"code: Invalid input: expected string, received undefined\"]}"
+ },
+ "status/nul": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"(root): Invalid input: expected object, received null\"]}"
+ },
+ "status/arr": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"(root): Invalid input: expected object, received array\"]}"
+ },
+ "status/blank": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "status/bad": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "status/extra": {
+  "status": 200,
+  "headers": {
+   "cache-control": "no-store",
+   "content-type": "application/json"
+  },
+  "body": "{\"state\":\"unknown\",\"product\":null,\"site\":null,\"expires_at\":null,\"agent\":null}"
+ },
+ "status/tab": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "status/lone": {
+  "status": 200,
+  "headers": {
+   "cache-control": "no-store",
+   "content-type": "application/json"
+  },
+  "body": "{\"state\":\"unknown\",\"product\":null,\"site\":null,\"expires_at\":null,\"agent\":null}"
+ },
+ "status/jLone": {
+  "status": 200,
+  "headers": {
+   "cache-control": "no-store",
+   "content-type": "application/json"
+  },
+  "body": "{\"state\":\"unknown\",\"product\":null,\"site\":null,\"expires_at\":null,\"agent\":null}"
+ },
+ "status/jNul": {
+  "status": 200,
+  "headers": {
+   "cache-control": "no-store",
+   "content-type": "application/json"
+  },
+  "body": "{\"state\":\"unknown\",\"product\":null,\"site\":null,\"expires_at\":null,\"agent\":null}"
+ },
+ "status/jTab": {
+  "status": 200,
+  "headers": {
+   "cache-control": "no-store",
+   "content-type": "application/json"
+  },
+  "body": "{\"state\":\"unknown\",\"product\":null,\"site\":null,\"expires_at\":null,\"agent\":null}"
+ },
+ "status/jPair": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"code: Too small: expected string to have >=4 characters\"]}"
+ },
+ "status/trail": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_json\"}"
+ },
+ "status/codeBool": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"code: Invalid input: expected string, received boolean\"]}"
+ },
+ "status/dupCode": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"code: Too small: expected string to have >=4 characters\"]}"
+ },
+ "status/dupCode2": {
+  "status": 200,
+  "headers": {
+   "cache-control": "no-store",
+   "content-type": "application/json"
+  },
+  "body": "{\"state\":\"unknown\",\"product\":null,\"site\":null,\"expires_at\":null,\"agent\":null}"
+ },
+ "status/codeNl": {
+  "status": 200,
+  "headers": {
+   "cache-control": "no-store",
+   "content-type": "application/json"
+  },
+  "body": "{\"state\":\"unknown\",\"product\":null,\"site\":null,\"expires_at\":null,\"agent\":null}"
+ },
+ "status/codeLead": {
+  "status": 200,
+  "headers": {
+   "cache-control": "no-store",
+   "content-type": "application/json"
+  },
+  "body": "{\"state\":\"unknown\",\"product\":null,\"site\":null,\"expires_at\":null,\"agent\":null}"
+ },
+ "status/codeNull": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"code: Invalid input: expected string, received null\"]}"
+ },
+ "status/codeObj": {
+  "status": 400,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"invalid_body\",\"issues\":[\"code: Invalid input: expected string, received object\"]}"
+ },
+ "status/real": {
+  "status": 200,
+  "headers": {
+   "cache-control": "no-store",
+   "content-type": "application/json"
+  },
+  "body": "{\"product\":null,\"site\":\"main\",\"expires_at\":1763463600,\"agent\":null,\"state\":\"waiting\"}"
+ },
+ "status/GET": {
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"not_found\"}"
+ },
+ "deploy/page": {
+  "status": 200,
+  "headers": {
+   "cache-control": "no-store",
+   "content-security-policy": "default-src 'none'; script-src 'nonce-NONCE'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+   "content-type": "text/html; charset=UTF-8",
+   "referrer-policy": "no-referrer",
+   "x-content-type-options": "nosniff"
+  },
+  "body": "sha256:852510d2918e2d95c4043275f165b164715ca3fe5a96499fa7bc7b8620510d05:14323"
+ },
+ "deploy/pageSlash": {
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"not_found\"}"
+ },
+ "deploy/pageOrigin": {
+  "status": 200,
+  "headers": {
+   "cache-control": "no-store",
+   "content-security-policy": "default-src 'none'; script-src 'nonce-NONCE'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+   "content-type": "text/html; charset=UTF-8",
+   "referrer-policy": "no-referrer",
+   "x-content-type-options": "nosniff"
+  },
+  "body": "sha256:a3c2209054be9e6aaef3baf69c1904a7e5c0a7c74f8c857f35bc67cac082f8ea:14328"
+ },
+ "bench/ok": {
+  "status": 200,
+  "headers": {
+   "cache-control": "no-store",
+   "content-type": "text/plain; charset=utf-8"
+  },
+  "body": "sha256:0bf245db5a791831873ef9fa6cac80a354e6a0764c8c4f4e82cd659fada57f02:38429"
+ },
+ "bench/miss": {
+  "status": 404,
+  "headers": {
+   "cache-control": "no-store",
+   "content-type": "text/plain; charset=utf-8"
+  },
+  "body": "Write-Host \"[bench] This link is unknown, expired, revoked or used up: ask the hub admin for a new one.\" -ForegroundColor Red\n"
+ },
+ "bench/missUni": {
+  "status": 404,
+  "headers": {
+   "cache-control": "no-store",
+   "content-type": "text/plain; charset=utf-8"
+  },
+  "body": "Write-Host \"[bench] This link is unknown, expired, revoked or used up: ask the hub admin for a new one.\" -ForegroundColor Red\n"
+ },
+ "bench/slash": {
+  "status": 404,
+  "headers": {
+   "content-type": "application/json"
+  },
+  "body": "{\"error\":\"not_found\"}"
+ }
+}
