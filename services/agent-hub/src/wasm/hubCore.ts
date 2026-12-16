@@ -18,6 +18,15 @@ const td = new TextDecoder();
 let scratch = new Uint8Array(4096);
 const lens: number[] = [];
 
+/**
+ * Runs an op whose many fields travel as one `\x1f`-joined argument (one encode, no per-field framing);
+ * the answer is empty when a field held \x1f (the count disagrees), then the framed form is sent.
+ */
+export function callPacked(op: (typeof OPS)[number], parts: unknown[]): string {
+  const out = call(op, `${parts.length}\x1f${parts.join('\x1f')}`);
+  return out === '' ? call(op, ...parts) : out;
+}
+
 /** Runs one decision in Rust; arguments travel as length-framed UTF-8 text (`String(arg)`). */
 export function call(op: (typeof OPS)[number], ...args: unknown[]): string {
   // Every argument is encoded into one reused buffer (no per-argument allocation), then copied once into wasm memory.

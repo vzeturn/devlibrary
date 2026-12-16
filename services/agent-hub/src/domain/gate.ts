@@ -1,5 +1,5 @@
 // Canary gate (PROTOCOL §5) as a pure function: the repo gathers facts, this decides.
-import { call } from '../wasm/hubCore';
+import { callPacked } from '../wasm/hubCore';
 import type { CanaryHealthResult } from './canary-health';
 
 export type GateCheckName = 'min_agents' | 'soak' | 'modules_running' | 'no_new_errors' | 'no_rollback' | 'site_eligible' | 'canary_health';
@@ -73,7 +73,7 @@ export function evaluateGate(input: GateInput): GateResult {
   const h = input.canaryHealth;
   if (h) a.push(1, h.promotable ? 1 : 0, h.verdict, h.reasons.length, ...h.reasons);
   else a.push(0);
-  const p = unpack(call('gate', ...a));
+  const p = unpack(callPacked('gate', a));
   const checks: GateCheck[] = [];
   for (let i = 1; i < p.length; i += 3) checks.push({ name: p[i] as GateCheckName, ok: p[i + 1] === '1', detail: p[i + 2] as string });
   return { pass: p[0] === '1', checks };

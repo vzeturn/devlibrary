@@ -1,4 +1,4 @@
-import { call } from '../wasm/hubCore';
+import { callPacked } from '../wasm/hubCore';
 import { unpack } from './gate';
 // Canary lane health (RT-1054 part C) as a pure function: after a canary site receives a
 // release, its heartbeat, selftest and error signals are watched for a window. Bad signals roll
@@ -55,6 +55,6 @@ export function evaluateCanaryHealth(input: CanaryHealthInput): CanaryHealthResu
   const { now, config, agents } = input;
   const a: unknown[] = [now, config.windowHours, config.maxMissedBeats, config.maxErrorsPerHour, input.previousVersion == null ? 0 : 1, input.previousVersion ?? '', agents.length];
   for (const g of agents) a.push(g.agent_id, g.installed_at, g.last_heartbeat, g.heartbeat_seconds, g.rolled_back ? 1 : 0, g.selftest ? 1 : 0, g.selftest?.fail, g.error_count);
-  const [verdict, hasRollback, rollbackTo, ...reasons] = unpack(call('canary', ...a));
+  const [verdict, hasRollback, rollbackTo, ...reasons] = unpack(callPacked('canary', a));
   return { verdict: verdict as CanaryVerdict, reasons, rollbackTo: hasRollback === '1' ? (rollbackTo as string) : null, promotable: verdict === 'healthy' };
 }

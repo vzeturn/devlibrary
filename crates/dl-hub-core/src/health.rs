@@ -9,13 +9,13 @@ use crate::js::{js_cmp, js_max, js_num_str, to_fixed1};
 
 /// Sequential reader over the frame arguments; a short frame reads as empty text.
 struct Cur<'a> {
-    a: &'a [String],
+    a: &'a [&'a str],
     i: usize,
 }
 
 impl<'a> Cur<'a> {
     fn s(&mut self) -> &'a str {
-        let v = self.a.get(self.i).map_or("", String::as_str);
+        let v = self.a.get(self.i).copied().unwrap_or("");
         self.i += 1;
         v
     }
@@ -48,7 +48,7 @@ fn flag(b: bool) -> String {
 }
 
 /// `evaluateGate`: answers `pass, (name, ok, detail)*` packed.
-pub fn gate(a: &[String]) -> String {
+pub fn gate(a: &[&str]) -> String {
     let mut c = Cur { a, i: 0 };
     let min_raw = c.s();
     let soak_raw = c.s();
@@ -166,7 +166,7 @@ pub fn gate(a: &[String]) -> String {
 }
 
 /// `evaluateCanaryHealth`: answers `verdict, hasRollbackTo, rollbackTo, reason*` packed.
-pub fn canary(a: &[String]) -> String {
+pub fn canary(a: &[&str]) -> String {
     let mut c = Cur { a, i: 0 };
     let now = c.n();
     let (window_raw, missed_raw, rate_raw) = (c.s(), c.s(), c.s());
@@ -248,17 +248,13 @@ pub fn canary(a: &[String]) -> String {
 mod tests {
     use super::*;
 
-    fn v(p: &[&str]) -> Vec<String> {
-        p.iter().map(|s| (*s).to_string()).collect()
-    }
-
     #[test]
     fn empty_canary_is_pending_and_gate_empty_passes_zero() {
         assert!(
-            canary(&v(&["0", "4", "5", "5", "0", "", "0"]))
+            canary(&["0", "4", "5", "5", "0", "", "0"])
                 .ends_with("no canary agent has the release yet")
         );
-        let g = gate(&v(&["0", "0", "0", "", "0", "0", "0", "0", "0", "0"]));
+        let g = gate(&["0", "0", "0", "", "0", "0", "0", "0", "0", "0"]);
         assert!(g.starts_with("1,"), "{g}");
     }
 }
