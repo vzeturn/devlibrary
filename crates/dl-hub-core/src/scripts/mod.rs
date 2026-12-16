@@ -149,6 +149,12 @@ mod tests {
             a[i] = bad;
             assert!(render("einvoice_pilot", &v(&a)).starts_with('!'), "{bad}");
         }
+        let mut a = ok;
+        a[0] = "https://h.test/__CODE__";
+        a[3] = "https://e.test/__TOKEN__";
+        let t = render("einvoice_pilot", &v(&a));
+        assert!(t.contains("'https://h.test/__CODE__/install.ps1'"));
+        assert!(t.contains("--platform-url https://e.test/__TOKEN__ "));
         assert_eq!(
             render("einvoice_args", &v(&["https://e.test/", ""])),
             "--platform-url https://e.test --switch"

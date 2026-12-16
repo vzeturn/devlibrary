@@ -6,8 +6,9 @@ import { einvoicePilotScript as pilot } from '../src/install/einvoice';
 // RT-3590: digests captured from the TypeScript the Rust template replaced; cold path: median <= 50 us.
 it('pilot script is byte-identical and cheap', () => {
   for (const [k, want] of Object.entries(golden)) {
-    const s = pilot(JSON.parse(k));
-    expect(createHash('sha256').update(s).digest('hex') + ':' + s.length).toBe(want);
+    let got: string;
+    try { const s = pilot(JSON.parse(k)); got = createHash('sha256').update(s).digest('hex') + ':' + s.length; } catch (e) { got = 'ERR:' + (e as Error).message; }
+    expect(got).toBe(want);
   }
   const p = JSON.parse(Object.keys(golden)[0]);
   for (let i = 0; i < 2000; i++) pilot(p);

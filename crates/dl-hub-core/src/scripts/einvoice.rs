@@ -1,9 +1,9 @@
 //! RT-3590: the E-Invoice pilot script (`services/agent-hub/src/install/einvoice.ts`, RT-0164). Every
 //! value is quoted into PowerShell, so each is checked against a strict charset here first; a bad value
-//! answers `!what` (the Worker throws `einvoice: invalid what`). Lines end in CRLF. `__TOKEN__` is the
-//! last marker so that a value is never expanded again.
+//! answers `!what` (the Worker throws `einvoice: invalid what`). Lines end in CRLF. Values are filled in one pass and never
+//! rescanned.
 
-use super::{Entry, expand};
+use super::Entry;
 
 /// `-Replace` patterns of the Go agent (`MM-EInvoice Agent`, `MMEI-Agent`).
 const GO_SERVICES: [&str; 2] = ["*MM-EInvoice*", "MMEI-Agent"];
@@ -88,8 +88,29 @@ pub fn pilot(a: &[String]) -> String {
         ("__CHANNEL__", channel),
         ("__TOKEN__", token),
     ];
-    let mut out = String::with_capacity(TEXT.len() + 512);
-    expand(TEXT, &table, &mut out);
+    fill(TEXT, &table)
+}
+
+/// One pass over `text`: a marker is replaced by its value and the value is never scanned again, like a
+/// template literal (the values are caller text, so they must not be able to name a marker).
+fn fill(text: &str, table: &[Entry<'_>]) -> String {
+    let mut out = String::with_capacity(text.len() + 512);
+    let mut rest = text;
+    while let Some(at) = rest.find("__") {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        match table.iter().find(|e| rest.starts_with(e.0)) {
+            Some((m, v)) => {
+                out.push_str(v);
+                rest = &rest[m.len()..];
+            }
+            None => {
+                out.push('_');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out.push_str(rest);
     out
 }
 
