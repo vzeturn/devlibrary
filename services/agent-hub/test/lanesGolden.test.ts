@@ -35,7 +35,7 @@ vi.mock('../src/lib/http', async (orig) => ({ ...(await orig<object>()), logErro
 
 import { heartbeatSeconds, releaseLane, stableOffered, watchCanary } from '../src/services/lanes';
 
-const GOLDEN = new URL('./golden/lanes.json', import.meta.url);
+const GOLDEN = decodeURIComponent(new URL('./golden/lanes.json', import.meta.url).pathname);
 let seed = 20261216;
 const rnd = (n: number): number => {
   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;

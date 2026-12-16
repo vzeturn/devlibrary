@@ -27,6 +27,10 @@ const CANARY: u32 = 11;
 const SITE: u32 = 12;
 const CSR: u32 = 13;
 const CERT: u32 = 14;
+/// RT-3590 slice 8: lane offer / rollout and canary watch decisions (see `lanes`).
+const OFFER: u32 = 15;
+const ROLLOUT: u32 = 16;
+const WATCH: u32 = 17;
 
 /// Splits a frame into its arguments; a malformed frame yields none.
 fn args(frame: &[u8]) -> Vec<String> {
@@ -71,7 +75,7 @@ pub(crate) fn num(s: &str) -> f64 {
 }
 
 /// An f64 as text `Number()` reads back exactly.
-fn fmt(v: f64) -> String {
+pub(crate) fn fmt(v: f64) -> String {
     if v.is_nan() {
         "NaN".into()
     } else if v.is_infinite() {
@@ -90,7 +94,7 @@ fn bump_name(b: Bump) -> &'static str {
     }
 }
 
-fn bump_from(s: &str) -> Bump {
+pub(crate) fn bump_from(s: &str) -> Bump {
     match s {
         "major" => Bump::Major,
         "minor" => Bump::Minor,
@@ -145,6 +149,9 @@ pub fn run(op: u32, frame: &[u8]) -> String {
         SITE => crate::site::check(&a),
         CSR => crate::der::csr(g(0), g(1)),
         CERT => crate::der::leaf_cert(g(0)),
+        OFFER => packed(&a).map_or_else(String::new, |p| lanes::offer(&p)),
+        ROLLOUT => packed(&a).map_or_else(String::new, |p| lanes::rollout(&p)),
+        WATCH => packed(&a).map_or_else(String::new, |p| lanes::watch(&p)),
         _ => String::new(),
     }
 }

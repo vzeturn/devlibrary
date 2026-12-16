@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bumpOf, DEFAULT_RAMP, gateRules, offeredPercent, parseRamp, rampPercent, rolloutBucket, type LaneConfig } from '../src/domain/lanes';
+import { rolloutBucket } from '../src/domain/lanes';
 import {
   admin,
   createCode,
@@ -66,43 +66,6 @@ async function enrollAt(tenant: string, site: string): Promise<TestAgent> {
   const res = await enrollRequest(env, { code, public_key: publicKey, hostname: 'h', os: 'windows', arch: 'x86_64', version: '1.0.0', modules: [] });
   return { id: ((await res.json()) as { agent_id: string }).agent_id, keys, publicKey };
 }
-
-describe('lanes: pure rules', () => {
-  const cfg: LaneConfig = { minAgents: 1, soakHoursPatch: 2, soakHoursMinor: 24, soakHoursMajor: 72, ramp: DEFAULT_RAMP };
-
-  it('measures the bump against the current stable', () => {
-    expect(bumpOf(null, '1.0.0')).toBe('initial');
-    expect(bumpOf('1.3.6', '1.3.7')).toBe('patch');
-    expect(bumpOf('1.3.6', '1.3.7-rc.1')).toBe('patch');
-    expect(bumpOf('1.3.6', '1.4.0')).toBe('minor');
-    expect(bumpOf('1.3.6', '2.0.0')).toBe('major');
-  });
-
-  it('soaks by bump; a major needs two canary agents', () => {
-    expect(gateRules(cfg, 'initial')).toEqual({ soakHours: 2, minAgents: 1 });
-    expect(gateRules(cfg, 'patch')).toEqual({ soakHours: 2, minAgents: 1 });
-    expect(gateRules(cfg, 'minor')).toEqual({ soakHours: 24, minAgents: 1 });
-    expect(gateRules(cfg, 'major')).toEqual({ soakHours: 72, minAgents: 2 });
-    expect(gateRules({ ...cfg, minAgents: 3 }, 'major').minAgents).toBe(3);
-  });
-
-  it('parses the minor ramp and falls back to the default on nonsense', () => {
-    expect(parseRamp('0:5,12:100')).toEqual([{ afterHours: 0, percent: 5 }, { afterHours: 12, percent: 100 }]);
-    for (const bad of ['', '0:10,24:50', '0:50,24:10,48:100', '24:10,0:100', 'x', '0:101']) expect(parseRamp(bad)).toBe(DEFAULT_RAMP);
-    expect([0, 23 * H, 24 * H, 47 * H, 48 * H].map((t) => rampPercent(DEFAULT_RAMP, t))).toEqual([10, 10, 50, 50, 100]);
-  });
-
-  it('offers patch at once, minor by the ramp, never a major; the manifest is the ceiling', () => {
-    expect(offeredPercent('patch', DEFAULT_RAMP, 0, 100)).toBe(100);
-    expect(offeredPercent('minor', DEFAULT_RAMP, 30 * H, 100)).toBe(50);
-    expect(offeredPercent('minor', DEFAULT_RAMP, 72 * H, 30)).toBe(30);
-    expect(offeredPercent('major', DEFAULT_RAMP, 72 * H, 100)).toBeNull();
-  });
-
-  it('buckets agents exactly like dl-agent (channel.rs bucket_matches_the_hub)', async () => {
-    expect(await rolloutBucket('agent-1', 'dl-agent', '1.4.0')).toBe(14);
-  });
-});
 
 describe('lanes: hub', () => {
   let canary: TestAgent;
