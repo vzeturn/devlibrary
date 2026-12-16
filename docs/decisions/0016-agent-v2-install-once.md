@@ -146,7 +146,7 @@ task registered by the payload names the launcher, not a versioned payload file.
 
 ### Publishing the migration release
 
-- Build: `scripts/build-dl-agent.sh --migration 2.0.0` (launcher with the 2.0.0 payload embedded as `dl-agent[.exe]`,
+- Build: `dlops build-dl-agent --migration 2.0.0` (launcher with the 2.0.0 payload embedded as `dl-agent[.exe]`,
   bare payload beside it as `dl-agent-payload[.exe]`); then `rel.sh sign / upload / canary / promote` as for any 1.x
   release, without `REL_KIND`. On the Fly builder: `REL_MIGRATION=1 scripts/release/canary.sh 2.0.0`.
 - The `dl-agent` line serves both 1.x agents and migrated payload updates: keep the migration release as the newest

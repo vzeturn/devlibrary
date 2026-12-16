@@ -96,7 +96,7 @@ targets ran in 2.7–3.3 s each. Two full runs in this session, both green.
   needs Windows and the dotnet SDK.
 - `i686-win7-windows-gnu`: tier 3, needs nightly with `-Zbuild-std`; no nightly toolchain is
   installed here. The crate adds no API beyond what `i686-pc-windows-gnu` checks (LockSDK through
-  `dl_winos::dll`, std only), so the risk is low, but `scripts/build-dl-agent.sh` on the release
+  `dl_winos::dll`, std only), so the risk is low, but `dlops build-dl-agent` on the release
   machine is the first real build for that target.
 - No hardware (lock encoders, serial / spooler / OPOS / PC/SC devices): covered only by the
   ported fakes. No Docker used.

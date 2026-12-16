@@ -363,7 +363,7 @@ wrangler r2 object put agent-hub-artifacts/dl-agent/1.2.0/windows-x86_64/dl-agen
 curl -X PUT https://agent.pms.id.vn/admin/releases/dl-agent/1.2.0 --data-binary @canary.json …
 ```
 
-Site binaries come from `scripts/build-dl-agent.sh <version>` (Docker, image from
+Site binaries come from `dlops build-dl-agent <version>` (Docker, image from
 `scripts/xbuild/`): `linux-x86_64`, `windows-x86_64` and `windows-x86` (Windows 10 / Server
 2016+), `windows7-x86_64` and `windows7-x86` (Windows 7, Server 2008 R2 and 2012; tier-3
 `*-win7-windows-gnu` targets on nightly with `build-std`). Windows builds are static and may
@@ -394,7 +394,7 @@ go run -C tools/dlops . rel promote 1.3.17      # once the gate passes (stable m
 `no`, `performance-8x`, image `rust:1-bookworm` or `FLY_BUILD_IMAGE`) through the Machines API;
 the machine downloads the pushed commit (`DL_BUILD_REF`, default `HEAD`; push first), installs
 the toolchain with the `xbuildSetup` steps of `tools/dlops/xbuildsetup.go` (the Dockerfile repeats them), runs
-`DL_XBUILD_NATIVE=1 scripts/build-dl-agent.sh` (same DLL, glibc and wine checks), stages the
+`DL_XBUILD_NATIVE=1 dlops build-dl-agent` (same DLL, glibc and wine checks), stages the
 unsigned binaries, log and exit status in R2 `dl-agent-builds/<version>/` and exits, and Fly
 removes it. `fly-build.sh` waits (default 90 min), prints the log tail and destroys the machine
 itself on timeout, error or Ctrl-C, so none is left running. Then `rel.sh fetch` downloads the
@@ -415,7 +415,7 @@ machine config. The machine keeps a git checkout in `/cache/src` (unchanged file
 so cargo recompiles only what changed), `/cache/registry`, `/cache/git` and `/cache/target`.
 `FLY_BUILD_MODE=oneshot` forces the old create-and-destroy path. Measured with all five targets at one
 commit: one-shot 824 s, warm cold cache 741 s, warm filled cache 29 s. The iMac native build
-(`scripts/build-dl-agent.sh` with `DL_XBUILD_NATIVE=1`) is not an option here: the Windows and Win7
+(`dlops build-dl-agent` with `DL_XBUILD_NATIVE=1`) is not an option here: the Windows and Win7
 targets need mingw and wine, which the iMac lacks.
 
 `--data DIR` (or `DL_AGENT_DATA`) picks the state directory; the default is

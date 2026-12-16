@@ -84,7 +84,7 @@ module. It exports `einvoice_module() -> Factory` and `EinvoiceModule`.
   `[[bin]]` cannot register it without a dependency cycle.
 - The binary (`src/main.rs`, `git mv`) moved to `dl-agent-bin`, which registers
   `.module(dl_agent_einvoice::einvoice_module())`. The binary name is still `dl-agent`.
-- `scripts/build-dl-agent.sh` now builds `-p dl-agent-bin --bin dl-agent`. The dl-agent
+- `dlops build-dl-agent` now builds `-p dl-agent-bin --bin dl-agent`. The dl-agent
   README release command was updated to match.
 
 ### Docs
@@ -205,7 +205,7 @@ Not run:
   - Not rebased, so the reviewed diff stays against its stated base.
 - **The executable moved to `dl-agent-bin`.** Release or install tooling outside this repo
   that runs `cargo build -p dl-agent --bin dl-agent` must switch. Inside the repo, only
-  `scripts/build-dl-agent.sh` and the README did.
+  `dlops build-dl-agent` and the README did.
 
 - A worker stuck inside a blocking SQL / HTTP call outlives a stop by up to its own timeout
   (SQL query timeout, platform 30 s, provider ≤ 60 s). The module returns within about 5 s.

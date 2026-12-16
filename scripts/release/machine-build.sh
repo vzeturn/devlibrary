@@ -40,8 +40,20 @@ build() {
   fi
   if ! command -v x86_64-w64-mingw32-gcc >/dev/null; then xbuild_setup >/tmp/setup.log 2>&1 || { tail -40 /tmp/setup.log; exit 1; }; fi
   cd /src
+  # The build driver is Go (dlops build-dl-agent, RT-3590): the rust image has no Go, so install a pinned one.
+  if ! command -v go >/dev/null; then
+    case $(uname -m) in
+      x86_64) goarch=amd64; gosha=d3847fef834e9db11bf64e3fb34db9c04db14e068eeb064f49af747010454f90 ;;
+      aarch64) goarch=arm64; gosha=52ce172f96e21da53b1ae9079808560d49b02ac86cecfa457217597f9bc28ab3 ;;
+      *) echo "no Go for $(uname -m)" >&2; exit 1 ;;
+    esac
+    curl -sS -f -o /tmp/go.tgz "https://go.dev/dl/go1.23.12.linux-$goarch.tar.gz"
+    echo "$gosha  /tmp/go.tgz" | sha256sum -c - >/dev/null
+    tar -C /usr/local -xzf /tmp/go.tgz && rm -f /tmp/go.tgz
+    export PATH=$PATH:/usr/local/go/bin
+  fi
   # shellcheck disable=SC2086 # target list is word-split on purpose
-  DL_XBUILD_NATIVE=1 scripts/build-dl-agent.sh ${DL_BUILD_MIGRATION:+--migration} "$v" "dist/dl-agent/$v" $DL_BUILD_TARGETS
+  DLOPS_ROOT=/src DL_XBUILD_NATIVE=1 go run -C tools/dlops . build-dl-agent ${DL_BUILD_MIGRATION:+--migration} "$v" "dist/dl-agent/$v" $DL_BUILD_TARGETS
   for t in $DL_BUILD_TARGETS; do
     f=dl-agent.exe; case $t in linux-*) f=dl-agent ;; esac
     put "$stage/$t/$f" "dist/dl-agent/$v/$t/$f"

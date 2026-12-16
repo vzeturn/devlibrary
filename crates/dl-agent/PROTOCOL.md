@@ -436,7 +436,7 @@ no-store`.
 
 ### 6.6 Rollback smoke test (fault build)
 
-`scripts/build-dl-agent.sh --fault probation <version>` compiles `DL_AGENT_FAULT=probation`
+`dlops build-dl-agent --fault probation <version>` compiles `DL_AGENT_FAULT=probation`
 into the binary (never set otherwise; the variable in the builder's environment is ignored).
 `--version` then prints `<version> (fault build: probation)`. Such a build installs and runs
 normally but never commits: when probation ends it rolls back as in step 4, with the reason

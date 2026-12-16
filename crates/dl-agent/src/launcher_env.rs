@@ -206,7 +206,7 @@ pub fn missing_launcher_reason(env: impl Fn(&str) -> Option<String>) -> Option<S
     Some(
         "not running under a launcher: this 2.x payload was installed by a 1.x updater from a \
          release without the embedded launcher; the next migration release \
-         (build-dl-agent.sh --migration) moves the host to the launcher"
+         (dlops build-dl-agent --migration) moves the host to the launcher"
             .to_string(),
     )
 }
