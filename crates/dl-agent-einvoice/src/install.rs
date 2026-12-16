@@ -486,22 +486,24 @@ mod tests {
     }
 
     #[test]
-    fn writeback_normalises_issued_at_before_the_procedure_compiles() {
-        // RT-3688 (error 257 on FO): IssuedAt of a non-datetime type must be converted to
-        // datetime in its own batch before the COALESCE(@IssuedAt, IssuedAt, ...) compiles.
-        let batches = split_batches(WRITEBACK_SCRIPT.1);
-        let fix = batches
-            .iter()
-            .position(|b| b.contains("IssuedAt_dt datetime"))
-            .expect("normalise batch");
-        let create = batches
-            .iter()
-            .position(|b| rewrite_create_or_alter(b).is_some())
-            .expect("create batch");
-        assert!(fix < create);
-        assert!(!batches[create].contains("IssuedAt_dt"));
-        assert!(batches[fix].contains("system_type_id <> TYPE_ID('datetime')"));
-        assert!(batches[create].contains("@IssuedAt       datetime"));
+    fn writeback_builds_the_issued_at_assignment_by_column_type() {
+        // RT-3688 (error 257 on FO): the IssuedAt assignment lives only in dynamic SQL, gated on
+        // a date-typed column, so a non-date IssuedAt neither fails the compile nor is altered.
+        let body = WRITEBACK_SCRIPT.1;
+        let up = body.to_ascii_uppercase();
+        for bad in ["DROP COLUMN", "ALTER COLUMN", "ALTER TABLE"] {
+            assert!(!up.contains(bad), "{bad}");
+        }
+        let gate = body
+            .find("TYPE_NAME(system_type_id) IN")
+            .expect("type gate");
+        let assign = body
+            .find("IssuedAt      = COALESCE(@IssuedAt")
+            .expect("assign");
+        assert!(gate < assign);
+        assert_eq!(body.matches("IssuedAt      = COALESCE").count(), 1);
+        assert!(body.contains("EXEC sp_executesql @sql"));
+        assert!(crate::legacy::post2008_feature(body).is_none());
     }
 
     #[test]
