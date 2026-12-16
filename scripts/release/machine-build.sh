@@ -38,7 +38,7 @@ build() {
     mkdir -p /src
     curl -fsSL "https://codeload.github.com/$DL_BUILD_REPO/tar.gz/$DL_BUILD_REF" | tar -xz -C /src --strip-components=1
   fi
-  if ! command -v x86_64-w64-mingw32-gcc >/dev/null; then /src/scripts/xbuild/setup.sh >/tmp/setup.log 2>&1 || { tail -40 /tmp/setup.log; exit 1; }; fi
+  if ! command -v x86_64-w64-mingw32-gcc >/dev/null; then xbuild_setup >/tmp/setup.log 2>&1 || { tail -40 /tmp/setup.log; exit 1; }; fi
   cd /src
   # shellcheck disable=SC2086 # target list is word-split on purpose
   DL_XBUILD_NATIVE=1 scripts/build-dl-agent.sh ${DL_BUILD_MIGRATION:+--migration} "$v" "dist/dl-agent/$v" $DL_BUILD_TARGETS

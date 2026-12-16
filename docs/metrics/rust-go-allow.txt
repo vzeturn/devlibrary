@@ -6,7 +6,7 @@ bindings/dotnet/**             # ADR 0018 exception E2: .NET SDK binding must be
 deploy/migrate/*.ps1            # ADR 0018 exception E3: Windows-side PowerShell asset
 scripts/release/machine-build.sh  # ADR 0018 exception E5: runs inside the Fly rust:1-bookworm build container (no Go there)
 scripts/release/client-copy/verify.ps1  # ADR 0018 exception E3: Windows-side PowerShell asset of dlops client-copy
-scripts/xbuild/**               # ADR 0018 exception E5: build image Dockerfile + in-container setup
+scripts/xbuild/Dockerfile       # ADR 0018 exception E5: build image Dockerfile (setup steps live in tools/dlops/xbuildsetup.go)
 scripts/build-dl-agent.sh       # ADR 0018 exception E5: executed inside the build container, which has no Go
 services/agent-hub/test/**     # ADR 0018 step 1: differential tests (TS oracle vs Rust) while routes are ported; src/ gets no new TS files
 services/agent-hub/src/wasm/*.ts    # ADR 0018 exception E4: Workers wasm loader glue

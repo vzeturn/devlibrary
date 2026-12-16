@@ -23,7 +23,7 @@
 #   windows7-x86     i686-win7-windows-gnu      32-bit Windows 7
 # DL_AGENT_RELEASE_KEYS defaults to ~/.config/devlibrary-agent-hub/release.pub.
 # DL_XBUILD_NATIVE=1 builds on this host instead of in the image: the host must have run
-# scripts/xbuild/setup.sh (the one-shot Fly build machine does, see scripts/release/).
+# the xbuildSetup steps of tools/dlops/xbuildsetup.go (the one-shot Fly build machine does, see scripts/release/).
 # Windows binaries are linked statically and may import only system DLLs (checked);
 # the Win7 x64 build is smoke-tested under wine.
 # The Linux binary links glibc dynamically (needs glibc >= 2.36, Debian 12 / Ubuntu 23.04+):
