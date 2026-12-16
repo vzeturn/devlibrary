@@ -35,7 +35,7 @@ impl<'a> Cur<'a> {
 }
 
 /// Packs parts as `utf16len,...\n` then the parts.
-fn pack(parts: &[String]) -> String {
+pub(crate) fn pack(parts: &[String]) -> String {
     let lens: Vec<String> = parts
         .iter()
         .map(|p| p.encode_utf16().count().to_string())
