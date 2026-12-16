@@ -27,7 +27,7 @@ const num = (v: number | string): number => (typeof v === 'string' ? Number(v) :
 
 function runSite(g: Gold, [ri, si, at, now]: [number, number, number | string | null, number | string, unknown]): unknown {
   const raw = g.surveys[si];
-  const survey = raw === null ? undefined : JSON.parse(raw);
+  const survey = raw === null || raw === undefined ? undefined : JSON.parse(raw);
   const req = siteRequirement.parse(g.reqs[ri]);
   return checkSite(req, survey, at === null ? null : num(at), num(now));
 }
@@ -82,7 +82,7 @@ function certInput(g: Gold, c: [string, ...unknown[]]): string {
   return repem('CERTIFICATE', der.slice(0, c[1] as number));
 }
 
-const g = JSON.parse(gunzipSync(readFileSync(FILE)).toString('utf8')) as Gold;
+const g = JSON.parse(gunzipSync(readFileSync(FILE.pathname)).toString('utf8')) as Gold;
 describe('hub domain goldens (captured from the TS before the Rust port)', () => {
   it('checkSite', () => {
     const bad = g.site.filter((c) => JSON.stringify(runSite(g, c)) !== JSON.stringify(c[4]));
