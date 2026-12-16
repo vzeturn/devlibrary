@@ -1,8 +1,10 @@
 // Update lanes (PROTOCOL §5.1–5.2, docs/decisions/0001-update-lanes.md): canary is the fast
 // lane for test machines; stable releases roll out by their semver bump.
 import { intVar, type AgentRow, type Channel, type Env } from '../env';
-import { bumpOf, inRollout, offeredPercent, parseRamp, type Bump, type LaneConfig, type RampStep } from '../domain/lanes';
-import { DEFAULT_CANARY_HEALTH, evaluateCanaryHealth, type CanaryHealthAgent, type CanaryHealthConfig, type CanaryHealthResult } from '../domain/canary-health';
+import { bumpOf, parseRamp, type Bump, type LaneConfig, type RampStep } from '../domain/lanes';
+import { DEFAULT_CANARY_HEALTH, type CanaryHealthConfig, type CanaryHealthResult, type CanaryVerdict } from '../domain/canary-health';
+import { unpack } from '../domain/gate';
+import { callPacked } from '../wasm/hubCore';
 import type { HeartbeatBody } from '../domain/schemas';
 import { addPause, getPause } from '../repo/holds';
 import { HttpError, logError } from '../lib/http';
@@ -34,21 +36,14 @@ export function heartbeatSeconds(env: Env, agent: AgentRow, channel: Channel, hb
 }
 
 /**
- * The signed manifest's `rollout_percent`, the ceiling of every lane. The text passed the
- * manifest schema when it was stored; should it no longer parse, the hub offers the release
- * and leaves the cut to the agent, which applies the same percentage itself.
+ * Logs how the signed manifest's `rollout_percent` read (decided in Rust, see `lanes.rs`). The text passed the
+ * manifest schema when it was stored; should it no longer read, the hub offers the release and leaves the cut to
+ * the agent, which applies the same percentage itself.
  */
-function manifestCeiling(row: ReleaseRow): number {
-  let value: unknown;
-  try {
-    value = (JSON.parse(row.manifest) as { rollout_percent?: unknown }).rollout_percent;
-  } catch (error) {
-    logError('stored_manifest_unreadable', error, { product: row.product, version: row.version, channel: row.channel });
-    return 100;
-  }
-  if (typeof value === 'number' && value >= 0 && value <= 100) return value;
-  logError('stored_manifest_rollout_invalid', value, { product: row.product, version: row.version, channel: row.channel });
-  return 100;
+function logCeiling(row: ReleaseRow, state: string): void {
+  const ctx = { product: row.product, version: row.version, channel: row.channel };
+  if (state === '1') logError('stored_manifest_unreadable', 'stored manifest is not a JSON object', ctx);
+  else if (state === '2') logError('stored_manifest_rollout_invalid', 'rollout_percent is not a number from 0 to 100', ctx);
 }
 
 /**
@@ -58,21 +53,13 @@ function manifestCeiling(row: ReleaseRow): number {
  */
 export async function stableOffered(env: Env, agent: AgentRow, release: ReleaseRow, now: number): Promise<boolean> {
   const promotion = await latestPromotion(env.DB, release.product, release.version);
-  const bump = promotion?.bump ?? 'patch';
-  const ceiling = manifestCeiling(release);
-  if (bump === 'major') {
-    const allowed = await isAllowed(env.DB, release.product, release.version, agent.tenant_id, agent.site_id);
-    return allowed && inRollout(agent.id, release.product, release.version, ceiling);
-  }
+  const major = (promotion?.bump ?? 'patch') === 'major';
+  const allowed = major && (await isAllowed(env.DB, release.product, release.version, agent.tenant_id, agent.site_id));
   // Site canary lane (RT-1106): the listed sites first, the rest only after a good watch.
-  if (promotion) {
-    const gate = await siteCanaryGate(env, agent, release, promotion.promoted_at, now);
-    if (gate === 'hold') return false;
-    if (gate === 'offer') return inRollout(agent.id, release.product, release.version, manifestCeiling(release));
-  }
-  const elapsed = now - (promotion?.promoted_at ?? now);
-  const pct = offeredPercent(bump, laneConfig(env).ramp, elapsed, ceiling) ?? 0;
-  return inRollout(agent.id, release.product, release.version, pct);
+  const gate = promotion && !major ? await siteCanaryGate(env, agent, release, promotion.promoted_at, now) : 'open';
+  const out = callPacked('offer', [agent.id, release.product, release.version, promotion ? 1 : 0, promotion?.bump ?? '', promotion?.promoted_at ?? 0, now, allowed ? 1 : 0, gate, env.MINOR_RAMP ?? '', release.manifest]);
+  logCeiling(release, out.slice(1));
+  return out[0] === '1';
 }
 
 export interface LaneStatus {
@@ -99,7 +86,9 @@ export async function releaseLane(env: Env, product: string, version: string, no
   ]);
   const bump = promotion?.bump ?? bumpOf(current, version);
   const cfg = laneConfig(env);
-  const rollout = promotion && stable ? offeredPercent(bump, cfg.ramp, now - promotion.promoted_at, manifestCeiling(stable)) : null;
+  const [state, percent = ''] = callPacked('rollout', [bump, promotion?.promoted_at ?? 0, now, promotion && stable ? 1 : 0, env.MINOR_RAMP ?? '', stable?.manifest ?? '']).split(':');
+  if (stable) logCeiling(stable, state ?? '0');
+  const rollout = percent === '' ? null : Number(percent);
   return {
     bump,
     current_stable: current,
@@ -144,11 +133,18 @@ export function canaryHealthConfig(env: Env): CanaryHealthConfig {
 /** Marks the pause an auto-rollback sets, so it stays distinguishable from an operator's pause. */
 export const AUTO_ROLLBACK_PREFIX = 'auto-rollback: ';
 
-/**
- * Canary agents that reported `version` with the signals the health watch reads: last heartbeat,
- * the latest selftest uploaded after the install, and error/critical report occurrences.
- */
-async function canaryHealthAgents(env: Env, product: string, version: string): Promise<CanaryHealthAgent[]> {
+/** The facts of a canary agent that reported `version`: last heartbeat, the latest selftest uploaded after the install (raw summary), error/critical report occurrences. */
+interface WatchedAgent {
+  agent_id: string;
+  installed_at: number;
+  last_heartbeat: number;
+  heartbeat_seconds: number;
+  rolled_back: boolean;
+  selftest_summary: string | null;
+  error_count: number;
+}
+
+async function canaryHealthAgents(env: Env, product: string, version: string): Promise<WatchedAgent[]> {
   const res = await env.DB
     .prepare(
       `SELECT v.agent_id, v.first_seen AS installed_at, v.rolled_back, a.heartbeat_seconds,
@@ -172,16 +168,9 @@ async function canaryHealthAgents(env: Env, product: string, version: string): P
     last_heartbeat: Number(r.last_heartbeat),
     heartbeat_seconds: Number(r.heartbeat_seconds),
     rolled_back: Number(r.rolled_back) === 1,
-    selftest: r.selftest_summary == null ? null : { fail: selftestFails(String(r.agent_id), String(r.selftest_summary)) },
+    selftest_summary: r.selftest_summary == null ? null : String(r.selftest_summary),
     error_count: Number(r.error_count),
   }));
-}
-
-/** `fail` of a stored selftest summary; one that does not parse is an error, never a pass. */
-function selftestFails(agentId: string, summary: string): number {
-  const fail = (JSON.parse(summary) as { fail?: unknown }).fail;
-  if (typeof fail !== 'number') throw new Error(`selftest summary of agent ${agentId} has no fail count`);
-  return fail;
 }
 
 /**
@@ -193,12 +182,21 @@ function selftestFails(agentId: string, summary: string): number {
  */
 export async function watchCanary(env: Env, product: string, version: string, previous: string | null, now: number): Promise<CanaryHealthResult> {
   const pause = await getPause(env.DB, product, version);
-  if (pause?.reason?.startsWith(AUTO_ROLLBACK_PREFIX)) {
-    return { verdict: 'rollback', reasons: [pause.reason.slice(AUTO_ROLLBACK_PREFIX.length)], rollbackTo: previous, promotable: false };
+  const sticky = pause?.reason?.startsWith(AUTO_ROLLBACK_PREFIX) === true;
+  const agents = sticky ? [] : await canaryHealthAgents(env, product, version);
+  const cfg = canaryHealthConfig(env);
+  const a: unknown[] = [now, cfg.windowHours, cfg.maxMissedBeats, cfg.maxErrorsPerHour, previous == null ? 0 : 1, previous ?? '', pause?.reason == null ? 0 : 1, pause?.reason ?? '', agents.length];
+  for (const g of agents) a.push(g.agent_id, g.installed_at, g.last_heartbeat, g.heartbeat_seconds, g.rolled_back ? 1 : 0, g.selftest_summary == null ? 0 : 1, g.selftest_summary ?? '', g.error_count);
+  const out = callPacked('watch', a);
+  if (out[0] === 'E') {
+    const id = agents[Number(out.slice(2))]?.agent_id ?? '?';
+    if (out[1] === 's') throw new SyntaxError(`selftest summary of agent ${id} is not valid JSON`);
+    if (out[1] === 't') throw new TypeError(`selftest summary of agent ${id} is null`);
+    throw new Error(`selftest summary of agent ${id} has no fail count`);
   }
-  const agents = await canaryHealthAgents(env, product, version);
-  const result = evaluateCanaryHealth({ now, config: canaryHealthConfig(env), agents, previousVersion: previous });
-  if (result.verdict === 'rollback') {
+  const [verdict, hasRollback, rollbackTo, ...reasons] = unpack(out.slice(1));
+  const result: CanaryHealthResult = { verdict: verdict as CanaryVerdict, reasons, rollbackTo: hasRollback === '1' ? (rollbackTo as string) : null, promotable: verdict === 'healthy' };
+  if (result.verdict === 'rollback' && !sticky) {
     await addPause(env.DB, product, version, `${AUTO_ROLLBACK_PREFIX}${result.reasons.join('; ')}`, now);
     console.warn(JSON.stringify({ event: 'canary_auto_rollback', product, version, rollback_to: previous, reasons: result.reasons }));
   }

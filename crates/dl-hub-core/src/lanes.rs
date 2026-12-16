@@ -2,6 +2,8 @@
 
 use crate::js::is_js_ws;
 use crate::js::parse_int_or_zero;
+use crate::call::num;
+use crate::json::{self, Json};
 use dl_hash::{Digest, Sha256};
 
 /// The semver step from the current stable to a promoted release.
@@ -156,6 +158,104 @@ pub fn in_rollout(agent_id: &str, product: &str, version: &str, percent: f64) ->
     f64::from(rollout_bucket(agent_id, product, version)) < js_min(percent, 100.0)
 }
 
+// ---- RT-3590 slice 8: the decision glue of `src/services/lanes.ts` (the Worker keeps the D1/KV reads) ----
+
+/// Marks the pause an auto-rollback sets (`AUTO_ROLLBACK_PREFIX`).
+const AUTO_ROLLBACK_PREFIX: &str = "auto-rollback: ";
+
+/// `manifestCeiling`: the signed manifest's `rollout_percent` and how it read (0 ok, 1 unreadable, 2 invalid);
+/// the host logs a non-zero state. Either fault offers the release in full and leaves the cut to the agent.
+fn manifest_ceiling(manifest: &str) -> (f64, u8) {
+    match json::parse(manifest) {
+        // JSON.parse threw, or `null.rollout_percent` did: both land in the TS catch.
+        None | Some(Json::Null) => (100.0, 1),
+        Some(Json::Obj(kv)) => match kv.iter().rev().find(|(k, _)| k == "rollout_percent") {
+            Some((_, Json::Num(n))) if (0.0..=100.0).contains(n) => (*n, 0),
+            _ => (100.0, 2),
+        },
+        Some(_) => (100.0, 2),
+    }
+}
+
+/// `stableOffered`. Fields: agent id, product, version, has promotion, bump ("" = none recorded), promoted_at, now,
+/// allowed, site gate ("hold" | "offer" | other), MINOR_RAMP text, stored manifest. Answers `offered` then the ceiling state.
+pub(crate) fn offer(a: &[&str]) -> String {
+    let g = |i: usize| a.get(i).copied().unwrap_or("");
+    let (agent, product, version) = (g(0), g(1), g(2));
+    let promoted = g(3) == "1";
+    let bump = if g(4).is_empty() { Bump::Patch } else { crate::call::bump_from(g(4)) };
+    let (ceiling, state) = manifest_ceiling(g(10));
+    let now = num(g(6));
+    let offered = if bump == Bump::Major {
+        g(7) == "1" && in_rollout(agent, product, version, ceiling)
+    } else if promoted && g(8) == "hold" {
+        false
+    } else if promoted && g(8) == "offer" {
+        in_rollout(agent, product, version, ceiling)
+    } else {
+        let elapsed = now - if promoted { num(g(5)) } else { now };
+        let pct = offered_percent(bump, &parse_ramp(g(9)), elapsed, ceiling).unwrap_or(0.0);
+        in_rollout(agent, product, version, pct)
+    };
+    format!("{}{state}", u8::from(offered))
+}
+
+/// `releaseLane`'s rollout. Fields: bump, promoted_at, now, has promotion and stable release (1/0), MINOR_RAMP text,
+/// stable manifest. Answers `state:percent` (percent empty for a major or before promotion).
+pub(crate) fn rollout(a: &[&str]) -> String {
+    let g = |i: usize| a.get(i).copied().unwrap_or("");
+    if g(3) != "1" {
+        return "0:".into();
+    }
+    let (ceiling, state) = manifest_ceiling(g(5));
+    let elapsed = num(g(2)) - num(g(1));
+    let pct = offered_percent(crate::call::bump_from(g(0)), &parse_ramp(g(4)), elapsed, ceiling);
+    format!("{state}:{}", pct.map_or(String::new(), crate::call::fmt))
+}
+
+/// `selftestFails`: the `fail` count of a stored summary, or the kind of fault (s syntax, t null, n no count).
+fn selftest_fails(summary: &str) -> Result<f64, char> {
+    match json::parse(summary).ok_or('s')? {
+        Json::Null => Err('t'),
+        Json::Obj(kv) => match kv.iter().rev().find(|(k, _)| k == "fail") {
+            Some((_, Json::Num(n))) => Ok(*n),
+            _ => Err('n'),
+        },
+        _ => Err('n'),
+    }
+}
+
+/// `watchCanary`'s decision. Fields: now, window hours, max missed beats, max errors/h, has previous, previous,
+/// has pause reason, pause reason, agent count, then per agent: id, installed_at, last heartbeat, heartbeat seconds,
+/// rolled back, has selftest, selftest summary text, error count. Answers `S` + the verdict (an operator-less
+/// auto-rollback pause is sticky), `R` + the evaluation, or `E<kind><agent index>` for a summary without a fail count.
+pub(crate) fn watch(a: &[&str]) -> String {
+    let g = |i: usize| a.get(i).copied().unwrap_or("");
+    let has_prev = g(4) == "1";
+    if g(6) == "1" && g(7).starts_with(AUTO_ROLLBACK_PREFIX) {
+        let parts = ["rollback".to_string(), u8::from(has_prev).to_string(), if has_prev { g(5).into() } else { String::new() }, g(7)[AUTO_ROLLBACK_PREFIX.len()..].to_string()];
+        return format!("S{}", crate::health::pack(&parts));
+    }
+    let n: usize = g(8).parse().unwrap_or(0).min(a.len());
+    let mut c: Vec<String> = (0..6).map(|i| g(i).to_string()).collect();
+    c.push(n.to_string());
+    for i in 0..n {
+        let b = 9 + 8 * i;
+        let (selftest, fail) = if g(b + 5) == "1" {
+            match selftest_fails(g(b + 6)) {
+                Ok(f) => ("1", crate::js::js_num_str(f)),
+                Err(kind) => return format!("E{kind}{i}"),
+            }
+        } else {
+            ("0", String::new())
+        };
+        c.extend([g(b), g(b + 1), g(b + 2), g(b + 3), g(b + 4)].map(String::from));
+        c.extend([selftest.to_string(), fail, g(b + 7).to_string()]);
+    }
+    let refs: Vec<&str> = c.iter().map(String::as_str).collect();
+    format!("R{}", crate::health::canary(&refs))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -217,5 +317,40 @@ mod tests {
         assert!(!in_rollout("agent-1", "dl-agent", "1.4.0", 14.0));
         assert!(!in_rollout("agent-1", "dl-agent", "1.4.0", f64::NAN));
         assert!(in_rollout("agent-1", "dl-agent", "1.4.0", 1e9));
+    }
+
+    #[test]
+    fn manifest_ceiling_states() {
+        assert_eq!(manifest_ceiling("{\"rollout_percent\":40}"), (40.0, 0));
+        assert_eq!(manifest_ceiling("{\"rollout_percent\":101}"), (100.0, 2));
+        assert_eq!(manifest_ceiling("nope"), (100.0, 1));
+        assert_eq!(manifest_ceiling("null"), (100.0, 1));
+        assert_eq!(manifest_ceiling("[]"), (100.0, 2));
+    }
+
+    #[test]
+    fn offer_major_needs_allowance_and_ids_may_hold_unit_separator() {
+        let m = "{\"rollout_percent\":100}";
+        let f = |allowed: &str| offer(&["a\x1fb", "p", "1.0.0", "0", "major", "0", "0", allowed, "", "", m]);
+        assert_eq!(f("1"), "10");
+        assert_eq!(f("0"), "00");
+        assert_eq!(offer(&["a", "p", "1", "1", "patch", "0", "0", "0", "hold", "", "bad"]), "01");
+    }
+
+    #[test]
+    fn rollout_not_promoted_and_major() {
+        assert_eq!(rollout(&["patch", "0", "0", "0", "", ""]), "0:");
+        assert_eq!(rollout(&["major", "0", "5", "1", "", "{}"]), "2:");
+    }
+
+    #[test]
+    fn watch_bad_summary_is_an_error_answer() {
+        let a = ["0", "60", "3", "0.5", "0", "0", "0", "", "1", "id", "1", "0", "0", "0", "1", "not json", "0"];
+        assert_eq!(watch(&a), "Es0");
+    }
+
+    #[test]
+    fn bucket_pins_the_old_lanes_test_case() {
+        assert_eq!(rollout_bucket("agent-1", "dl-agent", "1.4.0"), 14);
     }
 }
