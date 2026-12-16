@@ -22,6 +22,10 @@ Slice order: 1 services/lanes.ts (slice 8, this one); 2 the install route decisi
 
 A wasm call costs 3-10 us plus about 120 us for a 33 KB text (Node, this Mac). Slice 8 adds +3.4 / +20 / +65 us median at 5 / 50 / 200 agents.
 
+## JSON nesting limit
+
+A1 decision (RT-3590 review): keep the depth limits as a deliberate divergence from V8 JSON.parse, which only fails at an engine stack depth. Deeper nesting reads as invalid (400 invalid_json on the routes that answer it). They guard the wasm stack and hostile bodies; legitimate agent payloads nest under 10. Two readers, two limits, both unchanged: `crates/dl-hub-core/src/json.rs` `MAX_DEPTH = 200` (slices 1-9 readers) and `crates/dl-hub-core/src/strict_json.rs` `MAX_DEPTH = 1000` (slice 10 products and deploy-status bodies). Both are pinned at the boundary by unit tests, and the 1000/1001 case by an HTTP test in `services/agent-hub/test/productsRoutesGolden.test.ts`.
+
 ## Toolchain
 
 cargo is at ~/.cargo/bin (not on the npm script PATH): `export PATH=$HOME/.cargo/bin:$PATH` before `npm run build:wasm`.

@@ -24,6 +24,7 @@ impl Val {
     }
 }
 
+/// Deliberate divergence from V8 JSON.parse (RT-3590 A1, ADR 0020): deeper nesting is invalid_json, never a stack overflow.
 const MAX_DEPTH: u32 = 1000;
 
 type R<T> = Result<T, ()>;
@@ -213,6 +214,14 @@ impl P<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nesting_limit_is_pinned_at_the_boundary() {
+        let nest = |n: usize| format!("{}{}", "[".repeat(n), "]".repeat(n));
+        assert_eq!(MAX_DEPTH, 1000);
+        assert!(parse(&nest(MAX_DEPTH as usize)).is_some());
+        assert!(parse(&nest(MAX_DEPTH as usize + 1)).is_none());
+    }
 
     #[test]
     fn follows_json_parse_grammar() {

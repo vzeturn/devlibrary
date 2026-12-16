@@ -70,3 +70,15 @@ describe('products, bench and deploy routes match the captured TypeScript answer
     expect(got).toEqual(JSON.parse(readFileSync(GOLDEN, 'utf8')));
   });
 });
+
+// RT-3590 slice 10, ADR 0020: the Rust JSON reader rejects nesting past 1000 levels (invalid_json, 400) where V8
+// JSON.parse only fails at an engine stack depth. A deliberate divergence, pinned at the boundary.
+describe('JSON nesting limit on POST /deploy/status', () => {
+  const nested = (depth: number) => '{"a":' + '['.repeat(depth - 1) + ']'.repeat(depth - 1) + '}';
+  it('reads depth 1000 as JSON and depth 1001 as invalid_json', async () => {
+    expect(await (await postStatus(nested(1000))).text()).not.toContain('invalid_json');
+    const over = await postStatus(nested(1001));
+    expect(over.status).toBe(400);
+    expect(await over.text()).toContain('invalid_json');
+  });
+});
