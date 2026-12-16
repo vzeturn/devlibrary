@@ -4,6 +4,7 @@
 //! because the differential test in the Worker compares against the original TS.
 
 mod abi;
+mod benchdata;
 mod call;
 pub mod edge;
 pub mod js;

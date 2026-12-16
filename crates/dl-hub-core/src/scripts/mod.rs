@@ -40,7 +40,10 @@ fn expand(text: &str, table: &[Entry<'_>], out: &mut String) {
     let mut from = 0;
     while let Some(off) = text[from..].find("__") {
         let at = from + off;
-        match table.iter().position(|e| !e.0.is_empty() && text[at..].starts_with(e.0)) {
+        match table
+            .iter()
+            .position(|e| !e.0.is_empty() && text[at..].starts_with(e.0))
+        {
             Some(i) => {
                 let (marker, value) = table[i];
                 out.push_str(&text[last..at]);
@@ -59,7 +62,9 @@ fn expand(text: &str, table: &[Entry<'_>], out: &mut String) {
 /// only when `pairs` does not carry `__ARRIVAL_SQL__`), like the TS `installScript` chain it replaces.
 pub fn render(name: &str, pairs: &[String]) -> String {
     let (tpl, blocks): (&str, Vec<Entry<'_>>) = if name == "install_full" {
-        let own = pairs.chunks(2).any(|p| p.len() == 2 && p[0] == "__ARRIVAL_SQL__");
+        let own = pairs
+            .chunks(2)
+            .any(|p| p.len() == 2 && p[0] == "__ARRIVAL_SQL__");
         let mut b: Vec<Entry<'_>> = vec![
             ("__PREREQ_BLOCK__", prereq::TEXT),
             ("__ROOT_CERTS_BLOCK__", root_certs::TEXT),
@@ -76,7 +81,12 @@ pub fn render(name: &str, pairs: &[String]) -> String {
         return String::new();
     };
     let mut table = blocks;
-    table.extend(pairs.chunks(2).filter(|p| p.len() == 2).map(|p| (p[0].as_str(), p[1].as_str())));
+    table.extend(
+        pairs
+            .chunks(2)
+            .filter(|p| p.len() == 2)
+            .map(|p| (p[0].as_str(), p[1].as_str())),
+    );
     let mut out = String::with_capacity(tpl.len() + 262144);
     expand(tpl, &table, &mut out);
     out
@@ -89,12 +99,19 @@ mod tests {
     #[test]
     fn install_full_splices_blocks_and_honours_an_arrival_override() {
         let pairs = |extra: &[&str]| -> Vec<String> {
-            let mut v: Vec<String> = ["__HUB__", "https://h.test"].iter().map(|s| s.to_string()).collect();
+            let mut v: Vec<String> = ["__HUB__", "https://h.test"]
+                .iter()
+                .map(|s| s.to_string())
+                .collect();
             v.extend(extra.iter().map(|s| s.to_string()));
             v
         };
         let t = render("install_full", &pairs(&[]));
-        assert!(!t.contains("__PREREQ_BLOCK__") && !t.contains("__SERVICE_BLOCK__") && !t.contains("__ARRIVAL_SQL__"));
+        assert!(
+            !t.contains("__PREREQ_BLOCK__")
+                && !t.contains("__SERVICE_BLOCK__")
+                && !t.contains("__ARRIVAL_SQL__")
+        );
         assert!(t.contains("Get-ArrivalLegacySql"));
         let o = render("install_full", &pairs(&["__ARRIVAL_SQL__", "ARR-OVERRIDE"]));
         assert!(o.contains("ARR-OVERRIDE") && !o.contains("__ARRIVAL_SQL__"));

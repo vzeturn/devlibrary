@@ -18,6 +18,8 @@ const EDGE: u32 = 6;
 const HUB_URLS: u32 = 7;
 /// RT-3590: installer script templates; args are the template name then marker/value pairs.
 const SCRIPT: u32 = 8;
+/// RT-3590: the bench script's generated data block (see `benchdata`).
+const BENCH_DATA: u32 = 9;
 
 /// Splits a frame into its arguments; a malformed frame yields none.
 fn args(frame: &[u8]) -> Vec<String> {
@@ -114,6 +116,7 @@ pub fn run(op: u32, frame: &[u8]) -> String {
         },
         HUB_URLS => crate::edge::hub_urls(g(0)).join("\n"),
         SCRIPT => crate::scripts::render(g(0), a.get(1..).unwrap_or_default()),
+        BENCH_DATA => crate::benchdata::data(&a),
         _ => String::new(),
     }
 }
