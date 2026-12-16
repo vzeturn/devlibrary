@@ -12,7 +12,7 @@ time and wraps its C API in a small, rusqlite-like interface.
 | WebAssembly, others | none: every call returns `Error::Unsupported` |
 
 **Bundled build (cargo feature `bundled`).** Windows 7 and Server 2008 R2 have no
-`winsqlite3.dll`, so the Windows 7 agent builds (`scripts/build-dl-agent.sh`, targets
+`winsqlite3.dll`, so the Windows 7 agent builds (`dlops build-dl-agent`, targets
 `windows7-x86_64` and `windows7-x86`, feature `dl-agent-bin/bundled-sqlite`) compile the vendored
 SQLite amalgamation (`vendor/sqlite3.c`, SQLite 3.50.4, SHA-256 in `vendor/SHA256SUMS`; the
 download `sqlite-amalgamation-3500400.zip` from sqlite.org has SHA-256

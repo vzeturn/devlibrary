@@ -1,5 +1,5 @@
 //! Builds that fail on purpose, for the rollback smoke test (PROTOCOL.md §6.6). Only
-//! `scripts/build-dl-agent.sh --fault probation` sets `DL_AGENT_FAULT`; release builds have
+//! `dlops build-dl-agent --fault probation` sets `DL_AGENT_FAULT`; release builds have
 //! no fault.
 
 /// The fault compiled into this binary (`DL_AGENT_FAULT` at build time), if any.

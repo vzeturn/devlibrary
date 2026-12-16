@@ -60,6 +60,7 @@ var commands = map[string]func([]string) error{
 	"live-sql-host":       cmdLiveSQLHost,
 	"live-sql-docker":     cmdLiveSQLDocker,
 	"fly-build":           cmdFlyBuild,
+	"build-dl-agent":      cmdBuildDlAgent,
 	"check-release-keys":  cmdCheckReleaseKeys,
 	"schema":              cmdSchema,
 	"sr-sql-ro":           cmdSrSqlRo,

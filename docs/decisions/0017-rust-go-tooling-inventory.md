@@ -2,13 +2,13 @@
 
 Direction (owner 2026-12-14): Rust/Go tools by default, old path kept as fallback.
 
-Update RT-3589: the node/bash scripts listed here for latency-probe, ops-registry, perf, schema, sr-sql-ro, twin, pda-sync-gate, publish-cargo-run and services/vault were ported to Go in `tools/dlops` (68 rows removed). scripts/release/** , scripts/build-dl-agent.sh and scripts/xbuild stay for the release module (they run in containers without Go).
+Update RT-3589: the node/bash scripts listed here for latency-probe, ops-registry, perf, schema, sr-sql-ro, twin, pda-sync-gate, publish-cargo-run and services/vault were ported to Go in `tools/dlops` (68 rows removed). scripts/release/** , dlops build-dl-agent and scripts/xbuild stay for the release module (they run in containers without Go).
 
 ## Replaced in this change
 
 | Area | Default now | Fallback |
 |---|---|---|
-| scripts/build-dl-agent.sh | bash | already-native | driver for container builds; the compile work is cargo, shell only picks targets and mounts |
+| dlops build-dl-agent | bash | already-native | driver for container builds; the compile work is cargo, shell only picks targets and mounts |
 | scripts/release/build-password.test.mjs | node | not-replaceable | release password helper test; node crypto/fs glue, no hot path |
 | scripts/release/canary.sh | bash | already-native | release/signing/canary orchestration over cargo, ssh, fly and docker; compile and sign run in native binaries |
 | scripts/release/check-release-keys.sh | bash | already-native | release/signing/canary orchestration over cargo, ssh, fly and docker; compile and sign run in native binaries |
@@ -35,7 +35,7 @@ Rust workspace crates build, test and lint with cargo (cargo build/test/clippy);
 
 | File | Tool | Status | Reason |
 |---|---|---|---|
-| scripts/build-dl-agent.sh | bash | already-native (orchestrates cargo/docker/ssh) | thin shell orchestration over cargo/docker/ssh; the work runs in Rust/native binaries |
+| dlops build-dl-agent | bash | already-native (orchestrates cargo/docker/ssh) | thin shell orchestration over cargo/docker/ssh; the work runs in Rust/native binaries |
 | scripts/release/build-password.test.mjs | node (.mjs) | not-replaceable (this pass) | glue/test scripts over fetch/fs/child_process, run by node --test; no compute hot path |
 | scripts/release/canary.sh | bash | already-native (orchestrates cargo/docker/ssh) | thin shell orchestration over cargo/docker/ssh; the work runs in Rust/native binaries |
 | scripts/release/check-release-keys.sh | bash | already-native (orchestrates cargo/docker/ssh) | thin shell orchestration over cargo/docker/ssh; the work runs in Rust/native binaries |

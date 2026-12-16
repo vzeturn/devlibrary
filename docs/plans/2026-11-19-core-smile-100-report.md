@@ -56,7 +56,7 @@ it. Each item below first audits what already existed, then lists what was added
      raised instead of a silent clear-text SQL login.
    - **Diagnostics:** check `survey.json` in the diagnostics bundle.
 4. Rollback trial on a Windows canary:
-   - Build with `scripts/build-dl-agent.sh --fault probation X` and publish it.
+   - Build with `dlops build-dl-agent --fault probation X` and publish it.
    - The SCM must restart the service with exit code 75.
    - The running `dl-agent.exe` must move to `previous\`.
    - The hub must show `update_rolled_back`, and the heartbeat `update.state=rolled_back`.
@@ -259,7 +259,7 @@ Crates touched: `dl-agent`, `dl-log` (`scrub` lives in `dl-log/src/redact.rs`, s
 - New files ≤ 800 lines (agent.rs now 787). No new crates, no unsafe.
 
 ## Only on real Windows / bench (precise list)
-1. Rollback trial on a canary Windows machine (PROTOCOL §6.6 steps 1–4): `scripts/build-dl-agent.sh --fault probation X`, publish to canary, check: the SCM restarts the service on exit code 75 after install and after rollback (recovery actions), renaming the running `dl-agent.exe` to `previous\` works, `GET /admin/reports?severity=critical&version=X` shows `update_rolled_back`, heartbeat `update.state=rolled_back`, selftest row `core/update_state` lists X; then publish X+1 and see it commit.
+1. Rollback trial on a canary Windows machine (PROTOCOL §6.6 steps 1–4): `dlops build-dl-agent --fault probation X`, publish to canary, check: the SCM restarts the service on exit code 75 after install and after rollback (recovery actions), renaming the running `dl-agent.exe` to `previous\` works, `GET /admin/reports?severity=critical&version=X` shows `update_rolled_back`, heartbeat `update.state=rolled_back`, selftest row `core/update_state` lists X; then publish X+1 and see it commit.
 2. Failover against the real hosts: block `agent.pms.id.vn` on the bench (hosts file / firewall) and check the heartbeat moves to `agent-hub.vutq-sense.workers.dev` through the site proxy (WinHTTP/IE proxy path is Windows-only), and comes back after the fallback is blocked instead.
 3. `collect_diagnostics` from the hub on a SMILE site: download the zip from R2 and grep for the SQL password, enrol token and pda-sync token; check `survey.json` from SQL 2008 (Muine Bay Resort relay SERVER_SMILE_MN) and that `selftest.last.json` appears after one `selftest` command (needs the service account to write the data dir — a write failure is only logged).
 4. pda-sync B5: call `ctx.add_diagnostic_folder(<pda log dir>)` in the module (not done here: module crate out of this stream's scope) and confirm the folder lands under `modules/pda-sync/logs/`.

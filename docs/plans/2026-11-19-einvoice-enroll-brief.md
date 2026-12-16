@@ -44,7 +44,7 @@ Source: `~/Projects/azolo-einvoice/rust/agent/src/enroll.rs` (850 lines with tes
 
 ## Build script
 
-`scripts/build-dl-agent.sh`: pass `-e MMEI_BUILD_DEFAULT_SQL_PASSWORD` (name only, so docker
+`dlops build-dl-agent`: pass `-e MMEI_BUILD_DEFAULT_SQL_PASSWORD` (name only, so docker
 takes the host value when set and nothing is echoed) to the cargo build container. Print a
 warning (not the value) when it is unset: zero-prompt enroll then needs `--sql-password`.
 
