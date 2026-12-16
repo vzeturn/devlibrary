@@ -303,16 +303,31 @@ pub fn own_select_script(source: &str, sp: &str) -> Option<&'static str> {
 /// Installs one embedded script into the open connection's database, with the same
 /// token resolution and 2008 rewrite as [`install_into`]. Used to upgrade a select
 /// procedure installed before RT-0784 in place.
+///
+/// RT-3688: the marker table and hash function the select procedures read are installed
+/// first (SQL Server resolves table names lazily, so a procedure is created without error
+/// over a database that lacks them; port of azolo-einvoice RT-3683).
 pub fn install_script_into(c: &mut Client, name: &str) -> Result<(), String> {
-    let (_, body) = SCRIPTS
-        .iter()
-        .find(|(n, _)| *n == name)
-        .ok_or_else(|| format!("agent: no embedded script {name}"))?;
     dl_agent_smile_shared::install_into(c)?;
     let legacy = crate::legacy::needs_legacy_sql(c)?;
-    let body = prepare_script(c, name, body, legacy)?;
-    run_script(c, name, &body)
+    for script in SELECT_PREREQ_SCRIPTS.iter().copied().chain([name]) {
+        let (_, body) = SCRIPTS
+            .iter()
+            .find(|(n, _)| *n == script)
+            .ok_or_else(|| format!("agent: no embedded script {script}"))?;
+        let body = prepare_script(c, script, body, legacy)?;
+        run_script(c, script, &body)?;
+    }
+    Ok(())
 }
+
+/// Scripts every select procedure depends on (marker table, its hash column type, the
+/// hash function); installed before an in-place upgrade or heal, in deploy order.
+pub const SELECT_PREREQ_SCRIPTS: [&str; 3] = [
+    "00_marker_table.sql",
+    "00a_marker_hash_type.sql",
+    "01_source_hash.sql",
+];
 
 /// `installCollectSQLInto`: installs every embedded script into the open connection's
 /// database, in deploy order. Idempotent. A database on SQL Server 2008, or at a
@@ -433,6 +448,17 @@ mod tests {
     }
 
     #[test]
+    fn select_prereqs_are_embedded_and_precede_the_select_scripts() {
+        let pos = |n: &str| SCRIPTS.iter().position(|(s, _)| *s == n).unwrap();
+        for p in SELECT_PREREQ_SCRIPTS {
+            assert!(pos(p) < pos("sp_SelectPendingFO.sql"));
+            assert!(pos(p) < pos("sp_SelectPendingPOS.sql"));
+        }
+        // the marker table comes first: the hash column fix and function read it
+        assert_eq!(SELECT_PREREQ_SCRIPTS[0], "00_marker_table.sql");
+    }
+
+    #[test]
     fn scripts_list_matches_the_directory() {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/sql/collect");
         let mut names: Vec<String> = std::fs::read_dir(dir)
@@ -457,6 +483,25 @@ mod tests {
         assert!(stub.contains("dbo.sp_ApplyInvoiceWriteback"), "{stub}");
         assert!(alter.contains("ALTER PROCEDURE dbo.sp_ApplyInvoiceWriteback"));
         assert!(crate::legacy::post2008_feature(body).is_none(), "{name}");
+    }
+
+    #[test]
+    fn writeback_normalises_issued_at_before_the_procedure_compiles() {
+        // RT-3688 (error 257 on FO): IssuedAt of a non-datetime type must be converted to
+        // datetime in its own batch before the COALESCE(@IssuedAt, IssuedAt, ...) compiles.
+        let batches = split_batches(WRITEBACK_SCRIPT.1);
+        let fix = batches
+            .iter()
+            .position(|b| b.contains("IssuedAt_dt datetime"))
+            .expect("normalise batch");
+        let create = batches
+            .iter()
+            .position(|b| rewrite_create_or_alter(b).is_some())
+            .expect("create batch");
+        assert!(fix < create);
+        assert!(!batches[create].contains("IssuedAt_dt"));
+        assert!(batches[fix].contains("system_type_id <> TYPE_ID('datetime')"));
+        assert!(batches[create].contains("@IssuedAt       datetime"));
     }
 
     #[test]

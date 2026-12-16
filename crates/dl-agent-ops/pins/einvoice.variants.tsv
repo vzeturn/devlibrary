@@ -51,7 +51,6 @@ variant	einvoice:00a_marker_hash_type.sql:probe=-:legacy=false:body	400e1f637860
 variant	einvoice:01_source_hash.sql:probe=0010:legacy=false:body	4025290c89dfc154aee4775681b24635ebf0658634019a7b2620ff70ba912e0a	15185
 variant	einvoice:01_source_hash.sql:probe=0110:legacy=false:body	4025290c89dfc154aee4775681b24635ebf0658634019a7b2620ff70ba912e0a	15185
 variant	einvoice:01_source_hash.sql:probe=1110:legacy=true:batch=0:alter	41d7a0084fb1b8a29124427c6d47d73266338ef33bb235ef8788bdcec077b7e9	14339
-variant	einvoice:writeback.sql:probe=-:legacy=false:batch=0:alter	44043ac327ddecc5a1f485a34da5ee441c7fcfd75f7e6174c4d1ea58e4613950	3427
 variant	einvoice:sp_ListTrnTypes.sql:probe=-:legacy=false:body	475a711fe6a69005bb4d35f9b37a5d9a56c301bf07149571419bf41f2f04980d	1809
 variant	einvoice:01_source_hash.sql:probe=1000:legacy=true:batch=0:alter	47c9531dc561995305aefea8823653d0ea77709ac80b21f2462d79468afae1c7	14161
 variant	einvoice:01_source_hash.sql:probe=1101:legacy=true:body	4852402c7fdd143cb941d0f0ef1b28b588fb94e3c75873d817847439ccbc4fad	14398
@@ -61,7 +60,6 @@ variant	einvoice:01_source_hash.sql:probe=0001:legacy=true:batch=0:alter	4a7471d
 variant	einvoice:01_source_hash.sql:probe=0101:legacy=true:batch=0:alter	4a7471d6cecbc96b090e1815837c81b4140c401f16f481360a87b6d3e2a7c4e8	14202
 variant	einvoice:01_source_hash.sql:probe=1001:legacy=false:body	4a8f4e00d41d6b8001314907f83fa837a4c1ec82135ef58f709cad7d4e9edf2f	15288
 variant	einvoice:sp_SelectPendingFO.sql:probe=-:legacy=false:body	4b21d1bfcddf1ea14436bfaf1c590eb407276af82bcb27cea4d41cf58b46b9d8	4858
-variant	einvoice:writeback.sql:probe=-:legacy=true:batch=0:alter	4b5824e111bad9ecce0bb40903fcda3788d292142f22345bf7e74d2d500910fd	955
 variant	einvoice:01_source_hash.sql:probe=0000:legacy=false:batch=0:alter	504cecad7971259c994c71cf3ca50515703840b55dc9522e8ea4d579a8d8c81e	15120
 variant	einvoice:01_source_hash.sql:probe=0100:legacy=false:batch=0:alter	504cecad7971259c994c71cf3ca50515703840b55dc9522e8ea4d579a8d8c81e	15120
 variant	einvoice:00_marker_table.sql:probe=-:legacy=true:body	5128743f04ebac6c5e9a5dfdbb97b7cffac198b203788fcbcce9f45b8651949c	716
@@ -77,7 +75,6 @@ variant	einvoice:sp_MarkCollected.sql:probe=-:legacy=true:batch=0:stub	5f85dafd8
 variant	einvoice:sp_FetchPOS.sql:probe=-:legacy=true:batch=0:alter	61124c86a468a5489152b81f61f8e8c3b3fb314d94eb2b65b2f2153e69570e43	2860
 variant	einvoice:01_source_hash.sql:probe=1111:legacy=true:body	6130280249f23ec19305fad64eaf1b407ca5055d0f11aa2f1563663ea73410a6	14450
 variant	einvoice:sp_SelectPendingFO.sql:probe=-:legacy=false:batch=0:alter	61c94709164ce1f328697466baeaaa9dd0a45752c91eaba8c98575049012bd80	4845
-variant	einvoice:writeback.sql:probe=-:legacy=true:body	64fa301f57fe504db8b606ac38fd8a28e8ad560751162127baa851ae5beaa2a1	965
 variant	einvoice:01_source_hash.sql:probe=1010:legacy=false:body	6621eb3cf465baa0980251ab20fe57a73468e075584f325feba0ef6599156b44	15242
 variant	einvoice:01_source_hash.sql:probe=0010:legacy=true:batch=0:alter	6adfd9a7d63648d3e8b47d83657ba24792bfab48cb068b6fdaf85bb8c848cb31	14156
 variant	einvoice:01_source_hash.sql:probe=0110:legacy=true:batch=0:alter	6adfd9a7d63648d3e8b47d83657ba24792bfab48cb068b6fdaf85bb8c848cb31	14156
@@ -86,6 +83,7 @@ variant	einvoice:sp_ListTrnTypes.sql:probe=-:legacy=false:batch=0:alter	6f800390
 variant	einvoice:01_source_hash.sql:probe=1011:legacy=true:batch=0:alter	6f9617445271c93bbbd527250d40af8b2a69ccd9feb6bee8593c1e4dcaca6e8f	14311
 variant	einvoice:sp_ListTrnTypes.sql:probe=-:legacy=true:batch=0:alter	7206b02f48f7136132a33ad7e88755e5a03bd4592abea278620cf9815b99acc8	662
 variant	einvoice:sp_FetchPOS.sql:probe=-:legacy=false:body	7cd2d9b8cfee4b772c311cfe539eca8a752cfe2b406d0d4d5724e7a2fa388bd2	6752
+variant	einvoice:writeback.sql:probe=-:legacy=false:batch=1:alter	802f5955eb1b3332b2b85e73d7e0c5b1b3d0930fbd22504896632a72c4bc5e90	1436
 variant	einvoice:sp_FetchPOS.sql:probe=-:legacy=true:body	859b219f68e0a14d06e44419e592aaffab603fad870386fe2963ddedc5099a8b	2873
 variant	einvoice:sp_SelectPendingFO.sql:probe=-:legacy=true:batch=0:alter	893286451e821dba873ffa0c7c7df7cf113cc3bde849b377e5389207330e09da	3441
 variant	einvoice:sp_SelectPendingPOS.sql:probe=-:legacy=true:batch=0:alter	8970dbf11eb03df8603e52fbfce1550f25d1510c71fd8d6ac4bf2895fa2baa98	3914
@@ -114,9 +112,9 @@ variant	einvoice:01_source_hash.sql:probe=0001:legacy=false:body	a65de9a1706f51b
 variant	einvoice:01_source_hash.sql:probe=0101:legacy=false:body	a65de9a1706f51be8c5136ad43cc62049f4e0372d011f0cf0502722dd7cb1e0f	15231
 variant	einvoice:01_source_hash.sql:probe=1001:legacy=true:body	a913fb76237d08d333f6f12c2ac9cdfcc5bc95785c73197cf452d1e87ac7eecb	14272
 variant	einvoice:01_source_hash.sql:probe=1100:legacy=false:batch=0:alter	b5c9b7afb03975f5ca950dae9afa8f0a5ed83f7d4797d9354de062e2da90d2d9	15303
-variant	einvoice:writeback.sql:probe=-:legacy=false:body	b94740dc645af2863bd46fbe17494f79052463ca750d3966832787528073ff32	3437
 variant	einvoice:01_source_hash.sql:probe=1101:legacy=true:batch=0:alter	b9f49eab0fad19ee7b113ffc06324d348e02a3f212b02d3ff395a39e8fb2e1dc	14385
 variant	einvoice:01_source_hash.sql:probe=1001:legacy=false:batch=0:alter	bd929c5d5109c07fee708fd3bae3592c090cffeed52ace7eb4dc2f17558a0021	15275
+variant	einvoice:writeback.sql:probe=-:legacy=true:body	be8ed8bc571084f04c43ce818db2faf1199383ecd26a8b303fc370b0eba574e5	2098
 variant	einvoice:01_source_hash.sql:probe=1110:legacy=false:batch=0:alter	bf73d5cbec3537fbd80e362a5f562f90130b4dd88bef3f043a0582cd04530ec0	15355
 variant	einvoice:sp_SelectPendingFO.sql:probe=-:legacy=false:batch=0:stub	c01b067421b51d69f6cc04142ff5050d242669e067d41b83f3aa7339a6d2a930	115
 variant	einvoice:sp_SelectPendingFO.sql:probe=-:legacy=true:batch=0:stub	c01b067421b51d69f6cc04142ff5050d242669e067d41b83f3aa7339a6d2a930	115
@@ -133,10 +131,12 @@ variant	einvoice:sp_ListTrnTypes.sql:probe=-:legacy=true:body	d1edd299e03bc50cf3
 variant	einvoice:sp_FetchFO.sql:probe=-:legacy=true:batch=0:alter	d25f048d5c7f7b91fd82a9acf1c1ebcbd8046f3d2e7654f238abbaeb93e7b1e1	13079
 variant	einvoice:01_source_hash.sql:probe=1100:legacy=true:batch=0:alter	d7cede3fb32124ab7c308b1125f5630fae945d26540e2baf946a3fb15718f7cf	14287
 variant	einvoice:01_source_hash.sql:probe=1000:legacy=true:body	df2dd3932794ec20cc680d094f630de84e2545f041841239fc1c671d492f6709	14174
-variant	einvoice:writeback.sql:probe=-:legacy=false:batch=0:stub	df72a064f0810281236395a57d59f7ad53120b7fc18111b3455ed07f05d2e860	127
-variant	einvoice:writeback.sql:probe=-:legacy=true:batch=0:stub	df72a064f0810281236395a57d59f7ad53120b7fc18111b3455ed07f05d2e860	127
+variant	einvoice:writeback.sql:probe=-:legacy=false:batch=1:stub	df72a064f0810281236395a57d59f7ad53120b7fc18111b3455ed07f05d2e860	127
+variant	einvoice:writeback.sql:probe=-:legacy=true:batch=1:stub	df72a064f0810281236395a57d59f7ad53120b7fc18111b3455ed07f05d2e860	127
 variant	einvoice:01_source_hash.sql:probe=0010:legacy=false:batch=0:alter	dfb90e2635fd1cd602934bb2b5d488610ae386f8001d586f14225b0116ddeb10	15172
 variant	einvoice:01_source_hash.sql:probe=0110:legacy=false:batch=0:alter	dfb90e2635fd1cd602934bb2b5d488610ae386f8001d586f14225b0116ddeb10	15172
+variant	einvoice:writeback.sql:probe=-:legacy=true:batch=1:alter	e13e610860281568ac11f63e610bff80d813b1aac9194534fb84466de333b8b9	921
+variant	einvoice:writeback.sql:probe=-:legacy=false:body	e3b9299f0d10a46aeb6fe689572bf702fd8fa52a5595ed8e2cbb49f08b5e5cda	5107
 variant	einvoice:01_source_hash.sql:probe=1001:legacy=true:batch=0:alter	e7275fe2a0de545a5fc86c0d8aeb67cf8dd6a54c4f49fc8705dbfc036932eb6a	14259
 variant	einvoice:01_source_hash.sql:probe=1000:legacy=false:batch=0:alter	eb9eca6f457ba259c11f44b30049ed3af64748be580809a55a95cac93b3d9a97	15177
 variant	einvoice:01_source_hash.sql:probe=1110:legacy=false:body	ebf2efdaba19ca5cd0f96292336394bf3f7dfff0fc1bebf18213bc028422d751	15368
