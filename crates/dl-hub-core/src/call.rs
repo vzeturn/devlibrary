@@ -20,6 +20,9 @@ const HUB_URLS: u32 = 7;
 const SCRIPT: u32 = 8;
 /// RT-3590: the bench script's generated data block (see `benchdata`).
 const BENCH_DATA: u32 = 9;
+/// RT-3590: canary gate and canary lane health (see `health`).
+const GATE: u32 = 10;
+const CANARY: u32 = 11;
 
 /// Splits a frame into its arguments; a malformed frame yields none.
 fn args(frame: &[u8]) -> Vec<String> {
@@ -42,8 +45,24 @@ fn args(frame: &[u8]) -> Vec<String> {
     out
 }
 
+/// The gate ops take one `\x1f`-joined argument (the host builds it with a single `join`, far cheaper
+/// than one frame entry per field): the field count, then the fields. A count that disagrees with the
+/// split (a field held \x1f) answers `None`, and the host resends the escaped framed form, which
+/// passes as it is.
+fn packed(a: &[String]) -> Option<Vec<&str>> {
+    match a {
+        [one] => {
+            let mut f = one.split('\x1f');
+            let n: usize = f.next()?.parse().ok()?;
+            let rest: Vec<&str> = f.collect();
+            (rest.len() == n).then_some(rest)
+        }
+        _ => Some(a.iter().map(String::as_str).collect()),
+    }
+}
+
 /// A JS number back from `String(n)`; unparsable text is NaN like `Number()`.
-fn num(s: &str) -> f64 {
+pub(crate) fn num(s: &str) -> f64 {
     s.trim().parse().unwrap_or(f64::NAN)
 }
 
@@ -117,6 +136,8 @@ pub fn run(op: u32, frame: &[u8]) -> String {
         HUB_URLS => crate::edge::hub_urls(g(0)).join("\n"),
         SCRIPT => crate::scripts::render(g(0), a.get(1..).unwrap_or_default()),
         BENCH_DATA => crate::benchdata::data(&a),
+        GATE => packed(&a).map_or_else(String::new, |p| crate::health::gate(&p)),
+        CANARY => packed(&a).map_or_else(String::new, |p| crate::health::canary(&p)),
         _ => String::new(),
     }
 }

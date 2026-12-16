@@ -39,6 +39,56 @@ pub fn parse_int_or_zero(s: &str) -> f64 {
     }
 }
 
+/// `Math.max(a, b)`: NaN wins (`f64::max` would drop it).
+pub fn js_max(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else {
+        a.max(b)
+    }
+}
+
+/// Default `Array.prototype.sort` order on strings: UTF-16 code units.
+pub fn js_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    a.encode_utf16().cmp(b.encode_utf16())
+}
+
+/// `String(n)` for the integers and exponent forms the ports print.
+pub fn js_num_str(v: f64) -> String {
+    if v.is_nan() {
+        "NaN".into()
+    } else if v.is_infinite() {
+        (if v > 0.0 { "Infinity" } else { "-Infinity" }).into()
+    } else if v == 0.0 {
+        "0".into()
+    } else if v.abs() >= 1e21 {
+        let s = format!("{v:e}");
+        if s.contains("e-") {
+            s
+        } else {
+            s.replace('e', "e+")
+        }
+    } else {
+        v.to_string()
+    }
+}
+
+/// `n.toFixed(1)`: exact ties (only odd multiples of 0.25 are exact) round up like JS, not to even.
+pub fn to_fixed1(v: f64) -> String {
+    if !v.is_finite() || v.abs() >= 1e21 {
+        return js_num_str(v);
+    }
+    let a = v.abs();
+    let q = a * 4.0;
+    let body = if q.fract() == 0.0 && q % 2.0 == 1.0 {
+        let n = (a * 10.0).trunc() + 1.0;
+        format!("{}.{}", (n / 10.0).trunc(), n % 10.0)
+    } else {
+        format!("{a:.1}")
+    };
+    if v < 0.0 { format!("-{body}") } else { body }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

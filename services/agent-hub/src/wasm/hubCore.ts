@@ -3,7 +3,7 @@
 import wasmModule from './dl_hub_core.wasm';
 
 /** Same order as the op constants in crates/dl-hub-core/src/call.rs. */
-const OPS = ['compare', 'bump', 'ramp', 'offered', 'bucket', 'inRollout', 'edge', 'hubUrls', 'script', 'benchData'] as const;
+const OPS = ['compare', 'bump', 'ramp', 'offered', 'bucket', 'inRollout', 'edge', 'hubUrls', 'script', 'benchData', 'gate', 'canary'] as const;
 
 const x = new WebAssembly.Instance(wasmModule, {}).exports as unknown as {
   memory: WebAssembly.Memory;
@@ -17,6 +17,15 @@ const td = new TextDecoder();
 
 let scratch = new Uint8Array(4096);
 const lens: number[] = [];
+
+/**
+ * Runs an op whose many fields travel as one `\x1f`-joined argument (one encode, no per-field framing);
+ * the answer is empty when a field held \x1f (the count disagrees), then the framed form is sent.
+ */
+export function callPacked(op: (typeof OPS)[number], parts: unknown[]): string {
+  const out = call(op, `${parts.length}\x1f${parts.join('\x1f')}`);
+  return out === '' ? call(op, ...parts) : out;
+}
 
 /** Runs one decision in Rust; arguments travel as length-framed UTF-8 text (`String(arg)`). */
 export function call(op: (typeof OPS)[number], ...args: unknown[]): string {

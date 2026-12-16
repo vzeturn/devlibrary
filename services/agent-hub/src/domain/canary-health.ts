@@ -1,3 +1,5 @@
+import { callPacked } from '../wasm/hubCore';
+import { unpack } from './gate';
 // Canary lane health (RT-1054 part C) as a pure function: after a canary site receives a
 // release, its heartbeat, selftest and error signals are watched for a window. Bad signals roll
 // the lane back to the previous version and block promotion; good signals over the whole
@@ -48,31 +50,11 @@ export interface CanaryHealthResult {
   promotable: boolean;
 }
 
-export function agentFaults(a: CanaryHealthAgent, now: number, cfg: CanaryHealthConfig): string[] {
-  const faults: string[] = [];
-  const interval = Math.max(a.heartbeat_seconds, 1);
-  const missed = Math.floor(Math.max(now - a.last_heartbeat, 0) / interval);
-  if (missed >= cfg.maxMissedBeats) faults.push(`${a.agent_id}: ${missed} heartbeats missed`);
-  if (a.selftest && a.selftest.fail > 0) faults.push(`${a.agent_id}: selftest failed (${a.selftest.fail} checks)`);
-  const hours = Math.max((now - a.installed_at) / 3600, 1);
-  const rate = a.error_count / hours;
-  if (rate > cfg.maxErrorsPerHour) faults.push(`${a.agent_id}: error rate ${rate.toFixed(1)}/h over ${cfg.maxErrorsPerHour}/h`);
-  if (a.rolled_back) faults.push(`${a.agent_id}: agent rolled the release back`);
-  return faults;
-}
-
+/** Runs in Rust (RT-3590 slice 6): faults first (a bad build leaves the lane at once), then the window. */
 export function evaluateCanaryHealth(input: CanaryHealthInput): CanaryHealthResult {
   const { now, config, agents } = input;
-  const faults = agents.flatMap((a) => agentFaults(a, now, config));
-  // A fault never waits for the window: a bad build must leave the lane at once.
-  if (faults.length > 0) return { verdict: 'rollback', reasons: faults, rollbackTo: input.previousVersion, promotable: false };
-
-  const windowSeconds = config.windowHours * 3600;
-  const waiting = agents.filter((a) => now - a.installed_at < windowSeconds);
-  if (agents.length === 0) return { verdict: 'pending', reasons: ['no canary agent has the release yet'], rollbackTo: null, promotable: false };
-  if (waiting.length > 0) {
-    const reasons = waiting.map((a) => `${a.agent_id}: ${((now - a.installed_at) / 3600).toFixed(1)}h of ${config.windowHours}h observed`);
-    return { verdict: 'pending', reasons, rollbackTo: null, promotable: false };
-  }
-  return { verdict: 'healthy', reasons: [], rollbackTo: null, promotable: true };
+  const a: unknown[] = [now, config.windowHours, config.maxMissedBeats, config.maxErrorsPerHour, input.previousVersion == null ? 0 : 1, input.previousVersion ?? '', agents.length];
+  for (const g of agents) a.push(g.agent_id, g.installed_at, g.last_heartbeat, g.heartbeat_seconds, g.rolled_back ? 1 : 0, g.selftest ? 1 : 0, g.selftest?.fail, g.error_count);
+  const [verdict, hasRollback, rollbackTo, ...reasons] = unpack(callPacked('canary', a));
+  return { verdict: verdict as CanaryVerdict, reasons, rollbackTo: hasRollback === '1' ? (rollbackTo as string) : null, promotable: verdict === 'healthy' };
 }

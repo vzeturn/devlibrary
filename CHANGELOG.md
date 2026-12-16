@@ -5,6 +5,7 @@ All notable changes are listed here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0, minor versions may change APIs.
 
 ## [Unreleased]
+- agent-hub (RT-3590 slice 6): the canary gate (`domain/gate.ts`) and canary lane health (`domain/canary-health.ts`) now run in `crates/dl-hub-core` (wasm ops `gate`, `canary`), one wasm call per evaluation; 1300 goldens captured from the TS before the port match exactly. Added CPU 27 us (gate) and 16 us (canary) median per call, inside the 50 us budget.
 - tooling (RT-3590 slice 4): the POS WIN oracle scripts moved to `tools/dlops`: `oracle-win start|stop|status` and `oracle-schema-check` (same behaviour and exit codes; unit tests use a fake runner). Rust+Go 96.31% to 96.35%.
 - dl-agent ops: RT-3028 slice 2, the month-end depreciation / CCDC allocation run on a site: three reads (`bo.fixedAsset.list.deprGroups|deprRuns`, `bo.fixedAsset.get.deprCheck`; the groups read carries the script version as set 4) and the keyed write `bo.fixedAsset.post.deprRun` (procs `SMILE_Bo_FaGetDeprGroups|FaGetDeprCheck|FaGetDeprRuns|FaDeprPost` of the azolo-bo site script `smile_bo_fa_depr.sql`), profile azolo-bo.
 - dl-agent ops: RT-3028 three read-only fixed-asset inquiry ops (`bo.fixedAsset.list.depreciation|assetCard`, `bo.fixedAsset.get.assetInquiry`, procs `SMILE_Bo_FaGetDepreciation|FaGetAssetCard|FaGetAsset` of the azolo-bo site script `smile_bo_fa_read.sql`); registry 793 -> 796 ops. Needs an agent release.
