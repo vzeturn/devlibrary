@@ -140,9 +140,11 @@ fn hello_lists_new_names_then_the_old_names_of_the_same_ops() {
     }
 }
 
-/// The hello of every profile (and of the unprofiled agent), aliases included, stays within 75 percent of the cap.
+/// RT-3639: a profiled hello (what every deployed agent sends) stays within 75 percent of the cap; the unprofiled
+/// union hello (every op plus every alias, 1500 entries at 800 ops + 700 aliases) within 90 percent. The hard cap
+/// (2000) is mirrored in the clouds' `AGENT_MAX_HELLO_OPS` and the `ctl.agents.op_caps` CHECK, so it is not raised here.
 #[test]
-fn hello_size_per_profile_with_aliases_stays_within_75_percent_of_the_cap() {
+fn hello_size_per_profile_with_aliases_stays_within_the_cap_headroom() {
     let r = reg();
     let raw = dl_json::parse(EMBEDDED).unwrap();
     let max_bytes = usize::try_from(raw["limits"]["frame_max_bytes"].as_u64().unwrap()).unwrap();
@@ -158,14 +160,39 @@ fn hello_size_per_profile_with_aliases_stays_within_75_percent_of_the_cap() {
             set.len(),
             hello.len()
         );
+        let (num, den) = if p.is_some() { (3, 4) } else { (9, 10) };
         assert!(
-            hello.len() * 4 <= r.hello_max_ops * 3,
+            hello.len() * den <= r.hello_max_ops * num,
             "{p:?}: {} entries",
             hello.len()
         );
         assert!(bytes * 4 <= max_bytes * 3, "{p:?}: {bytes} bytes");
         assert!(hello.len() > set.len());
     }
+}
+
+/// RT-3639: 200 more ops on top of the unprofiled union hello still pass the agent-side hello validation (cap 2000
+/// entries) and stay far below the frame limit.
+#[test]
+fn unprofiled_hello_with_200_more_ops_stays_under_the_wire_limits() {
+    let r = reg();
+    let mut hello = r.hello_ops(&r.effective(None, &[]).unwrap());
+    let before = hello.len();
+    hello.extend((0..200).map(|i| format!("bo.fa.extra.op{i}@1")));
+    let bytes: usize = hello.iter().map(|e| e.len() + 3).sum();
+    eprintln!(
+        "RT-3639 hello: {before} -> {} entries, {bytes} bytes",
+        hello.len()
+    );
+    assert!(hello.len() <= crate::wire::MAX_HELLO_OPS);
+    assert!(hello.len() * 10 <= r.hello_max_ops * 9);
+    assert!(bytes * 100 <= crate::wire::MAX_FRAME_BYTES);
+    let ops: Vec<String> = hello.iter().map(|e| format!("\"{e}\"")).collect();
+    let js = format!(
+        r#"{{"type":"hello","protocol":1,"agent_version":"dl-agent-1","schema_version":0,"contract_max":1,"ops":[{}]}}"#,
+        ops.join(",")
+    );
+    assert!(crate::wire::decode_json(js.as_bytes()).is_ok());
 }
 
 /// RT-2083: azolo-bo's `bo.inv.rcv*` ops run their own BO procedures. Merged into the PUR receiving names, a BO call
