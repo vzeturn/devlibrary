@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { call } from '../wasm/hubCore';
 
 /** No control characters: every value ends up inside a PowerShell string literal. */
 const plain = (max: number) => z.string().max(max).regex(/^[^\u0000-\u001f\u007f]*$/, 'no control characters');
@@ -9,7 +10,6 @@ export const sqlName = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'letters, digit
 /** Commands the bench script runs itself or that would undo it. */
 const RESERVED = new Set(['enroll', 'install', 'uninstall', 'run', 'watchdog', 'sql-add']);
 
-export const SQL_PLACEHOLDER = /\{\{SQL:([^{}]*)\}\}/g;
 /**
  * The prompted SQL Server connection field by field (env only), for tools that take them apart
  * (E-Invoice: `MMEI_SQL_HOST`, `MMEI_SQL_USER`, `MMEI_SQL_PASSWORD`, `MMEI_SQL_AUTH`).
@@ -126,26 +126,20 @@ export interface BenchPayload {
  * Granted, and created when missing, alongside `sql_databases` when `sql_grant_service` is set.
  */
 export function grantCreateOf(p: Pick<BenchPayload, 'steps' | 'sql_databases'>): string[] {
-  const out: string[] = [];
-  if (p.steps.some((s) => s.setup === 'arrival-enroll') && !p.sql_databases.includes('SMILE_PICTURE')) {
-    out.push('SMILE_PICTURE');
-  }
-  return out;
+  const arrival = p.steps.some((s) => s.setup === 'arrival-enroll');
+  return call('demo', 'grant', arrival ? '1' : '0', p.sql_databases.includes('SMILE_PICTURE') ? '1' : '0') ? ['SMILE_PICTURE'] : [];
 }
+
+const envValues = (steps: readonly BenchStep[]): string[] => steps.flatMap((s) => Object.values(s.env));
 
 /** Every database a bundle touches: registered, fixed up, or named by an env placeholder. */
 export function sqlNamesOf(p: Pick<BenchPayload, 'steps' | 'sql_databases' | 'sql_fixups'>): string[] {
-  const names = new Set(p.sql_databases);
-  for (const f of p.sql_fixups ?? []) names.add(f.database);
-  for (const s of p.steps) {
-    for (const value of Object.values(s.env)) {
-      for (const m of value.matchAll(SQL_PLACEHOLDER)) if (m[1]) names.add(m[1]);
-    }
-  }
-  return [...names];
+  const fix = (p.sql_fixups ?? []).map((f) => f.database);
+  const out = call('demo', 'sqlnames', p.sql_databases.length, ...p.sql_databases, fix.length, ...fix, ...envValues(p.steps));
+  return out === '' ? [] : out.split('\x1f');
 }
 
 /** True when a step takes the SQL connection field by field (`{{SQL_SERVER}}` …). */
 export function usesSqlParts(steps: readonly BenchStep[]): boolean {
-  return steps.some((s) => Object.values(s.env).some((v) => SQL_PARTS.some((p) => v.includes(`{{${p}}}`))));
+  return call('demo', 'sqlparts', ...envValues(steps)) === '1';
 }

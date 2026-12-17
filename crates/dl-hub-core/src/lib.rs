@@ -6,6 +6,7 @@
 mod abi;
 mod benchdata;
 mod call;
+mod demo_bench;
 mod deploy_page;
 mod der;
 pub mod edge;

@@ -4,8 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../src/index';
-import { DEMO_MODULES, DEMO_MODULE_NAMES, demoModulesPs, demoVariables } from '../src/domain/demo';
+import { grantCreateOf, sqlNamesOf, usesSqlParts, type BenchStep } from '../src/domain/bench';
+import { DEMO_MODULES, DEMO_MODULE_NAMES, demoModulesPs, demoVariables, psLiteral, selectDemoModules } from '../src/domain/demo';
 import { DEMO_BLOCK } from '../src/install/demo';
+import golden from './golden/demoBench.json';
 import { installScript } from '../src/install/script';
 import { admin, createTenant, enrollRequest, newKeys, setNow, T0, testEnv, type TestEnv } from './helpers';
 
@@ -330,5 +332,56 @@ describe.skipIf(!pwsh)('install.ps1 -Demo in pwsh', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+// RT-3590 slice 11: every pure function of domain/demo.ts and domain/bench.ts, captured from the TypeScript
+// original (UPDATE_GOLDEN=1 rewrites the file); the Rust port in dl-hub-core must answer the same, byte for byte.
+const LITERALS = ['', 'abc', "it's", '\u2018x\u2019', 'a\u201ab\u201bc', "'''", 'q\u2019\u2019', '$env:X', 'a\`b', 'line\nbreak\ttab', '\u00fc\u1ea1 \u{1f600}', 'C:\\Program Files\\x', '"dq"', '{{SQL:A}}'];
+const SUBSETS: (string[] | undefined)[] = [undefined, [], ['einvoice'], ['pda-sync', 'einvoice'], ['nope'], ['einvoice', 'nope', 'einvoice'], DEMO_MODULE_NAMES.slice(1, 4), [...DEMO_MODULE_NAMES].reverse(), DEMO_MODULE_NAMES];
+const st = (setup: string, env: Record<string, string> = {}, args: string[] = []): BenchStep => ({ setup, args, env }) as BenchStep;
+const ENVS: Record<string, string>[] = [
+  {}, { A: '' }, { A: '{{SQL:SMILE_FO}}' }, { A: '{{SQL:X}} and {{SQL:Y}} {{SQL:X}}' }, { A: '{{SQL:}}', B: '{{SQL:Z}}' },
+  { A: '{{SQL:a{{SQL:B}}' }, { A: '{{SQL:x}' }, { A: '{{SQL:x}}}}' }, { A: '{{SQL:x y\nz}}' }, { A: '{{SQL:\u00fc}}' }, { A: '{{sql:q}}' },
+  { A: '{{SQL_SERVER}}' }, { A: '{{SQL_USER}}' }, { A: 'x{{SQL_PASSWORD}}y' }, { A: '{{SQL_AUTH}}' }, { A: '{{SQL_SERVER}' }, { A: '{{ SQL_SERVER }}' },
+  { A: '{{BENCH_DIR}}' }, { '2': '{{SQL:two}}', '1': '{{SQL:one}}', a: '{{SQL:aa}}', '10': '{{SQL:ten}}' }, { A: '{{{SQL:in}}}' }, { A: '{{SQL:p}}{{SQL:q}}' },
+];
+const DBS: string[][] = [[], ['SMILE_FO'], ['X', 'SMILE_PICTURE'], ['b', 'a', 'b']];
+const FIX: ({ database: string }[] | undefined)[] = [undefined, [], [{ database: 'F1' }], [{ database: 'X' }, { database: 'F2' }]];
+
+function compute(): unknown[] {
+  const out: unknown[] = [['modules', JSON.parse(JSON.stringify(DEMO_MODULES))], ['names', DEMO_MODULE_NAMES]];
+  for (const v of LITERALS) out.push(['psLiteral', v, psLiteral(v)]);
+  for (const n of SUBSETS) {
+    const mods = selectDemoModules(n);
+    out.push(['select', n ?? null, mods.map((m) => m.module)]);
+    out.push(['vars', n ?? null, demoVariables(mods)]);
+    out.push(['ps', n ?? null, demoModulesPs(mods)]);
+  }
+  out.push(['varsDefault', demoVariables()], ['psDefault', demoModulesPs()]);
+  for (const env of ENVS) {
+    for (const dbs of DBS) {
+      for (const fix of FIX) {
+        const p = { steps: [st('s', env), st('t', { Z: '{{SQL:ZZ}}' })], sql_databases: dbs, sql_fixups: fix } as never;
+        out.push(['sqlNames', JSON.stringify(p), sqlNamesOf(p)]);
+      }
+    }
+    out.push(['usesSqlParts', env, usesSqlParts([st('s', env)]), usesSqlParts([st('s'), st('t', env)])]);
+  }
+  out.push(['usesSqlParts', 'empty', usesSqlParts([])]);
+  for (const setup of ['arrival-enroll', 'einvoice-enroll'])
+    for (const dbs of DBS) {
+      const p = { steps: [st('x'), st(setup)], sql_databases: dbs } as never;
+      out.push(['grant', setup, dbs, grantCreateOf(p)]);
+    }
+  out.push(['grant', 'none', grantCreateOf({ steps: [], sql_databases: [] } as never)]);
+  return out;
+}
+
+describe('RT-3590 slice 11: demo and bench logic stays byte-equal to the TS original', () => {
+  it('matches the goldens', () => {
+    const got = compute();
+    if (process.env.UPDATE_GOLDEN) writeFileSync(new URL('./golden/demoBench.json', import.meta.url).pathname, JSON.stringify(got));
+    else expect(got).toEqual(golden);
   });
 });
