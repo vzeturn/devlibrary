@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { call } from '../wasm/hubCore';
 
 /**
  * Demo bench (RT-0261): `install.ps1 -Demo` installs dl-agent on canary for a demo tenant, then
@@ -60,146 +61,14 @@ export interface DemoDir {
   flag: string;
 }
 
-const s = (from: string, to: string, what: string, required = true): DemoSecret => ({ from, to, required, what });
-const o = (from: string, flag: string, what: string, required = true): DemoOption => ({ from, flag, required, what });
-const FORCE: DemoFlag = { flag: '--force', what: 'enrol again although the module is enrolled (moves it to the new tenant)' };
-
-/** In the order the script enrols them (`speaker` needs `pda-sync` first). */
-export const DEMO_MODULES: readonly DemoModule[] = [
-  {
-    module: 'einvoice',
-    product: 'Azolo E-Invoice',
-    setup: 'einvoice-enroll',
-    secrets: [s('DL_AGENT_DEMO_EINVOICE_TOKEN', 'DL_AGENT_EINVOICE_TOKEN', 'one-time agent token (platform console, demo tenant, Agent tab)')],
-    options: [o('DL_AGENT_DEMO_EINVOICE_URL', '--platform-url', 'E-Invoice platform origin')],
-    flags: [FORCE],
-    reenroll: '--force',
-    dirs: [{ key: 'config_dir', flag: '--config-dir' }],
-    note: 'SQL login from MMEI_SQL_HOST/USER/PASSWORD/AUTH when set, else the tool defaults',
-  },
-  {
-    module: 'pms-site',
-    product: 'SMILE PMS',
-    setup: 'pms-enroll',
-    secrets: [s('DL_AGENT_DEMO_PMS_CODE', 'DL_AGENT_PMS_CODE', 'one-time site enrolment code (PMS cloud, demo hotel)')],
-    options: [o('DL_AGENT_DEMO_PMS_URL', '--cloud-url', 'PMS cloud origin')],
-    flags: [FORCE],
-    reenroll: '--force',
-    dirs: [
-      { key: 'config_path', flag: '--config' },
-      { key: 'state_dir', flag: '--state-dir' },
-    ],
-    note: 'the module redeems the code within 30 s',
-  },
-  {
-    module: 'arrival',
-    product: 'Azolo Check-In',
-    setup: 'arrival-enroll',
-    secrets: [
-      s('DL_AGENT_DEMO_ARRIVAL_TOKEN', 'DL_AGENT_ARRIVAL_TOKEN', 'enrolment token (platform console, demo hotel)'),
-      s('DL_AGENT_DEMO_ARRIVAL_PMS', 'DL_AGENT_ARRIVAL_PMS', 'PMS connection string (else the saved one, the old agent one, or the core sql.json SMILE_FO)', false),
-    ],
-    options: [o('DL_AGENT_DEMO_ARRIVAL_URL', '--cloud-url', 'Check-In cloud origin')],
-    flags: [FORCE],
-    reenroll: '--force',
-    dirs: [{ key: 'install_dir', flag: '--install-dir' }],
-    note: '',
-  },
-  {
-    module: 'membership',
-    product: 'Membership',
-    setup: 'membership-enroll',
-    secrets: [
-      s('DL_AGENT_DEMO_MEMBERSHIP_TOKEN', 'DL_AGENT_MEMBERSHIP_TOKEN', 'one-time agent code (Membership admin, demo hotel)'),
-      s('DL_AGENT_DEMO_MEMBERSHIP_SMILE', 'DL_AGENT_MEMBERSHIP_SMILE', 'SMILE connection string (else the saved one)', false),
-    ],
-    options: [o('DL_AGENT_DEMO_MEMBERSHIP_URL', '--hub-url', 'Membership hub origin')],
-    flags: [FORCE],
-    reenroll: '--force',
-    dirs: [{ key: 'program_data_dir', flag: '--config-dir' }],
-    note: '',
-  },
-  {
-    module: 'hotellink',
-    product: 'SMILE Hotel Link',
-    setup: 'hl-enroll',
-    secrets: [
-      s('DL_AGENT_DEMO_HL_TOKEN', 'DL_AGENT_HL_TOKEN', 'hotel token (HL hub dashboard, demo hotel)'),
-      s('DL_AGENT_DEMO_HL_SQL_PASSWORD', 'DL_AGENT_HL_SQL_PASSWORD', 'SQL password, with DL_AGENT_DEMO_HL_SQL_USER', false),
-    ],
-    options: [
-      o('DL_AGENT_DEMO_HL_URL', '--hub-url', 'HL hub origin'),
-      o('DL_AGENT_DEMO_HL_HOTEL_ID', '--hotel-id', 'hotel id on the HL hub'),
-      o('DL_AGENT_DEMO_HL_INSTANCE_ID', '--instance-id', 'instance id of this install'),
-      o('DL_AGENT_DEMO_HL_SQL_USER', '--sql-user', 'SQL login (default: Windows authentication)', false),
-    ],
-    flags: [FORCE],
-    reenroll: '--force',
-    dirs: [],
-    note: '',
-  },
-  {
-    module: 'backup',
-    product: 'SRBackup',
-    setup: 'backup-enroll',
-    secrets: [s('DL_AGENT_DEMO_BACKUP_KEY', 'DL_AGENT_BACKUP_KEY', 'enroll key (SRBackup hub, demo tenant)')],
-    options: [o('DL_AGENT_DEMO_BACKUP_URL', '--hub-url', 'SRBackup hub origin')],
-    flags: [FORCE],
-    reenroll: '--force',
-    dirs: [],
-    note: '',
-  },
-  {
-    module: 'pda-sync',
-    product: 'PDAOrder',
-    setup: 'pda-enroll',
-    secrets: [
-      s('DL_AGENT_DEMO_PDA_CODE', 'DL_AGENT_PDA_CODE', 'one-time enrol code (PDA admin, demo tenant)'),
-      s('DL_AGENT_DEMO_PDA_SQL_ADMIN_PASSWORD', 'DL_AGENT_PDA_SQL_ADMIN_PASSWORD', 'SQL administrator password, with DL_AGENT_DEMO_PDA_SQL_ADMIN_USER', false),
-      s('DL_AGENT_DEMO_PDA_SQL_DEFAULT_PASSWORD', 'DL_AGENT_PDA_SQL_DEFAULT_PASSWORD', 'SMILE default SQL login password (default: the one built into dl-agent)', false),
-    ],
-    options: [
-      o('DL_AGENT_DEMO_PDA_URL', '--url', 'the demo tenant PDA cloud address'),
-      o('DL_AGENT_DEMO_PDA_SQL_ADMIN_USER', '--sql-admin-user', 'SQL administrator login (default: the Windows account)', false),
-      o('DL_AGENT_DEMO_PDA_SQL_INSTANCE', '--sql-instance', 'SQL Server data source, host\\instance or host,port (default: discovered on the machine)', false),
-    ],
-    flags: [{ flag: '--sql-admin-saved', what: 'use the SQL login dl-agent saved in sql.json as the SQL administrator' }],
-    reenroll: null,
-    dirs: [],
-    note: 'needs a dl-agent build that reads DL_AGENT_PDA_CODE (RT-0261)',
-  },
-  {
-    module: 'pms-device',
-    product: 'SMILE PMS devices',
-    setup: 'pms-device-enroll',
-    secrets: [s('DL_AGENT_DEMO_PMS_DEVICE_TOKEN', 'DL_AGENT_PMS_DEVICE_TOKEN', 'device agent token (else generated; register its sha256 in the PMS)', false)],
-    options: [
-      o('DL_AGENT_DEMO_PMS_DEVICE_URL', '--api-url', 'PMS API origin'),
-      o('DL_AGENT_DEMO_PMS_DEVICE_AGENT_ID', '--agent-id', 'device agent id (default: computer name)', false),
-    ],
-    flags: [FORCE],
-    reenroll: '--force',
-    dirs: [{ key: 'appsettings_dir', flag: '--appsettings-dir' }],
-    note: 'writes AgentId, TokenFile and ApiBaseUrl; prints the token sha256 to register in the PMS',
-  },
-  {
-    module: 'speaker',
-    product: 'PDAOrder speaker',
-    setup: null,
-    secrets: [],
-    options: [],
-    flags: [],
-    reenroll: null,
-    dirs: [],
-    note: 'no enrol step: uses the pda-sync identity',
-  },
-];
+/** In the order the script enrols them (`speaker` needs `pda-sync` first); the table is `demo_modules.json` in dl-hub-core (RT-3590), the single source. */
+export const DEMO_MODULES: readonly DemoModule[] = JSON.parse(call('demo', 'modules')) as DemoModule[];
 
 export const DEMO_MODULE_NAMES = DEMO_MODULES.map((m) => m.module);
 
 /** Every operator variable, secret or not (the script clears them all when it ends). */
 export function demoVariables(mods: readonly DemoModule[] = DEMO_MODULES): string[] {
-  return mods.flatMap((m) => [...m.secrets.map((x) => x.from), ...m.options.map((x) => x.from)]);
+  return lines(call('demo', 'vars', ...mods.map((m) => m.module)));
 }
 
 const SECRET_VARS = new Set(DEMO_MODULES.flatMap((m) => m.secrets.map((x) => x.from)));
@@ -245,26 +114,20 @@ export type DemoBenchBody = z.infer<typeof demoBenchBody>;
 
 /** The selected modules in catalogue order. */
 export function selectDemoModules(names: readonly string[] | undefined): DemoModule[] {
-  return names ? DEMO_MODULES.filter((m) => names.includes(m.module)) : [...DEMO_MODULES];
+  const keep = new Set(lines(call('demo', 'select', names ? '1' : '0', ...(names ?? []))));
+  return DEMO_MODULES.filter((m) => keep.has(m.module));
 }
 
 /** A PowerShell single-quoted literal (typographic quotes count as quotes in PowerShell). */
 export function psLiteral(v: string): string {
-  return `'${v.replace(/['‘’‚‛]/g, (q) => q + q)}'`;
+  return call('demo', 'pslit', v);
 }
 
-const psList = (xs: readonly string[]): string => `@(${xs.map(psLiteral).join(', ')})`;
-
-/** The `$DemoTable` block of `install.ps1`: one hashtable per module, PowerShell 2.0 syntax. */
+/** The `$DemoTable` block of `install.ps1`: one hashtable per module (catalogue modules), PowerShell 2.0 syntax. */
 export function demoModulesPs(mods: readonly DemoModule[] = DEMO_MODULES): string {
-  const rows = mods.map((m) =>
-    [
-      `  @{ Module = ${psLiteral(m.module)}; Setup = ${psLiteral(m.setup ?? '')}`,
-      `SecretFrom = ${psList(m.secrets.map((x) => x.from))}; SecretTo = ${psList(m.secrets.map((x) => x.to))}`,
-      `SecretNeed = ${psList(m.secrets.filter((x) => x.required).map((x) => x.from))}`,
-      `OptionFrom = ${psList(m.options.map((x) => x.from))}; OptionFlag = ${psList(m.options.map((x) => x.flag))}`,
-      `OptionNeed = ${psList(m.options.filter((x) => x.required).map((x) => x.from))}; Note = ${psLiteral(m.note)} }`,
-    ].join('; '),
-  );
-  return `$DemoTable = @(\n${rows.join(',\n')}\n)`;
+  return call('demo', 'ps', ...mods.map((m) => m.module));
+}
+
+function lines(text: string): string[] {
+  return text === '' ? [] : text.split('\n');
 }

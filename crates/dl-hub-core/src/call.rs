@@ -35,6 +35,8 @@ const WATCH: u32 = 17;
 const INSTALL: u32 = 18;
 /// RT-3590 slice 10: products, bench and deploy route decisions (see `products_route`).
 const PRODUCTS: u32 = 19;
+/// RT-3590 slice 11: demo module table and bench bundle helpers (see `demo_bench`).
+const DEMO: u32 = 20;
 
 /// Splits a frame into its arguments; a malformed frame yields none.
 fn args(frame: &[u8]) -> Vec<String> {
@@ -158,6 +160,7 @@ pub fn run(op: u32, frame: &[u8]) -> String {
         WATCH => packed(&a).map_or_else(String::new, |p| lanes::watch(&p)),
         INSTALL => packed(&a).map_or_else(String::new, |p| crate::install_route::run(&p)),
         PRODUCTS => packed(&a).map_or_else(String::new, |p| crate::products_route::run(&p)),
+        DEMO => crate::demo_bench::run(&a.iter().map(String::as_str).collect::<Vec<_>>()),
         _ => String::new(),
     }
 }
