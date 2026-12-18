@@ -4,6 +4,7 @@ import { accessConfig, verifyAccessJwt } from '../lib/accessJwt';
 import { constantTimeEqual } from '../lib/crypto';
 import { HttpError, logError } from '../lib/http';
 import { finishAudit, insertAudit } from '../repo/audit';
+import { call } from '../wasm/hubCore';
 import { auditBody, REDACTED } from './adminAudit';
 
 /**
@@ -43,16 +44,11 @@ export const requireRtAccess: MiddlewareHandler<AppEnv> = async (c, next) => {
 };
 
 export const requireRtToken: MiddlewareHandler<AppEnv> = async (c, next) => {
-  const expected = c.env.RT_API_TOKEN?.trim() ?? '';
-  const header = c.req.header('Authorization') ?? '';
-  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
-  let reason: string | null = null;
-  if (expected === '') reason = 'token_not_configured';
-  else if (expected === c.env.ADMIN_TOKEN?.trim() || expected === c.env.MCP_TOKEN?.trim()) {
-    logError('rt_token_shared', new Error('RT_API_TOKEN equals another hub token; /rt/v1 stays locked'));
-    reason = 'token_shared';
-  } else if (!token) reason = 'bearer_missing';
-  else if (!(await constantTimeEqual(token, expected))) reason = 'bearer_invalid';
+  // The decision (not configured / shared / no bearer) runs in dl-hub-core; the constant-time compare stays here (crypto.subtle).
+  const d = call('rtmcp', 'bearer', c.env.RT_API_TOKEN ?? '', c.env.ADMIN_TOKEN ?? '', c.env.MCP_TOKEN ?? '', c.req.header('Authorization') ?? '');
+  let reason: string | null = d;
+  if (d === 'token_shared') logError('rt_token_shared', new Error('RT_API_TOKEN equals another hub token; /rt/v1 stays locked'));
+  else if (d.startsWith('check\n')) reason = (await constantTimeEqual(d.slice(6), c.env.RT_API_TOKEN?.trim() ?? '')) ? null : 'bearer_invalid';
   if (reason) {
     refused(new URL(c.req.url).pathname, 401, reason);
     c.header('WWW-Authenticate', 'Bearer');
@@ -61,12 +57,9 @@ export const requireRtToken: MiddlewareHandler<AppEnv> = async (c, next) => {
   return next();
 };
 
-const RT_USER = /^[A-Za-z0-9._@-]{1,64}$/;
-
 /** `rt:<X-RT-User>`, or `rt:unknown` when the header is missing or not a plain user name. */
 export function rtActor(header: string | undefined): string {
-  const user = header?.trim() ?? '';
-  return `rt:${RT_USER.test(user) ? user : 'unknown'}`;
+  return call('rtmcp', 'actor', header ?? '');
 }
 
 /** Field names that hold a connection string, anywhere in the name (`connectionString`, `conn_str`, `connectionStringPos`). */
@@ -147,26 +140,12 @@ export function rtAuditBody(text: string): string | null {
   return auditBody(JSON.stringify(redactConnections(parsed)));
 }
 
-const RT_ROUTES: readonly RegExp[] = [
-  /^\/rt\/v1\/agents$/,
-  /^\/rt\/v1\/bundles$/,
-  /^\/rt\/v1\/bundles\/[A-Za-z0-9._-]{1,64}$/,
-  /^\/rt\/v1\/agents\/[A-Za-z0-9._-]{1,64}\/attach$/,
-  /^\/rt\/v1\/agents\/[A-Za-z0-9._-]{1,64}\/commands$/,
-  /^\/rt\/v1\/agents\/[A-Za-z0-9._-]{1,64}\/survey\/iis$/,
-  /^\/rt\/v1\/commands\/[A-Za-z0-9._-]{1,64}$/,
-  /^\/rt\/v1\/modules$/,
-  /^\/rt\/v1\/agents\/[A-Za-z0-9._-]{1,64}\/adopt$/,
-];
-const RT_TEMPLATES = ['/rt/v1/agents', '/rt/v1/bundles', '/rt/v1/bundles/:id', '/rt/v1/agents/:id/attach', '/rt/v1/agents/:id/commands', '/rt/v1/agents/:id/survey/iis', '/rt/v1/commands/:id', '/rt/v1/modules', '/rt/v1/agents/:id/adopt'];
-
 /**
  * The path an audit row stores: the route template (`/rt/v1/bundles/:id`) of a known route with a
  * plain id, else `/rt/v1/*`; never the raw path or query, which could carry anything the caller sent.
  */
 export function rtRouteTemplate(pathname: string): string {
-  const i = RT_ROUTES.findIndex((re) => re.test(pathname));
-  return i >= 0 ? (RT_TEMPLATES[i] ?? '/rt/v1/*') : '/rt/v1/*';
+  return call('rtmcp', 'route', pathname);
 }
 
 /**
