@@ -83,7 +83,7 @@ fn sequence(bytes: &[u8]) -> Res<Vec<Node<'_>>> {
 /// `atob` (forgiving base64) of text that holds no whitespace.
 fn from_base64(text: &str) -> Res<Vec<u8>> {
     let mut s = text.as_bytes();
-    if s.len() % 4 == 0 {
+    if s.len().is_multiple_of(4) {
         if let Some(rest) = s.strip_suffix(b"==") {
             s = rest;
         } else if let Some(rest) = s.strip_suffix(b"=") {

@@ -1,0 +1,2972 @@
+{
+ "steps": [
+  [
+   "$exec",
+   "INSERT INTO tenants (id,name,demo,created_at,updated_at) VALUES ('t1','T1',0,1,1),('t2','T2',1,1,1)"
+  ],
+  [
+   "$exec",
+   "INSERT INTO agents (id,tenant_id,site_id,public_key,hostname,os,arch,version,heartbeat_seconds,enrolled_at,revoked_at) VALUES ('a1','t1','s1','k1','h1','win','x64','1.0.0',30,10,NULL),('a2','t2','s1','k2','h2','win','x64','1.0.0',30,11,5),('a3','t1','s2','k3','h0','win','x64','1.0.0',30,12,NULL)"
+  ],
+  [
+   "$exec",
+   "INSERT INTO heartbeats (agent_id,received_at,version,channel,body) VALUES ('a1',50,'1.0.0','stable','{}')"
+  ],
+  [
+   "$exec",
+   "INSERT INTO agent_modules (agent_id,name,state,updated_at) VALUES ('a1','sync','failed',1),('a1','pos','running',1),('a1','x','crashed',1),('a3','y','disabled',1)"
+  ],
+  [
+   "$exec",
+   "INSERT INTO releases (product,version,channel,manifest,published_at,created_at) VALUES ('p','1.0.0','stable','{}',10,10),('p','1.1.0','stable','{}',20,20),('p','1.2.0','canary','{}',30,30)"
+  ],
+  [
+   "$exec",
+   "INSERT INTO promotions (id,product,version,forced,checks,promoted_at,bump) VALUES ('pr1','p','1.1.0',0,'[]',100,'minor'),('pr2','p','1.1.0',1,'[]',200,NULL)"
+  ],
+  [
+   "$exec",
+   "INSERT INTO enroll_codes (id,code_hash,tenant_id,site_id,created_at,expires_at,used_at) VALUES ('c1','h1','t1','s1',1,9999,77),('c2','h2','t1','s1',1,9999,NULL)"
+  ],
+  [
+   "insertAudit",
+   {
+    "at": 1,
+    "actor": "alice",
+    "method": "POST",
+    "path": "/admin/x/y",
+    "body": null
+   }
+  ],
+  [
+   "insertAudit",
+   {
+    "at": 2,
+    "actor": "bob",
+    "method": "PUT",
+    "path": "/admin/ü/💥",
+    "body": "{\"k\":1}"
+   }
+  ],
+  [
+   "insertAudit",
+   {
+    "at": 3,
+    "actor": "alice",
+    "method": "GET",
+    "path": "/other/y",
+    "body": ""
+   }
+  ],
+  [
+   "finishAudit",
+   1,
+   200,
+   null
+  ],
+  [
+   "finishAudit",
+   2,
+   500,
+   "boom \"q\""
+  ],
+  [
+   "finishAudit",
+   99,
+   404,
+   null
+  ],
+  [
+   "listAudit",
+   {
+    "limit": 10
+   }
+  ],
+  [
+   "listAudit",
+   {
+    "since": 2,
+    "limit": 10
+   }
+  ],
+  [
+   "listAudit",
+   {
+    "actor": "alice",
+    "limit": 1
+   }
+  ],
+  [
+   "listAudit",
+   {
+    "path_prefix": "/admin",
+    "limit": 5
+   }
+  ],
+  [
+   "listAudit",
+   {
+    "path_contains": "y",
+    "limit": 5
+   }
+  ],
+  [
+   "listAudit",
+   {
+    "since": 1,
+    "actor": "alice",
+    "path_prefix": "/",
+    "path_contains": "x",
+    "limit": 3
+   }
+  ],
+  [
+   "listAudit",
+   {
+    "limit": 0
+   }
+  ],
+  [
+   "listAudit",
+   {
+    "path_prefix": "",
+    "path_contains": "",
+    "limit": 50
+   }
+  ],
+  [
+   "insertDiagnostics",
+   {
+    "id": "d1",
+    "agent_id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "r2_key": "k/d1",
+    "size": 123,
+    "sha256": "ab",
+    "command_id": "cm1",
+    "agent_version": "1.0",
+    "created_at": 10
+   }
+  ],
+  [
+   "insertDiagnostics",
+   {
+    "id": "d2",
+    "agent_id": "a2",
+    "tenant_id": "t2",
+    "site_id": "s1",
+    "r2_key": "k/d2",
+    "size": 123,
+    "sha256": "ab",
+    "command_id": "cm2",
+    "agent_version": "1.0",
+    "created_at": 20
+   }
+  ],
+  [
+   "insertDiagnostics",
+   {
+    "id": "d3",
+    "agent_id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "r2_key": "k/d3",
+    "size": 123,
+    "sha256": "ab",
+    "command_id": "cm3",
+    "agent_version": "1.0",
+    "created_at": 20
+   }
+  ],
+  [
+   "insertDiagnostics",
+   {
+    "id": "d1",
+    "agent_id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "r2_key": "k/d1",
+    "size": 123,
+    "sha256": "ab",
+    "command_id": "cm9",
+    "agent_version": "1.0",
+    "created_at": 30
+   }
+  ],
+  [
+   "countDiagnosticsSince",
+   "a1",
+   0
+  ],
+  [
+   "countDiagnosticsSince",
+   "a1",
+   15
+  ],
+  [
+   "countDiagnosticsSince",
+   "zz",
+   0
+  ],
+  [
+   "listDiagnostics",
+   {
+    "limit": 10
+   }
+  ],
+  [
+   "listDiagnostics",
+   {
+    "agent_id": "a1",
+    "limit": 10
+   }
+  ],
+  [
+   "listDiagnostics",
+   {
+    "tenant_id": "t2",
+    "limit": 1
+   }
+  ],
+  [
+   "listDiagnostics",
+   {
+    "agent_id": "a1",
+    "tenant_id": "t2",
+    "limit": 5
+   }
+  ],
+  [
+   "getDiagnostics",
+   "d2"
+  ],
+  [
+   "getDiagnostics",
+   "nope"
+  ],
+  [
+   "diagnosticsForCommand",
+   "cm1"
+  ],
+  [
+   "diagnosticsForCommand",
+   "none"
+  ],
+  [
+   "insertBench",
+   {
+    "id": "b1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "label": "L b1",
+    "enroll_code_id": "c1",
+    "steps_enc": "encb1",
+    "created_at": 13,
+    "expires_at": 1000,
+    "max_fetches": 2
+   }
+  ],
+  [
+   "insertBench",
+   {
+    "id": "b2",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "label": "L b2",
+    "enroll_code_id": "c2",
+    "steps_enc": "encb2",
+    "created_at": 8,
+    "expires_at": 50,
+    "max_fetches": 5
+   }
+  ],
+  [
+   "insertBench",
+   {
+    "id": "b3",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "label": "L b3",
+    "enroll_code_id": "c2",
+    "steps_enc": "encb3",
+    "created_at": 13,
+    "expires_at": 1000,
+    "max_fetches": 1
+   }
+  ],
+  [
+   "insertBench",
+   {
+    "id": "b1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "label": "L b1",
+    "enroll_code_id": "c1",
+    "steps_enc": "encb1",
+    "created_at": 13,
+    "expires_at": 1000,
+    "max_fetches": 2
+   }
+  ],
+  [
+   "takeFetch",
+   "b1",
+   100
+  ],
+  [
+   "takeFetch",
+   "b1",
+   100
+  ],
+  [
+   "takeFetch",
+   "b1",
+   100
+  ],
+  [
+   "takeFetch",
+   "b2",
+   100
+  ],
+  [
+   "takeFetch",
+   "nope",
+   100
+  ],
+  [
+   "takeFetch",
+   "b3",
+   10
+  ],
+  [
+   "listBench"
+  ],
+  [
+   "revokeBench",
+   "b1",
+   300
+  ],
+  [
+   "revokeBench",
+   "b1",
+   301
+  ],
+  [
+   "revokeBench",
+   "b3",
+   302
+  ],
+  [
+   "revokeBench",
+   "nope",
+   303
+  ],
+  [
+   "takeFetch",
+   "b3",
+   400
+  ],
+  [
+   "listBench"
+  ],
+  [
+   "getAgent",
+   "a1"
+  ],
+  [
+   "getAgent",
+   "none"
+  ],
+  [
+   "getTenantDemo",
+   "t1"
+  ],
+  [
+   "getTenantDemo",
+   "t2"
+  ],
+  [
+   "getTenantDemo",
+   "none"
+  ],
+  [
+   "listAgents",
+   null
+  ],
+  [
+   "listAgents",
+   "t1"
+  ],
+  [
+   "listAgents",
+   "t1",
+   "a1"
+  ],
+  [
+   "listAgents",
+   "t1",
+   null,
+   false
+  ],
+  [
+   "listAgents",
+   null,
+   null,
+   false
+  ],
+  [
+   "listAgents",
+   "t2",
+   "a2",
+   true
+  ],
+  [
+   "listAgents",
+   "zz"
+  ],
+  [
+   "setChannelOverride",
+   "a1",
+   "canary"
+  ],
+  [
+   "setChannelOverride",
+   "a1",
+   null
+  ],
+  [
+   "setChannelOverride",
+   "a1",
+   "bogus"
+  ],
+  [
+   "setChannelOverride",
+   "zz",
+   "stable"
+  ],
+  [
+   "getAgent",
+   "a1"
+  ],
+  [
+   "recordNonce",
+   "a1",
+   "n1",
+   100,
+   50
+  ],
+  [
+   "recordNonce",
+   "a1",
+   "n1",
+   101,
+   50
+  ],
+  [
+   "recordNonce",
+   "a1",
+   "n2",
+   200,
+   50
+  ],
+  [
+   "recordNonce",
+   "a2",
+   "n2",
+   200,
+   50
+  ],
+  [
+   "pruneNonces",
+   1000
+  ],
+  [
+   "pruneNonces",
+   0
+  ],
+  [
+   "recordNonce",
+   "a1",
+   "n3",
+   100,
+   "x"
+  ],
+  [
+   "revokeAgent",
+   "a1",
+   60
+  ],
+  [
+   "revokeAgent",
+   "a1",
+   61
+  ],
+  [
+   "revokeAgent",
+   "zz",
+   61
+  ],
+  [
+   "listAgents",
+   "t1",
+   null,
+   false
+  ],
+  [
+   "latestPromotion",
+   "p",
+   "1.1.0"
+  ],
+  [
+   "latestPromotion",
+   "p",
+   "9"
+  ],
+  [
+   "currentStable",
+   "p",
+   "1.1.0"
+  ],
+  [
+   "currentStable",
+   "p",
+   "1.0.0"
+  ],
+  [
+   "currentStable",
+   "q",
+   "1"
+  ],
+  [
+   "addAllow",
+   "p",
+   "1.2.0",
+   "t1",
+   "s1",
+   5
+  ],
+  [
+   "addAllow",
+   "p",
+   "1.2.0",
+   "t1",
+   "s1",
+   6
+  ],
+  [
+   "addAllow",
+   "p",
+   "1.2.0",
+   "t2",
+   "*",
+   7
+  ],
+  [
+   "listAllows",
+   "p",
+   "1.2.0"
+  ],
+  [
+   "isAllowed",
+   "p",
+   "1.2.0",
+   "t1",
+   "s1"
+  ],
+  [
+   "isAllowed",
+   "p",
+   "1.2.0",
+   "t1",
+   "s9"
+  ],
+  [
+   "isAllowed",
+   "p",
+   "1.2.0",
+   "t2",
+   "anything"
+  ],
+  [
+   "isAllowed",
+   "p",
+   "1.2.0",
+   "t3",
+   "s1"
+  ],
+  [
+   "removeAllow",
+   "p",
+   "1.2.0",
+   "t1",
+   "s1"
+  ],
+  [
+   "removeAllow",
+   "p",
+   "1.2.0",
+   "t1",
+   "s1"
+  ],
+  [
+   "listAllows",
+   "p",
+   "1.2.0"
+  ],
+  [
+   "addPause",
+   "p",
+   "1.2.0",
+   null,
+   5
+  ],
+  [
+   "addPause",
+   "p",
+   "1.2.0",
+   "why",
+   6
+  ],
+  [
+   "getPause",
+   "p",
+   "1.2.0"
+  ],
+  [
+   "getPause",
+   "p",
+   "nope"
+  ],
+  [
+   "removePause",
+   "p",
+   "1.2.0"
+  ],
+  [
+   "removePause",
+   "p",
+   "1.2.0"
+  ],
+  [
+   "addHold",
+   {
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "product": "p",
+    "reason": null
+   },
+   5
+  ],
+  [
+   "addHold",
+   {
+    "tenant_id": "t1",
+    "site_id": "*",
+    "product": "*",
+    "reason": "r"
+   },
+   6
+  ],
+  [
+   "addHold",
+   {
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "product": "p",
+    "reason": "again"
+   },
+   7
+  ],
+  [
+   "listHolds"
+  ],
+  [
+   "listHolds",
+   "t1"
+  ],
+  [
+   "listHolds",
+   "zz"
+  ],
+  [
+   "isHeld",
+   "t1",
+   "s1",
+   "p"
+  ],
+  [
+   "isHeld",
+   "t1",
+   "s7",
+   "q"
+  ],
+  [
+   "isHeld",
+   "t2",
+   "s1",
+   "p"
+  ],
+  [
+   "removeHold",
+   "t1",
+   "s1",
+   "p"
+  ],
+  [
+   "removeHold",
+   "t1",
+   "s1",
+   "p"
+  ],
+  [
+   "isHeld",
+   "t1",
+   "s7",
+   "q"
+  ],
+  [
+   "saveReport",
+   {
+    "agent_id": "a1",
+    "name": "n.example",
+    "lan_ip": "10.0.0.5",
+    "csr": "csr",
+    "spki": "sp1",
+    "agent_not_after": null,
+    "updated_at": 1
+   }
+  ],
+  [
+   "saveReport",
+   {
+    "agent_id": "a2",
+    "name": "n2.example",
+    "lan_ip": "10.0.0.5",
+    "csr": "csr",
+    "spki": "sp2",
+    "agent_not_after": 999,
+    "updated_at": 2
+   }
+  ],
+  [
+   "getEdgeCert",
+   "a1"
+  ],
+  [
+   "getEdgeCert",
+   "zz"
+  ],
+  [
+   "setDnsIp",
+   "a1",
+   "1.2.3.4"
+  ],
+  [
+   "saveCert",
+   "a1",
+   "PEM",
+   "csp",
+   5000
+  ],
+  [
+   "setCommand",
+   "a1",
+   "cmdx"
+  ],
+  [
+   "setError",
+   "a1",
+   "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   77
+  ],
+  [
+   "setError",
+   "a1",
+   "short ü",
+   78
+  ],
+  [
+   "getEdgeCert",
+   "a1"
+  ],
+  [
+   "saveReport",
+   {
+    "agent_id": "a1",
+    "name": "n.example",
+    "lan_ip": "10.0.0.5",
+    "csr": "csr",
+    "spki": "sp1",
+    "agent_not_after": 10,
+    "updated_at": 3
+   }
+  ],
+  [
+   "getEdgeCert",
+   "a1"
+  ],
+  [
+   "saveReport",
+   {
+    "agent_id": "a1",
+    "name": "n3.example",
+    "lan_ip": "10.0.0.5",
+    "csr": "csr",
+    "spki": "sp3",
+    "agent_not_after": null,
+    "updated_at": 4
+   }
+  ],
+  [
+   "getEdgeCert",
+   "a1"
+  ],
+  [
+   "nameOwner",
+   "n2.example"
+  ],
+  [
+   "nameOwner",
+   "n3.example"
+  ],
+  [
+   "nameOwner",
+   "missing"
+  ],
+  [
+   "liveEdgeCerts"
+  ],
+  [
+   "saveReport",
+   {
+    "agent_id": "a1",
+    "name": "n2.example",
+    "lan_ip": "10.0.0.5",
+    "csr": "csr",
+    "spki": "sp9",
+    "agent_not_after": null,
+    "updated_at": 5
+   }
+  ],
+  [
+   "saveSnapshots",
+   []
+  ],
+  [
+   "saveSnapshots",
+   [
+    {
+     "id": "s1",
+     "agent_id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "db_name": "db",
+     "schema_hash": "h1",
+     "server_version": "15",
+     "agent_version": "1.0",
+     "table_count": 3,
+     "routine_count": 4,
+     "payload_json": "{\"t\":1}",
+     "first_seen": 10,
+     "last_seen": 10
+    },
+    {
+     "id": "s2",
+     "agent_id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "db_name": "db2",
+     "schema_hash": "h1",
+     "server_version": "15",
+     "agent_version": "1.0",
+     "table_count": 3,
+     "routine_count": 4,
+     "payload_json": "{\"t\":1}",
+     "first_seen": 11,
+     "last_seen": 11
+    }
+   ]
+  ],
+  [
+   "saveSnapshots",
+   [
+    {
+     "id": "s9",
+     "agent_id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "db_name": "db",
+     "schema_hash": "h1",
+     "server_version": "16",
+     "agent_version": "2.0",
+     "table_count": 3,
+     "routine_count": 4,
+     "payload_json": "{\"t\":1}",
+     "first_seen": 50,
+     "last_seen": 50
+    }
+   ]
+  ],
+  [
+   "saveSnapshots",
+   [
+    {
+     "id": "s3",
+     "agent_id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "db_name": "db",
+     "schema_hash": "h2",
+     "server_version": "15",
+     "agent_version": "1.0",
+     "table_count": 3,
+     "routine_count": 4,
+     "payload_json": "{\"t\":1}",
+     "first_seen": 60,
+     "last_seen": 60
+    }
+   ]
+  ],
+  [
+   "saveSnapshots",
+   [
+    {
+     "id": "s4",
+     "agent_id": "a2",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "db_name": "db",
+     "schema_hash": "h1",
+     "server_version": "15",
+     "agent_version": "1.0",
+     "table_count": 3,
+     "routine_count": 4,
+     "payload_json": "{\"t\":1}",
+     "first_seen": 70,
+     "last_seen": 70
+    },
+    {
+     "id": "s1",
+     "agent_id": "a2",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "db_name": "dbx",
+     "schema_hash": "h5",
+     "server_version": "15",
+     "agent_version": "1.0",
+     "table_count": 3,
+     "routine_count": 4,
+     "payload_json": "{\"t\":1}",
+     "first_seen": 71,
+     "last_seen": 71
+    }
+   ]
+  ],
+  [
+   "listSnapshots",
+   null
+  ],
+  [
+   "listSnapshots",
+   "a1"
+  ],
+  [
+   "listSnapshots",
+   "zz"
+  ],
+  [
+   "getSnapshot",
+   "s1"
+  ],
+  [
+   "getSnapshot",
+   "none"
+  ],
+  [
+   "latestPerDatabase",
+   []
+  ],
+  [
+   "latestPerDatabase",
+   [
+    "a1"
+   ]
+  ],
+  [
+   "latestPerDatabase",
+   [
+    "a1",
+    "a2",
+    "zz"
+   ]
+  ]
+ ],
+ "out": [
+  {
+   "v": 1
+  },
+  {
+   "v": 2
+  },
+  {
+   "v": 3
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": [
+    {
+     "id": 3,
+     "at": 3,
+     "actor": "alice",
+     "method": "GET",
+     "path": "/other/y",
+     "body": "",
+     "status": null,
+     "error": null
+    },
+    {
+     "id": 2,
+     "at": 2,
+     "actor": "bob",
+     "method": "PUT",
+     "path": "/admin/ü/💥",
+     "body": "{\"k\":1}",
+     "status": 500,
+     "error": "boom \"q\""
+    },
+    {
+     "id": 1,
+     "at": 1,
+     "actor": "alice",
+     "method": "POST",
+     "path": "/admin/x/y",
+     "body": null,
+     "status": 200,
+     "error": null
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": 3,
+     "at": 3,
+     "actor": "alice",
+     "method": "GET",
+     "path": "/other/y",
+     "body": "",
+     "status": null,
+     "error": null
+    },
+    {
+     "id": 2,
+     "at": 2,
+     "actor": "bob",
+     "method": "PUT",
+     "path": "/admin/ü/💥",
+     "body": "{\"k\":1}",
+     "status": 500,
+     "error": "boom \"q\""
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": 3,
+     "at": 3,
+     "actor": "alice",
+     "method": "GET",
+     "path": "/other/y",
+     "body": "",
+     "status": null,
+     "error": null
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": 2,
+     "at": 2,
+     "actor": "bob",
+     "method": "PUT",
+     "path": "/admin/ü/💥",
+     "body": "{\"k\":1}",
+     "status": 500,
+     "error": "boom \"q\""
+    },
+    {
+     "id": 1,
+     "at": 1,
+     "actor": "alice",
+     "method": "POST",
+     "path": "/admin/x/y",
+     "body": null,
+     "status": 200,
+     "error": null
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": 3,
+     "at": 3,
+     "actor": "alice",
+     "method": "GET",
+     "path": "/other/y",
+     "body": "",
+     "status": null,
+     "error": null
+    },
+    {
+     "id": 1,
+     "at": 1,
+     "actor": "alice",
+     "method": "POST",
+     "path": "/admin/x/y",
+     "body": null,
+     "status": 200,
+     "error": null
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": 1,
+     "at": 1,
+     "actor": "alice",
+     "method": "POST",
+     "path": "/admin/x/y",
+     "body": null,
+     "status": 200,
+     "error": null
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": [
+    {
+     "id": 3,
+     "at": 3,
+     "actor": "alice",
+     "method": "GET",
+     "path": "/other/y",
+     "body": "",
+     "status": null,
+     "error": null
+    },
+    {
+     "id": 2,
+     "at": 2,
+     "actor": "bob",
+     "method": "PUT",
+     "path": "/admin/ü/💥",
+     "body": "{\"k\":1}",
+     "status": 500,
+     "error": "boom \"q\""
+    },
+    {
+     "id": 1,
+     "at": 1,
+     "actor": "alice",
+     "method": "POST",
+     "path": "/admin/x/y",
+     "body": null,
+     "status": 200,
+     "error": null
+    }
+   ]
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "e": "UNIQUE constraint failed: diagnostics.r2_key"
+  },
+  {
+   "v": 2
+  },
+  {
+   "v": 1
+  },
+  {
+   "v": 0
+  },
+  {
+   "v": [
+    {
+     "id": "d3",
+     "agent_id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "r2_key": "k/d3",
+     "size": 123,
+     "sha256": "ab",
+     "command_id": "cm3",
+     "agent_version": "1.0",
+     "created_at": 20
+    },
+    {
+     "id": "d2",
+     "agent_id": "a2",
+     "tenant_id": "t2",
+     "site_id": "s1",
+     "r2_key": "k/d2",
+     "size": 123,
+     "sha256": "ab",
+     "command_id": "cm2",
+     "agent_version": "1.0",
+     "created_at": 20
+    },
+    {
+     "id": "d1",
+     "agent_id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "r2_key": "k/d1",
+     "size": 123,
+     "sha256": "ab",
+     "command_id": "cm1",
+     "agent_version": "1.0",
+     "created_at": 10
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": "d3",
+     "agent_id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "r2_key": "k/d3",
+     "size": 123,
+     "sha256": "ab",
+     "command_id": "cm3",
+     "agent_version": "1.0",
+     "created_at": 20
+    },
+    {
+     "id": "d1",
+     "agent_id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "r2_key": "k/d1",
+     "size": 123,
+     "sha256": "ab",
+     "command_id": "cm1",
+     "agent_version": "1.0",
+     "created_at": 10
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": "d2",
+     "agent_id": "a2",
+     "tenant_id": "t2",
+     "site_id": "s1",
+     "r2_key": "k/d2",
+     "size": 123,
+     "sha256": "ab",
+     "command_id": "cm2",
+     "agent_version": "1.0",
+     "created_at": 20
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": {
+    "id": "d2",
+    "agent_id": "a2",
+    "tenant_id": "t2",
+    "site_id": "s1",
+    "r2_key": "k/d2",
+    "size": 123,
+    "sha256": "ab",
+    "command_id": "cm2",
+    "agent_version": "1.0",
+    "created_at": 20
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "e": "UNIQUE constraint failed: bench_bundles.id"
+  },
+  {
+   "v": {
+    "id": "b1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "label": "L b1",
+    "enroll_code_id": "c1",
+    "steps_enc": "encb1",
+    "created_at": 13,
+    "expires_at": 1000,
+    "fetch_count": 1,
+    "max_fetches": 2,
+    "revoked_at": null
+   }
+  },
+  {
+   "v": {
+    "id": "b1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "label": "L b1",
+    "enroll_code_id": "c1",
+    "steps_enc": "encb1",
+    "created_at": 13,
+    "expires_at": 1000,
+    "fetch_count": 2,
+    "max_fetches": 2,
+    "revoked_at": null
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "id": "b3",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "label": "L b3",
+    "enroll_code_id": "c2",
+    "steps_enc": "encb3",
+    "created_at": 13,
+    "expires_at": 1000,
+    "fetch_count": 1,
+    "max_fetches": 1,
+    "revoked_at": null
+   }
+  },
+  {
+   "v": [
+    {
+     "id": "b3",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "label": "L b3",
+     "enroll_code_id": "c2",
+     "created_at": 13,
+     "expires_at": 1000,
+     "fetch_count": 1,
+     "max_fetches": 1,
+     "revoked_at": null,
+     "code_used_at": null
+    },
+    {
+     "id": "b1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "label": "L b1",
+     "enroll_code_id": "c1",
+     "created_at": 13,
+     "expires_at": 1000,
+     "fetch_count": 2,
+     "max_fetches": 2,
+     "revoked_at": null,
+     "code_used_at": 77
+    },
+    {
+     "id": "b2",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "label": "L b2",
+     "enroll_code_id": "c2",
+     "created_at": 8,
+     "expires_at": 50,
+     "fetch_count": 0,
+     "max_fetches": 5,
+     "revoked_at": null,
+     "code_used_at": null
+    }
+   ]
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": null
+  },
+  {
+   "v": [
+    {
+     "id": "b3",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "label": "L b3",
+     "enroll_code_id": "c2",
+     "created_at": 13,
+     "expires_at": 1000,
+     "fetch_count": 1,
+     "max_fetches": 1,
+     "revoked_at": 302,
+     "code_used_at": null
+    },
+    {
+     "id": "b1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "label": "L b1",
+     "enroll_code_id": "c1",
+     "created_at": 13,
+     "expires_at": 1000,
+     "fetch_count": 2,
+     "max_fetches": 2,
+     "revoked_at": 300,
+     "code_used_at": 77
+    },
+    {
+     "id": "b2",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "label": "L b2",
+     "enroll_code_id": "c2",
+     "created_at": 8,
+     "expires_at": 50,
+     "fetch_count": 0,
+     "max_fetches": 5,
+     "revoked_at": null,
+     "code_used_at": null
+    }
+   ]
+  },
+  {
+   "v": {
+    "id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "public_key": "k1",
+    "hostname": "h1",
+    "os": "win",
+    "arch": "x64",
+    "version": "1.0.0",
+    "modules": "[]",
+    "channel_override": null,
+    "heartbeat_seconds": 30,
+    "enrolled_at": 10,
+    "revoked_at": null,
+    "last_seen_at": null
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": false
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": [
+    {
+     "id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "public_key": "k1",
+     "hostname": "h1",
+     "os": "win",
+     "arch": "x64",
+     "version": "1.0.0",
+     "modules": "[]",
+     "channel_override": null,
+     "heartbeat_seconds": 30,
+     "enrolled_at": 10,
+     "revoked_at": null,
+     "last_seen_at": null,
+     "tenant_demo": 0,
+     "heartbeat_at": 50,
+     "heartbeat_version": "1.0.0",
+     "heartbeat_body": "{}",
+     "degraded_modules": "sync=failed, x=crashed"
+    },
+    {
+     "id": "a3",
+     "tenant_id": "t1",
+     "site_id": "s2",
+     "public_key": "k3",
+     "hostname": "h0",
+     "os": "win",
+     "arch": "x64",
+     "version": "1.0.0",
+     "modules": "[]",
+     "channel_override": null,
+     "heartbeat_seconds": 30,
+     "enrolled_at": 12,
+     "revoked_at": null,
+     "last_seen_at": null,
+     "tenant_demo": 0,
+     "heartbeat_at": null,
+     "heartbeat_version": null,
+     "heartbeat_body": null,
+     "degraded_modules": null
+    },
+    {
+     "id": "a2",
+     "tenant_id": "t2",
+     "site_id": "s1",
+     "public_key": "k2",
+     "hostname": "h2",
+     "os": "win",
+     "arch": "x64",
+     "version": "1.0.0",
+     "modules": "[]",
+     "channel_override": null,
+     "heartbeat_seconds": 30,
+     "enrolled_at": 11,
+     "revoked_at": 5,
+     "last_seen_at": null,
+     "tenant_demo": 1,
+     "heartbeat_at": null,
+     "heartbeat_version": null,
+     "heartbeat_body": null,
+     "degraded_modules": null
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "public_key": "k1",
+     "hostname": "h1",
+     "os": "win",
+     "arch": "x64",
+     "version": "1.0.0",
+     "modules": "[]",
+     "channel_override": null,
+     "heartbeat_seconds": 30,
+     "enrolled_at": 10,
+     "revoked_at": null,
+     "last_seen_at": null,
+     "tenant_demo": 0,
+     "heartbeat_at": 50,
+     "heartbeat_version": "1.0.0",
+     "heartbeat_body": "{}",
+     "degraded_modules": "sync=failed, x=crashed"
+    },
+    {
+     "id": "a3",
+     "tenant_id": "t1",
+     "site_id": "s2",
+     "public_key": "k3",
+     "hostname": "h0",
+     "os": "win",
+     "arch": "x64",
+     "version": "1.0.0",
+     "modules": "[]",
+     "channel_override": null,
+     "heartbeat_seconds": 30,
+     "enrolled_at": 12,
+     "revoked_at": null,
+     "last_seen_at": null,
+     "tenant_demo": 0,
+     "heartbeat_at": null,
+     "heartbeat_version": null,
+     "heartbeat_body": null,
+     "degraded_modules": null
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "public_key": "k1",
+     "hostname": "h1",
+     "os": "win",
+     "arch": "x64",
+     "version": "1.0.0",
+     "modules": "[]",
+     "channel_override": null,
+     "heartbeat_seconds": 30,
+     "enrolled_at": 10,
+     "revoked_at": null,
+     "last_seen_at": null,
+     "tenant_demo": 0,
+     "heartbeat_at": 50,
+     "heartbeat_version": "1.0.0",
+     "heartbeat_body": "{}",
+     "degraded_modules": "sync=failed, x=crashed"
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "public_key": "k1",
+     "hostname": "h1",
+     "os": "win",
+     "arch": "x64",
+     "version": "1.0.0",
+     "modules": "[]",
+     "channel_override": null,
+     "heartbeat_seconds": 30,
+     "enrolled_at": 10,
+     "revoked_at": null,
+     "last_seen_at": null,
+     "tenant_demo": 0,
+     "heartbeat_at": 50,
+     "heartbeat_version": "1.0.0",
+     "heartbeat_body": "{}",
+     "degraded_modules": "sync=failed, x=crashed"
+    },
+    {
+     "id": "a3",
+     "tenant_id": "t1",
+     "site_id": "s2",
+     "public_key": "k3",
+     "hostname": "h0",
+     "os": "win",
+     "arch": "x64",
+     "version": "1.0.0",
+     "modules": "[]",
+     "channel_override": null,
+     "heartbeat_seconds": 30,
+     "enrolled_at": 12,
+     "revoked_at": null,
+     "last_seen_at": null,
+     "tenant_demo": 0,
+     "heartbeat_at": null,
+     "heartbeat_version": null,
+     "heartbeat_body": null,
+     "degraded_modules": null
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "public_key": "k1",
+     "hostname": "h1",
+     "os": "win",
+     "arch": "x64",
+     "version": "1.0.0",
+     "modules": "[]",
+     "channel_override": null,
+     "heartbeat_seconds": 30,
+     "enrolled_at": 10,
+     "revoked_at": null,
+     "last_seen_at": null,
+     "tenant_demo": 0,
+     "heartbeat_at": 50,
+     "heartbeat_version": "1.0.0",
+     "heartbeat_body": "{}",
+     "degraded_modules": "sync=failed, x=crashed"
+    },
+    {
+     "id": "a3",
+     "tenant_id": "t1",
+     "site_id": "s2",
+     "public_key": "k3",
+     "hostname": "h0",
+     "os": "win",
+     "arch": "x64",
+     "version": "1.0.0",
+     "modules": "[]",
+     "channel_override": null,
+     "heartbeat_seconds": 30,
+     "enrolled_at": 12,
+     "revoked_at": null,
+     "last_seen_at": null,
+     "tenant_demo": 0,
+     "heartbeat_at": null,
+     "heartbeat_version": null,
+     "heartbeat_body": null,
+     "degraded_modules": null
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": "a2",
+     "tenant_id": "t2",
+     "site_id": "s1",
+     "public_key": "k2",
+     "hostname": "h2",
+     "os": "win",
+     "arch": "x64",
+     "version": "1.0.0",
+     "modules": "[]",
+     "channel_override": null,
+     "heartbeat_seconds": 30,
+     "enrolled_at": 11,
+     "revoked_at": 5,
+     "last_seen_at": null,
+     "tenant_demo": 1,
+     "heartbeat_at": null,
+     "heartbeat_version": null,
+     "heartbeat_body": null,
+     "degraded_modules": null
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": true
+  },
+  {
+   "v": true
+  },
+  {
+   "e": "CHECK constraint failed: channel_override IN ('canary', 'stable')"
+  },
+  {
+   "v": false
+  },
+  {
+   "v": {
+    "id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "public_key": "k1",
+    "hostname": "h1",
+    "os": "win",
+    "arch": "x64",
+    "version": "1.0.0",
+    "modules": "[]",
+    "channel_override": null,
+    "heartbeat_seconds": 30,
+    "enrolled_at": 10,
+    "revoked_at": null,
+    "last_seen_at": null
+   }
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": true
+  },
+  {
+   "v": true
+  },
+  {
+   "v": 2
+  },
+  {
+   "v": 0
+  },
+  {
+   "v": true
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": false
+  },
+  {
+   "v": [
+    {
+     "id": "a3",
+     "tenant_id": "t1",
+     "site_id": "s2",
+     "public_key": "k3",
+     "hostname": "h0",
+     "os": "win",
+     "arch": "x64",
+     "version": "1.0.0",
+     "modules": "[]",
+     "channel_override": null,
+     "heartbeat_seconds": 30,
+     "enrolled_at": 12,
+     "revoked_at": null,
+     "last_seen_at": null,
+     "tenant_demo": 0,
+     "heartbeat_at": null,
+     "heartbeat_version": null,
+     "heartbeat_body": null,
+     "degraded_modules": null
+    }
+   ]
+  },
+  {
+   "v": {
+    "bump": null,
+    "promoted_at": 200
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": "1.0.0"
+  },
+  {
+   "v": "1.1.0"
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": [
+    {
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "created_at": 5
+    },
+    {
+     "tenant_id": "t2",
+     "site_id": "*",
+     "created_at": 7
+    }
+   ]
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": [
+    {
+     "tenant_id": "t2",
+     "site_id": "*",
+     "created_at": 7
+    }
+   ]
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "product": "p",
+    "version": "1.2.0",
+    "reason": "why",
+    "created_at": 5
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": [
+    {
+     "tenant_id": "t1",
+     "site_id": "*",
+     "product": "*",
+     "reason": "r",
+     "created_at": 6
+    },
+    {
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "product": "p",
+     "reason": "again",
+     "created_at": 5
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "tenant_id": "t1",
+     "site_id": "*",
+     "product": "*",
+     "reason": "r",
+     "created_at": 6
+    },
+    {
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "product": "p",
+     "reason": "again",
+     "created_at": 5
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": true
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": true
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "agent_id": "a1",
+    "name": "n.example",
+    "lan_ip": "10.0.0.5",
+    "csr": "csr",
+    "spki": "sp1",
+    "dns_ip": null,
+    "cert_pem": null,
+    "cert_spki": null,
+    "not_after": null,
+    "agent_not_after": null,
+    "command_id": null,
+    "last_error": null,
+    "next_attempt_at": 0,
+    "updated_at": 1
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "agent_id": "a1",
+    "name": "n.example",
+    "lan_ip": "10.0.0.5",
+    "csr": "csr",
+    "spki": "sp1",
+    "dns_ip": "1.2.3.4",
+    "cert_pem": "PEM",
+    "cert_spki": "csp",
+    "not_after": 5000,
+    "agent_not_after": null,
+    "command_id": "cmdx",
+    "last_error": "short ü",
+    "next_attempt_at": 78,
+    "updated_at": 1
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "agent_id": "a1",
+    "name": "n.example",
+    "lan_ip": "10.0.0.5",
+    "csr": "csr",
+    "spki": "sp1",
+    "dns_ip": "1.2.3.4",
+    "cert_pem": "PEM",
+    "cert_spki": "csp",
+    "not_after": 5000,
+    "agent_not_after": 10,
+    "command_id": "cmdx",
+    "last_error": "short ü",
+    "next_attempt_at": 78,
+    "updated_at": 3
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "agent_id": "a1",
+    "name": "n3.example",
+    "lan_ip": "10.0.0.5",
+    "csr": "csr",
+    "spki": "sp3",
+    "dns_ip": null,
+    "cert_pem": null,
+    "cert_spki": "csp",
+    "not_after": 5000,
+    "agent_not_after": null,
+    "command_id": "cmdx",
+    "last_error": "short ü",
+    "next_attempt_at": 0,
+    "updated_at": 4
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": []
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "e": "UNIQUE constraint failed: schema_snapshots.id"
+  },
+  {
+   "v": [
+    {
+     "id": "s3",
+     "agent_id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "db_name": "db",
+     "schema_hash": "h2",
+     "server_version": "15",
+     "agent_version": "1.0",
+     "table_count": 3,
+     "routine_count": 4,
+     "first_seen": 60,
+     "last_seen": 60
+    },
+    {
+     "id": "s1",
+     "agent_id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "db_name": "db",
+     "schema_hash": "h1",
+     "server_version": "16",
+     "agent_version": "2.0",
+     "table_count": 3,
+     "routine_count": 4,
+     "first_seen": 10,
+     "last_seen": 50
+    },
+    {
+     "id": "s2",
+     "agent_id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "db_name": "db2",
+     "schema_hash": "h1",
+     "server_version": "15",
+     "agent_version": "1.0",
+     "table_count": 3,
+     "routine_count": 4,
+     "first_seen": 11,
+     "last_seen": 11
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": "s3",
+     "agent_id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "db_name": "db",
+     "schema_hash": "h2",
+     "server_version": "15",
+     "agent_version": "1.0",
+     "table_count": 3,
+     "routine_count": 4,
+     "first_seen": 60,
+     "last_seen": 60
+    },
+    {
+     "id": "s1",
+     "agent_id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "db_name": "db",
+     "schema_hash": "h1",
+     "server_version": "16",
+     "agent_version": "2.0",
+     "table_count": 3,
+     "routine_count": 4,
+     "first_seen": 10,
+     "last_seen": 50
+    },
+    {
+     "id": "s2",
+     "agent_id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "db_name": "db2",
+     "schema_hash": "h1",
+     "server_version": "15",
+     "agent_version": "1.0",
+     "table_count": 3,
+     "routine_count": 4,
+     "first_seen": 11,
+     "last_seen": 11
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": {
+    "id": "s1",
+    "agent_id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "db_name": "db",
+    "schema_hash": "h1",
+    "server_version": "16",
+    "agent_version": "2.0",
+    "table_count": 3,
+    "routine_count": 4,
+    "payload_json": "{\"t\":1}",
+    "first_seen": 10,
+    "last_seen": 50
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": [
+    {
+     "id": "s3",
+     "agent_id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "db_name": "db",
+     "schema_hash": "h2",
+     "server_version": "15",
+     "agent_version": "1.0",
+     "table_count": 3,
+     "routine_count": 4,
+     "payload_json": "{\"t\":1}",
+     "first_seen": 60,
+     "last_seen": 60
+    },
+    {
+     "id": "s2",
+     "agent_id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "db_name": "db2",
+     "schema_hash": "h1",
+     "server_version": "15",
+     "agent_version": "1.0",
+     "table_count": 3,
+     "routine_count": 4,
+     "payload_json": "{\"t\":1}",
+     "first_seen": 11,
+     "last_seen": 11
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": "s3",
+     "agent_id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "db_name": "db",
+     "schema_hash": "h2",
+     "server_version": "15",
+     "agent_version": "1.0",
+     "table_count": 3,
+     "routine_count": 4,
+     "payload_json": "{\"t\":1}",
+     "first_seen": 60,
+     "last_seen": 60
+    },
+    {
+     "id": "s2",
+     "agent_id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "db_name": "db2",
+     "schema_hash": "h1",
+     "server_version": "15",
+     "agent_version": "1.0",
+     "table_count": 3,
+     "routine_count": 4,
+     "payload_json": "{\"t\":1}",
+     "first_seen": 11,
+     "last_seen": 11
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": "s3",
+     "agent_id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "db_name": "db",
+     "schema_hash": "h2",
+     "server_version": "15",
+     "agent_version": "1.0",
+     "table_count": 3,
+     "routine_count": 4,
+     "payload_json": "{\"t\":1}",
+     "first_seen": 60,
+     "last_seen": 60
+    },
+    {
+     "id": "s2",
+     "agent_id": "a1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "db_name": "db2",
+     "schema_hash": "h1",
+     "server_version": "15",
+     "agent_version": "1.0",
+     "table_count": 3,
+     "routine_count": 4,
+     "payload_json": "{\"t\":1}",
+     "first_seen": 11,
+     "last_seen": 11
+    }
+   ]
+  }
+ ],
+ "log": [
+  "INSERT INTO admin_audit (at, actor, method, path, body) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id",
+  "[1,\"alice\",\"POST\",\"/admin/x/y\",null]",
+  "INSERT INTO admin_audit (at, actor, method, path, body) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id",
+  "[2,\"bob\",\"PUT\",\"/admin/ü/💥\",\"{\\\"k\\\":1}\"]",
+  "INSERT INTO admin_audit (at, actor, method, path, body) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id",
+  "[3,\"alice\",\"GET\",\"/other/y\",\"\"]",
+  "UPDATE admin_audit SET status = ?2, error = ?3 WHERE id = ?1",
+  "[1,200,null]",
+  "UPDATE admin_audit SET status = ?2, error = ?3 WHERE id = ?1",
+  "[2,500,\"boom \\\"q\\\"\"]",
+  "UPDATE admin_audit SET status = ?2, error = ?3 WHERE id = ?1",
+  "[99,404,null]",
+  "SELECT * FROM admin_audit\n       WHERE (?1 IS NULL OR at >= ?1) AND (?2 IS NULL OR actor = ?2) AND (?3 IS NULL OR substr(path, 1, length(?3)) = ?3) AND (?5 IS NULL OR instr(path, ?5) > 0)\n       ORDER BY id DESC LIMIT ?4",
+  "[null,null,null,10,null]",
+  "SELECT * FROM admin_audit\n       WHERE (?1 IS NULL OR at >= ?1) AND (?2 IS NULL OR actor = ?2) AND (?3 IS NULL OR substr(path, 1, length(?3)) = ?3) AND (?5 IS NULL OR instr(path, ?5) > 0)\n       ORDER BY id DESC LIMIT ?4",
+  "[2,null,null,10,null]",
+  "SELECT * FROM admin_audit\n       WHERE (?1 IS NULL OR at >= ?1) AND (?2 IS NULL OR actor = ?2) AND (?3 IS NULL OR substr(path, 1, length(?3)) = ?3) AND (?5 IS NULL OR instr(path, ?5) > 0)\n       ORDER BY id DESC LIMIT ?4",
+  "[null,\"alice\",null,1,null]",
+  "SELECT * FROM admin_audit\n       WHERE (?1 IS NULL OR at >= ?1) AND (?2 IS NULL OR actor = ?2) AND (?3 IS NULL OR substr(path, 1, length(?3)) = ?3) AND (?5 IS NULL OR instr(path, ?5) > 0)\n       ORDER BY id DESC LIMIT ?4",
+  "[null,null,\"/admin\",5,null]",
+  "SELECT * FROM admin_audit\n       WHERE (?1 IS NULL OR at >= ?1) AND (?2 IS NULL OR actor = ?2) AND (?3 IS NULL OR substr(path, 1, length(?3)) = ?3) AND (?5 IS NULL OR instr(path, ?5) > 0)\n       ORDER BY id DESC LIMIT ?4",
+  "[null,null,null,5,\"y\"]",
+  "SELECT * FROM admin_audit\n       WHERE (?1 IS NULL OR at >= ?1) AND (?2 IS NULL OR actor = ?2) AND (?3 IS NULL OR substr(path, 1, length(?3)) = ?3) AND (?5 IS NULL OR instr(path, ?5) > 0)\n       ORDER BY id DESC LIMIT ?4",
+  "[1,\"alice\",\"/\",3,\"x\"]",
+  "SELECT * FROM admin_audit\n       WHERE (?1 IS NULL OR at >= ?1) AND (?2 IS NULL OR actor = ?2) AND (?3 IS NULL OR substr(path, 1, length(?3)) = ?3) AND (?5 IS NULL OR instr(path, ?5) > 0)\n       ORDER BY id DESC LIMIT ?4",
+  "[null,null,null,0,null]",
+  "SELECT * FROM admin_audit\n       WHERE (?1 IS NULL OR at >= ?1) AND (?2 IS NULL OR actor = ?2) AND (?3 IS NULL OR substr(path, 1, length(?3)) = ?3) AND (?5 IS NULL OR instr(path, ?5) > 0)\n       ORDER BY id DESC LIMIT ?4",
+  "[null,null,\"\",50,\"\"]",
+  "INSERT INTO diagnostics (id, agent_id, tenant_id, site_id, r2_key, size, sha256, command_id, agent_version, created_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+  "[\"d1\",\"a1\",\"t1\",\"s1\",\"k/d1\",123,\"ab\",\"cm1\",\"1.0\",10]",
+  "INSERT INTO diagnostics (id, agent_id, tenant_id, site_id, r2_key, size, sha256, command_id, agent_version, created_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+  "[\"d2\",\"a2\",\"t2\",\"s1\",\"k/d2\",123,\"ab\",\"cm2\",\"1.0\",20]",
+  "INSERT INTO diagnostics (id, agent_id, tenant_id, site_id, r2_key, size, sha256, command_id, agent_version, created_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+  "[\"d3\",\"a1\",\"t1\",\"s1\",\"k/d3\",123,\"ab\",\"cm3\",\"1.0\",20]",
+  "INSERT INTO diagnostics (id, agent_id, tenant_id, site_id, r2_key, size, sha256, command_id, agent_version, created_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+  "[\"d1\",\"a1\",\"t1\",\"s1\",\"k/d1\",123,\"ab\",\"cm9\",\"1.0\",30]",
+  "SELECT COUNT(*) AS n FROM diagnostics WHERE agent_id = ?1 AND created_at >= ?2",
+  "[\"a1\",0]",
+  "SELECT COUNT(*) AS n FROM diagnostics WHERE agent_id = ?1 AND created_at >= ?2",
+  "[\"a1\",15]",
+  "SELECT COUNT(*) AS n FROM diagnostics WHERE agent_id = ?1 AND created_at >= ?2",
+  "[\"zz\",0]",
+  "SELECT * FROM diagnostics\n       WHERE (?1 IS NULL OR agent_id = ?1) AND (?2 IS NULL OR tenant_id = ?2)\n       ORDER BY created_at DESC, id DESC LIMIT ?3",
+  "[null,null,10]",
+  "SELECT * FROM diagnostics\n       WHERE (?1 IS NULL OR agent_id = ?1) AND (?2 IS NULL OR tenant_id = ?2)\n       ORDER BY created_at DESC, id DESC LIMIT ?3",
+  "[\"a1\",null,10]",
+  "SELECT * FROM diagnostics\n       WHERE (?1 IS NULL OR agent_id = ?1) AND (?2 IS NULL OR tenant_id = ?2)\n       ORDER BY created_at DESC, id DESC LIMIT ?3",
+  "[null,\"t2\",1]",
+  "SELECT * FROM diagnostics\n       WHERE (?1 IS NULL OR agent_id = ?1) AND (?2 IS NULL OR tenant_id = ?2)\n       ORDER BY created_at DESC, id DESC LIMIT ?3",
+  "[\"a1\",\"t2\",5]",
+  "SELECT * FROM diagnostics WHERE id = ?1",
+  "[\"d2\"]",
+  "SELECT * FROM diagnostics WHERE id = ?1",
+  "[\"nope\"]",
+  "SELECT 1 AS x FROM diagnostics WHERE command_id = ?1",
+  "[\"cm1\"]",
+  "SELECT 1 AS x FROM diagnostics WHERE command_id = ?1",
+  "[\"none\"]",
+  "INSERT INTO bench_bundles (id, tenant_id, site_id, label, enroll_code_id, steps_enc, created_at, expires_at, max_fetches)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+  "[\"b1\",\"t1\",\"s1\",\"L b1\",\"c1\",\"encb1\",13,1000,2]",
+  "INSERT INTO bench_bundles (id, tenant_id, site_id, label, enroll_code_id, steps_enc, created_at, expires_at, max_fetches)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+  "[\"b2\",\"t1\",\"s1\",\"L b2\",\"c2\",\"encb2\",8,50,5]",
+  "INSERT INTO bench_bundles (id, tenant_id, site_id, label, enroll_code_id, steps_enc, created_at, expires_at, max_fetches)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+  "[\"b3\",\"t1\",\"s1\",\"L b3\",\"c2\",\"encb3\",13,1000,1]",
+  "INSERT INTO bench_bundles (id, tenant_id, site_id, label, enroll_code_id, steps_enc, created_at, expires_at, max_fetches)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+  "[\"b1\",\"t1\",\"s1\",\"L b1\",\"c1\",\"encb1\",13,1000,2]",
+  "UPDATE bench_bundles SET fetch_count = fetch_count + 1\n       WHERE id = ?1 AND revoked_at IS NULL AND expires_at > ?2 AND fetch_count < max_fetches\n       RETURNING *",
+  "[\"b1\",100]",
+  "UPDATE bench_bundles SET fetch_count = fetch_count + 1\n       WHERE id = ?1 AND revoked_at IS NULL AND expires_at > ?2 AND fetch_count < max_fetches\n       RETURNING *",
+  "[\"b1\",100]",
+  "UPDATE bench_bundles SET fetch_count = fetch_count + 1\n       WHERE id = ?1 AND revoked_at IS NULL AND expires_at > ?2 AND fetch_count < max_fetches\n       RETURNING *",
+  "[\"b1\",100]",
+  "UPDATE bench_bundles SET fetch_count = fetch_count + 1\n       WHERE id = ?1 AND revoked_at IS NULL AND expires_at > ?2 AND fetch_count < max_fetches\n       RETURNING *",
+  "[\"b2\",100]",
+  "UPDATE bench_bundles SET fetch_count = fetch_count + 1\n       WHERE id = ?1 AND revoked_at IS NULL AND expires_at > ?2 AND fetch_count < max_fetches\n       RETURNING *",
+  "[\"nope\",100]",
+  "UPDATE bench_bundles SET fetch_count = fetch_count + 1\n       WHERE id = ?1 AND revoked_at IS NULL AND expires_at > ?2 AND fetch_count < max_fetches\n       RETURNING *",
+  "[\"b3\",10]",
+  "SELECT b.id, b.tenant_id, b.site_id, b.label, b.enroll_code_id, b.created_at, b.expires_at,\n                      b.fetch_count, b.max_fetches, b.revoked_at, c.used_at AS code_used_at\n               FROM bench_bundles b LEFT JOIN enroll_codes c ON c.id = b.enroll_code_id\n               ORDER BY b.created_at DESC LIMIT 200",
+  "UPDATE bench_bundles SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL",
+  "[\"b1\",300]",
+  "UPDATE enroll_codes SET revoked_at = ?2\n         WHERE id = (SELECT enroll_code_id FROM bench_bundles WHERE id = ?1 AND revoked_at = ?2)\n           AND revoked_at IS NULL AND used_at IS NULL",
+  "[\"b1\",300]",
+  "batch",
+  "UPDATE bench_bundles SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL",
+  "[\"b1\",301]",
+  "UPDATE enroll_codes SET revoked_at = ?2\n         WHERE id = (SELECT enroll_code_id FROM bench_bundles WHERE id = ?1 AND revoked_at = ?2)\n           AND revoked_at IS NULL AND used_at IS NULL",
+  "[\"b1\",301]",
+  "batch",
+  "UPDATE bench_bundles SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL",
+  "[\"b3\",302]",
+  "UPDATE enroll_codes SET revoked_at = ?2\n         WHERE id = (SELECT enroll_code_id FROM bench_bundles WHERE id = ?1 AND revoked_at = ?2)\n           AND revoked_at IS NULL AND used_at IS NULL",
+  "[\"b3\",302]",
+  "batch",
+  "UPDATE bench_bundles SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL",
+  "[\"nope\",303]",
+  "UPDATE enroll_codes SET revoked_at = ?2\n         WHERE id = (SELECT enroll_code_id FROM bench_bundles WHERE id = ?1 AND revoked_at = ?2)\n           AND revoked_at IS NULL AND used_at IS NULL",
+  "[\"nope\",303]",
+  "batch",
+  "UPDATE bench_bundles SET fetch_count = fetch_count + 1\n       WHERE id = ?1 AND revoked_at IS NULL AND expires_at > ?2 AND fetch_count < max_fetches\n       RETURNING *",
+  "[\"b3\",400]",
+  "SELECT b.id, b.tenant_id, b.site_id, b.label, b.enroll_code_id, b.created_at, b.expires_at,\n                      b.fetch_count, b.max_fetches, b.revoked_at, c.used_at AS code_used_at\n               FROM bench_bundles b LEFT JOIN enroll_codes c ON c.id = b.enroll_code_id\n               ORDER BY b.created_at DESC LIMIT 200",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a1\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"none\"]",
+  "SELECT demo FROM tenants WHERE id = ?1",
+  "[\"t1\"]",
+  "SELECT demo FROM tenants WHERE id = ?1",
+  "[\"t2\"]",
+  "SELECT demo FROM tenants WHERE id = ?1",
+  "[\"none\"]",
+  "\n    SELECT a.*, t.demo AS tenant_demo, h.received_at AS heartbeat_at, h.version AS heartbeat_version,\n           h.body AS heartbeat_body,\n           (SELECT group_concat(m.name || '=' || m.state, ', ') FROM agent_modules m\n             WHERE m.agent_id = a.id AND m.state NOT IN ('running', 'disabled')) AS degraded_modules\n    FROM agents a\n    JOIN tenants t ON t.id = a.tenant_id\n    LEFT JOIN heartbeats h ON h.agent_id = a.id\n    WHERE (?1 IS NULL OR a.tenant_id = ?1) AND (?2 IS NULL OR a.id = ?2)\n      AND (?3 = 1 OR a.revoked_at IS NULL)\n    ORDER BY a.tenant_id, a.site_id, a.hostname",
+  "[null,null,1]",
+  "\n    SELECT a.*, t.demo AS tenant_demo, h.received_at AS heartbeat_at, h.version AS heartbeat_version,\n           h.body AS heartbeat_body,\n           (SELECT group_concat(m.name || '=' || m.state, ', ') FROM agent_modules m\n             WHERE m.agent_id = a.id AND m.state NOT IN ('running', 'disabled')) AS degraded_modules\n    FROM agents a\n    JOIN tenants t ON t.id = a.tenant_id\n    LEFT JOIN heartbeats h ON h.agent_id = a.id\n    WHERE (?1 IS NULL OR a.tenant_id = ?1) AND (?2 IS NULL OR a.id = ?2)\n      AND (?3 = 1 OR a.revoked_at IS NULL)\n    ORDER BY a.tenant_id, a.site_id, a.hostname",
+  "[\"t1\",null,1]",
+  "\n    SELECT a.*, t.demo AS tenant_demo, h.received_at AS heartbeat_at, h.version AS heartbeat_version,\n           h.body AS heartbeat_body,\n           (SELECT group_concat(m.name || '=' || m.state, ', ') FROM agent_modules m\n             WHERE m.agent_id = a.id AND m.state NOT IN ('running', 'disabled')) AS degraded_modules\n    FROM agents a\n    JOIN tenants t ON t.id = a.tenant_id\n    LEFT JOIN heartbeats h ON h.agent_id = a.id\n    WHERE (?1 IS NULL OR a.tenant_id = ?1) AND (?2 IS NULL OR a.id = ?2)\n      AND (?3 = 1 OR a.revoked_at IS NULL)\n    ORDER BY a.tenant_id, a.site_id, a.hostname",
+  "[\"t1\",\"a1\",1]",
+  "\n    SELECT a.*, t.demo AS tenant_demo, h.received_at AS heartbeat_at, h.version AS heartbeat_version,\n           h.body AS heartbeat_body,\n           (SELECT group_concat(m.name || '=' || m.state, ', ') FROM agent_modules m\n             WHERE m.agent_id = a.id AND m.state NOT IN ('running', 'disabled')) AS degraded_modules\n    FROM agents a\n    JOIN tenants t ON t.id = a.tenant_id\n    LEFT JOIN heartbeats h ON h.agent_id = a.id\n    WHERE (?1 IS NULL OR a.tenant_id = ?1) AND (?2 IS NULL OR a.id = ?2)\n      AND (?3 = 1 OR a.revoked_at IS NULL)\n    ORDER BY a.tenant_id, a.site_id, a.hostname",
+  "[\"t1\",null,0]",
+  "\n    SELECT a.*, t.demo AS tenant_demo, h.received_at AS heartbeat_at, h.version AS heartbeat_version,\n           h.body AS heartbeat_body,\n           (SELECT group_concat(m.name || '=' || m.state, ', ') FROM agent_modules m\n             WHERE m.agent_id = a.id AND m.state NOT IN ('running', 'disabled')) AS degraded_modules\n    FROM agents a\n    JOIN tenants t ON t.id = a.tenant_id\n    LEFT JOIN heartbeats h ON h.agent_id = a.id\n    WHERE (?1 IS NULL OR a.tenant_id = ?1) AND (?2 IS NULL OR a.id = ?2)\n      AND (?3 = 1 OR a.revoked_at IS NULL)\n    ORDER BY a.tenant_id, a.site_id, a.hostname",
+  "[null,null,0]",
+  "\n    SELECT a.*, t.demo AS tenant_demo, h.received_at AS heartbeat_at, h.version AS heartbeat_version,\n           h.body AS heartbeat_body,\n           (SELECT group_concat(m.name || '=' || m.state, ', ') FROM agent_modules m\n             WHERE m.agent_id = a.id AND m.state NOT IN ('running', 'disabled')) AS degraded_modules\n    FROM agents a\n    JOIN tenants t ON t.id = a.tenant_id\n    LEFT JOIN heartbeats h ON h.agent_id = a.id\n    WHERE (?1 IS NULL OR a.tenant_id = ?1) AND (?2 IS NULL OR a.id = ?2)\n      AND (?3 = 1 OR a.revoked_at IS NULL)\n    ORDER BY a.tenant_id, a.site_id, a.hostname",
+  "[\"t2\",\"a2\",1]",
+  "\n    SELECT a.*, t.demo AS tenant_demo, h.received_at AS heartbeat_at, h.version AS heartbeat_version,\n           h.body AS heartbeat_body,\n           (SELECT group_concat(m.name || '=' || m.state, ', ') FROM agent_modules m\n             WHERE m.agent_id = a.id AND m.state NOT IN ('running', 'disabled')) AS degraded_modules\n    FROM agents a\n    JOIN tenants t ON t.id = a.tenant_id\n    LEFT JOIN heartbeats h ON h.agent_id = a.id\n    WHERE (?1 IS NULL OR a.tenant_id = ?1) AND (?2 IS NULL OR a.id = ?2)\n      AND (?3 = 1 OR a.revoked_at IS NULL)\n    ORDER BY a.tenant_id, a.site_id, a.hostname",
+  "[\"zz\",null,1]",
+  "UPDATE agents SET channel_override = ?2 WHERE id = ?1",
+  "[\"a1\",\"canary\"]",
+  "UPDATE agents SET channel_override = ?2 WHERE id = ?1",
+  "[\"a1\",null]",
+  "UPDATE agents SET channel_override = ?2 WHERE id = ?1",
+  "[\"a1\",\"bogus\"]",
+  "UPDATE agents SET channel_override = ?2 WHERE id = ?1",
+  "[\"zz\",\"stable\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a1\"]",
+  "DELETE FROM nonces WHERE agent_id = ?1 AND seen_at < ?2",
+  "[\"a1\",50]",
+  "INSERT INTO nonces (agent_id, nonce, seen_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
+  "[\"a1\",\"n1\",100]",
+  "batch",
+  "DELETE FROM nonces WHERE agent_id = ?1 AND seen_at < ?2",
+  "[\"a1\",51]",
+  "INSERT INTO nonces (agent_id, nonce, seen_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
+  "[\"a1\",\"n1\",101]",
+  "batch",
+  "DELETE FROM nonces WHERE agent_id = ?1 AND seen_at < ?2",
+  "[\"a1\",150]",
+  "INSERT INTO nonces (agent_id, nonce, seen_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
+  "[\"a1\",\"n2\",200]",
+  "batch",
+  "DELETE FROM nonces WHERE agent_id = ?1 AND seen_at < ?2",
+  "[\"a2\",150]",
+  "INSERT INTO nonces (agent_id, nonce, seen_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
+  "[\"a2\",\"n2\",200]",
+  "batch",
+  "DELETE FROM nonces WHERE seen_at < ?1",
+  "[1000]",
+  "DELETE FROM nonces WHERE seen_at < ?1",
+  "[0]",
+  "DELETE FROM nonces WHERE agent_id = ?1 AND seen_at < ?2",
+  "[\"a1\",null]",
+  "INSERT INTO nonces (agent_id, nonce, seen_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
+  "[\"a1\",\"n3\",100]",
+  "batch",
+  "UPDATE agents SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL",
+  "[\"a1\",60]",
+  "UPDATE agents SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL",
+  "[\"a1\",61]",
+  "UPDATE agents SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL",
+  "[\"zz\",61]",
+  "\n    SELECT a.*, t.demo AS tenant_demo, h.received_at AS heartbeat_at, h.version AS heartbeat_version,\n           h.body AS heartbeat_body,\n           (SELECT group_concat(m.name || '=' || m.state, ', ') FROM agent_modules m\n             WHERE m.agent_id = a.id AND m.state NOT IN ('running', 'disabled')) AS degraded_modules\n    FROM agents a\n    JOIN tenants t ON t.id = a.tenant_id\n    LEFT JOIN heartbeats h ON h.agent_id = a.id\n    WHERE (?1 IS NULL OR a.tenant_id = ?1) AND (?2 IS NULL OR a.id = ?2)\n      AND (?3 = 1 OR a.revoked_at IS NULL)\n    ORDER BY a.tenant_id, a.site_id, a.hostname",
+  "[\"t1\",null,0]",
+  "SELECT bump, promoted_at FROM promotions WHERE product = ?1 AND version = ?2 ORDER BY promoted_at DESC LIMIT 1",
+  "[\"p\",\"1.1.0\"]",
+  "SELECT bump, promoted_at FROM promotions WHERE product = ?1 AND version = ?2 ORDER BY promoted_at DESC LIMIT 1",
+  "[\"p\",\"9\"]",
+  "SELECT version FROM releases WHERE product = ?1 AND channel = 'stable' AND version <> ?2 ORDER BY published_at DESC LIMIT 1",
+  "[\"p\",\"1.1.0\"]",
+  "SELECT version FROM releases WHERE product = ?1 AND channel = 'stable' AND version <> ?2 ORDER BY published_at DESC LIMIT 1",
+  "[\"p\",\"1.0.0\"]",
+  "SELECT version FROM releases WHERE product = ?1 AND channel = 'stable' AND version <> ?2 ORDER BY published_at DESC LIMIT 1",
+  "[\"q\",\"1\"]",
+  "INSERT INTO release_allows (product, version, tenant_id, site_id, created_at) VALUES (?1, ?2, ?3, ?4, ?5)\n       ON CONFLICT (product, version, tenant_id, site_id) DO NOTHING",
+  "[\"p\",\"1.2.0\",\"t1\",\"s1\",5]",
+  "INSERT INTO release_allows (product, version, tenant_id, site_id, created_at) VALUES (?1, ?2, ?3, ?4, ?5)\n       ON CONFLICT (product, version, tenant_id, site_id) DO NOTHING",
+  "[\"p\",\"1.2.0\",\"t1\",\"s1\",6]",
+  "INSERT INTO release_allows (product, version, tenant_id, site_id, created_at) VALUES (?1, ?2, ?3, ?4, ?5)\n       ON CONFLICT (product, version, tenant_id, site_id) DO NOTHING",
+  "[\"p\",\"1.2.0\",\"t2\",\"*\",7]",
+  "SELECT tenant_id, site_id, created_at FROM release_allows WHERE product = ?1 AND version = ?2 ORDER BY tenant_id, site_id",
+  "[\"p\",\"1.2.0\"]",
+  "SELECT 1 AS ok FROM release_allows\n       WHERE product = ?1 AND version = ?2 AND tenant_id = ?3 AND site_id IN (?4, '*') LIMIT 1",
+  "[\"p\",\"1.2.0\",\"t1\",\"s1\"]",
+  "SELECT 1 AS ok FROM release_allows\n       WHERE product = ?1 AND version = ?2 AND tenant_id = ?3 AND site_id IN (?4, '*') LIMIT 1",
+  "[\"p\",\"1.2.0\",\"t1\",\"s9\"]",
+  "SELECT 1 AS ok FROM release_allows\n       WHERE product = ?1 AND version = ?2 AND tenant_id = ?3 AND site_id IN (?4, '*') LIMIT 1",
+  "[\"p\",\"1.2.0\",\"t2\",\"anything\"]",
+  "SELECT 1 AS ok FROM release_allows\n       WHERE product = ?1 AND version = ?2 AND tenant_id = ?3 AND site_id IN (?4, '*') LIMIT 1",
+  "[\"p\",\"1.2.0\",\"t3\",\"s1\"]",
+  "DELETE FROM release_allows WHERE product = ?1 AND version = ?2 AND tenant_id = ?3 AND site_id = ?4",
+  "[\"p\",\"1.2.0\",\"t1\",\"s1\"]",
+  "DELETE FROM release_allows WHERE product = ?1 AND version = ?2 AND tenant_id = ?3 AND site_id = ?4",
+  "[\"p\",\"1.2.0\",\"t1\",\"s1\"]",
+  "SELECT tenant_id, site_id, created_at FROM release_allows WHERE product = ?1 AND version = ?2 ORDER BY tenant_id, site_id",
+  "[\"p\",\"1.2.0\"]",
+  "INSERT INTO release_pauses (product, version, reason, created_at) VALUES (?1, ?2, ?3, ?4)\n       ON CONFLICT (product, version) DO UPDATE SET reason = excluded.reason",
+  "[\"p\",\"1.2.0\",null,5]",
+  "INSERT INTO release_pauses (product, version, reason, created_at) VALUES (?1, ?2, ?3, ?4)\n       ON CONFLICT (product, version) DO UPDATE SET reason = excluded.reason",
+  "[\"p\",\"1.2.0\",\"why\",6]",
+  "SELECT * FROM release_pauses WHERE product = ?1 AND version = ?2",
+  "[\"p\",\"1.2.0\"]",
+  "SELECT * FROM release_pauses WHERE product = ?1 AND version = ?2",
+  "[\"p\",\"nope\"]",
+  "DELETE FROM release_pauses WHERE product = ?1 AND version = ?2",
+  "[\"p\",\"1.2.0\"]",
+  "DELETE FROM release_pauses WHERE product = ?1 AND version = ?2",
+  "[\"p\",\"1.2.0\"]",
+  "INSERT INTO tenant_holds (tenant_id, site_id, product, reason, created_at) VALUES (?1, ?2, ?3, ?4, ?5)\n       ON CONFLICT (tenant_id, site_id, product) DO UPDATE SET reason = excluded.reason",
+  "[\"t1\",\"s1\",\"p\",null,5]",
+  "INSERT INTO tenant_holds (tenant_id, site_id, product, reason, created_at) VALUES (?1, ?2, ?3, ?4, ?5)\n       ON CONFLICT (tenant_id, site_id, product) DO UPDATE SET reason = excluded.reason",
+  "[\"t1\",\"*\",\"*\",\"r\",6]",
+  "INSERT INTO tenant_holds (tenant_id, site_id, product, reason, created_at) VALUES (?1, ?2, ?3, ?4, ?5)\n       ON CONFLICT (tenant_id, site_id, product) DO UPDATE SET reason = excluded.reason",
+  "[\"t1\",\"s1\",\"p\",\"again\",7]",
+  "SELECT * FROM tenant_holds WHERE (?1 IS NULL OR tenant_id = ?1) ORDER BY tenant_id, site_id, product",
+  "[null]",
+  "SELECT * FROM tenant_holds WHERE (?1 IS NULL OR tenant_id = ?1) ORDER BY tenant_id, site_id, product",
+  "[\"t1\"]",
+  "SELECT * FROM tenant_holds WHERE (?1 IS NULL OR tenant_id = ?1) ORDER BY tenant_id, site_id, product",
+  "[\"zz\"]",
+  "SELECT 1 AS ok FROM tenant_holds\n       WHERE tenant_id = ?1 AND site_id IN (?2, '*') AND product IN (?3, '*') LIMIT 1",
+  "[\"t1\",\"s1\",\"p\"]",
+  "SELECT 1 AS ok FROM tenant_holds\n       WHERE tenant_id = ?1 AND site_id IN (?2, '*') AND product IN (?3, '*') LIMIT 1",
+  "[\"t1\",\"s7\",\"q\"]",
+  "SELECT 1 AS ok FROM tenant_holds\n       WHERE tenant_id = ?1 AND site_id IN (?2, '*') AND product IN (?3, '*') LIMIT 1",
+  "[\"t2\",\"s1\",\"p\"]",
+  "DELETE FROM tenant_holds WHERE tenant_id = ?1 AND site_id = ?2 AND product = ?3",
+  "[\"t1\",\"s1\",\"p\"]",
+  "DELETE FROM tenant_holds WHERE tenant_id = ?1 AND site_id = ?2 AND product = ?3",
+  "[\"t1\",\"s1\",\"p\"]",
+  "SELECT 1 AS ok FROM tenant_holds\n       WHERE tenant_id = ?1 AND site_id IN (?2, '*') AND product IN (?3, '*') LIMIT 1",
+  "[\"t1\",\"s7\",\"q\"]",
+  "INSERT INTO edge_certs (agent_id, name, lan_ip, csr, spki, agent_not_after, updated_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)\n       ON CONFLICT(agent_id) DO UPDATE SET\n         next_attempt_at = CASE WHEN edge_certs.spki <> excluded.spki OR edge_certs.name <> excluded.name THEN 0 ELSE edge_certs.next_attempt_at END,\n         dns_ip = CASE WHEN edge_certs.name <> excluded.name THEN NULL ELSE edge_certs.dns_ip END,\n         cert_pem = CASE WHEN edge_certs.name <> excluded.name THEN NULL ELSE edge_certs.cert_pem END,\n         name = excluded.name, lan_ip = excluded.lan_ip, csr = excluded.csr, spki = excluded.spki,\n         agent_not_after = excluded.agent_not_after, updated_at = excluded.updated_at",
+  "[\"a1\",\"n.example\",\"10.0.0.5\",\"csr\",\"sp1\",null,1]",
+  "INSERT INTO edge_certs (agent_id, name, lan_ip, csr, spki, agent_not_after, updated_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)\n       ON CONFLICT(agent_id) DO UPDATE SET\n         next_attempt_at = CASE WHEN edge_certs.spki <> excluded.spki OR edge_certs.name <> excluded.name THEN 0 ELSE edge_certs.next_attempt_at END,\n         dns_ip = CASE WHEN edge_certs.name <> excluded.name THEN NULL ELSE edge_certs.dns_ip END,\n         cert_pem = CASE WHEN edge_certs.name <> excluded.name THEN NULL ELSE edge_certs.cert_pem END,\n         name = excluded.name, lan_ip = excluded.lan_ip, csr = excluded.csr, spki = excluded.spki,\n         agent_not_after = excluded.agent_not_after, updated_at = excluded.updated_at",
+  "[\"a2\",\"n2.example\",\"10.0.0.5\",\"csr\",\"sp2\",999,2]",
+  "SELECT * FROM edge_certs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "SELECT * FROM edge_certs WHERE agent_id = ?1",
+  "[\"zz\"]",
+  "UPDATE edge_certs SET dns_ip = ?2 WHERE agent_id = ?1",
+  "[\"a1\",\"1.2.3.4\"]",
+  "UPDATE edge_certs SET cert_pem = ?2, cert_spki = ?3, not_after = ?4, command_id = NULL, last_error = NULL, next_attempt_at = 0 WHERE agent_id = ?1",
+  "[\"a1\",\"PEM\",\"csp\",5000]",
+  "UPDATE edge_certs SET command_id = ?2 WHERE agent_id = ?1",
+  "[\"a1\",\"cmdx\"]",
+  "UPDATE edge_certs SET last_error = ?2, next_attempt_at = ?3 WHERE agent_id = ?1",
+  "[\"a1\",\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",77]",
+  "UPDATE edge_certs SET last_error = ?2, next_attempt_at = ?3 WHERE agent_id = ?1",
+  "[\"a1\",\"short ü\",78]",
+  "SELECT * FROM edge_certs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "INSERT INTO edge_certs (agent_id, name, lan_ip, csr, spki, agent_not_after, updated_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)\n       ON CONFLICT(agent_id) DO UPDATE SET\n         next_attempt_at = CASE WHEN edge_certs.spki <> excluded.spki OR edge_certs.name <> excluded.name THEN 0 ELSE edge_certs.next_attempt_at END,\n         dns_ip = CASE WHEN edge_certs.name <> excluded.name THEN NULL ELSE edge_certs.dns_ip END,\n         cert_pem = CASE WHEN edge_certs.name <> excluded.name THEN NULL ELSE edge_certs.cert_pem END,\n         name = excluded.name, lan_ip = excluded.lan_ip, csr = excluded.csr, spki = excluded.spki,\n         agent_not_after = excluded.agent_not_after, updated_at = excluded.updated_at",
+  "[\"a1\",\"n.example\",\"10.0.0.5\",\"csr\",\"sp1\",10,3]",
+  "SELECT * FROM edge_certs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "INSERT INTO edge_certs (agent_id, name, lan_ip, csr, spki, agent_not_after, updated_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)\n       ON CONFLICT(agent_id) DO UPDATE SET\n         next_attempt_at = CASE WHEN edge_certs.spki <> excluded.spki OR edge_certs.name <> excluded.name THEN 0 ELSE edge_certs.next_attempt_at END,\n         dns_ip = CASE WHEN edge_certs.name <> excluded.name THEN NULL ELSE edge_certs.dns_ip END,\n         cert_pem = CASE WHEN edge_certs.name <> excluded.name THEN NULL ELSE edge_certs.cert_pem END,\n         name = excluded.name, lan_ip = excluded.lan_ip, csr = excluded.csr, spki = excluded.spki,\n         agent_not_after = excluded.agent_not_after, updated_at = excluded.updated_at",
+  "[\"a1\",\"n3.example\",\"10.0.0.5\",\"csr\",\"sp3\",null,4]",
+  "SELECT * FROM edge_certs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "DELETE FROM edge_certs WHERE name = ?1 AND agent_id IN (SELECT id FROM agents WHERE revoked_at IS NOT NULL)",
+  "[\"n2.example\"]",
+  "SELECT agent_id FROM edge_certs WHERE name = ?1",
+  "[\"n2.example\"]",
+  "DELETE FROM edge_certs WHERE name = ?1 AND agent_id IN (SELECT id FROM agents WHERE revoked_at IS NOT NULL)",
+  "[\"n3.example\"]",
+  "SELECT agent_id FROM edge_certs WHERE name = ?1",
+  "[\"n3.example\"]",
+  "DELETE FROM edge_certs WHERE name = ?1 AND agent_id IN (SELECT id FROM agents WHERE revoked_at IS NOT NULL)",
+  "[\"missing\"]",
+  "SELECT agent_id FROM edge_certs WHERE name = ?1",
+  "[\"missing\"]",
+  "SELECT e.* FROM edge_certs e JOIN agents a ON a.id = e.agent_id WHERE a.revoked_at IS NULL ORDER BY e.not_after IS NOT NULL, e.not_after",
+  "INSERT INTO edge_certs (agent_id, name, lan_ip, csr, spki, agent_not_after, updated_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)\n       ON CONFLICT(agent_id) DO UPDATE SET\n         next_attempt_at = CASE WHEN edge_certs.spki <> excluded.spki OR edge_certs.name <> excluded.name THEN 0 ELSE edge_certs.next_attempt_at END,\n         dns_ip = CASE WHEN edge_certs.name <> excluded.name THEN NULL ELSE edge_certs.dns_ip END,\n         cert_pem = CASE WHEN edge_certs.name <> excluded.name THEN NULL ELSE edge_certs.cert_pem END,\n         name = excluded.name, lan_ip = excluded.lan_ip, csr = excluded.csr, spki = excluded.spki,\n         agent_not_after = excluded.agent_not_after, updated_at = excluded.updated_at",
+  "[\"a1\",\"n2.example\",\"10.0.0.5\",\"csr\",\"sp9\",null,5]",
+  "batch",
+  "INSERT INTO schema_snapshots (id, agent_id, tenant_id, site_id, db_name, schema_hash, server_version,\n                                         agent_version, table_count, routine_count, payload_json, first_seen, last_seen)\n           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)\n           ON CONFLICT (agent_id, db_name, schema_hash) DO UPDATE SET\n             last_seen = excluded.last_seen, server_version = excluded.server_version,\n             agent_version = excluded.agent_version",
+  "[\"s1\",\"a1\",\"t1\",\"s1\",\"db\",\"h1\",\"15\",\"1.0\",3,4,\"{\\\"t\\\":1}\",10]",
+  "INSERT INTO schema_snapshots (id, agent_id, tenant_id, site_id, db_name, schema_hash, server_version,\n                                         agent_version, table_count, routine_count, payload_json, first_seen, last_seen)\n           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)\n           ON CONFLICT (agent_id, db_name, schema_hash) DO UPDATE SET\n             last_seen = excluded.last_seen, server_version = excluded.server_version,\n             agent_version = excluded.agent_version",
+  "[\"s2\",\"a1\",\"t1\",\"s1\",\"db2\",\"h1\",\"15\",\"1.0\",3,4,\"{\\\"t\\\":1}\",11]",
+  "batch",
+  "INSERT INTO schema_snapshots (id, agent_id, tenant_id, site_id, db_name, schema_hash, server_version,\n                                         agent_version, table_count, routine_count, payload_json, first_seen, last_seen)\n           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)\n           ON CONFLICT (agent_id, db_name, schema_hash) DO UPDATE SET\n             last_seen = excluded.last_seen, server_version = excluded.server_version,\n             agent_version = excluded.agent_version",
+  "[\"s9\",\"a1\",\"t1\",\"s1\",\"db\",\"h1\",\"16\",\"2.0\",3,4,\"{\\\"t\\\":1}\",50]",
+  "batch",
+  "INSERT INTO schema_snapshots (id, agent_id, tenant_id, site_id, db_name, schema_hash, server_version,\n                                         agent_version, table_count, routine_count, payload_json, first_seen, last_seen)\n           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)\n           ON CONFLICT (agent_id, db_name, schema_hash) DO UPDATE SET\n             last_seen = excluded.last_seen, server_version = excluded.server_version,\n             agent_version = excluded.agent_version",
+  "[\"s3\",\"a1\",\"t1\",\"s1\",\"db\",\"h2\",\"15\",\"1.0\",3,4,\"{\\\"t\\\":1}\",60]",
+  "batch",
+  "INSERT INTO schema_snapshots (id, agent_id, tenant_id, site_id, db_name, schema_hash, server_version,\n                                         agent_version, table_count, routine_count, payload_json, first_seen, last_seen)\n           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)\n           ON CONFLICT (agent_id, db_name, schema_hash) DO UPDATE SET\n             last_seen = excluded.last_seen, server_version = excluded.server_version,\n             agent_version = excluded.agent_version",
+  "[\"s4\",\"a2\",\"t1\",\"s1\",\"db\",\"h1\",\"15\",\"1.0\",3,4,\"{\\\"t\\\":1}\",70]",
+  "INSERT INTO schema_snapshots (id, agent_id, tenant_id, site_id, db_name, schema_hash, server_version,\n                                         agent_version, table_count, routine_count, payload_json, first_seen, last_seen)\n           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)\n           ON CONFLICT (agent_id, db_name, schema_hash) DO UPDATE SET\n             last_seen = excluded.last_seen, server_version = excluded.server_version,\n             agent_version = excluded.agent_version",
+  "[\"s1\",\"a2\",\"t1\",\"s1\",\"dbx\",\"h5\",\"15\",\"1.0\",3,4,\"{\\\"t\\\":1}\",71]",
+  "batch",
+  "SELECT id, agent_id, tenant_id, site_id, db_name, schema_hash, server_version, agent_version,\n                table_count, routine_count, first_seen, last_seen FROM schema_snapshots ORDER BY agent_id, db_name, last_seen DESC",
+  "SELECT id, agent_id, tenant_id, site_id, db_name, schema_hash, server_version, agent_version,\n                table_count, routine_count, first_seen, last_seen FROM schema_snapshots WHERE agent_id = ?1 ORDER BY db_name, last_seen DESC",
+  "[\"a1\"]",
+  "SELECT id, agent_id, tenant_id, site_id, db_name, schema_hash, server_version, agent_version,\n                table_count, routine_count, first_seen, last_seen FROM schema_snapshots WHERE agent_id = ?1 ORDER BY db_name, last_seen DESC",
+  "[\"zz\"]",
+  "SELECT * FROM schema_snapshots WHERE id = ?1",
+  "[\"s1\"]",
+  "SELECT * FROM schema_snapshots WHERE id = ?1",
+  "[\"none\"]",
+  "SELECT s.* FROM schema_snapshots s\n               WHERE s.id = (SELECT id FROM schema_snapshots WHERE agent_id = s.agent_id AND db_name = s.db_name\n                             ORDER BY last_seen DESC, id DESC LIMIT 1) \n               ORDER BY s.agent_id, s.db_name",
+  "SELECT s.* FROM schema_snapshots s\n               WHERE s.id = (SELECT id FROM schema_snapshots WHERE agent_id = s.agent_id AND db_name = s.db_name\n                             ORDER BY last_seen DESC, id DESC LIMIT 1) AND s.agent_id IN (?1)\n               ORDER BY s.agent_id, s.db_name",
+  "[\"a1\"]",
+  "SELECT s.* FROM schema_snapshots s\n               WHERE s.id = (SELECT id FROM schema_snapshots WHERE agent_id = s.agent_id AND db_name = s.db_name\n                             ORDER BY last_seen DESC, id DESC LIMIT 1) AND s.agent_id IN (?1,?2,?3)\n               ORDER BY s.agent_id, s.db_name",
+  "[\"a1\",\"a2\",\"zz\"]"
+ ],
+ "dump": {
+  "admin_audit": [
+   {
+    "id": 1,
+    "at": 1,
+    "actor": "alice",
+    "method": "POST",
+    "path": "/admin/x/y",
+    "body": null,
+    "status": 200,
+    "error": null
+   },
+   {
+    "id": 2,
+    "at": 2,
+    "actor": "bob",
+    "method": "PUT",
+    "path": "/admin/ü/💥",
+    "body": "{\"k\":1}",
+    "status": 500,
+    "error": "boom \"q\""
+   },
+   {
+    "id": 3,
+    "at": 3,
+    "actor": "alice",
+    "method": "GET",
+    "path": "/other/y",
+    "body": "",
+    "status": null,
+    "error": null
+   }
+  ],
+  "schema_snapshots": [
+   {
+    "id": "s1",
+    "agent_id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "db_name": "db",
+    "schema_hash": "h1",
+    "server_version": "16",
+    "agent_version": "2.0",
+    "table_count": 3,
+    "routine_count": 4,
+    "payload_json": "{\"t\":1}",
+    "first_seen": 10,
+    "last_seen": 50
+   },
+   {
+    "id": "s2",
+    "agent_id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "db_name": "db2",
+    "schema_hash": "h1",
+    "server_version": "15",
+    "agent_version": "1.0",
+    "table_count": 3,
+    "routine_count": 4,
+    "payload_json": "{\"t\":1}",
+    "first_seen": 11,
+    "last_seen": 11
+   },
+   {
+    "id": "s3",
+    "agent_id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "db_name": "db",
+    "schema_hash": "h2",
+    "server_version": "15",
+    "agent_version": "1.0",
+    "table_count": 3,
+    "routine_count": 4,
+    "payload_json": "{\"t\":1}",
+    "first_seen": 60,
+    "last_seen": 60
+   }
+  ],
+  "diagnostics": [
+   {
+    "id": "d1",
+    "agent_id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "r2_key": "k/d1",
+    "size": 123,
+    "sha256": "ab",
+    "command_id": "cm1",
+    "agent_version": "1.0",
+    "created_at": 10
+   },
+   {
+    "id": "d2",
+    "agent_id": "a2",
+    "tenant_id": "t2",
+    "site_id": "s1",
+    "r2_key": "k/d2",
+    "size": 123,
+    "sha256": "ab",
+    "command_id": "cm2",
+    "agent_version": "1.0",
+    "created_at": 20
+   },
+   {
+    "id": "d3",
+    "agent_id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "r2_key": "k/d3",
+    "size": 123,
+    "sha256": "ab",
+    "command_id": "cm3",
+    "agent_version": "1.0",
+    "created_at": 20
+   }
+  ],
+  "bench_bundles": [
+   {
+    "id": "b1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "label": "L b1",
+    "enroll_code_id": "c1",
+    "steps_enc": "encb1",
+    "created_at": 13,
+    "expires_at": 1000,
+    "fetch_count": 2,
+    "max_fetches": 2,
+    "revoked_at": 300
+   },
+   {
+    "id": "b2",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "label": "L b2",
+    "enroll_code_id": "c2",
+    "steps_enc": "encb2",
+    "created_at": 8,
+    "expires_at": 50,
+    "fetch_count": 0,
+    "max_fetches": 5,
+    "revoked_at": null
+   },
+   {
+    "id": "b3",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "label": "L b3",
+    "enroll_code_id": "c2",
+    "steps_enc": "encb3",
+    "created_at": 13,
+    "expires_at": 1000,
+    "fetch_count": 1,
+    "max_fetches": 1,
+    "revoked_at": 302
+   }
+  ],
+  "agents": [
+   {
+    "id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "public_key": "k1",
+    "hostname": "h1",
+    "os": "win",
+    "arch": "x64",
+    "version": "1.0.0",
+    "modules": "[]",
+    "channel_override": null,
+    "heartbeat_seconds": 30,
+    "enrolled_at": 10,
+    "revoked_at": 60,
+    "last_seen_at": null
+   },
+   {
+    "id": "a2",
+    "tenant_id": "t2",
+    "site_id": "s1",
+    "public_key": "k2",
+    "hostname": "h2",
+    "os": "win",
+    "arch": "x64",
+    "version": "1.0.0",
+    "modules": "[]",
+    "channel_override": null,
+    "heartbeat_seconds": 30,
+    "enrolled_at": 11,
+    "revoked_at": 5,
+    "last_seen_at": null
+   },
+   {
+    "id": "a3",
+    "tenant_id": "t1",
+    "site_id": "s2",
+    "public_key": "k3",
+    "hostname": "h0",
+    "os": "win",
+    "arch": "x64",
+    "version": "1.0.0",
+    "modules": "[]",
+    "channel_override": null,
+    "heartbeat_seconds": 30,
+    "enrolled_at": 12,
+    "revoked_at": null,
+    "last_seen_at": null
+   }
+  ],
+  "nonces": [
+   {
+    "agent_id": "a1",
+    "nonce": "n3",
+    "seen_at": 100
+   }
+  ],
+  "enroll_codes": [
+   {
+    "id": "c1",
+    "code_hash": "h1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 9999,
+    "used_at": 77,
+    "used_by_agent": null,
+    "revoked_at": null,
+    "config": null,
+    "minted_by": null
+   },
+   {
+    "id": "c2",
+    "code_hash": "h2",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 9999,
+    "used_at": null,
+    "used_by_agent": null,
+    "revoked_at": 302,
+    "config": null,
+    "minted_by": null
+   }
+  ],
+  "release_allows": [
+   {
+    "product": "p",
+    "version": "1.2.0",
+    "tenant_id": "t2",
+    "site_id": "*",
+    "created_at": 7
+   }
+  ],
+  "release_pauses": [],
+  "tenant_holds": [
+   {
+    "tenant_id": "t1",
+    "site_id": "*",
+    "product": "*",
+    "reason": "r",
+    "created_at": 6
+   }
+  ],
+  "edge_certs": [
+   {
+    "agent_id": "a1",
+    "name": "n2.example",
+    "lan_ip": "10.0.0.5",
+    "csr": "csr",
+    "spki": "sp9",
+    "dns_ip": null,
+    "cert_pem": null,
+    "cert_spki": null,
+    "not_after": null,
+    "agent_not_after": null,
+    "command_id": null,
+    "last_error": null,
+    "next_attempt_at": 0,
+    "updated_at": 5
+   }
+  ]
+ }
+}

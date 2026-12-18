@@ -78,12 +78,12 @@ pub(crate) fn admin_path_ok(path: &str) -> bool {
         return false;
     }
     // /^\/admin\/diagnostics\/[^/]+\/download/
-    if let Some(r) = rest.strip_prefix("diagnostics/") {
-        if let Some((seg, tail)) = r.split_once('/') {
-            if !seg.is_empty() && tail.starts_with("download") {
-                return false;
-            }
-        }
+    if let Some(r) = rest.strip_prefix("diagnostics/")
+        && let Some((seg, tail)) = r.split_once('/')
+        && !seg.is_empty()
+        && tail.starts_with("download")
+    {
+        return false;
     }
     true
 }
@@ -91,7 +91,7 @@ pub(crate) fn admin_path_ok(path: &str) -> bool {
 /// `URLSearchParams.toString()` of the name/value pairs (form encoding), with a leading `?` unless empty.
 pub(crate) fn query(pairs: &[&str]) -> String {
     let mut out = String::new();
-    for kv in pairs.chunks_exact(2) {
+    for kv in pairs.as_chunks::<2>().0 {
         out.push(if out.is_empty() { '?' } else { '&' });
         form(kv[0], &mut out);
         out.push('=');

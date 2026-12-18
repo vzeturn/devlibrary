@@ -80,7 +80,7 @@ pub fn pilot(a: &[String]) -> String {
     } else {
         ""
     };
-    let table: [Entry; 6] = [
+    let table: [Entry<'_>; 6] = [
         ("__HUB__", hub),
         ("__CODE__", code),
         ("__SETUP_ARGS__", &args),

@@ -8,6 +8,15 @@ import * as keys from '../src/repo/productKeys';
 import * as runs from '../src/repo/testRuns';
 import * as tenants from '../src/repo/tenants';
 import repoGolden from './golden/hostIoRepo.json';
+import golden16 from './golden/hostIoRepo16.json';
+import * as audit from '../src/repo/audit';
+import * as snaps from '../src/repo/schemaSnapshots';
+import * as diag from '../src/repo/diagnostics';
+import * as bench from '../src/repo/bench';
+import * as agents from '../src/repo/agents';
+import * as lanes from '../src/repo/lanes';
+import * as holds from '../src/repo/holds';
+import * as edge from '../src/repo/edgeCerts';
 import { fakeD1 } from './d1';
 
 // Digest from LEGACY_BODY in the TypeScript at 8c53f504 (pre-port), not from Rust.
@@ -35,4 +44,33 @@ it('host-IO repo modules match the captured old TS', async () => {
   expect(out).toEqual(repoGolden.out);
   expect(log).toEqual(repoGolden.log);
   for (const [t, rows] of Object.entries(repoGolden.dump)) expect(db.raw.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all(), t).toEqual(rows);
+});
+
+// RT-3590 slice 16: audit, schemaSnapshots, diagnostics, bench, agents, lanes, holds and edgeCerts replay a scenario captured
+// from the original TS (4ed0f42): same results and errors, same SQL and binds in order (query count), same final rows.
+it('host-IO repo modules, slice 16, match the captured old TS', async () => {
+  const db = fakeD1();
+  db.raw.exec('PRAGMA foreign_keys = OFF');
+  const log: string[] = [];
+  const d1 = {
+    prepare: (sql: string) => (log.push(sql), { bind: (...p: unknown[]) => (p.length && log.push(JSON.stringify(p)), db.prepare(sql).bind(...p)), all: () => db.prepare(sql).all(), run: () => db.prepare(sql).run(), first: () => db.prepare(sql).first() }),
+    batch: (s: never[]) => (log.push('batch'), db.batch(s)),
+  } as unknown as D1Database;
+  const fns: Record<string, (...a: unknown[]) => Promise<unknown>> = {};
+  for (const m of [audit, snaps, diag, bench, agents, lanes, holds, edge]) {
+    for (const [k, v] of Object.entries(m)) if (typeof v === 'function') fns[k] = v as never;
+  }
+  const out: unknown[] = [];
+  for (const [name, ...args] of golden16.steps as [string, ...unknown[]][]) {
+    if (name === '$exec') {
+      db.raw.exec(args[0] as string);
+      continue;
+    }
+    out.push(await (fns[name] as (...a: unknown[]) => Promise<unknown>)(d1, ...args).then((v) => ({ v: v ?? null }), (e: Error) => ({ e: e.message })));
+  }
+  const dump: Record<string, unknown[]> = {};
+  for (const t of ['admin_audit', 'schema_snapshots', 'diagnostics', 'bench_bundles', 'agents', 'nonces', 'enroll_codes', 'release_allows', 'release_pauses', 'tenant_holds', 'edge_certs']) dump[t] = db.raw.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all();
+  expect(out).toEqual(golden16.out);
+  expect(log).toEqual(golden16.log);
+  for (const [t, rows] of Object.entries(golden16.dump)) expect(dump[t], t).toEqual(rows);
 });

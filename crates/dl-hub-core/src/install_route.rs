@@ -162,10 +162,10 @@ fn parse(manifest: &str, trust: bool) -> Option<Man> {
     if !(1..=100).contains(&n) {
         return None;
     }
-    if let Some(k) = root.get("kind") {
-        if !matches!(text(k)?, "payload" | "content" | "launcher") {
-            return None;
-        }
+    if let Some(k) = root.get("kind")
+        && !matches!(text(k)?, "payload" | "content" | "launcher")
+    {
+        return None;
     }
     if !matches!(text(root.get("channel")?)?, "canary" | "stable") {
         return None;
@@ -189,10 +189,10 @@ fn parse(manifest: &str, trust: bool) -> Option<Man> {
         return None;
     }
     for k in ["urgent", "required"] {
-        if let Some(v) = root.get(k) {
-            if !matches!(v, Json::Bool(_)) {
-                return None;
-            }
+        if let Some(v) = root.get(k)
+            && !matches!(v, Json::Bool(_))
+        {
+            return None;
         }
     }
     if let Some(v) = root.get("notes") {

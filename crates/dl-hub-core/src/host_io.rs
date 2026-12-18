@@ -7,6 +7,13 @@
 //!
 //! Wire answer: `D\n<response>`, `E\n<error message>` or `N\n<json array of {"m":mode,"s":sql,"p":[params]}>`.
 //! Result text per statement: `first` is the row as JSON or `null`, `all` the rows as a JSON array, `run` the changed-row count.
+//! `B\n<json array>` is the same as `N` but the host must call `db.batch` even for none or one statement (an empty batch
+//! answers one empty result text). A nullable argument travels as the single NUL character ([`NULL`]).
+//! The slice 16 tables live in `host_io/repo16.rs`.
+
+mod repo16;
+
+use std::borrow::Cow;
 
 /// How the host executes a statement on D1.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -26,6 +33,8 @@ pub enum Param {
     Text(String),
     /// A number, passed as the host's `String(n)` text (finite).
     Num(String),
+    /// SQL NULL.
+    Null,
 }
 
 /// One statement. Several in one `Need` run as a D1 batch.
@@ -34,7 +43,7 @@ pub struct Stmt {
     /// Execution mode.
     pub mode: Mode,
     /// SQL text, byte-identical to the TS it replaces.
-    pub sql: &'static str,
+    pub sql: Cow<'static, str>,
     /// Bound parameters in `?n` order.
     pub params: Vec<Param>,
 }
@@ -44,6 +53,8 @@ pub struct Stmt {
 pub enum Step {
     /// The host must run these and call again with their results appended.
     Need(Vec<Stmt>),
+    /// Like `Need`, but always through `db.batch`, also for none or one statement.
+    Batch(Vec<Stmt>),
     /// The final answer.
     Done(String),
     /// The op's error; the host throws it.
@@ -84,8 +95,21 @@ fn num(s: &str) -> Param {
     Param::Num(if v.is_finite() { crate::js::js_num_str(v) } else { "null".into() })
 }
 
+/// How the host sends a nullable argument (`null` or `undefined`).
+const NULL: &str = "\u{0}";
+
+/// A nullable text argument.
+fn opt_text(s: &str) -> Param {
+    if s == NULL { Param::Null } else { text(s) }
+}
+
+/// A nullable number argument.
+fn opt_num(s: &str) -> Param {
+    if s == NULL { Param::Null } else { num(s) }
+}
+
 fn one(mode: Mode, sql: &'static str, params: Vec<Param>) -> Vec<Stmt> {
-    vec![Stmt { mode, sql, params }]
+    vec![Stmt { mode, sql: sql.into(), params }]
 }
 
 /// The statements op `name` asks for in one go (all independent of earlier rows).
@@ -102,10 +126,10 @@ fn plan<'x>(name: &str, a: &dyn Fn(usize) -> &'x str) -> Option<Vec<Stmt>> {
         "insertTestRun" => vec![
             Stmt {
                 mode: Mode::First,
-                sql: INSERT_TEST_RUN,
+                sql: INSERT_TEST_RUN.into(),
                 params: vec![text(a(0)), text(a(1)), num(a(2)), num(a(3)), num(a(4)), text(a(5))],
             },
-            Stmt { mode: Mode::Run, sql: TRIM_TEST_RUNS, params: vec![text(a(0)), num("20")] },
+            Stmt { mode: Mode::Run, sql: TRIM_TEST_RUNS.into(), params: vec![text(a(0)), num("20")] },
         ],
         "listTestRuns" => {
             let m = crate::js::js_max(crate::js::js_to_number(a(1)), 1.0);
@@ -139,15 +163,24 @@ fn finish(name: &str, results: &[&str]) -> Result<String, &'static str> {
         "revokeProductKey" => Ok(if r0 == "1" { "1" } else { "0" }.into()),
         // first/all ops hand the row (or rows) JSON back as is; run ops answer nothing
         "getConfig" | "getTenant" | "findLiveKey" | "listTenants" | "listTestRuns" | "listProductKeys" => Ok(r0.into()),
-        _ => Ok(String::new()),
+        _ => repo16::finish(name, results).unwrap_or_else(|| Ok(String::new())),
     }
 }
 
 /// Runs op `name` over `args` and the `results` of the statements asked so far.
 pub fn step(name: &str, args: &[&str], results: &[&str]) -> Option<Step> {
-    let stmts = plan(name, &|i| args.get(i).copied().unwrap_or(""))?;
-    if results.len() < stmts.len() {
-        return Some(Step::Need(stmts));
+    let stages = match repo16::stages(name, args) {
+        Some(s) => s,
+        None => vec![plan(name, &|i| args.get(i).copied().unwrap_or(""))?],
+    };
+    let forced = repo16::forced_batch(name);
+    let mut used = 0;
+    for stage in stages {
+        let need = if forced { stage.len().max(1) } else { stage.len() };
+        if results.len() < used + need {
+            return Some(if forced { Step::Batch(stage) } else { Step::Need(stage) });
+        }
+        used += need;
     }
     Some(match finish(name, results) {
         Ok(r) => Step::Done(r),
@@ -177,8 +210,15 @@ pub fn encode(step: Option<Step>) -> String {
         None => String::new(),
         Some(Step::Done(r)) => format!("D\n{r}"),
         Some(Step::Fail(m)) => format!("E\n{m}"),
-        Some(Step::Need(stmts)) => {
-            let mut o = String::from("N\n[");
+        Some(Step::Need(stmts)) => encode_stmts('N', &stmts),
+        Some(Step::Batch(stmts)) => encode_stmts('B', &stmts),
+    }
+}
+
+fn encode_stmts(tag: char, stmts: &[Stmt]) -> String {
+    {
+        {
+            let mut o = format!("{tag}\n[");
             for (i, s) in stmts.iter().enumerate() {
                 if i > 0 {
                     o.push(',');
@@ -188,7 +228,7 @@ pub fn encode(step: Option<Step>) -> String {
                     Mode::All => "{\"m\":\"all\",\"s\":",
                     Mode::Run => "{\"m\":\"run\",\"s\":",
                 });
-                json_str(s.sql, &mut o);
+                json_str(&s.sql, &mut o);
                 o.push_str(",\"p\":[");
                 for (j, p) in s.params.iter().enumerate() {
                     if j > 0 {
@@ -197,6 +237,7 @@ pub fn encode(step: Option<Step>) -> String {
                     match p {
                         Param::Text(t) => json_str(t, &mut o),
                         Param::Num(n) => o.push_str(n),
+                        Param::Null => o.push_str("null"),
                     }
                 }
                 o.push_str("]}");
@@ -229,7 +270,7 @@ mod tests {
             match step(name, args, &r).expect("known op") {
                 Step::Done(d) => return (d, results.len(), seen),
                 Step::Fail(m) => return (format!("ERR:{m}"), results.len(), seen),
-                Step::Need(stmts) => {
+                Step::Need(stmts) | Step::Batch(stmts) => {
                     for s in stmts {
                         results.push(rows[results.len()].to_string());
                         seen.push(s);
@@ -262,7 +303,7 @@ mod tests {
 
     #[test]
     fn wire_carries_all_and_batches() {
-        let s = |mode| Stmt { mode, sql: "S", params: vec![Param::Num("7".into())] };
+        let s = |mode| Stmt { mode, sql: "S".into(), params: vec![Param::Num("7".into())] };
         assert_eq!(
             encode(Some(Step::Need(vec![s(Mode::All), s(Mode::Run)]))),
             "N\n[{\"m\":\"all\",\"s\":\"S\",\"p\":[7]},{\"m\":\"run\",\"s\":\"S\",\"p\":[7]}]"
