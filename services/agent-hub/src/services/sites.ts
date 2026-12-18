@@ -1,7 +1,8 @@
 import type { Env } from '../env';
 import { checkSite, siteRequirement, type SiteReason, type SiteRequirement } from '../domain/site';
-import { HttpError, validate } from '../lib/http';
-import { deleteRequirement, getRequirement, getSurvey, putRequirement, siteAgents, type SiteAgentRow } from '../repo/sites';
+import { validate } from '../lib/http';
+import { runIo, runIoJson } from '../wasm/hubCore';
+import { getRequirement, putRequirement, siteAgents, type SiteAgentRow } from '../repo/sites';
 
 export interface SiteView {
   agent_id: string;
@@ -24,9 +25,8 @@ export async function setRequirement(env: Env, product: string, body: unknown, n
   return req;
 }
 
-export async function removeRequirement(env: Env, product: string): Promise<void> {
-  if (!(await deleteRequirement(env.DB, product))) throw new HttpError(404, 'no_site_requirement');
-}
+// Multi-step io ops in crates/dl-hub-core/src/host_io/svc.rs (RT-3590 slice 19).
+export const removeRequirement = (env: Env, product: string) => runIo(env.DB, 'removeRequirement', product).then(() => undefined);
 
 function view(req: SiteRequirement, row: SiteAgentRow, now: number): SiteView {
   const survey = row.survey === null ? null : (JSON.parse(row.survey) as unknown);
@@ -45,8 +45,4 @@ export async function siteReadiness(
   return (await siteAgents(env.DB, filter)).map((row) => view(req, row, now));
 }
 
-export async function surveyOf(env: Env, agentId: string): Promise<{ received_at: number; survey: unknown }> {
-  const row = await getSurvey(env.DB, agentId);
-  if (!row) throw new HttpError(404, 'no_survey');
-  return { received_at: row.received_at, survey: JSON.parse(row.body) as unknown };
-}
+export const surveyOf = (env: Env, agentId: string) => runIoJson<{ received_at: number; survey: unknown }>(env.DB, 'surveyOf', agentId);

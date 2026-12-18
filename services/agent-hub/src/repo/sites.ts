@@ -7,7 +7,6 @@ export interface SurveyRow {
   body: string;
 }
 
-export const getSurvey = (db: D1Database, agentId: string) => runIoJson<SurveyRow | null>(db, 'getSurvey', agentId);
 
 export interface SiteAgentRow {
   agent_id: string;
@@ -35,4 +34,3 @@ export const listRequirements = (db: D1Database) => runIoJson<RequirementRow[]>(
 
 export const putRequirement = (db: D1Database, product: string, body: string, now: number) => runIo(db, 'putRequirement', product, body, now).then(() => undefined);
 
-export const deleteRequirement = async (db: D1Database, product: string) => (await runIo(db, 'deleteRequirement', product)) === '1';

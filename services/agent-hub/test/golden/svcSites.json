@@ -1,0 +1,101 @@
+{
+ "steps": [
+  [
+   "$exec",
+   "INSERT INTO agent_surveys (agent_id,received_at,body) VALUES ('a1',50,'{\"os\":\"win\",\"n\":[1,2.5,null],\"t\":\"é\\\\u0001\"}')"
+  ],
+  [
+   "surveyOf",
+   "a1"
+  ],
+  [
+   "surveyOf",
+   "zz"
+  ],
+  [
+   "removeRequirement",
+   "p1"
+  ],
+  [
+   "putRequirement",
+   "p1",
+   "{\"x\":1}",
+   10
+  ],
+  [
+   "removeRequirement",
+   "p1"
+  ],
+  [
+   "removeRequirement",
+   "p1"
+  ]
+ ],
+ "out": [
+  {
+   "v": {
+    "received_at": 50,
+    "survey": {
+     "os": "win",
+     "n": [
+      1,
+      2.5,
+      null
+     ],
+     "t": "é\\u0001"
+    }
+   }
+  },
+  {
+   "v": {
+    "e": "no_survey",
+    "c": "HttpError",
+    "s": 404
+   }
+  },
+  {
+   "v": {
+    "e": "no_site_requirement",
+    "c": "HttpError",
+    "s": 404
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "e": "no_site_requirement",
+    "c": "HttpError",
+    "s": 404
+   }
+  }
+ ],
+ "log": [
+  "SELECT * FROM agent_surveys WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "SELECT * FROM agent_surveys WHERE agent_id = ?1",
+  "[\"zz\"]",
+  "DELETE FROM site_requirements WHERE product = ?1",
+  "[\"p1\"]",
+  "INSERT INTO site_requirements (product, body, updated_at) VALUES (?1, ?2, ?3)\n       ON CONFLICT (product) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at",
+  "[\"p1\",\"{\\\"x\\\":1}\",10]",
+  "DELETE FROM site_requirements WHERE product = ?1",
+  "[\"p1\"]",
+  "DELETE FROM site_requirements WHERE product = ?1",
+  "[\"p1\"]"
+ ],
+ "dump": {
+  "agent_surveys": [
+   {
+    "agent_id": "a1",
+    "received_at": 50,
+    "body": "{\"os\":\"win\",\"n\":[1,2.5,null],\"t\":\"é\\\\u0001\"}"
+   }
+  ],
+  "site_requirements": []
+ }
+}

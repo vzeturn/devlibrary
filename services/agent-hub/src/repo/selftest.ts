@@ -36,6 +36,4 @@ export const saveSelftest = (db: D1Database, row: SelftestRow) =>
 
 export const latestSelftest = (db: D1Database, agentId: string) => runIoJson<SelftestRow | null>(db, 'latestSelftest', agentId);
 
-export const selftestHistory = (db: D1Database, agentId: string) => runIoJson<SelftestSummaryRow[]>(db, 'selftestHistory', agentId);
-
 export const latestSelftestPerAgent = (db: D1Database) => runIoJson<LatestSelftestRow[]>(db, 'latestSelftestPerAgent');

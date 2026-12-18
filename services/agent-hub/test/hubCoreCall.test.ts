@@ -40,6 +40,21 @@ import * as holdsSvc from '../src/services/holds';
 import svcHolds from './golden/svcHolds.json';
 import svcConfig from './golden/svcConfig.json';
 import * as configSvc from '../src/services/config';
+// repo wrappers whose last caller moved into the slice 19 service ops; the older goldens still pin their statements
+const ioArgs = (d: unknown) => d as D1Database;
+const legacyRepo = {
+  insertTestRun: (d: unknown, r: runs.TestRunRow) => runIo(ioArgs(d), 'insertTestRun', r.suite, r.commit_sha, r.ran_at, r.received_at, r.ok, r.body).then((v) => JSON.parse(v) as number),
+  listTestRuns: (d: unknown, suite: string, limit: number) => runIo(ioArgs(d), 'listTestRuns', suite, limit).then((v) => JSON.parse(v) as unknown),
+  selftestHistory: (d: unknown, agentId: string) => runIo(ioArgs(d), 'selftestHistory', agentId).then((v) => JSON.parse(v) as unknown),
+  getSurvey: (d: unknown, agentId: string) => runIo(ioArgs(d), 'getSurvey', agentId).then((v) => JSON.parse(v) as unknown),
+  deleteRequirement: async (d: unknown, product: string) => (await runIo(ioArgs(d), 'deleteRequirement', product)) === '1',
+};
+import * as testRunsSvc from '../src/services/testRuns';
+import * as sitesSvc from '../src/services/sites';
+import * as selftestSvc from '../src/services/selftest';
+import svcTestRuns from './golden/svcTestRuns.json';
+import svcSites from './golden/svcSites.json';
+import svcSelftest from './golden/svcSelftest.json';
 
 // Digest from LEGACY_BODY in the TypeScript at 8c53f504 (pre-port), not from Rust.
 it('legacy bench body matches the pre-port TypeScript; a missing template throws', () => {
@@ -58,7 +73,7 @@ it('host-IO repo modules match the captured old TS', async () => {
     prepare: (sql: string) => (log.push(sql), { bind: (...p: unknown[]) => (p.length && log.push(JSON.stringify(p)), db.prepare(sql).bind(...p)) }),
     batch: (s: never[]) => (log.push('batch'), db.batch(s)),
   } as unknown as D1Database;
-  const fns = { isAdopted, adoptAgent, ...configs, ...tenants, ...runs, ...keys } as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
+  const fns = { isAdopted, adoptAgent, ...configs, ...tenants, ...runs, ...legacyRepo, ...keys } as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
   const out: unknown[] = [];
   for (const [name, ...args] of repoGolden.steps as [string, ...unknown[]][]) {
     out.push(await (fns[name] as (...a: unknown[]) => Promise<unknown>)(d1, ...args).then((v) => ({ v: v ?? null }), (e: Error) => ({ e: e.message })));
@@ -136,10 +151,10 @@ async function replay17(golden: { steps: unknown[][]; out: unknown[]; log: strin
 }
 
 it('host-IO repo modules, slice 17 (selftest, commands, edge certs), match the captured old TS', () =>
-  replay17(golden17, [selftest, commands, edge], ['selftest_runs', 'commands', 'edge_certs']));
+  replay17(golden17, [selftest, legacyRepo, commands, edge], ['selftest_runs', 'commands', 'edge_certs']));
 
 it('host-IO repo modules, slice 17 (heartbeats, sites), match the captured old TS', () =>
-  replay17(golden17b, [heartbeats, sites], ['heartbeats', 'agent_modules', 'agent_versions', 'agents', 'agent_surveys', 'site_requirements'] ));
+  replay17(golden17b, [heartbeats, sites, legacyRepo], ['heartbeats', 'agent_modules', 'agent_versions', 'agents', 'agent_surveys', 'site_requirements'] ));
 
 it('host-IO repo modules, slice 17 (reports), match the captured old TS', () =>
   replay17(golden17c, [reports], ['reports', 'report_versions']));
@@ -171,3 +186,9 @@ const svc = (m: object, dbArg = false) =>
 it('services, slice 18 (holds), match the captured old TS', () => replay17(svcHolds, [svc(holdsSvc)], ['release_pauses', 'tenant_holds', 'release_watch']));
 
 it('services, slice 18 (config), match the captured old TS', () => replay17(svcConfig, [svc(configSvc, true)], ['configs']));
+
+it('services, slice 19 (testRuns), match the captured old TS', () => replay17(svcTestRuns, [svc(testRunsSvc)], ['test_runs']));
+
+it('services, slice 19 (sites), match the captured old TS', () => replay17(svcSites, [svc(sitesSvc), sites], ['agent_surveys', 'site_requirements']));
+
+it('services, slice 19 (selftest), match the captured old TS', () => replay17(svcSelftest, [svc(selftestSvc), selftest], ['selftest_runs']));
