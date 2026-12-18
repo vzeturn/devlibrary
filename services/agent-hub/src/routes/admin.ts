@@ -34,6 +34,7 @@ import { coverage, snapshotDetail, snapshotList } from '../services/schemaDict';
 import { coverageBody } from '../domain/schemaDict';
 import { MAX_TEST_RUN_BYTES, storeTestRun, suiteName, testRunBody, testRunsView } from '../services/testRuns';
 import { renderStatusPage } from './statusPage';
+import { call } from '../wasm/hubCore';
 
 const id = z.string().regex(/^[A-Za-z0-9._-]{1,64}$/, 'letters, digits, . _ - only');
 
@@ -324,7 +325,9 @@ adminRoutes.get('/diagnostics/:id/download', async (c) => {
 adminRoutes.put('/test-runs/:suite', async (c) => {
   const suite = validate(suiteName, c.req.param('suite'));
   const text = await c.req.text();
-  if (new TextEncoder().encode(text).byteLength > MAX_TEST_RUN_BYTES) throw new HttpError(413, 'test_run_too_large');
+  const size = call('rtroute', 'size', new TextEncoder().encode(text).byteLength, MAX_TEST_RUN_BYTES);
+  if (size === 'too_large') throw new HttpError(413, 'test_run_too_large');
+  if (size !== 'ok') throw new HttpError(400, 'bad_decision');
   return c.json(await storeTestRun(c.env, suite, validate(testRunBody, parseJson(text)), nowSeconds()), 201);
 });
 adminRoutes.get('/test-runs/:suite', async (c) => {

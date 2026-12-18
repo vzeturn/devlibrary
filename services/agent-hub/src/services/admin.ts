@@ -7,6 +7,7 @@ import { clearExpiredSecrets, insertCommand, listCommands, type CommandRow } fro
 import { insertCode } from '../repo/enrollCodes';
 import { listProductLinks } from '../repo/productLinks';
 import { ensureSite, getTenant } from '../repo/tenants';
+import { call } from '../wasm/hubCore';
 
 export interface AgentView {
   id: string;
@@ -35,7 +36,9 @@ export interface ProductLinkView {
 
 /** Offline after three missed heartbeats (PROTOCOL §3). */
 export function isOnline(lastSeen: number | null, heartbeatSeconds: number, now: number): boolean {
-  return lastSeen !== null && now - lastSeen <= 3 * heartbeatSeconds;
+  const d = call('rtroute', 'online', lastSeen ?? '', heartbeatSeconds, now);
+  if (d !== '1' && d !== '0') throw new HttpError(500, 'bad_decision');
+  return d === '1';
 }
 
 /** Revoked agents are left out unless `includeRevoked` is set; a lookup by `agentId` always finds them. */
@@ -153,10 +156,8 @@ export async function commandsView(env: Env, agentId: string | undefined, now: n
   await clearExpiredSecrets(env.DB, now);
   const rows = await listCommands(env.DB, agentId);
   return rows.map(({ secret, ...c }) => {
-    let status: CommandStatus = 'pending';
-    if (c.result_at !== null) status = c.result_ok === 1 ? 'done' : 'failed';
-    else if (c.delivered_at !== null) status = 'delivered';
-    else if (c.expires_at <= now) status = 'expired';
+    const status = call('rtroute', 'status', 'admin', c.result_at ?? '', c.result_ok === 1 ? '1' : '0', c.delivered_at ?? '', c.expires_at, now) as CommandStatus;
+    if (!['pending', 'delivered', 'done', 'failed', 'expired'].includes(status)) throw new HttpError(500, 'bad_decision');
     return { ...c, status, has_secret: secret !== null };
   });
 }
