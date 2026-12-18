@@ -65,8 +65,11 @@ pub struct Select {
     pub columns: Vec<String>,
     /// Conditions joined with AND.
     pub filters: Vec<Filter>,
-    /// Sort columns, ascending.
+    /// Sort columns, ascending unless `order_desc`.
     pub order_by: Vec<String>,
+    /// Every sort column descending (RT-3025: newest first, so `TOP (max_rows)` cuts the oldest
+    /// rows). Optional in the manifest, false when absent; needs a non-empty `order_by`.
+    pub order_desc: bool,
     /// `TOP (max_rows)`, 1..=[`DEFAULT_MAX_ROWS_PER_SET`].
     pub max_rows: i64,
     /// Aggregate outputs, after `columns`; non-empty or `group_by` non-empty makes the
@@ -138,7 +141,15 @@ impl Select {
         }
         if !self.order_by.is_empty() {
             sql.push_str(" ORDER BY ");
-            sql.push_str(&self.order_by.iter().map(key).collect::<Vec<_>>().join(", "));
+            let dir = if self.order_desc { " DESC" } else { "" };
+            sql.push_str(
+                &self
+                    .order_by
+                    .iter()
+                    .map(|c| format!("{}{dir}", key(c)))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            );
         }
         sql
     }
@@ -208,6 +219,7 @@ pub(super) fn parse_select(v: &Value) -> Result<Select, String> {
             "columns",
             "where",
             "order_by",
+            "order_desc",
             "max_rows",
             "aggregates",
             "group_by",
@@ -251,6 +263,7 @@ pub(super) fn parse_select(v: &Value) -> Result<Select, String> {
         columns: strings(o, "columns", "select")?,
         filters,
         order_by: strings(o, "order_by", "select")?,
+        order_desc: b(o, "order_desc")?,
         max_rows: i(o, "max_rows")?,
         aggregates,
         group_by: strings(o, "group_by", "select")?,
@@ -273,6 +286,9 @@ pub(super) fn validate_select(sel: &Select, tables: &Tables) -> Result<(), Strin
     }
     unique_bare(&sel.columns).map_err(|c| format!("select on {tq}: column {c}"))?;
     validate_grouping(sel, &tq, &known)?;
+    if sel.order_desc && sel.order_by.is_empty() {
+        return Err(format!("select on {tq}: order_desc needs order_by"));
+    }
     let filtered = sel.filters.iter().map(|f| &f.column);
     for c in sel.columns.iter().chain(filtered).chain(&sel.order_by) {
         if !known(c) {
