@@ -65,9 +65,9 @@ fn the_hello_op_list_is_the_registrys() {
     let reg = Registry::load().unwrap();
     let all = reg.effective(None, &[]).unwrap();
     let ops = reg.hello_ops(&all);
-    // 800 new names + every old name that still resolves (the 4 in-process ops are not advertised).
-    assert_eq!(all.len(), 800);
-    assert_eq!(ops.len(), 800 + reg.aliases().len());
+    // 802 new names + every old name that still resolves (the 4 in-process ops are not advertised).
+    assert_eq!(all.len(), 802);
+    assert_eq!(ops.len(), 802 + reg.aliases().len());
     assert!(!ops.iter().any(|o| o.starts_with("pos.checkVersion.get@")));
     assert!(!ops.iter().any(|o| o.starts_with("fo.folioLogDef.")));
     // Every advertised name runs: the new ones through the manifest entry, the old ones through their alias.
