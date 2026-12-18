@@ -158,7 +158,16 @@ impl Store for FsStore {
         }
         let dir = self.dir().join(version);
         fs::create_dir_all(&dir).map_err(|e| io("create version dir", e))?;
-        fs::write(dir.join("payload.bin"), bytes).map_err(|e| io("write payload", e))
+        let path = dir.join("payload.bin");
+        fs::write(&path, bytes).map_err(|e| io("write payload", e))?;
+        // RT-3936: a Linux payload is started as a child process, so it needs the exec bit.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755))
+                .map_err(|e| io("mark payload executable", e))?;
+        }
+        Ok(())
     }
     fn flip(&mut self, version: &str) -> Result<(), Error> {
         safe_version(version)?;

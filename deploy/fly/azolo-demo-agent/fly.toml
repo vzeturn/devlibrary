@@ -1,0 +1,14 @@
+# RT-3936: Azolo Demo agent (hub tenant az-azolo-demo). One machine, volume agentdata, no public service.
+app = "azolo-demo-agent"
+primary_region = "sin"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[[mounts]]
+  source = "agentdata"
+  destination = "/data"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

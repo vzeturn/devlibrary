@@ -52,6 +52,13 @@ fn a_14x_installer_installs_the_launcher_once_and_first_start_installs_the_paylo
         None
     );
     assert_eq!(store.current().as_deref(), Some("1.4.99"));
+    // RT-3936: on unix the staged payload is executable (the launcher starts it as a child).
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(store.payload_path("1.4.99")).unwrap().permissions().mode();
+        assert_eq!(mode & 0o111, 0o111, "payload must be executable");
+    }
     // Rolling the 1.4.x binary back stays possible (the updater's own rollback).
     inst.rollback().unwrap();
     assert_eq!(fs::read(&exe).unwrap(), b"agent 1.4.x");
