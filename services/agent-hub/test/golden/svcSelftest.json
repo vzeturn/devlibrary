@@ -1,0 +1,277 @@
+{
+ "steps": [
+  [
+   "$exec",
+   "INSERT INTO agents (id,tenant_id,site_id,public_key,hostname,os,arch,version,heartbeat_seconds,enrolled_at) VALUES ('a1','t1','s1','k','h','win','x64','1.0.0',60,1)"
+  ],
+  [
+   "selftestView",
+   "a1"
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "i1",
+    "agent_id": "a1",
+    "run_id": "r1",
+    "trigger": "manual",
+    "started_at": 95,
+    "finished_at": 100,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"pass\":1,\"warn\":0,\"fail\":0,\"skip\":0,\"total\":1,\"os\":\"win\",\"hostname\":null}",
+    "checks_json": "[{\"id\":\"c1\",\"status\":\"pass\",\"title\":\"t\"}]",
+    "received_at": 101
+   }
+  ],
+  [
+   "selftestView",
+   "a1"
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "i2",
+    "agent_id": "a1",
+    "run_id": "r2",
+    "trigger": "schedule",
+    "started_at": 195,
+    "finished_at": 200,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"pass\":1,\"warn\":0,\"fail\":0,\"skip\":0,\"total\":1,\"os\":\"win\",\"hostname\":null}",
+    "checks_json": "[{\"id\":\"c1\",\"status\":\"pass\",\"title\":\"t\"}]",
+    "received_at": 201
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "i3",
+    "agent_id": "a1",
+    "run_id": "r1",
+    "trigger": "manual",
+    "started_at": 295,
+    "finished_at": 300,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"pass\":1,\"warn\":0,\"fail\":0,\"skip\":0,\"total\":1,\"os\":\"win\",\"hostname\":null}",
+    "checks_json": "[{\"id\":\"c1\",\"status\":\"pass\",\"title\":\"t\"}]",
+    "received_at": 301
+   }
+  ],
+  [
+   "selftestView",
+   "a1"
+  ],
+  [
+   "selftestView",
+   "nope"
+  ]
+ ],
+ "out": [
+  {
+   "v": {
+    "agent_id": "a1",
+    "latest": null,
+    "history": []
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "agent_id": "a1",
+    "latest": {
+     "id": "i1",
+     "run_id": "r1",
+     "trigger": "manual",
+     "started_at": 95,
+     "finished_at": 100,
+     "agent_version": "1.0.0",
+     "received_at": 101,
+     "summary": {
+      "pass": 1,
+      "warn": 0,
+      "fail": 0,
+      "skip": 0,
+      "total": 1,
+      "os": "win",
+      "hostname": null
+     },
+     "checks": [
+      {
+       "id": "c1",
+       "status": "pass",
+       "title": "t"
+      }
+     ]
+    },
+    "history": [
+     {
+      "id": "i1",
+      "run_id": "r1",
+      "trigger": "manual",
+      "started_at": 95,
+      "finished_at": 100,
+      "agent_version": "1.0.0",
+      "received_at": 101,
+      "summary": {
+       "pass": 1,
+       "warn": 0,
+       "fail": 0,
+       "skip": 0,
+       "total": 1,
+       "os": "win",
+       "hostname": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "agent_id": "a1",
+    "latest": {
+     "id": "i1",
+     "run_id": "r1",
+     "trigger": "manual",
+     "started_at": 295,
+     "finished_at": 300,
+     "agent_version": "1.0.0",
+     "received_at": 301,
+     "summary": {
+      "pass": 1,
+      "warn": 0,
+      "fail": 0,
+      "skip": 0,
+      "total": 1,
+      "os": "win",
+      "hostname": null
+     },
+     "checks": [
+      {
+       "id": "c1",
+       "status": "pass",
+       "title": "t"
+      }
+     ]
+    },
+    "history": [
+     {
+      "id": "i1",
+      "run_id": "r1",
+      "trigger": "manual",
+      "started_at": 295,
+      "finished_at": 300,
+      "agent_version": "1.0.0",
+      "received_at": 301,
+      "summary": {
+       "pass": 1,
+       "warn": 0,
+       "fail": 0,
+       "skip": 0,
+       "total": 1,
+       "os": "win",
+       "hostname": null
+      }
+     },
+     {
+      "id": "i2",
+      "run_id": "r2",
+      "trigger": "schedule",
+      "started_at": 195,
+      "finished_at": 200,
+      "agent_version": "1.0.0",
+      "received_at": 201,
+      "summary": {
+       "pass": 1,
+       "warn": 0,
+       "fail": 0,
+       "skip": 0,
+       "total": 1,
+       "os": "win",
+       "hostname": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "v": {
+    "e": "agent_not_found",
+    "c": "HttpError",
+    "s": 404
+   }
+  }
+ ],
+ "log": [
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a1\"]",
+  "SELECT * FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT 1",
+  "[\"a1\"]",
+  "SELECT id, agent_id, run_id, trigger, started_at, finished_at, agent_version, summary_json, received_at\n               FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC",
+  "[\"a1\"]",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"i1\",\"a1\",\"r1\",\"manual\",95,100,\"1.0.0\",\"{\\\"pass\\\":1,\\\"warn\\\":0,\\\"fail\\\":0,\\\"skip\\\":0,\\\"total\\\":1,\\\"os\\\":\\\"win\\\",\\\"hostname\\\":null}\",\"[{\\\"id\\\":\\\"c1\\\",\\\"status\\\":\\\"pass\\\",\\\"title\\\":\\\"t\\\"}]\",101]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a1\",20]",
+  "batch",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a1\"]",
+  "SELECT * FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT 1",
+  "[\"a1\"]",
+  "SELECT id, agent_id, run_id, trigger, started_at, finished_at, agent_version, summary_json, received_at\n               FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC",
+  "[\"a1\"]",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"i2\",\"a1\",\"r2\",\"schedule\",195,200,\"1.0.0\",\"{\\\"pass\\\":1,\\\"warn\\\":0,\\\"fail\\\":0,\\\"skip\\\":0,\\\"total\\\":1,\\\"os\\\":\\\"win\\\",\\\"hostname\\\":null}\",\"[{\\\"id\\\":\\\"c1\\\",\\\"status\\\":\\\"pass\\\",\\\"title\\\":\\\"t\\\"}]\",201]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a1\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"i3\",\"a1\",\"r1\",\"manual\",295,300,\"1.0.0\",\"{\\\"pass\\\":1,\\\"warn\\\":0,\\\"fail\\\":0,\\\"skip\\\":0,\\\"total\\\":1,\\\"os\\\":\\\"win\\\",\\\"hostname\\\":null}\",\"[{\\\"id\\\":\\\"c1\\\",\\\"status\\\":\\\"pass\\\",\\\"title\\\":\\\"t\\\"}]\",301]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a1\",20]",
+  "batch",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a1\"]",
+  "SELECT * FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT 1",
+  "[\"a1\"]",
+  "SELECT id, agent_id, run_id, trigger, started_at, finished_at, agent_version, summary_json, received_at\n               FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC",
+  "[\"a1\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"nope\"]"
+ ],
+ "dump": {
+  "selftest_runs": [
+   {
+    "id": "i1",
+    "agent_id": "a1",
+    "run_id": "r1",
+    "trigger": "manual",
+    "started_at": 295,
+    "finished_at": 300,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"pass\":1,\"warn\":0,\"fail\":0,\"skip\":0,\"total\":1,\"os\":\"win\",\"hostname\":null}",
+    "checks_json": "[{\"id\":\"c1\",\"status\":\"pass\",\"title\":\"t\"}]",
+    "received_at": 301
+   },
+   {
+    "id": "i2",
+    "agent_id": "a1",
+    "run_id": "r2",
+    "trigger": "schedule",
+    "started_at": 195,
+    "finished_at": 200,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"pass\":1,\"warn\":0,\"fail\":0,\"skip\":0,\"total\":1,\"os\":\"win\",\"hostname\":null}",
+    "checks_json": "[{\"id\":\"c1\",\"status\":\"pass\",\"title\":\"t\"}]",
+    "received_at": 201
+   }
+  ]
+ }
+}

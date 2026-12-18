@@ -40,6 +40,12 @@ import * as holdsSvc from '../src/services/holds';
 import svcHolds from './golden/svcHolds.json';
 import svcConfig from './golden/svcConfig.json';
 import * as configSvc from '../src/services/config';
+import * as testRunsSvc from '../src/services/testRuns';
+import * as sitesSvc from '../src/services/sites';
+import * as selftestSvc from '../src/services/selftest';
+import svcTestRuns from './golden/svcTestRuns.json';
+import svcSites from './golden/svcSites.json';
+import svcSelftest from './golden/svcSelftest.json';
 
 // Digest from LEGACY_BODY in the TypeScript at 8c53f504 (pre-port), not from Rust.
 it('legacy bench body matches the pre-port TypeScript; a missing template throws', () => {
@@ -171,3 +177,9 @@ const svc = (m: object, dbArg = false) =>
 it('services, slice 18 (holds), match the captured old TS', () => replay17(svcHolds, [svc(holdsSvc)], ['release_pauses', 'tenant_holds', 'release_watch']));
 
 it('services, slice 18 (config), match the captured old TS', () => replay17(svcConfig, [svc(configSvc, true)], ['configs']));
+
+it('services, slice 19 (testRuns), match the captured old TS', () => replay17(svcTestRuns, [svc(testRunsSvc)], ['test_runs']/*CAP1*/));
+
+it('services, slice 19 (sites), match the captured old TS', () => replay17(svcSites, [svc(sitesSvc), sites], ['agent_surveys', 'site_requirements']/*CAP2*/));
+
+it('services, slice 19 (selftest), match the captured old TS', () => replay17(svcSelftest, [svc(selftestSvc), selftest], ['selftest_runs']/*CAP3*/));
