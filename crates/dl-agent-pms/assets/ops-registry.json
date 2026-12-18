@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "eb26265a7f28fbfb5b8bedf3b3b8901e5af8e9fd2342882ec9f4c8cdfacba13c",
+    "allowlist_hash": "aff7c5a728bd4a1827abb24e69046824a69294ca002c224b18f6467f322f3a63",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -536,7 +536,9 @@
       "SMILE_Bo_ArapClientSave",
       "SMILE_Bo_ArapStatement",
       "SMILE_Bo_ArapStatementBatch",
-      "SMILE_Bo_ArapClientTaClass"
+      "SMILE_Bo_ArapClientTaClass",
+      "SMILE_Bo_ArapModulePost",
+      "SMILE_Bo_ArapModuleReverse"
     ],
     "tables": [
       {
@@ -5092,7 +5094,9 @@
         "bo.ar.save.taClass",
         "bo.ar.list.taClasses",
         "fo.profile.get.arapClient",
-        "fo.profile.list.arapClientCodes"
+        "fo.profile.list.arapClientCodes",
+        "bo.ar.post.moduleDraft",
+        "bo.ar.unpost.moduleDraft"
       ]
     },
     "azolo-einvoice": {
@@ -57707,6 +57711,202 @@
             ],
             "max_rows": 10000
           }
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.post.moduleDraft",
+      "manifest_name": "bo.ar.post.moduleDraft",
+      "manifest_index": 831,
+      "family": "bo",
+      "area": "ar",
+      "verb": "post",
+      "sub": "moduleDraft",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 120000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_ArapModulePost",
+          "params": [
+            {
+              "name": "PostKey",
+              "type": "varchar",
+              "arg": "postKey",
+              "size": 64
+            },
+            {
+              "name": "Ledger",
+              "type": "varchar",
+              "arg": "ledger",
+              "size": 2
+            },
+            {
+              "name": "DraftKind",
+              "type": "varchar",
+              "arg": "draftKind",
+              "size": 20
+            },
+            {
+              "name": "DraftRef",
+              "type": "varchar",
+              "arg": "draftRef",
+              "size": 40
+            },
+            {
+              "name": "VoucherDate",
+              "type": "date",
+              "arg": "voucherDate"
+            },
+            {
+              "name": "JType",
+              "type": "varchar",
+              "arg": "jType",
+              "size": 10
+            },
+            {
+              "name": "JApp",
+              "type": "varchar",
+              "arg": "jApp",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "Description",
+              "type": "nvarchar",
+              "arg": "description",
+              "size": 250
+            },
+            {
+              "name": "Person",
+              "type": "nvarchar",
+              "arg": "person",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "TrnCode",
+              "type": "varchar",
+              "arg": "trnCode",
+              "size": 3
+            },
+            {
+              "name": "TrnSub",
+              "type": "varchar",
+              "arg": "trnSub",
+              "size": 2,
+              "nullable": true
+            },
+            {
+              "name": "LinesJson",
+              "type": "nvarchar",
+              "arg": "linesJson",
+              "size": "max"
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            },
+            {
+              "name": "Preview",
+              "type": "bit",
+              "arg": "preview"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.unpost.moduleDraft",
+      "manifest_name": "bo.ar.unpost.moduleDraft",
+      "manifest_index": 832,
+      "family": "bo",
+      "area": "ar",
+      "verb": "unpost",
+      "sub": "moduleDraft",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 120000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_ArapModuleReverse",
+          "params": [
+            {
+              "name": "ReverseKey",
+              "type": "varchar",
+              "arg": "reverseKey",
+              "size": 64
+            },
+            {
+              "name": "PostKey",
+              "type": "varchar",
+              "arg": "postKey",
+              "size": 64
+            },
+            {
+              "name": "ReversalDate",
+              "type": "date",
+              "arg": "reversalDate"
+            },
+            {
+              "name": "Description",
+              "type": "nvarchar",
+              "arg": "description",
+              "size": 250
+            },
+            {
+              "name": "LineText",
+              "type": "nvarchar",
+              "arg": "lineText",
+              "size": 200
+            },
+            {
+              "name": "Reason",
+              "type": "nvarchar",
+              "arg": "reason",
+              "size": 200
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            }
+          ]
         }
       ]
     }
