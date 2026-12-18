@@ -187,8 +187,8 @@ it('services, slice 18 (holds), match the captured old TS', () => replay17(svcHo
 
 it('services, slice 18 (config), match the captured old TS', () => replay17(svcConfig, [svc(configSvc, true)], ['configs']));
 
-it('services, slice 19 (testRuns), match the captured old TS', () => replay17(svcTestRuns, [svc(testRunsSvc)], ['test_runs']/*CAP1*/));
+it('services, slice 19 (testRuns), match the captured old TS', () => replay17(svcTestRuns, [svc(testRunsSvc)], ['test_runs']));
 
-it('services, slice 19 (sites), match the captured old TS', () => replay17(svcSites, [svc(sitesSvc), sites], ['agent_surveys', 'site_requirements']/*CAP2*/));
+it('services, slice 19 (sites), match the captured old TS', () => replay17(svcSites, [svc(sitesSvc), sites], ['agent_surveys', 'site_requirements']));
 
-it('services, slice 19 (selftest), match the captured old TS', () => replay17(svcSelftest, [svc(selftestSvc), selftest], ['selftest_runs']/*CAP3*/));
+it('services, slice 19 (selftest), match the captured old TS', () => replay17(svcSelftest, [svc(selftestSvc), selftest], ['selftest_runs']));
