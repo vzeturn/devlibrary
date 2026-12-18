@@ -129,3 +129,39 @@ func TestKindSign(t *testing.T) {
 		t.Fatal("bogus kind accepted")
 	}
 }
+
+func TestCanaryFloorRefusesBelowMigration(t *testing.T) {
+	ms := parseMigrationBuilds("# c\n2.0.4\n\n2.0.5\nbad\n")
+	if len(ms) != 2 {
+		t.Fatalf("parsed %v", ms)
+	}
+	err := checkCanaryFloor("2.0.4", ms)
+	if err == nil || !strings.Contains(err.Error(), "2.0.4") || !strings.Contains(err.Error(), "2.0.5") {
+		t.Fatalf("lower than migration must be refused naming both: %v", err)
+	}
+	if err := checkCanaryFloor("2.0.10", ms); err != nil {
+		t.Fatalf("newer bare payload (numeric compare) must pass: %v", err)
+	}
+	if err := checkCanaryFloor("2.0.6", ms); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkCanaryFloor("1.0.0", nil); err != nil {
+		t.Fatalf("no migration build: %v", err)
+	}
+}
+
+func TestCanaryFloorFileErrors(t *testing.T) {
+	dir := t.TempDir()
+	if err := checkCanaryFloorFile("1.0.0", filepath.Join(dir, "none.txt")); err != nil {
+		t.Fatalf("missing file is an empty list: %v", err)
+	}
+	p := filepath.Join(dir, "m.txt")
+	os.WriteFile(p, []byte("2.0.5\n"), 0o644)
+	if err := checkCanaryFloorFile("2.0.4", p); err == nil {
+		t.Fatal("lower must be refused")
+	}
+	// a directory is not readable as a file: not NotExist, must fail
+	if err := checkCanaryFloorFile("9.0.0", dir); err == nil {
+		t.Fatal("unreadable list must fail the command")
+	}
+}

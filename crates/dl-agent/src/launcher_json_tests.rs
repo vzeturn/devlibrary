@@ -118,6 +118,24 @@ fn a_bad_file_reports_a_parse_error_and_reads_as_all_off() {
 }
 
 #[test]
+fn a_failed_restart_keeps_its_digest_pending_and_counted() {
+    let d = TestDir::new("lj-failed");
+    assert_eq!(plan_restart(&d.0, Some("aa"), 100), Ok(Restart::Go));
+    restart_failed(&d.0).unwrap();
+    assert!(restart_pending(&d.0));
+    assert_eq!(plan_restart(&d.0, None, 110), Ok(Restart::Go), "retried");
+    assert!(!restart_pending(&d.0));
+    // both attempts count toward the cap
+    restart_failed(&d.0).unwrap();
+    assert_eq!(plan_restart(&d.0, None, 120), Ok(Restart::Go));
+    assert_eq!(
+        plan_restart(&d.0, Some("aa"), 130),
+        Ok(Restart::Idle),
+        "done once it worked"
+    );
+}
+
+#[test]
 fn one_restart_per_file() {
     let d = TestDir::new("lj-once");
     assert_eq!(plan_restart(&d.0, None, 100), Ok(Restart::Idle));

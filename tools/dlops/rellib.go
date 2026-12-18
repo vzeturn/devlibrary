@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -317,4 +318,55 @@ func envDef(k, def string) string {
 		return v
 	}
 	return def
+}
+
+// versionLess compares x.y.z numerically.
+func versionLess(a, b string) bool {
+	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < len(pa) && i < len(pb); i++ {
+		x, _ := strconv.Atoi(pa[i])
+		y, _ := strconv.Atoi(pb[i])
+		if x != y {
+			return x < y
+		}
+	}
+	return len(pa) < len(pb)
+}
+
+// parseMigrationBuilds reads migration-builds.txt: one version per line, # comments.
+func parseMigrationBuilds(text string) []string {
+	var vs []string
+	for _, l := range strings.Split(text, "\n") {
+		l = strings.TrimSpace(l)
+		if l != "" && !strings.HasPrefix(l, "#") && versionRe.MatchString(l) {
+			vs = append(vs, l)
+		}
+	}
+	return vs
+}
+
+// checkCanaryFloor refuses a payload canary lower than the newest migration build: hosts
+// already on that build would be offered a downgrade they refuse, and a stuck canary stays
+// stuck (RT-3936). A newer bare payload is the way out and is allowed.
+func checkCanaryFloor(version string, migrations []string) error {
+	newest := ""
+	for _, m := range migrations {
+		if newest == "" || versionLess(newest, m) {
+			newest = m
+		}
+	}
+	if newest != "" && versionLess(version, newest) {
+		return fmt.Errorf("refusing canary %s: lower than migration build %s on the dl-agent line; publish a bare payload newer than %s", version, newest, newest)
+	}
+	return nil
+}
+
+// checkCanaryFloorFile reads the migration list at path. A missing file is an empty list;
+// any other read error fails the command (the guard never fails open).
+func checkCanaryFloorFile(version, path string) error {
+	txt, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("read %s: %w", path, err)
+	}
+	return checkCanaryFloor(version, parseMigrationBuilds(string(txt)))
 }

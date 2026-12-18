@@ -328,6 +328,24 @@ pub fn plan_restart(dir: &Path, needed: Option<&str>, now: u64) -> Result<Restar
     Ok(decision)
 }
 
+/// The restart [`plan_restart`] allowed did not happen: the digest it consumed waits again (the
+/// attempt stays in the hourly count, so a service that never restarts is still capped).
+pub fn restart_failed(dir: &Path) -> Result<(), String> {
+    let path = dir.join(RESTART_LOG);
+    let b = std::fs::read(&path).map_err(|e| format!("read {}: {e}", path.display()))?;
+    let log = dl_json::parse_slice(&b).map_err(|e| format!("parse {}: {e}", path.display()))?;
+    let Some(done) = log.get("for").and_then(Value::as_str).map(str::to_string) else {
+        return Ok(());
+    };
+    let record = json!({"restarts": log.get("restarts").cloned().unwrap_or(Value::Null),
+        "for": Value::Null, "pending": done});
+    write_atomic(
+        dir,
+        RESTART_LOG,
+        format!("{}\n", dl_json::to_string(&record)).as_bytes(),
+    )
+}
+
 /// Whether a restart waits on the hourly cap.
 pub fn restart_pending(dir: &Path) -> bool {
     std::fs::read(dir.join(RESTART_LOG))

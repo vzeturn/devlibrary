@@ -153,6 +153,11 @@ func cmdRel(args []string) error {
 			fmt.Printf("uploaded %s/%s/%s/%s\n", k.prod, v, t, f)
 		}
 	case "canary":
+		if k.kind == "payload" {
+			if err := checkCanaryFloorFile(v, filepath.Join(e.root, "tools/dlops/migration-builds.txt")); err != nil {
+				return err
+			}
+		}
 		b, err := os.ReadFile(filepath.Join(d, "canary"+k.sfx+".json"))
 		if err != nil {
 			return fmt.Errorf("sign %s canary first", v)
