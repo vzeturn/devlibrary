@@ -132,6 +132,9 @@ func runAgentCfgE2E(e *relEnv, w io.Writer, o agentCfgOpts) error {
 		ids[kind] = c.ID
 	}
 	for _, kind := range []string{"apply_config", "launcher_state"} {
+		// --timeout is the wait per step: a command is delivered on the agent's next poll (~60 s),
+		// so it gets its own window instead of what the config step left over (RT-3936).
+		deadline = time.Now().Add(o.timeout)
 		for {
 			var list struct {
 				Commands []struct {
