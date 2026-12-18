@@ -29,13 +29,4 @@ export const agentHeld = (env: Env, agent: AgentRow, product: string): Promise<b
   isHeld(env.DB, agent.tenant_id, agent.site_id, product);
 
 /** An `update_now` handed to the agent and not yet answered: the operator's override of a hold. */
-export async function updateNowActive(env: Env, agentId: string, now: number): Promise<boolean> {
-  const row = await env.DB
-    .prepare(
-      `SELECT 1 AS ok FROM commands WHERE agent_id = ?1 AND kind = 'update_now'
-       AND delivered_at IS NOT NULL AND delivered_at >= ?2 AND result_at IS NULL LIMIT 1`,
-    )
-    .bind(agentId, now - UPDATE_NOW_WINDOW_SECONDS)
-    .first<{ ok: number }>();
-  return row !== null;
-}
+export const updateNowActive = async (env: Env, agentId: string, now: number) => (await runIo(env.DB, 'updateNowActive', agentId, now - UPDATE_NOW_WINDOW_SECONDS)) === '1';

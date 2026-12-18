@@ -71,7 +71,6 @@ export const heartbeatBody = z.object({
 export type HeartbeatBody = z.infer<typeof heartbeatBody>;
 
 export const severity = z.enum(['info', 'warning', 'error', 'critical']);
-export type Severity = z.infer<typeof severity>;
 
 export const problemReport = z.object({
   fingerprint: z.string().regex(/^[0-9a-f]{1,64}$/),

@@ -1,7 +1,5 @@
 import { runIo, runIoJson } from '../wasm/hubCore';
 
-export const ANY = '*';
-
 export interface PauseRow {
   product: string;
   version: string;
