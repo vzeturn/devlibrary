@@ -171,6 +171,7 @@ impl Watcher {
             projection: None,
             background: false,
             deadline_ms: None,
+            parity: None,
         };
         if let Err(error) = validator::validate(self.catalog, &request) {
             return Tick::Misconfigured(error);

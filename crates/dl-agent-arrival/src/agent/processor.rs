@@ -188,7 +188,11 @@ impl Processor {
                 queue_ms,
             };
             let key = request.idempotency_key.as_deref().unwrap_or("");
-            if let Err(e) = self.journal.append(key, &written) {
+            let parity = request
+                .parity
+                .as_ref()
+                .filter(|tag| tag.accepts(&op.name, key));
+            if let Err(e) = self.journal.append_tagged(key, &written, parity) {
                 // The write happened: answering Failed would invite a second one.
                 dl_log::error!("could not journal a PMS write; a retry would run it again"; operation = %op.name, error = %e);
             }

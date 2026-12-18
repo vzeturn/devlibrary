@@ -10,6 +10,7 @@ use std::path::Path;
 use dl_json::Value;
 
 use crate::agent::core_sql::PmsSource;
+use crate::agent::parity::HubConfig;
 use crate::contracts::Params;
 use crate::error::Error;
 use crate::stj;
@@ -53,6 +54,8 @@ pub struct Settings {
     pub auto_install_procedures: bool,
     /// `Watches`.
     pub watches: Vec<Watch>,
+    /// `SyncParity`: where the sync-parity report goes (RT-3799); off when unset.
+    pub sync_parity: HubConfig,
 }
 
 /// `WatchOptions`.
@@ -83,6 +86,7 @@ impl Default for Settings {
             lock_timeout_seconds: 8,
             auto_install_procedures: true,
             watches: Vec::new(),
+            sync_parity: HubConfig::default(),
         }
     }
 }
@@ -108,6 +112,7 @@ impl fmt::Debug for Settings {
             .field("lock_timeout_seconds", &self.lock_timeout_seconds)
             .field("auto_install_procedures", &self.auto_install_procedures)
             .field("watches", &self.watches)
+            .field("sync_parity", &self.sync_parity)
             .finish()
     }
 }
@@ -254,6 +259,10 @@ impl Settings {
         text("TenantKeyFile", &mut s.tenant_key_file);
         text("VaultDirectory", &mut s.vault_directory);
         text("IdempotencyFile", &mut s.idempotency_file);
+        text("SyncParity:HubUrl", &mut s.sync_parity.hub_url);
+        text("SyncParity:ProjectId", &mut s.sync_parity.project_id);
+        text("SyncParity:Key", &mut s.sync_parity.key);
+        text("SyncParity:TenantId", &mut s.sync_parity.tenant_id);
         for (name, slot) in [
             ("MaxConcurrency", &mut s.max_concurrency),
             ("SnapshotCapacity", &mut s.snapshot_capacity),

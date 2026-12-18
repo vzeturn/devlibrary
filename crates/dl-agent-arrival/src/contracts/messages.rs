@@ -5,6 +5,7 @@ use dl_json::Value;
 
 use super::projection::Projection;
 use super::row::PmsRow;
+use crate::agent::parity::ParityTag;
 use crate::stj::{self, escape_into};
 
 /// Envelope type of an agent poll.
@@ -111,6 +112,8 @@ pub struct PmsRequest {
     /// is skipped with [`errors::EXPIRED_MESSAGE`](super::errors::EXPIRED_MESSAGE). `None` = no
     /// deadline (older cloud).
     pub deadline_ms: Option<i32>,
+    /// Sync-parity tag of a ledgered write (RT-3799); none from an older cloud.
+    pub parity: Option<ParityTag>,
 }
 
 /// `PmsResultSet`.
@@ -508,6 +511,10 @@ impl PmsRequest {
             None => out.push_str("null"),
             Some(ms) => out.push_str(&ms.to_string()),
         }
+        if let Some(tag) = &self.parity {
+            out.push_str(",\"parity\":");
+            tag.write(out);
+        }
         out.push('}');
     }
 
@@ -563,6 +570,11 @@ impl PmsRequest {
             deadline_ms: stj::opt_i64(m, "deadlineMs")?
                 .map(|n| i32::try_from(n).map_err(|_| "'deadlineMs' is out of range"))
                 .transpose()?,
+            parity: match stj::get_ci(m, "parity") {
+                None | Some(Value::Null) => None,
+                // A tag that does not parse is ignored, as one from an older cloud.
+                Some(p) => ParityTag::from_json(p).ok(),
+            },
         })
     }
 }
