@@ -11,6 +11,7 @@ mod deploy_page;
 mod der;
 pub mod edge;
 mod health;
+mod host_io;
 mod install_route;
 pub mod js;
 mod json;
