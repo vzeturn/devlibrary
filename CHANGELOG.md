@@ -5,6 +5,7 @@ All notable changes are listed here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0, minor versions may change APIs.
 
 ## [Unreleased]
+- dl-agent: `bo.ar.save.statement` (SMILE_Bo_ArapStatement, the keyed AR statement run, statement e-mail claim / close and e-mail opt-out) and `bo.ar.list.statementBatch` (SMILE_Bo_ArapStatementBatch, the frmEMS statement batch pick) site calls for azolo-bo (RT-3025 slice 8).
 - dl-agent pda-sync (RT-3091): `order.discount_apply` no longer refuses `discount_not_allowed` for a discount code that has NO `DiscountDtl` row for the outlet: such a code applies to every discountable item class and meal (owner 2026-12-15); a code with rows stays restricted to its class + meal. A percent code takes its own rate (`DscAmount`) when a class row carries none. Needs an agent release.
 - agent-hub (RT-3590 slice 11): the demo-module table and its pure logic (variables, module selection, PowerShell literals and `$DemoTable`) and the bench SQL-name/grant helpers run in `crates/dl-hub-core` (wasm op `demo`); the table lives once in `demo_modules.json`; output is byte-equal to the old TS (goldens). The zod schemas stay in TS.
 - agent-hub (RT-3590 slice 10): the decisions of the products enroll-codes, bench and deploy routes (zod validation with its exact error messages, status/headers, the deploy page markup) run in `crates/dl-hub-core` (wasm op `products`), one wasm call per request; responses are byte-equal to the old TS (differential goldens).

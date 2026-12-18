@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "38492f66ac72e0417ac1c4f88e205d5c56ecd6ed5fe79985f0a1cef5ec4137ea",
+    "allowlist_hash": "bbcf9ba72531eb037b349792f1fc44594e16c8ff9b8aefb9fe93549325ec0be0",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -529,7 +529,9 @@
       "SMILE_Bo_FaLocDelete",
       "SMILE_Bo_ArapTransfer",
       "SMILE_Bo_ArapSplit",
-      "SMILE_Bo_ArapClientSave"
+      "SMILE_Bo_ArapClientSave",
+      "SMILE_Bo_ArapStatement",
+      "SMILE_Bo_ArapStatementBatch"
     ],
     "tables": [
       {
@@ -5044,7 +5046,9 @@
         "bo.fixedAsset.list.deprGroups",
         "bo.fixedAsset.get.deprCheck",
         "bo.fixedAsset.list.deprRuns",
-        "bo.fixedAsset.post.deprRun"
+        "bo.fixedAsset.post.deprRun",
+        "bo.ar.save.statement",
+        "bo.ar.list.statementBatch"
       ]
     },
     "azolo-einvoice": {
@@ -56811,6 +56815,175 @@
               "arg": "hotelId",
               "size": 50,
               "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.save.statement",
+      "manifest_name": "bo.ar.save.statement",
+      "manifest_index": 821,
+      "family": "bo",
+      "area": "ar",
+      "verb": "save",
+      "sub": "statement",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_ArapStatement",
+          "params": [
+            {
+              "name": "SaveKey",
+              "type": "varchar",
+              "arg": "saveKey",
+              "size": 64
+            },
+            {
+              "name": "Mode",
+              "type": "varchar",
+              "arg": "mode",
+              "size": 10
+            },
+            {
+              "name": "Ledger",
+              "type": "varchar",
+              "arg": "ledger",
+              "size": 2
+            },
+            {
+              "name": "Client",
+              "type": "bigint",
+              "arg": "client",
+              "nullable": true
+            },
+            {
+              "name": "From",
+              "type": "date",
+              "arg": "from",
+              "nullable": true
+            },
+            {
+              "name": "To",
+              "type": "date",
+              "arg": "to",
+              "nullable": true
+            },
+            {
+              "name": "StmSeq",
+              "type": "bigint",
+              "arg": "stmSeq",
+              "nullable": true
+            },
+            {
+              "name": "MailID",
+              "type": "bigint",
+              "arg": "mailId",
+              "nullable": true
+            },
+            {
+              "name": "MessageId",
+              "type": "nvarchar",
+              "arg": "messageId",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "Error",
+              "type": "nvarchar",
+              "arg": "error",
+              "size": 400,
+              "nullable": true
+            },
+            {
+              "name": "Reason",
+              "type": "nvarchar",
+              "arg": "reason",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.list.statementBatch",
+      "manifest_name": "bo.ar.list.statementBatch",
+      "manifest_index": 822,
+      "family": "bo",
+      "area": "ar",
+      "verb": "list",
+      "sub": "statementBatch",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_ArapStatementBatch",
+          "params": [
+            {
+              "name": "From",
+              "type": "date",
+              "arg": "from"
+            },
+            {
+              "name": "To",
+              "type": "date",
+              "arg": "to"
+            },
+            {
+              "name": "Class",
+              "type": "varchar",
+              "arg": "classPrefix",
+              "size": 2,
+              "nullable": true
+            },
+            {
+              "name": "Text",
+              "type": "nvarchar",
+              "arg": "text",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "TextLegacy",
+              "type": "nvarchar",
+              "arg": "textLegacy",
+              "size": 100,
+              "nullable": true
+            },
+            {
+              "name": "Max",
+              "type": "int",
+              "arg": "max"
             }
           ]
         }
