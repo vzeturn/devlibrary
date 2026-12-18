@@ -1,5 +1,5 @@
 -- MM-Arrival PMS procedure bundle (generated from DatabaseMigrator; do not edit by hand).
--- catalog-version: 8
+-- catalog-version: 9
 -- @@mmarrival:batch picture
 IF DB_ID('SMILE_PICTURE') IS NULL
             CREATE DATABASE SMILE_PICTURE
@@ -3185,6 +3185,38 @@ BEGIN
     VALUES (@next, GETDATE(), @FolioNum, @AdditionID, @GuestName, @PrintBy, GETDATE(), 0);
     COMMIT TRANSACTION;
     SELECT @next AS VNo;
+END
+-- @@mmarrival:batch pms
+IF OBJECT_ID('dbo.srCI_OpsRecordCounts', 'P') IS NOT NULL DROP PROCEDURE dbo.srCI_OpsRecordCounts
+-- @@mmarrival:batch pms
+CREATE PROCEDURE dbo.srCI_OpsRecordCounts
+    @FolioStatus INT  = NULL,
+    @ArrivalDate DATE = NULL,
+    @TransDate   DATE = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @F TABLE (FolioNum DECIMAL(18,0) PRIMARY KEY, FolioKey VARCHAR(20));
+    INSERT INTO @F (FolioNum, FolioKey)
+    SELECT DISTINCT FO.FolioNum, CONVERT(VARCHAR(20), FO.FolioNum)
+    FROM dbo.Folio FO WITH (NOLOCK)
+    WHERE (@FolioStatus IS NULL OR FO.FolioStatus = @FolioStatus)
+      AND (@ArrivalDate IS NULL OR CAST(FO.ArrivalDate AS DATE) = @ArrivalDate);
+
+    SELECT
+        (SELECT COUNT(*) FROM @F) AS Folios,
+        (SELECT COUNT(*) FROM dbo.AdditionalName A WITH (NOLOCK) JOIN @F X ON X.FolioNum = A.FolioNum) AS AdditionalNames,
+        (SELECT COUNT(*) FROM dbo.AdditionalName A WITH (NOLOCK) JOIN @F X ON X.FolioNum = A.FolioNum
+          WHERE ISNULL(A.ACancelNum,0) = 0) AS GuestsAsShown,
+        (SELECT COUNT(*) FROM dbo.FolioTransaction FT WITH (NOLOCK) JOIN @F X ON X.FolioKey = FT.FolioNum) AS FolioTransactions,
+        (SELECT COUNT(*) FROM dbo.FolioTransaction FT WITH (NOLOCK) JOIN @F X ON X.FolioKey = FT.FolioNum
+          WHERE UPPER(LTRIM(RTRIM(FT.FolioBalanceCode))) NOT IN ('C','V','P')) AS BillLinesAsShown,
+        (SELECT COUNT(*) FROM dbo.FolioTransaction FT WITH (NOLOCK)
+          WHERE @TransDate IS NOT NULL AND CAST(FT.TransactionDate AS DATE) = @TransDate) AS TransactionsOnDate,
+        (SELECT COUNT(*) FROM dbo.Folio WITH (NOLOCK)) AS FolioTotal,
+        (SELECT COUNT(*) FROM dbo.AdditionalName WITH (NOLOCK)) AS AdditionalNameTotal,
+        (SELECT COUNT(*) FROM dbo.FolioTransaction WITH (NOLOCK)) AS FolioTransactionTotal;
 END
 -- @@mmarrival:batch pms
 IF OBJECT_ID('dbo.srCI_FoCommandCenterPms', 'P') IS NOT NULL DROP PROCEDURE dbo.srCI_FoCommandCenterPms

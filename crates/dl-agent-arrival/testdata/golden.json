@@ -7430,13 +7430,13 @@
     "journal_at": "\"2026-11-19T01:02:03.4567+00:00\""
   },
   "bundle": {
-    "bytes": 197592,
-    "bundle_hash": "75128bf82cc8ed1e",
+    "bytes": 199386,
+    "bundle_hash": "76669961e4c8de7c",
     "picture_hash": "26c979cd08417911",
-    "batches": 241,
+    "batches": 243,
     "phases": {
       "picture": 19,
-      "pms": 222
+      "pms": 224
     },
     "batch_hashes": [
       "pms:00d2c08d0a5e20af",
@@ -7444,7 +7444,7 @@
       "pms:b02f45adfa9a4b1b",
       "pms:6e4649f762f2da04",
       "pms:87d973b3ef294fd4",
-      "pms:d82a3c83b4a5ccbd",
+      "pms:88fdc8535d087c73",
       "picture:1fcb8d964b7b2965",
       "picture:52e3a46fb3fc607d",
       "picture:0753ad033d9ec1fe",
@@ -7650,6 +7650,8 @@
       "pms:64da75f5f39a8fb5",
       "pms:436d2d033fa9a103",
       "pms:84cdf122897c8bcb",
+      "pms:c039a5536d87750c",
+      "pms:3d60d59928f634ec",
       "pms:a8b03969b5e3a381",
       "pms:be3a883060166ad9",
       "pms:8edfce780262ad8e",
@@ -8516,6 +8518,51 @@
           "folio.bill-items",
           "folio.balance-codes"
         ],
+        "deferrable": false
+      },
+      {
+        "name": "ops.record-counts",
+        "kind": "read",
+        "procedure": "srCI_OpsRecordCounts",
+        "parameters": [
+          {
+            "name": "FolioStatus",
+            "type": "Int",
+            "required": false,
+            "maxLength": 0
+          },
+          {
+            "name": "ArrivalDate",
+            "type": "Date",
+            "required": false,
+            "maxLength": 0
+          },
+          {
+            "name": "TransDate",
+            "type": "Date",
+            "required": false,
+            "maxLength": 0
+          }
+        ],
+        "resultSets": [
+          {
+            "columns": [
+              "Folios",
+              "AdditionalNames",
+              "GuestsAsShown",
+              "FolioTransactions",
+              "BillLinesAsShown",
+              "TransactionsOnDate",
+              "FolioTotal",
+              "AdditionalNameTotal",
+              "FolioTransactionTotal"
+            ],
+            "keyColumns": []
+          }
+        ],
+        "cacheTtlSeconds": 0,
+        "maxRows": 1,
+        "invalidates": null,
         "deferrable": false
       },
       {
