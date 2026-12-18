@@ -38,6 +38,8 @@ import * as edge from '../src/repo/edgeCerts';
 import { fakeD1 } from './d1';
 import * as holdsSvc from '../src/services/holds';
 import svcHolds from './golden/svcHolds.json';
+import svcConfig from './golden/svcConfig.json';
+import * as configSvc from '../src/services/config';
 
 // Digest from LEGACY_BODY in the TypeScript at 8c53f504 (pre-port), not from Rust.
 it('legacy bench body matches the pre-port TypeScript; a missing template throws', () => {
@@ -160,7 +162,7 @@ it('host-IO repo modules, slice 17 (releases), match the captured old TS', () =>
 // RT-3590 slice 18: a service ported to a multi-step io op replays a scenario captured from the original TS service:
 // same results and thrown errors (class, status, message), same SQL and binds in order, same final rows.
 type SvcGolden = { steps: unknown[][]; out: unknown[]; log: string[]; dump: Record<string, unknown[]> };
-async function replaySvc(golden: SvcGolden, mods: Record<string, unknown>[], tables: string[], capture?: string) {
+async function replaySvc(golden: SvcGolden, mods: Record<string, unknown>[], tables: string[], capture?: string, dbArg = false) {
   const db = fakeD1();
   db.raw.exec('PRAGMA foreign_keys = OFF');
   const log: string[] = [];
@@ -177,7 +179,7 @@ async function replaySvc(golden: SvcGolden, mods: Record<string, unknown>[], tab
       continue;
     }
     out.push(
-      await fns[name]!({ DB: d1 }, ...args).then(
+      await fns[name]!(dbArg ? d1 : { DB: d1 }, ...args).then(
         (v) => ({ v: v ?? null }),
         (e: Error & { status?: number }) => ({ e: e.message, c: e.constructor.name, s: e.status ?? null }),
       ),
@@ -193,3 +195,6 @@ async function replaySvc(golden: SvcGolden, mods: Record<string, unknown>[], tab
 
 it('services, slice 18 (holds), match the captured old TS', () =>
   replaySvc(svcHolds as SvcGolden, [holdsSvc], ['release_pauses', 'tenant_holds', 'release_watch']));
+
+it('services, slice 18 (config), match the captured old TS', () =>
+  replaySvc(svcConfig as SvcGolden, [configSvc], ['configs'], undefined, true));

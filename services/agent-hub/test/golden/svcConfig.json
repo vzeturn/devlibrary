@@ -1,0 +1,166 @@
+{
+ "steps": [
+  [
+   "$exec",
+   "INSERT INTO agents (id,tenant_id,site_id,public_key,hostname,os,arch,version,heartbeat_seconds,enrolled_at) VALUES ('a1','t1','s1','k','h','win','x64','1.0.0',60,1)"
+  ],
+  [
+   "configView",
+   "a1"
+  ],
+  [
+   "setConfig",
+   "a1",
+   {
+    "modules": {
+     "pos": {
+      "enabled": true
+     }
+    },
+    "log_level": "debug"
+   },
+   100
+  ],
+  [
+   "configView",
+   "a1"
+  ],
+  [
+   "setConfig",
+   "a1",
+   {
+    "log_level": "warn",
+    "text": "é\u0001\"\\  "
+   },
+   200
+  ],
+  [
+   "setConfig",
+   "a1",
+   {},
+   300
+  ],
+  [
+   "setConfig",
+   "nope",
+   {
+    "log_level": "info"
+   },
+   400
+  ],
+  [
+   "configView",
+   "nope"
+  ],
+  [
+   "configView",
+   "a1"
+  ]
+ ],
+ "out": [
+  {
+   "v": {
+    "version": 0,
+    "body": {
+     "modules": {},
+     "log_level": "info"
+    }
+   }
+  },
+  {
+   "v": {
+    "version": 1,
+    "body": {
+     "modules": {
+      "pos": {
+       "enabled": true
+      }
+     },
+     "log_level": "debug"
+    }
+   }
+  },
+  {
+   "v": {
+    "version": 1,
+    "body": {
+     "modules": {
+      "pos": {
+       "enabled": true
+      }
+     },
+     "log_level": "debug"
+    }
+   }
+  },
+  {
+   "v": {
+    "version": 2,
+    "body": {
+     "log_level": "warn",
+     "text": "é\u0001\"\\  "
+    }
+   }
+  },
+  {
+   "v": {
+    "version": 3,
+    "body": {}
+   }
+  },
+  {
+   "e": "agent_not_found",
+   "c": "HttpError",
+   "s": 404
+  },
+  {
+   "v": {
+    "version": 0,
+    "body": {
+     "modules": {},
+     "log_level": "info"
+    }
+   }
+  },
+  {
+   "v": {
+    "version": 3,
+    "body": {}
+   }
+  }
+ ],
+ "log": [
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a1\"]",
+  "INSERT INTO configs (agent_id, version, body, updated_at) VALUES (?1, 1, ?2, ?3)\n       ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n         updated_at = excluded.updated_at\n       RETURNING version",
+  "[\"a1\",\"{\\\"modules\\\":{\\\"pos\\\":{\\\"enabled\\\":true}},\\\"log_level\\\":\\\"debug\\\"}\",100]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a1\"]",
+  "INSERT INTO configs (agent_id, version, body, updated_at) VALUES (?1, 1, ?2, ?3)\n       ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n         updated_at = excluded.updated_at\n       RETURNING version",
+  "[\"a1\",\"{\\\"log_level\\\":\\\"warn\\\",\\\"text\\\":\\\"é\\\\u0001\\\\\\\"\\\\\\\\  \\\"}\",200]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a1\"]",
+  "INSERT INTO configs (agent_id, version, body, updated_at) VALUES (?1, 1, ?2, ?3)\n       ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n         updated_at = excluded.updated_at\n       RETURNING version",
+  "[\"a1\",\"{}\",300]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"nope\"]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"nope\"]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a1\"]"
+ ],
+ "dump": {
+  "configs": [
+   {
+    "agent_id": "a1",
+    "version": 3,
+    "body": "{}",
+    "updated_at": 300
+   }
+  ]
+ }
+}
