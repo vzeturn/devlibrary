@@ -227,7 +227,7 @@ pub struct AgentHello {
     pub procedures_report: Option<String>,
     /// The newest problem-journal entries, oldest first (empty: sent as `null`).
     pub recent_problems: Vec<AgentProblem>,
-    /// The agent copies on this machine (`None` off Windows).
+    /// The agent copies on this machine (`services=N [...] processes=N`; `None` only for a hello built without a scan).
     pub installations: Option<String>,
 }
 
