@@ -9,6 +9,8 @@ use crate::util::stj::{Obj, ReadError, Writer};
 
 /// Rejection reasons of these verbs (snake_case in `last_error`), on top of the money and money card reasons.
 pub mod pos_verb_reasons {
+    /// `order.tender_deposit`: the amount is above what the check still owes (RT-3816).
+    pub const AMOUNT_EXCEEDS_DUE: &str = "amount_exceeds_due";
     /// The card has no balance left.
     pub const GIFTCARD_NO_BALANCE: &str = "giftcard_no_balance";
     /// The amount is above the card balance.
@@ -114,6 +116,76 @@ impl WireJson for OrderGiftcardTenderPayload {
             card_id: o.string("card_id")?,
             amount: o.decimal("amount")?,
             note: o.opt_string("note")?,
+        })
+    }
+}
+
+/// Payload of `order.tender_deposit` (RT-3816): a deposit tender of `amount` (base currency, positive) on the check. The
+/// deposit PaymentMode is found by the store (PMode 'DEPOSIT', else PNo 31); `trn_code` / `trn_sub` are the cloud's
+/// settlement code when it sends one.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct OrderTenderDepositPayload {
+    /// RVC.
+    pub rvc_no: i32,
+    /// Check.
+    pub check_no: i64,
+    /// Cashier.
+    pub cashier: String,
+    /// Amount tendered, base currency.
+    pub amount: Decimal,
+    /// Payment info on the check header (at most 50 characters).
+    pub reference: Option<String>,
+    /// The cloud's settlement code (`TransactionCode.TrnType >= 100`); absent uses `PaymentMode.TrnCode`.
+    pub trn_code: Option<i32>,
+    /// The cloud's settlement sub code.
+    pub trn_sub: Option<i32>,
+}
+
+impl OrderTenderDepositPayload {
+    /// The validation problem, `None` when valid.
+    pub fn problem(&self) -> Option<&'static str> {
+        if let Some(p) = header_problem(self.rvc_no, self.check_no, &self.cashier) {
+            return Some(p);
+        }
+        if self.amount <= Decimal::ZERO || !in_range(self.amount) {
+            return Some("amount must be in (0, 9999999999]");
+        }
+        if self.reference.as_deref().is_some_and(|n| utf16_len(n) > 50) {
+            return Some("reference must be at most 50 characters");
+        }
+        if self.trn_code.is_some_and(|c| c <= 0) || self.trn_sub.is_some_and(|c| c < 0) {
+            return Some("trn_code must be positive and trn_sub not negative");
+        }
+        None
+    }
+}
+
+impl WireJson for OrderTenderDepositPayload {
+    fn write_json(&self, w: &mut Writer) {
+        w.begin_object();
+        w.key("rvc_no").int(self.rvc_no.into());
+        w.key("check_no").int(self.check_no);
+        w.key("cashier").string(&self.cashier);
+        w.key("amount").decimal(&self.amount);
+        json::opt_str(w, "reference", &self.reference);
+        if let Some(c) = self.trn_code {
+            w.key("trn_code").int(c.into());
+        }
+        if let Some(c) = self.trn_sub {
+            w.key("trn_sub").int(c.into());
+        }
+        w.end_object();
+    }
+
+    fn read_json(o: Obj<'_>) -> Result<Self, ReadError> {
+        Ok(OrderTenderDepositPayload {
+            rvc_no: o.int("rvc_no")?,
+            check_no: o.int("check_no")?,
+            cashier: o.string("cashier")?,
+            amount: o.decimal("amount")?,
+            reference: o.opt_string("reference")?,
+            trn_code: o.opt_int("trn_code")?,
+            trn_sub: o.opt_int("trn_sub")?,
         })
     }
 }

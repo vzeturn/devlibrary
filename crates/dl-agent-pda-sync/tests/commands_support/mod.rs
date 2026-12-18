@@ -787,6 +787,14 @@ impl OrderCommandUnit for Unit<'_> {
         Ok(self.fake_add_giftcard(p))
     }
 
+    fn add_deposit_tender(
+        &mut self,
+        p: &dl_agent_pda_sync::contracts::wire::OrderTenderDepositPayload,
+        _: &Ctx,
+    ) -> Result<OrderPostOutcome> {
+        Ok(self.fake_add_deposit_tender(p))
+    }
+
     fn add_currency(
         &mut self,
         p: &dl_agent_pda_sync::contracts::wire::OrderCurrencyTenderPayload,

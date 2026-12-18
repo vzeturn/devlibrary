@@ -42,6 +42,8 @@ pub mod money_command_types {
     /// The cloud's name (RT-2973, RT-3599) of the foreign-currency cash tender: one foreign currency, no base cash.
     /// Handled like [`CURRENCY_TENDER`] after mapping the payload (`OrderTenderForeignPayload`).
     pub const TENDER_FOREIGN: &str = "order.tender_foreign";
+    /// A deposit tender of an open check (RT-3816): PaymentMode PMode 'DEPOSIT' else PNo 31, one tmpTrn line.
+    pub const TENDER_DEPOSIT: &str = "order.tender_deposit";
     /// Take or release the card deposit of a check (RT-2107, POS WIN deposit, MoneyCardTrn 304).
     pub const DEPOSIT_SETTLE: &str = "order.deposit_settle";
     /// Read the member points balance (RT-2107, POS WIN member points).
@@ -63,6 +65,7 @@ pub mod money_command_types {
         GIFTCARD_TENDER,
         CURRENCY_TENDER,
         TENDER_FOREIGN,
+        TENDER_DEPOSIT,
         DEPOSIT_SETTLE,
         POINTS_BALANCE,
         CHECK_VOID_CLOSED,

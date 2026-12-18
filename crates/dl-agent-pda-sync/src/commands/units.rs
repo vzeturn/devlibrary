@@ -32,8 +32,8 @@ use crate::contracts::wire::{
     OrderDiscountRemoveResult, OrderFocSettlePayload, OrderGiftcardTenderPayload,
     OrderItemPostPayload, OrderItemVoidPayload, OrderItemsMovePayload, OrderPoNumberPayload,
     OrderRoomChargePayload, OrderRoundingSetPayload, OrderSendPayload, OrderTableChangePayload,
-    OrderTableTransferPayload, OrderTenderAddPayload, OrderTenderRemovePayload, OrderTipAddPayload,
-    ReservationSavePayload, SyncCommandResult,
+    OrderTableTransferPayload, OrderTenderAddPayload, OrderTenderDepositPayload,
+    OrderTenderRemovePayload, OrderTipAddPayload, ReservationSavePayload, SyncCommandResult,
 };
 use crate::util::ctx::Ctx;
 
@@ -345,6 +345,18 @@ pub trait OrderCommandUnit {
         let _ = (p, ctx);
         Err(CommandError::invalid(
             "This order unit does not run order.giftcard_tender.",
+        ))
+    }
+
+    /// `order.tender_deposit` (RT-3816): the deposit tender line, or the refusal.
+    fn add_deposit_tender(
+        &mut self,
+        p: &OrderTenderDepositPayload,
+        ctx: &Ctx,
+    ) -> Result<OrderPostOutcome> {
+        let _ = (p, ctx);
+        Err(CommandError::invalid(
+            "This order unit does not run order.tender_deposit.",
         ))
     }
 

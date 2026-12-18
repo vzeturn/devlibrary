@@ -383,6 +383,16 @@ fn writes() -> Vec<D> {
         ),
         // order.giftcard_tender / order.currency_tender / order.deposit_settle / member.points_balance
         w(
+            "pos.payment.add.depositTender",
+            POS,
+            vec![built(
+                super::super::batches_pos_verbs::TENDER_DEPOSIT,
+                &super::super::params::deposit_tender_parameters(
+                    &p::OrderTenderDepositPayload::default(),
+                ),
+            )],
+        ),
+        w(
             "pos.payment.add.giftCard",
             POS,
             vec![built(
