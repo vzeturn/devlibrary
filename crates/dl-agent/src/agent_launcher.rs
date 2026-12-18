@@ -17,6 +17,9 @@ pub(super) struct LauncherHook {
     env: Env,
     #[cfg(test)]
     pub(super) restarts: u32,
+    /// Tests: the restart fails, as a service that will not stop.
+    #[cfg(test)]
+    pub(super) fail_restart: bool,
 }
 
 impl Default for LauncherHook {
@@ -31,6 +34,8 @@ impl LauncherHook {
             env,
             #[cfg(test)]
             restarts: 0,
+            #[cfg(test)]
+            fail_restart: false,
         }
     }
 }
@@ -123,9 +128,21 @@ impl Agent {
         #[cfg(test)]
         {
             self.launcher.restarts += 1;
+            if self.launcher.fail_restart {
+                self.restart_launcher_failed();
+            }
         }
         #[cfg(not(test))]
-        self.stop_launcher_service();
+        if !self.stop_launcher_service() {
+            self.restart_launcher_failed();
+        }
+    }
+
+    /// The restart did not happen: its digest is not spent, the next beat tries again.
+    fn restart_launcher_failed(&self) {
+        if let Err(e) = launcher_env::restart_failed(&self.opts.data_dir) {
+            dl_log::warn!("cannot keep the failed launcher restart pending"; error = %e);
+        }
     }
 
     /// `apply_config` and `launcher_state`.

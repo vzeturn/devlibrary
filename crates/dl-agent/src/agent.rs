@@ -652,7 +652,8 @@ impl Agent {
         )
     }
 
-    fn stop_launcher_service(&self) {
+    /// Whether the stop went through.
+    fn stop_launcher_service(&self) -> bool {
         let service = self.launcher_service().to_string();
         if let Err(e) = crate::launcher_env::restart_launcher_service(
             &self.opts.data_dir,
@@ -662,7 +663,9 @@ impl Agent {
             dl_winsvc::control::system().as_ref(),
         ) {
             dl_log::warn!("cannot restart the launcher service"; error = %e);
+            return false;
         }
+        true
     }
 
     fn answer(&self, id: &str, ok: bool, output: impl Into<String>) {

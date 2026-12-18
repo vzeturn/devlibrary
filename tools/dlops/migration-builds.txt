@@ -1,0 +1,3 @@
+# Versions built with: dlops build-dl-agent --migration (one x.y.z per line).
+# `dlops rel canary` refuses a bare payload lower than the newest listed version (RT-3936 S8).
+# Add the version here in the same commit that publishes a migration build.

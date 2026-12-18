@@ -129,3 +129,23 @@ func TestKindSign(t *testing.T) {
 		t.Fatal("bogus kind accepted")
 	}
 }
+
+func TestCanaryFloorRefusesBelowMigration(t *testing.T) {
+	ms := parseMigrationBuilds("# c\n2.0.4\n\n2.0.5\nbad\n")
+	if len(ms) != 2 {
+		t.Fatalf("parsed %v", ms)
+	}
+	err := checkCanaryFloor("2.0.4", ms)
+	if err == nil || !strings.Contains(err.Error(), "2.0.4") || !strings.Contains(err.Error(), "2.0.5") {
+		t.Fatalf("lower than migration must be refused naming both: %v", err)
+	}
+	if err := checkCanaryFloor("2.0.10", ms); err != nil {
+		t.Fatalf("newer bare payload (numeric compare) must pass: %v", err)
+	}
+	if err := checkCanaryFloor("2.0.6", ms); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkCanaryFloor("1.0.0", nil); err != nil {
+		t.Fatalf("no migration build: %v", err)
+	}
+}

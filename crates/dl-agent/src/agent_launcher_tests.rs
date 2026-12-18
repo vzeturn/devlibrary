@@ -83,6 +83,24 @@ fn apply_config_and_launcher_state_are_built_in() {
 }
 
 #[test]
+fn a_failed_launcher_restart_is_tried_again_next_beat() {
+    let d = TestDir::new("launcher-restart-fails");
+    let hub = FakeHub::default();
+    let mut a = launched(&d, &hub);
+    a.launcher.fail_restart = true;
+    beat(&hub, 1, Some(json!({"payload_updates": true})));
+    assert_eq!(a.step(1000), None);
+    assert_eq!(a.launcher.restarts, 1);
+    a.launcher.fail_restart = false;
+    beat(&hub, 1, Some(json!({"payload_updates": true})));
+    assert_eq!(a.step(1100), None);
+    assert_eq!(a.launcher.restarts, 2, "same digest, retried");
+    beat(&hub, 1, Some(json!({"payload_updates": true})));
+    assert_eq!(a.step(1200), None);
+    assert_eq!(a.launcher.restarts, 2, "done once it worked");
+}
+
+#[test]
 fn a_launcher_change_restarts_the_launcher_once_and_no_module() {
     let d = TestDir::new("launcher-change");
     let hub = FakeHub::default();
