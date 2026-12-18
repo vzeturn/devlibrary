@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import legacy from './golden/benchLegacyBody.json';
 import { call } from '../src/wasm/hubCore';
@@ -71,7 +70,6 @@ it('host-IO repo modules, slice 16, match the captured old TS', async () => {
   }
   const dump: Record<string, unknown[]> = {};
   for (const t of ['admin_audit', 'schema_snapshots', 'diagnostics', 'bench_bundles', 'agents', 'nonces', 'enroll_codes', 'release_allows', 'release_pauses', 'tenant_holds', 'edge_certs']) dump[t] = db.raw.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all();
-  if (process.env.CAPTURE16) writeFileSync(process.env.CAPTURE16, JSON.stringify({ steps: golden16.steps, out, log, dump }, null, 1));
   expect(out).toEqual(golden16.out);
   expect(log).toEqual(golden16.log);
   for (const [t, rows] of Object.entries(golden16.dump)) expect(dump[t], t).toEqual(rows);

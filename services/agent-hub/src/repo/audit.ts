@@ -1,3 +1,5 @@
+import { runIo, runIoJson } from '../wasm/hubCore';
+
 export interface AuditRow {
   id: number;
   at: number;
@@ -9,19 +11,12 @@ export interface AuditRow {
   error: string | null;
 }
 
+// The SQL lives in crates/dl-hub-core/src/host_io/repo16.rs (RT-3590 slice 16).
 /** Writes the entry before the change runs; returns its id. */
-export async function insertAudit(db: D1Database, row: Omit<AuditRow, 'id' | 'status' | 'error'>): Promise<number> {
-  const result = await db
-    .prepare('INSERT INTO admin_audit (at, actor, method, path, body) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id')
-    .bind(row.at, row.actor, row.method, row.path, row.body)
-    .first<{ id: number }>();
-  if (!result) throw new Error('admin_audit insert returned no id');
-  return result.id;
-}
+export const insertAudit = async (db: D1Database, row: Omit<AuditRow, 'id' | 'status' | 'error'>): Promise<number> =>
+  Number(await runIo(db, 'insertAudit', row.at, row.actor, row.method, row.path, row.body));
 
-export async function finishAudit(db: D1Database, id: number, status: number, error: string | null): Promise<void> {
-  await db.prepare('UPDATE admin_audit SET status = ?2, error = ?3 WHERE id = ?1').bind(id, status, error).run();
-}
+export const finishAudit = (db: D1Database, id: number, status: number, error: string | null) => runIo(db, 'finishAudit', id, status, error).then(() => undefined);
 
 export interface AuditFilter {
   since?: number | undefined;
@@ -32,14 +27,4 @@ export interface AuditFilter {
 }
 
 /** Newest first. */
-export async function listAudit(db: D1Database, f: AuditFilter): Promise<AuditRow[]> {
-  const { results } = await db
-    .prepare(
-      `SELECT * FROM admin_audit
-       WHERE (?1 IS NULL OR at >= ?1) AND (?2 IS NULL OR actor = ?2) AND (?3 IS NULL OR substr(path, 1, length(?3)) = ?3) AND (?5 IS NULL OR instr(path, ?5) > 0)
-       ORDER BY id DESC LIMIT ?4`,
-    )
-    .bind(f.since ?? null, f.actor ?? null, f.path_prefix ?? null, f.limit, f.path_contains ?? null)
-    .all<AuditRow>();
-  return results;
-}
+export const listAudit = (db: D1Database, f: AuditFilter) => runIoJson<AuditRow[]>(db, 'listAudit', f.since, f.actor, f.path_prefix, f.limit, f.path_contains);

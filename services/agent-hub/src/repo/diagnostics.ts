@@ -1,3 +1,5 @@
+import { runIo, runIoJson } from '../wasm/hubCore';
+
 export interface DiagnosticsRow {
   id: string;
   agent_id: string;
@@ -11,29 +13,15 @@ export interface DiagnosticsRow {
   created_at: number;
 }
 
-export async function insertDiagnostics(db: D1Database, row: DiagnosticsRow): Promise<void> {
-  await db
-    .prepare(
-      `INSERT INTO diagnostics (id, agent_id, tenant_id, site_id, r2_key, size, sha256, command_id, agent_version, created_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
-    )
-    .bind(row.id, row.agent_id, row.tenant_id, row.site_id, row.r2_key, row.size, row.sha256, row.command_id, row.agent_version, row.created_at)
-    .run();
-}
+// The SQL lives in crates/dl-hub-core/src/host_io/repo16.rs (RT-3590 slice 16).
+export const insertDiagnostics = (db: D1Database, row: DiagnosticsRow) =>
+  runIo(db, 'insertDiagnostics', row.id, row.agent_id, row.tenant_id, row.site_id, row.r2_key, row.size, row.sha256, row.command_id, row.agent_version, row.created_at).then(() => undefined);
 
 /** Whether a bundle was already stored for `commandId` (each command uploads once). */
-export async function diagnosticsForCommand(db: D1Database, commandId: string): Promise<boolean> {
-  return (await db.prepare('SELECT 1 AS x FROM diagnostics WHERE command_id = ?1').bind(commandId).first()) !== null;
-}
+export const diagnosticsForCommand = async (db: D1Database, commandId: string) => (await runIo(db, 'diagnosticsForCommand', commandId)) === '1';
 
 /** Bundles an agent uploaded at or after `since`. */
-export async function countDiagnosticsSince(db: D1Database, agentId: string, since: number): Promise<number> {
-  const row = await db
-    .prepare('SELECT COUNT(*) AS n FROM diagnostics WHERE agent_id = ?1 AND created_at >= ?2')
-    .bind(agentId, since)
-    .first<{ n: number }>();
-  return row?.n ?? 0;
-}
+export const countDiagnosticsSince = async (db: D1Database, agentId: string, since: number) => Number(await runIo(db, 'countDiagnosticsSince', agentId, since));
 
 export interface DiagnosticsFilter {
   agent_id?: string | undefined;
@@ -42,18 +30,6 @@ export interface DiagnosticsFilter {
 }
 
 /** Newest first. */
-export async function listDiagnostics(db: D1Database, f: DiagnosticsFilter): Promise<DiagnosticsRow[]> {
-  const { results } = await db
-    .prepare(
-      `SELECT * FROM diagnostics
-       WHERE (?1 IS NULL OR agent_id = ?1) AND (?2 IS NULL OR tenant_id = ?2)
-       ORDER BY created_at DESC, id DESC LIMIT ?3`,
-    )
-    .bind(f.agent_id ?? null, f.tenant_id ?? null, f.limit)
-    .all<DiagnosticsRow>();
-  return results;
-}
+export const listDiagnostics = (db: D1Database, f: DiagnosticsFilter) => runIoJson<DiagnosticsRow[]>(db, 'listDiagnostics', f.agent_id, f.tenant_id, f.limit);
 
-export async function getDiagnostics(db: D1Database, id: string): Promise<DiagnosticsRow | null> {
-  return db.prepare('SELECT * FROM diagnostics WHERE id = ?1').bind(id).first<DiagnosticsRow>();
-}
+export const getDiagnostics = (db: D1Database, id: string) => runIoJson<DiagnosticsRow | null>(db, 'getDiagnostics', id);

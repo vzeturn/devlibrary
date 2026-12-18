@@ -125,15 +125,15 @@ pub fn check(a: &[String]) -> String {
             reasons.push(Reason { code: "os_family", database: None, detail });
         }
     }
-    if let (Some(Json::Str(min)), Some("windows")) = (get(req_host, "min_nt_version"), family) {
-        if !min.is_empty() {
-            let nt = match get(host, "nt_version") {
-                Some(Json::Str(s)) => Some(s.as_str()),
-                _ => None,
-            };
-            if nt.is_none_or(|nt| nt_below(nt, min)) {
-                reasons.push(Reason { code: "windows_too_old", database: None, detail: format!("Windows NT {} < {min}", nt.unwrap_or("unknown")) });
-            }
+    if let (Some(Json::Str(min)), Some("windows")) = (get(req_host, "min_nt_version"), family)
+        && !min.is_empty()
+    {
+        let nt = match get(host, "nt_version") {
+            Some(Json::Str(s)) => Some(s.as_str()),
+            _ => None,
+        };
+        if nt.is_none_or(|nt| nt_below(nt, min)) {
+            reasons.push(Reason { code: "windows_too_old", database: None, detail: format!("Windows NT {} < {min}", nt.unwrap_or("unknown")) });
         }
     }
 
@@ -154,16 +154,16 @@ pub fn check(a: &[String]) -> String {
 fn database(reasons: &mut Vec<Reason>, name: &str, need: &Json, d: Option<&Json>) {
     let mut push = |code: &'static str, detail: String| reasons.push(Reason { code, database: Some(name.to_string()), detail });
     let major = num(get(get(d, "engine"), "major"));
-    if let Some(Json::Num(min)) = need.get("min_engine_major") {
-        if major.is_none_or(|m| m < *min) {
-            push("engine_too_old", format!("{name}: SQL Server major {} < {}", major.map_or("?".into(), js_num_str), js_num_str(*min)));
-        }
+    if let Some(Json::Num(min)) = need.get("min_engine_major")
+        && major.is_none_or(|m| m < *min)
+    {
+        push("engine_too_old", format!("{name}: SQL Server major {} < {}", major.map_or("?".into(), js_num_str), js_num_str(*min)));
     }
     let compat = num(get(get(d, "database"), "compatibility_level"));
-    if let Some(Json::Num(min)) = need.get("min_compatibility") {
-        if compat.is_none_or(|c| c < *min) {
-            push("compatibility_too_low", format!("{name}: compat {} < {}", compat.map_or("?".into(), js_num_str), js_num_str(*min)));
-        }
+    if let Some(Json::Num(min)) = need.get("min_compatibility")
+        && compat.is_none_or(|c| c < *min)
+    {
+        push("compatibility_too_low", format!("{name}: compat {} < {}", compat.map_or("?".into(), js_num_str), js_num_str(*min)));
     }
     let grants = get(d, "grants");
     let owner = is_true(get(grants, "sysadmin")) || is_true(get(grants, "db_owner"));
