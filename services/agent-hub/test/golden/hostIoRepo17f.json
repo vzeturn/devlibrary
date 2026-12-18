@@ -1,0 +1,582 @@
+{
+ "steps": [
+  [
+   "$exec",
+   "INSERT INTO enroll_codes (id,code_hash,tenant_id,site_id,created_at,expires_at) VALUES ('c1','h1','prod-x1','s1',1,9999),('c2','h2','prod-x2','s1',1,50),('c3','h3','prod-x3','s1',1,9999),('c4','h4','prod-x4','s1',1,9999)"
+  ],
+  [
+   "writeAttach",
+   {
+    "codeId": "c1",
+    "agentId": "ag1",
+    "claim": true,
+    "expectedVersion": 0,
+    "body": "{\"a\":1}",
+    "link": {
+     "product": "prod",
+     "external_id": "x1",
+     "tenant_id": "prod-x1",
+     "site_id": "s1"
+    },
+    "now": 100
+   }
+  ],
+  [
+   "writeAttach",
+   {
+    "codeId": "c1",
+    "agentId": "ag1",
+    "claim": true,
+    "expectedVersion": 0,
+    "body": "{\"a\":1}",
+    "link": {
+     "product": "prod",
+     "external_id": "x1",
+     "tenant_id": "prod-x1",
+     "site_id": "s1"
+    },
+    "now": 101
+   }
+  ],
+  [
+   "writeAttach",
+   {
+    "codeId": "c1",
+    "agentId": "ag1",
+    "claim": false,
+    "expectedVersion": 1,
+    "body": "{\"a\":2}",
+    "link": null,
+    "now": 102
+   }
+  ],
+  [
+   "writeAttach",
+   {
+    "codeId": "c1",
+    "agentId": "ag1",
+    "claim": false,
+    "expectedVersion": 1,
+    "body": "{\"a\":3}",
+    "link": null,
+    "now": 103
+   }
+  ],
+  [
+   "writeAttach",
+   {
+    "codeId": "c1",
+    "agentId": "ag1",
+    "claim": false,
+    "expectedVersion": 2,
+    "body": null,
+    "link": {
+     "product": "prod",
+     "external_id": "x9",
+     "tenant_id": "prod-x9",
+     "site_id": null
+    },
+    "now": 104
+   }
+  ],
+  [
+   "writeAttach",
+   {
+    "codeId": "c1",
+    "agentId": "ag1",
+    "claim": false,
+    "expectedVersion": 0,
+    "body": null,
+    "link": null,
+    "now": 105
+   }
+  ],
+  [
+   "writeAttach",
+   {
+    "codeId": "c2",
+    "agentId": "ag2",
+    "claim": true,
+    "expectedVersion": 0,
+    "body": "{\"a\":1}",
+    "link": {
+     "product": "prod",
+     "external_id": "x2",
+     "tenant_id": "prod-x1",
+     "site_id": "s1"
+    },
+    "now": 106
+   }
+  ],
+  [
+   "writeAttach",
+   {
+    "codeId": "c3",
+    "agentId": "ag3",
+    "claim": true,
+    "expectedVersion": 5,
+    "body": null,
+    "link": null,
+    "now": 107
+   }
+  ],
+  [
+   "writeAttach",
+   {
+    "codeId": "c3",
+    "agentId": "ag3",
+    "claim": true,
+    "expectedVersion": 0,
+    "body": null,
+    "link": null,
+    "now": 108
+   }
+  ],
+  [
+   "writeAttach",
+   {
+    "codeId": "zz",
+    "agentId": "ag4",
+    "claim": false,
+    "expectedVersion": 0,
+    "body": "{\"a\":1}",
+    "link": {
+     "product": "prod",
+     "external_id": "x4",
+     "tenant_id": "prod-x1",
+     "site_id": "s1"
+    },
+    "now": 109
+   }
+  ],
+  [
+   "listProductLinks"
+  ],
+  [
+   "listProductLinks",
+   {}
+  ],
+  [
+   "listProductLinks",
+   {
+    "tenantId": "prod-x1"
+   }
+  ],
+  [
+   "listProductLinks",
+   {
+    "agentId": "ag1"
+   }
+  ],
+  [
+   "listProductLinks",
+   {
+    "tenantId": "zz",
+    "agentId": "ag1"
+   }
+  ],
+  [
+   "upsertProductLink",
+   {
+    "product": "prod",
+    "external_id": "x1",
+    "tenant_id": "prod-x1",
+    "agent_id": "ag1",
+    "site_id": "s1"
+   },
+   200
+  ],
+  [
+   "upsertProductLink",
+   {
+    "product": "prod",
+    "external_id": "x1",
+    "tenant_id": "prod-x1b",
+    "agent_id": "ag5",
+    "site_id": null
+   },
+   201
+  ],
+  [
+   "upsertProductLink",
+   {
+    "product": "prod",
+    "external_id": "x7",
+    "tenant_id": "prod-x7",
+    "agent_id": "ag5",
+    "site_id": "s2"
+   },
+   202,
+   true
+  ],
+  [
+   "upsertProductLink",
+   {
+    "product": "prod",
+    "external_id": "x8",
+    "tenant_id": "prod-x8",
+    "agent_id": "ag5",
+    "site_id": "s3"
+   },
+   203,
+   true
+  ],
+  [
+   "upsertProductLink",
+   {
+    "product": "other",
+    "external_id": "x1",
+    "tenant_id": "o-x1",
+    "agent_id": "ag5",
+    "site_id": "s3"
+   },
+   204,
+   false
+  ],
+  [
+   "listProductLinks",
+   {}
+  ]
+ ],
+ "out": [
+  {
+   "v": {
+    "ok": true,
+    "version": 1
+   }
+  },
+  {
+   "v": {
+    "ok": false,
+    "version": null
+   }
+  },
+  {
+   "v": {
+    "ok": true,
+    "version": 2
+   }
+  },
+  {
+   "v": {
+    "ok": false,
+    "version": null
+   }
+  },
+  {
+   "v": {
+    "ok": true,
+    "version": null
+   }
+  },
+  {
+   "v": {
+    "ok": true,
+    "version": null
+   }
+  },
+  {
+   "v": {
+    "ok": false,
+    "version": null
+   }
+  },
+  {
+   "v": {
+    "ok": false,
+    "version": null
+   }
+  },
+  {
+   "v": {
+    "ok": true,
+    "version": null
+   }
+  },
+  {
+   "v": {
+    "ok": false,
+    "version": null
+   }
+  },
+  {
+   "v": [
+    {
+     "product": "prod",
+     "external_id": "x1",
+     "tenant_id": "prod-x1",
+     "agent_id": "ag1",
+     "site_id": "s1",
+     "created_at": 100
+    },
+    {
+     "product": "prod",
+     "external_id": "x9",
+     "tenant_id": "prod-x9",
+     "agent_id": "ag1",
+     "site_id": null,
+     "created_at": 104
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "product": "prod",
+     "external_id": "x1",
+     "tenant_id": "prod-x1",
+     "agent_id": "ag1",
+     "site_id": "s1",
+     "created_at": 100
+    },
+    {
+     "product": "prod",
+     "external_id": "x9",
+     "tenant_id": "prod-x9",
+     "agent_id": "ag1",
+     "site_id": null,
+     "created_at": 104
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "product": "prod",
+     "external_id": "x1",
+     "tenant_id": "prod-x1",
+     "agent_id": "ag1",
+     "site_id": "s1",
+     "created_at": 100
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "product": "prod",
+     "external_id": "x1",
+     "tenant_id": "prod-x1",
+     "agent_id": "ag1",
+     "site_id": "s1",
+     "created_at": 100
+    },
+    {
+     "product": "prod",
+     "external_id": "x9",
+     "tenant_id": "prod-x9",
+     "agent_id": "ag1",
+     "site_id": null,
+     "created_at": 104
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": [
+    {
+     "product": "prod",
+     "external_id": "x9",
+     "tenant_id": "prod-x9",
+     "agent_id": "ag1",
+     "site_id": null,
+     "created_at": 104
+    },
+    {
+     "product": "other",
+     "external_id": "x1",
+     "tenant_id": "o-x1",
+     "agent_id": "ag5",
+     "site_id": "s3",
+     "created_at": 204
+    },
+    {
+     "product": "prod",
+     "external_id": "x8",
+     "tenant_id": "prod-x8",
+     "agent_id": "ag5",
+     "site_id": "s3",
+     "created_at": 203
+    }
+   ]
+  }
+ ],
+ "log": [
+  "UPDATE enroll_codes SET used_at = ?1, used_by_agent = ?2\n           WHERE id = ?3 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?1\n             AND COALESCE((SELECT version FROM configs WHERE agent_id = ?2), 0) = ?4",
+  "[100,\"ag1\",\"c1\",0]",
+  "INSERT INTO configs (agent_id, version, body, updated_at)\n           SELECT ?1, 1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM enroll_codes WHERE id = ?4 AND used_by_agent = ?1)\n           ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n             updated_at = excluded.updated_at\n             WHERE configs.version = ?5\n           RETURNING version",
+  "[\"ag1\",\"{\\\"a\\\":1}\",100,\"c1\",0]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n           SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE EXISTS (SELECT 1 FROM enroll_codes WHERE id = ?7 AND used_by_agent = ?4)\n           ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n             site_id = excluded.site_id, agent_id = excluded.agent_id,\n             created_at = CASE WHEN product_links.agent_id = excluded.agent_id\n                               THEN product_links.created_at ELSE excluded.created_at END",
+  "[\"prod\",\"x1\",\"prod-x1\",\"ag1\",\"s1\",100,\"c1\"]",
+  "batch",
+  "UPDATE enroll_codes SET used_at = ?1, used_by_agent = ?2\n           WHERE id = ?3 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?1\n             AND COALESCE((SELECT version FROM configs WHERE agent_id = ?2), 0) = ?4",
+  "[101,\"ag1\",\"c1\",0]",
+  "INSERT INTO configs (agent_id, version, body, updated_at)\n           SELECT ?1, 1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM enroll_codes WHERE id = ?4 AND used_by_agent = ?1)\n           ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n             updated_at = excluded.updated_at\n             WHERE configs.version = ?5\n           RETURNING version",
+  "[\"ag1\",\"{\\\"a\\\":1}\",101,\"c1\",0]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n           SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE EXISTS (SELECT 1 FROM enroll_codes WHERE id = ?7 AND used_by_agent = ?4)\n           ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n             site_id = excluded.site_id, agent_id = excluded.agent_id,\n             created_at = CASE WHEN product_links.agent_id = excluded.agent_id\n                               THEN product_links.created_at ELSE excluded.created_at END",
+  "[\"prod\",\"x1\",\"prod-x1\",\"ag1\",\"s1\",101,\"c1\"]",
+  "batch",
+  "INSERT INTO configs (agent_id, version, body, updated_at)\n           SELECT ?1, 1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM enroll_codes WHERE id = ?4 AND used_by_agent = ?1)\n           ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n             updated_at = excluded.updated_at\n             WHERE configs.version = ?5\n           RETURNING version",
+  "[\"ag1\",\"{\\\"a\\\":2}\",102,\"c1\",1]",
+  "batch",
+  "INSERT INTO configs (agent_id, version, body, updated_at)\n           SELECT ?1, 1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM enroll_codes WHERE id = ?4 AND used_by_agent = ?1)\n           ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n             updated_at = excluded.updated_at\n             WHERE configs.version = ?5\n           RETURNING version",
+  "[\"ag1\",\"{\\\"a\\\":3}\",103,\"c1\",1]",
+  "batch",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n           SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE EXISTS (SELECT 1 FROM enroll_codes WHERE id = ?7 AND used_by_agent = ?4)\n           ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n             site_id = excluded.site_id, agent_id = excluded.agent_id,\n             created_at = CASE WHEN product_links.agent_id = excluded.agent_id\n                               THEN product_links.created_at ELSE excluded.created_at END",
+  "[\"prod\",\"x9\",\"prod-x9\",\"ag1\",null,104,\"c1\"]",
+  "batch",
+  "UPDATE enroll_codes SET used_at = ?1, used_by_agent = ?2\n           WHERE id = ?3 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?1\n             AND COALESCE((SELECT version FROM configs WHERE agent_id = ?2), 0) = ?4",
+  "[106,\"ag2\",\"c2\",0]",
+  "INSERT INTO configs (agent_id, version, body, updated_at)\n           SELECT ?1, 1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM enroll_codes WHERE id = ?4 AND used_by_agent = ?1)\n           ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n             updated_at = excluded.updated_at\n             WHERE configs.version = ?5\n           RETURNING version",
+  "[\"ag2\",\"{\\\"a\\\":1}\",106,\"c2\",0]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n           SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE EXISTS (SELECT 1 FROM enroll_codes WHERE id = ?7 AND used_by_agent = ?4)\n           ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n             site_id = excluded.site_id, agent_id = excluded.agent_id,\n             created_at = CASE WHEN product_links.agent_id = excluded.agent_id\n                               THEN product_links.created_at ELSE excluded.created_at END",
+  "[\"prod\",\"x2\",\"prod-x1\",\"ag2\",\"s1\",106,\"c2\"]",
+  "batch",
+  "UPDATE enroll_codes SET used_at = ?1, used_by_agent = ?2\n           WHERE id = ?3 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?1\n             AND COALESCE((SELECT version FROM configs WHERE agent_id = ?2), 0) = ?4",
+  "[107,\"ag3\",\"c3\",5]",
+  "batch",
+  "UPDATE enroll_codes SET used_at = ?1, used_by_agent = ?2\n           WHERE id = ?3 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?1\n             AND COALESCE((SELECT version FROM configs WHERE agent_id = ?2), 0) = ?4",
+  "[108,\"ag3\",\"c3\",0]",
+  "batch",
+  "INSERT INTO configs (agent_id, version, body, updated_at)\n           SELECT ?1, 1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM enroll_codes WHERE id = ?4 AND used_by_agent = ?1)\n           ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n             updated_at = excluded.updated_at\n             WHERE configs.version = ?5\n           RETURNING version",
+  "[\"ag4\",\"{\\\"a\\\":1}\",109,\"zz\",0]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n           SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE EXISTS (SELECT 1 FROM enroll_codes WHERE id = ?7 AND used_by_agent = ?4)\n           ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n             site_id = excluded.site_id, agent_id = excluded.agent_id,\n             created_at = CASE WHEN product_links.agent_id = excluded.agent_id\n                               THEN product_links.created_at ELSE excluded.created_at END",
+  "[\"prod\",\"x4\",\"prod-x1\",\"ag4\",\"s1\",109,\"zz\"]",
+  "batch",
+  "SELECT * FROM product_links\n               WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR agent_id = ?2)\n               ORDER BY agent_id, product, external_id",
+  "[null,null]",
+  "SELECT * FROM product_links\n               WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR agent_id = ?2)\n               ORDER BY agent_id, product, external_id",
+  "[null,null]",
+  "SELECT * FROM product_links\n               WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR agent_id = ?2)\n               ORDER BY agent_id, product, external_id",
+  "[\"prod-x1\",null]",
+  "SELECT * FROM product_links\n               WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR agent_id = ?2)\n               ORDER BY agent_id, product, external_id",
+  "[null,\"ag1\"]",
+  "SELECT * FROM product_links\n               WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR agent_id = ?2)\n               ORDER BY agent_id, product, external_id",
+  "[\"zz\",\"ag1\"]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6)\n       ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n         site_id = excluded.site_id, agent_id = excluded.agent_id,\n         created_at = CASE WHEN product_links.agent_id = excluded.agent_id\n                           THEN product_links.created_at ELSE excluded.created_at END",
+  "[\"prod\",\"x1\",\"prod-x1\",\"ag1\",\"s1\",200]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6)\n       ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n         site_id = excluded.site_id, agent_id = excluded.agent_id,\n         created_at = CASE WHEN product_links.agent_id = excluded.agent_id\n                           THEN product_links.created_at ELSE excluded.created_at END",
+  "[\"prod\",\"x1\",\"prod-x1b\",\"ag5\",null,201]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6)\n       ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n         site_id = excluded.site_id, agent_id = excluded.agent_id,\n         created_at = CASE WHEN product_links.agent_id = excluded.agent_id\n                           THEN product_links.created_at ELSE excluded.created_at END",
+  "[\"prod\",\"x7\",\"prod-x7\",\"ag5\",\"s2\",202]",
+  "DELETE FROM product_links WHERE agent_id = ?1 AND product = ?2 AND external_id <> ?3",
+  "[\"ag5\",\"prod\",\"x7\"]",
+  "batch",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6)\n       ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n         site_id = excluded.site_id, agent_id = excluded.agent_id,\n         created_at = CASE WHEN product_links.agent_id = excluded.agent_id\n                           THEN product_links.created_at ELSE excluded.created_at END",
+  "[\"prod\",\"x8\",\"prod-x8\",\"ag5\",\"s3\",203]",
+  "DELETE FROM product_links WHERE agent_id = ?1 AND product = ?2 AND external_id <> ?3",
+  "[\"ag5\",\"prod\",\"x8\"]",
+  "batch",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6)\n       ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n         site_id = excluded.site_id, agent_id = excluded.agent_id,\n         created_at = CASE WHEN product_links.agent_id = excluded.agent_id\n                           THEN product_links.created_at ELSE excluded.created_at END",
+  "[\"other\",\"x1\",\"o-x1\",\"ag5\",\"s3\",204]",
+  "SELECT * FROM product_links\n               WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR agent_id = ?2)\n               ORDER BY agent_id, product, external_id",
+  "[null,null]"
+ ],
+ "dump": {
+  "enroll_codes": [
+   {
+    "id": "c1",
+    "code_hash": "h1",
+    "tenant_id": "prod-x1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 9999,
+    "used_at": 100,
+    "used_by_agent": "ag1",
+    "revoked_at": null,
+    "config": null,
+    "minted_by": null
+   },
+   {
+    "id": "c2",
+    "code_hash": "h2",
+    "tenant_id": "prod-x2",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 50,
+    "used_at": null,
+    "used_by_agent": null,
+    "revoked_at": null,
+    "config": null,
+    "minted_by": null
+   },
+   {
+    "id": "c3",
+    "code_hash": "h3",
+    "tenant_id": "prod-x3",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 9999,
+    "used_at": 108,
+    "used_by_agent": "ag3",
+    "revoked_at": null,
+    "config": null,
+    "minted_by": null
+   },
+   {
+    "id": "c4",
+    "code_hash": "h4",
+    "tenant_id": "prod-x4",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 9999,
+    "used_at": null,
+    "used_by_agent": null,
+    "revoked_at": null,
+    "config": null,
+    "minted_by": null
+   }
+  ],
+  "configs": [
+   {
+    "agent_id": "ag1",
+    "version": 2,
+    "body": "{\"a\":2}",
+    "updated_at": 102
+   }
+  ],
+  "product_links": [
+   {
+    "product": "other",
+    "external_id": "x1",
+    "tenant_id": "o-x1",
+    "agent_id": "ag5",
+    "site_id": "s3",
+    "created_at": 204
+   },
+   {
+    "product": "prod",
+    "external_id": "x8",
+    "tenant_id": "prod-x8",
+    "agent_id": "ag5",
+    "site_id": "s3",
+    "created_at": 203
+   },
+   {
+    "product": "prod",
+    "external_id": "x9",
+    "tenant_id": "prod-x9",
+    "agent_id": "ag1",
+    "site_id": null,
+    "created_at": 104
+   }
+  ]
+ }
+}

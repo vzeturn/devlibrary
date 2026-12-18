@@ -9,6 +9,24 @@ import * as runs from '../src/repo/testRuns';
 import * as tenants from '../src/repo/tenants';
 import repoGolden from './golden/hostIoRepo.json';
 import golden16 from './golden/hostIoRepo16.json';
+import golden17 from './golden/hostIoRepo17.json';
+import golden17b from './golden/hostIoRepo17b.json';
+import golden17c from './golden/hostIoRepo17c.json';
+import golden17d from './golden/hostIoRepo17d.json';
+import golden17e from './golden/hostIoRepo17e.json';
+import golden17f from './golden/hostIoRepo17f.json';
+import golden17g from './golden/hostIoRepo17g.json';
+import golden17h from './golden/hostIoRepo17h.json';
+import * as releasesRepo from '../src/repo/releases';
+import * as installReports from '../src/repo/installReports';
+import * as links from '../src/repo/productLinks';
+import * as watch from '../src/repo/watch';
+import * as enroll from '../src/repo/enrollCodes';
+import * as reports from '../src/repo/reports';
+import * as heartbeats from '../src/repo/heartbeats';
+import * as sites from '../src/repo/sites';
+import * as selftest from '../src/repo/selftest';
+import * as commands from '../src/repo/commands';
 import * as audit from '../src/repo/audit';
 import * as snaps from '../src/repo/schemaSnapshots';
 import * as diag from '../src/repo/diagnostics';
@@ -74,3 +92,58 @@ it('host-IO repo modules, slice 16, match the captured old TS', async () => {
   expect(log).toEqual(golden16.log);
   for (const [t, rows] of Object.entries(golden16.dump)) expect(dump[t], t).toEqual(rows);
 });
+
+// RT-3590 slice 17: ported repo modules replay a scenario captured from the original TS (selftest/commands 0a15180; the
+// edgeCerts setDnsIp/saveCert/setCommand/liveEdgeCerts cases 4ed0f42): same results and errors, same SQL and binds in order
+// (query count), same final rows.
+async function replay17(golden: { steps: unknown[][]; out: unknown[]; log: string[]; dump: Record<string, unknown[]> }, mods: object[], tables: string[], capture?: string) {
+  const db = fakeD1();
+  db.raw.exec('PRAGMA foreign_keys = OFF');
+  const log: string[] = [];
+  const d1 = {
+    prepare: (sql: string) => (log.push(sql), { bind: (...p: unknown[]) => (p.length && log.push(JSON.stringify(p)), db.prepare(sql).bind(...p)), all: () => db.prepare(sql).all(), run: () => db.prepare(sql).run(), first: (col?: string) => db.prepare(sql).first(col as string) }),
+    batch: (s: never[]) => (log.push('batch'), db.batch(s)),
+  } as unknown as D1Database;
+  const fns: Record<string, (...a: unknown[]) => Promise<unknown>> = {};
+  for (const m of mods) {
+    for (const [k, v] of Object.entries(m)) if (typeof v === 'function') fns[k] = v as never;
+  }
+  const out: unknown[] = [];
+  for (const [name, ...args] of golden.steps as [string, ...unknown[]][]) {
+    if (name === '$exec') {
+      db.raw.exec(args[0] as string);
+      continue;
+    }
+    out.push(await (fns[name] as (...a: unknown[]) => Promise<unknown>)(d1, ...args.map((a) => a ?? undefined)).then((v) => ({ v: v ?? null }), (e: Error) => ({ e: e.message })));
+  }
+  const dump: Record<string, unknown[]> = {};
+  for (const t of tables) dump[t] = db.raw.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all();
+  if (capture) (await import('node:fs')).writeFileSync(capture, JSON.stringify({ steps: golden.steps, out, log, dump }, null, 1) + '\n');
+  expect(out).toEqual(golden.out);
+  expect(log).toEqual(golden.log);
+  for (const [t, rows] of Object.entries(golden.dump)) expect(dump[t], t).toEqual(rows);
+}
+
+it('host-IO repo modules, slice 17 (selftest, commands, edge certs), match the captured old TS', () =>
+  replay17(golden17, [selftest, commands, edge], ['selftest_runs', 'commands', 'edge_certs']));
+
+it('host-IO repo modules, slice 17 (heartbeats, sites), match the captured old TS', () =>
+  replay17(golden17b, [heartbeats, sites], ['heartbeats', 'agent_modules', 'agent_versions', 'agents', 'agent_surveys', 'site_requirements'] ));
+
+it('host-IO repo modules, slice 17 (reports), match the captured old TS', () =>
+  replay17(golden17c, [reports], ['reports', 'report_versions']/*CAPc*/));
+
+it('host-IO repo modules, slice 17 (enrollCodes), match the captured old TS', () =>
+  replay17(golden17d, [enroll], ['enroll_codes', 'agents', 'configs', 'product_links']/*CAPd*/));
+
+it('host-IO repo modules, slice 17 (watch), match the captured old TS', () =>
+  replay17(golden17e, [watch], ['site_canaries', 'release_watch']/*CAPe*/));
+
+it('host-IO repo modules, slice 17 (productLinks), match the captured old TS', () =>
+  replay17(golden17f, [links], ['enroll_codes', 'configs', 'product_links']/*CAPf*/));
+
+it('host-IO repo modules, slice 17 (installReports), match the captured old TS', () =>
+  replay17(golden17g, [installReports], ['install_reports', 'install_failures', 'install_report_rate']/*CAPg*/));
+
+it('host-IO repo modules, slice 17 (releases), match the captured old TS', () =>
+  replay17(golden17h, [releasesRepo], ['releases', 'promotions']));

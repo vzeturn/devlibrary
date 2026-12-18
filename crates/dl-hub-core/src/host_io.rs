@@ -8,10 +8,18 @@
 //! Wire answer: `D\n<response>`, `E\n<error message>` or `N\n<json array of {"m":mode,"s":sql,"p":[params]}>`.
 //! Result text per statement: `first` is the row as JSON or `null`, `all` the rows as a JSON array, `run` the changed-row count.
 //! `B\n<json array>` is the same as `N` but the host must call `db.batch` even for none or one statement (an empty batch
-//! answers one empty result text). A nullable argument travels as the single NUL character ([`NULL`]).
+//! answers one empty result text). Every argument travels tagged: `s<text>` is a string (also the empty one or a lone NUL), `z` is SQL NULL; a short argument list is an error.
 //! The slice 16 tables live in `host_io/repo16.rs`.
 
 mod repo16;
+mod repo17;
+mod enroll_codes;
+mod install_reports;
+mod product_links;
+mod releases;
+mod reports;
+mod sites;
+mod watch;
 
 use std::borrow::Cow;
 
@@ -64,7 +72,8 @@ pub enum Step {
 const IS_ADOPTED: &str = "SELECT 1 AS x FROM rt_adopted_agents WHERE agent_id = ?1";
 const ADOPT: &str = "INSERT INTO rt_adopted_agents (agent_id, adopted_by, adopted_at) VALUES (?1, ?2, ?3) ON CONFLICT (agent_id) DO NOTHING";
 const GET_CONFIG: &str = "SELECT * FROM configs WHERE agent_id = ?1";
-const PUT_CONFIG: &str = "INSERT INTO configs (agent_id, version, body, updated_at) VALUES (?1, 1, ?2, ?3)
+const PUT_CONFIG: &str =
+    "INSERT INTO configs (agent_id, version, body, updated_at) VALUES (?1, 1, ?2, ?3)
        ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,
          updated_at = excluded.updated_at
        RETURNING version";
@@ -72,7 +81,8 @@ const UPSERT_TENANT: &str = "INSERT INTO tenants (id, name, demo, created_at, up
        ON CONFLICT (id) DO UPDATE SET name = excluded.name, demo = excluded.demo, updated_at = excluded.updated_at";
 const GET_TENANT: &str = "SELECT * FROM tenants WHERE id = ?1";
 const LIST_TENANTS: &str = "SELECT * FROM tenants ORDER BY id";
-const ENSURE_SITE: &str = "INSERT INTO sites (tenant_id, id, created_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING";
+const ENSURE_SITE: &str =
+    "INSERT INTO sites (tenant_id, id, created_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING";
 const INSERT_TEST_RUN: &str = "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id";
 const TRIM_TEST_RUNS: &str = "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN
            (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)";
@@ -83,60 +93,132 @@ const INSERT_KEY: &str = "INSERT INTO product_keys (id, product, key_hash, label
 const FIND_KEY: &str = "SELECT * FROM product_keys WHERE key_hash = ?1 AND revoked_at IS NULL";
 const TOUCH_KEY: &str = "UPDATE product_keys SET last_used = ?2 WHERE id = ?1";
 const LIST_KEYS: &str = "SELECT id, product, label, created_at, last_used, revoked_at FROM product_keys ORDER BY created_at DESC";
-const REVOKE_KEY: &str = "UPDATE product_keys SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL";
+const REVOKE_KEY: &str =
+    "UPDATE product_keys SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL";
 
-fn text(s: &str) -> Param {
-    Param::Text(s.into())
+fn text<'a>(a: impl Into<Arg<'a>>) -> Param {
+    match a.into() {
+        Arg::S(s) => Param::Text(s.into()),
+        Arg::Null => Param::Null,
+    }
 }
 
 /// A number argument (the host's String(n)); a non-finite one binds as null, like JSON.stringify would send it.
-fn num(s: &str) -> Param {
+fn num<'a>(a: impl Into<Arg<'a>>) -> Param {
+    let Arg::S(s) = a.into() else {
+        return Param::Null;
+    };
     let v = crate::js::js_to_number(s);
-    Param::Num(if v.is_finite() { crate::js::js_num_str(v) } else { "null".into() })
+    Param::Num(if v.is_finite() {
+        crate::js::js_num_str(v)
+    } else {
+        "null".into()
+    })
 }
 
-/// How the host sends a nullable argument (`null` or `undefined`).
-const NULL: &str = "\u{0}";
+/// One argument of an op: text, or NULL (typed on the wire, never an in-band sentinel).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Arg<'a> {
+    /// A string (possibly empty or a lone NUL).
+    S(&'a str),
+    /// `null` or `undefined`.
+    Null,
+}
+
+impl<'a> From<&'a String> for Arg<'a> {
+    fn from(s: &'a String) -> Self {
+        Arg::S(s)
+    }
+}
+
+impl<'a> From<&'a str> for Arg<'a> {
+    fn from(s: &'a str) -> Self {
+        Arg::S(s)
+    }
+}
 
 /// A nullable text argument.
-fn opt_text(s: &str) -> Param {
-    if s == NULL { Param::Null } else { text(s) }
+fn opt_text<'a>(a: impl Into<Arg<'a>>) -> Param {
+    text(a)
 }
 
 /// A nullable number argument.
-fn opt_num(s: &str) -> Param {
-    if s == NULL { Param::Null } else { num(s) }
+fn opt_num<'a>(a: impl Into<Arg<'a>>) -> Param {
+    num(a)
+}
+
+/// The argument as text for JS-number conversions (a null reads as the empty text).
+fn arg_str<'a>(a: Arg<'a>) -> &'a str {
+    match a {
+        Arg::S(s) => s,
+        Arg::Null => "",
+    }
 }
 
 fn one(mode: Mode, sql: &'static str, params: Vec<Param>) -> Vec<Stmt> {
-    vec![Stmt { mode, sql: sql.into(), params }]
+    vec![Stmt {
+        mode,
+        sql: sql.into(),
+        params,
+    }]
 }
 
 /// The statements op `name` asks for in one go (all independent of earlier rows).
-fn plan<'x>(name: &str, a: &dyn Fn(usize) -> &'x str) -> Option<Vec<Stmt>> {
+fn plan<'x>(name: &str, a: &dyn Fn(usize) -> Arg<'x>) -> Option<Vec<Stmt>> {
     Some(match name {
         "isAdopted" => one(Mode::First, IS_ADOPTED, vec![text(a(0))]),
         "adoptAgent" => one(Mode::Run, ADOPT, vec![text(a(0)), text(a(1)), num(a(2))]),
         "getConfig" => one(Mode::First, GET_CONFIG, vec![text(a(0))]),
-        "putConfig" => one(Mode::First, PUT_CONFIG, vec![text(a(0)), text(a(1)), num(a(2))]),
-        "upsertTenant" => one(Mode::Run, UPSERT_TENANT, vec![text(a(0)), text(a(1)), num(a(2)), num(a(3))]),
+        "putConfig" => one(
+            Mode::First,
+            PUT_CONFIG,
+            vec![text(a(0)), text(a(1)), num(a(2))],
+        ),
+        "upsertTenant" => one(
+            Mode::Run,
+            UPSERT_TENANT,
+            vec![text(a(0)), text(a(1)), num(a(2)), num(a(3))],
+        ),
         "getTenant" => one(Mode::First, GET_TENANT, vec![text(a(0))]),
         "listTenants" => one(Mode::All, LIST_TENANTS, vec![]),
-        "ensureSite" => one(Mode::Run, ENSURE_SITE, vec![text(a(0)), text(a(1)), num(a(2))]),
+        "ensureSite" => one(
+            Mode::Run,
+            ENSURE_SITE,
+            vec![text(a(0)), text(a(1)), num(a(2))],
+        ),
         "insertTestRun" => vec![
             Stmt {
                 mode: Mode::First,
                 sql: INSERT_TEST_RUN.into(),
-                params: vec![text(a(0)), text(a(1)), num(a(2)), num(a(3)), num(a(4)), text(a(5))],
+                params: vec![
+                    text(a(0)),
+                    text(a(1)),
+                    num(a(2)),
+                    num(a(3)),
+                    num(a(4)),
+                    text(a(5)),
+                ],
             },
-            Stmt { mode: Mode::Run, sql: TRIM_TEST_RUNS.into(), params: vec![text(a(0)), num("20")] },
+            Stmt {
+                mode: Mode::Run,
+                sql: TRIM_TEST_RUNS.into(),
+                params: vec![text(a(0)), num("20")],
+            },
         ],
         "listTestRuns" => {
-            let m = crate::js::js_max(crate::js::js_to_number(a(1)), 1.0);
+            let m = crate::js::js_max(crate::js::js_to_number(arg_str(a(1))), 1.0);
             let limit = if m.is_nan() { m } else { m.min(KEEP_TEST_RUNS) }; // Math.min(NaN, n) is NaN
-            one(Mode::All, LIST_TEST_RUNS, vec![text(a(0)), num(&crate::js::js_num_str(limit))])
+            one(
+                Mode::All,
+                LIST_TEST_RUNS,
+                vec![text(a(0)), num(&crate::js::js_num_str(limit))],
+            )
         }
-        "insertProductKey" => one(Mode::Run, INSERT_KEY, vec![text(a(0)), text(a(1)), text(a(2)), text(a(3)), num(a(4))]),
+        "insertProductKey" => one(
+            Mode::Run,
+            INSERT_KEY,
+            vec![text(a(0)), text(a(1)), text(a(2)), text(a(3)), num(a(4))],
+        ),
         "findLiveKey" => one(Mode::First, FIND_KEY, vec![text(a(0))]),
         "touchProductKey" => one(Mode::Run, TOUCH_KEY, vec![text(a(0)), num(a(1))]),
         "listProductKeys" => one(Mode::All, LIST_KEYS, vec![]),
@@ -162,23 +244,56 @@ fn finish(name: &str, results: &[&str]) -> Result<String, &'static str> {
         "insertTestRun" => column_num(r0, "id").ok_or("test_runs insert returned no id"),
         "revokeProductKey" => Ok(if r0 == "1" { "1" } else { "0" }.into()),
         // first/all ops hand the row (or rows) JSON back as is; run ops answer nothing
-        "getConfig" | "getTenant" | "findLiveKey" | "listTenants" | "listTestRuns" | "listProductKeys" => Ok(r0.into()),
-        _ => repo16::finish(name, results).unwrap_or_else(|| Ok(String::new())),
+        "getConfig" | "getTenant" | "findLiveKey" | "listTenants" | "listTestRuns"
+        | "listProductKeys" => Ok(r0.into()),
+        _ => repo16::finish(name, results)
+            .or_else(|| repo17::finish(name, results)).or_else(|| sites::finish(name, results)).or_else(|| reports::finish(name, results)).or_else(|| enroll_codes::finish(name, results)).or_else(|| watch::finish(name, results)).or_else(|| product_links::finish(name, results)).or_else(|| install_reports::finish(name, results)).or_else(|| releases::finish(name, results))
+            .unwrap_or_else(|| Ok(String::new())),
     }
 }
 
-/// Runs op `name` over `args` and the `results` of the statements asked so far.
+/// `step_args` over plain string arguments (no NULL).
+#[cfg(test)]
 pub fn step(name: &str, args: &[&str], results: &[&str]) -> Option<Step> {
-    let stages = match repo16::stages(name, args) {
-        Some(s) => s,
-        None => vec![plan(name, &|i| args.get(i).copied().unwrap_or(""))?],
+    let a: Vec<Arg<'_>> = args.iter().map(|s| Arg::S(s)).collect();
+    step_args(name, &a, results)
+}
+
+/// Runs op `name` over `args` and the `results` of the statements asked so far. An op that reads an argument the
+/// caller did not send fails (a short argument list is an error, never a silent default).
+pub fn step_args(name: &str, args: &[Arg<'_>], results: &[&str]) -> Option<Step> {
+    let short = std::cell::Cell::new(false);
+    let a = |i: usize| match args.get(i) {
+        Some(x) => *x,
+        None => {
+            short.set(true);
+            Arg::Null
+        }
     };
-    let forced = repo16::forced_batch(name);
+    let stages = match repo16::stages(name, args, &a).or_else(|| repo17::stages(name, &a)).or_else(|| sites::stages(name, args, &a)).or_else(|| reports::stages(name, args, &a)).or_else(|| enroll_codes::stages(name, &a)).or_else(|| watch::stages(name, &a)).or_else(|| product_links::stages(name, &a)).or_else(|| install_reports::stages(name, &a)).or_else(|| releases::stages(name, &a)) {
+        Some(s) => s,
+        None => vec![plan(name, &a)?],
+    };
+    if short.get() {
+        return Some(Step::Fail(format!(
+            "io op {name}: short argument list ({} given)",
+            args.len()
+        )));
+    }
+    let forced = repo16::forced_batch(name) || product_links::forced_batch(name);
     let mut used = 0;
     for stage in stages {
-        let need = if forced { stage.len().max(1) } else { stage.len() };
+        let need = if forced {
+            stage.len().max(1)
+        } else {
+            stage.len()
+        };
         if results.len() < used + need {
-            return Some(if forced { Step::Batch(stage) } else { Step::Need(stage) });
+            return Some(if forced {
+                Step::Batch(stage)
+            } else {
+                Step::Need(stage)
+            });
         }
         used += need;
     }
@@ -248,18 +363,62 @@ fn encode_stmts(tag: char, stmts: &[Stmt]) -> String {
     }
 }
 
-/// Entry for `dl_call`: args are `name, n, arg1..argn, result1..`.
+/// Decodes a tagged wire argument: `s<text>` or `z`.
+fn decode_arg(s: &str) -> Option<Arg<'_>> {
+    match s.as_bytes().first()? {
+        b's' => Some(Arg::S(&s[1..])),
+        b'z' if s.len() == 1 => Some(Arg::Null),
+        _ => None,
+    }
+}
+
+/// Entry for `dl_call`: args are `name, n, arg1..argn, result1..`; each arg is tagged (`s<text>` or `z` for NULL).
 pub fn run(a: &[&str]) -> String {
     let name = a.first().copied().unwrap_or("");
     let n = a.get(1).and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
     let rest = a.get(2..).unwrap_or(&[]);
-    let (args, results) = rest.split_at(n.min(rest.len()));
-    encode(step(name, args, results))
+    if n > rest.len() {
+        return encode(Some(Step::Fail(format!(
+            "io op {name}: short argument list ({} of {n} sent)",
+            rest.len()
+        ))));
+    }
+    let (raw, results) = rest.split_at(n);
+    let Some(args) = raw
+        .iter()
+        .map(|s| decode_arg(s))
+        .collect::<Option<Vec<_>>>()
+    else {
+        return encode(Some(Step::Fail(format!("io op {name}: untagged argument"))));
+    };
+    encode(step_args(name, &args, results))
+}
+
+/// Test shim: `run` over plain strings (each argument tagged as a string).
+#[cfg(test)]
+pub(crate) fn run_plain(a: &[&str]) -> String {
+    let n = a.get(1).and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
+    let tagged: Vec<String> = a
+        .iter()
+        .enumerate()
+        .map(|(i, s)| {
+            if i >= 2 && i < 2 + n {
+                format!("s{s}")
+            } else {
+                (*s).to_string()
+            }
+        })
+        .collect();
+    run(&tagged.iter().map(String::as_str).collect::<Vec<_>>())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn run(a: &[&str]) -> String {
+        run_plain(a)
+    }
 
     /// A scripted host: answers each statement from `rows` (in order) and counts the statements run.
     fn drive(name: &str, args: &[&str], rows: &[&str]) -> (String, usize, Vec<Stmt>) {
@@ -284,7 +443,10 @@ mod tests {
     fn is_adopted_one_query() {
         let (d, n, seen) = drive("isAdopted", &["a-1"], &["{\"x\":1}"]);
         assert_eq!((d.as_str(), n), ("1", 1));
-        assert_eq!(seen[0].sql, "SELECT 1 AS x FROM rt_adopted_agents WHERE agent_id = ?1");
+        assert_eq!(
+            seen[0].sql,
+            "SELECT 1 AS x FROM rt_adopted_agents WHERE agent_id = ?1"
+        );
         assert_eq!(seen[0].params, vec![Param::Text("a-1".into())]);
         assert_eq!(seen[0].mode, Mode::First);
         assert_eq!(drive("isAdopted", &["a-1"], &["null"]).0, "0");
@@ -297,13 +459,21 @@ mod tests {
         assert_eq!(seen[0].mode, Mode::Run);
         assert_eq!(
             seen[0].params,
-            vec![Param::Text("a-1".into()), Param::Text("u\"x".into()), Param::Num("1700000000".into())]
+            vec![
+                Param::Text("a-1".into()),
+                Param::Text("u\"x".into()),
+                Param::Num("1700000000".into())
+            ]
         );
     }
 
     #[test]
     fn wire_carries_all_and_batches() {
-        let s = |mode| Stmt { mode, sql: "S".into(), params: vec![Param::Num("7".into())] };
+        let s = |mode| Stmt {
+            mode,
+            sql: "S".into(),
+            params: vec![Param::Num("7".into())],
+        };
         assert_eq!(
             encode(Some(Step::Need(vec![s(Mode::All), s(Mode::Run)]))),
             "N\n[{\"m\":\"all\",\"s\":\"S\",\"p\":[7]},{\"m\":\"run\",\"s\":\"S\",\"p\":[7]}]"
@@ -320,10 +490,20 @@ mod tests {
     #[test]
     fn malformed_calls_degrade_without_panicking() {
         assert_eq!(run(&[]), "");
-        // a count larger than the frame reads what is there; missing args are empty text
-        assert_eq!(run(&["isAdopted", "9"]), encode(step("isAdopted", &[], &[])));
-        // a non-numeric count reads as zero args: "a" is then a result
-        assert_eq!(run(&["isAdopted", "x", "a"]), "D\n1");
+        // a count larger than the frame is a short argument list, an error
+        assert_eq!(
+            run(&["isAdopted", "9"]),
+            "E\nio op isAdopted: short argument list (0 of 9 sent)"
+        );
+        assert_eq!(
+            run(&["isAdopted", "0"]),
+            "E\nio op isAdopted: short argument list (0 given)"
+        );
+        // a non-numeric count reads as zero args: the op then has no argument
+        assert_eq!(
+            run(&["isAdopted", "x", "a"]),
+            "E\nio op isAdopted: short argument list (0 given)"
+        );
     }
 
     #[test]
@@ -331,16 +511,27 @@ mod tests {
         let first = step("isAdopted", &["a"], &[]);
         assert_eq!(first, step("isAdopted", &["a"], &[]));
         assert!(matches!(first, Some(Step::Need(ref s)) if s.len() == 1));
-        assert_eq!(step("isAdopted", &["a"], &["{\"x\":1}", "extra"]), Some(Step::Done("1".into())));
+        assert_eq!(
+            step("isAdopted", &["a"], &["{\"x\":1}", "extra"]),
+            Some(Step::Done("1".into()))
+        );
     }
 
     #[test]
     fn adopt_waits_for_its_single_statement() {
-        let Some(Step::Need(s)) = step("adoptAgent", &["a", "b", "1"], &[]) else { panic!("expected Need") };
+        let Some(Step::Need(s)) = step("adoptAgent", &["a", "b", "1"], &[]) else {
+            panic!("expected Need")
+        };
         assert_eq!(s.len(), 1);
-        assert!(s[0].sql.starts_with("INSERT INTO rt_adopted_agents (agent_id, adopted_by, adopted_at)"));
+        assert!(
+            s[0].sql
+                .starts_with("INSERT INTO rt_adopted_agents (agent_id, adopted_by, adopted_at)")
+        );
         assert!(s[0].sql.ends_with("ON CONFLICT (agent_id) DO NOTHING"));
-        assert_eq!(step("adoptAgent", &["a", "b", "1"], &[""]), Some(Step::Done(String::new())));
+        assert_eq!(
+            step("adoptAgent", &["a", "b", "1"], &[""]),
+            Some(Step::Done(String::new()))
+        );
         assert_eq!(step("nope", &[], &[]), None);
     }
 
@@ -354,34 +545,78 @@ mod tests {
         assert_eq!((d.as_str(), n), ("{\"agent_id\":\"a\",\"version\":2}", 1));
         assert_eq!(seen[0].sql, "SELECT * FROM configs WHERE agent_id = ?1");
         assert_eq!(drive("getConfig", &["a"], &["null"]).0, "null");
-        let (d, n, seen) = drive("putConfig", &["a", "{}", "1700000000"], &["{\"version\":3}"]);
+        let (d, n, seen) = drive(
+            "putConfig",
+            &["a", "{}", "1700000000"],
+            &["{\"version\":3}"],
+        );
         assert_eq!((d.as_str(), n), ("3", 1));
-        assert_eq!(seen[0].params, vec![text("a"), text("{}"), Param::Num("1700000000".into())]);
-        assert!(seen[0].sql.starts_with("INSERT INTO configs (agent_id, version, body, updated_at) VALUES (?1, 1, ?2, ?3)\n"));
-        assert_eq!(drive("putConfig", &["a", "{}", "1"], &["null"]).0, "ERR:config upsert returned no version");
-        assert_eq!(drive("putConfig", &["a", "{}", "1"], &["{\"version\":\"3\"}"]).0, "ERR:config upsert returned no version");
+        assert_eq!(
+            seen[0].params,
+            vec![text("a"), text("{}"), Param::Num("1700000000".into())]
+        );
+        assert!(seen[0].sql.starts_with(
+            "INSERT INTO configs (agent_id, version, body, updated_at) VALUES (?1, 1, ?2, ?3)\n"
+        ));
+        assert_eq!(
+            drive("putConfig", &["a", "{}", "1"], &["null"]).0,
+            "ERR:config upsert returned no version"
+        );
+        assert_eq!(
+            drive("putConfig", &["a", "{}", "1"], &["{\"version\":\"3\"}"]).0,
+            "ERR:config upsert returned no version"
+        );
     }
 
     #[test]
     fn tenant_and_site_ops() {
         let (d, _, seen) = drive("upsertTenant", &["t", "N", "1", "9"], &["1"]);
         assert_eq!(d, "");
-        assert_eq!(seen[0].params, vec![text("t"), text("N"), Param::Num("1".into()), Param::Num("9".into())]);
+        assert_eq!(
+            seen[0].params,
+            vec![
+                text("t"),
+                text("N"),
+                Param::Num("1".into()),
+                Param::Num("9".into())
+            ]
+        );
         assert_eq!(modes(&seen), vec![Mode::Run]);
         assert_eq!(drive("getTenant", &["t"], &["null"]).0, "null");
         let (d, n, seen) = drive("listTenants", &[], &["[{\"id\":\"a\"}]"]);
-        assert_eq!((d.as_str(), n, modes(&seen)), ("[{\"id\":\"a\"}]", 1, vec![Mode::All]));
+        assert_eq!(
+            (d.as_str(), n, modes(&seen)),
+            ("[{\"id\":\"a\"}]", 1, vec![Mode::All])
+        );
         assert_eq!(seen[0].sql, "SELECT * FROM tenants ORDER BY id");
         let (_, _, seen) = drive("ensureSite", &["t", "s", "5"], &["0"]);
-        assert_eq!(seen[0].params, vec![text("t"), text("s"), Param::Num("5".into())]);
+        assert_eq!(
+            seen[0].params,
+            vec![text("t"), text("s"), Param::Num("5".into())]
+        );
     }
 
     #[test]
     fn test_run_ops_batch_and_clamp() {
-        let (d, n, seen) = drive("insertTestRun", &["s", "c", "1", "2", "1", "b"], &["{\"id\":42}", "3"]);
-        assert_eq!((d.as_str(), n, modes(&seen)), ("42", 2, vec![Mode::First, Mode::Run]));
+        let (d, n, seen) = drive(
+            "insertTestRun",
+            &["s", "c", "1", "2", "1", "b"],
+            &["{\"id\":42}", "3"],
+        );
+        assert_eq!(
+            (d.as_str(), n, modes(&seen)),
+            ("42", 2, vec![Mode::First, Mode::Run])
+        );
         assert_eq!(seen[1].params, vec![text("s"), Param::Num("20".into())]);
-        assert_eq!(drive("insertTestRun", &["s", "c", "1", "2", "1", "b"], &["null", "0"]).0, "ERR:test_runs insert returned no id");
+        assert_eq!(
+            drive(
+                "insertTestRun",
+                &["s", "c", "1", "2", "1", "b"],
+                &["null", "0"]
+            )
+            .0,
+            "ERR:test_runs insert returned no id"
+        );
         let limit = |l: &str| drive("listTestRuns", &["s", l], &["[]"]).2[0].params[1].clone();
         assert_eq!(limit("0"), Param::Num("1".into()));
         assert_eq!(limit("-5"), Param::Num("1".into()));
@@ -396,7 +631,10 @@ mod tests {
         assert_eq!(n, 1);
         assert_eq!(seen[0].params.len(), 5);
         assert_eq!(drive("findLiveKey", &["h"], &["null"]).0, "null");
-        assert_eq!(drive("touchProductKey", &["i", "7"], &["1"]).2[0].params, vec![text("i"), Param::Num("7".into())]);
+        assert_eq!(
+            drive("touchProductKey", &["i", "7"], &["1"]).2[0].params,
+            vec![text("i"), Param::Num("7".into())]
+        );
         assert_eq!(drive("listProductKeys", &[], &["[]"]).2[0].mode, Mode::All);
         assert_eq!(drive("revokeProductKey", &["i", "7"], &["1"]).0, "1");
         assert_eq!(drive("revokeProductKey", &["i", "7"], &["0"]).0, "0");
@@ -404,7 +642,10 @@ mod tests {
 
     #[test]
     fn wire_carries_errors() {
-        assert_eq!(run(&["putConfig", "3", "a", "b", "1", "null"]), "E\nconfig upsert returned no version");
+        assert_eq!(
+            run(&["putConfig", "3", "a", "b", "1", "null"]),
+            "E\nconfig upsert returned no version"
+        );
     }
 
     #[test]
@@ -416,5 +657,58 @@ mod tests {
         assert_eq!(run(&["isAdopted", "1", "a", "null"]), "D\n0");
         assert_eq!(run(&["adoptAgent", "3", "a", "b", "5", ""]), "D\n");
         assert_eq!(run(&["nope", "0"]), "");
+    }
+
+    fn wire(name: &str, args: &[&str], results: &[&str]) -> String {
+        let n = args.len().to_string();
+        let mut v = vec![name, n.as_str()];
+        v.extend(args);
+        v.extend(results);
+        super::run(&v)
+    }
+
+    #[test]
+    fn null_is_typed_not_a_sentinel() {
+        let sql_params = |out: &str| {
+            out.split("\"p\":")
+                .nth(1)
+                .unwrap()
+                .trim_end_matches("}]")
+                .to_string()
+        };
+        // a lone NUL string stays a string, the empty string stays empty, z is NULL
+        assert_eq!(
+            sql_params(&wire("getConfig", &["s\u{0}"], &[])),
+            "[\"\\u0000\"]"
+        );
+        assert_eq!(sql_params(&wire("getConfig", &["s"], &[])), "[\"\"]");
+        assert_eq!(sql_params(&wire("getConfig", &["z"], &[])), "[null]");
+        let two = |a: &[&str]| sql_params(&wire("adoptAgent", a, &[]));
+        assert_eq!(two(&["sa", "sb", "z"]), "[\"a\",\"b\",null]");
+        assert_eq!(two(&["sa", "z", "s7"]), "[\"a\",null,7]");
+    }
+
+    #[test]
+    fn short_list_and_bad_tags_fail() {
+        assert_eq!(
+            wire("getConfig", &[], &[]),
+            "E\nio op getConfig: short argument list (0 given)"
+        );
+        assert_eq!(
+            wire("adoptAgent", &["sa"], &[]),
+            "E\nio op adoptAgent: short argument list (1 given)"
+        );
+        assert_eq!(
+            wire("getConfig", &["a"], &[]),
+            "E\nio op getConfig: untagged argument"
+        );
+        assert_eq!(
+            wire("getConfig", &["zz"], &[]),
+            "E\nio op getConfig: untagged argument"
+        );
+        assert_eq!(
+            wire("getConfig", &[""], &[]),
+            "E\nio op getConfig: untagged argument"
+        );
     }
 }

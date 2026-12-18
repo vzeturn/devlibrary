@@ -1,0 +1,762 @@
+{
+ "steps": [
+  [
+   "$exec",
+   "INSERT INTO tenants (id,name,demo,created_at,updated_at) VALUES ('t1','T1',0,1,1),('t2','T2',1,1,1)"
+  ],
+  [
+   "$exec",
+   "INSERT INTO agents (id,tenant_id,site_id,public_key,hostname,os,arch,version,heartbeat_seconds,enrolled_at,revoked_at,channel_override) VALUES ('a1','t1','s1','k1','h1','win','x64','1.0.0',30,10,NULL,'canary'),('a2','t2','s1','k2','h2','win','x64','1.0.0',30,11,NULL,NULL),('a3','t2','s2','k3','h3','win','x64','1.0.0',30,12,5,NULL),('a4','t1','s2','k4','h4','win','x64','1.0.0',30,13,NULL,NULL)"
+  ],
+  [
+   "$exec",
+   "INSERT INTO agent_versions (agent_id,product,version,first_seen,last_seen,rolled_back) VALUES ('a1','p','2.0',1,5,0),('a2','p','2.0',2,6,1),('a3','p','2.0',3,7,0),('a4','p','2.0',3,7,0),('a1','p','1.0',1,1,0)"
+  ],
+  [
+   "$exec",
+   "INSERT INTO heartbeats (agent_id,received_at,version,channel,body) VALUES ('a1',9,'2.0','canary','{}'),('a2',9,'1.0','canary','{}')"
+  ],
+  [
+   "$exec",
+   "INSERT INTO agent_modules (agent_id,name,state,updated_at) VALUES ('a1','sync','running',1),('a1','pos','failed',1),('a2','x','running',1),('a3','y','crashed',1)"
+  ],
+  [
+   "putRelease",
+   {
+    "product": "p",
+    "version": "1.0",
+    "channel": "stable",
+    "manifest": "{\"m\":\"ü\"}",
+    "published_at": 10,
+    "created_at": 10
+   }
+  ],
+  [
+   "putRelease",
+   {
+    "product": "p",
+    "version": "2.0",
+    "channel": "canary",
+    "manifest": "{\"m\":\"ü\"}",
+    "published_at": 30,
+    "created_at": 10
+   }
+  ],
+  [
+   "putRelease",
+   {
+    "product": "p",
+    "version": "1.5",
+    "channel": "stable",
+    "manifest": "{\"m\":\"ü\"}",
+    "published_at": 20,
+    "created_at": 10
+   }
+  ],
+  [
+   "putRelease",
+   {
+    "product": "p",
+    "version": "1.0",
+    "channel": "stable",
+    "manifest": "{\"v\":2}",
+    "published_at": 12,
+    "created_at": 13
+   }
+  ],
+  [
+   "putRelease",
+   {
+    "product": "p",
+    "version": "0.9",
+    "channel": "canary",
+    "manifest": "{\"m\":\"ü\"}",
+    "published_at": 5,
+    "created_at": 10
+   }
+  ],
+  [
+   "putRelease",
+   {
+    "product": "p",
+    "version": "x",
+    "channel": "bogus",
+    "manifest": "{\"m\":\"ü\"}",
+    "published_at": 10,
+    "created_at": 10
+   }
+  ],
+  [
+   "getRelease",
+   "p",
+   "1.0",
+   "stable"
+  ],
+  [
+   "getRelease",
+   "p",
+   "1.0",
+   "canary"
+  ],
+  [
+   "getRelease",
+   "zz",
+   "1.0",
+   "stable"
+  ],
+  [
+   "latestRelease",
+   "p",
+   "stable"
+  ],
+  [
+   "latestRelease",
+   "p",
+   "canary"
+  ],
+  [
+   "latestRelease",
+   "zz",
+   "stable"
+  ],
+  [
+   "$exec",
+   "INSERT INTO release_pauses (product,version,reason,created_at) VALUES ('p','1.5','r',1)"
+  ],
+  [
+   "latestRelease",
+   "p",
+   "stable"
+  ],
+  [
+   "listReleases"
+  ],
+  [
+   "previousVersion",
+   "p",
+   "2.0",
+   30
+  ],
+  [
+   "previousVersion",
+   "p",
+   "1.0",
+   1
+  ],
+  [
+   "previousVersion",
+   "zz",
+   "1.0",
+   99
+  ],
+  [
+   "previousVersion",
+   "p",
+   "1.5",
+   20
+  ],
+  [
+   "gateAgents",
+   "p",
+   "2.0"
+  ],
+  [
+   "gateAgents",
+   "p",
+   "1.0"
+  ],
+  [
+   "gateAgents",
+   "zz",
+   "9"
+  ],
+  [
+   "$exec",
+   "INSERT INTO reports (agent_id,fingerprint,tenant_id,severity,module,code,command,message,context,first_seen,last_seen,count,agent_version,received_first_at,received_last_at) VALUES ('a1','f1','t1','error','m','c','x','m','{}',5,6,1,'2.0',1,1),('a3','f2','t2','critical','m','c','x','m','{}',5,6,1,'2.0',1,1),('a1','f3','t1','error','m','c','x','m','{}',50,60,1,'2.0',1,1)"
+  ],
+  [
+   "$exec",
+   "INSERT INTO report_versions (fingerprint,version,severity,first_received_at) VALUES ('f1','2.0','error',1),('f2','2.0','critical',1),('f3','2.0','error',1),('f4','2.0','warning',1),('f1','1.0','warning',1)"
+  ],
+  [
+   "fingerprintsFor",
+   "2.0",
+   true
+  ],
+  [
+   "fingerprintsFor",
+   "2.0",
+   true,
+   20
+  ],
+  [
+   "fingerprintsFor",
+   "2.0",
+   true,
+   1
+  ],
+  [
+   "fingerprintsFor",
+   "2.0",
+   false
+  ],
+  [
+   "fingerprintsFor",
+   "1.0",
+   false
+  ],
+  [
+   "fingerprintsFor",
+   "9",
+   true
+  ],
+  [
+   "insertPromotion",
+   {
+    "id": "pr1",
+    "product": "p",
+    "version": "1.5",
+    "forced": false,
+    "bump": "minor",
+    "reason": null,
+    "checks": "[]",
+    "promoted_at": 100
+   },
+   {
+    "product": "p",
+    "version": "1.5",
+    "channel": "stable",
+    "manifest": "{\"m\":\"ü\"}",
+    "published_at": 100,
+    "created_at": 100
+   }
+  ],
+  [
+   "insertPromotion",
+   {
+    "id": "pr2",
+    "product": "p",
+    "version": "1.5",
+    "forced": true,
+    "bump": "minor",
+    "reason": "because ü",
+    "checks": "[]",
+    "promoted_at": 200
+   },
+   {
+    "product": "p",
+    "version": "1.5",
+    "channel": "stable",
+    "manifest": "{\"n\":2}",
+    "published_at": 200,
+    "created_at": 200
+   }
+  ],
+  [
+   "insertPromotion",
+   {
+    "id": "pr1",
+    "product": "p",
+    "version": "2.0",
+    "forced": false,
+    "bump": "minor",
+    "reason": null,
+    "checks": "[]",
+    "promoted_at": 100
+   },
+   {
+    "product": "p",
+    "version": "2.0",
+    "channel": "stable",
+    "manifest": "{\"m\":\"ü\"}",
+    "published_at": 300,
+    "created_at": 10
+   }
+  ],
+  [
+   "insertPromotion",
+   {
+    "id": "pr3",
+    "product": "p",
+    "version": "1.5",
+    "forced": false,
+    "bump": "weird",
+    "reason": null,
+    "checks": "[]",
+    "promoted_at": 100
+   },
+   {
+    "product": "p",
+    "version": "3.0",
+    "channel": "stable",
+    "manifest": "{\"m\":\"ü\"}",
+    "published_at": 10,
+    "created_at": 10
+   }
+  ],
+  [
+   "listPromotions",
+   "p",
+   "1.5"
+  ],
+  [
+   "listPromotions",
+   "p",
+   "2.0"
+  ],
+  [
+   "listPromotions",
+   "zz",
+   "1"
+  ],
+  [
+   "listReleases"
+  ],
+  [
+   "getRelease",
+   "p",
+   "3.0",
+   "stable"
+  ]
+ ],
+ "out": [
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "e": "CHECK constraint failed: channel IN ('canary', 'stable')"
+  },
+  {
+   "v": {
+    "product": "p",
+    "version": "1.0",
+    "channel": "stable",
+    "manifest": "{\"v\":2}",
+    "published_at": 12,
+    "created_at": 13
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "product": "p",
+    "version": "1.5",
+    "channel": "stable",
+    "manifest": "{\"m\":\"ü\"}",
+    "published_at": 20,
+    "created_at": 10
+   }
+  },
+  {
+   "v": {
+    "product": "p",
+    "version": "2.0",
+    "channel": "canary",
+    "manifest": "{\"m\":\"ü\"}",
+    "published_at": 30,
+    "created_at": 10
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "product": "p",
+    "version": "1.0",
+    "channel": "stable",
+    "manifest": "{\"v\":2}",
+    "published_at": 12,
+    "created_at": 13
+   }
+  },
+  {
+   "v": [
+    {
+     "product": "p",
+     "version": "2.0",
+     "channel": "canary",
+     "published_at": 30,
+     "created_at": 10,
+     "paused": false
+    },
+    {
+     "product": "p",
+     "version": "1.5",
+     "channel": "stable",
+     "published_at": 20,
+     "created_at": 10,
+     "paused": true
+    },
+    {
+     "product": "p",
+     "version": "1.0",
+     "channel": "stable",
+     "published_at": 12,
+     "created_at": 13,
+     "paused": false
+    },
+    {
+     "product": "p",
+     "version": "0.9",
+     "channel": "canary",
+     "published_at": 5,
+     "created_at": 10,
+     "paused": false
+    }
+   ]
+  },
+  {
+   "v": "1.5"
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": "1.0"
+  },
+  {
+   "v": [
+    {
+     "agent_id": "a1",
+     "first_seen": 1,
+     "last_seen": 5,
+     "rolled_back": false,
+     "on_version": true,
+     "modules": [
+      {
+       "name": "pos",
+       "state": "failed"
+      },
+      {
+       "name": "sync",
+       "state": "running"
+      }
+     ]
+    },
+    {
+     "agent_id": "a2",
+     "first_seen": 2,
+     "last_seen": 6,
+     "rolled_back": true,
+     "on_version": false,
+     "modules": [
+      {
+       "name": "x",
+       "state": "running"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "agent_id": "a1",
+     "first_seen": 1,
+     "last_seen": 1,
+     "rolled_back": false,
+     "on_version": false,
+     "modules": [
+      {
+       "name": "pos",
+       "state": "failed"
+      },
+      {
+       "name": "sync",
+       "state": "running"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": [
+    "f1",
+    "f3"
+   ]
+  },
+  {
+   "v": [
+    "f3"
+   ]
+  },
+  {
+   "v": [
+    "f1",
+    "f3"
+   ]
+  },
+  {
+   "v": [
+    "f2",
+    "f1",
+    "f3",
+    "f4"
+   ]
+  },
+  {
+   "v": [
+    "f1"
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "e": "UNIQUE constraint failed: promotions.id"
+  },
+  {
+   "e": "CHECK constraint failed: bump IN ('major', 'minor', 'patch', 'initial')"
+  },
+  {
+   "v": [
+    {
+     "id": "pr2",
+     "product": "p",
+     "version": "1.5",
+     "forced": 1,
+     "reason": "because ü",
+     "checks": "[]",
+     "promoted_at": 200,
+     "bump": "minor"
+    },
+    {
+     "id": "pr1",
+     "product": "p",
+     "version": "1.5",
+     "forced": 0,
+     "reason": null,
+     "checks": "[]",
+     "promoted_at": 100,
+     "bump": "minor"
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": []
+  },
+  {
+   "v": [
+    {
+     "product": "p",
+     "version": "1.5",
+     "channel": "stable",
+     "published_at": 200,
+     "created_at": 200,
+     "paused": true
+    },
+    {
+     "product": "p",
+     "version": "2.0",
+     "channel": "canary",
+     "published_at": 30,
+     "created_at": 10,
+     "paused": false
+    },
+    {
+     "product": "p",
+     "version": "1.0",
+     "channel": "stable",
+     "published_at": 12,
+     "created_at": 13,
+     "paused": false
+    },
+    {
+     "product": "p",
+     "version": "0.9",
+     "channel": "canary",
+     "published_at": 5,
+     "created_at": 10,
+     "paused": false
+    }
+   ]
+  },
+  {
+   "v": null
+  }
+ ],
+ "log": [
+  "INSERT INTO releases (product, version, channel, manifest, published_at, created_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6)\n       ON CONFLICT (product, version, channel) DO UPDATE SET manifest = excluded.manifest,\n         published_at = excluded.published_at, created_at = excluded.created_at",
+  "[\"p\",\"1.0\",\"stable\",\"{\\\"m\\\":\\\"ü\\\"}\",10,10]",
+  "INSERT INTO releases (product, version, channel, manifest, published_at, created_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6)\n       ON CONFLICT (product, version, channel) DO UPDATE SET manifest = excluded.manifest,\n         published_at = excluded.published_at, created_at = excluded.created_at",
+  "[\"p\",\"2.0\",\"canary\",\"{\\\"m\\\":\\\"ü\\\"}\",30,10]",
+  "INSERT INTO releases (product, version, channel, manifest, published_at, created_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6)\n       ON CONFLICT (product, version, channel) DO UPDATE SET manifest = excluded.manifest,\n         published_at = excluded.published_at, created_at = excluded.created_at",
+  "[\"p\",\"1.5\",\"stable\",\"{\\\"m\\\":\\\"ü\\\"}\",20,10]",
+  "INSERT INTO releases (product, version, channel, manifest, published_at, created_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6)\n       ON CONFLICT (product, version, channel) DO UPDATE SET manifest = excluded.manifest,\n         published_at = excluded.published_at, created_at = excluded.created_at",
+  "[\"p\",\"1.0\",\"stable\",\"{\\\"v\\\":2}\",12,13]",
+  "INSERT INTO releases (product, version, channel, manifest, published_at, created_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6)\n       ON CONFLICT (product, version, channel) DO UPDATE SET manifest = excluded.manifest,\n         published_at = excluded.published_at, created_at = excluded.created_at",
+  "[\"p\",\"0.9\",\"canary\",\"{\\\"m\\\":\\\"ü\\\"}\",5,10]",
+  "INSERT INTO releases (product, version, channel, manifest, published_at, created_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6)\n       ON CONFLICT (product, version, channel) DO UPDATE SET manifest = excluded.manifest,\n         published_at = excluded.published_at, created_at = excluded.created_at",
+  "[\"p\",\"x\",\"bogus\",\"{\\\"m\\\":\\\"ü\\\"}\",10,10]",
+  "SELECT * FROM releases WHERE product = ?1 AND version = ?2 AND channel = ?3",
+  "[\"p\",\"1.0\",\"stable\"]",
+  "SELECT * FROM releases WHERE product = ?1 AND version = ?2 AND channel = ?3",
+  "[\"p\",\"1.0\",\"canary\"]",
+  "SELECT * FROM releases WHERE product = ?1 AND version = ?2 AND channel = ?3",
+  "[\"zz\",\"1.0\",\"stable\"]",
+  "SELECT * FROM releases r WHERE product = ?1 AND channel = ?2\n       AND NOT EXISTS (SELECT 1 FROM release_pauses p WHERE p.product = r.product AND p.version = r.version)\n       ORDER BY published_at DESC LIMIT 1",
+  "[\"p\",\"stable\"]",
+  "SELECT * FROM releases r WHERE product = ?1 AND channel = ?2\n       AND NOT EXISTS (SELECT 1 FROM release_pauses p WHERE p.product = r.product AND p.version = r.version)\n       ORDER BY published_at DESC LIMIT 1",
+  "[\"p\",\"canary\"]",
+  "SELECT * FROM releases r WHERE product = ?1 AND channel = ?2\n       AND NOT EXISTS (SELECT 1 FROM release_pauses p WHERE p.product = r.product AND p.version = r.version)\n       ORDER BY published_at DESC LIMIT 1",
+  "[\"zz\",\"stable\"]",
+  "SELECT * FROM releases r WHERE product = ?1 AND channel = ?2\n       AND NOT EXISTS (SELECT 1 FROM release_pauses p WHERE p.product = r.product AND p.version = r.version)\n       ORDER BY published_at DESC LIMIT 1",
+  "[\"p\",\"stable\"]",
+  "SELECT r.product, r.version, r.channel, r.published_at, r.created_at,\n              EXISTS (SELECT 1 FROM release_pauses p WHERE p.product = r.product AND p.version = r.version) AS paused\n       FROM releases r ORDER BY r.product, r.published_at DESC, r.channel LIMIT 200",
+  "SELECT version FROM releases WHERE product = ?1 AND version <> ?2 AND published_at < ?3\n       ORDER BY (channel = 'stable') DESC, published_at DESC LIMIT 1",
+  "[\"p\",\"2.0\",30]",
+  "SELECT version FROM releases WHERE product = ?1 AND version <> ?2 AND published_at < ?3\n       ORDER BY (channel = 'stable') DESC, published_at DESC LIMIT 1",
+  "[\"p\",\"1.0\",1]",
+  "SELECT version FROM releases WHERE product = ?1 AND version <> ?2 AND published_at < ?3\n       ORDER BY (channel = 'stable') DESC, published_at DESC LIMIT 1",
+  "[\"zz\",\"1.0\",99]",
+  "SELECT version FROM releases WHERE product = ?1 AND version <> ?2 AND published_at < ?3\n       ORDER BY (channel = 'stable') DESC, published_at DESC LIMIT 1",
+  "[\"p\",\"1.5\",20]",
+  "SELECT v.agent_id, v.first_seen, v.last_seen, v.rolled_back,\n                (SELECT h.version FROM heartbeats h WHERE h.agent_id = v.agent_id) AS current_version\n         \n  FROM agent_versions v\n  JOIN agents a ON a.id = v.agent_id\n  JOIN tenants t ON t.id = a.tenant_id\n  WHERE v.product = ?1 AND v.version = ?2 AND a.revoked_at IS NULL\n    AND COALESCE(a.channel_override, CASE WHEN t.demo = 1 THEN 'canary' ELSE 'stable' END) = 'canary'",
+  "[\"p\",\"2.0\"]",
+  "SELECT m.agent_id, m.name, m.state FROM agent_modules m WHERE m.agent_id IN (SELECT v.agent_id \n  FROM agent_versions v\n  JOIN agents a ON a.id = v.agent_id\n  JOIN tenants t ON t.id = a.tenant_id\n  WHERE v.product = ?1 AND v.version = ?2 AND a.revoked_at IS NULL\n    AND COALESCE(a.channel_override, CASE WHEN t.demo = 1 THEN 'canary' ELSE 'stable' END) = 'canary')",
+  "[\"p\",\"2.0\"]",
+  "batch",
+  "SELECT v.agent_id, v.first_seen, v.last_seen, v.rolled_back,\n                (SELECT h.version FROM heartbeats h WHERE h.agent_id = v.agent_id) AS current_version\n         \n  FROM agent_versions v\n  JOIN agents a ON a.id = v.agent_id\n  JOIN tenants t ON t.id = a.tenant_id\n  WHERE v.product = ?1 AND v.version = ?2 AND a.revoked_at IS NULL\n    AND COALESCE(a.channel_override, CASE WHEN t.demo = 1 THEN 'canary' ELSE 'stable' END) = 'canary'",
+  "[\"p\",\"1.0\"]",
+  "SELECT m.agent_id, m.name, m.state FROM agent_modules m WHERE m.agent_id IN (SELECT v.agent_id \n  FROM agent_versions v\n  JOIN agents a ON a.id = v.agent_id\n  JOIN tenants t ON t.id = a.tenant_id\n  WHERE v.product = ?1 AND v.version = ?2 AND a.revoked_at IS NULL\n    AND COALESCE(a.channel_override, CASE WHEN t.demo = 1 THEN 'canary' ELSE 'stable' END) = 'canary')",
+  "[\"p\",\"1.0\"]",
+  "batch",
+  "SELECT v.agent_id, v.first_seen, v.last_seen, v.rolled_back,\n                (SELECT h.version FROM heartbeats h WHERE h.agent_id = v.agent_id) AS current_version\n         \n  FROM agent_versions v\n  JOIN agents a ON a.id = v.agent_id\n  JOIN tenants t ON t.id = a.tenant_id\n  WHERE v.product = ?1 AND v.version = ?2 AND a.revoked_at IS NULL\n    AND COALESCE(a.channel_override, CASE WHEN t.demo = 1 THEN 'canary' ELSE 'stable' END) = 'canary'",
+  "[\"zz\",\"9\"]",
+  "SELECT m.agent_id, m.name, m.state FROM agent_modules m WHERE m.agent_id IN (SELECT v.agent_id \n  FROM agent_versions v\n  JOIN agents a ON a.id = v.agent_id\n  JOIN tenants t ON t.id = a.tenant_id\n  WHERE v.product = ?1 AND v.version = ?2 AND a.revoked_at IS NULL\n    AND COALESCE(a.channel_override, CASE WHEN t.demo = 1 THEN 'canary' ELSE 'stable' END) = 'canary')",
+  "[\"zz\",\"9\"]",
+  "batch",
+  "SELECT rv.fingerprint FROM report_versions rv\n       WHERE rv.version = ?1 AND rv.severity IN ('error', 'critical')\n         AND NOT (EXISTS (SELECT 1 FROM reports r WHERE r.fingerprint = rv.fingerprint)\n                  AND NOT EXISTS (SELECT 1 FROM reports r JOIN agents a ON a.id = r.agent_id\n                                  WHERE r.fingerprint = rv.fingerprint AND a.revoked_at IS NULL))\n         AND (?2 IS NULL OR NOT EXISTS (SELECT 1 FROM reports r WHERE r.fingerprint = rv.fingerprint AND r.first_seen < ?2))",
+  "[\"2.0\",null]",
+  "SELECT rv.fingerprint FROM report_versions rv\n       WHERE rv.version = ?1 AND rv.severity IN ('error', 'critical')\n         AND NOT (EXISTS (SELECT 1 FROM reports r WHERE r.fingerprint = rv.fingerprint)\n                  AND NOT EXISTS (SELECT 1 FROM reports r JOIN agents a ON a.id = r.agent_id\n                                  WHERE r.fingerprint = rv.fingerprint AND a.revoked_at IS NULL))\n         AND (?2 IS NULL OR NOT EXISTS (SELECT 1 FROM reports r WHERE r.fingerprint = rv.fingerprint AND r.first_seen < ?2))",
+  "[\"2.0\",20]",
+  "SELECT rv.fingerprint FROM report_versions rv\n       WHERE rv.version = ?1 AND rv.severity IN ('error', 'critical')\n         AND NOT (EXISTS (SELECT 1 FROM reports r WHERE r.fingerprint = rv.fingerprint)\n                  AND NOT EXISTS (SELECT 1 FROM reports r JOIN agents a ON a.id = r.agent_id\n                                  WHERE r.fingerprint = rv.fingerprint AND a.revoked_at IS NULL))\n         AND (?2 IS NULL OR NOT EXISTS (SELECT 1 FROM reports r WHERE r.fingerprint = rv.fingerprint AND r.first_seen < ?2))",
+  "[\"2.0\",1]",
+  "SELECT fingerprint FROM report_versions WHERE version = ?1",
+  "[\"2.0\"]",
+  "SELECT fingerprint FROM report_versions WHERE version = ?1",
+  "[\"1.0\"]",
+  "SELECT rv.fingerprint FROM report_versions rv\n       WHERE rv.version = ?1 AND rv.severity IN ('error', 'critical')\n         AND NOT (EXISTS (SELECT 1 FROM reports r WHERE r.fingerprint = rv.fingerprint)\n                  AND NOT EXISTS (SELECT 1 FROM reports r JOIN agents a ON a.id = r.agent_id\n                                  WHERE r.fingerprint = rv.fingerprint AND a.revoked_at IS NULL))\n         AND (?2 IS NULL OR NOT EXISTS (SELECT 1 FROM reports r WHERE r.fingerprint = rv.fingerprint AND r.first_seen < ?2))",
+  "[\"9\",null]",
+  "INSERT INTO releases (product, version, channel, manifest, published_at, created_at)\n         VALUES (?1, ?2, 'stable', ?3, ?4, ?5)\n         ON CONFLICT (product, version, channel) DO UPDATE SET manifest = excluded.manifest,\n           published_at = excluded.published_at, created_at = excluded.created_at",
+  "[\"p\",\"1.5\",\"{\\\"m\\\":\\\"ü\\\"}\",100,100]",
+  "INSERT INTO promotions (id, product, version, forced, reason, checks, promoted_at, bump)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"pr1\",\"p\",\"1.5\",0,null,\"[]\",100,\"minor\"]",
+  "batch",
+  "INSERT INTO releases (product, version, channel, manifest, published_at, created_at)\n         VALUES (?1, ?2, 'stable', ?3, ?4, ?5)\n         ON CONFLICT (product, version, channel) DO UPDATE SET manifest = excluded.manifest,\n           published_at = excluded.published_at, created_at = excluded.created_at",
+  "[\"p\",\"1.5\",\"{\\\"n\\\":2}\",200,200]",
+  "INSERT INTO promotions (id, product, version, forced, reason, checks, promoted_at, bump)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"pr2\",\"p\",\"1.5\",1,\"because ü\",\"[]\",200,\"minor\"]",
+  "batch",
+  "INSERT INTO releases (product, version, channel, manifest, published_at, created_at)\n         VALUES (?1, ?2, 'stable', ?3, ?4, ?5)\n         ON CONFLICT (product, version, channel) DO UPDATE SET manifest = excluded.manifest,\n           published_at = excluded.published_at, created_at = excluded.created_at",
+  "[\"p\",\"2.0\",\"{\\\"m\\\":\\\"ü\\\"}\",300,10]",
+  "INSERT INTO promotions (id, product, version, forced, reason, checks, promoted_at, bump)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"pr1\",\"p\",\"2.0\",0,null,\"[]\",100,\"minor\"]",
+  "batch",
+  "INSERT INTO releases (product, version, channel, manifest, published_at, created_at)\n         VALUES (?1, ?2, 'stable', ?3, ?4, ?5)\n         ON CONFLICT (product, version, channel) DO UPDATE SET manifest = excluded.manifest,\n           published_at = excluded.published_at, created_at = excluded.created_at",
+  "[\"p\",\"3.0\",\"{\\\"m\\\":\\\"ü\\\"}\",10,10]",
+  "INSERT INTO promotions (id, product, version, forced, reason, checks, promoted_at, bump)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"pr3\",\"p\",\"1.5\",0,null,\"[]\",100,\"weird\"]",
+  "batch",
+  "SELECT * FROM promotions WHERE product = ?1 AND version = ?2 ORDER BY promoted_at DESC",
+  "[\"p\",\"1.5\"]",
+  "SELECT * FROM promotions WHERE product = ?1 AND version = ?2 ORDER BY promoted_at DESC",
+  "[\"p\",\"2.0\"]",
+  "SELECT * FROM promotions WHERE product = ?1 AND version = ?2 ORDER BY promoted_at DESC",
+  "[\"zz\",\"1\"]",
+  "SELECT r.product, r.version, r.channel, r.published_at, r.created_at,\n              EXISTS (SELECT 1 FROM release_pauses p WHERE p.product = r.product AND p.version = r.version) AS paused\n       FROM releases r ORDER BY r.product, r.published_at DESC, r.channel LIMIT 200",
+  "SELECT * FROM releases WHERE product = ?1 AND version = ?2 AND channel = ?3",
+  "[\"p\",\"3.0\",\"stable\"]"
+ ],
+ "dump": {
+  "releases": [
+   {
+    "product": "p",
+    "version": "0.9",
+    "channel": "canary",
+    "manifest": "{\"m\":\"ü\"}",
+    "published_at": 5,
+    "created_at": 10
+   },
+   {
+    "product": "p",
+    "version": "1.0",
+    "channel": "stable",
+    "manifest": "{\"v\":2}",
+    "published_at": 12,
+    "created_at": 13
+   },
+   {
+    "product": "p",
+    "version": "1.5",
+    "channel": "stable",
+    "manifest": "{\"n\":2}",
+    "published_at": 200,
+    "created_at": 200
+   },
+   {
+    "product": "p",
+    "version": "2.0",
+    "channel": "canary",
+    "manifest": "{\"m\":\"ü\"}",
+    "published_at": 30,
+    "created_at": 10
+   }
+  ],
+  "promotions": [
+   {
+    "id": "pr1",
+    "product": "p",
+    "version": "1.5",
+    "forced": 0,
+    "reason": null,
+    "checks": "[]",
+    "promoted_at": 100,
+    "bump": "minor"
+   },
+   {
+    "id": "pr2",
+    "product": "p",
+    "version": "1.5",
+    "forced": 1,
+    "reason": "because ü",
+    "checks": "[]",
+    "promoted_at": 200,
+    "bump": "minor"
+   }
+  ]
+ }
+}
