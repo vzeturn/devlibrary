@@ -1,0 +1,821 @@
+{
+ "steps": [
+  [
+   "bumpRate",
+   "ip1",
+   1
+  ],
+  [
+   "bumpRate",
+   "ip1",
+   1
+  ],
+  [
+   "bumpRate",
+   "ip2",
+   1
+  ],
+  [
+   "bumpRate",
+   "ip1",
+   2
+  ],
+  [
+   "storeInstallReport",
+   {
+    "install_id": "i1",
+    "outcome": "failure",
+    "step": "download",
+    "exit_code": 1,
+    "old_version": "1.0",
+    "new_version": "2.0",
+    "channel": "stable",
+    "target": "win",
+    "os": "w10",
+    "ps_version": "5.1"
+   },
+   {
+    "id": "r1",
+    "now": 100,
+    "ipHash": "ip1",
+    "fingerprint": "fp1",
+    "normalized": "norm err",
+    "error": "err ü",
+    "logTail": "tail",
+    "tenantId": "t1",
+    "siteId": "s1"
+   }
+  ],
+  [
+   "storeInstallReport",
+   {
+    "install_id": "i2",
+    "outcome": "failure",
+    "step": "download",
+    "exit_code": 1,
+    "old_version": "1.0",
+    "new_version": "2.0",
+    "channel": "stable",
+    "target": "win",
+    "os": "w10",
+    "ps_version": "5.1"
+   },
+   {
+    "id": "r2",
+    "now": 200,
+    "ipHash": "ip1",
+    "fingerprint": "fp1",
+    "normalized": "norm err",
+    "error": "err ü",
+    "logTail": "tail",
+    "tenantId": null,
+    "siteId": null
+   }
+  ],
+  [
+   "storeInstallReport",
+   {
+    "install_id": "i3",
+    "outcome": "success",
+    "step": "done",
+    "exit_code": 0,
+    "old_version": "1.0",
+    "new_version": "2.0",
+    "channel": "stable",
+    "target": "win",
+    "os": "w10",
+    "ps_version": "5.1"
+   },
+   {
+    "id": "r3",
+    "now": 300,
+    "ipHash": "ip1",
+    "fingerprint": "fp0",
+    "normalized": "norm err",
+    "error": "err ü",
+    "logTail": "tail",
+    "tenantId": "t1",
+    "siteId": "s1"
+   }
+  ],
+  [
+   "storeInstallReport",
+   {
+    "install_id": "i4",
+    "outcome": "failure",
+    "step": "download",
+    "exit_code": 1,
+    "old_version": "0.9",
+    "new_version": "",
+    "channel": "stable",
+    "target": "win",
+    "os": "w10",
+    "ps_version": "5.1"
+   },
+   {
+    "id": "r4",
+    "now": 400,
+    "ipHash": "ip1",
+    "fingerprint": "fp2",
+    "normalized": "norm err",
+    "error": "err ü",
+    "logTail": "tail",
+    "tenantId": "t2",
+    "siteId": "s1"
+   }
+  ],
+  [
+   "storeInstallReport",
+   {
+    "install_id": "i5",
+    "outcome": "success",
+    "step": "download",
+    "exit_code": 1,
+    "old_version": "1.0",
+    "new_version": "2.0",
+    "channel": "stable",
+    "target": "win",
+    "os": "w10",
+    "ps_version": "5.1"
+   },
+   {
+    "id": "r3",
+    "now": 500,
+    "ipHash": "ip1",
+    "fingerprint": "fp1",
+    "normalized": "norm err",
+    "error": "err ü",
+    "logTail": "tail",
+    "tenantId": "t1",
+    "siteId": "s1"
+   }
+  ],
+  [
+   "markRtNotified",
+   "fp1",
+   3
+  ],
+  [
+   "markRtNotified",
+   "nope",
+   1
+  ],
+  [
+   "listInstallReports",
+   {
+    "limit": 50
+   }
+  ],
+  [
+   "listInstallReports",
+   {
+    "limit": 50,
+    "tenant_id": "t1"
+   }
+  ],
+  [
+   "listInstallReports",
+   {
+    "limit": 50,
+    "since": 300
+   }
+  ],
+  [
+   "listInstallReports",
+   {
+    "limit": 50,
+    "outcome": "success"
+   }
+  ],
+  [
+   "listInstallReports",
+   {
+    "limit": 50,
+    "fingerprint": "fp1"
+   }
+  ],
+  [
+   "listInstallReports",
+   {
+    "limit": 2
+   }
+  ],
+  [
+   "listInstallReports",
+   {
+    "limit": 50,
+    "since": 0,
+    "tenant_id": "zz"
+   }
+  ],
+  [
+   "listInstallFailures",
+   null,
+   10
+  ],
+  [
+   "listInstallFailures",
+   300,
+   10
+  ],
+  [
+   "listInstallFailures",
+   0,
+   1
+  ],
+  [
+   "listInstallFailures",
+   9999,
+   10
+  ],
+  [
+   "pruneRate",
+   2
+  ],
+  [
+   "pruneRate",
+   2
+  ],
+  [
+   "pruneRate",
+   0
+  ],
+  [
+   "bumpRate",
+   "ip1",
+   1
+  ]
+ ],
+ "out": [
+  {
+   "v": 1
+  },
+  {
+   "v": 2
+  },
+  {
+   "v": 1
+  },
+  {
+   "v": 1
+  },
+  {
+   "v": {
+    "isNew": true,
+    "count": 1
+   }
+  },
+  {
+   "v": {
+    "isNew": false,
+    "count": 2
+   }
+  },
+  {
+   "v": {
+    "isNew": false,
+    "count": 0
+   }
+  },
+  {
+   "v": {
+    "isNew": true,
+    "count": 1
+   }
+  },
+  {
+   "e": "UNIQUE constraint failed: install_reports.id"
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": [
+    {
+     "id": "r4",
+     "received_at": 400,
+     "install_id": "i4",
+     "outcome": "failure",
+     "step": "download",
+     "exit_code": 1,
+     "error": "err ü",
+     "fingerprint": "fp2",
+     "old_version": "0.9",
+     "new_version": "",
+     "channel": "stable",
+     "target": "win",
+     "os": "w10",
+     "ps_version": "5.1",
+     "tenant_id": "t2",
+     "site_id": "s1",
+     "log_tail": "tail"
+    },
+    {
+     "id": "r3",
+     "received_at": 300,
+     "install_id": "i3",
+     "outcome": "success",
+     "step": "done",
+     "exit_code": 0,
+     "error": "err ü",
+     "fingerprint": "fp0",
+     "old_version": "1.0",
+     "new_version": "2.0",
+     "channel": "stable",
+     "target": "win",
+     "os": "w10",
+     "ps_version": "5.1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "log_tail": "tail"
+    },
+    {
+     "id": "r2",
+     "received_at": 200,
+     "install_id": "i2",
+     "outcome": "failure",
+     "step": "download",
+     "exit_code": 1,
+     "error": "err ü",
+     "fingerprint": "fp1",
+     "old_version": "1.0",
+     "new_version": "2.0",
+     "channel": "stable",
+     "target": "win",
+     "os": "w10",
+     "ps_version": "5.1",
+     "tenant_id": null,
+     "site_id": null,
+     "log_tail": "tail"
+    },
+    {
+     "id": "r1",
+     "received_at": 100,
+     "install_id": "i1",
+     "outcome": "failure",
+     "step": "download",
+     "exit_code": 1,
+     "error": "err ü",
+     "fingerprint": "fp1",
+     "old_version": "1.0",
+     "new_version": "2.0",
+     "channel": "stable",
+     "target": "win",
+     "os": "w10",
+     "ps_version": "5.1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "log_tail": "tail"
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": "r3",
+     "received_at": 300,
+     "install_id": "i3",
+     "outcome": "success",
+     "step": "done",
+     "exit_code": 0,
+     "error": "err ü",
+     "fingerprint": "fp0",
+     "old_version": "1.0",
+     "new_version": "2.0",
+     "channel": "stable",
+     "target": "win",
+     "os": "w10",
+     "ps_version": "5.1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "log_tail": "tail"
+    },
+    {
+     "id": "r1",
+     "received_at": 100,
+     "install_id": "i1",
+     "outcome": "failure",
+     "step": "download",
+     "exit_code": 1,
+     "error": "err ü",
+     "fingerprint": "fp1",
+     "old_version": "1.0",
+     "new_version": "2.0",
+     "channel": "stable",
+     "target": "win",
+     "os": "w10",
+     "ps_version": "5.1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "log_tail": "tail"
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": "r4",
+     "received_at": 400,
+     "install_id": "i4",
+     "outcome": "failure",
+     "step": "download",
+     "exit_code": 1,
+     "error": "err ü",
+     "fingerprint": "fp2",
+     "old_version": "0.9",
+     "new_version": "",
+     "channel": "stable",
+     "target": "win",
+     "os": "w10",
+     "ps_version": "5.1",
+     "tenant_id": "t2",
+     "site_id": "s1",
+     "log_tail": "tail"
+    },
+    {
+     "id": "r3",
+     "received_at": 300,
+     "install_id": "i3",
+     "outcome": "success",
+     "step": "done",
+     "exit_code": 0,
+     "error": "err ü",
+     "fingerprint": "fp0",
+     "old_version": "1.0",
+     "new_version": "2.0",
+     "channel": "stable",
+     "target": "win",
+     "os": "w10",
+     "ps_version": "5.1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "log_tail": "tail"
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": "r3",
+     "received_at": 300,
+     "install_id": "i3",
+     "outcome": "success",
+     "step": "done",
+     "exit_code": 0,
+     "error": "err ü",
+     "fingerprint": "fp0",
+     "old_version": "1.0",
+     "new_version": "2.0",
+     "channel": "stable",
+     "target": "win",
+     "os": "w10",
+     "ps_version": "5.1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "log_tail": "tail"
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": "r2",
+     "received_at": 200,
+     "install_id": "i2",
+     "outcome": "failure",
+     "step": "download",
+     "exit_code": 1,
+     "error": "err ü",
+     "fingerprint": "fp1",
+     "old_version": "1.0",
+     "new_version": "2.0",
+     "channel": "stable",
+     "target": "win",
+     "os": "w10",
+     "ps_version": "5.1",
+     "tenant_id": null,
+     "site_id": null,
+     "log_tail": "tail"
+    },
+    {
+     "id": "r1",
+     "received_at": 100,
+     "install_id": "i1",
+     "outcome": "failure",
+     "step": "download",
+     "exit_code": 1,
+     "error": "err ü",
+     "fingerprint": "fp1",
+     "old_version": "1.0",
+     "new_version": "2.0",
+     "channel": "stable",
+     "target": "win",
+     "os": "w10",
+     "ps_version": "5.1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "log_tail": "tail"
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": "r4",
+     "received_at": 400,
+     "install_id": "i4",
+     "outcome": "failure",
+     "step": "download",
+     "exit_code": 1,
+     "error": "err ü",
+     "fingerprint": "fp2",
+     "old_version": "0.9",
+     "new_version": "",
+     "channel": "stable",
+     "target": "win",
+     "os": "w10",
+     "ps_version": "5.1",
+     "tenant_id": "t2",
+     "site_id": "s1",
+     "log_tail": "tail"
+    },
+    {
+     "id": "r3",
+     "received_at": 300,
+     "install_id": "i3",
+     "outcome": "success",
+     "step": "done",
+     "exit_code": 0,
+     "error": "err ü",
+     "fingerprint": "fp0",
+     "old_version": "1.0",
+     "new_version": "2.0",
+     "channel": "stable",
+     "target": "win",
+     "os": "w10",
+     "ps_version": "5.1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "log_tail": "tail"
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": [
+    {
+     "fingerprint": "fp2",
+     "step": "download",
+     "error": "norm err",
+     "first_seen": 400,
+     "last_seen": 400,
+     "count": 1,
+     "last_tenant": "t2",
+     "last_version": "0.9",
+     "rt_notified_count": 0
+    },
+    {
+     "fingerprint": "fp1",
+     "step": "download",
+     "error": "norm err",
+     "first_seen": 100,
+     "last_seen": 200,
+     "count": 2,
+     "last_tenant": "t1",
+     "last_version": "2.0",
+     "rt_notified_count": 3
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "fingerprint": "fp2",
+     "step": "download",
+     "error": "norm err",
+     "first_seen": 400,
+     "last_seen": 400,
+     "count": 1,
+     "last_tenant": "t2",
+     "last_version": "0.9",
+     "rt_notified_count": 0
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "fingerprint": "fp2",
+     "step": "download",
+     "error": "norm err",
+     "first_seen": 400,
+     "last_seen": 400,
+     "count": 1,
+     "last_tenant": "t2",
+     "last_version": "0.9",
+     "rt_notified_count": 0
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": 1
+  }
+ ],
+ "log": [
+  "INSERT INTO install_report_rate (ip_hash, bucket, n) VALUES (?1, ?2, 1)\n       ON CONFLICT (ip_hash, bucket) DO UPDATE SET n = n + 1 RETURNING n",
+  "[\"ip1\",1]",
+  "INSERT INTO install_report_rate (ip_hash, bucket, n) VALUES (?1, ?2, 1)\n       ON CONFLICT (ip_hash, bucket) DO UPDATE SET n = n + 1 RETURNING n",
+  "[\"ip1\",1]",
+  "INSERT INTO install_report_rate (ip_hash, bucket, n) VALUES (?1, ?2, 1)\n       ON CONFLICT (ip_hash, bucket) DO UPDATE SET n = n + 1 RETURNING n",
+  "[\"ip2\",1]",
+  "INSERT INTO install_report_rate (ip_hash, bucket, n) VALUES (?1, ?2, 1)\n       ON CONFLICT (ip_hash, bucket) DO UPDATE SET n = n + 1 RETURNING n",
+  "[\"ip1\",2]",
+  "INSERT INTO install_reports (id, received_at, install_id, outcome, step, exit_code, error, fingerprint, old_version, new_version,\n                                    channel, target, os, ps_version, tenant_id, site_id, log_tail, ip_hash)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
+  "[\"r1\",100,\"i1\",\"failure\",\"download\",1,\"err ü\",\"fp1\",\"1.0\",\"2.0\",\"stable\",\"win\",\"w10\",\"5.1\",\"t1\",\"s1\",\"tail\",\"ip1\"]",
+  "INSERT INTO install_failures (fingerprint, step, error, first_seen, last_seen, count, last_tenant, last_version)\n       VALUES (?1, ?2, ?3, ?4, ?4, 1, ?5, ?6)\n       ON CONFLICT (fingerprint) DO UPDATE SET count = count + 1, last_seen = excluded.last_seen,\n         last_tenant = COALESCE(excluded.last_tenant, install_failures.last_tenant), last_version = excluded.last_version\n       RETURNING count",
+  "[\"fp1\",\"download\",\"norm err\",100,\"t1\",\"2.0\"]",
+  "INSERT INTO install_reports (id, received_at, install_id, outcome, step, exit_code, error, fingerprint, old_version, new_version,\n                                    channel, target, os, ps_version, tenant_id, site_id, log_tail, ip_hash)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
+  "[\"r2\",200,\"i2\",\"failure\",\"download\",1,\"err ü\",\"fp1\",\"1.0\",\"2.0\",\"stable\",\"win\",\"w10\",\"5.1\",null,null,\"tail\",\"ip1\"]",
+  "INSERT INTO install_failures (fingerprint, step, error, first_seen, last_seen, count, last_tenant, last_version)\n       VALUES (?1, ?2, ?3, ?4, ?4, 1, ?5, ?6)\n       ON CONFLICT (fingerprint) DO UPDATE SET count = count + 1, last_seen = excluded.last_seen,\n         last_tenant = COALESCE(excluded.last_tenant, install_failures.last_tenant), last_version = excluded.last_version\n       RETURNING count",
+  "[\"fp1\",\"download\",\"norm err\",200,null,\"2.0\"]",
+  "INSERT INTO install_reports (id, received_at, install_id, outcome, step, exit_code, error, fingerprint, old_version, new_version,\n                                    channel, target, os, ps_version, tenant_id, site_id, log_tail, ip_hash)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
+  "[\"r3\",300,\"i3\",\"success\",\"done\",0,\"err ü\",\"fp0\",\"1.0\",\"2.0\",\"stable\",\"win\",\"w10\",\"5.1\",\"t1\",\"s1\",\"tail\",\"ip1\"]",
+  "INSERT INTO install_reports (id, received_at, install_id, outcome, step, exit_code, error, fingerprint, old_version, new_version,\n                                    channel, target, os, ps_version, tenant_id, site_id, log_tail, ip_hash)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
+  "[\"r4\",400,\"i4\",\"failure\",\"download\",1,\"err ü\",\"fp2\",\"0.9\",\"\",\"stable\",\"win\",\"w10\",\"5.1\",\"t2\",\"s1\",\"tail\",\"ip1\"]",
+  "INSERT INTO install_failures (fingerprint, step, error, first_seen, last_seen, count, last_tenant, last_version)\n       VALUES (?1, ?2, ?3, ?4, ?4, 1, ?5, ?6)\n       ON CONFLICT (fingerprint) DO UPDATE SET count = count + 1, last_seen = excluded.last_seen,\n         last_tenant = COALESCE(excluded.last_tenant, install_failures.last_tenant), last_version = excluded.last_version\n       RETURNING count",
+  "[\"fp2\",\"download\",\"norm err\",400,\"t2\",\"0.9\"]",
+  "INSERT INTO install_reports (id, received_at, install_id, outcome, step, exit_code, error, fingerprint, old_version, new_version,\n                                    channel, target, os, ps_version, tenant_id, site_id, log_tail, ip_hash)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
+  "[\"r3\",500,\"i5\",\"success\",\"download\",1,\"err ü\",\"fp1\",\"1.0\",\"2.0\",\"stable\",\"win\",\"w10\",\"5.1\",\"t1\",\"s1\",\"tail\",\"ip1\"]",
+  "UPDATE install_failures SET rt_notified_count = ?1 WHERE fingerprint = ?2",
+  "[3,\"fp1\"]",
+  "UPDATE install_failures SET rt_notified_count = ?1 WHERE fingerprint = ?2",
+  "[1,\"nope\"]",
+  "SELECT id, received_at, install_id, outcome, step, exit_code, error, fingerprint, old_version, new_version, channel, target, os,\n              ps_version, tenant_id, site_id, log_tail\n       FROM install_reports\n       WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR received_at >= ?2) AND (?3 IS NULL OR outcome = ?3)\n         AND (?4 IS NULL OR fingerprint = ?4)\n       ORDER BY received_at DESC LIMIT ?5",
+  "[null,null,null,null,50]",
+  "SELECT id, received_at, install_id, outcome, step, exit_code, error, fingerprint, old_version, new_version, channel, target, os,\n              ps_version, tenant_id, site_id, log_tail\n       FROM install_reports\n       WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR received_at >= ?2) AND (?3 IS NULL OR outcome = ?3)\n         AND (?4 IS NULL OR fingerprint = ?4)\n       ORDER BY received_at DESC LIMIT ?5",
+  "[\"t1\",null,null,null,50]",
+  "SELECT id, received_at, install_id, outcome, step, exit_code, error, fingerprint, old_version, new_version, channel, target, os,\n              ps_version, tenant_id, site_id, log_tail\n       FROM install_reports\n       WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR received_at >= ?2) AND (?3 IS NULL OR outcome = ?3)\n         AND (?4 IS NULL OR fingerprint = ?4)\n       ORDER BY received_at DESC LIMIT ?5",
+  "[null,300,null,null,50]",
+  "SELECT id, received_at, install_id, outcome, step, exit_code, error, fingerprint, old_version, new_version, channel, target, os,\n              ps_version, tenant_id, site_id, log_tail\n       FROM install_reports\n       WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR received_at >= ?2) AND (?3 IS NULL OR outcome = ?3)\n         AND (?4 IS NULL OR fingerprint = ?4)\n       ORDER BY received_at DESC LIMIT ?5",
+  "[null,null,\"success\",null,50]",
+  "SELECT id, received_at, install_id, outcome, step, exit_code, error, fingerprint, old_version, new_version, channel, target, os,\n              ps_version, tenant_id, site_id, log_tail\n       FROM install_reports\n       WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR received_at >= ?2) AND (?3 IS NULL OR outcome = ?3)\n         AND (?4 IS NULL OR fingerprint = ?4)\n       ORDER BY received_at DESC LIMIT ?5",
+  "[null,null,null,\"fp1\",50]",
+  "SELECT id, received_at, install_id, outcome, step, exit_code, error, fingerprint, old_version, new_version, channel, target, os,\n              ps_version, tenant_id, site_id, log_tail\n       FROM install_reports\n       WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR received_at >= ?2) AND (?3 IS NULL OR outcome = ?3)\n         AND (?4 IS NULL OR fingerprint = ?4)\n       ORDER BY received_at DESC LIMIT ?5",
+  "[null,null,null,null,2]",
+  "SELECT id, received_at, install_id, outcome, step, exit_code, error, fingerprint, old_version, new_version, channel, target, os,\n              ps_version, tenant_id, site_id, log_tail\n       FROM install_reports\n       WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR received_at >= ?2) AND (?3 IS NULL OR outcome = ?3)\n         AND (?4 IS NULL OR fingerprint = ?4)\n       ORDER BY received_at DESC LIMIT ?5",
+  "[\"zz\",0,null,null,50]",
+  "SELECT * FROM install_failures WHERE (?1 IS NULL OR last_seen >= ?1) ORDER BY last_seen DESC LIMIT ?2",
+  "[null,10]",
+  "SELECT * FROM install_failures WHERE (?1 IS NULL OR last_seen >= ?1) ORDER BY last_seen DESC LIMIT ?2",
+  "[300,10]",
+  "SELECT * FROM install_failures WHERE (?1 IS NULL OR last_seen >= ?1) ORDER BY last_seen DESC LIMIT ?2",
+  "[0,1]",
+  "SELECT * FROM install_failures WHERE (?1 IS NULL OR last_seen >= ?1) ORDER BY last_seen DESC LIMIT ?2",
+  "[9999,10]",
+  "DELETE FROM install_report_rate WHERE bucket < ?1",
+  "[2]",
+  "DELETE FROM install_report_rate WHERE bucket < ?1",
+  "[2]",
+  "DELETE FROM install_report_rate WHERE bucket < ?1",
+  "[0]",
+  "INSERT INTO install_report_rate (ip_hash, bucket, n) VALUES (?1, ?2, 1)\n       ON CONFLICT (ip_hash, bucket) DO UPDATE SET n = n + 1 RETURNING n",
+  "[\"ip1\",1]"
+ ],
+ "dump": {
+  "install_reports": [
+   {
+    "id": "r1",
+    "received_at": 100,
+    "install_id": "i1",
+    "outcome": "failure",
+    "step": "download",
+    "exit_code": 1,
+    "error": "err ü",
+    "fingerprint": "fp1",
+    "old_version": "1.0",
+    "new_version": "2.0",
+    "channel": "stable",
+    "target": "win",
+    "os": "w10",
+    "ps_version": "5.1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "log_tail": "tail",
+    "ip_hash": "ip1"
+   },
+   {
+    "id": "r2",
+    "received_at": 200,
+    "install_id": "i2",
+    "outcome": "failure",
+    "step": "download",
+    "exit_code": 1,
+    "error": "err ü",
+    "fingerprint": "fp1",
+    "old_version": "1.0",
+    "new_version": "2.0",
+    "channel": "stable",
+    "target": "win",
+    "os": "w10",
+    "ps_version": "5.1",
+    "tenant_id": null,
+    "site_id": null,
+    "log_tail": "tail",
+    "ip_hash": "ip1"
+   },
+   {
+    "id": "r3",
+    "received_at": 300,
+    "install_id": "i3",
+    "outcome": "success",
+    "step": "done",
+    "exit_code": 0,
+    "error": "err ü",
+    "fingerprint": "fp0",
+    "old_version": "1.0",
+    "new_version": "2.0",
+    "channel": "stable",
+    "target": "win",
+    "os": "w10",
+    "ps_version": "5.1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "log_tail": "tail",
+    "ip_hash": "ip1"
+   },
+   {
+    "id": "r4",
+    "received_at": 400,
+    "install_id": "i4",
+    "outcome": "failure",
+    "step": "download",
+    "exit_code": 1,
+    "error": "err ü",
+    "fingerprint": "fp2",
+    "old_version": "0.9",
+    "new_version": "",
+    "channel": "stable",
+    "target": "win",
+    "os": "w10",
+    "ps_version": "5.1",
+    "tenant_id": "t2",
+    "site_id": "s1",
+    "log_tail": "tail",
+    "ip_hash": "ip1"
+   }
+  ],
+  "install_failures": [
+   {
+    "fingerprint": "fp1",
+    "step": "download",
+    "error": "norm err",
+    "first_seen": 100,
+    "last_seen": 200,
+    "count": 2,
+    "last_tenant": "t1",
+    "last_version": "2.0",
+    "rt_notified_count": 3
+   },
+   {
+    "fingerprint": "fp2",
+    "step": "download",
+    "error": "norm err",
+    "first_seen": 400,
+    "last_seen": 400,
+    "count": 1,
+    "last_tenant": "t2",
+    "last_version": "0.9",
+    "rt_notified_count": 0
+   }
+  ],
+  "install_report_rate": [
+   {
+    "ip_hash": "ip1",
+    "bucket": 1,
+    "n": 1
+   },
+   {
+    "ip_hash": "ip1",
+    "bucket": 2,
+    "n": 1
+   }
+  ]
+ }
+}
