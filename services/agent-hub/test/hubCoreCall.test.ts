@@ -11,6 +11,8 @@ import repoGolden from './golden/hostIoRepo.json';
 import golden16 from './golden/hostIoRepo16.json';
 import golden17 from './golden/hostIoRepo17.json';
 import golden17b from './golden/hostIoRepo17b.json';
+import golden17c from './golden/hostIoRepo17c.json';
+import * as reports from '../src/repo/reports';
 import * as heartbeats from '../src/repo/heartbeats';
 import * as sites from '../src/repo/sites';
 import * as selftest from '../src/repo/selftest';
@@ -117,3 +119,6 @@ it('host-IO repo modules, slice 17 (selftest, commands, edge certs), match the c
 
 it('host-IO repo modules, slice 17 (heartbeats, sites), match the captured old TS', () =>
   replay17(golden17b, [heartbeats, sites], ['heartbeats', 'agent_modules', 'agent_versions', 'agents', 'agent_surveys', 'site_requirements'] ));
+
+it('host-IO repo modules, slice 17 (reports), match the captured old TS', () =>
+  replay17(golden17c, [reports], ['reports', 'report_versions']));

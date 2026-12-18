@@ -1,0 +1,749 @@
+{
+ "steps": [
+  [
+   "$exec",
+   "INSERT INTO tenants (id,name,demo,created_at,updated_at) VALUES ('t1','T1',0,1,1),('t2','T2',0,1,1)"
+  ],
+  [
+   "$exec",
+   "INSERT INTO agents (id,tenant_id,site_id,public_key,hostname,os,arch,version,heartbeat_seconds,enrolled_at,revoked_at) VALUES ('a1','t1','s1','k1','h1','win','x64','1.0.0',30,10,NULL),('a2','t2','s1','k2','h2','win','x64','1.0.0',30,11,NULL)"
+  ],
+  [
+   "upsertReports",
+   "a1",
+   "t1",
+   [
+    {
+     "fingerprint": "f1",
+     "severity": "warning",
+     "module": "sync",
+     "code": "E1",
+     "command": "run",
+     "message": "m ü",
+     "context": {
+      "k": [
+       1,
+       2
+      ],
+      "s": "x"
+     },
+     "first_seen": 10,
+     "last_seen": 20,
+     "count": 1,
+     "agent_version": "1.0.0"
+    },
+    {
+     "fingerprint": "f2",
+     "severity": "info",
+     "module": "sync",
+     "code": "E1",
+     "command": "run",
+     "message": "m ü",
+     "context": {
+      "k": [
+       1,
+       2
+      ],
+      "s": "x"
+     },
+     "first_seen": 10,
+     "last_seen": 20,
+     "count": 1,
+     "agent_version": "1.0.0",
+     "os": "win",
+     "hostname": "h"
+    }
+   ],
+   100
+  ],
+  [
+   "upsertReports",
+   "a1",
+   "t1",
+   [
+    {
+     "fingerprint": "f1",
+     "severity": "critical",
+     "module": "sync",
+     "code": "E1",
+     "command": "run",
+     "message": "m ü",
+     "context": {
+      "k": [
+       1,
+       2
+      ],
+      "s": "x"
+     },
+     "first_seen": 10,
+     "last_seen": 15,
+     "count": 4,
+     "agent_version": "1.1.0",
+     "os": "lin"
+    }
+   ],
+   200
+  ],
+  [
+   "upsertReports",
+   "a1",
+   "t1",
+   [
+    {
+     "fingerprint": "f1",
+     "severity": "info",
+     "module": "sync",
+     "code": "E1",
+     "command": "run",
+     "message": "m ü",
+     "context": {
+      "k": [
+       1,
+       2
+      ],
+      "s": "x"
+     },
+     "first_seen": 10,
+     "last_seen": 99,
+     "count": 1,
+     "agent_version": "1.1.0"
+    }
+   ],
+   300
+  ],
+  [
+   "upsertReports",
+   "a1",
+   "t1",
+   [],
+   400
+  ],
+  [
+   "upsertReports",
+   "a2",
+   "t2",
+   [],
+   401
+  ],
+  [
+   "upsertReports",
+   "a2",
+   "t2",
+   [
+    {
+     "fingerprint": "f1",
+     "severity": "error",
+     "module": "sync",
+     "code": "E1",
+     "command": "run",
+     "message": "m ü",
+     "context": {
+      "k": [
+       1,
+       2
+      ],
+      "s": "x"
+     },
+     "first_seen": 10,
+     "last_seen": 20,
+     "count": 1,
+     "agent_version": "1.0.0"
+    },
+    {
+     "fingerprint": "f3",
+     "severity": "error",
+     "module": "sync",
+     "code": "E1",
+     "command": "run",
+     "message": "m ü",
+     "context": {},
+     "first_seen": 10,
+     "last_seen": 20,
+     "count": 1,
+     "agent_version": "2.0"
+    },
+    {
+     "fingerprint": "f3",
+     "severity": "warning",
+     "module": "sync",
+     "code": "E1",
+     "command": "run",
+     "message": "m ü",
+     "context": {
+      "k": [
+       1,
+       2
+      ],
+      "s": "x"
+     },
+     "first_seen": 10,
+     "last_seen": 20,
+     "count": 1,
+     "agent_version": "2.0"
+    }
+   ],
+   500
+  ],
+  [
+   "upsertReports",
+   "a2",
+   "t2",
+   [
+    {
+     "fingerprint": "f4",
+     "severity": "bogus",
+     "module": "sync",
+     "code": "E1",
+     "command": "run",
+     "message": "m ü",
+     "context": {
+      "k": [
+       1,
+       2
+      ],
+      "s": "x"
+     },
+     "first_seen": 10,
+     "last_seen": 20,
+     "count": 1,
+     "agent_version": "1.0.0"
+    }
+   ],
+   600
+  ],
+  [
+   "upsertReports",
+   "a2",
+   "t2",
+   [
+    {
+     "fingerprint": "f5",
+     "severity": "info",
+     "module": "sync",
+     "code": "E1",
+     "command": "run",
+     "context": {
+      "k": [
+       1,
+       2
+      ],
+      "s": "x"
+     },
+     "first_seen": 10,
+     "last_seen": 20,
+     "count": 1,
+     "agent_version": "1.0.0"
+    }
+   ],
+   700
+  ],
+  [
+   "listReports",
+   {
+    "limit": 50
+   }
+  ],
+  [
+   "listReports",
+   {
+    "limit": 50,
+    "tenant_id": "t1"
+   }
+  ],
+  [
+   "listReports",
+   {
+    "limit": 50,
+    "tenant_id": "t2",
+    "severity": "error"
+   }
+  ],
+  [
+   "listReports",
+   {
+    "limit": 50,
+    "fingerprint": "f1"
+   }
+  ],
+  [
+   "listReports",
+   {
+    "limit": 50,
+    "version": "1.1.0"
+   }
+  ],
+  [
+   "listReports",
+   {
+    "limit": 2
+   }
+  ],
+  [
+   "listReports",
+   {
+    "limit": 50,
+    "tenant_id": "zz"
+   }
+  ],
+  [
+   "listReports",
+   {
+    "limit": 50,
+    "severity": "critical",
+    "fingerprint": "f1",
+    "version": "1.1.0",
+    "tenant_id": "t1"
+   }
+  ]
+ ],
+ "out": [
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "e": "CHECK constraint failed: severity IN ('info', 'warning', 'error', 'critical')"
+  },
+  {
+   "e": "NOT NULL constraint failed: reports.message"
+  },
+  {
+   "v": [
+    {
+     "agent_id": "a2",
+     "fingerprint": "f1",
+     "tenant_id": "t2",
+     "severity": "error",
+     "module": "sync",
+     "code": "E1",
+     "message": "m ü",
+     "context": "{\"k\":[1,2],\"s\":\"x\"}",
+     "first_seen": 10,
+     "last_seen": 20,
+     "count": 1,
+     "agent_version": "1.0.0",
+     "os": null,
+     "hostname": null,
+     "received_first_at": 500,
+     "received_last_at": 500,
+     "command": "run"
+    },
+    {
+     "agent_id": "a2",
+     "fingerprint": "f3",
+     "tenant_id": "t2",
+     "severity": "warning",
+     "module": "sync",
+     "code": "E1",
+     "message": "m ü",
+     "context": "{\"k\":[1,2],\"s\":\"x\"}",
+     "first_seen": 10,
+     "last_seen": 20,
+     "count": 2,
+     "agent_version": "2.0",
+     "os": null,
+     "hostname": null,
+     "received_first_at": 500,
+     "received_last_at": 500,
+     "command": "run"
+    },
+    {
+     "agent_id": "a1",
+     "fingerprint": "f1",
+     "tenant_id": "t1",
+     "severity": "info",
+     "module": "sync",
+     "code": "E1",
+     "message": "m ü",
+     "context": "{\"k\":[1,2],\"s\":\"x\"}",
+     "first_seen": 10,
+     "last_seen": 99,
+     "count": 6,
+     "agent_version": "1.1.0",
+     "os": null,
+     "hostname": null,
+     "received_first_at": 100,
+     "received_last_at": 300,
+     "command": "run"
+    },
+    {
+     "agent_id": "a1",
+     "fingerprint": "f2",
+     "tenant_id": "t1",
+     "severity": "info",
+     "module": "sync",
+     "code": "E1",
+     "message": "m ü",
+     "context": "{\"k\":[1,2],\"s\":\"x\"}",
+     "first_seen": 10,
+     "last_seen": 20,
+     "count": 1,
+     "agent_version": "1.0.0",
+     "os": "win",
+     "hostname": "h",
+     "received_first_at": 100,
+     "received_last_at": 100,
+     "command": "run"
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "agent_id": "a1",
+     "fingerprint": "f1",
+     "tenant_id": "t1",
+     "severity": "info",
+     "module": "sync",
+     "code": "E1",
+     "message": "m ü",
+     "context": "{\"k\":[1,2],\"s\":\"x\"}",
+     "first_seen": 10,
+     "last_seen": 99,
+     "count": 6,
+     "agent_version": "1.1.0",
+     "os": null,
+     "hostname": null,
+     "received_first_at": 100,
+     "received_last_at": 300,
+     "command": "run"
+    },
+    {
+     "agent_id": "a1",
+     "fingerprint": "f2",
+     "tenant_id": "t1",
+     "severity": "info",
+     "module": "sync",
+     "code": "E1",
+     "message": "m ü",
+     "context": "{\"k\":[1,2],\"s\":\"x\"}",
+     "first_seen": 10,
+     "last_seen": 20,
+     "count": 1,
+     "agent_version": "1.0.0",
+     "os": "win",
+     "hostname": "h",
+     "received_first_at": 100,
+     "received_last_at": 100,
+     "command": "run"
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "agent_id": "a2",
+     "fingerprint": "f1",
+     "tenant_id": "t2",
+     "severity": "error",
+     "module": "sync",
+     "code": "E1",
+     "message": "m ü",
+     "context": "{\"k\":[1,2],\"s\":\"x\"}",
+     "first_seen": 10,
+     "last_seen": 20,
+     "count": 1,
+     "agent_version": "1.0.0",
+     "os": null,
+     "hostname": null,
+     "received_first_at": 500,
+     "received_last_at": 500,
+     "command": "run"
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "agent_id": "a2",
+     "fingerprint": "f1",
+     "tenant_id": "t2",
+     "severity": "error",
+     "module": "sync",
+     "code": "E1",
+     "message": "m ü",
+     "context": "{\"k\":[1,2],\"s\":\"x\"}",
+     "first_seen": 10,
+     "last_seen": 20,
+     "count": 1,
+     "agent_version": "1.0.0",
+     "os": null,
+     "hostname": null,
+     "received_first_at": 500,
+     "received_last_at": 500,
+     "command": "run"
+    },
+    {
+     "agent_id": "a1",
+     "fingerprint": "f1",
+     "tenant_id": "t1",
+     "severity": "info",
+     "module": "sync",
+     "code": "E1",
+     "message": "m ü",
+     "context": "{\"k\":[1,2],\"s\":\"x\"}",
+     "first_seen": 10,
+     "last_seen": 99,
+     "count": 6,
+     "agent_version": "1.1.0",
+     "os": null,
+     "hostname": null,
+     "received_first_at": 100,
+     "received_last_at": 300,
+     "command": "run"
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "agent_id": "a1",
+     "fingerprint": "f1",
+     "tenant_id": "t1",
+     "severity": "info",
+     "module": "sync",
+     "code": "E1",
+     "message": "m ü",
+     "context": "{\"k\":[1,2],\"s\":\"x\"}",
+     "first_seen": 10,
+     "last_seen": 99,
+     "count": 6,
+     "agent_version": "1.1.0",
+     "os": null,
+     "hostname": null,
+     "received_first_at": 100,
+     "received_last_at": 300,
+     "command": "run"
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "agent_id": "a2",
+     "fingerprint": "f1",
+     "tenant_id": "t2",
+     "severity": "error",
+     "module": "sync",
+     "code": "E1",
+     "message": "m ü",
+     "context": "{\"k\":[1,2],\"s\":\"x\"}",
+     "first_seen": 10,
+     "last_seen": 20,
+     "count": 1,
+     "agent_version": "1.0.0",
+     "os": null,
+     "hostname": null,
+     "received_first_at": 500,
+     "received_last_at": 500,
+     "command": "run"
+    },
+    {
+     "agent_id": "a2",
+     "fingerprint": "f3",
+     "tenant_id": "t2",
+     "severity": "warning",
+     "module": "sync",
+     "code": "E1",
+     "message": "m ü",
+     "context": "{\"k\":[1,2],\"s\":\"x\"}",
+     "first_seen": 10,
+     "last_seen": 20,
+     "count": 2,
+     "agent_version": "2.0",
+     "os": null,
+     "hostname": null,
+     "received_first_at": 500,
+     "received_last_at": 500,
+     "command": "run"
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": []
+  }
+ ],
+ "log": [
+  "INSERT INTO reports (agent_id, fingerprint, tenant_id, severity, module, code, command, message, context,\n                              first_seen, last_seen, count, agent_version, os, hostname,\n                              received_first_at, received_last_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?16)\n         ON CONFLICT (agent_id, fingerprint) DO UPDATE SET\n           count = reports.count + excluded.count,\n           last_seen = MAX(reports.last_seen, excluded.last_seen),\n           severity = excluded.severity, module = excluded.module, code = excluded.code,\n           command = excluded.command,\n           message = excluded.message, context = excluded.context,\n           agent_version = excluded.agent_version, os = excluded.os, hostname = excluded.hostname,\n           received_last_at = excluded.received_last_at",
+  "[\"a1\",\"f1\",\"t1\",\"warning\",\"sync\",\"E1\",\"run\",\"m ü\",\"{\\\"k\\\":[1,2],\\\"s\\\":\\\"x\\\"}\",10,20,1,\"1.0.0\",null,null,100]",
+  "INSERT INTO report_versions (fingerprint, version, severity, first_received_at) VALUES (?1, ?2, ?3, ?4)\n         ON CONFLICT (fingerprint, version) DO UPDATE SET severity = CASE\n           WHEN instr('info,warning,error,critical', excluded.severity) > instr('info,warning,error,critical', report_versions.severity)\n           THEN excluded.severity ELSE report_versions.severity END",
+  "[\"f1\",\"1.0.0\",\"warning\",100]",
+  "INSERT INTO reports (agent_id, fingerprint, tenant_id, severity, module, code, command, message, context,\n                              first_seen, last_seen, count, agent_version, os, hostname,\n                              received_first_at, received_last_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?16)\n         ON CONFLICT (agent_id, fingerprint) DO UPDATE SET\n           count = reports.count + excluded.count,\n           last_seen = MAX(reports.last_seen, excluded.last_seen),\n           severity = excluded.severity, module = excluded.module, code = excluded.code,\n           command = excluded.command,\n           message = excluded.message, context = excluded.context,\n           agent_version = excluded.agent_version, os = excluded.os, hostname = excluded.hostname,\n           received_last_at = excluded.received_last_at",
+  "[\"a1\",\"f2\",\"t1\",\"info\",\"sync\",\"E1\",\"run\",\"m ü\",\"{\\\"k\\\":[1,2],\\\"s\\\":\\\"x\\\"}\",10,20,1,\"1.0.0\",\"win\",\"h\",100]",
+  "INSERT INTO report_versions (fingerprint, version, severity, first_received_at) VALUES (?1, ?2, ?3, ?4)\n         ON CONFLICT (fingerprint, version) DO UPDATE SET severity = CASE\n           WHEN instr('info,warning,error,critical', excluded.severity) > instr('info,warning,error,critical', report_versions.severity)\n           THEN excluded.severity ELSE report_versions.severity END",
+  "[\"f2\",\"1.0.0\",\"info\",100]",
+  "batch",
+  "INSERT INTO reports (agent_id, fingerprint, tenant_id, severity, module, code, command, message, context,\n                              first_seen, last_seen, count, agent_version, os, hostname,\n                              received_first_at, received_last_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?16)\n         ON CONFLICT (agent_id, fingerprint) DO UPDATE SET\n           count = reports.count + excluded.count,\n           last_seen = MAX(reports.last_seen, excluded.last_seen),\n           severity = excluded.severity, module = excluded.module, code = excluded.code,\n           command = excluded.command,\n           message = excluded.message, context = excluded.context,\n           agent_version = excluded.agent_version, os = excluded.os, hostname = excluded.hostname,\n           received_last_at = excluded.received_last_at",
+  "[\"a1\",\"f1\",\"t1\",\"critical\",\"sync\",\"E1\",\"run\",\"m ü\",\"{\\\"k\\\":[1,2],\\\"s\\\":\\\"x\\\"}\",10,15,4,\"1.1.0\",\"lin\",null,200]",
+  "INSERT INTO report_versions (fingerprint, version, severity, first_received_at) VALUES (?1, ?2, ?3, ?4)\n         ON CONFLICT (fingerprint, version) DO UPDATE SET severity = CASE\n           WHEN instr('info,warning,error,critical', excluded.severity) > instr('info,warning,error,critical', report_versions.severity)\n           THEN excluded.severity ELSE report_versions.severity END",
+  "[\"f1\",\"1.1.0\",\"critical\",200]",
+  "batch",
+  "INSERT INTO reports (agent_id, fingerprint, tenant_id, severity, module, code, command, message, context,\n                              first_seen, last_seen, count, agent_version, os, hostname,\n                              received_first_at, received_last_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?16)\n         ON CONFLICT (agent_id, fingerprint) DO UPDATE SET\n           count = reports.count + excluded.count,\n           last_seen = MAX(reports.last_seen, excluded.last_seen),\n           severity = excluded.severity, module = excluded.module, code = excluded.code,\n           command = excluded.command,\n           message = excluded.message, context = excluded.context,\n           agent_version = excluded.agent_version, os = excluded.os, hostname = excluded.hostname,\n           received_last_at = excluded.received_last_at",
+  "[\"a1\",\"f1\",\"t1\",\"info\",\"sync\",\"E1\",\"run\",\"m ü\",\"{\\\"k\\\":[1,2],\\\"s\\\":\\\"x\\\"}\",10,99,1,\"1.1.0\",null,null,300]",
+  "INSERT INTO report_versions (fingerprint, version, severity, first_received_at) VALUES (?1, ?2, ?3, ?4)\n         ON CONFLICT (fingerprint, version) DO UPDATE SET severity = CASE\n           WHEN instr('info,warning,error,critical', excluded.severity) > instr('info,warning,error,critical', report_versions.severity)\n           THEN excluded.severity ELSE report_versions.severity END",
+  "[\"f1\",\"1.1.0\",\"info\",300]",
+  "batch",
+  "INSERT INTO reports (agent_id, fingerprint, tenant_id, severity, module, code, command, message, context,\n                              first_seen, last_seen, count, agent_version, os, hostname,\n                              received_first_at, received_last_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?16)\n         ON CONFLICT (agent_id, fingerprint) DO UPDATE SET\n           count = reports.count + excluded.count,\n           last_seen = MAX(reports.last_seen, excluded.last_seen),\n           severity = excluded.severity, module = excluded.module, code = excluded.code,\n           command = excluded.command,\n           message = excluded.message, context = excluded.context,\n           agent_version = excluded.agent_version, os = excluded.os, hostname = excluded.hostname,\n           received_last_at = excluded.received_last_at",
+  "[\"a2\",\"f1\",\"t2\",\"error\",\"sync\",\"E1\",\"run\",\"m ü\",\"{\\\"k\\\":[1,2],\\\"s\\\":\\\"x\\\"}\",10,20,1,\"1.0.0\",null,null,500]",
+  "INSERT INTO report_versions (fingerprint, version, severity, first_received_at) VALUES (?1, ?2, ?3, ?4)\n         ON CONFLICT (fingerprint, version) DO UPDATE SET severity = CASE\n           WHEN instr('info,warning,error,critical', excluded.severity) > instr('info,warning,error,critical', report_versions.severity)\n           THEN excluded.severity ELSE report_versions.severity END",
+  "[\"f1\",\"1.0.0\",\"error\",500]",
+  "INSERT INTO reports (agent_id, fingerprint, tenant_id, severity, module, code, command, message, context,\n                              first_seen, last_seen, count, agent_version, os, hostname,\n                              received_first_at, received_last_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?16)\n         ON CONFLICT (agent_id, fingerprint) DO UPDATE SET\n           count = reports.count + excluded.count,\n           last_seen = MAX(reports.last_seen, excluded.last_seen),\n           severity = excluded.severity, module = excluded.module, code = excluded.code,\n           command = excluded.command,\n           message = excluded.message, context = excluded.context,\n           agent_version = excluded.agent_version, os = excluded.os, hostname = excluded.hostname,\n           received_last_at = excluded.received_last_at",
+  "[\"a2\",\"f3\",\"t2\",\"error\",\"sync\",\"E1\",\"run\",\"m ü\",\"{}\",10,20,1,\"2.0\",null,null,500]",
+  "INSERT INTO report_versions (fingerprint, version, severity, first_received_at) VALUES (?1, ?2, ?3, ?4)\n         ON CONFLICT (fingerprint, version) DO UPDATE SET severity = CASE\n           WHEN instr('info,warning,error,critical', excluded.severity) > instr('info,warning,error,critical', report_versions.severity)\n           THEN excluded.severity ELSE report_versions.severity END",
+  "[\"f3\",\"2.0\",\"error\",500]",
+  "INSERT INTO reports (agent_id, fingerprint, tenant_id, severity, module, code, command, message, context,\n                              first_seen, last_seen, count, agent_version, os, hostname,\n                              received_first_at, received_last_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?16)\n         ON CONFLICT (agent_id, fingerprint) DO UPDATE SET\n           count = reports.count + excluded.count,\n           last_seen = MAX(reports.last_seen, excluded.last_seen),\n           severity = excluded.severity, module = excluded.module, code = excluded.code,\n           command = excluded.command,\n           message = excluded.message, context = excluded.context,\n           agent_version = excluded.agent_version, os = excluded.os, hostname = excluded.hostname,\n           received_last_at = excluded.received_last_at",
+  "[\"a2\",\"f3\",\"t2\",\"warning\",\"sync\",\"E1\",\"run\",\"m ü\",\"{\\\"k\\\":[1,2],\\\"s\\\":\\\"x\\\"}\",10,20,1,\"2.0\",null,null,500]",
+  "INSERT INTO report_versions (fingerprint, version, severity, first_received_at) VALUES (?1, ?2, ?3, ?4)\n         ON CONFLICT (fingerprint, version) DO UPDATE SET severity = CASE\n           WHEN instr('info,warning,error,critical', excluded.severity) > instr('info,warning,error,critical', report_versions.severity)\n           THEN excluded.severity ELSE report_versions.severity END",
+  "[\"f3\",\"2.0\",\"warning\",500]",
+  "batch",
+  "INSERT INTO reports (agent_id, fingerprint, tenant_id, severity, module, code, command, message, context,\n                              first_seen, last_seen, count, agent_version, os, hostname,\n                              received_first_at, received_last_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?16)\n         ON CONFLICT (agent_id, fingerprint) DO UPDATE SET\n           count = reports.count + excluded.count,\n           last_seen = MAX(reports.last_seen, excluded.last_seen),\n           severity = excluded.severity, module = excluded.module, code = excluded.code,\n           command = excluded.command,\n           message = excluded.message, context = excluded.context,\n           agent_version = excluded.agent_version, os = excluded.os, hostname = excluded.hostname,\n           received_last_at = excluded.received_last_at",
+  "[\"a2\",\"f4\",\"t2\",\"bogus\",\"sync\",\"E1\",\"run\",\"m ü\",\"{\\\"k\\\":[1,2],\\\"s\\\":\\\"x\\\"}\",10,20,1,\"1.0.0\",null,null,600]",
+  "INSERT INTO report_versions (fingerprint, version, severity, first_received_at) VALUES (?1, ?2, ?3, ?4)\n         ON CONFLICT (fingerprint, version) DO UPDATE SET severity = CASE\n           WHEN instr('info,warning,error,critical', excluded.severity) > instr('info,warning,error,critical', report_versions.severity)\n           THEN excluded.severity ELSE report_versions.severity END",
+  "[\"f4\",\"1.0.0\",\"bogus\",600]",
+  "batch",
+  "INSERT INTO reports (agent_id, fingerprint, tenant_id, severity, module, code, command, message, context,\n                              first_seen, last_seen, count, agent_version, os, hostname,\n                              received_first_at, received_last_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?16)\n         ON CONFLICT (agent_id, fingerprint) DO UPDATE SET\n           count = reports.count + excluded.count,\n           last_seen = MAX(reports.last_seen, excluded.last_seen),\n           severity = excluded.severity, module = excluded.module, code = excluded.code,\n           command = excluded.command,\n           message = excluded.message, context = excluded.context,\n           agent_version = excluded.agent_version, os = excluded.os, hostname = excluded.hostname,\n           received_last_at = excluded.received_last_at",
+  "[\"a2\",\"f5\",\"t2\",\"info\",\"sync\",\"E1\",\"run\",null,\"{\\\"k\\\":[1,2],\\\"s\\\":\\\"x\\\"}\",10,20,1,\"1.0.0\",null,null,700]",
+  "INSERT INTO report_versions (fingerprint, version, severity, first_received_at) VALUES (?1, ?2, ?3, ?4)\n         ON CONFLICT (fingerprint, version) DO UPDATE SET severity = CASE\n           WHEN instr('info,warning,error,critical', excluded.severity) > instr('info,warning,error,critical', report_versions.severity)\n           THEN excluded.severity ELSE report_versions.severity END",
+  "[\"f5\",\"1.0.0\",\"info\",700]",
+  "batch",
+  "SELECT * FROM reports\n    WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR severity = ?2)\n      AND (?3 IS NULL OR fingerprint = ?3) AND (?4 IS NULL OR agent_version = ?4)\n    ORDER BY received_last_at DESC LIMIT ?5",
+  "[null,null,null,null,50]",
+  "SELECT * FROM reports\n    WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR severity = ?2)\n      AND (?3 IS NULL OR fingerprint = ?3) AND (?4 IS NULL OR agent_version = ?4)\n    ORDER BY received_last_at DESC LIMIT ?5",
+  "[\"t1\",null,null,null,50]",
+  "SELECT * FROM reports\n    WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR severity = ?2)\n      AND (?3 IS NULL OR fingerprint = ?3) AND (?4 IS NULL OR agent_version = ?4)\n    ORDER BY received_last_at DESC LIMIT ?5",
+  "[\"t2\",\"error\",null,null,50]",
+  "SELECT * FROM reports\n    WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR severity = ?2)\n      AND (?3 IS NULL OR fingerprint = ?3) AND (?4 IS NULL OR agent_version = ?4)\n    ORDER BY received_last_at DESC LIMIT ?5",
+  "[null,null,\"f1\",null,50]",
+  "SELECT * FROM reports\n    WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR severity = ?2)\n      AND (?3 IS NULL OR fingerprint = ?3) AND (?4 IS NULL OR agent_version = ?4)\n    ORDER BY received_last_at DESC LIMIT ?5",
+  "[null,null,null,\"1.1.0\",50]",
+  "SELECT * FROM reports\n    WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR severity = ?2)\n      AND (?3 IS NULL OR fingerprint = ?3) AND (?4 IS NULL OR agent_version = ?4)\n    ORDER BY received_last_at DESC LIMIT ?5",
+  "[null,null,null,null,2]",
+  "SELECT * FROM reports\n    WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR severity = ?2)\n      AND (?3 IS NULL OR fingerprint = ?3) AND (?4 IS NULL OR agent_version = ?4)\n    ORDER BY received_last_at DESC LIMIT ?5",
+  "[\"zz\",null,null,null,50]",
+  "SELECT * FROM reports\n    WHERE (?1 IS NULL OR tenant_id = ?1) AND (?2 IS NULL OR severity = ?2)\n      AND (?3 IS NULL OR fingerprint = ?3) AND (?4 IS NULL OR agent_version = ?4)\n    ORDER BY received_last_at DESC LIMIT ?5",
+  "[\"t1\",\"critical\",\"f1\",\"1.1.0\",50]"
+ ],
+ "dump": {
+  "reports": [
+   {
+    "agent_id": "a1",
+    "fingerprint": "f1",
+    "tenant_id": "t1",
+    "severity": "info",
+    "module": "sync",
+    "code": "E1",
+    "message": "m ü",
+    "context": "{\"k\":[1,2],\"s\":\"x\"}",
+    "first_seen": 10,
+    "last_seen": 99,
+    "count": 6,
+    "agent_version": "1.1.0",
+    "os": null,
+    "hostname": null,
+    "received_first_at": 100,
+    "received_last_at": 300,
+    "command": "run"
+   },
+   {
+    "agent_id": "a1",
+    "fingerprint": "f2",
+    "tenant_id": "t1",
+    "severity": "info",
+    "module": "sync",
+    "code": "E1",
+    "message": "m ü",
+    "context": "{\"k\":[1,2],\"s\":\"x\"}",
+    "first_seen": 10,
+    "last_seen": 20,
+    "count": 1,
+    "agent_version": "1.0.0",
+    "os": "win",
+    "hostname": "h",
+    "received_first_at": 100,
+    "received_last_at": 100,
+    "command": "run"
+   },
+   {
+    "agent_id": "a2",
+    "fingerprint": "f1",
+    "tenant_id": "t2",
+    "severity": "error",
+    "module": "sync",
+    "code": "E1",
+    "message": "m ü",
+    "context": "{\"k\":[1,2],\"s\":\"x\"}",
+    "first_seen": 10,
+    "last_seen": 20,
+    "count": 1,
+    "agent_version": "1.0.0",
+    "os": null,
+    "hostname": null,
+    "received_first_at": 500,
+    "received_last_at": 500,
+    "command": "run"
+   },
+   {
+    "agent_id": "a2",
+    "fingerprint": "f3",
+    "tenant_id": "t2",
+    "severity": "warning",
+    "module": "sync",
+    "code": "E1",
+    "message": "m ü",
+    "context": "{\"k\":[1,2],\"s\":\"x\"}",
+    "first_seen": 10,
+    "last_seen": 20,
+    "count": 2,
+    "agent_version": "2.0",
+    "os": null,
+    "hostname": null,
+    "received_first_at": 500,
+    "received_last_at": 500,
+    "command": "run"
+   }
+  ],
+  "report_versions": [
+   {
+    "fingerprint": "f1",
+    "version": "1.0.0",
+    "severity": "error",
+    "first_received_at": 100
+   },
+   {
+    "fingerprint": "f1",
+    "version": "1.1.0",
+    "severity": "critical",
+    "first_received_at": 200
+   },
+   {
+    "fingerprint": "f2",
+    "version": "1.0.0",
+    "severity": "info",
+    "first_received_at": 100
+   },
+   {
+    "fingerprint": "f3",
+    "version": "2.0",
+    "severity": "error",
+    "first_received_at": 500
+   }
+  ]
+ }
+}
