@@ -1348,6 +1348,9 @@ mod tests {
                 "bo.inventory.get.depletionStock@1",
                 "bo.inventory.post.depletion@1",
                 "bo.inventory.reopen.depletion@1",
+                "bo.inventory.get.foDepletionSource@1",
+                "bo.inventory.post.foDepletion@1",
+                "bo.inventory.reopen.foDepletion@1",
             ]
         );
         // RT-3026 slice 3 C: the POS depletion preview of an agent tenant is two reads (SMILE_Bo_InvDepletionSourceRun: the POS source per day;
@@ -1368,6 +1371,22 @@ mod tests {
         let rargs: Vec<&str> = reopen.calls[0].params.iter().map(|p| p.arg.as_str()).collect();
         assert_eq!(rargs, ["reopenKey", "depletionId", "expectedRowVer", "reason", "hotelId", "actor"]);
         for p in ["smile_bo_invdepletionsourcerun", "smile_bo_invdepletionstockrun", "smile_bo_invdepletionpostrun", "smile_bo_invdepletionreopenrun"] {
+            assert!(m.allowed(p), "{p}");
+        }
+        // RT-3026 slice 3 D: the FO preview is ONE read (SMILE_Bo_InvDepletionFoSourceRun: 485's state, the FO postings of the range, the SMILE_BO
+        // stock side), the FO post and reopen are keyed writes in one site transaction (script version 3).
+        let fo = m.lookup("bo.inventory.get.foDepletionSource").unwrap();
+        assert_eq!((fo.kind.as_str(), fo.idempotent), ("read", true));
+        let fargs: Vec<&str> = fo.calls[0].params.iter().map(|p| p.arg.as_str()).collect();
+        assert_eq!(fargs, ["fromDate", "toDate", "hotelId"]);
+        let fpost = m.lookup("bo.inventory.post.foDepletion").unwrap();
+        assert_eq!((fpost.kind.as_str(), fpost.target_db.as_deref()), ("write", Some("SMILE_BO")));
+        assert_eq!(fpost.calls[0].proc_name, "SMILE_Bo_InvDepletionFoPostRun");
+        assert!(fpost.calls[0].params.iter().any(|p| p.arg == "requestKey"));
+        assert_eq!(fpost.calls[0].params.len(), 15);
+        let freopen = m.lookup("bo.inventory.reopen.foDepletion").unwrap();
+        assert_eq!(freopen.calls[0].proc_name, "SMILE_Bo_InvDepletionFoReopenRun");
+        for p in ["smile_bo_invdepletionfosourcerun", "smile_bo_invdepletionfopostrun", "smile_bo_invdepletionforeopenrun"] {
             assert!(m.allowed(p), "{p}");
         }
         // RT-3026 slice 3: the stock depletion settings and log reads of an agent tenant are two reads of SMILE_Bo_InvDepletionSettingsRun and
