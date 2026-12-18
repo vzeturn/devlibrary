@@ -339,6 +339,7 @@ pub fn report_once(
     now_ms: i64,
     records: &dyn Fn(&str) -> Result<Vec<Record>, String>,
     pause: Duration,
+    stop: &StopSignal,
 ) -> Outcome {
     if !cfg.is_configured() {
         return Outcome::NotConfigured;
@@ -366,8 +367,8 @@ pub fn report_once(
             Ok(s) => detail = format!("the hub answered HTTP {s}"),
             Err(e) => detail = e,
         }
-        if attempt < MAX_ATTEMPTS {
-            std::thread::sleep(pause);
+        if attempt < MAX_ATTEMPTS && stop.wait_timeout(pause) {
+            return Outcome::Failed("stopped while retrying".into());
         }
     }
     Outcome::Failed(detail)
@@ -390,7 +391,9 @@ pub fn run(
     }
     loop {
         let read = |dt: &str| Ok(journal.parity_records(dt));
-        if let Outcome::Failed(detail) = report_once(cfg, poster, now_ms(), &read, RETRY_PAUSE) {
+        if let Outcome::Failed(detail) =
+            report_once(cfg, poster, now_ms(), &read, RETRY_PAUSE, stop)
+        {
             dl_log::warn!("Sync parity report not sent"; detail = %detail);
         }
         if stop.wait_timeout(Duration::from_millis(

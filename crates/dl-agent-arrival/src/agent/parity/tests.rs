@@ -183,7 +183,14 @@ fn the_report_has_the_contract_shape() {
         })
     };
     let fake = Fake::new(vec![Ok(202)]);
-    let out = report_once(&cfg(), &fake, now, &read, Duration::ZERO);
+    let out = report_once(
+        &cfg(),
+        &fake,
+        now,
+        &read,
+        Duration::ZERO,
+        &StopSignal::new(),
+    );
     assert_eq!(out, Outcome::Sent);
     let seen = fake.seen.lock().unwrap();
     assert_eq!(seen.len(), 1);
@@ -222,16 +229,48 @@ fn a_failed_post_is_retried_three_times() {
         1_800_000_000_000,
         &|_| Ok(Vec::new()),
         Duration::ZERO,
+        &StopSignal::new(),
     );
     assert!(matches!(out, Outcome::Failed(_)));
     assert_eq!(fake.seen.lock().unwrap().len(), 3);
 }
 
 #[test]
+fn a_stop_during_a_retry_pause_returns_promptly() {
+    let fake = Fake::new(vec![Ok(500), Ok(500), Ok(500)]);
+    let stop = StopSignal::new();
+    let stopper = stop.clone();
+    let h = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(100));
+        stopper.stop();
+    });
+    let started = std::time::Instant::now();
+    let out = report_once(
+        &cfg(),
+        &fake,
+        1_800_000_000_000,
+        &|_| Ok(Vec::new()),
+        Duration::from_secs(60),
+        &stop,
+    );
+    h.join().unwrap();
+    assert!(started.elapsed() < Duration::from_secs(2));
+    assert!(matches!(out, Outcome::Failed(_)));
+    assert_eq!(fake.seen.lock().unwrap().len(), 1);
+}
+
+#[test]
 fn a_ledger_read_failure_is_an_item_error_code() {
     let fake = Fake::new(vec![Ok(202)]);
     let read = |_: &str| Err("io".to_string());
-    let out = report_once(&cfg(), &fake, 1_800_000_000_000, &read, Duration::ZERO);
+    let out = report_once(
+        &cfg(),
+        &fake,
+        1_800_000_000_000,
+        &read,
+        Duration::ZERO,
+        &StopSignal::new(),
+    );
     assert_eq!(out, Outcome::Sent);
     assert!(
         fake.seen.lock().unwrap()[0]
@@ -245,7 +284,14 @@ fn unconfigured_posts_nothing() {
     let fake = Fake::new(vec![]);
     let mut c = cfg();
     c.key.clear();
-    let out = report_once(&c, &fake, 0, &|_| Ok(Vec::new()), Duration::ZERO);
+    let out = report_once(
+        &c,
+        &fake,
+        0,
+        &|_| Ok(Vec::new()),
+        Duration::ZERO,
+        &StopSignal::new(),
+    );
     assert_eq!(out, Outcome::NotConfigured);
     assert!(fake.seen.lock().unwrap().is_empty());
 }
