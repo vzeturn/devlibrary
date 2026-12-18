@@ -75,7 +75,7 @@ async function runOne(t: IoStmt, st: D1PreparedStatement): Promise<D1Result> {
  */
 export async function runIo(db: D1Database, name: string, ...args: (string | number | null | undefined)[]): Promise<string> {
   const results: string[] = [];
-  const sent = args.map((a) => a ?? '\u0000'); // a null argument is the NUL text
+  const sent = args.map((a) => (a === null || a === undefined ? 'z' : `s${a}`)); // typed arguments: `s<text>` or `z` for NULL
   for (;;) {
     const out = call('io', name, sent.length, ...sent, ...results);
     if (out.startsWith('D\n')) return out.slice(2);

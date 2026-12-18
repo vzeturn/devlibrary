@@ -8,7 +8,7 @@
 //! Wire answer: `D\n<response>`, `E\n<error message>` or `N\n<json array of {"m":mode,"s":sql,"p":[params]}>`.
 //! Result text per statement: `first` is the row as JSON or `null`, `all` the rows as a JSON array, `run` the changed-row count.
 //! `B\n<json array>` is the same as `N` but the host must call `db.batch` even for none or one statement (an empty batch
-//! answers one empty result text). A nullable argument travels as the single NUL character ([`NULL`]).
+//! answers one empty result text). Every argument travels tagged: `s<text>` is a string (also the empty one or a lone NUL), `z` is SQL NULL; a short argument list is an error.
 //! The slice 16 tables live in `host_io/repo16.rs`.
 
 mod repo16;
@@ -85,27 +85,57 @@ const TOUCH_KEY: &str = "UPDATE product_keys SET last_used = ?2 WHERE id = ?1";
 const LIST_KEYS: &str = "SELECT id, product, label, created_at, last_used, revoked_at FROM product_keys ORDER BY created_at DESC";
 const REVOKE_KEY: &str = "UPDATE product_keys SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL";
 
-fn text(s: &str) -> Param {
-    Param::Text(s.into())
+fn text<'a>(a: impl Into<Arg<'a>>) -> Param {
+    match a.into() {
+        Arg::S(s) => Param::Text(s.into()),
+        Arg::Null => Param::Null,
+    }
 }
 
 /// A number argument (the host's String(n)); a non-finite one binds as null, like JSON.stringify would send it.
-fn num(s: &str) -> Param {
+fn num<'a>(a: impl Into<Arg<'a>>) -> Param {
+    let Arg::S(s) = a.into() else { return Param::Null };
     let v = crate::js::js_to_number(s);
     Param::Num(if v.is_finite() { crate::js::js_num_str(v) } else { "null".into() })
 }
 
-/// How the host sends a nullable argument (`null` or `undefined`).
-const NULL: &str = "\u{0}";
+/// One argument of an op: text, or NULL (typed on the wire, never an in-band sentinel).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Arg<'a> {
+    /// A string (possibly empty or a lone NUL).
+    S(&'a str),
+    /// `null` or `undefined`.
+    Null,
+}
+
+impl<'a> From<&'a String> for Arg<'a> {
+    fn from(s: &'a String) -> Self {
+        Arg::S(s)
+    }
+}
+
+impl<'a> From<&'a str> for Arg<'a> {
+    fn from(s: &'a str) -> Self {
+        Arg::S(s)
+    }
+}
 
 /// A nullable text argument.
-fn opt_text(s: &str) -> Param {
-    if s == NULL { Param::Null } else { text(s) }
+fn opt_text<'a>(a: impl Into<Arg<'a>>) -> Param {
+    text(a)
 }
 
 /// A nullable number argument.
-fn opt_num(s: &str) -> Param {
-    if s == NULL { Param::Null } else { num(s) }
+fn opt_num<'a>(a: impl Into<Arg<'a>>) -> Param {
+    num(a)
+}
+
+/// The argument as text for JS-number conversions (a null reads as the empty text).
+fn arg_str<'a>(a: Arg<'a>) -> &'a str {
+    match a {
+        Arg::S(s) => s,
+        Arg::Null => "",
+    }
 }
 
 fn one(mode: Mode, sql: &'static str, params: Vec<Param>) -> Vec<Stmt> {
@@ -113,7 +143,7 @@ fn one(mode: Mode, sql: &'static str, params: Vec<Param>) -> Vec<Stmt> {
 }
 
 /// The statements op `name` asks for in one go (all independent of earlier rows).
-fn plan<'x>(name: &str, a: &dyn Fn(usize) -> &'x str) -> Option<Vec<Stmt>> {
+fn plan<'x>(name: &str, a: &dyn Fn(usize) -> Arg<'x>) -> Option<Vec<Stmt>> {
     Some(match name {
         "isAdopted" => one(Mode::First, IS_ADOPTED, vec![text(a(0))]),
         "adoptAgent" => one(Mode::Run, ADOPT, vec![text(a(0)), text(a(1)), num(a(2))]),
@@ -132,7 +162,7 @@ fn plan<'x>(name: &str, a: &dyn Fn(usize) -> &'x str) -> Option<Vec<Stmt>> {
             Stmt { mode: Mode::Run, sql: TRIM_TEST_RUNS.into(), params: vec![text(a(0)), num("20")] },
         ],
         "listTestRuns" => {
-            let m = crate::js::js_max(crate::js::js_to_number(a(1)), 1.0);
+            let m = crate::js::js_max(crate::js::js_to_number(arg_str(a(1))), 1.0);
             let limit = if m.is_nan() { m } else { m.min(KEEP_TEST_RUNS) }; // Math.min(NaN, n) is NaN
             one(Mode::All, LIST_TEST_RUNS, vec![text(a(0)), num(&crate::js::js_num_str(limit))])
         }
@@ -167,12 +197,31 @@ fn finish(name: &str, results: &[&str]) -> Result<String, &'static str> {
     }
 }
 
-/// Runs op `name` over `args` and the `results` of the statements asked so far.
+/// `step_args` over plain string arguments (no NULL).
+#[cfg(test)]
 pub fn step(name: &str, args: &[&str], results: &[&str]) -> Option<Step> {
-    let stages = match repo16::stages(name, args) {
-        Some(s) => s,
-        None => vec![plan(name, &|i| args.get(i).copied().unwrap_or(""))?],
+    let a: Vec<Arg<'_>> = args.iter().map(|s| Arg::S(s)).collect();
+    step_args(name, &a, results)
+}
+
+/// Runs op `name` over `args` and the `results` of the statements asked so far. An op that reads an argument the
+/// caller did not send fails (a short argument list is an error, never a silent default).
+pub fn step_args(name: &str, args: &[Arg<'_>], results: &[&str]) -> Option<Step> {
+    let short = std::cell::Cell::new(false);
+    let a = |i: usize| match args.get(i) {
+        Some(x) => *x,
+        None => {
+            short.set(true);
+            Arg::Null
+        }
     };
+    let stages = match repo16::stages(name, args, &a) {
+        Some(s) => s,
+        None => vec![plan(name, &a)?],
+    };
+    if short.get() {
+        return Some(Step::Fail(format!("io op {name}: short argument list ({} given)", args.len())));
+    }
     let forced = repo16::forced_batch(name);
     let mut used = 0;
     for stage in stages {
@@ -248,18 +297,45 @@ fn encode_stmts(tag: char, stmts: &[Stmt]) -> String {
     }
 }
 
-/// Entry for `dl_call`: args are `name, n, arg1..argn, result1..`.
+/// Decodes a tagged wire argument: `s<text>` or `z`.
+fn decode_arg(s: &str) -> Option<Arg<'_>> {
+    match s.as_bytes().first()? {
+        b's' => Some(Arg::S(&s[1..])),
+        b'z' if s.len() == 1 => Some(Arg::Null),
+        _ => None,
+    }
+}
+
+/// Entry for `dl_call`: args are `name, n, arg1..argn, result1..`; each arg is tagged (`s<text>` or `z` for NULL).
 pub fn run(a: &[&str]) -> String {
     let name = a.first().copied().unwrap_or("");
     let n = a.get(1).and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
     let rest = a.get(2..).unwrap_or(&[]);
-    let (args, results) = rest.split_at(n.min(rest.len()));
-    encode(step(name, args, results))
+    if n > rest.len() {
+        return encode(Some(Step::Fail(format!("io op {name}: short argument list ({} of {n} sent)", rest.len()))));
+    }
+    let (raw, results) = rest.split_at(n);
+    let Some(args) = raw.iter().map(|s| decode_arg(s)).collect::<Option<Vec<_>>>() else {
+        return encode(Some(Step::Fail(format!("io op {name}: untagged argument"))));
+    };
+    encode(step_args(name, &args, results))
+}
+
+/// Test shim: `run` over plain strings (each argument tagged as a string).
+#[cfg(test)]
+pub(crate) fn run_plain(a: &[&str]) -> String {
+    let n = a.get(1).and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
+    let tagged: Vec<String> = a.iter().enumerate().map(|(i, s)| if i >= 2 && i < 2 + n { format!("s{s}") } else { (*s).to_string() }).collect();
+    run(&tagged.iter().map(String::as_str).collect::<Vec<_>>())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn run(a: &[&str]) -> String {
+        run_plain(a)
+    }
 
     /// A scripted host: answers each statement from `rows` (in order) and counts the statements run.
     fn drive(name: &str, args: &[&str], rows: &[&str]) -> (String, usize, Vec<Stmt>) {
@@ -320,10 +396,11 @@ mod tests {
     #[test]
     fn malformed_calls_degrade_without_panicking() {
         assert_eq!(run(&[]), "");
-        // a count larger than the frame reads what is there; missing args are empty text
-        assert_eq!(run(&["isAdopted", "9"]), encode(step("isAdopted", &[], &[])));
-        // a non-numeric count reads as zero args: "a" is then a result
-        assert_eq!(run(&["isAdopted", "x", "a"]), "D\n1");
+        // a count larger than the frame is a short argument list, an error
+        assert_eq!(run(&["isAdopted", "9"]), "E\nio op isAdopted: short argument list (0 of 9 sent)");
+        assert_eq!(run(&["isAdopted", "0"]), "E\nio op isAdopted: short argument list (0 given)");
+        // a non-numeric count reads as zero args: the op then has no argument
+        assert_eq!(run(&["isAdopted", "x", "a"]), "E\nio op isAdopted: short argument list (0 given)");
     }
 
     #[test]
@@ -416,5 +493,34 @@ mod tests {
         assert_eq!(run(&["isAdopted", "1", "a", "null"]), "D\n0");
         assert_eq!(run(&["adoptAgent", "3", "a", "b", "5", ""]), "D\n");
         assert_eq!(run(&["nope", "0"]), "");
+    }
+
+    fn wire(name: &str, args: &[&str], results: &[&str]) -> String {
+        let n = args.len().to_string();
+        let mut v = vec![name, n.as_str()];
+        v.extend(args);
+        v.extend(results);
+        super::run(&v)
+    }
+
+    #[test]
+    fn null_is_typed_not_a_sentinel() {
+        let sql_params = |out: &str| out.split("\"p\":").nth(1).unwrap().trim_end_matches("}]").to_string();
+        // a lone NUL string stays a string, the empty string stays empty, z is NULL
+        assert_eq!(sql_params(&wire("getConfig", &["s\u{0}"], &[])), "[\"\\u0000\"]");
+        assert_eq!(sql_params(&wire("getConfig", &["s"], &[])), "[\"\"]");
+        assert_eq!(sql_params(&wire("getConfig", &["z"], &[])), "[null]");
+        let two = |a: &[&str]| sql_params(&wire("adoptAgent", a, &[]));
+        assert_eq!(two(&["sa", "sb", "z"]), "[\"a\",\"b\",null]");
+        assert_eq!(two(&["sa", "z", "s7"]), "[\"a\",null,7]");
+    }
+
+    #[test]
+    fn short_list_and_bad_tags_fail() {
+        assert_eq!(wire("getConfig", &[], &[]), "E\nio op getConfig: short argument list (0 given)");
+        assert_eq!(wire("adoptAgent", &["sa"], &[]), "E\nio op adoptAgent: short argument list (1 given)");
+        assert_eq!(wire("getConfig", &["a"], &[]), "E\nio op getConfig: untagged argument");
+        assert_eq!(wire("getConfig", &["zz"], &[]), "E\nio op getConfig: untagged argument");
+        assert_eq!(wire("getConfig", &[""], &[]), "E\nio op getConfig: untagged argument");
     }
 }

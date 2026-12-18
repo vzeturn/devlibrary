@@ -2,7 +2,7 @@
 //! agents, lanes, holds and edgeCerts. SQL text is byte-identical to the TypeScript it replaced (golden
 //! `test/golden/hostIoRepo16.json`). A nullable argument arrives as the NUL text (see `opt_text`).
 
-use super::{Mode, Stmt, num, one, opt_num, opt_text, text};
+use super::{Arg, Mode, Stmt, arg_str, num, one, opt_num, opt_text, text};
 use crate::js::{js_num_str, js_to_number};
 
 const INSERT_AUDIT: &str = r#"INSERT INTO admin_audit (at, actor, method, path, body) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id"#;
@@ -106,8 +106,7 @@ const LATEST_SNAPSHOTS: &str = r#"SELECT s.* FROM schema_snapshots s
                ORDER BY s.agent_id, s.db_name"#;
 
 /// The statement rounds of op `name`: one round per entry (one statement runs alone, several as a D1 batch).
-pub(super) fn stages(name: &str, args: &[&str]) -> Option<Vec<Vec<Stmt>>> {
-    let a = |i: usize| args.get(i).copied().unwrap_or("");
+pub(super) fn stages<'x>(name: &str, args: &[Arg<'x>], a: &dyn Fn(usize) -> Arg<'x>) -> Option<Vec<Vec<Stmt>>> {
     Some(match name {
         "insertAudit" => vec![one(
             Mode::First,
@@ -140,7 +139,7 @@ pub(super) fn stages(name: &str, args: &[&str]) -> Option<Vec<Vec<Stmt>>> {
         "saveSnapshots" => vec![
             args.chunks(12)
                 .map(|r| {
-                    let g = |i: usize| r.get(i).copied().unwrap_or("");
+                    let g = |i: usize| r.get(i).copied().unwrap_or(Arg::Null);
                     let params = vec![
                         text(g(0)),
                         text(g(1)),
@@ -164,7 +163,7 @@ pub(super) fn stages(name: &str, args: &[&str]) -> Option<Vec<Vec<Stmt>>> {
                 .collect(),
         ],
         // a missing or empty agent id lists every agent (JS truthiness)
-        "listSnapshots" if a(0).is_empty() || a(0) == super::NULL => {
+        "listSnapshots" if matches!(a(0), Arg::Null | Arg::S("")) => {
             vec![one(Mode::All, LIST_SNAPSHOTS, vec![])]
         }
         "listSnapshots" => vec![one(Mode::All, LIST_SNAPSHOTS_OF, vec![text(a(0))])],
@@ -179,7 +178,7 @@ pub(super) fn stages(name: &str, args: &[&str]) -> Option<Vec<Vec<Stmt>>> {
             vec![vec![Stmt {
                 mode: Mode::All,
                 sql: LATEST_SNAPSHOTS.replace("{filter}", &filter).into(),
-                params: args.iter().map(|s| text(s)).collect(),
+                params: args.iter().map(|s| text(*s)).collect(),
             }]]
         }
         "insertDiagnostics" => vec![one(
@@ -249,7 +248,7 @@ pub(super) fn stages(name: &str, args: &[&str]) -> Option<Vec<Vec<Stmt>>> {
         )],
         "revokeAgent" => vec![one(Mode::Run, REVOKE_AGENT, vec![text(a(0)), num(a(1))])],
         "recordNonce" => {
-            let before = js_to_number(a(2)) - js_to_number(a(3));
+            let before = js_to_number(arg_str(a(2))) - js_to_number(arg_str(a(3)));
             vec![vec![
                 Stmt {
                     mode: Mode::Run,
@@ -390,13 +389,11 @@ pub(super) fn finish(name: &str, results: &[&str]) -> Option<Result<String, &'st
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Mode, Param, Step, run, step};
-
-    const NUL: &str = "\u{0}";
+    use super::super::{Arg, Mode, Param, Step, run, run_plain as run_s, step, step_args};
 
     #[test]
     fn null_arguments_bind_as_null() {
-        let Some(Step::Need(s)) = step("listAudit", &["5", NUL, NUL, "10", NUL], &[]) else {
+        let Some(Step::Need(s)) = step_args("listAudit", &[Arg::S("5"), Arg::Null, Arg::Null, Arg::S("10"), Arg::Null], &[]) else {
             panic!("listAudit asks for one statement");
         };
         assert_eq!(s[0].mode, Mode::All);
@@ -410,29 +407,29 @@ mod tests {
                 Param::Null
             ]
         );
-        let wire = run(&["finishAudit", "3", "7", "500", NUL]);
+        let wire = run(&["finishAudit", "3", "s7", "s500", "z"]);
         assert!(wire.ends_with("\"p\":[7,500,null]}]"), "{wire}");
     }
 
     #[test]
     fn snapshots_always_batch_even_empty() {
-        assert_eq!(run(&["saveSnapshots", "0"]), "B\n[]");
+        assert_eq!(run_s(&["saveSnapshots", "0"]), "B\n[]");
         // the host answers an empty batch with one empty result, then the op is done
-        assert_eq!(run(&["saveSnapshots", "0", ""]), "D\n");
+        assert_eq!(run_s(&["saveSnapshots", "0", ""]), "D\n");
         let row = ["i", "a", "t", "s", "d", "h", "v", "av", "1", "2", "{}", "9"];
         let mut args = vec!["saveSnapshots", "12"];
         args.extend(row);
-        let wire = run(&args);
+        let wire = run_s(&args);
         assert!(wire.starts_with("B\n[{\"m\":\"run\""), "{wire}");
         args.push("1");
-        assert_eq!(run(&args), "D\n");
+        assert_eq!(run_s(&args), "D\n");
         // two rows: two statements, two results
         let mut two = vec!["saveSnapshots", "24"];
         two.extend(row);
         two.extend(row);
-        assert!(run(&two).starts_with("B\n"));
+        assert!(run_s(&two).starts_with("B\n"));
         two.extend(["1", "1"]);
-        assert_eq!(run(&two), "D\n");
+        assert_eq!(run_s(&two), "D\n");
     }
 
     #[test]
@@ -485,7 +482,7 @@ mod tests {
             d("0")
         );
         assert_eq!(
-            done("insertAudit", &["1", "a", "m", "p", NUL], &["null"]),
+            step_args("insertAudit", &[Arg::S("1"), Arg::S("a"), Arg::S("m"), Arg::S("p"), Arg::Null], &["null"]),
             Some(Step::Fail("admin_audit insert returned no id".into()))
         );
     }
