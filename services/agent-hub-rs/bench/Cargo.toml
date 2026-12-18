@@ -1,0 +1,12 @@
+# RT-3590 spike (ADR 0021): HTTP client that hashes and times the responses of two local Workers (std plus dl-hash only).
+[workspace]
+
+[package]
+name = "hubbench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+dl-hash = { path = "../../../crates/dl-hash" }

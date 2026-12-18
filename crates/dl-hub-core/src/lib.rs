@@ -6,6 +6,8 @@
 mod abi;
 mod benchdata;
 mod call;
+/// Runs one op natively (the same frame the wasm `dl_call` takes); used by the workers-rs spike (ADR 0021).
+pub use call::run as call_op;
 mod demo_bench;
 mod deploy_page;
 mod der;
