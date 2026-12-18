@@ -42,7 +42,8 @@ and columns the signed agent binary declares, and values only through bind param
    duplicates. `op` is one of `=`, `<>`, `<`, `<=`, `>`, `>=`. A `param` has the shape and
    bind rules of a procedure parameter (bindable type, exactly one of `arg` or `value`),
    `output` is not allowed, and parameter names are unique within the call. `where` entries
-   are joined with `AND`; `order_by` is ascending. `max_rows` is an integer from 1 to the
+   are joined with `AND`; `order_by` is ascending unless the optional `order_desc: true` (see the
+   RT-3025 addendum). `max_rows` is an integer from 1 to the
    executor's rows-per-set cap (10 000).
 3. **Only read ops may select.** A select call in an op of kind `write` is refused.
 4. **Everything is checked at manifest parse**, with the same strict decoding as the rest
@@ -91,3 +92,12 @@ the agent returns small tallies instead of thousands of rows.
 - The statement stays manifest-only text: `SELECT TOP (n) <cols>, SUM([c]) AS [a] FROM [dbo].[t]
   WHERE ... GROUP BY ... ORDER BY ...`. Values still travel only as bind parameters.
 - Still not expressible: joins, `OR`, `IN`, `LIKE`, `HAVING`, other expressions.
+
+## Addendum (RT-3025, 2026-12-19): `order_desc`
+
+A select may carry `"order_desc": true` (optional, false when absent): every `order_by` key is
+rendered with ` DESC`, so `TOP (max_rows)` keeps the newest rows and cuts the oldest (the azolo-bo
+client contract rates, `fo.profile.get.arapClient`, sorted by `FromDate`). It needs a non-empty
+`order_by` and is refused otherwise; the text stays fixed manifest text (`ORDER BY [c] DESC`). An
+agent built before this addendum refuses the key (unknown keys are refused at parse), so a manifest
+that uses it ships only inside an agent build that reads it, as the other format-2 keys did.

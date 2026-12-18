@@ -483,3 +483,25 @@ fn optional_filters_drop_out_of_the_sql_and_need_an_arg() {
         "optional not a bool",
     );
 }
+
+#[test]
+fn order_desc_sorts_every_key_descending_and_needs_order_by() {
+    let sel = |extra: &str, order: &str| {
+        format!(
+            r#"{{"table":"Trn","columns":["TrnTime","RVC"],"where":[],"order_by":{order},"max_rows":10{extra}}}"#
+        )
+    };
+    let m = with_agg(&sel(r#","order_desc":true"#, r#"["TrnTime","RVC"]"#)).unwrap();
+    assert_eq!(
+        m.ops[0].calls[0].select.as_ref().unwrap().sql(),
+        "SELECT TOP (10) [TrnTime], [RVC] FROM [dbo].[Trn] ORDER BY [TrnTime] DESC, [RVC] DESC"
+    );
+    let m = with_agg(&sel(r#","order_desc":false"#, r#"["TrnTime"]"#)).unwrap();
+    assert_eq!(
+        m.ops[0].calls[0].select.as_ref().unwrap().sql(),
+        "SELECT TOP (10) [TrnTime], [RVC] FROM [dbo].[Trn] ORDER BY [TrnTime]"
+    );
+    let err = with_agg(&sel(r#","order_desc":true"#, "[]")).unwrap_err();
+    assert!(err.contains("order_desc needs order_by"), "{err}");
+    assert!(with_agg(&sel(r#","order_desc":"yes""#, r#"["TrnTime"]"#)).is_err());
+}
