@@ -1,0 +1,1993 @@
+{
+ "steps": [
+  [
+   "isAdopted",
+   "a-1"
+  ],
+  [
+   "adoptAgent",
+   "a-1",
+   "u0",
+   1700000000
+  ],
+  [
+   "adoptAgent",
+   "a-1",
+   "other",
+   5
+  ],
+  [
+   "isAdopted",
+   "a-1"
+  ],
+  [
+   "adoptAgent",
+   "x'y",
+   "ünï\u0000\n\"q\"",
+   7
+  ],
+  [
+   "isAdopted",
+   "x'y"
+  ],
+  [
+   "isAdopted",
+   ""
+  ],
+  [
+   "getConfig",
+   "a"
+  ],
+  [
+   "putConfig",
+   "a",
+   "{}",
+   1700000000
+  ],
+  [
+   "putConfig",
+   "a",
+   "{\"x\":\"é\u0000\"}",
+   1700000000
+  ],
+  [
+   "putConfig",
+   "a",
+   "",
+   1700000000
+  ],
+  [
+   "getConfig",
+   "a"
+  ],
+  [
+   "upsertTenant",
+   {
+    "id": "t1",
+    "name": "N'1",
+    "demo": true
+   },
+   10
+  ],
+  [
+   "upsertTenant",
+   {
+    "id": "t1",
+    "name": "N2",
+    "demo": false
+   },
+   20
+  ],
+  [
+   "upsertTenant",
+   {
+    "id": "t0",
+    "name": "Z",
+    "demo": false
+   },
+   30
+  ],
+  [
+   "getTenant",
+   "t1"
+  ],
+  [
+   "getTenant",
+   "none"
+  ],
+  [
+   "listTenants"
+  ],
+  [
+   "ensureSite",
+   "t1",
+   "s1",
+   5
+  ],
+  [
+   "ensureSite",
+   "t1",
+   "s1",
+   6
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "b",
+    "commit_sha": "c0",
+    "ran_at": 0,
+    "received_at": 1,
+    "ok": 0,
+    "body": "b\"0"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "a",
+    "commit_sha": "c1",
+    "ran_at": 1,
+    "received_at": 2,
+    "ok": 1,
+    "body": "b\"1"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "a",
+    "commit_sha": "c2",
+    "ran_at": 2,
+    "received_at": 3,
+    "ok": 0,
+    "body": "b\"2"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "a",
+    "commit_sha": "c3",
+    "ran_at": 3,
+    "received_at": 4,
+    "ok": 1,
+    "body": "b\"3"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "a",
+    "commit_sha": "c4",
+    "ran_at": 4,
+    "received_at": 5,
+    "ok": 0,
+    "body": "b\"4"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "b",
+    "commit_sha": "c5",
+    "ran_at": 5,
+    "received_at": 6,
+    "ok": 1,
+    "body": "b\"5"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "a",
+    "commit_sha": "c6",
+    "ran_at": 6,
+    "received_at": 7,
+    "ok": 0,
+    "body": "b\"6"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "a",
+    "commit_sha": "c7",
+    "ran_at": 7,
+    "received_at": 8,
+    "ok": 1,
+    "body": "b\"7"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "a",
+    "commit_sha": "c8",
+    "ran_at": 8,
+    "received_at": 9,
+    "ok": 0,
+    "body": "b\"8"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "a",
+    "commit_sha": "c9",
+    "ran_at": 9,
+    "received_at": 10,
+    "ok": 1,
+    "body": "b\"9"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "b",
+    "commit_sha": "c10",
+    "ran_at": 10,
+    "received_at": 11,
+    "ok": 0,
+    "body": "b\"10"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "a",
+    "commit_sha": "c11",
+    "ran_at": 11,
+    "received_at": 12,
+    "ok": 1,
+    "body": "b\"11"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "a",
+    "commit_sha": "c12",
+    "ran_at": 12,
+    "received_at": 13,
+    "ok": 0,
+    "body": "b\"12"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "a",
+    "commit_sha": "c13",
+    "ran_at": 13,
+    "received_at": 14,
+    "ok": 1,
+    "body": "b\"13"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "a",
+    "commit_sha": "c14",
+    "ran_at": 14,
+    "received_at": 15,
+    "ok": 0,
+    "body": "b\"14"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "b",
+    "commit_sha": "c15",
+    "ran_at": 15,
+    "received_at": 16,
+    "ok": 1,
+    "body": "b\"15"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "a",
+    "commit_sha": "c16",
+    "ran_at": 16,
+    "received_at": 17,
+    "ok": 0,
+    "body": "b\"16"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "a",
+    "commit_sha": "c17",
+    "ran_at": 17,
+    "received_at": 18,
+    "ok": 1,
+    "body": "b\"17"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "a",
+    "commit_sha": "c18",
+    "ran_at": 18,
+    "received_at": 19,
+    "ok": 0,
+    "body": "b\"18"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "a",
+    "commit_sha": "c19",
+    "ran_at": 19,
+    "received_at": 20,
+    "ok": 1,
+    "body": "b\"19"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "b",
+    "commit_sha": "c20",
+    "ran_at": 20,
+    "received_at": 21,
+    "ok": 0,
+    "body": "b\"20"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "a",
+    "commit_sha": "c21",
+    "ran_at": 21,
+    "received_at": 22,
+    "ok": 1,
+    "body": "b\"21"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "a",
+    "commit_sha": "c22",
+    "ran_at": 22,
+    "received_at": 23,
+    "ok": 0,
+    "body": "b\"22"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "a",
+    "commit_sha": "c23",
+    "ran_at": 23,
+    "received_at": 24,
+    "ok": 1,
+    "body": "b\"23"
+   }
+  ],
+  [
+   "insertTestRun",
+   {
+    "suite": "a",
+    "commit_sha": "c24",
+    "ran_at": 24,
+    "received_at": 25,
+    "ok": 0,
+    "body": "b\"24"
+   }
+  ],
+  [
+   "listTestRuns",
+   "a",
+   -3
+  ],
+  [
+   "listTestRuns",
+   "b",
+   -3
+  ],
+  [
+   "listTestRuns",
+   "none",
+   -3
+  ],
+  [
+   "listTestRuns",
+   "a",
+   0
+  ],
+  [
+   "listTestRuns",
+   "b",
+   0
+  ],
+  [
+   "listTestRuns",
+   "none",
+   0
+  ],
+  [
+   "listTestRuns",
+   "a",
+   1
+  ],
+  [
+   "listTestRuns",
+   "b",
+   1
+  ],
+  [
+   "listTestRuns",
+   "none",
+   1
+  ],
+  [
+   "listTestRuns",
+   "a",
+   5
+  ],
+  [
+   "listTestRuns",
+   "b",
+   5
+  ],
+  [
+   "listTestRuns",
+   "none",
+   5
+  ],
+  [
+   "listTestRuns",
+   "a",
+   20
+  ],
+  [
+   "listTestRuns",
+   "b",
+   20
+  ],
+  [
+   "listTestRuns",
+   "none",
+   20
+  ],
+  [
+   "listTestRuns",
+   "a",
+   999
+  ],
+  [
+   "listTestRuns",
+   "b",
+   999
+  ],
+  [
+   "listTestRuns",
+   "none",
+   999
+  ],
+  [
+   "listTestRuns",
+   "a",
+   2.5
+  ],
+  [
+   "listTestRuns",
+   "b",
+   2.5
+  ],
+  [
+   "listTestRuns",
+   "none",
+   2.5
+  ],
+  [
+   "insertProductKey",
+   {
+    "id": "k0",
+    "product": "p",
+    "key_hash": "h1",
+    "label": "l0",
+    "created_at": 100
+   }
+  ],
+  [
+   "insertProductKey",
+   {
+    "id": "k1",
+    "product": "p",
+    "key_hash": "h2",
+    "label": "l1",
+    "created_at": 99
+   }
+  ],
+  [
+   "insertProductKey",
+   {
+    "id": "k2",
+    "product": "p",
+    "key_hash": "h3",
+    "label": "l2",
+    "created_at": 98
+   }
+  ],
+  [
+   "insertProductKey",
+   {
+    "id": "k0",
+    "product": "p",
+    "key_hash": "h9",
+    "label": "dup",
+    "created_at": 1
+   }
+  ],
+  [
+   "findLiveKey",
+   "h1"
+  ],
+  [
+   "touchProductKey",
+   "k1",
+   77
+  ],
+  [
+   "revokeProductKey",
+   "k1",
+   80
+  ],
+  [
+   "revokeProductKey",
+   "k1",
+   81
+  ],
+  [
+   "revokeProductKey",
+   "nokey",
+   81
+  ],
+  [
+   "findLiveKey",
+   "h2"
+  ],
+  [
+   "listProductKeys"
+  ]
+ ],
+ "out": [
+  {
+   "v": false
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": true
+  },
+  {
+   "v": null
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": null
+  },
+  {
+   "v": 1
+  },
+  {
+   "v": 2
+  },
+  {
+   "v": 3
+  },
+  {
+   "v": {
+    "agent_id": "a",
+    "version": 3,
+    "body": "",
+    "updated_at": 1700000000
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "id": "t1",
+    "name": "N2",
+    "demo": 0,
+    "created_at": 10,
+    "updated_at": 20
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": [
+    {
+     "id": "t0",
+     "name": "Z",
+     "demo": 0,
+     "created_at": 30,
+     "updated_at": 30
+    },
+    {
+     "id": "t1",
+     "name": "N2",
+     "demo": 0,
+     "created_at": 10,
+     "updated_at": 20
+    }
+   ]
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": 1
+  },
+  {
+   "v": 2
+  },
+  {
+   "v": 3
+  },
+  {
+   "v": 4
+  },
+  {
+   "v": 5
+  },
+  {
+   "v": 6
+  },
+  {
+   "v": 7
+  },
+  {
+   "v": 8
+  },
+  {
+   "v": 9
+  },
+  {
+   "v": 10
+  },
+  {
+   "v": 11
+  },
+  {
+   "v": 12
+  },
+  {
+   "v": 13
+  },
+  {
+   "v": 14
+  },
+  {
+   "v": 15
+  },
+  {
+   "v": 16
+  },
+  {
+   "v": 17
+  },
+  {
+   "v": 18
+  },
+  {
+   "v": 19
+  },
+  {
+   "v": 20
+  },
+  {
+   "v": 21
+  },
+  {
+   "v": 22
+  },
+  {
+   "v": 23
+  },
+  {
+   "v": 24
+  },
+  {
+   "v": 25
+  },
+  {
+   "v": [
+    {
+     "id": 25,
+     "suite": "a",
+     "commit_sha": "c24",
+     "ran_at": 24,
+     "received_at": 25,
+     "ok": 0,
+     "body": "b\"24"
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": 21,
+     "suite": "b",
+     "commit_sha": "c20",
+     "ran_at": 20,
+     "received_at": 21,
+     "ok": 0,
+     "body": "b\"20"
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": [
+    {
+     "id": 25,
+     "suite": "a",
+     "commit_sha": "c24",
+     "ran_at": 24,
+     "received_at": 25,
+     "ok": 0,
+     "body": "b\"24"
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": 21,
+     "suite": "b",
+     "commit_sha": "c20",
+     "ran_at": 20,
+     "received_at": 21,
+     "ok": 0,
+     "body": "b\"20"
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": [
+    {
+     "id": 25,
+     "suite": "a",
+     "commit_sha": "c24",
+     "ran_at": 24,
+     "received_at": 25,
+     "ok": 0,
+     "body": "b\"24"
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": 21,
+     "suite": "b",
+     "commit_sha": "c20",
+     "ran_at": 20,
+     "received_at": 21,
+     "ok": 0,
+     "body": "b\"20"
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": [
+    {
+     "id": 25,
+     "suite": "a",
+     "commit_sha": "c24",
+     "ran_at": 24,
+     "received_at": 25,
+     "ok": 0,
+     "body": "b\"24"
+    },
+    {
+     "id": 24,
+     "suite": "a",
+     "commit_sha": "c23",
+     "ran_at": 23,
+     "received_at": 24,
+     "ok": 1,
+     "body": "b\"23"
+    },
+    {
+     "id": 23,
+     "suite": "a",
+     "commit_sha": "c22",
+     "ran_at": 22,
+     "received_at": 23,
+     "ok": 0,
+     "body": "b\"22"
+    },
+    {
+     "id": 22,
+     "suite": "a",
+     "commit_sha": "c21",
+     "ran_at": 21,
+     "received_at": 22,
+     "ok": 1,
+     "body": "b\"21"
+    },
+    {
+     "id": 20,
+     "suite": "a",
+     "commit_sha": "c19",
+     "ran_at": 19,
+     "received_at": 20,
+     "ok": 1,
+     "body": "b\"19"
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": 21,
+     "suite": "b",
+     "commit_sha": "c20",
+     "ran_at": 20,
+     "received_at": 21,
+     "ok": 0,
+     "body": "b\"20"
+    },
+    {
+     "id": 16,
+     "suite": "b",
+     "commit_sha": "c15",
+     "ran_at": 15,
+     "received_at": 16,
+     "ok": 1,
+     "body": "b\"15"
+    },
+    {
+     "id": 11,
+     "suite": "b",
+     "commit_sha": "c10",
+     "ran_at": 10,
+     "received_at": 11,
+     "ok": 0,
+     "body": "b\"10"
+    },
+    {
+     "id": 6,
+     "suite": "b",
+     "commit_sha": "c5",
+     "ran_at": 5,
+     "received_at": 6,
+     "ok": 1,
+     "body": "b\"5"
+    },
+    {
+     "id": 1,
+     "suite": "b",
+     "commit_sha": "c0",
+     "ran_at": 0,
+     "received_at": 1,
+     "ok": 0,
+     "body": "b\"0"
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": [
+    {
+     "id": 25,
+     "suite": "a",
+     "commit_sha": "c24",
+     "ran_at": 24,
+     "received_at": 25,
+     "ok": 0,
+     "body": "b\"24"
+    },
+    {
+     "id": 24,
+     "suite": "a",
+     "commit_sha": "c23",
+     "ran_at": 23,
+     "received_at": 24,
+     "ok": 1,
+     "body": "b\"23"
+    },
+    {
+     "id": 23,
+     "suite": "a",
+     "commit_sha": "c22",
+     "ran_at": 22,
+     "received_at": 23,
+     "ok": 0,
+     "body": "b\"22"
+    },
+    {
+     "id": 22,
+     "suite": "a",
+     "commit_sha": "c21",
+     "ran_at": 21,
+     "received_at": 22,
+     "ok": 1,
+     "body": "b\"21"
+    },
+    {
+     "id": 20,
+     "suite": "a",
+     "commit_sha": "c19",
+     "ran_at": 19,
+     "received_at": 20,
+     "ok": 1,
+     "body": "b\"19"
+    },
+    {
+     "id": 19,
+     "suite": "a",
+     "commit_sha": "c18",
+     "ran_at": 18,
+     "received_at": 19,
+     "ok": 0,
+     "body": "b\"18"
+    },
+    {
+     "id": 18,
+     "suite": "a",
+     "commit_sha": "c17",
+     "ran_at": 17,
+     "received_at": 18,
+     "ok": 1,
+     "body": "b\"17"
+    },
+    {
+     "id": 17,
+     "suite": "a",
+     "commit_sha": "c16",
+     "ran_at": 16,
+     "received_at": 17,
+     "ok": 0,
+     "body": "b\"16"
+    },
+    {
+     "id": 15,
+     "suite": "a",
+     "commit_sha": "c14",
+     "ran_at": 14,
+     "received_at": 15,
+     "ok": 0,
+     "body": "b\"14"
+    },
+    {
+     "id": 14,
+     "suite": "a",
+     "commit_sha": "c13",
+     "ran_at": 13,
+     "received_at": 14,
+     "ok": 1,
+     "body": "b\"13"
+    },
+    {
+     "id": 13,
+     "suite": "a",
+     "commit_sha": "c12",
+     "ran_at": 12,
+     "received_at": 13,
+     "ok": 0,
+     "body": "b\"12"
+    },
+    {
+     "id": 12,
+     "suite": "a",
+     "commit_sha": "c11",
+     "ran_at": 11,
+     "received_at": 12,
+     "ok": 1,
+     "body": "b\"11"
+    },
+    {
+     "id": 10,
+     "suite": "a",
+     "commit_sha": "c9",
+     "ran_at": 9,
+     "received_at": 10,
+     "ok": 1,
+     "body": "b\"9"
+    },
+    {
+     "id": 9,
+     "suite": "a",
+     "commit_sha": "c8",
+     "ran_at": 8,
+     "received_at": 9,
+     "ok": 0,
+     "body": "b\"8"
+    },
+    {
+     "id": 8,
+     "suite": "a",
+     "commit_sha": "c7",
+     "ran_at": 7,
+     "received_at": 8,
+     "ok": 1,
+     "body": "b\"7"
+    },
+    {
+     "id": 7,
+     "suite": "a",
+     "commit_sha": "c6",
+     "ran_at": 6,
+     "received_at": 7,
+     "ok": 0,
+     "body": "b\"6"
+    },
+    {
+     "id": 5,
+     "suite": "a",
+     "commit_sha": "c4",
+     "ran_at": 4,
+     "received_at": 5,
+     "ok": 0,
+     "body": "b\"4"
+    },
+    {
+     "id": 4,
+     "suite": "a",
+     "commit_sha": "c3",
+     "ran_at": 3,
+     "received_at": 4,
+     "ok": 1,
+     "body": "b\"3"
+    },
+    {
+     "id": 3,
+     "suite": "a",
+     "commit_sha": "c2",
+     "ran_at": 2,
+     "received_at": 3,
+     "ok": 0,
+     "body": "b\"2"
+    },
+    {
+     "id": 2,
+     "suite": "a",
+     "commit_sha": "c1",
+     "ran_at": 1,
+     "received_at": 2,
+     "ok": 1,
+     "body": "b\"1"
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": 21,
+     "suite": "b",
+     "commit_sha": "c20",
+     "ran_at": 20,
+     "received_at": 21,
+     "ok": 0,
+     "body": "b\"20"
+    },
+    {
+     "id": 16,
+     "suite": "b",
+     "commit_sha": "c15",
+     "ran_at": 15,
+     "received_at": 16,
+     "ok": 1,
+     "body": "b\"15"
+    },
+    {
+     "id": 11,
+     "suite": "b",
+     "commit_sha": "c10",
+     "ran_at": 10,
+     "received_at": 11,
+     "ok": 0,
+     "body": "b\"10"
+    },
+    {
+     "id": 6,
+     "suite": "b",
+     "commit_sha": "c5",
+     "ran_at": 5,
+     "received_at": 6,
+     "ok": 1,
+     "body": "b\"5"
+    },
+    {
+     "id": 1,
+     "suite": "b",
+     "commit_sha": "c0",
+     "ran_at": 0,
+     "received_at": 1,
+     "ok": 0,
+     "body": "b\"0"
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": [
+    {
+     "id": 25,
+     "suite": "a",
+     "commit_sha": "c24",
+     "ran_at": 24,
+     "received_at": 25,
+     "ok": 0,
+     "body": "b\"24"
+    },
+    {
+     "id": 24,
+     "suite": "a",
+     "commit_sha": "c23",
+     "ran_at": 23,
+     "received_at": 24,
+     "ok": 1,
+     "body": "b\"23"
+    },
+    {
+     "id": 23,
+     "suite": "a",
+     "commit_sha": "c22",
+     "ran_at": 22,
+     "received_at": 23,
+     "ok": 0,
+     "body": "b\"22"
+    },
+    {
+     "id": 22,
+     "suite": "a",
+     "commit_sha": "c21",
+     "ran_at": 21,
+     "received_at": 22,
+     "ok": 1,
+     "body": "b\"21"
+    },
+    {
+     "id": 20,
+     "suite": "a",
+     "commit_sha": "c19",
+     "ran_at": 19,
+     "received_at": 20,
+     "ok": 1,
+     "body": "b\"19"
+    },
+    {
+     "id": 19,
+     "suite": "a",
+     "commit_sha": "c18",
+     "ran_at": 18,
+     "received_at": 19,
+     "ok": 0,
+     "body": "b\"18"
+    },
+    {
+     "id": 18,
+     "suite": "a",
+     "commit_sha": "c17",
+     "ran_at": 17,
+     "received_at": 18,
+     "ok": 1,
+     "body": "b\"17"
+    },
+    {
+     "id": 17,
+     "suite": "a",
+     "commit_sha": "c16",
+     "ran_at": 16,
+     "received_at": 17,
+     "ok": 0,
+     "body": "b\"16"
+    },
+    {
+     "id": 15,
+     "suite": "a",
+     "commit_sha": "c14",
+     "ran_at": 14,
+     "received_at": 15,
+     "ok": 0,
+     "body": "b\"14"
+    },
+    {
+     "id": 14,
+     "suite": "a",
+     "commit_sha": "c13",
+     "ran_at": 13,
+     "received_at": 14,
+     "ok": 1,
+     "body": "b\"13"
+    },
+    {
+     "id": 13,
+     "suite": "a",
+     "commit_sha": "c12",
+     "ran_at": 12,
+     "received_at": 13,
+     "ok": 0,
+     "body": "b\"12"
+    },
+    {
+     "id": 12,
+     "suite": "a",
+     "commit_sha": "c11",
+     "ran_at": 11,
+     "received_at": 12,
+     "ok": 1,
+     "body": "b\"11"
+    },
+    {
+     "id": 10,
+     "suite": "a",
+     "commit_sha": "c9",
+     "ran_at": 9,
+     "received_at": 10,
+     "ok": 1,
+     "body": "b\"9"
+    },
+    {
+     "id": 9,
+     "suite": "a",
+     "commit_sha": "c8",
+     "ran_at": 8,
+     "received_at": 9,
+     "ok": 0,
+     "body": "b\"8"
+    },
+    {
+     "id": 8,
+     "suite": "a",
+     "commit_sha": "c7",
+     "ran_at": 7,
+     "received_at": 8,
+     "ok": 1,
+     "body": "b\"7"
+    },
+    {
+     "id": 7,
+     "suite": "a",
+     "commit_sha": "c6",
+     "ran_at": 6,
+     "received_at": 7,
+     "ok": 0,
+     "body": "b\"6"
+    },
+    {
+     "id": 5,
+     "suite": "a",
+     "commit_sha": "c4",
+     "ran_at": 4,
+     "received_at": 5,
+     "ok": 0,
+     "body": "b\"4"
+    },
+    {
+     "id": 4,
+     "suite": "a",
+     "commit_sha": "c3",
+     "ran_at": 3,
+     "received_at": 4,
+     "ok": 1,
+     "body": "b\"3"
+    },
+    {
+     "id": 3,
+     "suite": "a",
+     "commit_sha": "c2",
+     "ran_at": 2,
+     "received_at": 3,
+     "ok": 0,
+     "body": "b\"2"
+    },
+    {
+     "id": 2,
+     "suite": "a",
+     "commit_sha": "c1",
+     "ran_at": 1,
+     "received_at": 2,
+     "ok": 1,
+     "body": "b\"1"
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": 21,
+     "suite": "b",
+     "commit_sha": "c20",
+     "ran_at": 20,
+     "received_at": 21,
+     "ok": 0,
+     "body": "b\"20"
+    },
+    {
+     "id": 16,
+     "suite": "b",
+     "commit_sha": "c15",
+     "ran_at": 15,
+     "received_at": 16,
+     "ok": 1,
+     "body": "b\"15"
+    },
+    {
+     "id": 11,
+     "suite": "b",
+     "commit_sha": "c10",
+     "ran_at": 10,
+     "received_at": 11,
+     "ok": 0,
+     "body": "b\"10"
+    },
+    {
+     "id": 6,
+     "suite": "b",
+     "commit_sha": "c5",
+     "ran_at": 5,
+     "received_at": 6,
+     "ok": 1,
+     "body": "b\"5"
+    },
+    {
+     "id": 1,
+     "suite": "b",
+     "commit_sha": "c0",
+     "ran_at": 0,
+     "received_at": 1,
+     "ok": 0,
+     "body": "b\"0"
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "e": "datatype mismatch"
+  },
+  {
+   "e": "datatype mismatch"
+  },
+  {
+   "e": "datatype mismatch"
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "e": "UNIQUE constraint failed: product_keys.id"
+  },
+  {
+   "v": {
+    "id": "k0",
+    "product": "p",
+    "key_hash": "h1",
+    "label": "l0",
+    "created_at": 100,
+    "last_used": null,
+    "revoked_at": null
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": false
+  },
+  {
+   "v": null
+  },
+  {
+   "v": [
+    {
+     "id": "k0",
+     "product": "p",
+     "label": "l0",
+     "created_at": 100,
+     "last_used": null,
+     "revoked_at": null
+    },
+    {
+     "id": "k1",
+     "product": "p",
+     "label": "l1",
+     "created_at": 99,
+     "last_used": 77,
+     "revoked_at": 80
+    },
+    {
+     "id": "k2",
+     "product": "p",
+     "label": "l2",
+     "created_at": 98,
+     "last_used": null,
+     "revoked_at": null
+    }
+   ]
+  }
+ ],
+ "log": [
+  "SELECT 1 AS x FROM rt_adopted_agents WHERE agent_id = ?1",
+  "[\"a-1\"]",
+  "INSERT INTO rt_adopted_agents (agent_id, adopted_by, adopted_at) VALUES (?1, ?2, ?3) ON CONFLICT (agent_id) DO NOTHING",
+  "[\"a-1\",\"u0\",1700000000]",
+  "INSERT INTO rt_adopted_agents (agent_id, adopted_by, adopted_at) VALUES (?1, ?2, ?3) ON CONFLICT (agent_id) DO NOTHING",
+  "[\"a-1\",\"other\",5]",
+  "SELECT 1 AS x FROM rt_adopted_agents WHERE agent_id = ?1",
+  "[\"a-1\"]",
+  "INSERT INTO rt_adopted_agents (agent_id, adopted_by, adopted_at) VALUES (?1, ?2, ?3) ON CONFLICT (agent_id) DO NOTHING",
+  "[\"x'y\",\"ünï\\u0000\\n\\\"q\\\"\",7]",
+  "SELECT 1 AS x FROM rt_adopted_agents WHERE agent_id = ?1",
+  "[\"x'y\"]",
+  "SELECT 1 AS x FROM rt_adopted_agents WHERE agent_id = ?1",
+  "[\"\"]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a\"]",
+  "INSERT INTO configs (agent_id, version, body, updated_at) VALUES (?1, 1, ?2, ?3)\n       ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n         updated_at = excluded.updated_at\n       RETURNING version",
+  "[\"a\",\"{}\",1700000000]",
+  "INSERT INTO configs (agent_id, version, body, updated_at) VALUES (?1, 1, ?2, ?3)\n       ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n         updated_at = excluded.updated_at\n       RETURNING version",
+  "[\"a\",\"{\\\"x\\\":\\\"é\\u0000\\\"}\",1700000000]",
+  "INSERT INTO configs (agent_id, version, body, updated_at) VALUES (?1, 1, ?2, ?3)\n       ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n         updated_at = excluded.updated_at\n       RETURNING version",
+  "[\"a\",\"\",1700000000]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a\"]",
+  "INSERT INTO tenants (id, name, demo, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)\n       ON CONFLICT (id) DO UPDATE SET name = excluded.name, demo = excluded.demo, updated_at = excluded.updated_at",
+  "[\"t1\",\"N'1\",1,10]",
+  "INSERT INTO tenants (id, name, demo, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)\n       ON CONFLICT (id) DO UPDATE SET name = excluded.name, demo = excluded.demo, updated_at = excluded.updated_at",
+  "[\"t1\",\"N2\",0,20]",
+  "INSERT INTO tenants (id, name, demo, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)\n       ON CONFLICT (id) DO UPDATE SET name = excluded.name, demo = excluded.demo, updated_at = excluded.updated_at",
+  "[\"t0\",\"Z\",0,30]",
+  "SELECT * FROM tenants WHERE id = ?1",
+  "[\"t1\"]",
+  "SELECT * FROM tenants WHERE id = ?1",
+  "[\"none\"]",
+  "SELECT * FROM tenants ORDER BY id",
+  "INSERT INTO sites (tenant_id, id, created_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
+  "[\"t1\",\"s1\",5]",
+  "INSERT INTO sites (tenant_id, id, created_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
+  "[\"t1\",\"s1\",6]",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"b\",\"c0\",0,1,0,\"b\\\"0\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"b\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"a\",\"c1\",1,2,1,\"b\\\"1\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"a\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"a\",\"c2\",2,3,0,\"b\\\"2\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"a\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"a\",\"c3\",3,4,1,\"b\\\"3\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"a\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"a\",\"c4\",4,5,0,\"b\\\"4\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"a\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"b\",\"c5\",5,6,1,\"b\\\"5\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"b\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"a\",\"c6\",6,7,0,\"b\\\"6\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"a\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"a\",\"c7\",7,8,1,\"b\\\"7\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"a\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"a\",\"c8\",8,9,0,\"b\\\"8\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"a\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"a\",\"c9\",9,10,1,\"b\\\"9\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"a\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"b\",\"c10\",10,11,0,\"b\\\"10\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"b\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"a\",\"c11\",11,12,1,\"b\\\"11\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"a\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"a\",\"c12\",12,13,0,\"b\\\"12\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"a\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"a\",\"c13\",13,14,1,\"b\\\"13\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"a\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"a\",\"c14\",14,15,0,\"b\\\"14\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"a\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"b\",\"c15\",15,16,1,\"b\\\"15\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"b\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"a\",\"c16\",16,17,0,\"b\\\"16\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"a\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"a\",\"c17\",17,18,1,\"b\\\"17\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"a\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"a\",\"c18\",18,19,0,\"b\\\"18\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"a\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"a\",\"c19\",19,20,1,\"b\\\"19\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"a\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"b\",\"c20\",20,21,0,\"b\\\"20\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"b\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"a\",\"c21\",21,22,1,\"b\\\"21\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"a\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"a\",\"c22\",22,23,0,\"b\\\"22\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"a\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"a\",\"c23\",23,24,1,\"b\\\"23\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"a\",20]",
+  "batch",
+  "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id",
+  "[\"a\",\"c24\",24,25,0,\"b\\\"24\"]",
+  "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN\n           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)",
+  "[\"a\",20]",
+  "batch",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"a\",1]",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"b\",1]",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"none\",1]",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"a\",1]",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"b\",1]",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"none\",1]",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"a\",1]",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"b\",1]",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"none\",1]",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"a\",5]",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"b\",5]",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"none\",5]",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"a\",20]",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"b\",20]",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"none\",20]",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"a\",20]",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"b\",20]",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"none\",20]",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"a\",2.5]",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"b\",2.5]",
+  "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2",
+  "[\"none\",2.5]",
+  "INSERT INTO product_keys (id, product, key_hash, label, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+  "[\"k0\",\"p\",\"h1\",\"l0\",100]",
+  "INSERT INTO product_keys (id, product, key_hash, label, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+  "[\"k1\",\"p\",\"h2\",\"l1\",99]",
+  "INSERT INTO product_keys (id, product, key_hash, label, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+  "[\"k2\",\"p\",\"h3\",\"l2\",98]",
+  "INSERT INTO product_keys (id, product, key_hash, label, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+  "[\"k0\",\"p\",\"h9\",\"dup\",1]",
+  "SELECT * FROM product_keys WHERE key_hash = ?1 AND revoked_at IS NULL",
+  "[\"h1\"]",
+  "UPDATE product_keys SET last_used = ?2 WHERE id = ?1",
+  "[\"k1\",77]",
+  "UPDATE product_keys SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL",
+  "[\"k1\",80]",
+  "UPDATE product_keys SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL",
+  "[\"k1\",81]",
+  "UPDATE product_keys SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL",
+  "[\"nokey\",81]",
+  "SELECT * FROM product_keys WHERE key_hash = ?1 AND revoked_at IS NULL",
+  "[\"h2\"]",
+  "SELECT id, product, label, created_at, last_used, revoked_at FROM product_keys ORDER BY created_at DESC"
+ ],
+ "dump": {
+  "configs": [
+   {
+    "agent_id": "a",
+    "version": 3,
+    "body": "",
+    "updated_at": 1700000000
+   }
+  ],
+  "tenants": [
+   {
+    "id": "t0",
+    "name": "Z",
+    "demo": 0,
+    "created_at": 30,
+    "updated_at": 30
+   },
+   {
+    "id": "t1",
+    "name": "N2",
+    "demo": 0,
+    "created_at": 10,
+    "updated_at": 20
+   }
+  ],
+  "sites": [
+   {
+    "tenant_id": "t1",
+    "id": "s1",
+    "created_at": 5
+   }
+  ],
+  "test_runs": [
+   {
+    "id": 1,
+    "suite": "b",
+    "commit_sha": "c0",
+    "ran_at": 0,
+    "received_at": 1,
+    "ok": 0,
+    "body": "b\"0"
+   },
+   {
+    "id": 2,
+    "suite": "a",
+    "commit_sha": "c1",
+    "ran_at": 1,
+    "received_at": 2,
+    "ok": 1,
+    "body": "b\"1"
+   },
+   {
+    "id": 3,
+    "suite": "a",
+    "commit_sha": "c2",
+    "ran_at": 2,
+    "received_at": 3,
+    "ok": 0,
+    "body": "b\"2"
+   },
+   {
+    "id": 4,
+    "suite": "a",
+    "commit_sha": "c3",
+    "ran_at": 3,
+    "received_at": 4,
+    "ok": 1,
+    "body": "b\"3"
+   },
+   {
+    "id": 5,
+    "suite": "a",
+    "commit_sha": "c4",
+    "ran_at": 4,
+    "received_at": 5,
+    "ok": 0,
+    "body": "b\"4"
+   },
+   {
+    "id": 6,
+    "suite": "b",
+    "commit_sha": "c5",
+    "ran_at": 5,
+    "received_at": 6,
+    "ok": 1,
+    "body": "b\"5"
+   },
+   {
+    "id": 7,
+    "suite": "a",
+    "commit_sha": "c6",
+    "ran_at": 6,
+    "received_at": 7,
+    "ok": 0,
+    "body": "b\"6"
+   },
+   {
+    "id": 8,
+    "suite": "a",
+    "commit_sha": "c7",
+    "ran_at": 7,
+    "received_at": 8,
+    "ok": 1,
+    "body": "b\"7"
+   },
+   {
+    "id": 9,
+    "suite": "a",
+    "commit_sha": "c8",
+    "ran_at": 8,
+    "received_at": 9,
+    "ok": 0,
+    "body": "b\"8"
+   },
+   {
+    "id": 10,
+    "suite": "a",
+    "commit_sha": "c9",
+    "ran_at": 9,
+    "received_at": 10,
+    "ok": 1,
+    "body": "b\"9"
+   },
+   {
+    "id": 11,
+    "suite": "b",
+    "commit_sha": "c10",
+    "ran_at": 10,
+    "received_at": 11,
+    "ok": 0,
+    "body": "b\"10"
+   },
+   {
+    "id": 12,
+    "suite": "a",
+    "commit_sha": "c11",
+    "ran_at": 11,
+    "received_at": 12,
+    "ok": 1,
+    "body": "b\"11"
+   },
+   {
+    "id": 13,
+    "suite": "a",
+    "commit_sha": "c12",
+    "ran_at": 12,
+    "received_at": 13,
+    "ok": 0,
+    "body": "b\"12"
+   },
+   {
+    "id": 14,
+    "suite": "a",
+    "commit_sha": "c13",
+    "ran_at": 13,
+    "received_at": 14,
+    "ok": 1,
+    "body": "b\"13"
+   },
+   {
+    "id": 15,
+    "suite": "a",
+    "commit_sha": "c14",
+    "ran_at": 14,
+    "received_at": 15,
+    "ok": 0,
+    "body": "b\"14"
+   },
+   {
+    "id": 16,
+    "suite": "b",
+    "commit_sha": "c15",
+    "ran_at": 15,
+    "received_at": 16,
+    "ok": 1,
+    "body": "b\"15"
+   },
+   {
+    "id": 17,
+    "suite": "a",
+    "commit_sha": "c16",
+    "ran_at": 16,
+    "received_at": 17,
+    "ok": 0,
+    "body": "b\"16"
+   },
+   {
+    "id": 18,
+    "suite": "a",
+    "commit_sha": "c17",
+    "ran_at": 17,
+    "received_at": 18,
+    "ok": 1,
+    "body": "b\"17"
+   },
+   {
+    "id": 19,
+    "suite": "a",
+    "commit_sha": "c18",
+    "ran_at": 18,
+    "received_at": 19,
+    "ok": 0,
+    "body": "b\"18"
+   },
+   {
+    "id": 20,
+    "suite": "a",
+    "commit_sha": "c19",
+    "ran_at": 19,
+    "received_at": 20,
+    "ok": 1,
+    "body": "b\"19"
+   },
+   {
+    "id": 21,
+    "suite": "b",
+    "commit_sha": "c20",
+    "ran_at": 20,
+    "received_at": 21,
+    "ok": 0,
+    "body": "b\"20"
+   },
+   {
+    "id": 22,
+    "suite": "a",
+    "commit_sha": "c21",
+    "ran_at": 21,
+    "received_at": 22,
+    "ok": 1,
+    "body": "b\"21"
+   },
+   {
+    "id": 23,
+    "suite": "a",
+    "commit_sha": "c22",
+    "ran_at": 22,
+    "received_at": 23,
+    "ok": 0,
+    "body": "b\"22"
+   },
+   {
+    "id": 24,
+    "suite": "a",
+    "commit_sha": "c23",
+    "ran_at": 23,
+    "received_at": 24,
+    "ok": 1,
+    "body": "b\"23"
+   },
+   {
+    "id": 25,
+    "suite": "a",
+    "commit_sha": "c24",
+    "ran_at": 24,
+    "received_at": 25,
+    "ok": 0,
+    "body": "b\"24"
+   }
+  ],
+  "product_keys": [
+   {
+    "id": "k0",
+    "product": "p",
+    "key_hash": "h1",
+    "label": "l0",
+    "created_at": 100,
+    "last_used": null,
+    "revoked_at": null
+   },
+   {
+    "id": "k1",
+    "product": "p",
+    "key_hash": "h2",
+    "label": "l1",
+    "created_at": 99,
+    "last_used": 77,
+    "revoked_at": 80
+   },
+   {
+    "id": "k2",
+    "product": "p",
+    "key_hash": "h3",
+    "label": "l2",
+    "created_at": 98,
+    "last_used": null,
+    "revoked_at": null
+   }
+  ],
+  "rt_adopted_agents": [
+   {
+    "agent_id": "a-1",
+    "adopted_by": "u0",
+    "adopted_at": 1700000000
+   },
+   {
+    "agent_id": "x'y",
+    "adopted_by": "ünï\u0000\n\"q\"",
+    "adopted_at": 7
+   }
+  ]
+ }
+}

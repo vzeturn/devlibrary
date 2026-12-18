@@ -1,0 +1,379 @@
+//! Host-IO for D1 (RT-3590 slice 15, ADR 0021): the wasm is synchronous and D1 is async, so an IO-bound
+//! operation is a resumable step function. [`step`] runs it over the results gathered so far and answers
+//! either `Need` (statements the host must run on D1) or `Done` (the final answer). The host runs the
+//! statements, appends one result text per statement and calls again; the operation is deterministic, so it
+//! replays from its first step (no state lives in wasm between calls). One generic trampoline in
+//! `src/wasm/hubIo.ts` serves every op.
+//!
+//! Wire answer: `D\n<response>`, `E\n<error message>` or `N\n<json array of {"m":mode,"s":sql,"p":[params]}>`.
+//! Result text per statement: `first` is the row as JSON or `null`, `all` the rows as a JSON array, `run` the changed-row count.
+
+/// How the host executes a statement on D1.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Mode {
+    /// `.first()`: one row or null.
+    First,
+    /// `.all()`: every row.
+    All,
+    /// `.run()`: no rows wanted.
+    Run,
+}
+
+/// A bound parameter.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Param {
+    /// Text.
+    Text(String),
+    /// A number, passed as the host's `String(n)` text (finite).
+    Num(String),
+}
+
+/// One statement. Several in one `Need` run as a D1 batch.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Stmt {
+    /// Execution mode.
+    pub mode: Mode,
+    /// SQL text, byte-identical to the TS it replaces.
+    pub sql: &'static str,
+    /// Bound parameters in `?n` order.
+    pub params: Vec<Param>,
+}
+
+/// One step of an operation.
+#[derive(Debug, PartialEq)]
+pub enum Step {
+    /// The host must run these and call again with their results appended.
+    Need(Vec<Stmt>),
+    /// The final answer.
+    Done(String),
+    /// The op's error; the host throws it.
+    Fail(String),
+}
+
+const IS_ADOPTED: &str = "SELECT 1 AS x FROM rt_adopted_agents WHERE agent_id = ?1";
+const ADOPT: &str = "INSERT INTO rt_adopted_agents (agent_id, adopted_by, adopted_at) VALUES (?1, ?2, ?3) ON CONFLICT (agent_id) DO NOTHING";
+const GET_CONFIG: &str = "SELECT * FROM configs WHERE agent_id = ?1";
+const PUT_CONFIG: &str = "INSERT INTO configs (agent_id, version, body, updated_at) VALUES (?1, 1, ?2, ?3)
+       ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,
+         updated_at = excluded.updated_at
+       RETURNING version";
+const UPSERT_TENANT: &str = "INSERT INTO tenants (id, name, demo, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)
+       ON CONFLICT (id) DO UPDATE SET name = excluded.name, demo = excluded.demo, updated_at = excluded.updated_at";
+const GET_TENANT: &str = "SELECT * FROM tenants WHERE id = ?1";
+const LIST_TENANTS: &str = "SELECT * FROM tenants ORDER BY id";
+const ENSURE_SITE: &str = "INSERT INTO sites (tenant_id, id, created_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING";
+const INSERT_TEST_RUN: &str = "INSERT INTO test_runs (suite, commit_sha, ran_at, received_at, ok, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id";
+const TRIM_TEST_RUNS: &str = "DELETE FROM test_runs WHERE suite = ?1 AND id NOT IN
+           (SELECT id FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2)";
+const LIST_TEST_RUNS: &str = "SELECT * FROM test_runs WHERE suite = ?1 ORDER BY id DESC LIMIT ?2";
+/// Runs kept per suite (KEEP_TEST_RUNS in repo/testRuns.ts).
+const KEEP_TEST_RUNS: f64 = 20.0;
+const INSERT_KEY: &str = "INSERT INTO product_keys (id, product, key_hash, label, created_at) VALUES (?1, ?2, ?3, ?4, ?5)";
+const FIND_KEY: &str = "SELECT * FROM product_keys WHERE key_hash = ?1 AND revoked_at IS NULL";
+const TOUCH_KEY: &str = "UPDATE product_keys SET last_used = ?2 WHERE id = ?1";
+const LIST_KEYS: &str = "SELECT id, product, label, created_at, last_used, revoked_at FROM product_keys ORDER BY created_at DESC";
+const REVOKE_KEY: &str = "UPDATE product_keys SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL";
+
+fn text(s: &str) -> Param {
+    Param::Text(s.into())
+}
+
+/// A number argument (the host's String(n)); a non-finite one binds as null, like JSON.stringify would send it.
+fn num(s: &str) -> Param {
+    let v = crate::js::js_to_number(s);
+    Param::Num(if v.is_finite() { crate::js::js_num_str(v) } else { "null".into() })
+}
+
+fn one(mode: Mode, sql: &'static str, params: Vec<Param>) -> Vec<Stmt> {
+    vec![Stmt { mode, sql, params }]
+}
+
+/// The statements op `name` asks for in one go (all independent of earlier rows).
+fn plan<'x>(name: &str, a: &dyn Fn(usize) -> &'x str) -> Option<Vec<Stmt>> {
+    Some(match name {
+        "isAdopted" => one(Mode::First, IS_ADOPTED, vec![text(a(0))]),
+        "adoptAgent" => one(Mode::Run, ADOPT, vec![text(a(0)), text(a(1)), num(a(2))]),
+        "getConfig" => one(Mode::First, GET_CONFIG, vec![text(a(0))]),
+        "putConfig" => one(Mode::First, PUT_CONFIG, vec![text(a(0)), text(a(1)), num(a(2))]),
+        "upsertTenant" => one(Mode::Run, UPSERT_TENANT, vec![text(a(0)), text(a(1)), num(a(2)), num(a(3))]),
+        "getTenant" => one(Mode::First, GET_TENANT, vec![text(a(0))]),
+        "listTenants" => one(Mode::All, LIST_TENANTS, vec![]),
+        "ensureSite" => one(Mode::Run, ENSURE_SITE, vec![text(a(0)), text(a(1)), num(a(2))]),
+        "insertTestRun" => vec![
+            Stmt {
+                mode: Mode::First,
+                sql: INSERT_TEST_RUN,
+                params: vec![text(a(0)), text(a(1)), num(a(2)), num(a(3)), num(a(4)), text(a(5))],
+            },
+            Stmt { mode: Mode::Run, sql: TRIM_TEST_RUNS, params: vec![text(a(0)), num("20")] },
+        ],
+        "listTestRuns" => {
+            let m = crate::js::js_max(crate::js::js_to_number(a(1)), 1.0);
+            let limit = if m.is_nan() { m } else { m.min(KEEP_TEST_RUNS) }; // Math.min(NaN, n) is NaN
+            one(Mode::All, LIST_TEST_RUNS, vec![text(a(0)), num(&crate::js::js_num_str(limit))])
+        }
+        "insertProductKey" => one(Mode::Run, INSERT_KEY, vec![text(a(0)), text(a(1)), text(a(2)), text(a(3)), num(a(4))]),
+        "findLiveKey" => one(Mode::First, FIND_KEY, vec![text(a(0))]),
+        "touchProductKey" => one(Mode::Run, TOUCH_KEY, vec![text(a(0)), num(a(1))]),
+        "listProductKeys" => one(Mode::All, LIST_KEYS, vec![]),
+        "revokeProductKey" => one(Mode::Run, REVOKE_KEY, vec![text(a(0)), num(a(1))]),
+        _ => return None,
+    })
+}
+
+/// A numeric column of a row JSON text, as JS String(n); None when the row or column is missing or not a number.
+fn column_num(row: &str, col: &str) -> Option<String> {
+    match crate::json::parse(row)?.get(col)? {
+        crate::json::Json::Num(n) => Some(crate::js::js_num_str(*n)),
+        _ => None,
+    }
+}
+
+/// The final answer once every statement of `plan` has a result (`None` Err = the host throws the message).
+fn finish(name: &str, results: &[&str]) -> Result<String, &'static str> {
+    let r0 = results.first().copied().unwrap_or("");
+    match name {
+        "isAdopted" => Ok(if r0 == "null" { "0" } else { "1" }.into()),
+        "putConfig" => column_num(r0, "version").ok_or("config upsert returned no version"),
+        "insertTestRun" => column_num(r0, "id").ok_or("test_runs insert returned no id"),
+        "revokeProductKey" => Ok(if r0 == "1" { "1" } else { "0" }.into()),
+        // first/all ops hand the row (or rows) JSON back as is; run ops answer nothing
+        "getConfig" | "getTenant" | "findLiveKey" | "listTenants" | "listTestRuns" | "listProductKeys" => Ok(r0.into()),
+        _ => Ok(String::new()),
+    }
+}
+
+/// Runs op `name` over `args` and the `results` of the statements asked so far.
+pub fn step(name: &str, args: &[&str], results: &[&str]) -> Option<Step> {
+    let stmts = plan(name, &|i| args.get(i).copied().unwrap_or(""))?;
+    if results.len() < stmts.len() {
+        return Some(Step::Need(stmts));
+    }
+    Some(match finish(name, results) {
+        Ok(r) => Step::Done(r),
+        Err(m) => Step::Fail(m.into()),
+    })
+}
+
+fn json_str(s: &str, out: &mut String) {
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+}
+
+/// The wire answer for a step (`` for an unknown op, so the host throws).
+pub fn encode(step: Option<Step>) -> String {
+    match step {
+        None => String::new(),
+        Some(Step::Done(r)) => format!("D\n{r}"),
+        Some(Step::Fail(m)) => format!("E\n{m}"),
+        Some(Step::Need(stmts)) => {
+            let mut o = String::from("N\n[");
+            for (i, s) in stmts.iter().enumerate() {
+                if i > 0 {
+                    o.push(',');
+                }
+                o.push_str(match s.mode {
+                    Mode::First => "{\"m\":\"first\",\"s\":",
+                    Mode::All => "{\"m\":\"all\",\"s\":",
+                    Mode::Run => "{\"m\":\"run\",\"s\":",
+                });
+                json_str(s.sql, &mut o);
+                o.push_str(",\"p\":[");
+                for (j, p) in s.params.iter().enumerate() {
+                    if j > 0 {
+                        o.push(',');
+                    }
+                    match p {
+                        Param::Text(t) => json_str(t, &mut o),
+                        Param::Num(n) => o.push_str(n),
+                    }
+                }
+                o.push_str("]}");
+            }
+            o.push(']');
+            o
+        }
+    }
+}
+
+/// Entry for `dl_call`: args are `name, n, arg1..argn, result1..`.
+pub fn run(a: &[&str]) -> String {
+    let name = a.first().copied().unwrap_or("");
+    let n = a.get(1).and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
+    let rest = a.get(2..).unwrap_or(&[]);
+    let (args, results) = rest.split_at(n.min(rest.len()));
+    encode(step(name, args, results))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A scripted host: answers each statement from `rows` (in order) and counts the statements run.
+    fn drive(name: &str, args: &[&str], rows: &[&str]) -> (String, usize, Vec<Stmt>) {
+        let mut results: Vec<String> = Vec::new();
+        let mut seen = Vec::new();
+        loop {
+            let r: Vec<&str> = results.iter().map(String::as_str).collect();
+            match step(name, args, &r).expect("known op") {
+                Step::Done(d) => return (d, results.len(), seen),
+                Step::Fail(m) => return (format!("ERR:{m}"), results.len(), seen),
+                Step::Need(stmts) => {
+                    for s in stmts {
+                        results.push(rows[results.len()].to_string());
+                        seen.push(s);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn is_adopted_one_query() {
+        let (d, n, seen) = drive("isAdopted", &["a-1"], &["{\"x\":1}"]);
+        assert_eq!((d.as_str(), n), ("1", 1));
+        assert_eq!(seen[0].sql, "SELECT 1 AS x FROM rt_adopted_agents WHERE agent_id = ?1");
+        assert_eq!(seen[0].params, vec![Param::Text("a-1".into())]);
+        assert_eq!(seen[0].mode, Mode::First);
+        assert_eq!(drive("isAdopted", &["a-1"], &["null"]).0, "0");
+    }
+
+    #[test]
+    fn adopt_one_run_in_param_order() {
+        let (d, n, seen) = drive("adoptAgent", &["a-1", "u\"x", "1700000000"], &[""]);
+        assert_eq!((d.as_str(), n), ("", 1));
+        assert_eq!(seen[0].mode, Mode::Run);
+        assert_eq!(
+            seen[0].params,
+            vec![Param::Text("a-1".into()), Param::Text("u\"x".into()), Param::Num("1700000000".into())]
+        );
+    }
+
+    #[test]
+    fn wire_carries_all_and_batches() {
+        let s = |mode| Stmt { mode, sql: "S", params: vec![Param::Num("7".into())] };
+        assert_eq!(
+            encode(Some(Step::Need(vec![s(Mode::All), s(Mode::Run)]))),
+            "N\n[{\"m\":\"all\",\"s\":\"S\",\"p\":[7]},{\"m\":\"run\",\"s\":\"S\",\"p\":[7]}]"
+        );
+    }
+
+    #[test]
+    fn json_escapes_control_and_quote_characters() {
+        let mut o = String::new();
+        json_str("a\"b\\c\n\r\t\u{1}é", &mut o);
+        assert_eq!(o, "\"a\\\"b\\\\c\\n\\r\\t\\u0001é\"");
+    }
+
+    #[test]
+    fn malformed_calls_degrade_without_panicking() {
+        assert_eq!(run(&[]), "");
+        // a count larger than the frame reads what is there; missing args are empty text
+        assert_eq!(run(&["isAdopted", "9"]), encode(step("isAdopted", &[], &[])));
+        // a non-numeric count reads as zero args: "a" is then a result
+        assert_eq!(run(&["isAdopted", "x", "a"]), "D\n1");
+    }
+
+    #[test]
+    fn replay_is_deterministic_and_asks_once() {
+        let first = step("isAdopted", &["a"], &[]);
+        assert_eq!(first, step("isAdopted", &["a"], &[]));
+        assert!(matches!(first, Some(Step::Need(ref s)) if s.len() == 1));
+        assert_eq!(step("isAdopted", &["a"], &["{\"x\":1}", "extra"]), Some(Step::Done("1".into())));
+    }
+
+    #[test]
+    fn adopt_waits_for_its_single_statement() {
+        let Some(Step::Need(s)) = step("adoptAgent", &["a", "b", "1"], &[]) else { panic!("expected Need") };
+        assert_eq!(s.len(), 1);
+        assert!(s[0].sql.starts_with("INSERT INTO rt_adopted_agents (agent_id, adopted_by, adopted_at)"));
+        assert!(s[0].sql.ends_with("ON CONFLICT (agent_id) DO NOTHING"));
+        assert_eq!(step("adoptAgent", &["a", "b", "1"], &[""]), Some(Step::Done(String::new())));
+        assert_eq!(step("nope", &[], &[]), None);
+    }
+
+    fn modes(seen: &[Stmt]) -> Vec<Mode> {
+        seen.iter().map(|s| s.mode).collect()
+    }
+
+    #[test]
+    fn config_ops() {
+        let (d, n, seen) = drive("getConfig", &["a"], &["{\"agent_id\":\"a\",\"version\":2}"]);
+        assert_eq!((d.as_str(), n), ("{\"agent_id\":\"a\",\"version\":2}", 1));
+        assert_eq!(seen[0].sql, "SELECT * FROM configs WHERE agent_id = ?1");
+        assert_eq!(drive("getConfig", &["a"], &["null"]).0, "null");
+        let (d, n, seen) = drive("putConfig", &["a", "{}", "1700000000"], &["{\"version\":3}"]);
+        assert_eq!((d.as_str(), n), ("3", 1));
+        assert_eq!(seen[0].params, vec![text("a"), text("{}"), Param::Num("1700000000".into())]);
+        assert!(seen[0].sql.starts_with("INSERT INTO configs (agent_id, version, body, updated_at) VALUES (?1, 1, ?2, ?3)\n"));
+        assert_eq!(drive("putConfig", &["a", "{}", "1"], &["null"]).0, "ERR:config upsert returned no version");
+        assert_eq!(drive("putConfig", &["a", "{}", "1"], &["{\"version\":\"3\"}"]).0, "ERR:config upsert returned no version");
+    }
+
+    #[test]
+    fn tenant_and_site_ops() {
+        let (d, _, seen) = drive("upsertTenant", &["t", "N", "1", "9"], &["1"]);
+        assert_eq!(d, "");
+        assert_eq!(seen[0].params, vec![text("t"), text("N"), Param::Num("1".into()), Param::Num("9".into())]);
+        assert_eq!(modes(&seen), vec![Mode::Run]);
+        assert_eq!(drive("getTenant", &["t"], &["null"]).0, "null");
+        let (d, n, seen) = drive("listTenants", &[], &["[{\"id\":\"a\"}]"]);
+        assert_eq!((d.as_str(), n, modes(&seen)), ("[{\"id\":\"a\"}]", 1, vec![Mode::All]));
+        assert_eq!(seen[0].sql, "SELECT * FROM tenants ORDER BY id");
+        let (_, _, seen) = drive("ensureSite", &["t", "s", "5"], &["0"]);
+        assert_eq!(seen[0].params, vec![text("t"), text("s"), Param::Num("5".into())]);
+    }
+
+    #[test]
+    fn test_run_ops_batch_and_clamp() {
+        let (d, n, seen) = drive("insertTestRun", &["s", "c", "1", "2", "1", "b"], &["{\"id\":42}", "3"]);
+        assert_eq!((d.as_str(), n, modes(&seen)), ("42", 2, vec![Mode::First, Mode::Run]));
+        assert_eq!(seen[1].params, vec![text("s"), Param::Num("20".into())]);
+        assert_eq!(drive("insertTestRun", &["s", "c", "1", "2", "1", "b"], &["null", "0"]).0, "ERR:test_runs insert returned no id");
+        let limit = |l: &str| drive("listTestRuns", &["s", l], &["[]"]).2[0].params[1].clone();
+        assert_eq!(limit("0"), Param::Num("1".into()));
+        assert_eq!(limit("-5"), Param::Num("1".into()));
+        assert_eq!(limit("7"), Param::Num("7".into()));
+        assert_eq!(limit("999"), Param::Num("20".into()));
+        assert_eq!(limit("NaN"), Param::Num("null".into()));
+    }
+
+    #[test]
+    fn product_key_ops() {
+        let (_, n, seen) = drive("insertProductKey", &["i", "p", "h", "l", "5"], &["1"]);
+        assert_eq!(n, 1);
+        assert_eq!(seen[0].params.len(), 5);
+        assert_eq!(drive("findLiveKey", &["h"], &["null"]).0, "null");
+        assert_eq!(drive("touchProductKey", &["i", "7"], &["1"]).2[0].params, vec![text("i"), Param::Num("7".into())]);
+        assert_eq!(drive("listProductKeys", &[], &["[]"]).2[0].mode, Mode::All);
+        assert_eq!(drive("revokeProductKey", &["i", "7"], &["1"]).0, "1");
+        assert_eq!(drive("revokeProductKey", &["i", "7"], &["0"]).0, "0");
+    }
+
+    #[test]
+    fn wire_carries_errors() {
+        assert_eq!(run(&["putConfig", "3", "a", "b", "1", "null"]), "E\nconfig upsert returned no version");
+    }
+
+    #[test]
+    fn wire_form() {
+        assert_eq!(
+            run(&["isAdopted", "1", "a\"1"]),
+            "N\n[{\"m\":\"first\",\"s\":\"SELECT 1 AS x FROM rt_adopted_agents WHERE agent_id = ?1\",\"p\":[\"a\\\"1\"]}]"
+        );
+        assert_eq!(run(&["isAdopted", "1", "a", "null"]), "D\n0");
+        assert_eq!(run(&["adoptAgent", "3", "a", "b", "5", ""]), "D\n");
+        assert_eq!(run(&["nope", "0"]), "");
+    }
+}

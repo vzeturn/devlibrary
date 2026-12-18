@@ -89,3 +89,9 @@ Status: accepted for the next slices; the crate admission stays open.
 - Not admitting the workers-rs tree now: it contradicts CONTRIBUTING.md ("No third-party crates") and the measured gain so far is parity, not speed. `services/agent-hub-rs` stays on the spike branch (draft PR), not on main.
 - Continue 0020 (a), but port the IO-bound code (repo SQL, services) into `dl-hub-core` against host-IO traits (D1 query, R2, fetch, clock, random) instead of packed per-route calls. The TS side shrinks to a generic trampoline that implements those host calls. This work is the same under (a) and (b): under (b) only the trait implementation changes.
 - Revisit the admission when the TS left is the trampoline shim alone. The question then is concrete: admit workers-rs for that shim, or accept a generated glue file. Until then the RT acceptance "no non-Rust/Go line in scope" is not reachable and the RT stays open.
+
+## Addendum (slice 15): host-IO for D1
+
+The wasm is synchronous and D1 is async, so an IO-bound op is a resumable step function in `dl-hub-core/src/host_io.rs` (wasm op `io`): args `name, n, arg1..argn, result1..`. It answers `D\n<response>` (done) or `N\n<json [{m:first|all|run, s:sql, p:[params]}]>` (statements to run; more than one run as `db.batch`). The generic trampoline `runIo` (`src/wasm/hubCore.ts`) runs them on `env.DB`, appends one result text per statement (`first` = row JSON or `null`, `all` = rows JSON, `run` = empty) and calls again until `D`. Ops are deterministic and replay from step one, so wasm keeps no state between calls. A new op is Rust only. First port: `repo/rtAdopted.ts` (smallest repo module, 10 lines, 2 queries); differential golden in `test/hubCoreCall.test.ts` asserts identical SQL, binds and query count against the old TS.
+
+Measured per step (wasm `call('io', ...)`, no D1 time, 40 samples of 2000 calls, Node): median 8.3 us, p95 92.6 us.

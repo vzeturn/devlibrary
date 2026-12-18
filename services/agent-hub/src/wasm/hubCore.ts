@@ -3,7 +3,7 @@
 import wasmModule from './dl_hub_core.wasm';
 
 /** Same order as the op constants in crates/dl-hub-core/src/call.rs. */
-const OPS = ['compare', 'bump', 'ramp', 'offered', 'bucket', 'inRollout', 'edge', 'hubUrls', 'script', 'benchData', 'gate', 'canary', 'site', 'csr', 'cert', 'offer', 'rollout', 'watch', 'install', 'products', 'demo', 'rtverb', 'rtmcp', 'rtroute'] as const;
+const OPS = ['compare', 'bump', 'ramp', 'offered', 'bucket', 'inRollout', 'edge', 'hubUrls', 'script', 'benchData', 'gate', 'canary', 'site', 'csr', 'cert', 'offer', 'rollout', 'watch', 'install', 'products', 'demo', 'rtverb', 'rtmcp', 'rtroute', 'io'] as const;
 
 const x = new WebAssembly.Instance(wasmModule, {}).exports as unknown as {
   memory: WebAssembly.Memory;
@@ -56,3 +56,36 @@ export function call(op: (typeof OPS)[number], ...args: unknown[]): string {
     x.dl_free(ptr, total);
   }
 }
+
+interface IoStmt {
+  m: 'first' | 'all' | 'run';
+  s: string;
+  p: (string | number)[];
+}
+
+/** One statement through its own D1 call, shaped like a batch entry. */
+async function runOne(t: IoStmt, st: D1PreparedStatement): Promise<D1Result> {
+  return t.m === 'first' ? ({ results: [await st.first()] } as D1Result) : t.m === 'run' ? st.run() : st.all();
+}
+
+/**
+ * Generic D1 trampoline (RT-3590 slice 15, ADR 0021): op 'io' is a resumable step function in Rust.
+ * Each answer is `D\n<response>` (done) or `N\n<json statements>`; run them on D1, append one result text per
+ * statement and call again. No per-op code lives here.
+ */
+export async function runIo(db: D1Database, name: string, ...args: (string | number)[]): Promise<string> {
+  const results: string[] = [];
+  for (;;) {
+    const out = call('io', name, args.length, ...args, ...results);
+    if (out.startsWith('D\n')) return out.slice(2);
+    if (out.startsWith('E\n')) throw new Error(out.slice(2));
+    if (!out.startsWith('N\n')) throw new Error(`hub-core: no io op "${name}"`);
+    const stmts = JSON.parse(out.slice(2)) as IoStmt[];
+    const prepared = stmts.map((t) => db.prepare(t.s).bind(...t.p));
+    const rs = prepared.length === 1 ? [await runOne(stmts[0] as IoStmt, prepared[0] as D1PreparedStatement)] : await db.batch(prepared);
+    stmts.forEach((t, i) => results.push(t.m === 'run' ? String((rs[i] as D1Result).meta.changes) : JSON.stringify(t.m === 'all' ? (rs[i] as D1Result).results : ((rs[i] as D1Result).results[0] ?? null))));
+  }
+}
+
+/** `runIo` for ops that answer JSON text (a row, rows or null). */
+export const runIoJson = async <T>(db: D1Database, name: string, ...args: (string | number)[]): Promise<T> => JSON.parse(await runIo(db, name, ...args)) as T;
