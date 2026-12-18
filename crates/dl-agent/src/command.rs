@@ -14,6 +14,8 @@ pub const BUILT_IN: &[&str] = &[
     "set_log_level",
     "collect_diagnostics",
     "reload_config",
+    "apply_config",
+    "launcher_state",
     "revoke",
 ];
 
