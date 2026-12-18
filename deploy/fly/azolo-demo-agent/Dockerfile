@@ -5,23 +5,33 @@ FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates tar gzip coreutils \
     && rm -rf /var/lib/apt/lists/*
 COPY dl-agent /usr/local/bin/dl-agent
-# Entrypoint: first boot only, an empty data volume is seeded from AGENT_STATE_B64 (base64 of the agent
-# state directory as tar or tar.gz). Later boots keep the volume: no re-enroll, the hub owns config.
+# Entrypoint (RT-3936): first boot = no /data/identity.json. Any foreign state in the volume is moved
+# (kept, never deleted) to /data/.foreign-<ts>/, then the agent enrolls as a NEW agent of the hub tenant with the
+# one-time code in the Fly secret DL_ENROLL_TOKEN, and saves its SQL login (azolo-demo-sql.internal, user dlagent,
+# password from DL_AGENT_SQL_PASSWORD). Later boots keep the volume: no re-enroll, the hub owns config.
 COPY <<'EOF' /entrypoint.sh
 #!/bin/sh
 set -eu
 DATA="${DL_AGENT_DATA:-/data}"
+HUB="${DL_HUB_URLS:-https://agent.pms.id.vn,https://agent-hub.vutq-sense.workers.dev}"
 mkdir -p "$DATA"
-if [ -z "$(ls -A "$DATA" 2>/dev/null)" ]; then
-  if [ -z "${AGENT_STATE_B64:-}" ]; then
-    echo "entrypoint: data dir empty and AGENT_STATE_B64 unset" >&2
+if [ ! -f "$DATA/identity.json" ]; then
+  if [ -z "${DL_ENROLL_TOKEN:-}" ]; then
+    echo "entrypoint: no identity.json and DL_ENROLL_TOKEN unset" >&2
     exit 1
   fi
-  tmp="$(mktemp)"
-  printf '%s' "$AGENT_STATE_B64" | base64 -d > "$tmp"
-  if gzip -t "$tmp" 2>/dev/null; then tar -xzf "$tmp" -C "$DATA"; else tar -xf "$tmp" -C "$DATA"; fi
-  rm -f "$tmp"
-  echo "entrypoint: seeded $DATA from AGENT_STATE_B64"
+  if [ -n "$(find "$DATA" -mindepth 1 -maxdepth 1 ! -name '.foreign-*' ! -name lost+found 2>/dev/null | head -n 1)" ]; then
+    old="$DATA/.foreign-$(date +%s)"
+    mkdir -p "$old"
+    find "$DATA" -mindepth 1 -maxdepth 1 ! -name '.foreign-*' ! -name lost+found -exec mv {} "$old"/ \;
+    echo "entrypoint: moved foreign state to $old"
+  fi
+  /usr/local/bin/dl-agent enroll --hub "$HUB" --code "$DL_ENROLL_TOKEN" --data "$DATA"
+  echo "entrypoint: enrolled"
+  DL_AGENT_SQL_SERVER="${DL_AGENT_SQL_SERVER:-azolo-demo-sql.internal}" DL_AGENT_SQL_AUTH=sql \
+    DL_AGENT_SQL_USER="${DL_AGENT_SQL_USER:-dlagent}" \
+    /usr/local/bin/dl-agent sql-setup --databases SMILE_BO,SMILE_FO,SMILE_POS --data "$DATA" \
+    || echo "entrypoint: sql-setup failed (hub config may supply it)" >&2
 fi
 exec /usr/local/bin/dl-agent run --data "$DATA"
 EOF
