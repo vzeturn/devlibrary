@@ -238,6 +238,12 @@ describe('gated 2.x stable payload', () => {
     expect((await latestPayloadRelease(env.DB, 'dl-agent', 'stable', false))?.version).toBe('1.5.0');
     expect((await latestPayloadRelease(env.DB, 'dl-agent', 'stable', true))?.version).toBe('2.0.6');
   });
+  it('serves 2.x to a tenant opted into the major lane, and only that tenant', async () => {
+    const optedIn = await enrollAgent(env, 'optin');
+    expect((await admin(env, 'POST', '/admin/releases/dl-agent/2.0.6/allow', { tenant_id: 'optin' })).status).toBe(201);
+    expect(await stableVersion(optedIn)).toBe('2.0.6');
+    expect(await stableVersion(normal)).toBe('1.5.0');
+  });
   it('leaves canary requests unchanged', async () => {
     expect(await stableVersion(normal, 'canary')).toBe('2.0.6');
   });

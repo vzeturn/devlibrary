@@ -15,6 +15,7 @@ import {
   previousVersion,
   putRelease,
 } from '../repo/releases';
+import { isAllowed } from '../repo/lanes';
 import { agentHeld, releasePause, updateNowActive } from './holds';
 import { laneConfig, releaseLane, type LaneStatus } from './lanes';
 import { requirementOf, siteReadiness } from './sites';
@@ -85,6 +86,19 @@ async function bridgeRelease(env: Env, product: string, channel: Channel) {
 }
 
 /** The manifest text exactly as published; the signature covers the agent's canonical form of it. */
+/**
+ * RT-3936 S10: a stable 2.x+ payload is gated. It is served to an agent whose channel_override is canary, or whose tenant/site
+ * is opted into that major's lane (the same `isAllowed` the heartbeat lane uses); everyone else gets the newest 1.x stable.
+ */
+async function payloadRelease(env: Env, product: string, channel: Channel, agent?: AgentRow) {
+  if (agent?.channel_override === 'canary') return latestPayloadRelease(env.DB, product, channel, true);
+  const open = await latestPayloadRelease(env.DB, product, channel, false);
+  if (!agent || channel !== 'stable') return open;
+  const newest = await latestPayloadRelease(env.DB, product, channel, true);
+  if (newest && newest.version !== open?.version && (await isAllowed(env.DB, product, newest.version, agent.tenant_id, agent.site_id))) return newest;
+  return open;
+}
+
 export async function manifestText(env: Env, product: string, channel: Channel, agent?: AgentRow, now = 0, kind: ReleaseKind = 'payload'): Promise<string> {
   if (kind !== 'payload') {
     const line = storageProduct(product, kind);
@@ -96,8 +110,7 @@ export async function manifestText(env: Env, product: string, channel: Channel, 
   if (agent && (await agentHeld(env, agent, product)) && !(await updateNowActive(env, agent.id, now))) {
     throw new HttpError(404, 'no_release');
   }
-  const row =
-    agent && needsBridge(agent, product) ? await bridgeRelease(env, product, channel) : await latestPayloadRelease(env.DB, product, channel, agent?.channel_override === 'canary');
+  const row = agent && needsBridge(agent, product) ? await bridgeRelease(env, product, channel) : await payloadRelease(env, product, channel, agent);
   if (!row) throw new HttpError(404, 'no_release');
   return row.manifest;
 }

@@ -162,3 +162,29 @@ pub(super) fn finish(name: &str, results: &[&str]) -> Option<Result<String, &'st
         _ => return None,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Mode, Param, Step, step};
+
+    #[test]
+    fn latest_payload_release_gates_major_two_unless_allowed() {
+        let Some(Step::Need(s)) = step("latestPayloadRelease", &["dl-agent", "stable", "0"], &[]) else {
+            panic!("one round")
+        };
+        assert_eq!(s[0].mode, Mode::First);
+        assert!(s[0].sql.contains("< 2"));
+        assert_eq!(
+            s[0].params,
+            vec![
+                Param::Text("dl-agent".into()),
+                Param::Text("stable".into()),
+                Param::Text("0".into())
+            ]
+        );
+        assert_eq!(
+            step("latestPayloadRelease", &["dl-agent", "stable", "0"], &["null"]),
+            Some(Step::Done("null".into()))
+        );
+    }
+}
