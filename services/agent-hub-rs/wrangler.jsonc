@@ -1,0 +1,10 @@
+{
+  // RT-3590 spike (ADR 0021): local only, never deployed. Same D1 binding and vars as services/agent-hub.
+  "name": "agent-hub-rs-spike",
+  "routes": [{ "pattern": "agent.pms.id.vn", "custom_domain": true }],
+  "main": "build/worker/shim.mjs",
+  "compatibility_date": "2026-11-01",
+  "build": { "command": "worker-build --release" },
+  "d1_databases": [{ "binding": "DB", "database_name": "agent-hub-db", "database_id": "81c8a571-9363-414b-bdcc-59944f0e961c", "migrations_dir": "../agent-hub/migrations" }],
+  "vars": { "HUB_URLS": "https://agent.pms.id.vn,https://agent-hub.vutq-sense.workers.dev" }
+}
