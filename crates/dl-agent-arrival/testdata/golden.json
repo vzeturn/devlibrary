@@ -8519,6 +8519,51 @@
         "deferrable": false
       },
       {
+        "name": "ops.record-counts",
+        "kind": "read",
+        "procedure": "srCI_OpsRecordCounts",
+        "parameters": [
+          {
+            "name": "FolioStatus",
+            "type": "Int",
+            "required": false,
+            "maxLength": 0
+          },
+          {
+            "name": "ArrivalDate",
+            "type": "Date",
+            "required": false,
+            "maxLength": 0
+          },
+          {
+            "name": "TransDate",
+            "type": "Date",
+            "required": false,
+            "maxLength": 0
+          }
+        ],
+        "resultSets": [
+          {
+            "columns": [
+              "Folios",
+              "AdditionalNames",
+              "GuestsAsShown",
+              "FolioTransactions",
+              "BillLinesAsShown",
+              "TransactionsOnDate",
+              "FolioTotal",
+              "AdditionalNameTotal",
+              "FolioTransactionTotal"
+            ],
+            "keyColumns": []
+          }
+        ],
+        "cacheTtlSeconds": 0,
+        "maxRows": 1,
+        "invalidates": null,
+        "deferrable": false
+      },
+      {
         "name": "folio.print-breakfast-voucher",
         "kind": "write",
         "procedure": "srCI_PrintBreakfastVoucher",
