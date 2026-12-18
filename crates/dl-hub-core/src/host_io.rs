@@ -78,6 +78,14 @@ const PUT_CONFIG: &str =
        ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,
          updated_at = excluded.updated_at
        RETURNING version";
+/// Compare-and-set of `PUT_CONFIG` (RT-3936): the update half only applies while the stored version is `?4`
+/// (0 when none was read); a lost race answers no row.
+const PUT_CONFIG_IF: &str =
+    "INSERT INTO configs (agent_id, version, body, updated_at) VALUES (?1, 1, ?2, ?3)
+       ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,
+         updated_at = excluded.updated_at
+         WHERE configs.version = ?4
+       RETURNING version";
 const UPSERT_TENANT: &str = "INSERT INTO tenants (id, name, demo, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)
        ON CONFLICT (id) DO UPDATE SET name = excluded.name, demo = excluded.demo, updated_at = excluded.updated_at";
 const GET_TENANT: &str = "SELECT * FROM tenants WHERE id = ?1";
@@ -175,6 +183,11 @@ fn plan<'x>(name: &str, a: &dyn Fn(usize) -> Arg<'x>) -> Option<Vec<Stmt>> {
             PUT_CONFIG,
             vec![text(a(0)), text(a(1)), num(a(2))],
         ),
+        "putConfigIf" => one(
+            Mode::First,
+            PUT_CONFIG_IF,
+            vec![text(a(0)), text(a(1)), num(a(2)), num(a(3))],
+        ),
         "upsertTenant" => one(
             Mode::Run,
             UPSERT_TENANT,
@@ -242,6 +255,8 @@ fn finish(name: &str, results: &[&str]) -> Result<String, &'static str> {
     match name {
         "isAdopted" => Ok(if r0 == "null" { "0" } else { "1" }.into()),
         "putConfig" => column_num(r0, "version").ok_or("config upsert returned no version"),
+        // 0: the stored version moved since it was read
+        "putConfigIf" => Ok(column_num(r0, "version").unwrap_or_else(|| "0".into())),
         "insertTestRun" => column_num(r0, "id").ok_or("test_runs insert returned no id"),
         "revokeProductKey" => Ok(if r0 == "1" { "1" } else { "0" }.into()),
         // first/all ops hand the row (or rows) JSON back as is; run ops answer nothing
@@ -601,6 +616,16 @@ mod tests {
             drive("putConfig", &["a", "{}", "1"], &["{\"version\":\"3\"}"]).0,
             "ERR:config upsert returned no version"
         );
+    }
+
+    #[test]
+    fn put_config_if_answers_the_version_or_zero_when_it_moved() {
+        let args = ["a", "{}", "1700000000", "4"];
+        let (d, n, seen) = drive("putConfigIf", &args, &["{\"version\":5}"]);
+        assert_eq!((d.as_str(), n), ("5", 1));
+        assert!(seen[0].sql.contains("WHERE configs.version = ?4"));
+        assert_eq!(seen[0].params[3], Param::Num("4".into()));
+        assert_eq!(drive("putConfigIf", &args, &["null"]).0, "0");
     }
 
     #[test]

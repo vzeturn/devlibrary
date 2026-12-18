@@ -145,3 +145,28 @@ describe('GET /admin/agents and revoked agents (RT-0375)', () => {
     expect((await admin(env, 'GET', '/admin/agents?include_revoked=maybe')).status).toBe(400);
   });
 });
+
+describe('launcher fields and the fleet default (RT-3936 S4, S7)', () => {
+  const view = async () => ((await (await admin(env, 'GET', `/admin/agents/${agent.id}`)).json()) as { agent: Record<string, unknown> }).agent;
+  const L2 = { launcher_version: '2.0.3', payload_version: '2.0.3' };
+  const cfg = (extra: Record<string, unknown> = {}) => ({ applied_version: 1, payload_updates: true, launcher_updates: false, content_updates: false, error: null, ...extra });
+  const drift = async (extra: Record<string, unknown>) => (await beat({ ...L2, config_version: 1, launcher_cfg: cfg(extra) }), (await view()).launcher_drift);
+
+  it('shows the new fields (null for an old body, which gets no config) and computes launcher_drift', async () => {
+    expect((await beat()).config).toBeUndefined();
+    expect(await view()).toMatchObject({ launcher_version: null, payload_version: null, launcher_cfg: null, launcher_drift: null });
+    await beat(L2); // the fleet default is written: config version 1
+    expect([await drift({}), await drift({ applied_version: 0 }), await drift({ content_updates: true }), await drift({ error: 'bad toml' }), await drift({ applied_version: 'x', error: 5 })]).toEqual([false, true, true, true, true]);
+    expect(await view()).toMatchObject({ launcher_version: '2.0.3', payload_version: '2.0.3' });
+  });
+
+  it('writes the default once for a 2.x agent, never over an admin choice, and skips a held tenant', async () => {
+    expect((await beat(L2)).config).toEqual({ version: 1, body: { modules: {}, log_level: 'info', launcher: { payload_updates: true, launcher_updates: false, content_updates: false } } });
+    expect((await beat({ ...L2, config_version: 1 })).config).toBeUndefined();
+    await admin(env, 'POST', `/admin/agents/${agent.id}/actions/set_launcher_config`, { payload_updates: false });
+    expect((await beat({ ...L2, config_version: 0 })).config).toMatchObject({ version: 2, body: { launcher: { payload_updates: false } } });
+    const held = await enrollAgent(env, 'held');
+    await admin(env, 'POST', '/admin/tenants/held/hold', {});
+    expect(((await (await signed(env, held, 'POST', '/v1/heartbeat', heartbeatBody(held, '2.0.3', L2))).json()) as Answer).config).toBeUndefined();
+  });
+});

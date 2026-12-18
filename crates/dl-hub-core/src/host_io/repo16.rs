@@ -83,6 +83,8 @@ const REMOVE_HOLD: &str =
 const LIST_HOLDS: &str = r#"SELECT * FROM tenant_holds WHERE (?1 IS NULL OR tenant_id = ?1) ORDER BY tenant_id, site_id, product"#;
 const IS_HELD: &str = r#"SELECT 1 AS ok FROM tenant_holds
        WHERE tenant_id = ?1 AND site_id IN (?2, '*') AND product IN (?3, '*') LIMIT 1"#;
+const UPDATE_NOW_ACTIVE: &str = r#"SELECT 1 AS ok FROM commands WHERE agent_id = ?1 AND kind = 'update_now'
+       AND delivered_at IS NOT NULL AND delivered_at >= ?2 AND result_at IS NULL LIMIT 1"#;
 const GET_EDGE_CERT: &str = r#"SELECT * FROM edge_certs WHERE agent_id = ?1"#;
 const DROP_REVOKED_NAME: &str = r#"DELETE FROM edge_certs WHERE name = ?1 AND agent_id IN (SELECT id FROM agents WHERE revoked_at IS NOT NULL)"#;
 const NAME_OWNER: &str = r#"SELECT agent_id FROM edge_certs WHERE name = ?1"#;
@@ -322,6 +324,7 @@ pub(super) fn stages<'x>(
             IS_HELD,
             vec![text(a(0)), text(a(1)), text(a(2))],
         )],
+        "updateNowActive" => vec![one(Mode::First, UPDATE_NOW_ACTIVE, vec![text(a(0)), num(a(1))])],
         "getEdgeCert" => vec![one(Mode::First, GET_EDGE_CERT, vec![text(a(0))])],
         // two separate D1 calls, like the TypeScript: drop revoked holders of the name, then read the owner
         "nameOwner" => vec![
@@ -375,7 +378,7 @@ pub(super) fn finish(name: &str, results: &[&str]) -> Option<Result<String, &'st
         "countDiagnosticsSince" => Ok(super::column_num(r0, "n").unwrap_or_else(|| "0".into())),
         "getTenantDemo" => yes(super::column_num(r0, "demo").as_deref() == Some("1")),
         // a row (or none) is the answer
-        "isAllowed" | "isHeld" | "diagnosticsForCommand" => yes(r0 != "null"),
+        "isAllowed" | "isHeld" | "diagnosticsForCommand" | "updateNowActive" => yes(r0 != "null"),
         // changed rows > 0
         "removeAllow" | "removePause" | "removeHold" => yes(r0 != "0"),
         // changed rows === 1

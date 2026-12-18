@@ -48,6 +48,7 @@ func flagValue(args []string, f, def string) string {
 
 var commands = map[string]func([]string) error{
 	"latency":             cmdLatency,
+	"agentcfg-e2e":        cmdAgentCfgE2E,
 	"oracle-win":          cmdOracleWin,
 	"oracle-schema-check": cmdOracleSchemaCheck,
 	"ops-registry":        cmdOpsRegistry,

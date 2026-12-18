@@ -4,7 +4,7 @@ import { intVar, type AgentRow, type Env } from '../env';
 import { evaluateWatch, type WatchResult } from '../domain/watch';
 import { HttpError } from '../lib/http';
 import { getTenant } from '../repo/tenants';
-import { fingerprintsFor, previousVersion, getRelease, type ReleaseRow } from '../repo/releases';
+import { fingerprintsFor, previousVersion, type ReleaseRow } from '../repo/releases';
 import { addSiteCanary, ANY_SITE, getWatch, isSiteCanary, newerPulledBack, laneStartedAt, listSiteCanaries, putWatch, removeSiteCanary, watchAgents, type SiteCanaryRow } from '../repo/watch';
 import { addPause } from '../repo/holds';
 
@@ -82,10 +82,3 @@ export async function removeCanarySite(env: Env, tenantId: string, siteId: strin
 }
 
 export const canarySites = (env: Env): Promise<SiteCanaryRow[]> => listSiteCanaries(env.DB);
-
-/** The recorded watch verdict of a promoted release, for the gate view. */
-export async function watchStatus(env: Env, product: string, version: string, promotedAt: number | null): Promise<{ verdict: string; reasons: string[] } | null> {
-  if (promotedAt === null || !(await getRelease(env.DB, product, version, 'stable'))) return null;
-  const row = await getWatch(env.DB, product, version, promotedAt);
-  return row ? { verdict: row.verdict, reasons: JSON.parse(row.reasons) as string[] } : { verdict: 'waiting', reasons: [] };
-}

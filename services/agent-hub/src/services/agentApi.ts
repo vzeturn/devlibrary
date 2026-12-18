@@ -7,6 +7,7 @@ import { getTenantDemo } from '../repo/agents';
 import { saveResult, takePending } from '../repo/commands';
 import { getConfig } from '../repo/configs';
 import { saveHeartbeat } from '../repo/heartbeats';
+import { runIo } from '../wasm/hubCore';
 import { latestRelease } from '../repo/releases';
 import { upsertReports } from '../repo/reports';
 import type { ConfigView } from './config';
@@ -53,6 +54,8 @@ export async function heartbeat(env: Env, agent: AgentRow, hb: HeartbeatBody, ra
     args: c.secret === null ? (JSON.parse(c.args) as unknown) : withSecret(c.args, c.secret),
     expires_at: c.expires_at,
   }));
+  // RT-3936 S7: a 2.x launcher agent (it sends launcher_version) with no launcher section gets the fleet default once.
+  if (hb.launcher_version !== undefined) await runIo(env.DB, 'launcherDefault', agent.id, hb.product, now);
   const config = await getConfig(env.DB, agent.id);
   const release = await latestRelease(env.DB, hb.product, channel);
   // Canary is offered every newer release at once; stable by the release's lane (§5.2).

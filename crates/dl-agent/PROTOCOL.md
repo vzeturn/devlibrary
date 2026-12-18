@@ -104,8 +104,20 @@ end (exit 1) after the service is back with the products it had.
  "config_version":7,"update":{"state":"idle|probation|rolled_back","version":"1.4.0","detail":"why a held update waits"},
  "modules":[{"name":"pda-sync","state":"running|starting|degraded|stopped|disabled",
              "detail":"…","restarts":0,"last_error":"…","metrics":{"rows_out":120}}],
- "survey":{"host":{…},"databases":{"SMILE_FO":{…}}}}
+ "survey":{"host":{…},"databases":{"SMILE_FO":{…}}},
+ "launcher_cfg":{"present":true,"digest":"0123456789abcdef","applied_version":7,"channel":"stable",
+                 "payload_updates":true,"launcher_updates":false,"content_updates":false,
+                 "error":null,"state":"ok|restart_capped|drift|unmanaged|error|no_launcher"}}
 ```
+
+`launcher_cfg` (RT-3936) describes `<data>/launcher.json` as the launcher would read it:
+`digest` is the first 16 hex digits of the file's sha256, `applied_version` the hub config
+version written into it. Each beat the agent renders the file from the config body's
+`launcher` section (`{payload_updates (default true), launcher_updates, content_updates}`,
+the last two on only when literally `true`; the channel is the heartbeat answer's), replaces it
+atomically when it differs (the old one kept as `launcher.json.prev`) and restarts the
+launcher service once per new file, at most 3 times an hour. A config without the section
+leaves the file alone (`unmanaged`); a host without the 2.x launcher reports `no_launcher`.
 
 `survey` (§9.5) is present on the first heartbeat after start, whenever it changes (a
 database answered for the first time, a daily re-survey found new grants) and at least
@@ -122,7 +134,10 @@ built on the runtime send their own name. The hub stores the latest heartbeat pe
 `restart`, `restart_module`, `update_now` (ignores the site's window and `auto: false`, not
 the failure cap; the output says why nothing was installed), `retry_update {version?}`
 (forgets failed attempts of one version or all, §6.2), `set_log_level`,
-`collect_diagnostics`, `reload_config`, `revoke` (wipe identity and stop). Any other kind with a `module` is
+`collect_diagnostics`, `reload_config`, `apply_config` (reconcile launcher.json now and answer
+`{before_digest, after_digest, written, restarted, restart_capped, config_version, state}`),
+`launcher_state` (`launcher_cfg`, versions, channel, config version, update state, modules),
+`revoke` (wipe identity and stop). Any other kind with a `module` is
 passed to that module. Expired commands are answered `{ok:false, output:"expired"}`.
 Every command gets exactly one result.
 

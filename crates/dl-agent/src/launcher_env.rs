@@ -38,7 +38,10 @@ pub fn launcher_mark() -> Vec<u8> {
         out
     };
     let key = std::hint::black_box(KEY);
-    std::hint::black_box(&MASKED).iter().map(|b| b ^ key).collect()
+    std::hint::black_box(&MASKED)
+        .iter()
+        .map(|b| b ^ key)
+        .collect()
 }
 
 /// Whether `bytes` is a launcher exe (the migration release), which must never be installed as
@@ -210,6 +213,11 @@ pub fn missing_launcher_reason(env: impl Fn(&str) -> Option<String>) -> Option<S
             .to_string(),
     )
 }
+
+// RT-3936: launcher.json rendered from the hub's `launcher` config section.
+#[path = "launcher_json.rs"]
+mod rendered;
+pub use rendered::*;
 
 #[cfg(test)]
 mod tests {
