@@ -16,6 +16,7 @@ pub mod js;
 mod json;
 pub mod lanes;
 mod products_route;
+mod rt_mcp;
 mod rt_verbs;
 pub mod scripts;
 mod site;

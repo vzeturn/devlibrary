@@ -1,6 +1,9 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { requireRtToken, rtActor, rtRouteTemplate } from '../src/middleware/rtAuth';
 import { app } from '../src/index';
-import { READ_TOOLS } from '../src/services/mcpTools';
+import { callTool, READ_TOOLS, type ToolContext } from '../src/services/mcpTools';
 import { accessSigner } from './accessSigner';
 import { clearAccessKeyCache } from '../src/lib/accessJwt';
 import { admin, enrollAgent, heartbeatBody, setNow, signed, T0, testEnv, type TestEnv } from './helpers';
@@ -324,4 +327,33 @@ describe('/mcp behind Cloudflare Access (RT-0781)', () => {
     env = testEnv({ MCP_TOKEN: MCP });
     expect((await ping({})).status).toBe(200);
   });
+});
+
+// RT-3590 slice 13: rtAuth / mcpTools decisions captured from the TS original stay byte-equal (CAPTURE_GOLDEN=1 rewrites it from the old TS).
+// Inputs (fake tokens only; {FAKE} and {BIG} expand below, null = absent) live in golden/rtMcpPort.inputs.json.
+const GOLDEN_URL = decodeURIComponent(new URL('./golden/rtMcpPort.json', import.meta.url).pathname);
+const FAKE = 'fake-rt-token-000';
+const { HEADERS, ENVS, USERS, PATHS, CALLS } = JSON.parse(readFileSync(GOLDEN_URL.replace('.json', '.inputs.json'), 'utf8').replaceAll('{FAKE}', FAKE).replaceAll('{BIG}', 'x'.repeat(70_000)));
+
+async function answers(): Promise<unknown> {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined), error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  try {
+    const token: unknown[] = [], mcp: unknown[] = [];
+    for (const env of ENVS) for (const h of HEADERS) {
+      const res = (warn.mockClear(), await new Hono<{ Bindings: ReturnType<typeof testEnv> }>().use('*', requireRtToken).get('/x', (c) => c.text('next')).request('/rt/v1/x', { headers: h === null ? {} : { Authorization: h } }, testEnv(env)));
+      token.push([res.status, res.headers.get('WWW-Authenticate'), await res.text(), warn.mock.calls.map((c) => String(c[0]))]);
+    }
+    for (const [tool, args] of CALLS) {
+      const got: string[] = [], adminGet = async (p: string) => (got.push(p), new Response(tool === 'admin_get' ? '{"ok":true}' : '[]', { headers: { 'Content-Type': 'application/json' } }));
+      mcp.push([got, await callTool({ env: testEnv(), fetch, adminGet } as ToolContext, tool, args).then((v) => v, (e: unknown) => String(e))]);
+    }
+    return { token, actor: USERS.map((u: string | null) => rtActor(u ?? undefined)), route: PATHS.map((x: string) => rtRouteTemplate(x)), mcp };
+  } finally { [warn, error].forEach((s) => s.mockRestore()); }
+}
+
+describe('rt auth and mcp tools golden (RT-3590 slice 13)', () => {
+  it('is byte-equal to the TS original', async () => {
+    const got = JSON.stringify(await answers());
+    if (process.env.CAPTURE_GOLDEN) writeFileSync(GOLDEN_URL, got); else expect(got).toBe(readFileSync(GOLDEN_URL, 'utf8'));
+  }, 60_000);
 });

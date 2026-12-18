@@ -1,4 +1,5 @@
 import type { Env } from '../env';
+import { call } from '../wasm/hubCore';
 import { limited, parseCommitFeed, parsePatch } from './githubFallback';
 import { testRunsView } from './testRuns';
 import { AUDIT_DEFAULT_LIMIT, AUDIT_MAX_LIMIT, auditView } from './mcpAudit';
@@ -53,18 +54,13 @@ const NO_RT =
 const ID = /^[A-Za-z0-9._-]{1,64}$/;
 const REF = /^[A-Za-z0-9._/-]{1,100}$/;
 const REPO_PATH = /^(?!.*\.\.)[A-Za-z0-9._/@ -]{0,300}$/;
-/** Admin GET paths the console may not call: bundles may hold customer data, the HTML page is for people. */
-const BLOCKED_ADMIN = [/^\/admin\/diagnostics\/[^/]+\/download/, /^\/admin\/?(\?|$)/];
 
 function qs(params: Record<string, string | undefined>): string {
-  const q = new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => e[1] !== undefined));
-  const s = q.toString();
-  return s ? `?${s}` : '';
+  return call('rtmcp', 'query', ...Object.entries(params).flatMap(([k, v]) => (v === undefined ? [] : [k, v])));
 }
 
 async function adminJson(ctx: ToolContext, path: string): Promise<unknown> {
-  const traversal = path.includes('..') || path.includes('//') || path.includes('%2');
-  if (!path.startsWith('/admin/') || traversal || BLOCKED_ADMIN.some((re) => re.test(path))) throw new ToolError(`path not allowed: ${path}`);
+  if (call('rtmcp', 'adminpath', path) !== '1') throw new ToolError(`path not allowed: ${path}`);
   const res = await ctx.adminGet(path);
   const text = await res.text();
   const body = text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…[truncated]` : text;
