@@ -1,0 +1,418 @@
+{
+ "steps": [
+  [
+   "$exec",
+   "INSERT INTO tenants (id,name,demo,created_at,updated_at) VALUES ('t1','T1',0,1,1);INSERT INTO releases (product,version,channel,manifest,published_at,created_at) VALUES ('dl-agent','1.0.0','canary','{}',10,10),('dl-agent','1.1.0','stable','{}',20,20);INSERT INTO release_watch (product,version,promoted_at,verdict,reasons,decided_at) VALUES ('dl-agent','1.1.0',20,'good','[]',30),('dl-agent','1.0.0',10,'good','[]',30)"
+  ],
+  [
+   "pauseRelease",
+   "dl-agent",
+   "1.0.0",
+   null,
+   100
+  ],
+  [
+   "pauseRelease",
+   "dl-agent",
+   "1.1.0",
+   "bad",
+   200
+  ],
+  [
+   "pauseRelease",
+   "dl-agent",
+   "9.9.9",
+   "x",
+   300
+  ],
+  [
+   "pauseRelease",
+   "dl-agent",
+   "1.0.0",
+   "again",
+   400
+  ],
+  [
+   "pauseRelease",
+   "dl-agent",
+   "1.0.0",
+   "",
+   450
+  ],
+  [
+   "releasePause",
+   "dl-agent",
+   "1.1.0"
+  ],
+  [
+   "resumeRelease",
+   "dl-agent",
+   "1.1.0"
+  ],
+  [
+   "resumeRelease",
+   "dl-agent",
+   "1.1.0"
+  ],
+  [
+   "resumeRelease",
+   "nope",
+   "0.0.0"
+  ],
+  [
+   "holdTenant",
+   "t1",
+   {},
+   500
+  ],
+  [
+   "holdTenant",
+   "t1",
+   {
+    "site_id": "s1",
+    "product": "dl-agent",
+    "reason": "r"
+   },
+   600
+  ],
+  [
+   "holdTenant",
+   "zzz",
+   {},
+   700
+  ],
+  [
+   "holdTenant",
+   "t1",
+   {
+    "site_id": ""
+   },
+   800
+  ],
+  [
+   "holdTenant",
+   "t1",
+   {
+    "reason": "again"
+   },
+   900
+  ],
+  [
+   "holdsView"
+  ],
+  [
+   "holdsView",
+   "t1"
+  ],
+  [
+   "releaseHold",
+   "t1",
+   {}
+  ],
+  [
+   "releaseHold",
+   "t1",
+   {}
+  ],
+  [
+   "releaseHold",
+   "t1",
+   {
+    "site_id": "s1",
+    "product": "dl-agent"
+   }
+  ],
+  [
+   "releaseHold",
+   "t1",
+   {
+    "site_id": "s1"
+   }
+  ],
+  [
+   "holdsView",
+   "t1"
+  ]
+ ],
+ "out": [
+  {
+   "v": {
+    "product": "dl-agent",
+    "version": "1.0.0",
+    "reason": null,
+    "created_at": 100
+   }
+  },
+  {
+   "v": {
+    "product": "dl-agent",
+    "version": "1.1.0",
+    "reason": "bad",
+    "created_at": 200
+   }
+  },
+  {
+   "e": "release_not_found",
+   "c": "HttpError",
+   "s": 404
+  },
+  {
+   "v": {
+    "product": "dl-agent",
+    "version": "1.0.0",
+    "reason": "again",
+    "created_at": 100
+   }
+  },
+  {
+   "v": {
+    "product": "dl-agent",
+    "version": "1.0.0",
+    "reason": "",
+    "created_at": 100
+   }
+  },
+  {
+   "v": {
+    "product": "dl-agent",
+    "version": "1.1.0",
+    "reason": "bad",
+    "created_at": 200
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "e": "release_not_paused",
+   "c": "HttpError",
+   "s": 404
+  },
+  {
+   "e": "release_not_paused",
+   "c": "HttpError",
+   "s": 404
+  },
+  {
+   "v": {
+    "tenant_id": "t1",
+    "site_id": "*",
+    "product": "*",
+    "reason": null,
+    "created_at": 500
+   }
+  },
+  {
+   "v": {
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "product": "dl-agent",
+    "reason": "r",
+    "created_at": 600
+   }
+  },
+  {
+   "e": "tenant_not_found",
+   "c": "HttpError",
+   "s": 404
+  },
+  {
+   "v": {
+    "tenant_id": "t1",
+    "site_id": "",
+    "product": "*",
+    "reason": null,
+    "created_at": 800
+   }
+  },
+  {
+   "v": {
+    "tenant_id": "t1",
+    "site_id": "*",
+    "product": "*",
+    "reason": "again",
+    "created_at": 900
+   }
+  },
+  {
+   "v": [
+    {
+     "tenant_id": "t1",
+     "site_id": "",
+     "product": "*",
+     "reason": null,
+     "created_at": 800
+    },
+    {
+     "tenant_id": "t1",
+     "site_id": "*",
+     "product": "*",
+     "reason": "again",
+     "created_at": 500
+    },
+    {
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "product": "dl-agent",
+     "reason": "r",
+     "created_at": 600
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "tenant_id": "t1",
+     "site_id": "",
+     "product": "*",
+     "reason": null,
+     "created_at": 800
+    },
+    {
+     "tenant_id": "t1",
+     "site_id": "*",
+     "product": "*",
+     "reason": "again",
+     "created_at": 500
+    },
+    {
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "product": "dl-agent",
+     "reason": "r",
+     "created_at": 600
+    }
+   ]
+  },
+  {
+   "v": null
+  },
+  {
+   "e": "hold_not_found",
+   "c": "HttpError",
+   "s": 404
+  },
+  {
+   "v": null
+  },
+  {
+   "e": "hold_not_found",
+   "c": "HttpError",
+   "s": 404
+  },
+  {
+   "v": [
+    {
+     "tenant_id": "t1",
+     "site_id": "",
+     "product": "*",
+     "reason": null,
+     "created_at": 800
+    }
+   ]
+  }
+ ],
+ "log": [
+  "SELECT * FROM releases WHERE product = ?1 AND version = ?2 AND channel = ?3",
+  "[\"dl-agent\",\"1.0.0\",\"canary\"]",
+  "INSERT INTO release_pauses (product, version, reason, created_at) VALUES (?1, ?2, ?3, ?4)\n       ON CONFLICT (product, version) DO UPDATE SET reason = excluded.reason",
+  "[\"dl-agent\",\"1.0.0\",null,100]",
+  "SELECT * FROM release_pauses WHERE product = ?1 AND version = ?2",
+  "[\"dl-agent\",\"1.0.0\"]",
+  "SELECT * FROM releases WHERE product = ?1 AND version = ?2 AND channel = ?3",
+  "[\"dl-agent\",\"1.1.0\",\"canary\"]",
+  "SELECT * FROM releases WHERE product = ?1 AND version = ?2 AND channel = ?3",
+  "[\"dl-agent\",\"1.1.0\",\"stable\"]",
+  "INSERT INTO release_pauses (product, version, reason, created_at) VALUES (?1, ?2, ?3, ?4)\n       ON CONFLICT (product, version) DO UPDATE SET reason = excluded.reason",
+  "[\"dl-agent\",\"1.1.0\",\"bad\",200]",
+  "SELECT * FROM release_pauses WHERE product = ?1 AND version = ?2",
+  "[\"dl-agent\",\"1.1.0\"]",
+  "SELECT * FROM releases WHERE product = ?1 AND version = ?2 AND channel = ?3",
+  "[\"dl-agent\",\"9.9.9\",\"canary\"]",
+  "SELECT * FROM releases WHERE product = ?1 AND version = ?2 AND channel = ?3",
+  "[\"dl-agent\",\"9.9.9\",\"stable\"]",
+  "SELECT * FROM releases WHERE product = ?1 AND version = ?2 AND channel = ?3",
+  "[\"dl-agent\",\"1.0.0\",\"canary\"]",
+  "INSERT INTO release_pauses (product, version, reason, created_at) VALUES (?1, ?2, ?3, ?4)\n       ON CONFLICT (product, version) DO UPDATE SET reason = excluded.reason",
+  "[\"dl-agent\",\"1.0.0\",\"again\",400]",
+  "SELECT * FROM release_pauses WHERE product = ?1 AND version = ?2",
+  "[\"dl-agent\",\"1.0.0\"]",
+  "SELECT * FROM releases WHERE product = ?1 AND version = ?2 AND channel = ?3",
+  "[\"dl-agent\",\"1.0.0\",\"canary\"]",
+  "INSERT INTO release_pauses (product, version, reason, created_at) VALUES (?1, ?2, ?3, ?4)\n       ON CONFLICT (product, version) DO UPDATE SET reason = excluded.reason",
+  "[\"dl-agent\",\"1.0.0\",\"\",450]",
+  "SELECT * FROM release_pauses WHERE product = ?1 AND version = ?2",
+  "[\"dl-agent\",\"1.0.0\"]",
+  "SELECT * FROM release_pauses WHERE product = ?1 AND version = ?2",
+  "[\"dl-agent\",\"1.1.0\"]",
+  "DELETE FROM release_pauses WHERE product = ?1 AND version = ?2",
+  "[\"dl-agent\",\"1.1.0\"]",
+  "DELETE FROM release_watch WHERE product = ?1 AND version = ?2",
+  "[\"dl-agent\",\"1.1.0\"]",
+  "DELETE FROM release_pauses WHERE product = ?1 AND version = ?2",
+  "[\"dl-agent\",\"1.1.0\"]",
+  "DELETE FROM release_pauses WHERE product = ?1 AND version = ?2",
+  "[\"nope\",\"0.0.0\"]",
+  "SELECT * FROM tenants WHERE id = ?1",
+  "[\"t1\"]",
+  "INSERT INTO tenant_holds (tenant_id, site_id, product, reason, created_at) VALUES (?1, ?2, ?3, ?4, ?5)\n       ON CONFLICT (tenant_id, site_id, product) DO UPDATE SET reason = excluded.reason",
+  "[\"t1\",\"*\",\"*\",null,500]",
+  "SELECT * FROM tenants WHERE id = ?1",
+  "[\"t1\"]",
+  "INSERT INTO tenant_holds (tenant_id, site_id, product, reason, created_at) VALUES (?1, ?2, ?3, ?4, ?5)\n       ON CONFLICT (tenant_id, site_id, product) DO UPDATE SET reason = excluded.reason",
+  "[\"t1\",\"s1\",\"dl-agent\",\"r\",600]",
+  "SELECT * FROM tenants WHERE id = ?1",
+  "[\"zzz\"]",
+  "SELECT * FROM tenants WHERE id = ?1",
+  "[\"t1\"]",
+  "INSERT INTO tenant_holds (tenant_id, site_id, product, reason, created_at) VALUES (?1, ?2, ?3, ?4, ?5)\n       ON CONFLICT (tenant_id, site_id, product) DO UPDATE SET reason = excluded.reason",
+  "[\"t1\",\"\",\"*\",null,800]",
+  "SELECT * FROM tenants WHERE id = ?1",
+  "[\"t1\"]",
+  "INSERT INTO tenant_holds (tenant_id, site_id, product, reason, created_at) VALUES (?1, ?2, ?3, ?4, ?5)\n       ON CONFLICT (tenant_id, site_id, product) DO UPDATE SET reason = excluded.reason",
+  "[\"t1\",\"*\",\"*\",\"again\",900]",
+  "SELECT * FROM tenant_holds WHERE (?1 IS NULL OR tenant_id = ?1) ORDER BY tenant_id, site_id, product",
+  "[null]",
+  "SELECT * FROM tenant_holds WHERE (?1 IS NULL OR tenant_id = ?1) ORDER BY tenant_id, site_id, product",
+  "[\"t1\"]",
+  "DELETE FROM tenant_holds WHERE tenant_id = ?1 AND site_id = ?2 AND product = ?3",
+  "[\"t1\",\"*\",\"*\"]",
+  "DELETE FROM tenant_holds WHERE tenant_id = ?1 AND site_id = ?2 AND product = ?3",
+  "[\"t1\",\"*\",\"*\"]",
+  "DELETE FROM tenant_holds WHERE tenant_id = ?1 AND site_id = ?2 AND product = ?3",
+  "[\"t1\",\"s1\",\"dl-agent\"]",
+  "DELETE FROM tenant_holds WHERE tenant_id = ?1 AND site_id = ?2 AND product = ?3",
+  "[\"t1\",\"s1\",\"*\"]",
+  "SELECT * FROM tenant_holds WHERE (?1 IS NULL OR tenant_id = ?1) ORDER BY tenant_id, site_id, product",
+  "[\"t1\"]"
+ ],
+ "dump": {
+  "release_pauses": [
+   {
+    "product": "dl-agent",
+    "version": "1.0.0",
+    "reason": "",
+    "created_at": 100
+   }
+  ],
+  "tenant_holds": [
+   {
+    "tenant_id": "t1",
+    "site_id": "",
+    "product": "*",
+    "reason": null,
+    "created_at": 800
+   }
+  ],
+  "release_watch": [
+   {
+    "product": "dl-agent",
+    "version": "1.0.0",
+    "promoted_at": 10,
+    "verdict": "good",
+    "reasons": "[]",
+    "decided_at": 30
+   }
+  ]
+ }
+}

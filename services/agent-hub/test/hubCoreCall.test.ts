@@ -36,6 +36,8 @@ import * as lanes from '../src/repo/lanes';
 import * as holds from '../src/repo/holds';
 import * as edge from '../src/repo/edgeCerts';
 import { fakeD1 } from './d1';
+import * as holdsSvc from '../src/services/holds';
+import svcHolds from './golden/svcHolds.json';
 
 // Digest from LEGACY_BODY in the TypeScript at 8c53f504 (pre-port), not from Rust.
 it('legacy bench body matches the pre-port TypeScript; a missing template throws', () => {
@@ -147,3 +149,40 @@ it('host-IO repo modules, slice 17 (installReports), match the captured old TS',
 
 it('host-IO repo modules, slice 17 (releases), match the captured old TS', () =>
   replay17(golden17h, [releasesRepo], ['releases', 'promotions']));
+
+// RT-3590 slice 18: a service ported to a multi-step io op replays a scenario captured from the original TS service:
+// same results and thrown errors (class, status, message), same SQL and binds in order, same final rows.
+type SvcGolden = { steps: unknown[][]; out: unknown[]; log: string[]; dump: Record<string, unknown[]> };
+async function replaySvc(golden: SvcGolden, mods: Record<string, unknown>[], tables: string[], capture?: string) {
+  const db = fakeD1();
+  db.raw.exec('PRAGMA foreign_keys = OFF');
+  const log: string[] = [];
+  const d1 = {
+    prepare: (sql: string) => (log.push(sql), { bind: (...p: unknown[]) => (p.length && log.push(JSON.stringify(p)), db.prepare(sql).bind(...p)), all: () => db.prepare(sql).all(), run: () => db.prepare(sql).run(), first: () => db.prepare(sql).first() }),
+    batch: (s: never[]) => (log.push('batch'), db.batch(s)),
+  } as unknown as D1Database;
+  const fns: Record<string, (...a: unknown[]) => Promise<unknown>> = {};
+  for (const m of mods) for (const [k, v] of Object.entries(m)) if (typeof v === 'function') fns[k] = v as never;
+  const out: unknown[] = [];
+  for (const [name, ...args] of golden.steps as [string, ...unknown[]][]) {
+    if (name === '$exec') {
+      db.raw.exec(args[0] as string);
+      continue;
+    }
+    out.push(
+      await fns[name]!({ DB: d1 }, ...args).then(
+        (v) => ({ v: v ?? null }),
+        (e: Error & { status?: number }) => ({ e: e.message, c: e.constructor.name, s: e.status ?? null }),
+      ),
+    );
+  }
+  const dump: Record<string, unknown[]> = {};
+  for (const t of tables) dump[t] = db.raw.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all();
+  if (capture) (await import('node:fs')).writeFileSync(capture, JSON.stringify({ steps: golden.steps, out, log, dump }, null, 1));
+  expect(out).toEqual(golden.out);
+  expect(log).toEqual(golden.log);
+  for (const [t, rows] of Object.entries(golden.dump)) expect(dump[t], t).toEqual(rows);
+}
+
+it('services, slice 18 (holds), match the captured old TS', () =>
+  replaySvc(svcHolds as SvcGolden, [holdsSvc], ['release_pauses', 'tenant_holds', 'release_watch']));
