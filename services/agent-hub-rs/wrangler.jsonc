@@ -1,6 +1,7 @@
 {
   // RT-3590 spike (ADR 0021): local only, never deployed. Same D1 binding and vars as services/agent-hub.
   "name": "agent-hub-rs-spike",
+  "routes": [{ "pattern": "agent.pms.id.vn", "custom_domain": true }],
   "main": "build/worker/shim.mjs",
   "compatibility_date": "2026-11-01",
   "build": { "command": "worker-build --release" },
