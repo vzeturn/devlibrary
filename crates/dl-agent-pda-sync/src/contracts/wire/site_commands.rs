@@ -193,6 +193,7 @@ pub mod site_command_contract {
         spec(m::TIP_ADD, Interactive, 3),
         spec(m::ROUNDING_SET, Interactive, 3),
         spec(m::FOC_SETTLE, Interactive, 3),        // RT-2107 S6
+        spec(m::TENDER_DEPOSIT, Interactive, 3),    // RT-3816 deposit tender
         spec(m::GIFTCARD_TENDER, Interactive, 3),   // RT-2107 gift card
         spec(m::CURRENCY_TENDER, Interactive, 3),   // RT-2107 foreign currency
         spec(m::TENDER_FOREIGN, Interactive, 3),    // RT-3599 the cloud's name of it

@@ -166,6 +166,11 @@ func cmdRel(args []string) error {
 	case "gate":
 		return e.adminPrint("GET", fmt.Sprintf("/admin/releases/%s/%s/gate", k.prod, v), nil, false)
 	case "promote":
+		if k.kind == "payload" {
+			if err := checkNotMigrationBuildFile(v, filepath.Join(e.root, "tools/dlops/migration-builds.txt")); err != nil {
+				return err
+			}
+		}
 		b, err := os.ReadFile(filepath.Join(d, "stable"+k.sfx+".json"))
 		if err != nil {
 			return fmt.Errorf("sign %s stable first", v)

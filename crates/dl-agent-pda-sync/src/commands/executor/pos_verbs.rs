@@ -8,7 +8,8 @@ use super::SiteCommandExecutor;
 use crate::commands::error::Result;
 use crate::contracts::wire::{
     MemberPointsBalancePayload, OrderCurrencyTenderPayload, OrderDepositSettlePayload,
-    OrderGiftcardTenderPayload, OrderTenderForeignPayload, SyncCommand, SyncCommandResult,
+    OrderGiftcardTenderPayload, OrderTenderDepositPayload, OrderTenderForeignPayload, SyncCommand,
+    SyncCommandResult,
 };
 use crate::util::ctx::Ctx;
 
@@ -27,6 +28,29 @@ impl SiteCommandExecutor {
             c,
             &mut |unit, t| {
                 let posted = unit.orders().add_giftcard(&p, t)?;
+                if let Some(reason) = &posted.reason {
+                    return Ok(self.reject(c, reason));
+                }
+                self.applied_check(c, unit, p.rvc_no, p.check_no, t, Some(posted.trn_seq), None)
+            },
+            ctx,
+        )
+    }
+
+    /// `order.tender_deposit` (RT-3816): one deposit tender line on the check.
+    pub(super) fn deposit_tender(&self, c: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
+        let p = match self.payload(
+            c,
+            "an order.tender_deposit",
+            OrderTenderDepositPayload::problem,
+        ) {
+            Ok(p) => p,
+            Err(r) => return Ok(*r),
+        };
+        self.run_guarded(
+            c,
+            &mut |unit, t| {
+                let posted = unit.orders().add_deposit_tender(&p, t)?;
                 if let Some(reason) = &posted.reason {
                     return Ok(self.reject(c, reason));
                 }

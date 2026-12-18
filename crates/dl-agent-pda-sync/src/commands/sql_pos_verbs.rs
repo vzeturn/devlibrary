@@ -13,7 +13,7 @@ use super::sql_store::SqlSiteCommandUnit;
 use super::units::OrderPostOutcome;
 use crate::contracts::wire::{
     MemberPointsBalancePayload, OrderCurrencyTenderPayload, OrderDepositSettlePayload,
-    OrderGiftcardTenderPayload,
+    OrderGiftcardTenderPayload, OrderTenderDepositPayload,
 };
 use crate::util::ctx::Ctx;
 
@@ -34,6 +34,20 @@ pub fn giftcard_tender_parameters(p: &OrderGiftcardTenderPayload) -> Vec<Param> 
         "Note",
         Some(p.note.as_deref().map_or("", str::trim)),
     ));
+    v
+}
+
+/// The parameters of [`b::TENDER_DEPOSIT`]: the amount in the base currency, the reference as given ('' when none)
+/// and the cloud's settlement code when it sent one.
+pub fn deposit_tender_parameters(p: &OrderTenderDepositPayload) -> Vec<Param> {
+    let mut v = order_keys(p.rvc_no, p.check_no, &p.cashier);
+    v.push(sql::money_param("Amount", p.amount));
+    v.push(sql::text_param(
+        "Reference",
+        Some(p.reference.as_deref().map_or("", str::trim)),
+    ));
+    v.push(Param::new("CfgTrnCode", p.trn_code));
+    v.push(Param::new("CfgTrnSub", p.trn_sub));
     v
 }
 
@@ -86,6 +100,21 @@ fn post(
             "The {what} batch reported success without a line number."
         )))
     }
+}
+
+pub(super) fn add_deposit_tender(
+    u: &mut SqlSiteCommandUnit<'_>,
+    p: &OrderTenderDepositPayload,
+    ctx: &Ctx,
+) -> Result<OrderPostOutcome> {
+    post(
+        u,
+        b::TENDER_DEPOSIT,
+        &deposit_tender_parameters(p),
+        "order.tender_deposit",
+        false,
+        ctx,
+    )
 }
 
 pub(super) fn add_giftcard(

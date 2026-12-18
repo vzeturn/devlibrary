@@ -17,6 +17,9 @@ export const putRelease = (db: D1Database, r: ReleaseRow) => runIo(db, 'putRelea
 
 export const getRelease = (db: D1Database, product: string, version: string, channel: Channel) => runIoJson<ReleaseRow | null>(db, 'getRelease', product, version, channel);
 
+/** The payload line's newest release; a stable 2.x+ release (gated) only when `allowGated` (RT-3936 S10). */
+export const latestPayloadRelease = (db: D1Database, product: string, channel: Channel, allowGated: boolean) =>
+  runIoJson<ReleaseRow | null>(db, 'latestPayloadRelease', product, channel, allowGated ? '1' : '0');
 export const latestRelease = (db: D1Database, product: string, channel: Channel) => runIoJson<ReleaseRow | null>(db, 'latestRelease', product, channel);
 
 export type ReleaseListRow = Omit<ReleaseRow, 'manifest'> & { paused: boolean };

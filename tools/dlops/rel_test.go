@@ -150,6 +150,19 @@ func TestCanaryFloorRefusesBelowMigration(t *testing.T) {
 	}
 }
 
+func TestPromoteRefusesMigrationBuild(t *testing.T) {
+	ms := []string{"2.0.5"}
+	if err := checkNotMigrationBuild("2.0.5", ms); err == nil || !strings.Contains(err.Error(), "migration build") {
+		t.Fatalf("migration build must be refused on stable: %v", err)
+	}
+	if err := checkNotMigrationBuild("2.0.6", ms); err != nil {
+		t.Fatalf("bare payload: %v", err)
+	}
+	if err := checkNotMigrationBuild("2.0.5", nil); err != nil {
+		t.Fatalf("no list: %v", err)
+	}
+}
+
 func TestCanaryFloorFileErrors(t *testing.T) {
 	dir := t.TempDir()
 	if err := checkCanaryFloorFile("1.0.0", filepath.Join(dir, "none.txt")); err != nil {
