@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "e3f8762e0ac9a824451090643fc8b89aa54ffbd139c021e14c8160d89c3c2e5a",
+    "allowlist_hash": "0f3bb30750182ef6ed48affc903dea3398581076daac04ee0ce1b50ae5f3d2eb",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -535,7 +535,9 @@
       "SMILE_Bo_ArapSplit",
       "SMILE_Bo_ArapClientSave",
       "SMILE_Bo_ArapStatement",
-      "SMILE_Bo_ArapStatementBatch"
+      "SMILE_Bo_ArapStatementBatch",
+      "SMILE_Bo_InvDepletionSettingsRun",
+      "SMILE_Bo_InvDepletionsRun"
     ],
     "tables": [
       {
@@ -5056,7 +5058,9 @@
         "bo.fixedAsset.list.deprRuns",
         "bo.fixedAsset.post.deprRun",
         "bo.ar.save.statement",
-        "bo.ar.list.statementBatch"
+        "bo.ar.list.statementBatch",
+        "bo.inventory.get.depletionSettings",
+        "bo.inventory.list.depletions"
       ]
     },
     "azolo-einvoice": {
@@ -57196,6 +57200,100 @@
               "arg": "hotelId",
               "size": 30,
               "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.get.depletionSettings",
+      "manifest_name": "bo.inventory.get.depletionSettings",
+      "manifest_index": 827,
+      "family": "bo",
+      "area": "inventory",
+      "verb": "get",
+      "sub": "depletionSettings",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvDepletionSettingsRun",
+          "params": [
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "PosDatabase",
+              "type": "varchar",
+              "arg": "posDatabase",
+              "size": 128,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.list.depletions",
+      "manifest_name": "bo.inventory.list.depletions",
+      "manifest_index": 828,
+      "family": "bo",
+      "area": "inventory",
+      "verb": "list",
+      "sub": "depletions",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvDepletionsRun",
+          "params": [
+            {
+              "name": "DepletionID",
+              "type": "bigint",
+              "arg": "depletionId",
+              "nullable": true
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64,
+              "nullable": true
+            },
+            {
+              "name": "PosRvc",
+              "type": "int",
+              "arg": "posRvc",
+              "nullable": true
+            },
+            {
+              "name": "FromDate",
+              "type": "date",
+              "arg": "fromDate",
+              "nullable": true
+            },
+            {
+              "name": "ToDate",
+              "type": "date",
+              "arg": "toDate",
+              "nullable": true
+            },
+            {
+              "name": "Top",
+              "type": "int",
+              "arg": "top"
             }
           ]
         }

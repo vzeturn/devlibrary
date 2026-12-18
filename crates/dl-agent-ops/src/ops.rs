@@ -1342,8 +1342,25 @@ mod tests {
                 "bo.inventory.get.rcvHandoffPo@1",
                 "bo.inventory.list.rcvHandoffs@1",
                 "bo.inventory.handoff.receipt@1",
+                "bo.inventory.get.depletionSettings@1",
+                "bo.inventory.list.depletions@1",
             ]
         );
+        // RT-3026 slice 3: the stock depletion settings and log reads of an agent tenant are two reads of SMILE_Bo_InvDepletionSettingsRun and
+        // SMILE_Bo_InvDepletionsRun (each answers the site script version first); both procs are on the allowlist.
+        let ds = m.lookup("bo.inventory.get.depletionSettings").unwrap();
+        assert_eq!((ds.kind.as_str(), ds.idempotent), ("read", true));
+        assert_eq!(ds.target_db.as_deref(), Some("SMILE_BO"));
+        assert_eq!(ds.calls[0].proc_name, "SMILE_Bo_InvDepletionSettingsRun");
+        let dargs: Vec<&str> = ds.calls[0].params.iter().map(|p| p.arg.as_str()).collect();
+        assert_eq!(dargs, ["hotelId", "posDatabase"]);
+        let dl = m.lookup("bo.inventory.list.depletions").unwrap();
+        assert_eq!(dl.calls[0].proc_name, "SMILE_Bo_InvDepletionsRun");
+        let largs: Vec<&str> = dl.calls[0].params.iter().map(|p| p.arg.as_str()).collect();
+        assert_eq!(largs, ["depletionId", "requestKey", "posRvc", "fromDate", "toDate", "top"]);
+        for p in ["smile_bo_invdepletionsettingsrun", "smile_bo_invdepletionsrun"] {
+            assert!(m.allowed(p), "{p}");
+        }
         // RT-3026 slice 2: the receiving handoff of an agent tenant is one keyed write of SMILE_Pur_BoRcvHandoffRun (the request key
         // is the site log row's RequestId, so a replay writes nothing) and three reads, the PO read answering the script version first
         // (azolo-bo's version gate, folded into it to keep the unprofiled hello within 75 % of the cap); all on the allowlist.
