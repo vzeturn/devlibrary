@@ -10,6 +10,9 @@ import * as tenants from '../src/repo/tenants';
 import repoGolden from './golden/hostIoRepo.json';
 import golden16 from './golden/hostIoRepo16.json';
 import golden17 from './golden/hostIoRepo17.json';
+import golden17b from './golden/hostIoRepo17b.json';
+import * as heartbeats from '../src/repo/heartbeats';
+import * as sites from '../src/repo/sites';
 import * as selftest from '../src/repo/selftest';
 import * as commands from '../src/repo/commands';
 import * as audit from '../src/repo/audit';
@@ -78,10 +81,10 @@ it('host-IO repo modules, slice 16, match the captured old TS', async () => {
   for (const [t, rows] of Object.entries(golden16.dump)) expect(dump[t], t).toEqual(rows);
 });
 
-// RT-3590 slice 17: selftest and commands replay a scenario captured from the original TS (0a15180), and the edgeCerts
-// setDnsIp, saveCert, setCommand and liveEdgeCerts cases (each at least twice) from the slice 15 TS (4ed0f42): same
-// results and errors, same SQL and binds in order (query count), same final rows.
-it('host-IO repo modules, slice 17, match the captured old TS', async () => {
+// RT-3590 slice 17: ported repo modules replay a scenario captured from the original TS (selftest/commands 0a15180; the
+// edgeCerts setDnsIp/saveCert/setCommand/liveEdgeCerts cases 4ed0f42): same results and errors, same SQL and binds in order
+// (query count), same final rows.
+async function replay17(golden: { steps: unknown[][]; out: unknown[]; log: string[]; dump: Record<string, unknown[]> }, mods: object[], tables: string[], capture?: string) {
   const db = fakeD1();
   db.raw.exec('PRAGMA foreign_keys = OFF');
   const log: string[] = [];
@@ -90,11 +93,11 @@ it('host-IO repo modules, slice 17, match the captured old TS', async () => {
     batch: (s: never[]) => (log.push('batch'), db.batch(s)),
   } as unknown as D1Database;
   const fns: Record<string, (...a: unknown[]) => Promise<unknown>> = {};
-  for (const m of [selftest, commands, edge]) {
+  for (const m of mods) {
     for (const [k, v] of Object.entries(m)) if (typeof v === 'function') fns[k] = v as never;
   }
   const out: unknown[] = [];
-  for (const [name, ...args] of golden17.steps as [string, ...unknown[]][]) {
+  for (const [name, ...args] of golden.steps as [string, ...unknown[]][]) {
     if (name === '$exec') {
       db.raw.exec(args[0] as string);
       continue;
@@ -102,8 +105,15 @@ it('host-IO repo modules, slice 17, match the captured old TS', async () => {
     out.push(await (fns[name] as (...a: unknown[]) => Promise<unknown>)(d1, ...args.map((a) => a ?? undefined)).then((v) => ({ v: v ?? null }), (e: Error) => ({ e: e.message })));
   }
   const dump: Record<string, unknown[]> = {};
-  for (const t of ['selftest_runs', 'commands', 'edge_certs']) dump[t] = db.raw.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all();
-  expect(out).toEqual(golden17.out);
-  expect(log).toEqual(golden17.log);
-  for (const [t, rows] of Object.entries(golden17.dump)) expect(dump[t], t).toEqual(rows);
-});
+  for (const t of tables) dump[t] = db.raw.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all();
+  if (capture) (await import('node:fs')).writeFileSync(capture, JSON.stringify({ steps: golden.steps, out, log, dump }, null, 1) + '\n');
+  expect(out).toEqual(golden.out);
+  expect(log).toEqual(golden.log);
+  for (const [t, rows] of Object.entries(golden.dump)) expect(dump[t], t).toEqual(rows);
+}
+
+it('host-IO repo modules, slice 17 (selftest, commands, edge certs), match the captured old TS', () =>
+  replay17(golden17, [selftest, commands, edge], ['selftest_runs', 'commands', 'edge_certs']));
+
+it('host-IO repo modules, slice 17 (heartbeats, sites), match the captured old TS', () =>
+  replay17(golden17b, [heartbeats, sites], ['heartbeats', 'agent_modules', 'agent_versions', 'agents', 'agent_surveys', 'site_requirements'] ));
