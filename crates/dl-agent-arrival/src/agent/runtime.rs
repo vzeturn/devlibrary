@@ -26,6 +26,7 @@ use crate::agent::journal::Journal;
 use crate::agent::layout::Layout;
 use crate::agent::link_status::{self, LinkStatus, LinkStatusFile};
 use crate::agent::outbox::{self, Batching, Outbox, Pacer};
+use crate::agent::parity::{self, HttpPoster, HubConfig};
 use crate::agent::pms_queue::{PmsQueue, Queued};
 use crate::agent::problems::{self, ProblemJournal};
 use crate::agent::processor::{Lane, Processor};
@@ -96,6 +97,7 @@ pub struct Parts {
     journal: Arc<Journal>,
     link_status: LinkStatusFile,
     watches: Vec<Watch>,
+    sync_parity: HubConfig,
     pms_threads: usize,
     wiring: Wiring,
 }
@@ -156,6 +158,13 @@ impl Parts {
             journal,
             link_status: LinkStatusFile::next_to(&layout.resolve(&settings.identity_file)),
             watches: settings.watches.clone(),
+            sync_parity: {
+                let mut cfg = settings.sync_parity.clone();
+                if cfg.tenant_id.trim().is_empty() {
+                    cfg.tenant_id = parity::tenant_n_form(&identity.tenant_id);
+                }
+                cfg
+            },
             pms_threads: usize::try_from(settings.max_concurrency)
                 .unwrap_or(1)
                 .max(1),
@@ -179,6 +188,7 @@ impl Parts {
             link_status,
             pms_threads,
             wiring,
+            sync_parity,
             ..
         } = self;
         let Wiring {
@@ -197,7 +207,7 @@ impl Parts {
             executor: Arc::clone(&executor),
             health: Arc::clone(&health),
             clock: Arc::clone(&clock),
-            journal,
+            journal: Arc::clone(&journal),
             link_status,
             fast: Outbox::new(None),
             pms: PmsQueue::new(pms_threads),
@@ -218,9 +228,17 @@ impl Parts {
         let mut threads = Threads::default();
         let started = link.start(&mut threads, pms_threads, installer).map(|()| {
             let w = Arc::new(Watcher::new(
-                executor, notices, health, clock, utc_offset, cat,
+                executor,
+                notices,
+                health,
+                Arc::clone(&clock),
+                utc_offset,
+                cat,
             ));
             threads.watches = w.spawn(runs, &link.stop);
+            threads
+                .watches
+                .extend(spawn_parity(sync_parity, journal, clock, &link.stop));
         });
         if let Err(e) = started {
             link.shutdown(threads);
@@ -233,6 +251,22 @@ impl Parts {
         link.shutdown(threads);
         Ok(())
     }
+}
+
+/// The sync-parity reporter thread (RT-3799); none when it is off or cannot start.
+fn spawn_parity(
+    cfg: HubConfig,
+    journal: Arc<Journal>,
+    clock: Arc<dyn Clock>,
+    stop: &StopSignal,
+) -> Option<JoinHandle<()>> {
+    let stop = stop.clone();
+    let poster = HttpPoster::new(&format!("{} (arrival)", agent_version()));
+    std::thread::Builder::new()
+        .name("arrival-sync-parity".into())
+        .spawn(move || parity::run(&cfg, &journal, &poster, &|| clock.now_ms(), &stop))
+        .map_err(|e| dl_log::error!("could not start the sync-parity thread"; error = %e))
+        .ok()
 }
 
 #[derive(Default)]

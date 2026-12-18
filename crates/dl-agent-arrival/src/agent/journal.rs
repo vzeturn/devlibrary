@@ -13,6 +13,7 @@ use dl_json::Value;
 use dl_time::OffsetDateTime;
 
 use crate::agent::clock::Clock;
+use crate::agent::parity::{ParityTag, Record};
 use crate::agent::vault::tmp_path;
 use crate::contracts::PmsResponse;
 use crate::error::Error;
@@ -25,6 +26,8 @@ pub const RETENTION_MS: i64 = 48 * 3600 * 1000;
 struct Entry {
     at: OffsetDateTime,
     response: PmsResponse,
+    /// The sync-parity tag of a ledgered write (RT-3799); none for the rest.
+    parity: Option<ParityTag>,
 }
 
 #[derive(Debug)]
@@ -50,6 +53,17 @@ impl std::fmt::Debug for Journal {
 
 /// One stored line: `{"key":…,"at":…,"response":{…}}` (`SyncJson.Options`).
 pub fn entry_line(key: &str, at: &OffsetDateTime, response: &PmsResponse) -> String {
+    entry_line_tagged(key, at, response, None)
+}
+
+/// [`entry_line`] with the sync-parity tag as a `parity` member (left out when none, so lines
+/// of untagged writes stay as the .NET agent wrote them).
+pub fn entry_line_tagged(
+    key: &str,
+    at: &OffsetDateTime,
+    response: &PmsResponse,
+    parity: Option<&ParityTag>,
+) -> String {
     let mut out = String::from("{\"key\":");
     stj::escape_into(&mut out, key);
     out.push_str(",\"at\":");
@@ -59,6 +73,10 @@ pub fn entry_line(key: &str, at: &OffsetDateTime, response: &PmsResponse) -> Str
     out.push('"');
     out.push_str(",\"response\":");
     response.write(&mut out);
+    if let Some(tag) = parity {
+        out.push_str(",\"parity\":");
+        tag.write(&mut out);
+    }
     out.push('}');
     out
 }
@@ -75,7 +93,18 @@ fn parse_line(line: &str) -> Option<(String, Entry)> {
         _ => return None,
     };
     let response = PmsResponse::from_json(stj::get_ci(m, "response")?).ok()?;
-    Some((key, Entry { at, response }))
+    let parity = match stj::get_ci(m, "parity") {
+        None | Some(Value::Null) => None,
+        Some(v) => ParityTag::from_json(v).ok(),
+    };
+    Some((
+        key,
+        Entry {
+            at,
+            response,
+            parity,
+        },
+    ))
 }
 
 impl Journal {
@@ -112,7 +141,12 @@ impl Journal {
                 let mut text = String::new();
                 for key in &order {
                     if let Some(e) = entries.get(key) {
-                        text.push_str(&entry_line(key, &e.at, &e.response));
+                        text.push_str(&entry_line_tagged(
+                            key,
+                            &e.at,
+                            &e.response,
+                            e.parity.as_ref(),
+                        ));
                         text.push_str(if cfg!(windows) { "\r\n" } else { "\n" });
                     }
                 }
@@ -148,6 +182,21 @@ impl Journal {
             .len()
     }
 
+    /// The ledgered writes of `data_type` as (key, cloud time) records, for the parity report.
+    pub fn parity_records(&self, data_type: &str) -> Vec<Record> {
+        let inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
+        inner
+            .entries
+            .values()
+            .filter_map(|e| e.parity.as_ref())
+            .filter(|p| p.data_type == data_type)
+            .map(|p| Record {
+                key: p.key.clone(),
+                t: p.at_ms,
+            })
+            .collect()
+    }
+
     /// Whether nothing is remembered.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
@@ -158,14 +207,28 @@ impl Journal {
     /// # Errors
     /// [`Error::Io`] when the line cannot be written (the entry is still kept in memory).
     pub fn append(&self, key: &str, response: &PmsResponse) -> Result<(), Error> {
+        self.append_tagged(key, response, None)
+    }
+
+    /// [`append`](Self::append) that also keeps the sync-parity `parity` tag of the write.
+    ///
+    /// # Errors
+    /// [`Error::Io`] when the line cannot be written (the entry is still kept in memory).
+    pub fn append_tagged(
+        &self,
+        key: &str,
+        response: &PmsResponse,
+        parity: Option<&ParityTag>,
+    ) -> Result<(), Error> {
         let at = self.clock.now();
-        let line = entry_line(key, &at, response) + "\n";
+        let line = entry_line_tagged(key, &at, response, parity) + "\n";
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         inner.entries.insert(
             key.to_string(),
             Entry {
                 at,
                 response: response.clone(),
+                parity: parity.cloned(),
             },
         );
         if inner.file.is_none() {
@@ -210,6 +273,46 @@ mod tests {
     use super::*;
     use crate::agent::clock::SystemClock;
     use crate::contracts::Status;
+
+    #[test]
+    fn parity_tags_are_ledgered_and_survive_a_reload() {
+        let dir = std::env::temp_dir().join(format!("dl-arrival-parity-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("agent-idempotency.jsonl");
+        let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+        let j = Journal::open(&path, clock.clone()).unwrap();
+        let ok = PmsResponse::bare("r", Status::Ok, None);
+        let tag = |dt: &str, k: &str, at_ms| ParityTag {
+            data_type: dt.into(),
+            key: k.into(),
+            at_ms,
+        };
+        j.append_tagged("i1", &ok, Some(&tag("arrivals", "i1", 1000)))
+            .unwrap();
+        j.append_tagged("i2", &ok, Some(&tag("guests", "i2", 2000)))
+            .unwrap();
+        j.append("i3", &ok).unwrap(); // no tag (old cloud): not counted
+        j.flush().unwrap();
+        for j in [j, Journal::open(&path, clock).unwrap()] {
+            assert_eq!(
+                j.parity_records("arrivals"),
+                vec![Record {
+                    key: "i1".into(),
+                    t: 1000
+                }]
+            );
+            assert_eq!(
+                j.parity_records("guests"),
+                vec![Record {
+                    key: "i2".into(),
+                    t: 2000
+                }]
+            );
+            assert!(j.get("i3").is_some());
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn replays_survive_a_reload_and_old_or_torn_lines_are_dropped() {
