@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "faae401b2011381009b023396ca2206fb90c5c0e83052218692314b171a70d57",
+  "allowlist_hash": "4196d0965d9c1d27bb0848b043c773c03c79b388b5aae9707f23148866f8dc04",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -420,7 +420,10 @@
     "SMILE_Bo_InvDepletionSourceRun",
     "SMILE_Bo_InvDepletionStockRun",
     "SMILE_Bo_InvDepletionPostRun",
-    "SMILE_Bo_InvDepletionReopenRun"
+    "SMILE_Bo_InvDepletionReopenRun",
+    "SMILE_Bo_InvDepletionFoSourceRun",
+    "SMILE_Bo_InvDepletionFoPostRun",
+    "SMILE_Bo_InvDepletionFoReopenRun"
   ],
   "tables": [
     {
@@ -48308,6 +48311,198 @@
       "calls": [
         {
           "proc": "SMILE_Bo_InvDepletionReopenRun",
+          "params": [
+            {
+              "name": "ReopenKey",
+              "type": "varchar",
+              "arg": "reopenKey",
+              "size": 64
+            },
+            {
+              "name": "DepletionID",
+              "type": "bigint",
+              "arg": "depletionId"
+            },
+            {
+              "name": "ExpectedRowVer",
+              "type": "varchar",
+              "arg": "expectedRowVer",
+              "size": 16
+            },
+            {
+              "name": "Reason",
+              "type": "nvarchar",
+              "arg": "reason",
+              "size": 400
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.get.foDepletionSource",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvDepletionFoSourceRun",
+          "params": [
+            {
+              "name": "FromDate",
+              "type": "date",
+              "arg": "fromDate"
+            },
+            {
+              "name": "ToDate",
+              "type": "date",
+              "arg": "toDate"
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.post.foDepletion",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 120000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvDepletionFoPostRun",
+          "params": [
+            {
+              "name": "FoData",
+              "type": "varchar",
+              "arg": "foData",
+              "size": 50
+            },
+            {
+              "name": "FromDate",
+              "type": "date",
+              "arg": "fromDate"
+            },
+            {
+              "name": "ToDate",
+              "type": "date",
+              "arg": "toDate"
+            },
+            {
+              "name": "ToRvc",
+              "type": "int",
+              "arg": "toRvc"
+            },
+            {
+              "name": "DeptCode",
+              "type": "varchar",
+              "arg": "deptCode",
+              "size": 10,
+              "nullable": true
+            },
+            {
+              "name": "LinesJson",
+              "type": "nvarchar",
+              "arg": "linesJson",
+              "size": "max"
+            },
+            {
+              "name": "ExpectedFingerprint",
+              "type": "varchar",
+              "arg": "expectedFingerprint",
+              "size": 64
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "JType",
+              "type": "varchar",
+              "arg": "jType",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "VDesc",
+              "type": "varchar",
+              "arg": "vDesc",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "DefaultDesc",
+              "type": "varchar",
+              "arg": "defaultDesc",
+              "size": 200
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 30,
+              "nullable": true
+            },
+            {
+              "name": "PUser",
+              "type": "varchar",
+              "arg": "pUser",
+              "size": 20
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.inventory.reopen.foDepletion",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 120000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_InvDepletionFoReopenRun",
           "params": [
             {
               "name": "ReopenKey",
