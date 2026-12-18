@@ -7,7 +7,7 @@ import { clearExpiredSecrets, insertCommand, listCommands, type CommandRow } fro
 import { insertCode } from '../repo/enrollCodes';
 import { listProductLinks } from '../repo/productLinks';
 import { ensureSite, getTenant } from '../repo/tenants';
-import { call } from '../wasm/hubCore';
+import { call, runIoJson } from '../wasm/hubCore';
 
 export interface AgentView {
   id: string;
@@ -26,6 +26,11 @@ export interface AgentView {
   heartbeat: unknown;
   /** Products this agent serves (`product_links`, RT-0298). */
   products: ProductLinkView[];
+  /** RT-3936 S4: from the heartbeat body; `launcher_drift` is the hub's verdict (dl-hub-core launcherView), null without `launcher_cfg`. */
+  launcher_version: string | null;
+  payload_version: string | null;
+  launcher_cfg: Record<string, unknown> | null;
+  launcher_drift: boolean | null;
 }
 
 export interface ProductLinkView {
@@ -56,7 +61,9 @@ export async function agentsView(
     list.push({ product: l.product, external_id: l.external_id, created_at: l.created_at });
     products.set(l.agent_id, list);
   }
-  return rows.map((a) => ({
+  const launcher = await Promise.all(rows.map((a) => runIoJson<Pick<AgentView, 'launcher_version' | 'payload_version' | 'launcher_cfg' | 'launcher_drift'>>(env.DB, 'launcherView', a.id, a.heartbeat_body)));
+  return rows.map((a, i) => ({
+    ...launcher[i]!,
     id: a.id,
     tenant_id: a.tenant_id,
     site_id: a.site_id,

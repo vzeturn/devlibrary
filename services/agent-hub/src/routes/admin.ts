@@ -34,7 +34,8 @@ import { coverage, snapshotDetail, snapshotList } from '../services/schemaDict';
 import { coverageBody } from '../domain/schemaDict';
 import { MAX_TEST_RUN_BYTES, storeTestRun, suiteName, testRunBody, testRunsView } from '../services/testRuns';
 import { renderStatusPage } from './statusPage';
-import { call } from '../wasm/hubCore';
+import { call, runIo } from '../wasm/hubCore';
+import { uuidv7 } from '../lib/crypto';
 
 const id = z.string().regex(/^[A-Za-z0-9._-]{1,64}$/, 'letters, digits, . _ - only');
 
@@ -169,6 +170,21 @@ adminRoutes.post('/schema/coverage', async (c) => c.json(await coverage(c.env, v
 adminRoutes.put('/agents/:id/config', async (c) => {
   const body = validate(configBody, await jsonBody(c.req));
   return c.json(await setConfig(c.env.DB, c.req.param('id'), body.body, nowSeconds()));
+});
+
+/** Hub-held launcher config verbs and the adopt list (RT-3936 S6/S7): the ops live in dl-hub-core. */
+for (const verb of ['enable_updates', 'set_launcher_config', 'set_channel', 'install_module', 'remove_module']) {
+  adminRoutes.post(`/agents/:id/actions/${verb}`, async (c) => {
+    const now = nowSeconds();
+    const text = (await c.req.text()).trim() || '{}';
+    return c.json(JSON.parse(await runIo(c.env.DB, 'launcherVerb', c.req.param('id'), verb, text, uuidv7(now * 1000), now)) as unknown, 202);
+  });
+}
+adminRoutes.post('/launcher/adopt', async (c) => {
+  const { agent_ids: ids } = validate(z.object({ agent_ids: z.array(z.string().min(1).max(100)).min(1).max(500) }), await jsonBody(c.req));
+  const now = nowSeconds();
+  const cmds = ids.map(() => uuidv7(now * 1000));
+  return c.json({ results: JSON.parse(await runIo(c.env.DB, 'launcherAdopt', JSON.stringify(ids), JSON.stringify(cmds), now)) as unknown });
 });
 
 adminRoutes.post('/commands', async (c) => {

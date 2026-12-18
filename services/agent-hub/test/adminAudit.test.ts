@@ -3,7 +3,7 @@ import { app } from '../src/index';
 import { clearAccessKeyCache } from '../src/lib/accessJwt';
 import { auditBody, isKillSwitch, isSecretName, MAX_AUDIT_BODY } from '../src/middleware/adminAudit';
 import { accessSigner } from './accessSigner';
-import { ADMIN, admin, setNow, T0, testEnv, type TestEnv } from './helpers';
+import { ADMIN, admin, enrollAgent, heartbeatBody, setNow, signed, T0, testEnv, type TestAgent, type TestEnv } from './helpers';
 
 let env: TestEnv;
 
@@ -176,5 +176,47 @@ describe('admin audit', () => {
     const res = await app.request('https://hub.test/admin/tenants/acme', { method: 'PUT', body: '{"name":"x"}' }, env);
     expect(res.status).toBe(401);
     expect(await audit()).toHaveLength(0);
+  });
+});
+
+describe('launcher verbs (RT-3936 S6) and adopt (S7); the ops are tested in dl-hub-core', () => {
+  type Answer = { config?: { version: number; body: Record<string, unknown> }; commands: { id: string; kind: string }[] };
+  const act = (verb: string, body: unknown, id = agent.id) => admin(env, 'POST', `/admin/agents/${id}/actions/${verb}`, body);
+  const beat = async (): Promise<Answer> => (await signed(env, agent, 'POST', '/v1/heartbeat', heartbeatBody(agent, '2.0.3', {}))).json() as Promise<Answer>;
+  let agent: TestAgent;
+  beforeEach(async () => {
+    agent = await enrollAgent(env, 'acme');
+  });
+  it('each verb patches the config, bumps the version and queues apply_config', async () => {
+    const calls: [string, unknown, unknown][] = [
+      ['enable_updates', {}, { launcher: { payload_updates: true } }],
+      ['set_launcher_config', { launcher_updates: true, confirm: true }, { launcher: { payload_updates: true, launcher_updates: true } }],
+      ['install_module', { module: 'pda-sync', config: { x: 1 } }, { modules: { 'pda-sync': { enabled: true, x: 1 } } }],
+      ['remove_module', { module: 'pda-sync' }, { modules: { 'pda-sync': { enabled: false, x: 1 } } }],
+    ];
+    for (const [i, [verb, body, want]] of calls.entries()) {
+      const res = await act(verb, body);
+      const { config_version, command_id } = (await res.json()) as { config_version: number; command_id: string };
+      const a = await beat();
+      expect([res.status, config_version, a.config?.version, a.commands.map((c) => [c.id, c.kind])], verb).toEqual([202, i + 1, i + 1, [[command_id, 'apply_config']]]);
+      expect(a.config?.body, verb).toMatchObject(want as object);
+    }
+    expect(await (await act('set_channel', { channel: 'canary' })).json()).toMatchObject({ config_version: 4, channel_override: 'canary' });
+  });
+
+  it('answers 400 on bad input, 404 on an unknown agent and 409 on a revoked one', async () => {
+    const bad: [string, unknown][] = [['set_launcher_config', { launcher_updates: true }], ['set_launcher_config', { bogus: 1 }], ['set_channel', { channel: 'nightly' }], ['install_module', { module: '../x' }], ['enable_updates', [1]]];
+    for (const [verb, body] of bad) expect((await act(verb, body)).status, verb).toBe(400);
+    expect((await act('enable_updates', {}, 'ghost')).status).toBe(404);
+    await admin(env, 'POST', `/admin/agents/${agent.id}/revoke`, {});
+    expect((await act('enable_updates', {})).status).toBe(409);
+  });
+
+  it('adopt reports a status per id and is idempotent', async () => {
+    const ids = [agent.id, (await enrollAgent(env, 'acme')).id, 'ghost'];
+    const run = async () => ((await (await admin(env, 'POST', '/admin/launcher/adopt', { agent_ids: ids })).json()) as { results: { status: string }[] }).results.map((r) => r.status);
+    expect(await run()).toEqual(['adopted', 'adopted', 'agent_not_found']);
+    expect(await run()).toEqual(['already_set', 'already_set', 'agent_not_found']);
+    for (const body of [{}, { agent_ids: [] }, { agent_ids: [1] }]) expect((await admin(env, 'POST', '/admin/launcher/adopt', body)).status).toBe(400);
   });
 });

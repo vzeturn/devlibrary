@@ -7,6 +7,8 @@
 use super::{Arg, Step, drive, json_str};
 use crate::json::{self, Json};
 
+mod launcher;
+
 /// What a service function ends with when it cannot finish on this replay: a `Need` or a failure.
 type Stop = Step;
 
@@ -64,6 +66,11 @@ fn arity(name: &str) -> Option<usize> {
         "holdTenant" => 5,
         "releaseHold" => 3,
         "setConfig" => 3,
+        "patchConfig" => 3,
+        "launcherVerb" => 5,
+        "launcherDefault" => 3,
+        "launcherAdopt" => 3,
+        "launcherView" => 2,
         "storeTestRun" => 3,
         "testRunsView" => 2,
         "removeRequirement" => 1,
@@ -87,6 +94,11 @@ pub(super) fn step(name: &str, args: &[Arg<'_>], results: &[&str]) -> Option<Ste
         "resumeRelease" => resume_release(&mut c, args),
         "holdTenant" => hold_tenant(&mut c, args),
         "setConfig" => set_config(&mut c, args),
+        "patchConfig" => patch_config(&mut c, args),
+        "launcherVerb" => launcher::verb(&mut c, args),
+        "launcherDefault" => launcher::fleet_default(&mut c, args),
+        "launcherAdopt" => launcher::adopt(&mut c, args),
+        "launcherView" => launcher::view(&mut c, args),
         "storeTestRun" => store_test_run(&mut c, args),
         "testRunsView" => test_runs_view(&mut c, args),
         "removeRequirement" => remove_requirement(&mut c, args),
@@ -151,6 +163,76 @@ fn set_config(c: &mut Ctx<'_>, a: &[Arg<'_>]) -> Result<String, Stop> {
         return Err(http(404, "agent_not_found"));
     }
     c.op("putConfig", &[s(agent), a[1], a[2]])
+}
+
+/// The config an agent has before any was stored (services/config.ts `DEFAULT_CONFIG` body).
+const DEFAULT_CONFIG_BODY: &str = "{\"modules\":{},\"log_level\":\"info\"}";
+
+/// RT-3936 `patchConfig(agent, patch, now)`: the agent must exist; the stored body (the default when none) takes
+/// `patch` as an RFC 7386 merge patch (objects merge key by key, other values replace, `null` removes a key),
+/// is stored and its new version answered. The store is a compare-and-set on the version that was read; a lost
+/// race re-reads and merges again, up to 3 attempts, then answers 409 `config_conflict`.
+fn patch_config(c: &mut Ctx<'_>, a: &[Arg<'_>]) -> Result<String, Stop> {
+    let agent = text(a[0]);
+    let Json::Obj(patch) = parsed("patchConfig", text(a[1]))? else {
+        return Err(bad("patchConfig", "patch is not an object"));
+    };
+    if c.op("getAgent", &[s(agent)])? == "null" {
+        return Err(http(404, "agent_not_found"));
+    }
+    patch_body(c, agent, patch, a[2])
+}
+
+/// The merge of `patch_config` for an agent known to exist; answers the new config version.
+fn patch_body(c: &mut Ctx<'_>, agent: &str, patch: Vec<(String, Json)>, now: Arg<'_>) -> Result<String, Stop> {
+    for _ in 0..3 {
+        let row = c.op("getConfig", &[s(agent)])?;
+        let (mut body, read) = match parsed("patchConfig", &row)? {
+            Json::Null => (parsed("patchConfig", DEFAULT_CONFIG_BODY)?, 0.0),
+            r => match (r.get("body"), num_at(&r, &["version"])) {
+                (Some(Json::Str(t)), Some(v)) => (parsed("patchConfig", t)?, v),
+                _ => return Err(bad("patchConfig", "stored config without body or version")),
+            },
+        };
+        if !matches!(body, Json::Obj(_)) {
+            return Err(bad("patchConfig", "stored config body is not an object"));
+        }
+        merge_patch(&mut body, patch.clone());
+        let mut out = String::new();
+        put(&body, &mut out);
+        let version = c.op("putConfigIf", &[s(agent), s(&out), now, s(&crate::js::js_num_str(read))])?;
+        if version != "0" {
+            return Ok(version);
+        }
+    }
+    Err(http(409, "config_conflict"))
+}
+
+/// RFC 7386 on an object target: `null` removes, an object merges into an object (or into `{}`), else replaces.
+fn merge_patch(target: &mut Json, patch: Vec<(String, Json)>) {
+    let Json::Obj(kv) = target else { return };
+    for (k, v) in patch {
+        let at = kv.iter().position(|(n, _)| *n == k);
+        match (v, at) {
+            (Json::Null, Some(i)) => {
+                kv.remove(i);
+            }
+            (Json::Null, None) => {}
+            (Json::Obj(p), Some(i)) => {
+                if !matches!(kv[i].1, Json::Obj(_)) {
+                    kv[i].1 = Json::Obj(Vec::new());
+                }
+                merge_patch(&mut kv[i].1, p);
+            }
+            (Json::Obj(p), None) => {
+                let mut fresh = Json::Obj(Vec::new());
+                merge_patch(&mut fresh, p);
+                kv.push((k, fresh));
+            }
+            (v, Some(i)) => kv[i].1 = v,
+            (v, None) => kv.push((k, v)),
+        }
+    }
 }
 
 /// JSON.stringify of a parsed value (numbers as JS prints them).
@@ -372,7 +454,9 @@ fn release_hold(c: &mut Ctx<'_>, a: &[Arg<'_>]) -> Result<String, Stop> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Mode, Step, step};
+    use super::super::{Mode, Param, Step, step};
+    use super::{merge_patch, put};
+    use crate::json::{self, Json};
 
     /// The first statement SQL prefix of a `Need`, or the final answer.
     fn next(name: &str, args: &[&str], results: &[&str]) -> String {
@@ -455,6 +539,71 @@ mod tests {
             "N INSERT INTO configs (agent_id,"
         );
         assert_eq!(next("setConfig", &a, &["{}", "{\"version\":4}"]), "D 4");
+    }
+
+    #[test]
+    fn patch_config_merges_into_the_stored_body_and_bumps_the_version() {
+        let a = [
+            "a",
+            "{\"launcher\":{\"payload_updates\":true},\"log_level\":null}",
+            "9",
+        ];
+        assert_eq!(next("patchConfig", &a, &[]), "N SELECT * FROM agents");
+        assert_eq!(
+            next("patchConfig", &a, &["null"]),
+            "E http:404:agent_not_found"
+        );
+        assert_eq!(next("patchConfig", &a, &["{}"]), "N SELECT * FROM configs");
+        // stored body: keys kept, nested object merged, null removes, version comes from the upsert.
+        let row = "{\"agent_id\":\"a\",\"version\":3,\"body\":\"{\\\"log_level\\\":\\\"info\\\",\\\"modules\\\":{\\\"m\\\":{\\\"enabled\\\":true}},\\\"launcher\\\":{\\\"content_updates\\\":false}}\"}";
+        match step("patchConfig", &a, &["{}", row]).expect("op") {
+            Step::Need(s) => {
+                assert!(s[0].sql.starts_with("INSERT INTO configs"));
+                assert_eq!(
+                    s[0].params[1],
+                    Param::Text(
+                        "{\"modules\":{\"m\":{\"enabled\":true}},\"launcher\":{\"content_updates\":false,\"payload_updates\":true}}"
+                            .to_string()
+                    )
+                );
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(
+            next("patchConfig", &a, &["{}", row, "{\"version\":4}"]),
+            "D 4"
+        );
+        // no stored config: the default body is the base (version 0 -> 1).
+        assert_eq!(
+            next("patchConfig", &a, &["{}", "null", "{\"version\":1}"]),
+            "D 1"
+        );
+        assert_eq!(
+            next("patchConfig", &["a", "[1]", "9"], &[]),
+            "E io op patchConfig: patch is not an object"
+        );
+        assert_eq!(
+            next("patchConfig", &["a", "{", "9"], &[]),
+            "E io op patchConfig: malformed JSON"
+        );
+    }
+
+    #[test]
+    fn merge_patch_follows_rfc_7386() {
+        let mut t = json::parse("{\"a\":1,\"b\":{\"c\":2,\"d\":3},\"e\":[1]}").unwrap();
+        let Json::Obj(p) = json::parse(
+            "{\"a\":null,\"b\":{\"c\":9,\"x\":{\"y\":null}},\"e\":{\"z\":1},\"f\":true}",
+        )
+        .unwrap() else {
+            unreachable!()
+        };
+        merge_patch(&mut t, p);
+        let mut out = String::new();
+        put(&t, &mut out);
+        assert_eq!(
+            out,
+            "{\"b\":{\"c\":9,\"d\":3,\"x\":{}},\"e\":{\"z\":1},\"f\":true}"
+        );
     }
 
     #[test]
