@@ -170,4 +170,4 @@ const svc = (m: object, dbArg = false) =>
 
 it('services, slice 18 (holds), match the captured old TS', () => replay17(svcHolds, [svc(holdsSvc)], ['release_pauses', 'tenant_holds', 'release_watch']));
 
-it('services, slice 18 (config), match the captured old TS', () => replay17(svcConfig, [svc(configSvc, true)], ['configs'], '/tmp/claude-1000/-home-imac-Projects-devlibrary/bc89ed0b-2d82-4a20-85d7-97d2646da416/scratchpad/svcConfig2.json'));
+it('services, slice 18 (config), match the captured old TS', () => replay17(svcConfig, [svc(configSvc, true)], ['configs']));
