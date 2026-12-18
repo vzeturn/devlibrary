@@ -14,6 +14,8 @@ import golden17b from './golden/hostIoRepo17b.json';
 import golden17c from './golden/hostIoRepo17c.json';
 import golden17d from './golden/hostIoRepo17d.json';
 import golden17e from './golden/hostIoRepo17e.json';
+import golden17f from './golden/hostIoRepo17f.json';
+import * as links from '../src/repo/productLinks';
 import * as watch from '../src/repo/watch';
 import * as enroll from '../src/repo/enrollCodes';
 import * as reports from '../src/repo/reports';
@@ -131,4 +133,7 @@ it('host-IO repo modules, slice 17 (enrollCodes), match the captured old TS', ()
   replay17(golden17d, [enroll], ['enroll_codes', 'agents', 'configs', 'product_links']/*CAPd*/));
 
 it('host-IO repo modules, slice 17 (watch), match the captured old TS', () =>
-  replay17(golden17e, [watch], ['site_canaries', 'release_watch']));
+  replay17(golden17e, [watch], ['site_canaries', 'release_watch']/*CAPe*/));
+
+it('host-IO repo modules, slice 17 (productLinks), match the captured old TS', () =>
+  replay17(golden17f, [links], ['enroll_codes', 'configs', 'product_links']));

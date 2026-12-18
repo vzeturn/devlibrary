@@ -14,6 +14,7 @@
 mod repo16;
 mod repo17;
 mod enroll_codes;
+mod product_links;
 mod reports;
 mod sites;
 mod watch;
@@ -244,7 +245,7 @@ fn finish(name: &str, results: &[&str]) -> Result<String, &'static str> {
         "getConfig" | "getTenant" | "findLiveKey" | "listTenants" | "listTestRuns"
         | "listProductKeys" => Ok(r0.into()),
         _ => repo16::finish(name, results)
-            .or_else(|| repo17::finish(name, results)).or_else(|| sites::finish(name, results)).or_else(|| reports::finish(name, results)).or_else(|| enroll_codes::finish(name, results)).or_else(|| watch::finish(name, results))
+            .or_else(|| repo17::finish(name, results)).or_else(|| sites::finish(name, results)).or_else(|| reports::finish(name, results)).or_else(|| enroll_codes::finish(name, results)).or_else(|| watch::finish(name, results)).or_else(|| product_links::finish(name, results))
             .unwrap_or_else(|| Ok(String::new())),
     }
 }
@@ -267,7 +268,7 @@ pub fn step_args(name: &str, args: &[Arg<'_>], results: &[&str]) -> Option<Step>
             Arg::Null
         }
     };
-    let stages = match repo16::stages(name, args, &a).or_else(|| repo17::stages(name, &a)).or_else(|| sites::stages(name, args, &a)).or_else(|| reports::stages(name, args, &a)).or_else(|| enroll_codes::stages(name, &a)).or_else(|| watch::stages(name, &a)) {
+    let stages = match repo16::stages(name, args, &a).or_else(|| repo17::stages(name, &a)).or_else(|| sites::stages(name, args, &a)).or_else(|| reports::stages(name, args, &a)).or_else(|| enroll_codes::stages(name, &a)).or_else(|| watch::stages(name, &a)).or_else(|| product_links::stages(name, &a)) {
         Some(s) => s,
         None => vec![plan(name, &a)?],
     };
@@ -277,7 +278,7 @@ pub fn step_args(name: &str, args: &[Arg<'_>], results: &[&str]) -> Option<Step>
             args.len()
         )));
     }
-    let forced = repo16::forced_batch(name);
+    let forced = repo16::forced_batch(name) || product_links::forced_batch(name);
     let mut used = 0;
     for stage in stages {
         let need = if forced {
