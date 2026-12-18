@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { HttpError, validate } from '../lib/http';
 import { isSecretName, REDACTED, scrubText } from '../middleware/adminAudit';
 import { CONNECTION_STRING_NAME } from '../middleware/rtAuth';
+import { call } from '../wasm/hubCore';
 
 /**
  * The cutover verbs RT may queue (RT-2172, contract `rt-verbs/1`, fixture `docs/contracts/rt-verbs.json`): the hub can
@@ -111,29 +112,13 @@ export function rtVerbCommand(body: { kind: string; module?: string; args: Recor
 
 export const MAX_RESULT_OUTPUT = 60_000;
 
-/** The first `max` UTF-16 units of `text`, never ending inside a surrogate pair. */
-function safePrefix(text: string, max: number): string {
-  let end = max;
-  const last = text.charCodeAt(end - 1);
-  if (last >= 0xd800 && last <= 0xdbff) end -= 1;
-  return text.slice(0, end);
-}
-
 /**
  * At most MAX_RESULT_OUTPUT characters. A JSON answer that is too long is not cut mid-token (RT would get invalid JSON):
  * it becomes a valid object `{truncated: true, original_length, head}` with the head cut on a character boundary.
+ * Decided in Rust (`rt_verbs.rs`).
  */
 export function capOutput(text: string, json: boolean): string {
-  if (text.length <= MAX_RESULT_OUTPUT) return text;
-  if (!json) return safePrefix(text, MAX_RESULT_OUTPUT);
-  const wrap = (head: string) => JSON.stringify({ truncated: true, original_length: text.length, head });
-  let head = safePrefix(text, MAX_RESULT_OUTPUT - 1000);
-  let out = wrap(head);
-  while (out.length > MAX_RESULT_OUTPUT && head.length > 0) {
-    head = safePrefix(head, Math.max(1, head.length - (out.length - MAX_RESULT_OUTPUT) - 16));
-    out = wrap(head);
-  }
-  return out;
+  return text.length <= MAX_RESULT_OUTPUT ? text : call('rtverb', 'cap', json ? '1' : '0', text);
 }
 
 function redact(value: unknown, depth = 0): unknown {
@@ -162,12 +147,5 @@ export function verbResult(output: string, ok: boolean): { exit_code: number; re
     parsed = undefined;
     text = scrubText(output);
   }
-  let code: number | null = null;
-  const own = parsed && typeof parsed === 'object' ? (parsed as { exit_code?: unknown }).exit_code : undefined;
-  if (typeof own === 'number' && Number.isInteger(own)) code = own;
-  if (code === null) {
-    const m = /^[^\n]*: exit (-?\d{1,5})\b/.exec(output);
-    if (m?.[1]) code = Number(m[1]);
-  }
-  return { exit_code: code ?? (ok ? 0 : 1), result_output: capOutput(text, parsed !== undefined) };
+  return { exit_code: Number(call('rtverb', 'exit', ok ? '1' : '0', output)), result_output: capOutput(text, parsed !== undefined) };
 }

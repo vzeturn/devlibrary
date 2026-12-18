@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../src/index';
 import { clearAccessKeyCache } from '../src/lib/accessJwt';
-import { verbResult } from '../src/services/rtVerbs';
+import { capOutput, MAX_RESULT_OUTPUT, verbResult } from '../src/services/rtVerbs';
 import { accessSigner, type Signer } from './accessSigner';
 import { enrollRequest, heartbeatBody, newKeys, setNow, signed, T0, testEnv, type TestAgent, type TestEnv } from './helpers';
 
@@ -251,5 +251,25 @@ describe('verbResult', () => {
     expect(parsed.head.length).toBeGreaterThan(50000);
     const last = parsed.head.charCodeAt(parsed.head.length - 1);
     expect(last >= 0xd800 && last <= 0xdbff).toBe(false);
+  });
+});
+
+
+// RT-3590 slice 12: capOutput/verbResult output captured from the TS original stays byte-equal (CAPTURE_GOLDEN=1 rewrites it from the old TS).
+const GOLDEN_URL = decodeURIComponent(new URL('./golden/rtVerbs.json', import.meta.url).pathname);
+const M = MAX_RESULT_OUTPUT, E = '\ud83d\ude00', a = (n: number, c = 'a'): string => c.repeat(n);
+const CAPS: [string, boolean][] = [['', false], ['short', true], [a(M), true], [a(M + 1), false], [a(M + 1), true], [a(M * 3), true], [E.repeat(M), false], [E.repeat(M), true], ['x' + E.repeat(M), false], ['x' + E.repeat(M), true], [a(M - 1001) + E + a(M), false], [a(M - 1001) + E + a(M), true], [a(M - 1000) + E + a(M), true], ['"\\\n\r\t\b\f\u0001\u001f\u007f\u2028é€'.repeat(M / 8), true], ['"'.repeat(M), true], ['\n'.repeat(M + 5), true], ['\u0001'.repeat(M + 5), true], ['é'.repeat(M + 5), true], [JSON.stringify({ a: a(M * 2) }), true], [JSON.stringify([E.repeat(M)]), true]];
+const VERBS: [string, boolean][] = [['', true], ['', false], ['plain', true], ['plain', false], ['{"exit_code":3}', true], ['{"exit_code":0}', false], ['{"exit_code":-1,"x":1}', true], ['{"exit_code":1.0}', true], ['{"exit_code":1e2}', true], ['{"exit_code":1.5}', true], ['{"exit_code":"7"}', true], ['{"exit_code":null}', false], ['{"exit_code":2,"exit_code":9}', true], ['[1,2]', true], ['null', false], ['7', true], ['"s"', true], ['{"exit_code":123456789012}', true], ['{"exit_code":1e300}', true], ['{"exit_code":-0}', true], ['tool: exit 5', true], ['tool: exit 5\nmore: exit 6', false], ['tool: exit -12 trailing', true], ['a: exit 1: exit 2', true], ['tool: exit 123456', true], ['tool: exit 12345', true], ['tool: exit 12a', true], ['tool: exit 1_', true], ['tool: exit -', true], ['tool: exit 99999.5', true], ['tool: exit 7\r\nx', true], ['\ntool: exit 4', true], ['tool:exit 4', true], ['tool: exit  4', true], ['tool: exit 4é', true], ['tool: exit 4-', false], ['x: exit 12345678: exit 3', true], ['x: exit 3 y: exit 123456', true], ['{"password":"hunter2","exit_code":4}', true], ['{"a":{"b":["token=abc",{"api_key":"k","n":1}]},"exit_code":8}', false], ['Password=secret; Data Source=x', true], ['Authorization: Bearer abc.def', false], ['db: exit 2 Pwd=zzz', true], ['{"connection_string":"Server=a;Password=p","exit_code":1}', true], ['{"exit_code":0,"out":"' + a(M * 2) + '"}', true], ['{"exit_code":6,"out":"' + a(M * 2) + '"}', false], ['log: exit 9\n' + a(M * 2), true], ['log: exit 9\n' + a(M * 2), false], ['{"exit_code":0,"e":"' + E.repeat(M) + '"}', true]];
+/** Short answers verbatim; long ones as length plus FNV-1a over every UTF-16 unit (keeps the golden small). */
+const digest = (s: string): string => (s.length <= 200 ? s : `#${s.length}:${[...s].reduce((h, _, i) => Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0, 0x811c9dc5).toString(16)}`);
+const now = () => ({ caps: CAPS.map(([t, j]) => digest(capOutput(t, j))), verbs: VERBS.map(([o, ok]) => ({ ...verbResult(o, ok), result_output: digest(verbResult(o, ok).result_output) })) });
+
+describe('rt verbs output golden (RT-3590 slice 12)', () => {
+  it('is byte-equal to the TS original', () => {
+    if (process.env.CAPTURE_GOLDEN) {
+      if (process.env.CI) throw new Error('CAPTURE_GOLDEN must not run in CI');
+      return writeFileSync(GOLDEN_URL, JSON.stringify(now()));
+    }
+    expect(JSON.stringify(now())).toBe(JSON.stringify(JSON.parse(readFileSync(GOLDEN_URL, 'utf8'))));
   });
 });
