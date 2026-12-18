@@ -1,0 +1,559 @@
+{
+ "steps": [
+  [
+   "$exec",
+   "INSERT INTO tenants (id,name,demo,created_at,updated_at) VALUES ('t1','T1',0,1,1),('t2','T2',0,1,1)"
+  ],
+  [
+   "$exec",
+   "INSERT INTO agents (id,tenant_id,site_id,public_key,hostname,os,arch,version,heartbeat_seconds,enrolled_at,revoked_at) VALUES ('a1','t1','s1','k1','h1','win','x64','1.0.0',30,10,NULL),('a2','t1','s2','k2','h2','win','x64','1.0.0',30,11,NULL),('a3','t2','s1','k3','h3','win','x64','1.0.0',30,12,NULL),('a4','t1','s1','k4','h4','win','x64','1.0.0',30,13,5)"
+  ],
+  [
+   "laneStartedAt"
+  ],
+  [
+   "addSiteCanary",
+   "t1",
+   "s1",
+   10
+  ],
+  [
+   "addSiteCanary",
+   "t1",
+   "s1",
+   20
+  ],
+  [
+   "addSiteCanary",
+   "t2",
+   "*",
+   5
+  ],
+  [
+   "laneStartedAt"
+  ],
+  [
+   "listSiteCanaries"
+  ],
+  [
+   "isSiteCanary",
+   "t1",
+   "s1"
+  ],
+  [
+   "isSiteCanary",
+   "t1",
+   "s2"
+  ],
+  [
+   "isSiteCanary",
+   "t2",
+   "s7"
+  ],
+  [
+   "isSiteCanary",
+   "t3",
+   "s1"
+  ],
+  [
+   "$exec",
+   "INSERT INTO agent_versions (agent_id,product,version,first_seen,last_seen,rolled_back) VALUES ('a1','p','1.0',1,1,0),('a1','p','2.0',1,1,1),('a3','p','2.0',1,1,0),('a2','p','2.0',1,1,0),('a4','p','2.0',1,1,0)"
+  ],
+  [
+   "$exec",
+   "INSERT INTO heartbeats (agent_id,received_at,version,channel,body) VALUES ('a1',90,'2.0','stable','{}'),('a3',50,'1.0','stable','{}')"
+  ],
+  [
+   "$exec",
+   "INSERT INTO agent_modules (agent_id,name,state,updated_at) VALUES ('a1','sync','running',1),('a1','pos','failed',1),('a3','x','crashed',1),('a4','y','running',1)"
+  ],
+  [
+   "$exec",
+   "INSERT INTO selftest_runs (id,agent_id,run_id,trigger,started_at,finished_at,agent_version,summary_json,checks_json,received_at) VALUES ('s1','a1','r1','m',1,2,'2.0','{\"fail\":3}','[]',5),('s2','a1','r2','m',1,2,'2.0','{\"ok\":1}','[]',6),('s3','a3','r3','m',1,2,'2.0','{\"fail\":1}','[]',7)"
+  ],
+  [
+   "watchAgents",
+   "p",
+   "2.0",
+   100
+  ],
+  [
+   "watchAgents",
+   "p",
+   "3.0",
+   100
+  ],
+  [
+   "watchAgents",
+   "none",
+   "2.0",
+   10
+  ],
+  [
+   "watchAgents",
+   "p",
+   "2.0",
+   40
+  ],
+  [
+   "getWatch",
+   "p",
+   "2.0",
+   5
+  ],
+  [
+   "putWatch",
+   "p",
+   "2.0",
+   5,
+   "good",
+   [
+    "all fine",
+    "ü"
+   ],
+   100
+  ],
+  [
+   "putWatch",
+   "p",
+   "2.0",
+   5,
+   "bad",
+   [],
+   101
+  ],
+  [
+   "putWatch",
+   "p",
+   "3.0",
+   9,
+   "bad",
+   [
+    "agent a1 silent"
+   ],
+   102
+  ],
+  [
+   "putWatch",
+   "p",
+   "2.5",
+   7,
+   "weird",
+   [],
+   103
+  ],
+  [
+   "getWatch",
+   "p",
+   "2.0",
+   5
+  ],
+  [
+   "getWatch",
+   "p",
+   "2.0",
+   6
+  ],
+  [
+   "getWatch",
+   "q",
+   "2.0",
+   5
+  ],
+  [
+   "newerPulledBack",
+   "p",
+   "2.0",
+   5
+  ],
+  [
+   "newerPulledBack",
+   "p",
+   "3.0",
+   9
+  ],
+  [
+   "newerPulledBack",
+   "p",
+   "1.0",
+   1
+  ],
+  [
+   "newerPulledBack",
+   "q",
+   "1.0",
+   1
+  ],
+  [
+   "clearWatch",
+   "p",
+   "3.0"
+  ],
+  [
+   "clearWatch",
+   "p",
+   "3.0"
+  ],
+  [
+   "clearWatch",
+   "zz",
+   "1"
+  ],
+  [
+   "newerPulledBack",
+   "p",
+   "2.0",
+   5
+  ],
+  [
+   "removeSiteCanary",
+   "t1",
+   "s1"
+  ],
+  [
+   "removeSiteCanary",
+   "t1",
+   "s1"
+  ],
+  [
+   "removeSiteCanary",
+   "zz",
+   "s"
+  ],
+  [
+   "listSiteCanaries"
+  ],
+  [
+   "laneStartedAt"
+  ],
+  [
+   "isSiteCanary",
+   "t1",
+   "s1"
+  ]
+ ],
+ "out": [
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": 5
+  },
+  {
+   "v": [
+    {
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "created_at": 10
+    },
+    {
+     "tenant_id": "t2",
+     "site_id": "*",
+     "created_at": 5
+    }
+   ]
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": [
+    {
+     "agent_id": "a1",
+     "silent_seconds": 10,
+     "on_version": true,
+     "rolled_back": true,
+     "selftest_failures": 0,
+     "modules": [
+      {
+       "name": "pos",
+       "state": "failed"
+      },
+      {
+       "name": "sync",
+       "state": "running"
+      }
+     ]
+    },
+    {
+     "agent_id": "a3",
+     "silent_seconds": 50,
+     "on_version": false,
+     "rolled_back": false,
+     "selftest_failures": 1,
+     "modules": [
+      {
+       "name": "x",
+       "state": "crashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "agent_id": "a1",
+     "silent_seconds": 10,
+     "on_version": false,
+     "rolled_back": false,
+     "selftest_failures": 0,
+     "modules": [
+      {
+       "name": "pos",
+       "state": "failed"
+      },
+      {
+       "name": "sync",
+       "state": "running"
+      }
+     ]
+    },
+    {
+     "agent_id": "a3",
+     "silent_seconds": 50,
+     "on_version": false,
+     "rolled_back": false,
+     "selftest_failures": 0,
+     "modules": [
+      {
+       "name": "x",
+       "state": "crashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": [
+    {
+     "agent_id": "a1",
+     "silent_seconds": 0,
+     "on_version": true,
+     "rolled_back": true,
+     "selftest_failures": 0,
+     "modules": [
+      {
+       "name": "pos",
+       "state": "failed"
+      },
+      {
+       "name": "sync",
+       "state": "running"
+      }
+     ]
+    },
+    {
+     "agent_id": "a3",
+     "silent_seconds": 0,
+     "on_version": false,
+     "rolled_back": false,
+     "selftest_failures": 1,
+     "modules": [
+      {
+       "name": "x",
+       "state": "crashed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "e": "CHECK constraint failed: verdict IN ('good', 'bad')"
+  },
+  {
+   "v": {
+    "verdict": "good",
+    "reasons": "[\"all fine\",\"ü\"]",
+    "decided_at": 100
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": false
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": false
+  },
+  {
+   "v": [
+    {
+     "tenant_id": "t2",
+     "site_id": "*",
+     "created_at": 5
+    }
+   ]
+  },
+  {
+   "v": 5
+  },
+  {
+   "v": false
+  }
+ ],
+ "log": [
+  "SELECT MIN(created_at) AS at FROM site_canaries",
+  "INSERT INTO site_canaries (tenant_id, site_id, created_at) VALUES (?1, ?2, ?3) ON CONFLICT (tenant_id, site_id) DO NOTHING",
+  "[\"t1\",\"s1\",10]",
+  "INSERT INTO site_canaries (tenant_id, site_id, created_at) VALUES (?1, ?2, ?3) ON CONFLICT (tenant_id, site_id) DO NOTHING",
+  "[\"t1\",\"s1\",20]",
+  "INSERT INTO site_canaries (tenant_id, site_id, created_at) VALUES (?1, ?2, ?3) ON CONFLICT (tenant_id, site_id) DO NOTHING",
+  "[\"t2\",\"*\",5]",
+  "SELECT MIN(created_at) AS at FROM site_canaries",
+  "SELECT * FROM site_canaries ORDER BY tenant_id, site_id",
+  "SELECT 1 AS hit FROM site_canaries WHERE tenant_id = ?1 AND site_id IN (?2, ?3) LIMIT 1",
+  "[\"t1\",\"s1\",\"*\"]",
+  "SELECT 1 AS hit FROM site_canaries WHERE tenant_id = ?1 AND site_id IN (?2, ?3) LIMIT 1",
+  "[\"t1\",\"s2\",\"*\"]",
+  "SELECT 1 AS hit FROM site_canaries WHERE tenant_id = ?1 AND site_id IN (?2, ?3) LIMIT 1",
+  "[\"t2\",\"s7\",\"*\"]",
+  "SELECT 1 AS hit FROM site_canaries WHERE tenant_id = ?1 AND site_id IN (?2, ?3) LIMIT 1",
+  "[\"t3\",\"s1\",\"*\"]",
+  "SELECT a.id AS agent_id,\n                (SELECT h.received_at FROM heartbeats h WHERE h.agent_id = a.id) AS beat,\n                (SELECT h.version FROM heartbeats h WHERE h.agent_id = a.id) AS current_version,\n                COALESCE((SELECT v.rolled_back FROM agent_versions v WHERE v.agent_id = a.id AND v.product = ?1 AND v.version = ?2), 0) AS rolled_back,\n                (SELECT json_extract(t.summary_json, '$.fail') FROM selftest_runs t WHERE t.agent_id = a.id AND t.agent_version = ?2\n                   ORDER BY t.received_at DESC, t.id DESC LIMIT 1) AS fails\n         FROM agents a JOIN site_canaries s ON s.tenant_id = a.tenant_id AND s.site_id IN (a.site_id, '*')\n                 WHERE a.revoked_at IS NULL AND EXISTS (SELECT 1 FROM agent_versions pv WHERE pv.agent_id = a.id AND pv.product = ?1)",
+  "[\"p\",\"2.0\"]",
+  "SELECT m.agent_id, m.name, m.state FROM agent_modules m WHERE m.agent_id IN (SELECT a.id FROM agents a JOIN site_canaries s ON s.tenant_id = a.tenant_id AND s.site_id IN (a.site_id, '*')\n                 WHERE a.revoked_at IS NULL AND EXISTS (SELECT 1 FROM agent_versions pv WHERE pv.agent_id = a.id AND pv.product = ?1))",
+  "[\"p\"]",
+  "batch",
+  "SELECT a.id AS agent_id,\n                (SELECT h.received_at FROM heartbeats h WHERE h.agent_id = a.id) AS beat,\n                (SELECT h.version FROM heartbeats h WHERE h.agent_id = a.id) AS current_version,\n                COALESCE((SELECT v.rolled_back FROM agent_versions v WHERE v.agent_id = a.id AND v.product = ?1 AND v.version = ?2), 0) AS rolled_back,\n                (SELECT json_extract(t.summary_json, '$.fail') FROM selftest_runs t WHERE t.agent_id = a.id AND t.agent_version = ?2\n                   ORDER BY t.received_at DESC, t.id DESC LIMIT 1) AS fails\n         FROM agents a JOIN site_canaries s ON s.tenant_id = a.tenant_id AND s.site_id IN (a.site_id, '*')\n                 WHERE a.revoked_at IS NULL AND EXISTS (SELECT 1 FROM agent_versions pv WHERE pv.agent_id = a.id AND pv.product = ?1)",
+  "[\"p\",\"3.0\"]",
+  "SELECT m.agent_id, m.name, m.state FROM agent_modules m WHERE m.agent_id IN (SELECT a.id FROM agents a JOIN site_canaries s ON s.tenant_id = a.tenant_id AND s.site_id IN (a.site_id, '*')\n                 WHERE a.revoked_at IS NULL AND EXISTS (SELECT 1 FROM agent_versions pv WHERE pv.agent_id = a.id AND pv.product = ?1))",
+  "[\"p\"]",
+  "batch",
+  "SELECT a.id AS agent_id,\n                (SELECT h.received_at FROM heartbeats h WHERE h.agent_id = a.id) AS beat,\n                (SELECT h.version FROM heartbeats h WHERE h.agent_id = a.id) AS current_version,\n                COALESCE((SELECT v.rolled_back FROM agent_versions v WHERE v.agent_id = a.id AND v.product = ?1 AND v.version = ?2), 0) AS rolled_back,\n                (SELECT json_extract(t.summary_json, '$.fail') FROM selftest_runs t WHERE t.agent_id = a.id AND t.agent_version = ?2\n                   ORDER BY t.received_at DESC, t.id DESC LIMIT 1) AS fails\n         FROM agents a JOIN site_canaries s ON s.tenant_id = a.tenant_id AND s.site_id IN (a.site_id, '*')\n                 WHERE a.revoked_at IS NULL AND EXISTS (SELECT 1 FROM agent_versions pv WHERE pv.agent_id = a.id AND pv.product = ?1)",
+  "[\"none\",\"2.0\"]",
+  "SELECT m.agent_id, m.name, m.state FROM agent_modules m WHERE m.agent_id IN (SELECT a.id FROM agents a JOIN site_canaries s ON s.tenant_id = a.tenant_id AND s.site_id IN (a.site_id, '*')\n                 WHERE a.revoked_at IS NULL AND EXISTS (SELECT 1 FROM agent_versions pv WHERE pv.agent_id = a.id AND pv.product = ?1))",
+  "[\"none\"]",
+  "batch",
+  "SELECT a.id AS agent_id,\n                (SELECT h.received_at FROM heartbeats h WHERE h.agent_id = a.id) AS beat,\n                (SELECT h.version FROM heartbeats h WHERE h.agent_id = a.id) AS current_version,\n                COALESCE((SELECT v.rolled_back FROM agent_versions v WHERE v.agent_id = a.id AND v.product = ?1 AND v.version = ?2), 0) AS rolled_back,\n                (SELECT json_extract(t.summary_json, '$.fail') FROM selftest_runs t WHERE t.agent_id = a.id AND t.agent_version = ?2\n                   ORDER BY t.received_at DESC, t.id DESC LIMIT 1) AS fails\n         FROM agents a JOIN site_canaries s ON s.tenant_id = a.tenant_id AND s.site_id IN (a.site_id, '*')\n                 WHERE a.revoked_at IS NULL AND EXISTS (SELECT 1 FROM agent_versions pv WHERE pv.agent_id = a.id AND pv.product = ?1)",
+  "[\"p\",\"2.0\"]",
+  "SELECT m.agent_id, m.name, m.state FROM agent_modules m WHERE m.agent_id IN (SELECT a.id FROM agents a JOIN site_canaries s ON s.tenant_id = a.tenant_id AND s.site_id IN (a.site_id, '*')\n                 WHERE a.revoked_at IS NULL AND EXISTS (SELECT 1 FROM agent_versions pv WHERE pv.agent_id = a.id AND pv.product = ?1))",
+  "[\"p\"]",
+  "batch",
+  "SELECT verdict, reasons, decided_at FROM release_watch WHERE product = ?1 AND version = ?2 AND promoted_at = ?3",
+  "[\"p\",\"2.0\",5]",
+  "INSERT INTO release_watch (product, version, promoted_at, verdict, reasons, decided_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)\n       ON CONFLICT (product, version, promoted_at) DO NOTHING",
+  "[\"p\",\"2.0\",5,\"good\",\"[\\\"all fine\\\",\\\"ü\\\"]\",100]",
+  "INSERT INTO release_watch (product, version, promoted_at, verdict, reasons, decided_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)\n       ON CONFLICT (product, version, promoted_at) DO NOTHING",
+  "[\"p\",\"2.0\",5,\"bad\",\"[]\",101]",
+  "INSERT INTO release_watch (product, version, promoted_at, verdict, reasons, decided_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)\n       ON CONFLICT (product, version, promoted_at) DO NOTHING",
+  "[\"p\",\"3.0\",9,\"bad\",\"[\\\"agent a1 silent\\\"]\",102]",
+  "INSERT INTO release_watch (product, version, promoted_at, verdict, reasons, decided_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)\n       ON CONFLICT (product, version, promoted_at) DO NOTHING",
+  "[\"p\",\"2.5\",7,\"weird\",\"[]\",103]",
+  "SELECT verdict, reasons, decided_at FROM release_watch WHERE product = ?1 AND version = ?2 AND promoted_at = ?3",
+  "[\"p\",\"2.0\",5]",
+  "SELECT verdict, reasons, decided_at FROM release_watch WHERE product = ?1 AND version = ?2 AND promoted_at = ?3",
+  "[\"p\",\"2.0\",6]",
+  "SELECT verdict, reasons, decided_at FROM release_watch WHERE product = ?1 AND version = ?2 AND promoted_at = ?3",
+  "[\"q\",\"2.0\",5]",
+  "SELECT 1 AS hit FROM release_watch WHERE product = ?1 AND version <> ?2 AND verdict = 'bad' AND promoted_at > ?3 LIMIT 1",
+  "[\"p\",\"2.0\",5]",
+  "SELECT 1 AS hit FROM release_watch WHERE product = ?1 AND version <> ?2 AND verdict = 'bad' AND promoted_at > ?3 LIMIT 1",
+  "[\"p\",\"3.0\",9]",
+  "SELECT 1 AS hit FROM release_watch WHERE product = ?1 AND version <> ?2 AND verdict = 'bad' AND promoted_at > ?3 LIMIT 1",
+  "[\"p\",\"1.0\",1]",
+  "SELECT 1 AS hit FROM release_watch WHERE product = ?1 AND version <> ?2 AND verdict = 'bad' AND promoted_at > ?3 LIMIT 1",
+  "[\"q\",\"1.0\",1]",
+  "DELETE FROM release_watch WHERE product = ?1 AND version = ?2",
+  "[\"p\",\"3.0\"]",
+  "DELETE FROM release_watch WHERE product = ?1 AND version = ?2",
+  "[\"p\",\"3.0\"]",
+  "DELETE FROM release_watch WHERE product = ?1 AND version = ?2",
+  "[\"zz\",\"1\"]",
+  "SELECT 1 AS hit FROM release_watch WHERE product = ?1 AND version <> ?2 AND verdict = 'bad' AND promoted_at > ?3 LIMIT 1",
+  "[\"p\",\"2.0\",5]",
+  "DELETE FROM site_canaries WHERE tenant_id = ?1 AND site_id = ?2",
+  "[\"t1\",\"s1\"]",
+  "DELETE FROM site_canaries WHERE tenant_id = ?1 AND site_id = ?2",
+  "[\"t1\",\"s1\"]",
+  "DELETE FROM site_canaries WHERE tenant_id = ?1 AND site_id = ?2",
+  "[\"zz\",\"s\"]",
+  "SELECT * FROM site_canaries ORDER BY tenant_id, site_id",
+  "SELECT MIN(created_at) AS at FROM site_canaries",
+  "SELECT 1 AS hit FROM site_canaries WHERE tenant_id = ?1 AND site_id IN (?2, ?3) LIMIT 1",
+  "[\"t1\",\"s1\",\"*\"]"
+ ],
+ "dump": {
+  "site_canaries": [
+   {
+    "tenant_id": "t2",
+    "site_id": "*",
+    "created_at": 5
+   }
+  ],
+  "release_watch": [
+   {
+    "product": "p",
+    "version": "2.0",
+    "promoted_at": 5,
+    "verdict": "good",
+    "reasons": "[\"all fine\",\"ü\"]",
+    "decided_at": 100
+   }
+  ]
+ }
+}

@@ -13,6 +13,8 @@ import golden17 from './golden/hostIoRepo17.json';
 import golden17b from './golden/hostIoRepo17b.json';
 import golden17c from './golden/hostIoRepo17c.json';
 import golden17d from './golden/hostIoRepo17d.json';
+import golden17e from './golden/hostIoRepo17e.json';
+import * as watch from '../src/repo/watch';
 import * as enroll from '../src/repo/enrollCodes';
 import * as reports from '../src/repo/reports';
 import * as heartbeats from '../src/repo/heartbeats';
@@ -93,7 +95,7 @@ async function replay17(golden: { steps: unknown[][]; out: unknown[]; log: strin
   db.raw.exec('PRAGMA foreign_keys = OFF');
   const log: string[] = [];
   const d1 = {
-    prepare: (sql: string) => (log.push(sql), { bind: (...p: unknown[]) => (p.length && log.push(JSON.stringify(p)), db.prepare(sql).bind(...p)), all: () => db.prepare(sql).all(), run: () => db.prepare(sql).run(), first: () => db.prepare(sql).first() }),
+    prepare: (sql: string) => (log.push(sql), { bind: (...p: unknown[]) => (p.length && log.push(JSON.stringify(p)), db.prepare(sql).bind(...p)), all: () => db.prepare(sql).all(), run: () => db.prepare(sql).run(), first: (col?: string) => db.prepare(sql).first(col as string) }),
     batch: (s: never[]) => (log.push('batch'), db.batch(s)),
   } as unknown as D1Database;
   const fns: Record<string, (...a: unknown[]) => Promise<unknown>> = {};
@@ -126,4 +128,7 @@ it('host-IO repo modules, slice 17 (reports), match the captured old TS', () =>
   replay17(golden17c, [reports], ['reports', 'report_versions']/*CAPc*/));
 
 it('host-IO repo modules, slice 17 (enrollCodes), match the captured old TS', () =>
-  replay17(golden17d, [enroll], ['enroll_codes', 'agents', 'configs', 'product_links']));
+  replay17(golden17d, [enroll], ['enroll_codes', 'agents', 'configs', 'product_links']/*CAPd*/));
+
+it('host-IO repo modules, slice 17 (watch), match the captured old TS', () =>
+  replay17(golden17e, [watch], ['site_canaries', 'release_watch']));

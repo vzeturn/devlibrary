@@ -16,6 +16,7 @@ mod repo17;
 mod enroll_codes;
 mod reports;
 mod sites;
+mod watch;
 
 use std::borrow::Cow;
 
@@ -243,7 +244,7 @@ fn finish(name: &str, results: &[&str]) -> Result<String, &'static str> {
         "getConfig" | "getTenant" | "findLiveKey" | "listTenants" | "listTestRuns"
         | "listProductKeys" => Ok(r0.into()),
         _ => repo16::finish(name, results)
-            .or_else(|| repo17::finish(name, results)).or_else(|| sites::finish(name, results)).or_else(|| reports::finish(name, results)).or_else(|| enroll_codes::finish(name, results))
+            .or_else(|| repo17::finish(name, results)).or_else(|| sites::finish(name, results)).or_else(|| reports::finish(name, results)).or_else(|| enroll_codes::finish(name, results)).or_else(|| watch::finish(name, results))
             .unwrap_or_else(|| Ok(String::new())),
     }
 }
@@ -266,7 +267,7 @@ pub fn step_args(name: &str, args: &[Arg<'_>], results: &[&str]) -> Option<Step>
             Arg::Null
         }
     };
-    let stages = match repo16::stages(name, args, &a).or_else(|| repo17::stages(name, &a)).or_else(|| sites::stages(name, args, &a)).or_else(|| reports::stages(name, args, &a)).or_else(|| enroll_codes::stages(name, &a)) {
+    let stages = match repo16::stages(name, args, &a).or_else(|| repo17::stages(name, &a)).or_else(|| sites::stages(name, args, &a)).or_else(|| reports::stages(name, args, &a)).or_else(|| enroll_codes::stages(name, &a)).or_else(|| watch::stages(name, &a)) {
         Some(s) => s,
         None => vec![plan(name, &a)?],
     };
