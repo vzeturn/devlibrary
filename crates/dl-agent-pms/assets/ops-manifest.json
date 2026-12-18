@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "e3f8762e0ac9a824451090643fc8b89aa54ffbd139c021e14c8160d89c3c2e5a",
+  "allowlist_hash": "eb26265a7f28fbfb5b8bedf3b3b8901e5af8e9fd2342882ec9f4c8cdfacba13c",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -414,7 +414,8 @@
     "SMILE_Bo_ArapSplit",
     "SMILE_Bo_ArapClientSave",
     "SMILE_Bo_ArapStatement",
-    "SMILE_Bo_ArapStatementBatch"
+    "SMILE_Bo_ArapStatementBatch",
+    "SMILE_Bo_ArapClientTaClass"
   ],
   "tables": [
     {
@@ -1024,7 +1025,12 @@
         "Tel1",
         "Tel2",
         "VATCode",
-        "WebSite"
+        "WebSite",
+        "Postal",
+        "RateCode",
+        "MarkettingSourceCode",
+        "OwnerShipTypeCode",
+        "EstablishedDate"
       ]
     },
     {
@@ -1049,7 +1055,15 @@
         "MBusiness",
         "MChanel",
         "MSegment",
-        "Origin"
+        "Origin",
+        "UDef1",
+        "UDef2",
+        "UDef3",
+        "UDef4",
+        "UDef5",
+        "UDef6",
+        "UDef7",
+        "UDef8"
       ]
     },
     {
@@ -3725,56 +3739,64 @@
       "name": "UserDefine1",
       "columns": [
         "Description",
-        "UserDefCode"
+        "UserDefCode",
+        "IsDisabled"
       ]
     },
     {
       "name": "UserDefine2",
       "columns": [
         "Description",
-        "UserDefCode"
+        "UserDefCode",
+        "IsDisabled"
       ]
     },
     {
       "name": "UserDefine3",
       "columns": [
         "Description",
-        "UserDefCode"
+        "UserDefCode",
+        "IsDisabled"
       ]
     },
     {
       "name": "UserDefine4",
       "columns": [
         "Description",
-        "UserDefCode"
+        "UserDefCode",
+        "IsDisabled"
       ]
     },
     {
       "name": "UserDefine5",
       "columns": [
         "Description",
-        "UserDefCode"
+        "UserDefCode",
+        "IsDisabled"
       ]
     },
     {
       "name": "UserDefine6",
       "columns": [
         "Description",
-        "UserDefCode"
+        "UserDefCode",
+        "IsDisabled"
       ]
     },
     {
       "name": "UserDefine7",
       "columns": [
         "Description",
-        "UserDefCode"
+        "UserDefCode",
+        "IsDisabled"
       ]
     },
     {
       "name": "UserDefine8",
       "columns": [
         "Description",
-        "UserDefCode"
+        "UserDefCode",
+        "IsDisabled"
       ]
     },
     {
@@ -3928,6 +3950,16 @@
         "JVCredit",
         "DelTime",
         "DelBy"
+      ]
+    },
+    {
+      "name": "ClientRate",
+      "columns": [
+        "RateCode",
+        "FromDate",
+        "ToDate",
+        "Notes",
+        "ClientCode"
       ]
     }
   ],
@@ -47983,6 +48015,453 @@
               "nullable": true
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.save.taClass",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_ArapClientTaClass",
+          "params": [
+            {
+              "name": "SaveKey",
+              "type": "varchar",
+              "arg": "saveKey",
+              "size": 64
+            },
+            {
+              "name": "Client",
+              "type": "bigint",
+              "arg": "client"
+            },
+            {
+              "name": "TaClass",
+              "type": "varchar",
+              "arg": "taClass",
+              "size": 2,
+              "nullable": true
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.ar.list.taClasses",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "TAClassCode",
+            "columns": [
+              "TAClassCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [
+              "TAClassCode"
+            ],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.get.arapClient",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "ClientRate",
+            "columns": [
+              "RateCode",
+              "FromDate",
+              "ToDate",
+              "Notes"
+            ],
+            "where": [
+              {
+                "column": "ClientCode",
+                "op": "=",
+                "param": {
+                  "name": "clientCode",
+                  "type": "bigint",
+                  "arg": "clientCode"
+                }
+              }
+            ],
+            "order_by": [
+              "FromDate"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "RateCode",
+            "columns": [
+              "RateCode",
+              "Description"
+            ],
+            "where": [],
+            "order_by": [
+              "RateCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "ClientSts",
+            "columns": [
+              "GEO1",
+              "GEO2",
+              "MBusiness",
+              "MChanel",
+              "MSegment",
+              "Origin",
+              "UDef1",
+              "UDef2",
+              "UDef3",
+              "UDef4",
+              "UDef5",
+              "UDef6",
+              "UDef7",
+              "UDef8"
+            ],
+            "where": [
+              {
+                "column": "ClientCode",
+                "op": "=",
+                "param": {
+                  "name": "clientCode",
+                  "type": "bigint",
+                  "arg": "clientCode"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10
+          }
+        },
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientName",
+              "InvoiceName",
+              "Address1",
+              "Address2",
+              "Address3",
+              "Address4",
+              "Country",
+              "Postal",
+              "Tel1",
+              "Tel2",
+              "Fax",
+              "Email",
+              "WebSite",
+              "FederalTaxID",
+              "VATCode",
+              "ContactPerson",
+              "Attention",
+              "IsCompany",
+              "IsTA",
+              "TAClassCode",
+              "RateCode",
+              "SalesPerson",
+              "MarkettingSourceCode",
+              "OwnerShipTypeCode",
+              "EstablishedDate",
+              "Deleted"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": "=",
+                "param": {
+                  "name": "clientFolioNum",
+                  "type": "int",
+                  "arg": "clientCode"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.profile.list.arapClientCodes",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "SalesAccount",
+            "columns": [
+              "SlsCode",
+              "SlsName",
+              "SlsOrder",
+              "SlsActive"
+            ],
+            "where": [],
+            "order_by": [
+              "SlsOrder",
+              "SlsCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "Geographic1",
+            "columns": [
+              "Geographic1Code",
+              "Description",
+              "IsDisabled"
+            ],
+            "where": [],
+            "order_by": [
+              "Geographic1Code"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "Geographic2",
+            "columns": [
+              "Geographic2Code",
+              "Description",
+              "IsDisabled"
+            ],
+            "where": [],
+            "order_by": [
+              "Geographic2Code"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "MarketSegment",
+            "columns": [
+              "MarketSegmentCode",
+              "Description",
+              "IsDisabled"
+            ],
+            "where": [],
+            "order_by": [
+              "MarketSegmentCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "MarketBusiness",
+            "columns": [
+              "MarketBusinessCode",
+              "Description",
+              "IsDisabled"
+            ],
+            "where": [],
+            "order_by": [
+              "MarketBusinessCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "MarketChannel",
+            "columns": [
+              "MarketChannelCode",
+              "Description",
+              "IsDisabled"
+            ],
+            "where": [],
+            "order_by": [
+              "MarketChannelCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "Origin",
+            "columns": [
+              "OriginCode",
+              "Description",
+              "IsDisabled"
+            ],
+            "where": [],
+            "order_by": [
+              "OriginCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "UserDefine1",
+            "columns": [
+              "UserDefCode",
+              "Description",
+              "IsDisabled"
+            ],
+            "where": [],
+            "order_by": [
+              "UserDefCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "UserDefine2",
+            "columns": [
+              "UserDefCode",
+              "Description",
+              "IsDisabled"
+            ],
+            "where": [],
+            "order_by": [
+              "UserDefCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "UserDefine3",
+            "columns": [
+              "UserDefCode",
+              "Description",
+              "IsDisabled"
+            ],
+            "where": [],
+            "order_by": [
+              "UserDefCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "UserDefine4",
+            "columns": [
+              "UserDefCode",
+              "Description",
+              "IsDisabled"
+            ],
+            "where": [],
+            "order_by": [
+              "UserDefCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "UserDefine5",
+            "columns": [
+              "UserDefCode",
+              "Description",
+              "IsDisabled"
+            ],
+            "where": [],
+            "order_by": [
+              "UserDefCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "UserDefine6",
+            "columns": [
+              "UserDefCode",
+              "Description",
+              "IsDisabled"
+            ],
+            "where": [],
+            "order_by": [
+              "UserDefCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "UserDefine7",
+            "columns": [
+              "UserDefCode",
+              "Description",
+              "IsDisabled"
+            ],
+            "where": [],
+            "order_by": [
+              "UserDefCode"
+            ],
+            "max_rows": 10000
+          }
+        },
+        {
+          "select": {
+            "table": "UserDefine8",
+            "columns": [
+              "UserDefCode",
+              "Description",
+              "IsDisabled"
+            ],
+            "where": [],
+            "order_by": [
+              "UserDefCode"
+            ],
+            "max_rows": 10000
+          }
         }
       ]
     }
