@@ -154,8 +154,7 @@ func cmdRel(args []string) error {
 		}
 	case "canary":
 		if k.kind == "payload" {
-			txt, _ := os.ReadFile(filepath.Join(e.root, "tools/dlops/migration-builds.txt"))
-			if err := checkCanaryFloor(v, parseMigrationBuilds(string(txt))); err != nil {
+			if err := checkCanaryFloorFile(v, filepath.Join(e.root, "tools/dlops/migration-builds.txt")); err != nil {
 				return err
 			}
 		}

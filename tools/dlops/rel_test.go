@@ -149,3 +149,19 @@ func TestCanaryFloorRefusesBelowMigration(t *testing.T) {
 		t.Fatalf("no migration build: %v", err)
 	}
 }
+
+func TestCanaryFloorFileErrors(t *testing.T) {
+	dir := t.TempDir()
+	if err := checkCanaryFloorFile("1.0.0", filepath.Join(dir, "none.txt")); err != nil {
+		t.Fatalf("missing file is an empty list: %v", err)
+	}
+	p := filepath.Join(dir, "m.txt")
+	os.WriteFile(p, []byte("2.0.5\n"), 0o644)
+	if err := checkCanaryFloorFile("2.0.4", p); err == nil {
+		t.Fatal("lower must be refused")
+	}
+	// a directory is not readable as a file: not NotExist, must fail
+	if err := checkCanaryFloorFile("9.0.0", dir); err == nil {
+		t.Fatal("unreadable list must fail the command")
+	}
+}

@@ -360,3 +360,13 @@ func checkCanaryFloor(version string, migrations []string) error {
 	}
 	return nil
 }
+
+// checkCanaryFloorFile reads the migration list at path. A missing file is an empty list;
+// any other read error fails the command (the guard never fails open).
+func checkCanaryFloorFile(version, path string) error {
+	txt, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("read %s: %w", path, err)
+	}
+	return checkCanaryFloor(version, parseMigrationBuilds(string(txt)))
+}
