@@ -141,6 +141,7 @@ pub struct Agent {
     ignored_hub_urls: Vec<String>,
     /// When the pending update first waited for the modules to go idle (RT-1750).
     busy_since: Option<u64>,
+    launcher: launcher_cfg::LauncherHook,
 }
 
 impl Agent {
@@ -209,6 +210,7 @@ impl Agent {
             beat_at: 0,
             ignored_hub_urls: Vec::new(),
             busy_since: None,
+            launcher: Default::default(),
             opts,
         })
         .inspect(|agent| {
@@ -531,13 +533,14 @@ impl Agent {
             "update": update, "modules": modules,
         });
         if let Some(map) = body.as_object_mut() {
-            let launcher = crate::launcher_env::heartbeat_fields(|k| std::env::var(k).ok());
+            let launcher = crate::launcher_env::heartbeat_fields(|k| self.launcher_var(k));
             for (k, v) in crate::optout::heartbeat_fields(&self.opts.data_dir)
                 .into_iter()
                 .chain(launcher)
             {
                 map.insert(k, v);
             }
+            map.insert("launcher_cfg", self.launcher_cfg());
         }
         body
     }
@@ -587,16 +590,6 @@ impl Agent {
         self.adopt_hub_urls(answer.hub_urls.as_ref());
         // A channel chosen on this machine (dl-agent install stable|canary) wins.
         self.channel = crate::optout::channel(&self.opts.data_dir).unwrap_or(answer.channel);
-        // RT-3075: launcher.json was written at boot with the pre-heartbeat channel; follow the real one.
-        match crate::launcher_env::sync_channel(&self.opts.data_dir, &self.channel, |k| {
-            std::env::var(k).ok()
-        }) {
-            Ok(true) => {
-                dl_log::info!("launcher.json channel follows the hub"; channel = %self.channel)
-            }
-            Ok(false) => {}
-            Err(e) => dl_log::warn!("cannot update launcher.json channel"; error = %e),
-        }
         self.heartbeat_seconds = answer.heartbeat_seconds;
         self.next_heartbeat = now + answer.heartbeat_seconds;
         if let Some(c) = answer.config {
@@ -624,6 +617,8 @@ impl Agent {
         }
         self.flush_reports();
         self.flush_results();
+        // RT-3936: launcher.json follows the hub (channel and `launcher` section), after the flush.
+        self.beat_launcher(now);
         None
     }
 
@@ -689,6 +684,10 @@ impl Agent {
             "restart" => {
                 self.answer(&cmd.id, true, "restarting");
                 Some(Exit::Restart)
+            }
+            "apply_config" | "launcher_state" => {
+                self.launcher_command(&cmd, now);
+                None
             }
             "restart_service" => {
                 let (ok, out) = self.restart_service();
@@ -877,6 +876,8 @@ mod update_flow;
 
 #[path = "agent_hub.rs"]
 mod hub_list;
+#[path = "agent_launcher.rs"]
+mod launcher_cfg;
 
 #[path = "agent_post_install.rs"]
 mod post_install_run;
