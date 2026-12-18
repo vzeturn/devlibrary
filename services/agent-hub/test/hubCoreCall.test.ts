@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
 import legacy from './golden/benchLegacyBody.json';
-import { call } from '../src/wasm/hubCore';
+import { call, runIo } from '../src/wasm/hubCore';
 import { adoptAgent, isAdopted } from '../src/repo/rtAdopted';
 import * as configs from '../src/repo/configs';
 import * as keys from '../src/repo/productKeys';
@@ -36,6 +36,10 @@ import * as lanes from '../src/repo/lanes';
 import * as holds from '../src/repo/holds';
 import * as edge from '../src/repo/edgeCerts';
 import { fakeD1 } from './d1';
+import * as holdsSvc from '../src/services/holds';
+import svcHolds from './golden/svcHolds.json';
+import svcConfig from './golden/svcConfig.json';
+import * as configSvc from '../src/services/config';
 
 // Digest from LEGACY_BODY in the TypeScript at 8c53f504 (pre-port), not from Rust.
 it('legacy bench body matches the pre-port TypeScript; a missing template throws', () => {
@@ -78,6 +82,13 @@ it('host-IO repo modules, slice 16, match the captured old TS', async () => {
   for (const m of [audit, snaps, diag, bench, agents, lanes, holds, edge]) {
     for (const [k, v] of Object.entries(m)) if (typeof v === 'function') fns[k] = v as never;
   }
+  // repo wrappers whose last caller moved into the holds service ops (slice 18); the golden still pins their statements
+  fns.addHold = (d, h, now) => {
+    const r = h as holds.HoldRow;
+    return runIo(d as D1Database, 'addHold', r.tenant_id, r.site_id, r.product, r.reason, now as number).then(() => undefined);
+  };
+  fns.removeHold = async (d, tenantId, siteId, product) => (await runIo(d as D1Database, 'removeHold', tenantId as string, siteId as string, product as string)) === '1';
+  fns.removePause = async (d, product, version) => (await runIo(d as D1Database, 'removePause', product as string, version as string)) === '1';
   const out: unknown[] = [];
   for (const [name, ...args] of golden16.steps as [string, ...unknown[]][]) {
     if (name === '$exec') {
@@ -131,7 +142,7 @@ it('host-IO repo modules, slice 17 (heartbeats, sites), match the captured old T
   replay17(golden17b, [heartbeats, sites], ['heartbeats', 'agent_modules', 'agent_versions', 'agents', 'agent_surveys', 'site_requirements'] ));
 
 it('host-IO repo modules, slice 17 (reports), match the captured old TS', () =>
-  replay17(golden17c, [reports], ['reports', 'report_versions']/*CAPc*/));
+  replay17(golden17c, [reports], ['reports', 'report_versions']));
 
 it('host-IO repo modules, slice 17 (enrollCodes), match the captured old TS', () =>
   replay17(golden17d, [enroll], ['enroll_codes', 'agents', 'configs', 'product_links']/*CAPd*/));
@@ -147,3 +158,16 @@ it('host-IO repo modules, slice 17 (installReports), match the captured old TS',
 
 it('host-IO repo modules, slice 17 (releases), match the captured old TS', () =>
   replay17(golden17h, [releasesRepo], ['releases', 'promotions']));
+
+// RT-3590 slice 18: a service ported to a multi-step io op replays a scenario captured from the original TS service (6d3c89c):
+// same results and thrown errors (class, status, message), same SQL and binds in order, same final rows.
+const svc = (m: object, dbArg = false) =>
+  Object.fromEntries(
+    Object.entries(m)
+      .filter(([, f]) => typeof f === 'function')
+      .map(([k, f]) => [k, (d: D1Database, ...a: unknown[]) => (f as (...x: unknown[]) => Promise<unknown>)(dbArg ? d : { DB: d }, ...a).catch((e: Error & { status?: number }) => ({ e: e.message, c: e.constructor.name, s: e.status ?? null }))]),
+  );
+
+it('services, slice 18 (holds), match the captured old TS', () => replay17(svcHolds, [svc(holdsSvc)], ['release_pauses', 'tenant_holds', 'release_watch']));
+
+it('services, slice 18 (config), match the captured old TS', () => replay17(svcConfig, [svc(configSvc, true)], ['configs']));
