@@ -1,0 +1,876 @@
+{
+ "steps": [
+  [
+   "insertCode",
+   {
+    "id": "c1",
+    "code_hash": "hc1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000,
+    "config": null,
+    "minted_by": null
+   }
+  ],
+  [
+   "insertCode",
+   {
+    "id": "c2",
+    "code_hash": "hc2",
+    "tenant_id": "prod-ext1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000,
+    "config": "{\"x\":1}",
+    "minted_by": "prod"
+   }
+  ],
+  [
+   "insertCode",
+   {
+    "id": "c3",
+    "code_hash": "hc3",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 50,
+    "config": null,
+    "minted_by": null
+   }
+  ],
+  [
+   "insertCode",
+   {
+    "id": "c4",
+    "code_hash": "hc4",
+    "tenant_id": "other-x",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000,
+    "config": "{}",
+    "minted_by": "prod"
+   }
+  ],
+  [
+   "insertCode",
+   {
+    "id": "c5",
+    "code_hash": "hc5",
+    "tenant_id": "prod-",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000,
+    "config": null,
+    "minted_by": "prod"
+   }
+  ],
+  [
+   "insertCode",
+   {
+    "id": "c1",
+    "code_hash": "hc1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000,
+    "config": null,
+    "minted_by": null
+   }
+  ],
+  [
+   "insertCode",
+   {
+    "id": "c6",
+    "code_hash": "hc1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000,
+    "config": null,
+    "minted_by": null
+   }
+  ],
+  [
+   "findCodeByHash",
+   "hc1"
+  ],
+  [
+   "findCodeByHash",
+   "nope"
+  ],
+  [
+   "findCodeById",
+   "c2"
+  ],
+  [
+   "findCodeById",
+   "nope"
+  ],
+  [
+   "claimCodeAndCreateAgent",
+   "c1",
+   {
+    "id": "ag1",
+    "public_key": "pkag1",
+    "hostname": "h-ag1",
+    "os": "win",
+    "arch": "x64",
+    "version": "1.0",
+    "modules": [
+     "sync",
+     "pos"
+    ],
+    "heartbeat_seconds": 30
+   },
+   100
+  ],
+  [
+   "claimCodeAndCreateAgent",
+   "c1",
+   {
+    "id": "ag2",
+    "public_key": "pkag2",
+    "hostname": "h-ag2",
+    "os": "win",
+    "arch": "x64",
+    "version": "1.0",
+    "modules": [
+     "sync",
+     "pos"
+    ],
+    "heartbeat_seconds": 30
+   },
+   101
+  ],
+  [
+   "claimCodeAndCreateAgent",
+   "c2",
+   {
+    "id": "ag3",
+    "public_key": "pkag3",
+    "hostname": "h-ag3",
+    "os": "win",
+    "arch": "x64",
+    "version": "1.0",
+    "modules": [
+     "sync",
+     "pos"
+    ],
+    "heartbeat_seconds": 30
+   },
+   102
+  ],
+  [
+   "claimCodeAndCreateAgent",
+   "c3",
+   {
+    "id": "ag4",
+    "public_key": "pkag4",
+    "hostname": "h-ag4",
+    "os": "win",
+    "arch": "x64",
+    "version": "1.0",
+    "modules": [
+     "sync",
+     "pos"
+    ],
+    "heartbeat_seconds": 30
+   },
+   103
+  ],
+  [
+   "claimCodeAndCreateAgent",
+   "c4",
+   {
+    "id": "ag5",
+    "public_key": "pkag5",
+    "hostname": "h-ag5",
+    "os": "win",
+    "arch": "x64",
+    "version": "1.0",
+    "modules": [
+     "sync",
+     "pos"
+    ],
+    "heartbeat_seconds": 30
+   },
+   104
+  ],
+  [
+   "claimCodeAndCreateAgent",
+   "c5",
+   {
+    "id": "ag6",
+    "public_key": "pkag6",
+    "hostname": "h-ag6",
+    "os": "win",
+    "arch": "x64",
+    "version": "1.0",
+    "modules": [
+     "sync",
+     "pos"
+    ],
+    "heartbeat_seconds": 30
+   },
+   105
+  ],
+  [
+   "claimCodeAndCreateAgent",
+   "zz",
+   {
+    "id": "ag7",
+    "public_key": "pkag7",
+    "hostname": "h-ag7",
+    "os": "win",
+    "arch": "x64",
+    "version": "1.0",
+    "modules": [
+     "sync",
+     "pos"
+    ],
+    "heartbeat_seconds": 30
+   },
+   106
+  ],
+  [
+   "claimCodeAndCreateAgent",
+   "c6",
+   {
+    "id": "ag1",
+    "public_key": "pkag1",
+    "hostname": "h-ag1",
+    "os": "win",
+    "arch": "x64",
+    "version": "1.0",
+    "modules": [
+     "sync",
+     "pos"
+    ],
+    "heartbeat_seconds": 30
+   },
+   107
+  ],
+  [
+   "findCodeById",
+   "c1"
+  ],
+  [
+   "findCodeById",
+   "c6"
+  ],
+  [
+   "listCodes",
+   null
+  ],
+  [
+   "listCodes",
+   "t1"
+  ],
+  [
+   "listCodes",
+   "zz"
+  ],
+  [
+   "insertCode",
+   {
+    "id": "c7",
+    "code_hash": "h7",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000,
+    "config": null,
+    "minted_by": null
+   }
+  ],
+  [
+   "revokeCode",
+   "c7",
+   200
+  ],
+  [
+   "revokeCode",
+   "c7",
+   201
+  ],
+  [
+   "revokeCode",
+   "c1",
+   202
+  ],
+  [
+   "revokeCode",
+   "zz",
+   203
+  ],
+  [
+   "listCodes",
+   null
+  ]
+ ],
+ "out": [
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "e": "UNIQUE constraint failed: enroll_codes.code_hash"
+  },
+  {
+   "e": "UNIQUE constraint failed: enroll_codes.code_hash"
+  },
+  {
+   "v": {
+    "id": "c1",
+    "code_hash": "hc1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000,
+    "used_at": null,
+    "used_by_agent": null,
+    "revoked_at": null,
+    "config": null,
+    "minted_by": null
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "id": "c2",
+    "code_hash": "hc2",
+    "tenant_id": "prod-ext1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000,
+    "used_at": null,
+    "used_by_agent": null,
+    "revoked_at": null,
+    "config": "{\"x\":1}",
+    "minted_by": "prod"
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": true
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": false
+  },
+  {
+   "v": {
+    "id": "c1",
+    "code_hash": "hc1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000,
+    "used_at": 100,
+    "used_by_agent": "ag1",
+    "revoked_at": null,
+    "config": null,
+    "minted_by": null
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": [
+    {
+     "id": "c1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "created_at": 1,
+     "expires_at": 1000,
+     "used_at": 100,
+     "used_by_agent": "ag1",
+     "revoked_at": null,
+     "minted_by": null
+    },
+    {
+     "id": "c2",
+     "tenant_id": "prod-ext1",
+     "site_id": "s1",
+     "created_at": 1,
+     "expires_at": 1000,
+     "used_at": 102,
+     "used_by_agent": "ag3",
+     "revoked_at": null,
+     "minted_by": "prod"
+    },
+    {
+     "id": "c3",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "created_at": 1,
+     "expires_at": 50,
+     "used_at": null,
+     "used_by_agent": null,
+     "revoked_at": null,
+     "minted_by": null
+    },
+    {
+     "id": "c4",
+     "tenant_id": "other-x",
+     "site_id": "s1",
+     "created_at": 1,
+     "expires_at": 1000,
+     "used_at": 104,
+     "used_by_agent": "ag5",
+     "revoked_at": null,
+     "minted_by": "prod"
+    },
+    {
+     "id": "c5",
+     "tenant_id": "prod-",
+     "site_id": "s1",
+     "created_at": 1,
+     "expires_at": 1000,
+     "used_at": 105,
+     "used_by_agent": "ag6",
+     "revoked_at": null,
+     "minted_by": "prod"
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": "c1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "created_at": 1,
+     "expires_at": 1000,
+     "used_at": 100,
+     "used_by_agent": "ag1",
+     "revoked_at": null,
+     "minted_by": null
+    },
+    {
+     "id": "c3",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "created_at": 1,
+     "expires_at": 50,
+     "used_at": null,
+     "used_by_agent": null,
+     "revoked_at": null,
+     "minted_by": null
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": null
+  },
+  {
+   "v": true
+  },
+  {
+   "v": false
+  },
+  {
+   "v": false
+  },
+  {
+   "v": false
+  },
+  {
+   "v": [
+    {
+     "id": "c1",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "created_at": 1,
+     "expires_at": 1000,
+     "used_at": 100,
+     "used_by_agent": "ag1",
+     "revoked_at": null,
+     "minted_by": null
+    },
+    {
+     "id": "c2",
+     "tenant_id": "prod-ext1",
+     "site_id": "s1",
+     "created_at": 1,
+     "expires_at": 1000,
+     "used_at": 102,
+     "used_by_agent": "ag3",
+     "revoked_at": null,
+     "minted_by": "prod"
+    },
+    {
+     "id": "c3",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "created_at": 1,
+     "expires_at": 50,
+     "used_at": null,
+     "used_by_agent": null,
+     "revoked_at": null,
+     "minted_by": null
+    },
+    {
+     "id": "c4",
+     "tenant_id": "other-x",
+     "site_id": "s1",
+     "created_at": 1,
+     "expires_at": 1000,
+     "used_at": 104,
+     "used_by_agent": "ag5",
+     "revoked_at": null,
+     "minted_by": "prod"
+    },
+    {
+     "id": "c5",
+     "tenant_id": "prod-",
+     "site_id": "s1",
+     "created_at": 1,
+     "expires_at": 1000,
+     "used_at": 105,
+     "used_by_agent": "ag6",
+     "revoked_at": null,
+     "minted_by": "prod"
+    },
+    {
+     "id": "c7",
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "created_at": 1,
+     "expires_at": 1000,
+     "used_at": null,
+     "used_by_agent": null,
+     "revoked_at": 200,
+     "minted_by": null
+    }
+   ]
+  }
+ ],
+ "log": [
+  "INSERT INTO enroll_codes (id, code_hash, tenant_id, site_id, created_at, expires_at, config, minted_by)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"c1\",\"hc1\",\"t1\",\"s1\",1,1000,null,null]",
+  "INSERT INTO enroll_codes (id, code_hash, tenant_id, site_id, created_at, expires_at, config, minted_by)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"c2\",\"hc2\",\"prod-ext1\",\"s1\",1,1000,\"{\\\"x\\\":1}\",\"prod\"]",
+  "INSERT INTO enroll_codes (id, code_hash, tenant_id, site_id, created_at, expires_at, config, minted_by)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"c3\",\"hc3\",\"t1\",\"s1\",1,50,null,null]",
+  "INSERT INTO enroll_codes (id, code_hash, tenant_id, site_id, created_at, expires_at, config, minted_by)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"c4\",\"hc4\",\"other-x\",\"s1\",1,1000,\"{}\",\"prod\"]",
+  "INSERT INTO enroll_codes (id, code_hash, tenant_id, site_id, created_at, expires_at, config, minted_by)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"c5\",\"hc5\",\"prod-\",\"s1\",1,1000,null,\"prod\"]",
+  "INSERT INTO enroll_codes (id, code_hash, tenant_id, site_id, created_at, expires_at, config, minted_by)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"c1\",\"hc1\",\"t1\",\"s1\",1,1000,null,null]",
+  "INSERT INTO enroll_codes (id, code_hash, tenant_id, site_id, created_at, expires_at, config, minted_by)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"c6\",\"hc1\",\"t1\",\"s1\",1,1000,null,null]",
+  "SELECT * FROM enroll_codes WHERE code_hash = ?1",
+  "[\"hc1\"]",
+  "SELECT * FROM enroll_codes WHERE code_hash = ?1",
+  "[\"nope\"]",
+  "SELECT * FROM enroll_codes WHERE id = ?1",
+  "[\"c2\"]",
+  "SELECT * FROM enroll_codes WHERE id = ?1",
+  "[\"nope\"]",
+  "UPDATE enroll_codes SET used_at = ?1, used_by_agent = ?2\n         WHERE id = ?3 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?1",
+  "[100,\"ag1\",\"c1\"]",
+  "INSERT INTO agents (id, tenant_id, site_id, public_key, hostname, os, arch, version, modules,\n                             heartbeat_seconds, enrolled_at)\n         SELECT ?1, tenant_id, site_id, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9\n         FROM enroll_codes WHERE id = ?10 AND used_by_agent = ?1",
+  "[\"ag1\",\"pkag1\",\"h-ag1\",\"win\",\"x64\",\"1.0\",\"[\\\"sync\\\",\\\"pos\\\"]\",30,100,\"c1\"]",
+  "INSERT INTO configs (agent_id, version, body, updated_at)\n         SELECT ?1, 1, config, ?2 FROM enroll_codes WHERE id = ?3 AND used_by_agent = ?1 AND config IS NOT NULL",
+  "[\"ag1\",100,\"c1\"]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n         SELECT minted_by, substr(tenant_id, length(minted_by) + 2), tenant_id, ?1, site_id, ?2\n         FROM enroll_codes\n         WHERE id = ?3 AND used_by_agent = ?1 AND minted_by IS NOT NULL\n           AND substr(tenant_id, 1, length(minted_by) + 1) = minted_by || '-'\n           AND length(tenant_id) > length(minted_by) + 1\n         ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n           agent_id = excluded.agent_id, site_id = excluded.site_id, created_at = excluded.created_at",
+  "[\"ag1\",100,\"c1\"]",
+  "batch",
+  "UPDATE enroll_codes SET used_at = ?1, used_by_agent = ?2\n         WHERE id = ?3 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?1",
+  "[101,\"ag2\",\"c1\"]",
+  "INSERT INTO agents (id, tenant_id, site_id, public_key, hostname, os, arch, version, modules,\n                             heartbeat_seconds, enrolled_at)\n         SELECT ?1, tenant_id, site_id, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9\n         FROM enroll_codes WHERE id = ?10 AND used_by_agent = ?1",
+  "[\"ag2\",\"pkag2\",\"h-ag2\",\"win\",\"x64\",\"1.0\",\"[\\\"sync\\\",\\\"pos\\\"]\",30,101,\"c1\"]",
+  "INSERT INTO configs (agent_id, version, body, updated_at)\n         SELECT ?1, 1, config, ?2 FROM enroll_codes WHERE id = ?3 AND used_by_agent = ?1 AND config IS NOT NULL",
+  "[\"ag2\",101,\"c1\"]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n         SELECT minted_by, substr(tenant_id, length(minted_by) + 2), tenant_id, ?1, site_id, ?2\n         FROM enroll_codes\n         WHERE id = ?3 AND used_by_agent = ?1 AND minted_by IS NOT NULL\n           AND substr(tenant_id, 1, length(minted_by) + 1) = minted_by || '-'\n           AND length(tenant_id) > length(minted_by) + 1\n         ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n           agent_id = excluded.agent_id, site_id = excluded.site_id, created_at = excluded.created_at",
+  "[\"ag2\",101,\"c1\"]",
+  "batch",
+  "UPDATE enroll_codes SET used_at = ?1, used_by_agent = ?2\n         WHERE id = ?3 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?1",
+  "[102,\"ag3\",\"c2\"]",
+  "INSERT INTO agents (id, tenant_id, site_id, public_key, hostname, os, arch, version, modules,\n                             heartbeat_seconds, enrolled_at)\n         SELECT ?1, tenant_id, site_id, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9\n         FROM enroll_codes WHERE id = ?10 AND used_by_agent = ?1",
+  "[\"ag3\",\"pkag3\",\"h-ag3\",\"win\",\"x64\",\"1.0\",\"[\\\"sync\\\",\\\"pos\\\"]\",30,102,\"c2\"]",
+  "INSERT INTO configs (agent_id, version, body, updated_at)\n         SELECT ?1, 1, config, ?2 FROM enroll_codes WHERE id = ?3 AND used_by_agent = ?1 AND config IS NOT NULL",
+  "[\"ag3\",102,\"c2\"]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n         SELECT minted_by, substr(tenant_id, length(minted_by) + 2), tenant_id, ?1, site_id, ?2\n         FROM enroll_codes\n         WHERE id = ?3 AND used_by_agent = ?1 AND minted_by IS NOT NULL\n           AND substr(tenant_id, 1, length(minted_by) + 1) = minted_by || '-'\n           AND length(tenant_id) > length(minted_by) + 1\n         ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n           agent_id = excluded.agent_id, site_id = excluded.site_id, created_at = excluded.created_at",
+  "[\"ag3\",102,\"c2\"]",
+  "batch",
+  "UPDATE enroll_codes SET used_at = ?1, used_by_agent = ?2\n         WHERE id = ?3 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?1",
+  "[103,\"ag4\",\"c3\"]",
+  "INSERT INTO agents (id, tenant_id, site_id, public_key, hostname, os, arch, version, modules,\n                             heartbeat_seconds, enrolled_at)\n         SELECT ?1, tenant_id, site_id, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9\n         FROM enroll_codes WHERE id = ?10 AND used_by_agent = ?1",
+  "[\"ag4\",\"pkag4\",\"h-ag4\",\"win\",\"x64\",\"1.0\",\"[\\\"sync\\\",\\\"pos\\\"]\",30,103,\"c3\"]",
+  "INSERT INTO configs (agent_id, version, body, updated_at)\n         SELECT ?1, 1, config, ?2 FROM enroll_codes WHERE id = ?3 AND used_by_agent = ?1 AND config IS NOT NULL",
+  "[\"ag4\",103,\"c3\"]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n         SELECT minted_by, substr(tenant_id, length(minted_by) + 2), tenant_id, ?1, site_id, ?2\n         FROM enroll_codes\n         WHERE id = ?3 AND used_by_agent = ?1 AND minted_by IS NOT NULL\n           AND substr(tenant_id, 1, length(minted_by) + 1) = minted_by || '-'\n           AND length(tenant_id) > length(minted_by) + 1\n         ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n           agent_id = excluded.agent_id, site_id = excluded.site_id, created_at = excluded.created_at",
+  "[\"ag4\",103,\"c3\"]",
+  "batch",
+  "UPDATE enroll_codes SET used_at = ?1, used_by_agent = ?2\n         WHERE id = ?3 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?1",
+  "[104,\"ag5\",\"c4\"]",
+  "INSERT INTO agents (id, tenant_id, site_id, public_key, hostname, os, arch, version, modules,\n                             heartbeat_seconds, enrolled_at)\n         SELECT ?1, tenant_id, site_id, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9\n         FROM enroll_codes WHERE id = ?10 AND used_by_agent = ?1",
+  "[\"ag5\",\"pkag5\",\"h-ag5\",\"win\",\"x64\",\"1.0\",\"[\\\"sync\\\",\\\"pos\\\"]\",30,104,\"c4\"]",
+  "INSERT INTO configs (agent_id, version, body, updated_at)\n         SELECT ?1, 1, config, ?2 FROM enroll_codes WHERE id = ?3 AND used_by_agent = ?1 AND config IS NOT NULL",
+  "[\"ag5\",104,\"c4\"]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n         SELECT minted_by, substr(tenant_id, length(minted_by) + 2), tenant_id, ?1, site_id, ?2\n         FROM enroll_codes\n         WHERE id = ?3 AND used_by_agent = ?1 AND minted_by IS NOT NULL\n           AND substr(tenant_id, 1, length(minted_by) + 1) = minted_by || '-'\n           AND length(tenant_id) > length(minted_by) + 1\n         ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n           agent_id = excluded.agent_id, site_id = excluded.site_id, created_at = excluded.created_at",
+  "[\"ag5\",104,\"c4\"]",
+  "batch",
+  "UPDATE enroll_codes SET used_at = ?1, used_by_agent = ?2\n         WHERE id = ?3 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?1",
+  "[105,\"ag6\",\"c5\"]",
+  "INSERT INTO agents (id, tenant_id, site_id, public_key, hostname, os, arch, version, modules,\n                             heartbeat_seconds, enrolled_at)\n         SELECT ?1, tenant_id, site_id, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9\n         FROM enroll_codes WHERE id = ?10 AND used_by_agent = ?1",
+  "[\"ag6\",\"pkag6\",\"h-ag6\",\"win\",\"x64\",\"1.0\",\"[\\\"sync\\\",\\\"pos\\\"]\",30,105,\"c5\"]",
+  "INSERT INTO configs (agent_id, version, body, updated_at)\n         SELECT ?1, 1, config, ?2 FROM enroll_codes WHERE id = ?3 AND used_by_agent = ?1 AND config IS NOT NULL",
+  "[\"ag6\",105,\"c5\"]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n         SELECT minted_by, substr(tenant_id, length(minted_by) + 2), tenant_id, ?1, site_id, ?2\n         FROM enroll_codes\n         WHERE id = ?3 AND used_by_agent = ?1 AND minted_by IS NOT NULL\n           AND substr(tenant_id, 1, length(minted_by) + 1) = minted_by || '-'\n           AND length(tenant_id) > length(minted_by) + 1\n         ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n           agent_id = excluded.agent_id, site_id = excluded.site_id, created_at = excluded.created_at",
+  "[\"ag6\",105,\"c5\"]",
+  "batch",
+  "UPDATE enroll_codes SET used_at = ?1, used_by_agent = ?2\n         WHERE id = ?3 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?1",
+  "[106,\"ag7\",\"zz\"]",
+  "INSERT INTO agents (id, tenant_id, site_id, public_key, hostname, os, arch, version, modules,\n                             heartbeat_seconds, enrolled_at)\n         SELECT ?1, tenant_id, site_id, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9\n         FROM enroll_codes WHERE id = ?10 AND used_by_agent = ?1",
+  "[\"ag7\",\"pkag7\",\"h-ag7\",\"win\",\"x64\",\"1.0\",\"[\\\"sync\\\",\\\"pos\\\"]\",30,106,\"zz\"]",
+  "INSERT INTO configs (agent_id, version, body, updated_at)\n         SELECT ?1, 1, config, ?2 FROM enroll_codes WHERE id = ?3 AND used_by_agent = ?1 AND config IS NOT NULL",
+  "[\"ag7\",106,\"zz\"]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n         SELECT minted_by, substr(tenant_id, length(minted_by) + 2), tenant_id, ?1, site_id, ?2\n         FROM enroll_codes\n         WHERE id = ?3 AND used_by_agent = ?1 AND minted_by IS NOT NULL\n           AND substr(tenant_id, 1, length(minted_by) + 1) = minted_by || '-'\n           AND length(tenant_id) > length(minted_by) + 1\n         ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n           agent_id = excluded.agent_id, site_id = excluded.site_id, created_at = excluded.created_at",
+  "[\"ag7\",106,\"zz\"]",
+  "batch",
+  "UPDATE enroll_codes SET used_at = ?1, used_by_agent = ?2\n         WHERE id = ?3 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?1",
+  "[107,\"ag1\",\"c6\"]",
+  "INSERT INTO agents (id, tenant_id, site_id, public_key, hostname, os, arch, version, modules,\n                             heartbeat_seconds, enrolled_at)\n         SELECT ?1, tenant_id, site_id, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9\n         FROM enroll_codes WHERE id = ?10 AND used_by_agent = ?1",
+  "[\"ag1\",\"pkag1\",\"h-ag1\",\"win\",\"x64\",\"1.0\",\"[\\\"sync\\\",\\\"pos\\\"]\",30,107,\"c6\"]",
+  "INSERT INTO configs (agent_id, version, body, updated_at)\n         SELECT ?1, 1, config, ?2 FROM enroll_codes WHERE id = ?3 AND used_by_agent = ?1 AND config IS NOT NULL",
+  "[\"ag1\",107,\"c6\"]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n         SELECT minted_by, substr(tenant_id, length(minted_by) + 2), tenant_id, ?1, site_id, ?2\n         FROM enroll_codes\n         WHERE id = ?3 AND used_by_agent = ?1 AND minted_by IS NOT NULL\n           AND substr(tenant_id, 1, length(minted_by) + 1) = minted_by || '-'\n           AND length(tenant_id) > length(minted_by) + 1\n         ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n           agent_id = excluded.agent_id, site_id = excluded.site_id, created_at = excluded.created_at",
+  "[\"ag1\",107,\"c6\"]",
+  "batch",
+  "SELECT * FROM enroll_codes WHERE id = ?1",
+  "[\"c1\"]",
+  "SELECT * FROM enroll_codes WHERE id = ?1",
+  "[\"c6\"]",
+  "SELECT id, tenant_id, site_id, created_at, expires_at, used_at, used_by_agent, revoked_at, minted_by\n               FROM enroll_codes WHERE (?1 IS NULL OR tenant_id = ?1) ORDER BY created_at DESC LIMIT 500",
+  "[null]",
+  "SELECT id, tenant_id, site_id, created_at, expires_at, used_at, used_by_agent, revoked_at, minted_by\n               FROM enroll_codes WHERE (?1 IS NULL OR tenant_id = ?1) ORDER BY created_at DESC LIMIT 500",
+  "[\"t1\"]",
+  "SELECT id, tenant_id, site_id, created_at, expires_at, used_at, used_by_agent, revoked_at, minted_by\n               FROM enroll_codes WHERE (?1 IS NULL OR tenant_id = ?1) ORDER BY created_at DESC LIMIT 500",
+  "[\"zz\"]",
+  "INSERT INTO enroll_codes (id, code_hash, tenant_id, site_id, created_at, expires_at, config, minted_by)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"c7\",\"h7\",\"t1\",\"s1\",1,1000,null,null]",
+  "UPDATE enroll_codes SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL AND used_at IS NULL",
+  "[\"c7\",200]",
+  "UPDATE enroll_codes SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL AND used_at IS NULL",
+  "[\"c7\",201]",
+  "UPDATE enroll_codes SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL AND used_at IS NULL",
+  "[\"c1\",202]",
+  "UPDATE enroll_codes SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL AND used_at IS NULL",
+  "[\"zz\",203]",
+  "SELECT id, tenant_id, site_id, created_at, expires_at, used_at, used_by_agent, revoked_at, minted_by\n               FROM enroll_codes WHERE (?1 IS NULL OR tenant_id = ?1) ORDER BY created_at DESC LIMIT 500",
+  "[null]"
+ ],
+ "dump": {
+  "enroll_codes": [
+   {
+    "id": "c1",
+    "code_hash": "hc1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000,
+    "used_at": 100,
+    "used_by_agent": "ag1",
+    "revoked_at": null,
+    "config": null,
+    "minted_by": null
+   },
+   {
+    "id": "c2",
+    "code_hash": "hc2",
+    "tenant_id": "prod-ext1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000,
+    "used_at": 102,
+    "used_by_agent": "ag3",
+    "revoked_at": null,
+    "config": "{\"x\":1}",
+    "minted_by": "prod"
+   },
+   {
+    "id": "c3",
+    "code_hash": "hc3",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 50,
+    "used_at": null,
+    "used_by_agent": null,
+    "revoked_at": null,
+    "config": null,
+    "minted_by": null
+   },
+   {
+    "id": "c4",
+    "code_hash": "hc4",
+    "tenant_id": "other-x",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000,
+    "used_at": 104,
+    "used_by_agent": "ag5",
+    "revoked_at": null,
+    "config": "{}",
+    "minted_by": "prod"
+   },
+   {
+    "id": "c5",
+    "code_hash": "hc5",
+    "tenant_id": "prod-",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000,
+    "used_at": 105,
+    "used_by_agent": "ag6",
+    "revoked_at": null,
+    "config": null,
+    "minted_by": "prod"
+   },
+   {
+    "id": "c7",
+    "code_hash": "h7",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000,
+    "used_at": null,
+    "used_by_agent": null,
+    "revoked_at": 200,
+    "config": null,
+    "minted_by": null
+   }
+  ],
+  "agents": [
+   {
+    "id": "ag1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "public_key": "pkag1",
+    "hostname": "h-ag1",
+    "os": "win",
+    "arch": "x64",
+    "version": "1.0",
+    "modules": "[\"sync\",\"pos\"]",
+    "channel_override": null,
+    "heartbeat_seconds": 30,
+    "enrolled_at": 100,
+    "revoked_at": null,
+    "last_seen_at": null
+   },
+   {
+    "id": "ag3",
+    "tenant_id": "prod-ext1",
+    "site_id": "s1",
+    "public_key": "pkag3",
+    "hostname": "h-ag3",
+    "os": "win",
+    "arch": "x64",
+    "version": "1.0",
+    "modules": "[\"sync\",\"pos\"]",
+    "channel_override": null,
+    "heartbeat_seconds": 30,
+    "enrolled_at": 102,
+    "revoked_at": null,
+    "last_seen_at": null
+   },
+   {
+    "id": "ag5",
+    "tenant_id": "other-x",
+    "site_id": "s1",
+    "public_key": "pkag5",
+    "hostname": "h-ag5",
+    "os": "win",
+    "arch": "x64",
+    "version": "1.0",
+    "modules": "[\"sync\",\"pos\"]",
+    "channel_override": null,
+    "heartbeat_seconds": 30,
+    "enrolled_at": 104,
+    "revoked_at": null,
+    "last_seen_at": null
+   },
+   {
+    "id": "ag6",
+    "tenant_id": "prod-",
+    "site_id": "s1",
+    "public_key": "pkag6",
+    "hostname": "h-ag6",
+    "os": "win",
+    "arch": "x64",
+    "version": "1.0",
+    "modules": "[\"sync\",\"pos\"]",
+    "channel_override": null,
+    "heartbeat_seconds": 30,
+    "enrolled_at": 105,
+    "revoked_at": null,
+    "last_seen_at": null
+   }
+  ],
+  "configs": [
+   {
+    "agent_id": "ag3",
+    "version": 1,
+    "body": "{\"x\":1}",
+    "updated_at": 102
+   },
+   {
+    "agent_id": "ag5",
+    "version": 1,
+    "body": "{}",
+    "updated_at": 104
+   }
+  ],
+  "product_links": [
+   {
+    "product": "prod",
+    "external_id": "ext1",
+    "tenant_id": "prod-ext1",
+    "agent_id": "ag3",
+    "site_id": "s1",
+    "created_at": 102
+   }
+  ]
+ }
+}
