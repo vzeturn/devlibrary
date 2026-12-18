@@ -46,7 +46,7 @@ export const requireRtAccess: MiddlewareHandler<AppEnv> = async (c, next) => {
 export const requireRtToken: MiddlewareHandler<AppEnv> = async (c, next) => {
   // The decision (not configured / shared / no bearer) runs in dl-hub-core; the constant-time compare stays here (crypto.subtle).
   const d = call('rtmcp', 'bearer', c.env.RT_API_TOKEN ?? '', c.env.ADMIN_TOKEN ?? '', c.env.MCP_TOKEN ?? '', c.req.header('Authorization') ?? '');
-  let reason: string | null = d;
+  let reason: string | null = d || 'bearer_invalid'; // an empty decision never opens the route
   if (d === 'token_shared') logError('rt_token_shared', new Error('RT_API_TOKEN equals another hub token; /rt/v1 stays locked'));
   else if (d.startsWith('check\n')) reason = (await constantTimeEqual(d.slice(6), c.env.RT_API_TOKEN?.trim() ?? '')) ? null : 'bearer_invalid';
   if (reason) {
