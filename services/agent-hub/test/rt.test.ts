@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../src/index';
 import { DEMO_MODULES } from '../src/domain/demo';
 import { clearAccessKeyCache } from '../src/lib/accessJwt';
-import { RT_SECRET_COMMANDS, sanitizeDiagnosticsResult, sanitizeSurvey } from '../src/routes/rt';
+import { RT_SECRET_COMMANDS, rtUpdateLane, sanitizeDiagnosticsResult, sanitizeMigrateResult, sanitizeSurvey } from '../src/routes/rt';
 import { REDACTED } from '../src/middleware/adminAudit';
 import { rtAuditBody } from '../src/middleware/rtAuth';
 import { accessSigner, type Signer } from './accessSigner';
@@ -711,5 +711,71 @@ describe('RT-2191 diagnostics', () => {
     expect(sanitizeDiagnosticsResult('not json', true)).toEqual({ status: 'upload_failed' });
     expect(sanitizeDiagnosticsResult('{"diagnostics":{}}', true)).toEqual({ status: 'upload_failed' });
     expect([...RT_SECRET_COMMANDS]).toEqual(['migrate.run', 'pda.enroll']);
+  });
+});
+
+// RT-3590 slice 14: rt route decisions captured from the TS original stay byte-equal (CAPTURE_GOLDEN=1 rewrites it from the old TS).
+// Inputs (fake tokens only) live in golden/rtRoutePort.inputs.json; route answers carry status, Cache-Control, Content-Type and body (uuids numbered).
+const ROUTE_GOLDEN = decodeURIComponent(new URL('./golden/rtRoutePort.json', import.meta.url).pathname);
+const PORT = JSON.parse(readFileSync(ROUTE_GOLDEN.replace('.json', '.inputs.json'), 'utf8')) as {
+  MIG: [string, string][];
+  DIAG: [string, boolean][];
+  HB: unknown[];
+  BEATS: Record<string, unknown>[];
+  KINDS: [string, boolean][];
+};
+
+async function routeAnswers(): Promise<unknown> {
+  const seen = new Map<string, string>();
+  const norm = (s: string): string =>
+    s.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, (u) => seen.get(u) ?? (seen.set(u, `<uuid${seen.size}>`), seen.get(u) as string)).replace(/-Code '[^']+'/g, "-Code '<code>'").replace(/code=[^&"\s]+/g, 'code=<code>');
+  const log: unknown[] = [];
+  const rec = async (res: Promise<Response> | Response): Promise<void> => void log.push(await (async (r: Response) => [r.status, r.headers.get('Cache-Control'), r.headers.get('Content-Type'), norm(await r.text())])(await res));
+  const queue = async (id: string, body: unknown): Promise<{ id: string }> => (await (await rt('POST', `/agents/${id}/commands`, body)).json()) as { id: string };
+  const beat = (agent: TestAgent, extra: Record<string, unknown> = {}): Promise<Response> => signed(env, agent, 'POST', '/v1/heartbeat', heartbeatBody(agent, '1.4.0', extra));
+  const unused = await mint({ modules: ['pda-sync', 'arrival'] });
+  const { agent, bundle } = await bundleAgent();
+  const get = (p: string): Promise<Response> => rt('GET', p);
+  for (const p of [`/bundles/${unused.bundle_id}`, `/bundles/${bundle.bundle_id}`, '/bundles/nope']) await rec(get(p));
+  for (const extra of PORT.BEATS) for (const p of [null, `/bundles/${bundle.bundle_id}`, '/agents', '/agents?tenant_id=rt-acme']) await rec(p ? get(p) : beat(agent, extra));
+  for (const q of ['bad!', '', 'x'.repeat(65)]) await rec(get(`/agents?tenant_id=${q}`));
+  for (const id of ['bad!', 'x'.repeat(65), 'missing']) for (const r of [get(`/commands/${id}`), rt('POST', `/agents/${id}/commands`, { kind: 'update_now', args: {} }), rt('POST', `/agents/${id}/adopt`, {}), get(`/agents/${id}/survey/iis`)]) await rec(r);
+  for (const [kind, secret] of PORT.KINDS) await rec(rt('POST', `/agents/${agent.id}/commands`, { kind, args: {}, ...(kind === 'restart_module' ? { module: 'arrival' } : {}), ...(secret ? { secret: { DL_AGENT_TOKEN: 'fake-token-000' } } : {}) }));
+  for (const body of [{ kind: 'update_now', args: {}, extra: 1 }, '{bad']) await rec(rt('POST', `/agents/${agent.id}/commands`, body));
+  await rec(rt('POST', `/agents/${agent.id}/adopt`, {}));
+  const routes = log.splice(0);
+  // Every command kind answered, leased, failed and expired.
+  for (const [kind, output] of PORT.MIG) {
+    const { id } = await queue(agent.id, { kind: ['migrate.run', 'migrate.status'].includes(kind) ? kind : 'migrate.run', args: {}, ...(kind === 'migrate.run' ? { secret: { DL_AGENT_TOKEN: 'fake-token-000' } } : {}) });
+    await rec(get(`/commands/${id}`));
+    await beat(agent, {});
+    await rec(get(`/commands/${id}`));
+    for (const ok of [true, false]) { await rec(signed(env, agent, 'POST', `/v1/commands/${id}/result`, { ok, output, finished_at: T0 })); await rec(get(`/commands/${id}`)); }
+  }
+  for (const [output, ok] of PORT.DIAG) {
+    const { id } = await queue(agent.id, { kind: 'collect_diagnostics', args: {} });
+    await beat(agent, {});
+    await signed(env, agent, 'POST', `/v1/commands/${id}/result`, { ok, output, finished_at: T0 });
+    await rec(get(`/commands/${id}`));
+  }
+  const stale = await queue(agent.id, { kind: 'update_now', args: {} });
+  setNow(T0 + 7200);
+  for (const r of [get(`/commands/${stale.id}`), admin(env, 'GET', `/admin/commands?agent_id=${agent.id}`), admin(env, 'GET', `/admin/agents/${agent.id}`), admin(env, 'GET', '/admin/agents')]) await rec(r);
+  for (const text of ['x'.repeat(128 * 1024), 'x'.repeat(128 * 1024 + 1), 'é'.repeat(64 * 1024 + 1), '{}']) await rec(admin(env, 'PUT', '/admin/test-runs/s1', text));
+  return { migrate: PORT.MIG.map(([k, o]) => sanitizeMigrateResult(k, o)), diag: PORT.DIAG.map(([o, ok]) => sanitizeDiagnosticsResult(o, ok)), lane: PORT.HB.map((hb) => rtUpdateLane(hb)), routes, answered: log };
+}
+
+describe('rt route decisions (RT-3590 slice 14)', () => {
+  it('answers byte-equal to the TS original', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const got = await routeAnswers();
+      if (process.env.CAPTURE_GOLDEN === '1') writeFileSync(ROUTE_GOLDEN, JSON.stringify(got));
+      expect(got).toEqual(JSON.parse(readFileSync(ROUTE_GOLDEN, 'utf8')));
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+    }
   });
 });

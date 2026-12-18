@@ -41,6 +41,8 @@ const DEMO: u32 = 20;
 const RTVERB: u32 = 21;
 /// RT-3590 slice 13: RT auth and MCP tool decisions (see `rt_mcp`).
 const RTMCP: u32 = 22;
+/// RT-3590 slice 14: RT and admin route decisions (see `rt_route`).
+const RTROUTE: u32 = 23;
 
 /// Splits a frame into its arguments; a malformed frame yields none.
 fn args(frame: &[u8]) -> Vec<String> {
@@ -167,6 +169,7 @@ pub fn run(op: u32, frame: &[u8]) -> String {
         DEMO => crate::demo_bench::run(&a.iter().map(String::as_str).collect::<Vec<_>>()),
         RTVERB => crate::rt_verbs::run(&a.iter().map(String::as_str).collect::<Vec<_>>()),
         RTMCP => crate::rt_mcp::run(&a.iter().map(String::as_str).collect::<Vec<_>>()),
+        RTROUTE => crate::rt_route::run(&a.iter().map(String::as_str).collect::<Vec<_>>()),
         _ => String::new(),
     }
 }

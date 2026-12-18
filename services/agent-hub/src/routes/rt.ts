@@ -17,6 +17,7 @@ import { remoteAttach, remoteAttachBody } from '../services/remoteAttach';
 import { PDA_ENROLL_KIND, pdaEnrollCommand, sanitizePdaEnrollResult } from '../services/pdaEnroll';
 import { RT_VERB_KINDS, rtVerbCommand, verbResult } from '../services/rtVerbs';
 import { commandError } from '../services/commandError';
+import { call } from '../wasm/hubCore';
 
 /** Tenants the RT hub mints for: `rt-<customer>`. RT reads and drives only agents of these tenants. */
 export const RT_TENANT_PREFIX = 'rt-';
@@ -65,6 +66,19 @@ async function jsonBody(req: { text(): Promise<string> }): Promise<unknown> {
   return parseJson(await req.text());
 }
 
+/** `/^[A-Za-z0-9._-]{1,64}$/` decided in dl-hub-core; an answer it does not give denies. */
+function isId(s: string): boolean {
+  const d = call('rtroute', 'id', s);
+  if (d !== '1' && d !== '0') throw new HttpError(400, 'bad_decision');
+  return d === '1';
+}
+
+/** The decision of dl-hub-core, which must be one of `words`; anything else denies (400), never falls through. */
+function decided(out: string, words: readonly string[]): string {
+  if (!words.includes(out)) throw new HttpError(400, 'bad_decision');
+  return out;
+}
+
 /** RT may drive an agent of an `rt-` tenant, or one RT adopted (RT-2172: installed by hand, other tenant). */
 async function isRtAgent(env: Env, agent: AgentRow): Promise<boolean> {
   return agent.tenant_id.startsWith(RT_TENANT_PREFIX) || (await isAdopted(env.DB, agent.id));
@@ -72,7 +86,7 @@ async function isRtAgent(env: Env, agent: AgentRow): Promise<boolean> {
 
 /** The agent when RT may drive it; 404 otherwise, as for an unknown one. */
 async function rtAgent(env: Env, agentId: string): Promise<AgentRow> {
-  const agent = ID.test(agentId) ? await getAgent(env.DB, agentId) : null;
+  const agent = isId(agentId) ? await getAgent(env.DB, agentId) : null;
   if (!agent || !(await isRtAgent(env, agent))) throw new HttpError(404, 'agent_not_found');
   return agent;
 }
@@ -93,32 +107,6 @@ async function supersede(env: Env, tenantId: string, siteId: string, newId: stri
     throw err;
   }
 }
-
-function requestedModules(codeId: string, config: string | null): string[] {
-  if (!config) return [];
-  let mods: unknown;
-  try {
-    mods = (JSON.parse(config) as { modules?: unknown } | null)?.modules;
-  } catch (err) {
-    logError('rt_bundle_config_unreadable', err, { bundle_id: codeId });
-    return [];
-  }
-  return mods && typeof mods === 'object' && !Array.isArray(mods) ? Object.keys(mods) : [];
-}
-
-/** `{name, state}` of each module the agent's last heartbeat listed. */
-function reportedModules(heartbeat: unknown): Map<string, string> {
-  const out = new Map<string, string>();
-  const list = heartbeat && typeof heartbeat === 'object' ? (heartbeat as { modules?: unknown }).modules : undefined;
-  if (!Array.isArray(list)) return out;
-  for (const m of list as unknown[]) {
-    if (!m || typeof m !== 'object') continue;
-    const { name, state } = m as { name?: unknown; state?: unknown };
-    if (typeof name === 'string' && typeof state === 'string') out.set(name, state);
-  }
-  return out;
-}
-
 
 /** A survey as RT sees it: secret-named fields and connection strings replaced, secrets in text cut (`scrubText`). */
 export function sanitizeSurvey(value: unknown, depth = 0): unknown {
@@ -177,13 +165,15 @@ rtRoutes.post('/bundles', async (c) => {
 rtRoutes.get('/bundles/:id', async (c) => {
   const code = await findCodeById(c.env.DB, c.req.param('id'));
   if (!code || !code.tenant_id.startsWith(RT_TENANT_PREFIX)) throw new HttpError(404, 'bundle_not_found');
-  const requested = requestedModules(code.id, code.config);
   const agent = code.used_by_agent ? await agentView(c.env, code.used_by_agent, nowSeconds()).catch((err: unknown) => {
     if (err instanceof HttpError && err.status === 404) return null;
     throw err;
   }) : null;
-  const reported = reportedModules(agent?.heartbeat);
-  const names = [...requested, ...[...reported.keys()].filter((n) => !requested.includes(n))];
+  const health = call('rtroute', 'bundle', code.config ?? '', JSON.stringify(agent?.heartbeat ?? null), agent ? '1' : '0');
+  const nl = health.indexOf('\n');
+  const unreadable = health.slice(0, nl);
+  if (nl < 0 || (unreadable !== '0' && unreadable !== '1')) throw new HttpError(400, 'bad_decision');
+  if (unreadable === '1') logError('rt_bundle_config_unreadable', new SyntaxError('bundle config is not JSON'), { bundle_id: code.id });
   return c.json({
     bundle_id: code.id,
     tenant_id: code.tenant_id,
@@ -195,7 +185,7 @@ rtRoutes.get('/bundles/:id', async (c) => {
     agent_id: code.used_by_agent,
     version: agent?.version ?? null,
     last_seen: agent?.last_seen_at ?? null,
-    modules: names.map((module) => ({ module, health: reported.get(module) ?? (agent ? 'not_reported' : 'not_enrolled') })),
+    modules: JSON.parse(health.slice(nl + 1)) as { module: string; health: string }[],
   });
 });
 
@@ -209,7 +199,7 @@ rtRoutes.post('/agents/:id/attach', async (c) => {
 /** RT-2172: RT marks a live agent it adopted so it may queue commands for it. Idempotent; a revoked or unknown agent is 404. */
 rtRoutes.post('/agents/:id/adopt', async (c) => {
   const id = c.req.param('id');
-  const agent = ID.test(id) ? await getAgent(c.env.DB, id) : null;
+  const agent = isId(id) ? await getAgent(c.env.DB, id) : null;
   if (!agent || agent.revoked_at !== null) throw new HttpError(404, 'agent_not_found');
   await adoptAgent(c.env.DB, agent.id, rtActor(c.req.header('X-RT-User')), nowSeconds());
   return c.json({ agent_id: agent.id, adopted: true });
@@ -218,17 +208,16 @@ rtRoutes.post('/agents/:id/adopt', async (c) => {
 rtRoutes.post('/agents/:id/commands', async (c) => {
   const agent = await rtAgent(c.env, c.req.param('id'));
   const body = validate(commandBody, await jsonBody(c.req));
-  if (!(RT_COMMANDS as readonly string[]).includes(body.kind)) {
-    throw new HttpError(400, 'command_not_allowed', { allowed: [...RT_COMMANDS] });
-  }
-  if (body.secret && !(RT_SECRET_COMMANDS as readonly string[]).includes(body.kind)) {
-    throw new HttpError(400, 'secret_not_allowed', { allowed: [...RT_SECRET_COMMANDS] });
-  }
+  const klass = decided(
+    call('rtroute', 'cmdkind', body.kind, body.secret ? '1' : '0', RT_COMMANDS.join(','), RT_SECRET_COMMANDS.join(','), RT_VERB_KINDS.join(','), PDA_ENROLL_KIND),
+    ['command_not_allowed', 'secret_not_allowed', 'verb', 'pda', 'plain'],
+  );
+  if (klass === 'command_not_allowed') throw new HttpError(400, 'command_not_allowed', { allowed: [...RT_COMMANDS] });
+  if (klass === 'secret_not_allowed') throw new HttpError(400, 'secret_not_allowed', { allowed: [...RT_SECRET_COMMANDS] });
   // pda.enroll (RT-2172): checked args; the code is kept only for a real run.
   // The cutover verbs (RT-2172) have their own strict args and no secret.
-  const isVerb = (RT_VERB_KINDS as readonly string[]).includes(body.kind);
-  const verb = isVerb ? rtVerbCommand(body) : null;
-  const { args, secret } = verb ? { args: verb.args, secret: undefined } : body.kind === PDA_ENROLL_KIND ? pdaEnrollCommand(body) : { args: body.args, secret: body.secret };
+  const verb = klass === 'verb' ? rtVerbCommand(body) : null;
+  const { args, secret } = verb ? { args: verb.args, secret: undefined } : klass === 'pda' ? pdaEnrollCommand(body) : { args: body.args, secret: body.secret };
   const module = verb ? verb.module : body.module;
   // The secret rides only in commands.secret: delivered once as args.env, cleared on delivery or expiry, never shown.
   const queued = await enqueueCommand(
@@ -257,25 +246,21 @@ function rtModules(heartbeat: unknown): { name: string; state: string; detail: s
   });
 }
 
-/** A plain release version (major.minor.patch, optional pre-release/build), as `dl-agent install x.y.z` pins it. */
-const PIN = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]{1,40})?$/;
-
 /**
  * What a reinstall on this agent would follow (RT-2099): the channel the agent reported in its last heartbeat
  * (its local `update-channel` choice, else the hub's assignment; install.ps1 reads the same value from
  * heartbeat.json), 'stable' when it reported none; and its local version pin (`update_pin`), null when none.
  */
 export function rtUpdateLane(heartbeat: unknown): { channel: 'stable' | 'canary'; pinned_version: string | null } {
-  const hb = (heartbeat ?? {}) as { channel?: unknown; update_pin?: unknown };
-  const channel = hb.channel === 'canary' ? 'canary' : 'stable';
-  const pin = typeof hb.update_pin === 'string' && PIN.test(hb.update_pin) ? hb.update_pin : null;
-  return { channel, pinned_version: pin };
+  const [channel, pin] = call('rtroute', 'lane', JSON.stringify(heartbeat ?? null)).split('\n');
+  if ((channel !== 'stable' && channel !== 'canary') || pin === undefined) throw new HttpError(400, 'bad_decision');
+  return { channel, pinned_version: pin === '' ? null : pin };
 }
 
 /** Read-only list of live agents (RT adoption reconcile): ids, version, channel, pinned version, presence, products, module states. No hostname, os or secrets. */
 rtRoutes.get('/agents', async (c) => {
   const tenant = c.req.query('tenant_id');
-  if (tenant !== undefined && !ID.test(tenant)) throw new HttpError(400, 'invalid_tenant_id');
+  if (tenant !== undefined && !isId(tenant)) throw new HttpError(400, 'invalid_tenant_id');
   const agents = await agentsView(c.env, tenant, nowSeconds());
   return c.json({
     agents: agents.map((a) => ({
@@ -292,54 +277,13 @@ rtRoutes.get('/agents', async (c) => {
   });
 });
 
-const MIGRATE_STATES = ['dry_run_ok', 'running', 'done', 'failed', 'partial'];
-const COUNT_NAME = /^[A-Za-z0-9_]{1,64}$/;
-
-/** One module's outcome reduced to a known state word and numeric counts; null when it carries neither. */
-function migrateOutcome(v: unknown): Record<string, unknown> | null {
-  if (!v || typeof v !== 'object') return null;
-  const o = v as { state?: unknown; dry_run?: unknown; counts?: unknown; at?: unknown };
-  const out: Record<string, unknown> = {};
-  if (typeof o.state === 'string' && MIGRATE_STATES.includes(o.state)) out.state = o.state;
-  if (typeof o.dry_run === 'boolean') out.dry_run = o.dry_run;
-  if (typeof o.at === 'number' && Number.isFinite(o.at)) out.at = o.at;
-  const counts: Record<string, number> = {};
-  if (o.counts && typeof o.counts === 'object' && !Array.isArray(o.counts)) {
-    for (const [k, n] of Object.entries(o.counts as Record<string, unknown>).slice(0, 32)) {
-      if (COUNT_NAME.test(k) && typeof n === 'number' && Number.isFinite(n)) counts[k] = n;
-    }
-  }
-  out.counts = counts;
-  return out.state === undefined && Object.keys(counts).length === 0 ? null : out;
-}
-
 /**
  * The answer of a migrate command as RT sees it (RT-2153): state words and numeric counts only (no message,
  * env, tool output or any other text). `migrate.run` stores `{module, result}`, `migrate.status` `{modules}`.
  */
 export function sanitizeMigrateResult(kind: string, output: string): Record<string, unknown> | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(output);
-  } catch {
-    return null;
-  }
-  if (!parsed || typeof parsed !== 'object') return null;
-  const p = parsed as { module?: unknown; result?: unknown; modules?: unknown };
-  if (kind === 'migrate.run') {
-    const o = migrateOutcome(p.result);
-    if (!o) return null;
-    return typeof p.module === 'string' && COUNT_NAME.test(p.module) ? { module: p.module, ...o } : o;
-  }
-  if (kind === 'migrate.status' && p.modules && typeof p.modules === 'object' && !Array.isArray(p.modules)) {
-    const modules: Record<string, unknown> = {};
-    for (const [name, v] of Object.entries(p.modules as Record<string, unknown>).slice(0, 16)) {
-      const o = COUNT_NAME.test(name) ? migrateOutcome(v) : null;
-      if (o) modules[name] = o;
-    }
-    return { modules };
-  }
-  return null;
+  const out = call('rtroute', 'migrate', kind, output);
+  return out === '' ? null : (JSON.parse(out) as Record<string, unknown>);
 }
 
 /**
@@ -347,23 +291,9 @@ export function sanitizeMigrateResult(kind: string, output: string): Record<stri
  * was stored and its id, size and sha256 (no object key, path, log or diagnostics text).
  */
 export function sanitizeDiagnosticsResult(output: string, ok: boolean): { status: 'uploaded' | 'upload_failed'; bundle?: { id: string | null; size: number | null; sha256: string | null } } {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(output);
-  } catch {
-    return { status: 'upload_failed' };
-  }
-  const up = parsed && typeof parsed === 'object' ? (parsed as { uploaded?: unknown }).uploaded : undefined;
-  if (!ok || !up || typeof up !== 'object') return { status: 'upload_failed' };
-  const u = up as { id?: unknown; size?: unknown; sha256?: unknown };
-  return {
-    status: 'uploaded',
-    bundle: {
-      id: typeof u.id === 'string' && ID.test(u.id) ? u.id : null,
-      size: typeof u.size === 'number' && Number.isFinite(u.size) ? u.size : null,
-      sha256: typeof u.sha256 === 'string' && /^[0-9a-f]{64}$/i.test(u.sha256) ? u.sha256 : null,
-    },
-  };
+  const out = call('rtroute', 'diag', output, ok ? '1' : '0');
+  if (out === '') throw new HttpError(400, 'bad_decision');
+  return JSON.parse(out) as ReturnType<typeof sanitizeDiagnosticsResult>;
 }
 
 export type RtCommandStatus = 'queued' | 'leased' | 'running' | 'succeeded' | 'failed' | 'expired';
@@ -371,13 +301,13 @@ export type RtCommandStatus = 'queued' | 'leased' | 'running' | 'succeeded' | 'f
 /** `GET /commands/:id`: queued (not yet taken), leased (handed to the agent, no answer yet), succeeded/failed (answered), expired (never taken in time). */
 rtRoutes.get('/commands/:id', async (c) => {
   const id = c.req.param('id');
-  const cmd = ID.test(id) ? await getCommand(c.env.DB, id) : null;
+  const cmd = isId(id) ? await getCommand(c.env.DB, id) : null;
   const agent = cmd ? await getAgent(c.env.DB, cmd.agent_id) : null;
   if (!cmd || !agent || !(await isRtAgent(c.env, agent))) throw new HttpError(404, 'command_not_found');
-  let status: RtCommandStatus;
-  if (cmd.result_at !== null) status = cmd.result_ok === 1 ? 'succeeded' : 'failed';
-  else if (cmd.delivered_at !== null) status = 'leased';
-  else status = cmd.expires_at <= nowSeconds() ? 'expired' : 'queued';
+  const status = decided(
+    call('rtroute', 'status', 'rt', cmd.result_at ?? '', cmd.result_ok === 1 ? '1' : '0', cmd.delivered_at ?? '', cmd.expires_at, nowSeconds()),
+    ['queued', 'leased', 'succeeded', 'failed', 'expired'],
+  ) as RtCommandStatus;
   const output = cmd.result_at !== null ? cmd.result_output : null;
   const verb = output !== null && (RT_VERB_KINDS as readonly string[]).includes(cmd.kind) ? verbResult(output, cmd.result_ok === 1) : null;
   const result = output === null || verb ? null : cmd.kind === PDA_ENROLL_KIND ? sanitizePdaEnrollResult(output) : sanitizeMigrateResult(cmd.kind, output);

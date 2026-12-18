@@ -3,7 +3,7 @@
 import wasmModule from './dl_hub_core.wasm';
 
 /** Same order as the op constants in crates/dl-hub-core/src/call.rs. */
-const OPS = ['compare', 'bump', 'ramp', 'offered', 'bucket', 'inRollout', 'edge', 'hubUrls', 'script', 'benchData', 'gate', 'canary', 'site', 'csr', 'cert', 'offer', 'rollout', 'watch', 'install', 'products', 'demo', 'rtverb', 'rtmcp'] as const;
+const OPS = ['compare', 'bump', 'ramp', 'offered', 'bucket', 'inRollout', 'edge', 'hubUrls', 'script', 'benchData', 'gate', 'canary', 'site', 'csr', 'cert', 'offer', 'rollout', 'watch', 'install', 'products', 'demo', 'rtverb', 'rtmcp', 'rtroute'] as const;
 
 const x = new WebAssembly.Instance(wasmModule, {}).exports as unknown as {
   memory: WebAssembly.Memory;
