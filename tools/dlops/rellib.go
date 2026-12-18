@@ -361,6 +361,26 @@ func checkCanaryFloor(version string, migrations []string) error {
 	return nil
 }
 
+// checkNotMigrationBuild refuses a stable promote of a migration build (RT-3936 S10, AGENTS.md RT-3075):
+// launcher-2.0.0 hosts read stable, lack the launcher exe mark check and would install it as their payload.
+func checkNotMigrationBuild(version string, migrations []string) error {
+	for _, m := range migrations {
+		if m == version {
+			return fmt.Errorf("refusing stable %s: it is a migration build (DL-LAUNCHER-EXE-MARK/1 payload); promote a bare payload newer than it", version)
+		}
+	}
+	return nil
+}
+
+// checkNotMigrationBuildFile reads the migration list at path (a missing file is an empty list).
+func checkNotMigrationBuildFile(version, path string) error {
+	txt, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("read %s: %w", path, err)
+	}
+	return checkNotMigrationBuild(version, parseMigrationBuilds(string(txt)))
+}
+
 // checkCanaryFloorFile reads the migration list at path. A missing file is an empty list;
 // any other read error fails the command (the guard never fails open).
 func checkCanaryFloorFile(version, path string) error {

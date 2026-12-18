@@ -209,3 +209,36 @@ describe('admin and artifacts', () => {
     expect((await app.request('https://hub.test/v1/artifacts/dl-agent/1.5.1/a.exe', {}, env)).status).toBe(401);
   });
 });
+
+// RT-3936 S10: a stable 2.x payload is gated: only channel_override=canary agents are served it.
+describe('gated 2.x stable payload', () => {
+  let normal: TestAgent;
+  let override: TestAgent;
+  const stableVersion = async (from: TestAgent, channel = 'stable'): Promise<string> => {
+    const res = await signed(env, from, 'GET', '/v1/releases/dl-agent/' + channel);
+    expect(res.status).toBe(200);
+    return (JSON.parse(await res.text()) as { version: string }).version;
+  };
+  beforeEach(async () => {
+    normal = await enrollAgent(env, 'normal');
+    override = await enrollAgent(env, 'ovr');
+    expect((await admin(env, 'PUT', '/admin/agents/' + override.id + '/channel', { channel: 'canary' })).status).toBe(200);
+    expect((await admin(env, 'PUT', '/admin/releases/dl-agent/2.0.6', manifestText('2.0.6', 'canary', T0 + H))).status).toBe(200);
+    const p = await admin(env, 'POST', '/admin/releases/dl-agent/2.0.6/promote', { manifest: manifestText('2.0.6', 'stable', T0 + 2 * H), force: true, reason: 'test' });
+    expect(p.status, await p.clone().text()).toBe(200);
+  });
+  it('serves the 2.x stable release to a channel_override=canary agent polling stable', async () => {
+    expect(await stableVersion(override)).toBe('2.0.6');
+  });
+  it('keeps the newest 1.x stable for an agent without the override', async () => {
+    expect(await stableVersion(normal)).toBe('1.5.0');
+  });
+  it('never offers 2.x in the default lookup (installer latest), only when allowed', async () => {
+    const { latestPayloadRelease } = await import('../src/repo/releases');
+    expect((await latestPayloadRelease(env.DB, 'dl-agent', 'stable', false))?.version).toBe('1.5.0');
+    expect((await latestPayloadRelease(env.DB, 'dl-agent', 'stable', true))?.version).toBe('2.0.6');
+  });
+  it('leaves canary requests unchanged', async () => {
+    expect(await stableVersion(normal, 'canary')).toBe('2.0.6');
+  });
+});

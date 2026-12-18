@@ -10,6 +10,7 @@ import {
   gateAgents,
   getRelease,
   insertPromotion,
+  latestPayloadRelease,
   latestRelease,
   previousVersion,
   putRelease,
@@ -96,7 +97,7 @@ export async function manifestText(env: Env, product: string, channel: Channel, 
     throw new HttpError(404, 'no_release');
   }
   const row =
-    agent && needsBridge(agent, product) ? await bridgeRelease(env, product, channel) : await latestRelease(env.DB, product, channel);
+    agent && needsBridge(agent, product) ? await bridgeRelease(env, product, channel) : await latestPayloadRelease(env.DB, product, channel, agent?.channel_override === 'canary');
   if (!row) throw new HttpError(404, 'no_release');
   return row.manifest;
 }
