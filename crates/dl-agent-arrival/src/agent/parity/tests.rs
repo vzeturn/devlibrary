@@ -32,7 +32,7 @@ fn checksum_of_nothing_is_the_hash_of_the_empty_text() {
 
 #[test]
 fn reporter_and_contract_rule_agree_on_one_fixture() {
-    // Cloud rule: records of the window (as_of - 72 h, as_of], ordered by ordinal key, lines
+    // Cloud rule: records of the window (as_of - 24 h, as_of], ordered by ordinal key, lines
     // "<key>|<ms>" joined with "\n", SHA-256 lowercase hex; count and newest time alongside.
     let now = 1_800_000_000_000_i64;
     let as_of = cut_off(now);
@@ -63,8 +63,18 @@ fn cut_off_is_the_last_complete_five_minute_boundary() {
 }
 
 #[test]
-fn window_is_72_hours() {
-    assert_eq!(WINDOW_MS, 72 * 3_600_000);
+fn window_is_24_hours_like_the_cloud_horizon() {
+    assert_eq!(WINDOW_MS, 24 * 3_600_000);
+    let retention = crate::agent::journal::RETENTION_MS;
+    assert!(std::hint::black_box(WINDOW_MS) < retention);
+}
+
+#[test]
+fn the_default_tenant_id_is_the_cloud_n_form() {
+    assert_eq!(
+        tenant_n_form("0F8FAD5B-D9CB-469F-A165-70867728950E"),
+        "0f8fad5bd9cb469fa16570867728950e"
+    );
 }
 
 #[test]
@@ -245,4 +255,24 @@ fn the_report_carries_no_content_beyond_keys_and_times() {
     let body = report_json("t", 0, &[summarize(DATA_TYPE_GUESTS, &[], 0)]);
     assert!(!body.contains("name"));
     assert!(body.contains("\"side\":\"onprem\""));
+}
+
+/// The cloud's own fixture (azolo-checkinonline tests/MM.Arrival.Application.Tests/Saas/
+/// SyncParityTests.cs:64-66, `SyncParityReportTests.Sample`): key 1001 changed at
+/// 2026-12-08T09:58:12Z, cut-off 2026-12-08T10:00:00Z. The cloud keys a record by the tag's
+/// `Key` and times it by the tag's `AtMs` (SyncParityCloud.cs:28,38-41), as the journal does here.
+#[test]
+fn the_cloud_report_fixture_reproduces() {
+    let (t, as_of) = (1796723892000_i64, 1796724000000_i64);
+    let item = summarize(DATA_TYPE_ARRIVALS, &[rec("1001", t)], as_of);
+    assert_eq!(item.count, 1);
+    assert_eq!(item.checksum, sha_of(&format!("1001|{t}")));
+    let body = report_json("muinebay", as_of, &[item]);
+    assert_eq!(
+        body,
+        format!(
+            "{{\"tenant_id\":\"muinebay\",\"module\":\"checkin\",\"side\":\"onprem\",\"as_of\":\"2026-12-08T10:00:00.000Z\",\"error_code\":\"\",\"items\":[{{\"data_type\":\"arrivals\",\"count\":1,\"checksum\":\"{}\",\"latest_change_at\":\"2026-12-08T09:58:12.000Z\",\"error_code\":\"\"}}]}}",
+            sha_of(&format!("1001|{t}"))
+        )
+    );
 }

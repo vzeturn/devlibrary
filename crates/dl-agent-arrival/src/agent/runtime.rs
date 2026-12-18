@@ -158,7 +158,13 @@ impl Parts {
             journal,
             link_status: LinkStatusFile::next_to(&layout.resolve(&settings.identity_file)),
             watches: settings.watches.clone(),
-            sync_parity: settings.sync_parity.clone(),
+            sync_parity: {
+                let mut cfg = settings.sync_parity.clone();
+                if cfg.tenant_id.trim().is_empty() {
+                    cfg.tenant_id = parity::tenant_n_form(&identity.tenant_id);
+                }
+                cfg
+            },
             pms_threads: usize::try_from(settings.max_concurrency)
                 .unwrap_or(1)
                 .max(1),

@@ -4,7 +4,7 @@
 //!
 //! Every PMS write the agent applied carries a cloud-made [`ParityTag`] (data type, the write's
 //! idempotency key, the cloud time of the write). The idempotency journal keeps the tag with the
-//! applied write; every 5 minutes the reporter counts the tagged writes of the last 72 hours per
+//! applied write; every 5 minutes the reporter counts the tagged writes of the last 24 hours per
 //! data type (`arrivals`, `guests`), hashes `<key>|<t>` lines and posts count, hash and newest
 //! time to the hub. Only keys and times enter the report: never guest names or other content.
 
@@ -23,8 +23,11 @@ use crate::stj;
 
 /// The report cadence and the cut-off granularity (5 minutes).
 pub const TICK_MS: i64 = 5 * 60 * 1000;
-/// How far back a report counts (72 hours).
-pub const WINDOW_MS: i64 = 72 * 60 * 60 * 1000;
+/// How far back a report counts (24 hours): the hub compares count and hash with the cloud's
+/// report of the same cut-off, which counts `(asOf - Horizon, asOf]` with
+/// `SyncParityChecksum.Horizon = 24 h` (azolo-checkinonline
+/// `MM.Arrival.Sync.Contracts/SyncParity/SyncParityChecksum.cs:19`). The journal keeps 48 h.
+pub const WINDOW_MS: i64 = 24 * 60 * 60 * 1000;
 /// The data type of check-in writes.
 pub const DATA_TYPE_ARRIVALS: &str = "arrivals";
 /// The data type of guest profile writes.
@@ -42,6 +45,14 @@ pub const MAX_ATTEMPTS: u32 = 3;
 const MAX_KEY_LEN: usize = 200;
 const RETRY_PAUSE: Duration = Duration::from_secs(5);
 const POST_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// The cloud's tenant id form: the GUID without dashes, lower case.
+pub fn tenant_n_form(guid: &str) -> String {
+    guid.chars()
+        .filter(|c| *c != '-')
+        .flat_map(char::to_lowercase)
+        .collect()
+}
 
 /// One counted record: its key and change time (UTC epoch milliseconds).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -224,7 +235,9 @@ pub struct HubConfig {
     pub project_id: String,
     /// `Key`: the project's alert-hook key.
     pub key: String,
-    /// `TenantId`: the check-in tenant slug the hub knows the hotel by.
+    /// `TenantId`: the tenant id the hub knows the hotel by. Empty: the enrolled tenant GUID in
+    /// "N" form (32 lower-case hex), as the cloud reports it (`SyncParityCloud.cs:99`,
+    /// `tenantId.ToString("N")`); set it to the registry's slug (e.g. awaken-da-nang) otherwise.
     pub tenant_id: String,
 }
 
