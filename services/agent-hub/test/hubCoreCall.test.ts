@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
 import legacy from './golden/benchLegacyBody.json';
-import { call } from '../src/wasm/hubCore';
+import { call, runIo } from '../src/wasm/hubCore';
 import { adoptAgent, isAdopted } from '../src/repo/rtAdopted';
 import * as configs from '../src/repo/configs';
 import * as keys from '../src/repo/productKeys';
@@ -80,6 +80,13 @@ it('host-IO repo modules, slice 16, match the captured old TS', async () => {
   for (const m of [audit, snaps, diag, bench, agents, lanes, holds, edge]) {
     for (const [k, v] of Object.entries(m)) if (typeof v === 'function') fns[k] = v as never;
   }
+  // repo wrappers whose last caller moved into the holds service ops (slice 18); the golden still pins their statements
+  fns.addHold = (d, h, now) => {
+    const r = h as holds.HoldRow;
+    return runIo(d as D1Database, 'addHold', r.tenant_id, r.site_id, r.product, r.reason, now as number).then(() => undefined);
+  };
+  fns.removeHold = async (d, tenantId, siteId, product) => (await runIo(d as D1Database, 'removeHold', tenantId as string, siteId as string, product as string)) === '1';
+  fns.removePause = async (d, product, version) => (await runIo(d as D1Database, 'removePause', product as string, version as string)) === '1';
   const out: unknown[] = [];
   for (const [name, ...args] of golden16.steps as [string, ...unknown[]][]) {
     if (name === '$exec') {

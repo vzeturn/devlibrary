@@ -21,13 +21,7 @@ export interface HoldRow {
 export const addPause = (db: D1Database, product: string, version: string, reason: string | null, now: number) =>
   runIo(db, 'addPause', product, version, reason, now).then(() => undefined);
 
-export const removePause = async (db: D1Database, product: string, version: string) => (await runIo(db, 'removePause', product, version)) === '1';
-
 export const getPause = (db: D1Database, product: string, version: string) => runIoJson<PauseRow | null>(db, 'getPause', product, version);
-
-export const addHold = (db: D1Database, h: Omit<HoldRow, 'created_at'>, now: number) => runIo(db, 'addHold', h.tenant_id, h.site_id, h.product, h.reason, now).then(() => undefined);
-
-export const removeHold = async (db: D1Database, tenantId: string, siteId: string, product: string) => (await runIo(db, 'removeHold', tenantId, siteId, product)) === '1';
 
 export const listHolds = (db: D1Database, tenantId?: string) => runIoJson<HoldRow[]>(db, 'listHolds', tenantId);
 

@@ -1,5 +1,7 @@
 // Loader for crates/dl-hub-core (RT-3566): one call(op, ...args) -> string over wasm memory.
 // Rebuild the committed .wasm with npm run build:wasm. wrangler bundles the import as a compiled module.
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { HttpError } from '../lib/http';
 import wasmModule from './dl_hub_core.wasm';
 
 /** Same order as the op constants in crates/dl-hub-core/src/call.rs. */
@@ -68,6 +70,12 @@ async function runOne(t: IoStmt, st: D1PreparedStatement): Promise<D1Result> {
   return t.m === 'first' ? ({ results: [await st.first()] } as D1Result) : t.m === 'run' ? st.run() : st.all();
 }
 
+/** An op's error: `http:<status>:<code>` is the `HttpError` the route maps to that status, any other text a plain error. */
+function ioError(message: string): Error {
+  const m = /^http:(\d{3}):(.*)$/s.exec(message);
+  return m ? new HttpError(Number(m[1]) as ContentfulStatusCode, m[2] as string) : new Error(message);
+}
+
 /**
  * Generic D1 trampoline (RT-3590 slice 15, ADR 0021): op 'io' is a resumable step function in Rust.
  * Each answer is `D\n<response>` (done) or `N\n<json statements>`; run them on D1, append one result text per
@@ -79,7 +87,7 @@ export async function runIo(db: D1Database, name: string, ...args: (string | num
   for (;;) {
     const out = call('io', name, sent.length, ...sent, ...results);
     if (out.startsWith('D\n')) return out.slice(2);
-    if (out.startsWith('E\n')) throw new Error(out.slice(2));
+    if (out.startsWith('E\n')) throw ioError(out.slice(2));
     if (!out.startsWith('N\n') && !out.startsWith('B\n')) throw new Error(`hub-core: no io op "${name}"`);
     const stmts = JSON.parse(out.slice(2)) as IoStmt[];
     const prepared = stmts.map((t) => db.prepare(t.s).bind(...t.p));

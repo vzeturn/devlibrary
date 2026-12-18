@@ -11,14 +11,15 @@
 //! answers one empty result text). Every argument travels tagged: `s<text>` is a string (also the empty one or a lone NUL), `z` is SQL NULL; a short argument list is an error.
 //! The slice 16 tables live in `host_io/repo16.rs`.
 
-mod repo16;
-mod repo17;
 mod enroll_codes;
 mod install_reports;
 mod product_links;
 mod releases;
+mod repo16;
+mod repo17;
 mod reports;
 mod sites;
+mod svc;
 mod watch;
 
 use std::borrow::Cow;
@@ -247,7 +248,14 @@ fn finish(name: &str, results: &[&str]) -> Result<String, &'static str> {
         "getConfig" | "getTenant" | "findLiveKey" | "listTenants" | "listTestRuns"
         | "listProductKeys" => Ok(r0.into()),
         _ => repo16::finish(name, results)
-            .or_else(|| repo17::finish(name, results)).or_else(|| sites::finish(name, results)).or_else(|| reports::finish(name, results)).or_else(|| enroll_codes::finish(name, results)).or_else(|| watch::finish(name, results)).or_else(|| product_links::finish(name, results)).or_else(|| install_reports::finish(name, results)).or_else(|| releases::finish(name, results))
+            .or_else(|| repo17::finish(name, results))
+            .or_else(|| sites::finish(name, results))
+            .or_else(|| reports::finish(name, results))
+            .or_else(|| enroll_codes::finish(name, results))
+            .or_else(|| watch::finish(name, results))
+            .or_else(|| product_links::finish(name, results))
+            .or_else(|| install_reports::finish(name, results))
+            .or_else(|| releases::finish(name, results))
             .unwrap_or_else(|| Ok(String::new())),
     }
 }
@@ -262,6 +270,14 @@ pub fn step(name: &str, args: &[&str], results: &[&str]) -> Option<Step> {
 /// Runs op `name` over `args` and the `results` of the statements asked so far. An op that reads an argument the
 /// caller did not send fails (a short argument list is an error, never a silent default).
 pub fn step_args(name: &str, args: &[Arg<'_>], results: &[&str]) -> Option<Step> {
+    if let Some(s) = svc::step(name, args, results) {
+        return Some(s);
+    }
+    drive(name, args, results).map(|(s, _)| s)
+}
+
+/// One plain op: its step and how many of `results` it consumed (the sum of its stages).
+fn drive(name: &str, args: &[Arg<'_>], results: &[&str]) -> Option<(Step, usize)> {
     let short = std::cell::Cell::new(false);
     let a = |i: usize| match args.get(i) {
         Some(x) => *x,
@@ -270,15 +286,27 @@ pub fn step_args(name: &str, args: &[Arg<'_>], results: &[&str]) -> Option<Step>
             Arg::Null
         }
     };
-    let stages = match repo16::stages(name, args, &a).or_else(|| repo17::stages(name, &a)).or_else(|| sites::stages(name, args, &a)).or_else(|| reports::stages(name, args, &a)).or_else(|| enroll_codes::stages(name, &a)).or_else(|| watch::stages(name, &a)).or_else(|| product_links::stages(name, &a)).or_else(|| install_reports::stages(name, &a)).or_else(|| releases::stages(name, &a)) {
+    let stages = match repo16::stages(name, args, &a)
+        .or_else(|| repo17::stages(name, &a))
+        .or_else(|| sites::stages(name, args, &a))
+        .or_else(|| reports::stages(name, args, &a))
+        .or_else(|| enroll_codes::stages(name, &a))
+        .or_else(|| watch::stages(name, &a))
+        .or_else(|| product_links::stages(name, &a))
+        .or_else(|| install_reports::stages(name, &a))
+        .or_else(|| releases::stages(name, &a))
+    {
         Some(s) => s,
         None => vec![plan(name, &a)?],
     };
     if short.get() {
-        return Some(Step::Fail(format!(
-            "io op {name}: short argument list ({} given)",
-            args.len()
-        )));
+        return Some((
+            Step::Fail(format!(
+                "io op {name}: short argument list ({} given)",
+                args.len()
+            )),
+            0,
+        ));
     }
     let forced = repo16::forced_batch(name) || product_links::forced_batch(name);
     let mut used = 0;
@@ -289,18 +317,25 @@ pub fn step_args(name: &str, args: &[Arg<'_>], results: &[&str]) -> Option<Step>
             stage.len()
         };
         if results.len() < used + need {
-            return Some(if forced {
-                Step::Batch(stage)
-            } else {
-                Step::Need(stage)
-            });
+            return Some((
+                if forced {
+                    Step::Batch(stage)
+                } else {
+                    Step::Need(stage)
+                },
+                used,
+            ));
         }
         used += need;
     }
-    Some(match finish(name, results) {
-        Ok(r) => Step::Done(r),
-        Err(m) => Step::Fail(m.into()),
-    })
+    let used_results = &results[..used.min(results.len())];
+    Some((
+        match finish(name, used_results) {
+            Ok(r) => Step::Done(r),
+            Err(m) => Step::Fail(m.into()),
+        },
+        used,
+    ))
 }
 
 fn json_str(s: &str, out: &mut String) {
