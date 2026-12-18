@@ -1,0 +1,2450 @@
+{
+ "steps": [
+  [
+   "$exec",
+   "INSERT INTO tenants (id,name,demo,created_at,updated_at) VALUES ('t1','T1',0,1,1)"
+  ],
+  [
+   "$exec",
+   "INSERT INTO agents (id,tenant_id,site_id,public_key,hostname,os,arch,version,heartbeat_seconds,enrolled_at,revoked_at) VALUES ('a1','t1','s1','k1','h1','win','x64','1.0.0',30,10,NULL),('a2','t1','s1','k2','h2','win','x64','1.0.0',30,11,5),('a3','t1','s2','k3','h0','win','x64','1.0.0',30,12,NULL)"
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "s1",
+    "agent_id": "a1",
+    "run_id": "r1",
+    "trigger": "manual",
+    "started_at": 8,
+    "finished_at": 9,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 10
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "s2",
+    "agent_id": "a1",
+    "run_id": "r2",
+    "trigger": "manual",
+    "started_at": 18,
+    "finished_at": 19,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 20
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "s1b",
+    "agent_id": "a1",
+    "run_id": "r1",
+    "trigger": "cron",
+    "started_at": 28,
+    "finished_at": 29,
+    "agent_version": "1.0.0",
+    "summary_json": "",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 30
+   }
+  ],
+  [
+   "latestSelftest",
+   "a1"
+  ],
+  [
+   "latestSelftest",
+   "zz"
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "s3",
+    "agent_id": "a3",
+    "run_id": "r1",
+    "trigger": "manual",
+    "started_at": 3,
+    "finished_at": 4,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 5
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x00",
+    "agent_id": "a2",
+    "run_id": "q0",
+    "trigger": "manual",
+    "started_at": 98,
+    "finished_at": 99,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 100
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x01",
+    "agent_id": "a2",
+    "run_id": "q1",
+    "trigger": "manual",
+    "started_at": 99,
+    "finished_at": 100,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 101
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x02",
+    "agent_id": "a2",
+    "run_id": "q2",
+    "trigger": "manual",
+    "started_at": 100,
+    "finished_at": 101,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 102
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x03",
+    "agent_id": "a2",
+    "run_id": "q3",
+    "trigger": "manual",
+    "started_at": 98,
+    "finished_at": 99,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 100
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x04",
+    "agent_id": "a2",
+    "run_id": "q4",
+    "trigger": "manual",
+    "started_at": 99,
+    "finished_at": 100,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 101
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x05",
+    "agent_id": "a2",
+    "run_id": "q5",
+    "trigger": "manual",
+    "started_at": 100,
+    "finished_at": 101,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 102
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x06",
+    "agent_id": "a2",
+    "run_id": "q6",
+    "trigger": "manual",
+    "started_at": 98,
+    "finished_at": 99,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 100
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x07",
+    "agent_id": "a2",
+    "run_id": "q7",
+    "trigger": "manual",
+    "started_at": 99,
+    "finished_at": 100,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 101
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x08",
+    "agent_id": "a2",
+    "run_id": "q8",
+    "trigger": "manual",
+    "started_at": 100,
+    "finished_at": 101,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 102
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x09",
+    "agent_id": "a2",
+    "run_id": "q9",
+    "trigger": "manual",
+    "started_at": 98,
+    "finished_at": 99,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 100
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x10",
+    "agent_id": "a2",
+    "run_id": "q10",
+    "trigger": "manual",
+    "started_at": 99,
+    "finished_at": 100,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 101
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x11",
+    "agent_id": "a2",
+    "run_id": "q11",
+    "trigger": "manual",
+    "started_at": 100,
+    "finished_at": 101,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 102
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x12",
+    "agent_id": "a2",
+    "run_id": "q12",
+    "trigger": "manual",
+    "started_at": 98,
+    "finished_at": 99,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 100
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x13",
+    "agent_id": "a2",
+    "run_id": "q13",
+    "trigger": "manual",
+    "started_at": 99,
+    "finished_at": 100,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 101
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x14",
+    "agent_id": "a2",
+    "run_id": "q14",
+    "trigger": "manual",
+    "started_at": 100,
+    "finished_at": 101,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 102
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x15",
+    "agent_id": "a2",
+    "run_id": "q15",
+    "trigger": "manual",
+    "started_at": 98,
+    "finished_at": 99,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 100
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x16",
+    "agent_id": "a2",
+    "run_id": "q16",
+    "trigger": "manual",
+    "started_at": 99,
+    "finished_at": 100,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 101
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x17",
+    "agent_id": "a2",
+    "run_id": "q17",
+    "trigger": "manual",
+    "started_at": 100,
+    "finished_at": 101,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 102
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x18",
+    "agent_id": "a2",
+    "run_id": "q18",
+    "trigger": "manual",
+    "started_at": 98,
+    "finished_at": 99,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 100
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x19",
+    "agent_id": "a2",
+    "run_id": "q19",
+    "trigger": "manual",
+    "started_at": 99,
+    "finished_at": 100,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 101
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x20",
+    "agent_id": "a2",
+    "run_id": "q20",
+    "trigger": "manual",
+    "started_at": 100,
+    "finished_at": 101,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 102
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "x21",
+    "agent_id": "a2",
+    "run_id": "q21",
+    "trigger": "manual",
+    "started_at": 98,
+    "finished_at": 99,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 100
+   }
+  ],
+  [
+   "selftestHistory",
+   "a2"
+  ],
+  [
+   "selftestHistory",
+   "a1"
+  ],
+  [
+   "selftestHistory",
+   "zz"
+  ],
+  [
+   "latestSelftestPerAgent"
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "s9",
+    "agent_id": "nobody",
+    "run_id": "r1",
+    "trigger": "manual",
+    "started_at": -1,
+    "finished_at": 0,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 1
+   }
+  ],
+  [
+   "saveSelftest",
+   {
+    "id": "s4",
+    "agent_id": "a1",
+    "run_id": "r4",
+    "trigger": "manual",
+    "started_at": null,
+    "finished_at": 39,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 40
+   }
+  ],
+  [
+   "latestSelftestPerAgent"
+  ],
+  [
+   "insertCommand",
+   {
+    "id": "c1",
+    "agent_id": "a1",
+    "kind": "run",
+    "module": null,
+    "args": "{}",
+    "created_at": 5,
+    "expires_at": 1000,
+    "secret": "{\"K\":\"V\"}"
+   }
+  ],
+  [
+   "insertCommand",
+   {
+    "id": "c2",
+    "agent_id": "a1",
+    "kind": "run",
+    "module": "sync",
+    "args": "{}",
+    "created_at": 3,
+    "expires_at": 50,
+    "secret": "old"
+   }
+  ],
+  [
+   "insertCommand",
+   {
+    "id": "c3",
+    "agent_id": "a3",
+    "kind": "run",
+    "module": null,
+    "args": "{}",
+    "created_at": 1,
+    "expires_at": 1000,
+    "secret": null
+   }
+  ],
+  [
+   "insertCommand",
+   {
+    "id": "c4",
+    "agent_id": "a1",
+    "kind": "run",
+    "module": null,
+    "args": "{}",
+    "created_at": 5,
+    "expires_at": 1000
+   }
+  ],
+  [
+   "insertCommand",
+   {
+    "id": "c1",
+    "agent_id": "a1",
+    "kind": "run",
+    "module": null,
+    "args": "{}",
+    "created_at": 1,
+    "expires_at": 1000
+   }
+  ],
+  [
+   "getCommand",
+   "c2"
+  ],
+  [
+   "takePending",
+   "a1",
+   100
+  ],
+  [
+   "takePending",
+   "a1",
+   100
+  ],
+  [
+   "takePending",
+   "zz",
+   100
+  ],
+  [
+   "getCommand",
+   "c1"
+  ],
+  [
+   "getCommand",
+   "c2"
+  ],
+  [
+   "saveResult",
+   "a1",
+   "c1",
+   {
+    "ok": true,
+    "output": "out ü",
+    "finished_at": 101
+   },
+   102
+  ],
+  [
+   "saveResult",
+   "a1",
+   "c1",
+   {
+    "ok": false,
+    "output": "again",
+    "finished_at": 103
+   },
+   104
+  ],
+  [
+   "saveResult",
+   "a1",
+   "zz",
+   {
+    "ok": false,
+    "output": "x",
+    "finished_at": 1
+   },
+   2
+  ],
+  [
+   "saveResult",
+   "a1",
+   "c3",
+   {
+    "ok": true,
+    "output": "x",
+    "finished_at": 1
+   },
+   2
+  ],
+  [
+   "saveResult",
+   "a3",
+   "c3",
+   {
+    "ok": false,
+    "output": "",
+    "finished_at": 7
+   },
+   8
+  ],
+  [
+   "agentCommand",
+   "a1",
+   "c1"
+  ],
+  [
+   "agentCommand",
+   "a1",
+   "c3"
+  ],
+  [
+   "agentCommand",
+   "a3",
+   "c3"
+  ],
+  [
+   "getCommand",
+   "c1"
+  ],
+  [
+   "getCommand",
+   "zz"
+  ],
+  [
+   "listCommands",
+   null
+  ],
+  [
+   "listCommands",
+   "a1"
+  ],
+  [
+   "listCommands",
+   "zz"
+  ],
+  [
+   "insertCommand",
+   {
+    "id": "c5",
+    "agent_id": "a3",
+    "kind": "run",
+    "module": null,
+    "args": "{}",
+    "created_at": 1,
+    "expires_at": 200,
+    "secret": "late"
+   }
+  ],
+  [
+   "clearExpiredSecrets",
+   150
+  ],
+  [
+   "clearExpiredSecrets",
+   300
+  ],
+  [
+   "listCommands",
+   null
+  ],
+  [
+   "saveReport",
+   {
+    "agent_id": "a1",
+    "name": "n1.example",
+    "lan_ip": "10.0.0.5",
+    "csr": "csr",
+    "spki": "sp1",
+    "agent_not_after": null,
+    "updated_at": 1
+   }
+  ],
+  [
+   "saveReport",
+   {
+    "agent_id": "a2",
+    "name": "n2.example",
+    "lan_ip": "10.0.0.5",
+    "csr": "csr",
+    "spki": "sp2",
+    "agent_not_after": 999,
+    "updated_at": 2
+   }
+  ],
+  [
+   "saveReport",
+   {
+    "agent_id": "a3",
+    "name": "n3.example",
+    "lan_ip": "10.0.0.5",
+    "csr": "csr",
+    "spki": "sp3",
+    "agent_not_after": null,
+    "updated_at": 3
+   }
+  ],
+  [
+   "setDnsIp",
+   "a1",
+   "1.2.3.4"
+  ],
+  [
+   "setDnsIp",
+   "a1",
+   "5.6.7.8"
+  ],
+  [
+   "setDnsIp",
+   "zz",
+   "9.9.9.9"
+  ],
+  [
+   "getEdgeCert",
+   "a1"
+  ],
+  [
+   "saveCert",
+   "a1",
+   "PEM",
+   "csp",
+   5000
+  ],
+  [
+   "saveCert",
+   "a3",
+   "PEM3",
+   "cs3",
+   0
+  ],
+  [
+   "saveCert",
+   "zz",
+   "P",
+   "s",
+   1
+  ],
+  [
+   "getEdgeCert",
+   "a3"
+  ],
+  [
+   "setCommand",
+   "a1",
+   "cmd1"
+  ],
+  [
+   "setCommand",
+   "a3",
+   "cmd2"
+  ],
+  [
+   "setCommand",
+   "zz",
+   "cmd3"
+  ],
+  [
+   "setCommand",
+   "a1",
+   ""
+  ],
+  [
+   "liveEdgeCerts"
+  ],
+  [
+   "saveCert",
+   "a2",
+   "PEM2",
+   "cs2",
+   10
+  ],
+  [
+   "setCommand",
+   "a2",
+   "c9"
+  ],
+  [
+   "liveEdgeCerts"
+  ]
+ ],
+ "out": [
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "id": "s1",
+    "agent_id": "a1",
+    "run_id": "r1",
+    "trigger": "cron",
+    "started_at": 28,
+    "finished_at": 29,
+    "agent_version": "1.0.0",
+    "summary_json": "",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 30
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": [
+    {
+     "id": "x20",
+     "agent_id": "a2",
+     "run_id": "q20",
+     "trigger": "manual",
+     "started_at": 100,
+     "finished_at": 101,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 102
+    },
+    {
+     "id": "x17",
+     "agent_id": "a2",
+     "run_id": "q17",
+     "trigger": "manual",
+     "started_at": 100,
+     "finished_at": 101,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 102
+    },
+    {
+     "id": "x14",
+     "agent_id": "a2",
+     "run_id": "q14",
+     "trigger": "manual",
+     "started_at": 100,
+     "finished_at": 101,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 102
+    },
+    {
+     "id": "x11",
+     "agent_id": "a2",
+     "run_id": "q11",
+     "trigger": "manual",
+     "started_at": 100,
+     "finished_at": 101,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 102
+    },
+    {
+     "id": "x08",
+     "agent_id": "a2",
+     "run_id": "q8",
+     "trigger": "manual",
+     "started_at": 100,
+     "finished_at": 101,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 102
+    },
+    {
+     "id": "x05",
+     "agent_id": "a2",
+     "run_id": "q5",
+     "trigger": "manual",
+     "started_at": 100,
+     "finished_at": 101,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 102
+    },
+    {
+     "id": "x02",
+     "agent_id": "a2",
+     "run_id": "q2",
+     "trigger": "manual",
+     "started_at": 100,
+     "finished_at": 101,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 102
+    },
+    {
+     "id": "x19",
+     "agent_id": "a2",
+     "run_id": "q19",
+     "trigger": "manual",
+     "started_at": 99,
+     "finished_at": 100,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 101
+    },
+    {
+     "id": "x16",
+     "agent_id": "a2",
+     "run_id": "q16",
+     "trigger": "manual",
+     "started_at": 99,
+     "finished_at": 100,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 101
+    },
+    {
+     "id": "x13",
+     "agent_id": "a2",
+     "run_id": "q13",
+     "trigger": "manual",
+     "started_at": 99,
+     "finished_at": 100,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 101
+    },
+    {
+     "id": "x10",
+     "agent_id": "a2",
+     "run_id": "q10",
+     "trigger": "manual",
+     "started_at": 99,
+     "finished_at": 100,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 101
+    },
+    {
+     "id": "x07",
+     "agent_id": "a2",
+     "run_id": "q7",
+     "trigger": "manual",
+     "started_at": 99,
+     "finished_at": 100,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 101
+    },
+    {
+     "id": "x04",
+     "agent_id": "a2",
+     "run_id": "q4",
+     "trigger": "manual",
+     "started_at": 99,
+     "finished_at": 100,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 101
+    },
+    {
+     "id": "x01",
+     "agent_id": "a2",
+     "run_id": "q1",
+     "trigger": "manual",
+     "started_at": 99,
+     "finished_at": 100,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 101
+    },
+    {
+     "id": "x21",
+     "agent_id": "a2",
+     "run_id": "q21",
+     "trigger": "manual",
+     "started_at": 98,
+     "finished_at": 99,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 100
+    },
+    {
+     "id": "x18",
+     "agent_id": "a2",
+     "run_id": "q18",
+     "trigger": "manual",
+     "started_at": 98,
+     "finished_at": 99,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 100
+    },
+    {
+     "id": "x15",
+     "agent_id": "a2",
+     "run_id": "q15",
+     "trigger": "manual",
+     "started_at": 98,
+     "finished_at": 99,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 100
+    },
+    {
+     "id": "x12",
+     "agent_id": "a2",
+     "run_id": "q12",
+     "trigger": "manual",
+     "started_at": 98,
+     "finished_at": 99,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 100
+    },
+    {
+     "id": "x09",
+     "agent_id": "a2",
+     "run_id": "q9",
+     "trigger": "manual",
+     "started_at": 98,
+     "finished_at": 99,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 100
+    },
+    {
+     "id": "x06",
+     "agent_id": "a2",
+     "run_id": "q6",
+     "trigger": "manual",
+     "started_at": 98,
+     "finished_at": 99,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 100
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": "s1",
+     "agent_id": "a1",
+     "run_id": "r1",
+     "trigger": "cron",
+     "started_at": 28,
+     "finished_at": 29,
+     "agent_version": "1.0.0",
+     "summary_json": "",
+     "received_at": 30
+    },
+    {
+     "id": "s2",
+     "agent_id": "a1",
+     "run_id": "r2",
+     "trigger": "manual",
+     "started_at": 18,
+     "finished_at": 19,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "received_at": 20
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": [
+    {
+     "id": "s1",
+     "agent_id": "a1",
+     "run_id": "r1",
+     "trigger": "cron",
+     "started_at": 28,
+     "finished_at": 29,
+     "agent_version": "1.0.0",
+     "summary_json": "",
+     "checks_json": "[{\"n\":\"a\"}]",
+     "received_at": 30,
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "hostname": "h1"
+    },
+    {
+     "id": "x20",
+     "agent_id": "a2",
+     "run_id": "q20",
+     "trigger": "manual",
+     "started_at": 100,
+     "finished_at": 101,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "checks_json": "[{\"n\":\"a\"}]",
+     "received_at": 102,
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "hostname": "h2"
+    },
+    {
+     "id": "s3",
+     "agent_id": "a3",
+     "run_id": "r1",
+     "trigger": "manual",
+     "started_at": 3,
+     "finished_at": 4,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "checks_json": "[{\"n\":\"a\"}]",
+     "received_at": 5,
+     "tenant_id": "t1",
+     "site_id": "s2",
+     "hostname": "h0"
+    }
+   ]
+  },
+  {
+   "v": null
+  },
+  {
+   "e": "NOT NULL constraint failed: selftest_runs.started_at"
+  },
+  {
+   "v": [
+    {
+     "id": "s1",
+     "agent_id": "a1",
+     "run_id": "r1",
+     "trigger": "cron",
+     "started_at": 28,
+     "finished_at": 29,
+     "agent_version": "1.0.0",
+     "summary_json": "",
+     "checks_json": "[{\"n\":\"a\"}]",
+     "received_at": 30,
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "hostname": "h1"
+    },
+    {
+     "id": "x20",
+     "agent_id": "a2",
+     "run_id": "q20",
+     "trigger": "manual",
+     "started_at": 100,
+     "finished_at": 101,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "checks_json": "[{\"n\":\"a\"}]",
+     "received_at": 102,
+     "tenant_id": "t1",
+     "site_id": "s1",
+     "hostname": "h2"
+    },
+    {
+     "id": "s3",
+     "agent_id": "a3",
+     "run_id": "r1",
+     "trigger": "manual",
+     "started_at": 3,
+     "finished_at": 4,
+     "agent_version": "1.0.0",
+     "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+     "checks_json": "[{\"n\":\"a\"}]",
+     "received_at": 5,
+     "tenant_id": "t1",
+     "site_id": "s2",
+     "hostname": "h0"
+    }
+   ]
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "e": "UNIQUE constraint failed: commands.id"
+  },
+  {
+   "v": {
+    "id": "c2",
+    "agent_id": "a1",
+    "kind": "run",
+    "module": "sync",
+    "args": "{}",
+    "created_at": 3,
+    "expires_at": 50,
+    "delivered_at": null,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": "old"
+   }
+  },
+  {
+   "v": [
+    {
+     "id": "c1",
+     "agent_id": "a1",
+     "kind": "run",
+     "module": null,
+     "args": "{}",
+     "created_at": 5,
+     "expires_at": 1000,
+     "delivered_at": 100,
+     "result_ok": null,
+     "result_output": null,
+     "finished_at": null,
+     "result_at": null,
+     "secret": "{\"K\":\"V\"}"
+    },
+    {
+     "id": "c4",
+     "agent_id": "a1",
+     "kind": "run",
+     "module": null,
+     "args": "{}",
+     "created_at": 5,
+     "expires_at": 1000,
+     "delivered_at": 100,
+     "result_ok": null,
+     "result_output": null,
+     "finished_at": null,
+     "result_at": null,
+     "secret": null
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": []
+  },
+  {
+   "v": {
+    "id": "c1",
+    "agent_id": "a1",
+    "kind": "run",
+    "module": null,
+    "args": "{}",
+    "created_at": 5,
+    "expires_at": 1000,
+    "delivered_at": 100,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": null
+   }
+  },
+  {
+   "v": {
+    "id": "c2",
+    "agent_id": "a1",
+    "kind": "run",
+    "module": "sync",
+    "args": "{}",
+    "created_at": 3,
+    "expires_at": 50,
+    "delivered_at": null,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": null
+   }
+  },
+  {
+   "v": "saved"
+  },
+  {
+   "v": "duplicate"
+  },
+  {
+   "v": "not_found"
+  },
+  {
+   "v": "not_found"
+  },
+  {
+   "v": "saved"
+  },
+  {
+   "v": {
+    "id": "c1",
+    "agent_id": "a1",
+    "kind": "run",
+    "module": null,
+    "args": "{}",
+    "created_at": 5,
+    "expires_at": 1000,
+    "delivered_at": 100,
+    "result_ok": 1,
+    "result_output": "out ü",
+    "finished_at": 101,
+    "result_at": 102,
+    "secret": null
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "id": "c3",
+    "agent_id": "a3",
+    "kind": "run",
+    "module": null,
+    "args": "{}",
+    "created_at": 1,
+    "expires_at": 1000,
+    "delivered_at": null,
+    "result_ok": 0,
+    "result_output": "",
+    "finished_at": 7,
+    "result_at": 8,
+    "secret": null
+   }
+  },
+  {
+   "v": {
+    "id": "c1",
+    "agent_id": "a1",
+    "kind": "run",
+    "module": null,
+    "args": "{}",
+    "created_at": 5,
+    "expires_at": 1000,
+    "delivered_at": 100,
+    "result_ok": 1,
+    "result_output": "out ü",
+    "finished_at": 101,
+    "result_at": 102,
+    "secret": null
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": [
+    {
+     "id": "c1",
+     "agent_id": "a1",
+     "kind": "run",
+     "module": null,
+     "args": "{}",
+     "created_at": 5,
+     "expires_at": 1000,
+     "delivered_at": 100,
+     "result_ok": 1,
+     "result_output": "out ü",
+     "finished_at": 101,
+     "result_at": 102,
+     "secret": null
+    },
+    {
+     "id": "c4",
+     "agent_id": "a1",
+     "kind": "run",
+     "module": null,
+     "args": "{}",
+     "created_at": 5,
+     "expires_at": 1000,
+     "delivered_at": 100,
+     "result_ok": null,
+     "result_output": null,
+     "finished_at": null,
+     "result_at": null,
+     "secret": null
+    },
+    {
+     "id": "c2",
+     "agent_id": "a1",
+     "kind": "run",
+     "module": "sync",
+     "args": "{}",
+     "created_at": 3,
+     "expires_at": 50,
+     "delivered_at": null,
+     "result_ok": null,
+     "result_output": null,
+     "finished_at": null,
+     "result_at": null,
+     "secret": null
+    },
+    {
+     "id": "c3",
+     "agent_id": "a3",
+     "kind": "run",
+     "module": null,
+     "args": "{}",
+     "created_at": 1,
+     "expires_at": 1000,
+     "delivered_at": null,
+     "result_ok": 0,
+     "result_output": "",
+     "finished_at": 7,
+     "result_at": 8,
+     "secret": null
+    }
+   ]
+  },
+  {
+   "v": [
+    {
+     "id": "c1",
+     "agent_id": "a1",
+     "kind": "run",
+     "module": null,
+     "args": "{}",
+     "created_at": 5,
+     "expires_at": 1000,
+     "delivered_at": 100,
+     "result_ok": 1,
+     "result_output": "out ü",
+     "finished_at": 101,
+     "result_at": 102,
+     "secret": null
+    },
+    {
+     "id": "c4",
+     "agent_id": "a1",
+     "kind": "run",
+     "module": null,
+     "args": "{}",
+     "created_at": 5,
+     "expires_at": 1000,
+     "delivered_at": 100,
+     "result_ok": null,
+     "result_output": null,
+     "finished_at": null,
+     "result_at": null,
+     "secret": null
+    },
+    {
+     "id": "c2",
+     "agent_id": "a1",
+     "kind": "run",
+     "module": "sync",
+     "args": "{}",
+     "created_at": 3,
+     "expires_at": 50,
+     "delivered_at": null,
+     "result_ok": null,
+     "result_output": null,
+     "finished_at": null,
+     "result_at": null,
+     "secret": null
+    }
+   ]
+  },
+  {
+   "v": []
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": [
+    {
+     "id": "c1",
+     "agent_id": "a1",
+     "kind": "run",
+     "module": null,
+     "args": "{}",
+     "created_at": 5,
+     "expires_at": 1000,
+     "delivered_at": 100,
+     "result_ok": 1,
+     "result_output": "out ü",
+     "finished_at": 101,
+     "result_at": 102,
+     "secret": null
+    },
+    {
+     "id": "c4",
+     "agent_id": "a1",
+     "kind": "run",
+     "module": null,
+     "args": "{}",
+     "created_at": 5,
+     "expires_at": 1000,
+     "delivered_at": 100,
+     "result_ok": null,
+     "result_output": null,
+     "finished_at": null,
+     "result_at": null,
+     "secret": null
+    },
+    {
+     "id": "c2",
+     "agent_id": "a1",
+     "kind": "run",
+     "module": "sync",
+     "args": "{}",
+     "created_at": 3,
+     "expires_at": 50,
+     "delivered_at": null,
+     "result_ok": null,
+     "result_output": null,
+     "finished_at": null,
+     "result_at": null,
+     "secret": null
+    },
+    {
+     "id": "c3",
+     "agent_id": "a3",
+     "kind": "run",
+     "module": null,
+     "args": "{}",
+     "created_at": 1,
+     "expires_at": 1000,
+     "delivered_at": null,
+     "result_ok": 0,
+     "result_output": "",
+     "finished_at": 7,
+     "result_at": 8,
+     "secret": null
+    },
+    {
+     "id": "c5",
+     "agent_id": "a3",
+     "kind": "run",
+     "module": null,
+     "args": "{}",
+     "created_at": 1,
+     "expires_at": 200,
+     "delivered_at": null,
+     "result_ok": null,
+     "result_output": null,
+     "finished_at": null,
+     "result_at": null,
+     "secret": null
+    }
+   ]
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "agent_id": "a1",
+    "name": "n1.example",
+    "lan_ip": "10.0.0.5",
+    "csr": "csr",
+    "spki": "sp1",
+    "dns_ip": "5.6.7.8",
+    "cert_pem": null,
+    "cert_spki": null,
+    "not_after": null,
+    "agent_not_after": null,
+    "command_id": null,
+    "last_error": null,
+    "next_attempt_at": 0,
+    "updated_at": 1
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "agent_id": "a3",
+    "name": "n3.example",
+    "lan_ip": "10.0.0.5",
+    "csr": "csr",
+    "spki": "sp3",
+    "dns_ip": null,
+    "cert_pem": "PEM3",
+    "cert_spki": "cs3",
+    "not_after": 0,
+    "agent_not_after": null,
+    "command_id": null,
+    "last_error": null,
+    "next_attempt_at": 0,
+    "updated_at": 3
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": [
+    {
+     "agent_id": "a3",
+     "name": "n3.example",
+     "lan_ip": "10.0.0.5",
+     "csr": "csr",
+     "spki": "sp3",
+     "dns_ip": null,
+     "cert_pem": "PEM3",
+     "cert_spki": "cs3",
+     "not_after": 0,
+     "agent_not_after": null,
+     "command_id": "cmd2",
+     "last_error": null,
+     "next_attempt_at": 0,
+     "updated_at": 3
+    },
+    {
+     "agent_id": "a1",
+     "name": "n1.example",
+     "lan_ip": "10.0.0.5",
+     "csr": "csr",
+     "spki": "sp1",
+     "dns_ip": "5.6.7.8",
+     "cert_pem": "PEM",
+     "cert_spki": "csp",
+     "not_after": 5000,
+     "agent_not_after": null,
+     "command_id": "",
+     "last_error": null,
+     "next_attempt_at": 0,
+     "updated_at": 1
+    }
+   ]
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": [
+    {
+     "agent_id": "a3",
+     "name": "n3.example",
+     "lan_ip": "10.0.0.5",
+     "csr": "csr",
+     "spki": "sp3",
+     "dns_ip": null,
+     "cert_pem": "PEM3",
+     "cert_spki": "cs3",
+     "not_after": 0,
+     "agent_not_after": null,
+     "command_id": "cmd2",
+     "last_error": null,
+     "next_attempt_at": 0,
+     "updated_at": 3
+    },
+    {
+     "agent_id": "a1",
+     "name": "n1.example",
+     "lan_ip": "10.0.0.5",
+     "csr": "csr",
+     "spki": "sp1",
+     "dns_ip": "5.6.7.8",
+     "cert_pem": "PEM",
+     "cert_spki": "csp",
+     "not_after": 5000,
+     "agent_not_after": null,
+     "command_id": "",
+     "last_error": null,
+     "next_attempt_at": 0,
+     "updated_at": 1
+    }
+   ]
+  }
+ ],
+ "log": [
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"s1\",\"a1\",\"r1\",\"manual\",8,9,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",10]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a1\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"s2\",\"a1\",\"r2\",\"manual\",18,19,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",20]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a1\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"s1b\",\"a1\",\"r1\",\"cron\",28,29,\"1.0.0\",\"\",\"[{\\\"n\\\":\\\"a\\\"}]\",30]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a1\",20]",
+  "batch",
+  "SELECT * FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT 1",
+  "[\"a1\"]",
+  "SELECT * FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT 1",
+  "[\"zz\"]",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"s3\",\"a3\",\"r1\",\"manual\",3,4,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",5]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a3\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x00\",\"a2\",\"q0\",\"manual\",98,99,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",100]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x01\",\"a2\",\"q1\",\"manual\",99,100,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",101]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x02\",\"a2\",\"q2\",\"manual\",100,101,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",102]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x03\",\"a2\",\"q3\",\"manual\",98,99,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",100]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x04\",\"a2\",\"q4\",\"manual\",99,100,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",101]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x05\",\"a2\",\"q5\",\"manual\",100,101,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",102]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x06\",\"a2\",\"q6\",\"manual\",98,99,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",100]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x07\",\"a2\",\"q7\",\"manual\",99,100,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",101]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x08\",\"a2\",\"q8\",\"manual\",100,101,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",102]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x09\",\"a2\",\"q9\",\"manual\",98,99,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",100]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x10\",\"a2\",\"q10\",\"manual\",99,100,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",101]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x11\",\"a2\",\"q11\",\"manual\",100,101,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",102]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x12\",\"a2\",\"q12\",\"manual\",98,99,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",100]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x13\",\"a2\",\"q13\",\"manual\",99,100,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",101]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x14\",\"a2\",\"q14\",\"manual\",100,101,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",102]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x15\",\"a2\",\"q15\",\"manual\",98,99,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",100]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x16\",\"a2\",\"q16\",\"manual\",99,100,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",101]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x17\",\"a2\",\"q17\",\"manual\",100,101,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",102]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x18\",\"a2\",\"q18\",\"manual\",98,99,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",100]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x19\",\"a2\",\"q19\",\"manual\",99,100,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",101]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x20\",\"a2\",\"q20\",\"manual\",100,101,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",102]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"x21\",\"a2\",\"q21\",\"manual\",98,99,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",100]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a2\",20]",
+  "batch",
+  "SELECT id, agent_id, run_id, trigger, started_at, finished_at, agent_version, summary_json, received_at\n               FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC",
+  "[\"a2\"]",
+  "SELECT id, agent_id, run_id, trigger, started_at, finished_at, agent_version, summary_json, received_at\n               FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC",
+  "[\"a1\"]",
+  "SELECT id, agent_id, run_id, trigger, started_at, finished_at, agent_version, summary_json, received_at\n               FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC",
+  "[\"zz\"]",
+  "SELECT s.*, a.tenant_id, a.site_id, a.hostname\n               FROM selftest_runs s JOIN agents a ON a.id = s.agent_id\n               WHERE s.id = (SELECT id FROM selftest_runs WHERE agent_id = s.agent_id ORDER BY received_at DESC, id DESC LIMIT 1)\n               ORDER BY a.tenant_id, a.site_id, a.hostname",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"s9\",\"nobody\",\"r1\",\"manual\",-1,0,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",1]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"nobody\",20]",
+  "batch",
+  "INSERT INTO selftest_runs (id, agent_id, run_id, trigger, started_at, finished_at, agent_version,\n                                    summary_json, checks_json, received_at)\n         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)\n         ON CONFLICT (agent_id, run_id) DO UPDATE SET\n           trigger = excluded.trigger, started_at = excluded.started_at, finished_at = excluded.finished_at,\n           agent_version = excluded.agent_version, summary_json = excluded.summary_json,\n           checks_json = excluded.checks_json, received_at = excluded.received_at",
+  "[\"s4\",\"a1\",\"r4\",\"manual\",null,39,\"1.0.0\",\"{\\\"ok\\\":1,\\\"ü\\\":\\\"\\u0000x\\\"}\",\"[{\\\"n\\\":\\\"a\\\"}]\",40]",
+  "DELETE FROM selftest_runs WHERE agent_id = ?1 AND id NOT IN (\n           SELECT id FROM selftest_runs WHERE agent_id = ?1 ORDER BY received_at DESC, id DESC LIMIT ?2)",
+  "[\"a1\",20]",
+  "batch",
+  "SELECT s.*, a.tenant_id, a.site_id, a.hostname\n               FROM selftest_runs s JOIN agents a ON a.id = s.agent_id\n               WHERE s.id = (SELECT id FROM selftest_runs WHERE agent_id = s.agent_id ORDER BY received_at DESC, id DESC LIMIT 1)\n               ORDER BY a.tenant_id, a.site_id, a.hostname",
+  "INSERT INTO commands (id, agent_id, kind, module, args, created_at, expires_at, secret)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"c1\",\"a1\",\"run\",null,\"{}\",5,1000,\"{\\\"K\\\":\\\"V\\\"}\"]",
+  "INSERT INTO commands (id, agent_id, kind, module, args, created_at, expires_at, secret)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"c2\",\"a1\",\"run\",\"sync\",\"{}\",3,50,\"old\"]",
+  "INSERT INTO commands (id, agent_id, kind, module, args, created_at, expires_at, secret)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"c3\",\"a3\",\"run\",null,\"{}\",1,1000,null]",
+  "INSERT INTO commands (id, agent_id, kind, module, args, created_at, expires_at, secret)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"c4\",\"a1\",\"run\",null,\"{}\",5,1000,null]",
+  "INSERT INTO commands (id, agent_id, kind, module, args, created_at, expires_at, secret)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"c1\",\"a1\",\"run\",null,\"{}\",1,1000,null]",
+  "SELECT * FROM commands WHERE id = ?1",
+  "[\"c2\"]",
+  "UPDATE commands SET delivered_at = ?2\n         WHERE agent_id = ?1 AND delivered_at IS NULL AND expires_at > ?2\n         RETURNING *",
+  "[\"a1\",100]",
+  "UPDATE commands SET secret = NULL WHERE agent_id = ?1 AND secret IS NOT NULL AND (delivered_at IS NOT NULL OR expires_at <= ?2)",
+  "[\"a1\",100]",
+  "batch",
+  "UPDATE commands SET delivered_at = ?2\n         WHERE agent_id = ?1 AND delivered_at IS NULL AND expires_at > ?2\n         RETURNING *",
+  "[\"a1\",100]",
+  "UPDATE commands SET secret = NULL WHERE agent_id = ?1 AND secret IS NOT NULL AND (delivered_at IS NOT NULL OR expires_at <= ?2)",
+  "[\"a1\",100]",
+  "batch",
+  "UPDATE commands SET delivered_at = ?2\n         WHERE agent_id = ?1 AND delivered_at IS NULL AND expires_at > ?2\n         RETURNING *",
+  "[\"zz\",100]",
+  "UPDATE commands SET secret = NULL WHERE agent_id = ?1 AND secret IS NOT NULL AND (delivered_at IS NOT NULL OR expires_at <= ?2)",
+  "[\"zz\",100]",
+  "batch",
+  "SELECT * FROM commands WHERE id = ?1",
+  "[\"c1\"]",
+  "SELECT * FROM commands WHERE id = ?1",
+  "[\"c2\"]",
+  "UPDATE commands SET result_ok = ?3, result_output = ?4, finished_at = ?5, result_at = ?6\n       WHERE id = ?1 AND agent_id = ?2 AND result_at IS NULL",
+  "[\"c1\",\"a1\",1,\"out ü\",101,102]",
+  "UPDATE commands SET result_ok = ?3, result_output = ?4, finished_at = ?5, result_at = ?6\n       WHERE id = ?1 AND agent_id = ?2 AND result_at IS NULL",
+  "[\"c1\",\"a1\",0,\"again\",103,104]",
+  "SELECT 1 AS x FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"c1\",\"a1\"]",
+  "UPDATE commands SET result_ok = ?3, result_output = ?4, finished_at = ?5, result_at = ?6\n       WHERE id = ?1 AND agent_id = ?2 AND result_at IS NULL",
+  "[\"zz\",\"a1\",0,\"x\",1,2]",
+  "SELECT 1 AS x FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"zz\",\"a1\"]",
+  "UPDATE commands SET result_ok = ?3, result_output = ?4, finished_at = ?5, result_at = ?6\n       WHERE id = ?1 AND agent_id = ?2 AND result_at IS NULL",
+  "[\"c3\",\"a1\",1,\"x\",1,2]",
+  "SELECT 1 AS x FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"c3\",\"a1\"]",
+  "UPDATE commands SET result_ok = ?3, result_output = ?4, finished_at = ?5, result_at = ?6\n       WHERE id = ?1 AND agent_id = ?2 AND result_at IS NULL",
+  "[\"c3\",\"a3\",0,\"\",7,8]",
+  "SELECT * FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"c1\",\"a1\"]",
+  "SELECT * FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"c3\",\"a1\"]",
+  "SELECT * FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"c3\",\"a3\"]",
+  "SELECT * FROM commands WHERE id = ?1",
+  "[\"c1\"]",
+  "SELECT * FROM commands WHERE id = ?1",
+  "[\"zz\"]",
+  "SELECT * FROM commands WHERE (?1 IS NULL OR agent_id = ?1) ORDER BY created_at DESC LIMIT 500",
+  "[null]",
+  "SELECT * FROM commands WHERE (?1 IS NULL OR agent_id = ?1) ORDER BY created_at DESC LIMIT 500",
+  "[\"a1\"]",
+  "SELECT * FROM commands WHERE (?1 IS NULL OR agent_id = ?1) ORDER BY created_at DESC LIMIT 500",
+  "[\"zz\"]",
+  "INSERT INTO commands (id, agent_id, kind, module, args, created_at, expires_at, secret)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"c5\",\"a3\",\"run\",null,\"{}\",1,200,\"late\"]",
+  "UPDATE commands SET secret = NULL WHERE secret IS NOT NULL AND expires_at <= ?1",
+  "[150]",
+  "UPDATE commands SET secret = NULL WHERE secret IS NOT NULL AND expires_at <= ?1",
+  "[300]",
+  "SELECT * FROM commands WHERE (?1 IS NULL OR agent_id = ?1) ORDER BY created_at DESC LIMIT 500",
+  "[null]",
+  "INSERT INTO edge_certs (agent_id, name, lan_ip, csr, spki, agent_not_after, updated_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)\n       ON CONFLICT(agent_id) DO UPDATE SET\n         next_attempt_at = CASE WHEN edge_certs.spki <> excluded.spki OR edge_certs.name <> excluded.name THEN 0 ELSE edge_certs.next_attempt_at END,\n         dns_ip = CASE WHEN edge_certs.name <> excluded.name THEN NULL ELSE edge_certs.dns_ip END,\n         cert_pem = CASE WHEN edge_certs.name <> excluded.name THEN NULL ELSE edge_certs.cert_pem END,\n         name = excluded.name, lan_ip = excluded.lan_ip, csr = excluded.csr, spki = excluded.spki,\n         agent_not_after = excluded.agent_not_after, updated_at = excluded.updated_at",
+  "[\"a1\",\"n1.example\",\"10.0.0.5\",\"csr\",\"sp1\",null,1]",
+  "INSERT INTO edge_certs (agent_id, name, lan_ip, csr, spki, agent_not_after, updated_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)\n       ON CONFLICT(agent_id) DO UPDATE SET\n         next_attempt_at = CASE WHEN edge_certs.spki <> excluded.spki OR edge_certs.name <> excluded.name THEN 0 ELSE edge_certs.next_attempt_at END,\n         dns_ip = CASE WHEN edge_certs.name <> excluded.name THEN NULL ELSE edge_certs.dns_ip END,\n         cert_pem = CASE WHEN edge_certs.name <> excluded.name THEN NULL ELSE edge_certs.cert_pem END,\n         name = excluded.name, lan_ip = excluded.lan_ip, csr = excluded.csr, spki = excluded.spki,\n         agent_not_after = excluded.agent_not_after, updated_at = excluded.updated_at",
+  "[\"a2\",\"n2.example\",\"10.0.0.5\",\"csr\",\"sp2\",999,2]",
+  "INSERT INTO edge_certs (agent_id, name, lan_ip, csr, spki, agent_not_after, updated_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)\n       ON CONFLICT(agent_id) DO UPDATE SET\n         next_attempt_at = CASE WHEN edge_certs.spki <> excluded.spki OR edge_certs.name <> excluded.name THEN 0 ELSE edge_certs.next_attempt_at END,\n         dns_ip = CASE WHEN edge_certs.name <> excluded.name THEN NULL ELSE edge_certs.dns_ip END,\n         cert_pem = CASE WHEN edge_certs.name <> excluded.name THEN NULL ELSE edge_certs.cert_pem END,\n         name = excluded.name, lan_ip = excluded.lan_ip, csr = excluded.csr, spki = excluded.spki,\n         agent_not_after = excluded.agent_not_after, updated_at = excluded.updated_at",
+  "[\"a3\",\"n3.example\",\"10.0.0.5\",\"csr\",\"sp3\",null,3]",
+  "UPDATE edge_certs SET dns_ip = ?2 WHERE agent_id = ?1",
+  "[\"a1\",\"1.2.3.4\"]",
+  "UPDATE edge_certs SET dns_ip = ?2 WHERE agent_id = ?1",
+  "[\"a1\",\"5.6.7.8\"]",
+  "UPDATE edge_certs SET dns_ip = ?2 WHERE agent_id = ?1",
+  "[\"zz\",\"9.9.9.9\"]",
+  "SELECT * FROM edge_certs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "UPDATE edge_certs SET cert_pem = ?2, cert_spki = ?3, not_after = ?4, command_id = NULL, last_error = NULL, next_attempt_at = 0 WHERE agent_id = ?1",
+  "[\"a1\",\"PEM\",\"csp\",5000]",
+  "UPDATE edge_certs SET cert_pem = ?2, cert_spki = ?3, not_after = ?4, command_id = NULL, last_error = NULL, next_attempt_at = 0 WHERE agent_id = ?1",
+  "[\"a3\",\"PEM3\",\"cs3\",0]",
+  "UPDATE edge_certs SET cert_pem = ?2, cert_spki = ?3, not_after = ?4, command_id = NULL, last_error = NULL, next_attempt_at = 0 WHERE agent_id = ?1",
+  "[\"zz\",\"P\",\"s\",1]",
+  "SELECT * FROM edge_certs WHERE agent_id = ?1",
+  "[\"a3\"]",
+  "UPDATE edge_certs SET command_id = ?2 WHERE agent_id = ?1",
+  "[\"a1\",\"cmd1\"]",
+  "UPDATE edge_certs SET command_id = ?2 WHERE agent_id = ?1",
+  "[\"a3\",\"cmd2\"]",
+  "UPDATE edge_certs SET command_id = ?2 WHERE agent_id = ?1",
+  "[\"zz\",\"cmd3\"]",
+  "UPDATE edge_certs SET command_id = ?2 WHERE agent_id = ?1",
+  "[\"a1\",\"\"]",
+  "SELECT e.* FROM edge_certs e JOIN agents a ON a.id = e.agent_id WHERE a.revoked_at IS NULL ORDER BY e.not_after IS NOT NULL, e.not_after",
+  "UPDATE edge_certs SET cert_pem = ?2, cert_spki = ?3, not_after = ?4, command_id = NULL, last_error = NULL, next_attempt_at = 0 WHERE agent_id = ?1",
+  "[\"a2\",\"PEM2\",\"cs2\",10]",
+  "UPDATE edge_certs SET command_id = ?2 WHERE agent_id = ?1",
+  "[\"a2\",\"c9\"]",
+  "SELECT e.* FROM edge_certs e JOIN agents a ON a.id = e.agent_id WHERE a.revoked_at IS NULL ORDER BY e.not_after IS NOT NULL, e.not_after"
+ ],
+ "dump": {
+  "selftest_runs": [
+   {
+    "id": "s1",
+    "agent_id": "a1",
+    "run_id": "r1",
+    "trigger": "cron",
+    "started_at": 28,
+    "finished_at": 29,
+    "agent_version": "1.0.0",
+    "summary_json": "",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 30
+   },
+   {
+    "id": "s2",
+    "agent_id": "a1",
+    "run_id": "r2",
+    "trigger": "manual",
+    "started_at": 18,
+    "finished_at": 19,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 20
+   },
+   {
+    "id": "s3",
+    "agent_id": "a3",
+    "run_id": "r1",
+    "trigger": "manual",
+    "started_at": 3,
+    "finished_at": 4,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 5
+   },
+   {
+    "id": "s9",
+    "agent_id": "nobody",
+    "run_id": "r1",
+    "trigger": "manual",
+    "started_at": -1,
+    "finished_at": 0,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 1
+   },
+   {
+    "id": "x01",
+    "agent_id": "a2",
+    "run_id": "q1",
+    "trigger": "manual",
+    "started_at": 99,
+    "finished_at": 100,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 101
+   },
+   {
+    "id": "x02",
+    "agent_id": "a2",
+    "run_id": "q2",
+    "trigger": "manual",
+    "started_at": 100,
+    "finished_at": 101,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 102
+   },
+   {
+    "id": "x04",
+    "agent_id": "a2",
+    "run_id": "q4",
+    "trigger": "manual",
+    "started_at": 99,
+    "finished_at": 100,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 101
+   },
+   {
+    "id": "x05",
+    "agent_id": "a2",
+    "run_id": "q5",
+    "trigger": "manual",
+    "started_at": 100,
+    "finished_at": 101,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 102
+   },
+   {
+    "id": "x06",
+    "agent_id": "a2",
+    "run_id": "q6",
+    "trigger": "manual",
+    "started_at": 98,
+    "finished_at": 99,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 100
+   },
+   {
+    "id": "x07",
+    "agent_id": "a2",
+    "run_id": "q7",
+    "trigger": "manual",
+    "started_at": 99,
+    "finished_at": 100,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 101
+   },
+   {
+    "id": "x08",
+    "agent_id": "a2",
+    "run_id": "q8",
+    "trigger": "manual",
+    "started_at": 100,
+    "finished_at": 101,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 102
+   },
+   {
+    "id": "x09",
+    "agent_id": "a2",
+    "run_id": "q9",
+    "trigger": "manual",
+    "started_at": 98,
+    "finished_at": 99,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 100
+   },
+   {
+    "id": "x10",
+    "agent_id": "a2",
+    "run_id": "q10",
+    "trigger": "manual",
+    "started_at": 99,
+    "finished_at": 100,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 101
+   },
+   {
+    "id": "x11",
+    "agent_id": "a2",
+    "run_id": "q11",
+    "trigger": "manual",
+    "started_at": 100,
+    "finished_at": 101,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 102
+   },
+   {
+    "id": "x12",
+    "agent_id": "a2",
+    "run_id": "q12",
+    "trigger": "manual",
+    "started_at": 98,
+    "finished_at": 99,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 100
+   },
+   {
+    "id": "x13",
+    "agent_id": "a2",
+    "run_id": "q13",
+    "trigger": "manual",
+    "started_at": 99,
+    "finished_at": 100,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 101
+   },
+   {
+    "id": "x14",
+    "agent_id": "a2",
+    "run_id": "q14",
+    "trigger": "manual",
+    "started_at": 100,
+    "finished_at": 101,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 102
+   },
+   {
+    "id": "x15",
+    "agent_id": "a2",
+    "run_id": "q15",
+    "trigger": "manual",
+    "started_at": 98,
+    "finished_at": 99,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 100
+   },
+   {
+    "id": "x16",
+    "agent_id": "a2",
+    "run_id": "q16",
+    "trigger": "manual",
+    "started_at": 99,
+    "finished_at": 100,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 101
+   },
+   {
+    "id": "x17",
+    "agent_id": "a2",
+    "run_id": "q17",
+    "trigger": "manual",
+    "started_at": 100,
+    "finished_at": 101,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 102
+   },
+   {
+    "id": "x18",
+    "agent_id": "a2",
+    "run_id": "q18",
+    "trigger": "manual",
+    "started_at": 98,
+    "finished_at": 99,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 100
+   },
+   {
+    "id": "x19",
+    "agent_id": "a2",
+    "run_id": "q19",
+    "trigger": "manual",
+    "started_at": 99,
+    "finished_at": 100,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 101
+   },
+   {
+    "id": "x20",
+    "agent_id": "a2",
+    "run_id": "q20",
+    "trigger": "manual",
+    "started_at": 100,
+    "finished_at": 101,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 102
+   },
+   {
+    "id": "x21",
+    "agent_id": "a2",
+    "run_id": "q21",
+    "trigger": "manual",
+    "started_at": 98,
+    "finished_at": 99,
+    "agent_version": "1.0.0",
+    "summary_json": "{\"ok\":1,\"ü\":\"\u0000x\"}",
+    "checks_json": "[{\"n\":\"a\"}]",
+    "received_at": 100
+   }
+  ],
+  "commands": [
+   {
+    "id": "c1",
+    "agent_id": "a1",
+    "kind": "run",
+    "module": null,
+    "args": "{}",
+    "created_at": 5,
+    "expires_at": 1000,
+    "delivered_at": 100,
+    "result_ok": 1,
+    "result_output": "out ü",
+    "finished_at": 101,
+    "result_at": 102,
+    "secret": null
+   },
+   {
+    "id": "c2",
+    "agent_id": "a1",
+    "kind": "run",
+    "module": "sync",
+    "args": "{}",
+    "created_at": 3,
+    "expires_at": 50,
+    "delivered_at": null,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": null
+   },
+   {
+    "id": "c3",
+    "agent_id": "a3",
+    "kind": "run",
+    "module": null,
+    "args": "{}",
+    "created_at": 1,
+    "expires_at": 1000,
+    "delivered_at": null,
+    "result_ok": 0,
+    "result_output": "",
+    "finished_at": 7,
+    "result_at": 8,
+    "secret": null
+   },
+   {
+    "id": "c4",
+    "agent_id": "a1",
+    "kind": "run",
+    "module": null,
+    "args": "{}",
+    "created_at": 5,
+    "expires_at": 1000,
+    "delivered_at": 100,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": null
+   },
+   {
+    "id": "c5",
+    "agent_id": "a3",
+    "kind": "run",
+    "module": null,
+    "args": "{}",
+    "created_at": 1,
+    "expires_at": 200,
+    "delivered_at": null,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": null
+   }
+  ],
+  "edge_certs": [
+   {
+    "agent_id": "a1",
+    "name": "n1.example",
+    "lan_ip": "10.0.0.5",
+    "csr": "csr",
+    "spki": "sp1",
+    "dns_ip": "5.6.7.8",
+    "cert_pem": "PEM",
+    "cert_spki": "csp",
+    "not_after": 5000,
+    "agent_not_after": null,
+    "command_id": "",
+    "last_error": null,
+    "next_attempt_at": 0,
+    "updated_at": 1
+   },
+   {
+    "agent_id": "a2",
+    "name": "n2.example",
+    "lan_ip": "10.0.0.5",
+    "csr": "csr",
+    "spki": "sp2",
+    "dns_ip": null,
+    "cert_pem": "PEM2",
+    "cert_spki": "cs2",
+    "not_after": 10,
+    "agent_not_after": 999,
+    "command_id": "c9",
+    "last_error": null,
+    "next_attempt_at": 0,
+    "updated_at": 2
+   },
+   {
+    "agent_id": "a3",
+    "name": "n3.example",
+    "lan_ip": "10.0.0.5",
+    "csr": "csr",
+    "spki": "sp3",
+    "dns_ip": null,
+    "cert_pem": "PEM3",
+    "cert_spki": "cs3",
+    "not_after": 0,
+    "agent_not_after": null,
+    "command_id": "cmd2",
+    "last_error": null,
+    "next_attempt_at": 0,
+    "updated_at": 3
+   }
+  ]
+ }
+}

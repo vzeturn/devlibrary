@@ -106,7 +106,11 @@ const LATEST_SNAPSHOTS: &str = r#"SELECT s.* FROM schema_snapshots s
                ORDER BY s.agent_id, s.db_name"#;
 
 /// The statement rounds of op `name`: one round per entry (one statement runs alone, several as a D1 batch).
-pub(super) fn stages<'x>(name: &str, args: &[Arg<'x>], a: &dyn Fn(usize) -> Arg<'x>) -> Option<Vec<Vec<Stmt>>> {
+pub(super) fn stages<'x>(
+    name: &str,
+    args: &[Arg<'x>],
+    a: &dyn Fn(usize) -> Arg<'x>,
+) -> Option<Vec<Vec<Stmt>>> {
     Some(match name {
         "insertAudit" => vec![one(
             Mode::First,
@@ -393,7 +397,11 @@ mod tests {
 
     #[test]
     fn null_arguments_bind_as_null() {
-        let Some(Step::Need(s)) = step_args("listAudit", &[Arg::S("5"), Arg::Null, Arg::Null, Arg::S("10"), Arg::Null], &[]) else {
+        let Some(Step::Need(s)) = step_args(
+            "listAudit",
+            &[Arg::S("5"), Arg::Null, Arg::Null, Arg::S("10"), Arg::Null],
+            &[],
+        ) else {
             panic!("listAudit asks for one statement");
         };
         assert_eq!(s[0].mode, Mode::All);
@@ -482,7 +490,17 @@ mod tests {
             d("0")
         );
         assert_eq!(
-            step_args("insertAudit", &[Arg::S("1"), Arg::S("a"), Arg::S("m"), Arg::S("p"), Arg::Null], &["null"]),
+            step_args(
+                "insertAudit",
+                &[
+                    Arg::S("1"),
+                    Arg::S("a"),
+                    Arg::S("m"),
+                    Arg::S("p"),
+                    Arg::Null
+                ],
+                &["null"]
+            ),
             Some(Step::Fail("admin_audit insert returned no id".into()))
         );
     }
