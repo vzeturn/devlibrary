@@ -1344,8 +1344,32 @@ mod tests {
                 "bo.inventory.handoff.receipt@1",
                 "bo.inventory.get.depletionSettings@1",
                 "bo.inventory.list.depletions@1",
+                "bo.inventory.get.depletionSource@1",
+                "bo.inventory.get.depletionStock@1",
+                "bo.inventory.post.depletion@1",
+                "bo.inventory.reopen.depletion@1",
             ]
         );
+        // RT-3026 slice 3 C: the POS depletion preview of an agent tenant is two reads (SMILE_Bo_InvDepletionSourceRun: the POS source per day;
+        // SMILE_Bo_InvDepletionStockRun: the SMILE_BO stock side and the depletion state), the post and the reopen are keyed writes in one site
+        // transaction (the depletion log row, keyed by the request key / the post row's ReopenKey, makes a replay write nothing).
+        let src = m.lookup("bo.inventory.get.depletionSource").unwrap();
+        assert_eq!((src.kind.as_str(), src.idempotent), ("read", true));
+        let sargs: Vec<&str> = src.calls[0].params.iter().map(|p| p.arg.as_str()).collect();
+        assert_eq!(sargs, ["posDatabase", "hotelId", "fromDate", "toDate"]);
+        let stock = m.lookup("bo.inventory.get.depletionStock").unwrap();
+        assert_eq!(stock.calls[0].proc_name, "SMILE_Bo_InvDepletionStockRun");
+        assert_eq!(stock.calls[0].params.len(), 9);
+        let post = m.lookup("bo.inventory.post.depletion").unwrap();
+        assert_eq!((post.kind.as_str(), post.target_db.as_deref()), ("write", Some("SMILE_BO")));
+        assert_eq!(post.calls[0].proc_name, "SMILE_Bo_InvDepletionPostRun");
+        assert!(post.calls[0].params.iter().any(|p| p.arg == "requestKey"));
+        let reopen = m.lookup("bo.inventory.reopen.depletion").unwrap();
+        let rargs: Vec<&str> = reopen.calls[0].params.iter().map(|p| p.arg.as_str()).collect();
+        assert_eq!(rargs, ["reopenKey", "depletionId", "expectedRowVer", "reason", "hotelId", "actor"]);
+        for p in ["smile_bo_invdepletionsourcerun", "smile_bo_invdepletionstockrun", "smile_bo_invdepletionpostrun", "smile_bo_invdepletionreopenrun"] {
+            assert!(m.allowed(p), "{p}");
+        }
         // RT-3026 slice 3: the stock depletion settings and log reads of an agent tenant are two reads of SMILE_Bo_InvDepletionSettingsRun and
         // SMILE_Bo_InvDepletionsRun (each answers the site script version first); both procs are on the allowlist.
         let ds = m.lookup("bo.inventory.get.depletionSettings").unwrap();
