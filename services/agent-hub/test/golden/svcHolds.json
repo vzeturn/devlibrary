@@ -152,9 +152,11 @@
    }
   },
   {
-   "e": "release_not_found",
-   "c": "HttpError",
-   "s": 404
+   "v": {
+    "e": "release_not_found",
+    "c": "HttpError",
+    "s": 404
+   }
   },
   {
    "v": {
@@ -184,14 +186,18 @@
    "v": null
   },
   {
-   "e": "release_not_paused",
-   "c": "HttpError",
-   "s": 404
+   "v": {
+    "e": "release_not_paused",
+    "c": "HttpError",
+    "s": 404
+   }
   },
   {
-   "e": "release_not_paused",
-   "c": "HttpError",
-   "s": 404
+   "v": {
+    "e": "release_not_paused",
+    "c": "HttpError",
+    "s": 404
+   }
   },
   {
    "v": {
@@ -212,9 +218,11 @@
    }
   },
   {
-   "e": "tenant_not_found",
-   "c": "HttpError",
-   "s": 404
+   "v": {
+    "e": "tenant_not_found",
+    "c": "HttpError",
+    "s": 404
+   }
   },
   {
    "v": {
@@ -288,17 +296,21 @@
    "v": null
   },
   {
-   "e": "hold_not_found",
-   "c": "HttpError",
-   "s": 404
+   "v": {
+    "e": "hold_not_found",
+    "c": "HttpError",
+    "s": 404
+   }
   },
   {
    "v": null
   },
   {
-   "e": "hold_not_found",
-   "c": "HttpError",
-   "s": 404
+   "v": {
+    "e": "hold_not_found",
+    "c": "HttpError",
+    "s": 404
+   }
   },
   {
    "v": [

@@ -109,9 +109,11 @@
    }
   },
   {
-   "e": "agent_not_found",
-   "c": "HttpError",
-   "s": 404
+   "v": {
+    "e": "agent_not_found",
+    "c": "HttpError",
+    "s": 404
+   }
   },
   {
    "v": {
