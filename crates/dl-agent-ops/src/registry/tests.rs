@@ -282,7 +282,7 @@ fn module_ops_never_reach_a_hello_or_the_registry_hash() {
         "daf3189c9a6c8caccc9f452e44380bda99c81bc46e3f47108614602c1e1ab893"
     );
     assert_eq!(r.ops().len(), 806);
-    assert_eq!(r.module_ops().len(), 32 + 79 + 43 + 166);
+    assert_eq!(r.module_ops().len(), 32 + 79 + 43 + 167);
     assert_eq!(r.profile_names(), ["azolo-bo", "azolo-pur", "smile-pms"]);
     let names = r.module_profile("azolo-einvoice").unwrap();
     assert_eq!(names.len(), 32);
@@ -297,7 +297,7 @@ fn module_ops_never_reach_a_hello_or_the_registry_hash() {
     assert!(hotellink.iter().all(|n| r.module_op(n).is_some()));
     assert!(r.module_op("fo.reservation.list.liveFolios").is_some());
     let pda_order = r.module_profile("azolo-pda-order").unwrap();
-    assert_eq!(pda_order.len(), 166);
+    assert_eq!(pda_order.len(), 167);
     assert!(pda_order.iter().all(|n| r.module_op(n).is_some()));
     assert!(r.module_op("fo.hotel.get.currentDate").is_some());
     assert!(r.module_op("pos.check.close.bill").is_some());

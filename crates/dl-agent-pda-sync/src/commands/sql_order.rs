@@ -25,7 +25,8 @@ use crate::contracts::wire::{
     OrderDiscountApplyResult, OrderDiscountRemovePayload, OrderDiscountRemoveResult,
     OrderFocSettlePayload, OrderGiftcardTenderPayload, OrderItemPostPayload, OrderItemVoidPayload,
     OrderRoomChargePayload, OrderRoundingSetPayload, OrderSendPayload, OrderTenderAddPayload,
-    OrderTenderRemovePayload, OrderTipAddPayload, order_command_reasons as reasons,
+    OrderTenderDepositPayload, OrderTenderRemovePayload, OrderTipAddPayload,
+    order_command_reasons as reasons,
 };
 use crate::util::ctx::Ctx;
 use crate::util::store_text;
@@ -498,6 +499,14 @@ impl OrderCommandUnit for SqlSiteCommandUnit<'_> {
         ctx: &Ctx,
     ) -> Result<OrderPostOutcome> {
         sql_pos_verbs::add_giftcard(self, p, ctx)
+    }
+
+    fn add_deposit_tender(
+        &mut self,
+        p: &OrderTenderDepositPayload,
+        ctx: &Ctx,
+    ) -> Result<OrderPostOutcome> {
+        sql_pos_verbs::add_deposit_tender(self, p, ctx)
     }
 
     fn add_currency(

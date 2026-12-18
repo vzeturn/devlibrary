@@ -302,6 +302,27 @@ impl Unit<'_> {
         )
     }
 
+    /// RT-3816 `order.tender_deposit`: an amount above 1000000 is above the due, a settlement code below 200 is not a tender.
+    pub(super) fn fake_add_deposit_tender(
+        &mut self,
+        p: &dl_agent_pda_sync::contracts::wire::OrderTenderDepositPayload,
+    ) -> OrderPostOutcome {
+        self.owner
+            .call(format!("deposit_tender {} {}", p.check_no, p.amount));
+        if !self.is_open(p.rvc_no, p.check_no) {
+            return OrderPostOutcome::refused(reasons::BILL_NOT_OPEN);
+        }
+        if p.trn_code.is_some_and(|c| c < 200) {
+            return OrderPostOutcome::refused("tender_not_configured");
+        }
+        if p.amount > Decimal::from(1_000_000) {
+            return OrderPostOutcome::refused("amount_exceeds_due");
+        }
+        OrderPostOutcome::posted(
+            self.fake_tender_line(p.rvc_no, p.check_no, "DEPOSIT", p.amount, &p.cashier),
+        )
+    }
+
     pub(super) fn fake_add_currency(
         &mut self,
         p: &dl_agent_pda_sync::contracts::wire::OrderCurrencyTenderPayload,

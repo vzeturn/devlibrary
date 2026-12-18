@@ -7,7 +7,8 @@ use crate::commands::fo_inhouse as f;
 
 const CS_SOURCE: &str =
     include_str!("../../../testdata/cs/Commands/FoInHouseSearchCommandHandler.cs.txt");
-const CS_ROOM_CHARGE: &str = include_str!("../../../testdata/cs/Commands/SqlTxnRoomChargeUnit.cs.txt");
+const CS_ROOM_CHARGE: &str =
+    include_str!("../../../testdata/cs/Commands/SqlTxnRoomChargeUnit.cs.txt");
 
 /// The text of C# raw string constant `name` (`const string Name = """ ... """;` or the
 /// interpolated `$$"""` form), with the closing quotes' indentation removed from every line

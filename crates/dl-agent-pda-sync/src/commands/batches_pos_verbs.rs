@@ -250,3 +250,92 @@ IF NOT EXISTS (SELECT 1 FROM dbo.MemberList WHERE MemberID = @MemberID AND Membe
 BEGIN SELECT 1 AS IsOut, 'member_not_found' AS Reason, CAST(0 AS DECIMAL(18,2)) AS Points; RETURN; END;
 SELECT 0 AS IsOut, 'ok' AS Reason, CAST(ISNULL(SUM(Point), 0) AS DECIMAL(18,2)) AS Points
   FROM dbo.MemberPoint WHERE MemberID = @MemberID;"#;
+
+/// RT-3816 `order.tender_deposit`: the PDA site_sync deposit tender on an open check. The PaymentMode is the cloud's: PMode
+/// 'DEPOSIT' first, else PNo 31. The row is the non-cash branch of `TENDER_ADD` (one tmpTrn line, no tmpPayment, the header
+/// updated); an amount above what the check still owes is refused before any write.
+pub const TENDER_DEPOSIT: &str = r#"SET NOCOUNT ON;
+
+DECLARE @DT_Status INT;
+SELECT @DT_Status = Status FROM dbo.tmpInvoice WITH (UPDLOCK, HOLDLOCK) WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
+IF @DT_Status IS NULL BEGIN SELECT 1 AS IsOut, 'check_not_found' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+IF @DT_Status <> 1 BEGIN SELECT 1 AS IsOut, 'bill_not_open' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+
+IF EXISTS (SELECT 1 FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnCode >= 200 AND TrnCode <> 810)
+BEGIN SELECT 1 AS IsOut, 'tender_locked' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+
+-- The cloud's deposit PaymentMode: PMode 'DEPOSIT' (any case) first, else PNo 31.
+DECLARE @TrnCode DECIMAL(18,0);
+DECLARE @TrnSub  DECIMAL(18,0) = 0;
+DECLARE @DT_PMode VARCHAR(30), @DT_PType VARCHAR(20);
+SELECT TOP 1
+    @TrnCode  = COALESCE(NULLIF(pm.TrnCode, 0), NULLIF(pm.ZeroPayment, 0)),
+    @TrnSub   = ISNULL(pm.TrnSub, 0),
+    @DT_PMode = LTRIM(RTRIM(pm.PMode)),
+    @DT_PType = LTRIM(RTRIM(pm.PType))
+FROM dbo.PaymentMode pm
+WHERE UPPER(LTRIM(RTRIM(pm.PMode))) = 'DEPOSIT' OR pm.PNo = 31
+ORDER BY CASE WHEN UPPER(LTRIM(RTRIM(pm.PMode))) = 'DEPOSIT' THEN 0 ELSE 1 END, pm.PNo;
+IF @DT_PMode IS NULL
+BEGIN SELECT 1 AS IsOut, 'tender_not_configured' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+
+-- The cloud's settlement code wins when it is a settlement code of this store (as TENDER_ADD, RT-1297).
+IF @CfgTrnCode IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM dbo.TransactionCode WHERE TrnCode = @CfgTrnCode AND TrnType >= 100)
+    BEGIN SELECT 1 AS IsOut, 'tender_not_configured' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+    SET @TrnCode = @CfgTrnCode;
+    SET @TrnSub  = ISNULL(@CfgTrnSub, 0);
+END;
+-- A tender code is 200 or above (the cloud's PaymentTrnCodeNotConfigured).
+IF @TrnCode IS NULL OR @TrnCode < 200
+BEGIN SELECT 1 AS IsOut, 'tender_not_configured' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+
+DECLARE @DT_IYear INT, @DT_IMonth INT, @DT_IDay INT;
+SELECT @DT_IYear = IYear, @DT_IMonth = IMonth, @DT_IDay = IDay FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo;
+
+DECLARE @DT_BaseDecDiv NUMERIC(18,2);
+SELECT @DT_BaseDecDiv = DecDiv FROM dbo.CurrencyDef WHERE CrCode = 1;
+IF ISNULL(@DT_BaseDecDiv, 0) = 0 SET @DT_BaseDecDiv = 1;
+
+DECLARE @DT_Amount NUMERIC(16,0) = ROUND(@Amount * @DT_BaseDecDiv, 0);
+DECLARE @DT_Due NUMERIC(18,0) = (SELECT ISNULL(SUM(BaseTTL), 0) FROM dbo.tmpTrn WHERE CheckNo = @CheckNo);
+IF @DT_Amount > @DT_Due
+BEGIN SELECT 1 AS IsOut, 'amount_exceeds_due' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
+SET @DT_Amount = -@DT_Amount;
+
+DECLARE @DT_NewSeq TABLE (v BIGINT);
+DECLARE @DT_ParaStr BIGINT;
+INSERT INTO @DT_NewSeq (v) EXEC dbo.GetRVCSeqNumber 'LastTrn', @RVCNo, @Cashier, '';
+SELECT @DT_ParaStr = v FROM @DT_NewSeq;
+DECLARE @DT_TrnSeq NUMERIC(11,0) = CAST(@RVCNo AS BIGINT) * 100000000 + @DT_ParaStr;
+
+DECLARE @DT_Label VARCHAR(20) = CASE WHEN ISNULL(@DT_PType, '') = '' THEN 'DEPOSIT' ELSE @DT_PType END;
+
+INSERT INTO dbo.tmpTrn
+    (NYear, NMonth, NDay, TrnSeq, CheckNo, TrnTime, Cashier, TrnCode, TrnSub,
+     ItemCode, TrnDesc, ItemPrice, BaseSub, BaseTax, BaseTTL, TrnOrg, TrnBase, TrnPref,
+     TrnQty, RVC, OrgCrCode, NewTrn, Refund, Status, OrderNo, OrgCheck, Rsv1,
+     TaxNo, SrcNo, STaxNo, BaseSrc, BaseSTax, ClassCode, GroupCode, OrgPrice, AuthorCashier,
+     StsCode1, StsCode2, StsCode3, StsCode4, Rsv2, Rsv3, Rsv4)
+VALUES
+    (@DT_IYear, @DT_IMonth, @DT_IDay, @DT_TrnSeq, @CheckNo, GETDATE(), @Cashier, @TrnCode, @TrnSub,
+     LEFT(@DT_Label, 12), LEFT(RTRIM(@DT_Label), 255), 0, 0, 0, @DT_Amount, @DT_Amount, @DT_Amount, 0,
+     1, @RVCNo, 1, 1, 0, 1, 0, @CheckNo, LEFT(ISNULL(dbo.Unicode2TCVN(@Reference), ''), 50),
+     0, 0, 0, 0, 0, 0, 0, 0, '', '', '', '', '', '', '', '');
+
+-- POS WIN header of a non-cash tender: the mode's PMode and PType, the reference as the payment info.
+UPDATE dbo.tmpInvoice
+   SET PaymentMode = @DT_PMode,
+       PaymentType = CASE WHEN ISNULL(@DT_PType, '') <> '' THEN @DT_PType ELSE PaymentType END,
+       PaymentInfo = LEFT(ISNULL(@Reference, N''), 50)
+ WHERE CheckNo = @CheckNo;
+
+-- As TENDER_ADD: re-total like POS WIN (UpdateSUMTmpInvoice while TaxByIClass is off and the procedure is granted).
+IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
+   AND HAS_PERMS_BY_NAME(N'dbo.UpdateSUMTmpInvoice', N'OBJECT', N'EXECUTE') = 1
+    EXEC dbo.UpdateSUMTmpInvoice @CheckNo;
+ELSE
+    EXEC dbo.UpdateTmpInvoice @CheckNo;
+
+SELECT 0 AS IsOut, 'ok' AS Reason, CAST(@DT_TrnSeq AS BIGINT) AS TrnSeq;"#;

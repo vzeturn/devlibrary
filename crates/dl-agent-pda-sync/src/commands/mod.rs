@@ -239,8 +239,8 @@ pub mod params {
     };
     pub use super::sql_other_pay::{rounding_set_parameters, tip_add_parameters};
     pub use super::sql_pos_verbs::{
-        currency_tender_parameters, deposit_settle_parameters, giftcard_tender_parameters,
-        member_points_parameters,
+        currency_tender_parameters, deposit_settle_parameters, deposit_tender_parameters,
+        giftcard_tender_parameters, member_points_parameters,
     };
     pub use super::sql_store::reservation_parameters;
     pub use super::sql_table::{

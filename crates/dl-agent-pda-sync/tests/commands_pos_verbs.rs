@@ -10,8 +10,8 @@ use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
     CommandStatus, MemberPointsBalancePayload, OrderCheckOpenPayload, OrderCheckResult,
     OrderCurrencyTenderPayload, OrderDepositSettlePayload, OrderGiftcardTenderPayload,
-    OrderItemPostPayload, OrderTenderForeignPayload, SyncCommand, SyncCommandResult,
-    money_command_types as m, order_aggregate, order_command_types as o,
+    OrderItemPostPayload, OrderTenderDepositPayload, OrderTenderForeignPayload, SyncCommand,
+    SyncCommandResult, money_command_types as m, order_aggregate, order_command_types as o,
 };
 use dl_agent_pda_sync::reporting::Logger;
 use dl_agent_pda_sync::util::ctx::Ctx;
@@ -335,4 +335,73 @@ fn an_unknown_member_is_refused_and_a_blank_id_never_reaches_the_store() {
     assert_eq!(unknown.reason.as_deref(), Some("member_not_found"));
     assert_eq!(exec(&store, &points("  ")).status, CommandStatus::Rejected);
     assert_eq!(calls(&store, "points"), 1);
+}
+
+// ---- deposit tender (RT-3816)
+
+fn deposit_tender(check: i64, amount: i64, trn_code: Option<i32>) -> SyncCommand {
+    let p = OrderTenderDepositPayload {
+        rvc_no: RVC,
+        check_no: check,
+        cashier: "clerk-7".into(),
+        amount: dec(amount),
+        reference: Some("DEP-1".into()),
+        trn_code,
+        trn_sub: None,
+    };
+    command(
+        m::TENDER_DEPOSIT,
+        p.to_element(),
+        format!("check:{RVC}:{check}"),
+    )
+}
+
+#[test]
+fn a_deposit_tender_answers_with_the_posted_line_and_a_replay_writes_once() {
+    let store = FakeStore::new();
+    let check = check_with_item(&store, 250_000);
+    let c = deposit_tender(check, 100_000, None);
+    let first = exec(&store, &c);
+    let replay = exec(&store, &c);
+    assert_eq!(first.status, CommandStatus::Applied, "{:?}", first.reason);
+    let line = OrderCheckResult::result_from(first.result.as_ref()).and_then(|r| r.trn_seq);
+    assert!(line.is_some_and(|s| s > 0));
+    assert_eq!(replay, first);
+    assert_eq!(calls(&store, "deposit_tender"), 1);
+}
+
+#[test]
+fn a_deposit_tender_above_the_due_or_without_a_tender_code_is_refused() {
+    let store = FakeStore::new();
+    let check = check_with_item(&store, 250_000);
+    let over = exec(&store, &deposit_tender(check, 2_000_000, None));
+    let unconfigured = exec(&store, &deposit_tender(check, 1_000, Some(150)));
+    assert_eq!(over.status, CommandStatus::Rejected);
+    assert_eq!(over.reason.as_deref(), Some("amount_exceeds_due"));
+    assert_eq!(
+        unconfigured.reason.as_deref(),
+        Some("tender_not_configured")
+    );
+}
+
+#[test]
+fn a_bad_deposit_tender_payload_or_check_is_refused() {
+    let store = FakeStore::new();
+    let check = check_with_item(&store, 250_000);
+    assert_eq!(
+        exec(&store, &deposit_tender(check, 0, None)).status,
+        CommandStatus::Rejected
+    );
+    assert_eq!(calls(&store, "deposit_tender"), 0);
+    let unknown = exec(&store, &deposit_tender(999_999, 100, None));
+    assert_eq!(unknown.status, CommandStatus::Rejected);
+}
+
+#[test]
+fn the_deposit_tender_verb_is_advertised() {
+    assert!(
+        dl_agent_pda_sync::commands::runnable_order_types()
+            .iter()
+            .any(|t| t == "order.tender_deposit")
+    );
 }
