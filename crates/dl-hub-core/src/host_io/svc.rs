@@ -170,8 +170,8 @@ const DEFAULT_CONFIG_BODY: &str = "{\"modules\":{},\"log_level\":\"info\"}";
 
 /// RT-3936 `patchConfig(agent, patch, now)`: the agent must exist; the stored body (the default when none) takes
 /// `patch` as an RFC 7386 merge patch (objects merge key by key, other values replace, `null` removes a key),
-/// is stored and its new version answered. One op, so a verb never loses a key to a concurrent read-modify-write
-/// in TypeScript.
+/// is stored and its new version answered. The store is a compare-and-set on the version that was read; a lost
+/// race re-reads and merges again, up to 3 attempts, then answers 409 `config_conflict`.
 fn patch_config(c: &mut Ctx<'_>, a: &[Arg<'_>]) -> Result<String, Stop> {
     let agent = text(a[0]);
     let Json::Obj(patch) = parsed("patchConfig", text(a[1]))? else {
@@ -185,21 +185,27 @@ fn patch_config(c: &mut Ctx<'_>, a: &[Arg<'_>]) -> Result<String, Stop> {
 
 /// The merge of `patch_config` for an agent known to exist; answers the new config version.
 fn patch_body(c: &mut Ctx<'_>, agent: &str, patch: Vec<(String, Json)>, now: Arg<'_>) -> Result<String, Stop> {
-    let row = c.op("getConfig", &[s(agent)])?;
-    let mut body = match parsed("patchConfig", &row)? {
-        Json::Null => parsed("patchConfig", DEFAULT_CONFIG_BODY)?,
-        r => match r.get("body") {
-            Some(Json::Str(t)) => parsed("patchConfig", t)?,
-            _ => return Err(bad("patchConfig", "stored config without body")),
-        },
-    };
-    if !matches!(body, Json::Obj(_)) {
-        return Err(bad("patchConfig", "stored config body is not an object"));
+    for _ in 0..3 {
+        let row = c.op("getConfig", &[s(agent)])?;
+        let (mut body, read) = match parsed("patchConfig", &row)? {
+            Json::Null => (parsed("patchConfig", DEFAULT_CONFIG_BODY)?, 0.0),
+            r => match (r.get("body"), num_at(&r, &["version"])) {
+                (Some(Json::Str(t)), Some(v)) => (parsed("patchConfig", t)?, v),
+                _ => return Err(bad("patchConfig", "stored config without body or version")),
+            },
+        };
+        if !matches!(body, Json::Obj(_)) {
+            return Err(bad("patchConfig", "stored config body is not an object"));
+        }
+        merge_patch(&mut body, patch.clone());
+        let mut out = String::new();
+        put(&body, &mut out);
+        let version = c.op("putConfigIf", &[s(agent), s(&out), now, s(&crate::js::js_num_str(read))])?;
+        if version != "0" {
+            return Ok(version);
+        }
     }
-    merge_patch(&mut body, patch);
-    let mut out = String::new();
-    put(&body, &mut out);
-    c.op("putConfig", &[s(agent), s(&out), now])
+    Err(http(409, "config_conflict"))
 }
 
 /// RFC 7386 on an object target: `null` removes, an object merges into an object (or into `{}`), else replaces.

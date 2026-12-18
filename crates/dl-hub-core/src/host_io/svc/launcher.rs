@@ -161,6 +161,15 @@ fn stored_launcher(row: &Json) -> Result<Option<Json>, Stop> {
     Ok(parsed("launcher", t)?.get("launcher").filter(|l| matches!(l, Json::Obj(_))).cloned())
 }
 
+/// Whether a hold covers the tenant or site of an agent row for `product`.
+fn held(c: &mut Ctx<'_>, row: &Json, product: Arg<'_>) -> Result<bool, Stop> {
+    let key = |k: &str| match row.get(k) {
+        Some(Json::Str(t)) => t.clone(),
+        _ => String::new(),
+    };
+    Ok(c.op("isHeld", &[s(&key("tenant_id")), s(&key("site_id")), product])? != "0")
+}
+
 /// `launcherDefault(agent, product, now)`: the fleet default for a 2.x agent whose config has no `launcher`
 /// section. A held tenant or site is left alone. Answers `1` when it wrote the section, `0` otherwise.
 pub(super) fn fleet_default(c: &mut Ctx<'_>, a: &[Arg<'_>]) -> Result<String, Stop> {
@@ -170,8 +179,7 @@ pub(super) fn fleet_default(c: &mut Ctx<'_>, a: &[Arg<'_>]) -> Result<String, St
     if stored_launcher(&cfg)?.is_some() {
         return Ok("0".into());
     }
-    let key = |k: &str| row.get(k).and_then(|v| if let Json::Str(t) = v { Some(t.clone()) } else { None }).unwrap_or_default();
-    if c.op("isHeld", &[s(&key("tenant_id")), s(&key("site_id")), a[1]])? != "0" {
+    if held(c, &row, a[1])? {
         return Ok("0".into());
     }
     let Json::Obj(patch) = parsed("launcher", DEFAULT_LAUNCHER)? else { return Ok("0".into()) };
@@ -181,7 +189,8 @@ pub(super) fn fleet_default(c: &mut Ctx<'_>, a: &[Arg<'_>]) -> Result<String, St
 
 /// `launcherAdopt(agent_ids, command_ids, now)`: the default section for each listed agent that has none, with an
 /// `apply_config` queued. Answers a list of {agent_id, status, config_version?, command_id?}; status is `adopted`,
-/// `already_set`, `agent_not_found` or `agent_revoked`. A repeated id is answered once.
+/// `already_set`, `held` (a hold covers its tenant or site, as for the fleet default), `agent_not_found` or
+/// `agent_revoked`. A repeated id is answered once.
 pub(super) fn adopt(c: &mut Ctx<'_>, a: &[Arg<'_>]) -> Result<String, Stop> {
     let (Json::Arr(ids), Json::Arr(cmds)) = (parsed("launcherAdopt", text(a[0]))?, parsed("launcherAdopt", text(a[1]))?) else {
         return Err(invalid("invalid_body"));
@@ -204,6 +213,8 @@ pub(super) fn adopt(c: &mut Ctx<'_>, a: &[Arg<'_>]) -> Result<String, Stop> {
                     let mut e = status("already_set");
                     e.push(("config_version", Json::Num(crate::js::js_to_number(&config_version(c, id)?))));
                     e
+                } else if held(c, &row, s("dl-agent"))? {
+                    status("held")
                 } else {
                     let Json::Obj(patch) = parsed("launcherAdopt", DEFAULT_LAUNCHER)? else { continue };
                     let version = patch_body(c, id, patch, a[2])?;
@@ -274,6 +285,8 @@ mod tests {
         agents: HashMap<String, String>,
         cfg: HashMap<String, (u32, String)>,
         held: bool,
+        /// Concurrent config writes still to land before the next compare-and-set.
+        races: u32,
         commands: Vec<Vec<Param>>,
         channels: Vec<Vec<Param>>,
     }
@@ -306,7 +319,15 @@ mod tests {
                     format!("{{\"agent_id\":\"{id}\",\"version\":{v},\"body\":{body}}}")
                 })
             } else if sql.starts_with("INSERT INTO configs") {
-                let v = self.cfg.get(&id).map_or(0, |c| c.0) + 1;
+                let cur = |db: &Self| db.cfg.get(&id).map_or(0, |c| c.0);
+                if self.races > 0 {
+                    self.races -= 1;
+                    self.cfg.insert(id.clone(), (cur(self) + 1, "{\"other\":true}".into()));
+                }
+                if txt(&p[3]) != cur(self).to_string() {
+                    return "null".into();
+                }
+                let v = cur(self) + 1;
                 self.cfg.insert(id, (v, txt(&p[1])));
                 format!("{{\"version\":{v}}}")
             } else if sql.starts_with("INSERT INTO commands") {
@@ -476,6 +497,27 @@ mod tests {
         assert_eq!((db.commands.len(), db.cfg["a"].0), (1, 1));
         assert_eq!(db.run("launcherAdopt", &["{}", cmds, "1"]), "E http:400:invalid_body");
         assert_eq!(db.run("launcherAdopt", &["[\"a\"]", "[]", "1"]), "E http:400:invalid_body");
+    }
+
+    #[test]
+    fn adopt_skips_a_held_tenant_unless_it_already_has_the_section() {
+        let mut db = Db::default().agent("h", false).agent("s", false).config("s", 2, "{\"launcher\":{}}");
+        db.held = true;
+        let want = "[{\"agent_id\":\"h\",\"status\":\"held\"},{\"agent_id\":\"s\",\"status\":\"already_set\",\"config_version\":2}]";
+        assert_eq!(db.run("launcherAdopt", &["[\"h\",\"s\"]", "[\"c1\",\"c2\"]", "100"]), want);
+        assert_eq!((db.commands.len(), db.cfg.contains_key("h")), (0, false));
+    }
+
+    #[test]
+    fn a_lost_update_is_merged_again_and_a_lasting_race_answers_409() {
+        let mut db = Db::default().agent("a", false).config("a", 1, BASE);
+        db.races = 1;
+        assert_eq!(verb(&mut db, "enable_updates", "{}"), "{\"config_version\":3,\"command_id\":\"cmd1\"}");
+        // the concurrent write survives, ours is merged onto it.
+        assert_eq!(db.body("a"), "{\"other\":true,\"launcher\":{\"payload_updates\":true}}");
+        db.races = 3;
+        assert_eq!(verb(&mut db, "enable_updates", "{}"), "E http:409:config_conflict");
+        assert_eq!((db.cfg["a"].0, db.commands.len()), (6, 1));
     }
 
     #[test]

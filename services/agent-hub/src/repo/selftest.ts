@@ -13,6 +13,8 @@ export interface SelftestRow {
   received_at: number;
 }
 
+export type SelftestSummaryRow = Omit<SelftestRow, 'checks_json'>;
+
 /** The latest run of every agent, with where the agent sits (status page). */
 export interface LatestSelftestRow extends SelftestRow {
   tenant_id: string;

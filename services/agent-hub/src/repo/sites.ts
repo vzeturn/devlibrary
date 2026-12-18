@@ -1,6 +1,12 @@
 import { runIo, runIoJson } from '../wasm/hubCore';
 
 // The SQL lives in crates/dl-hub-core/src/host_io/sites.rs (RT-3590 slice 17).
+export interface SurveyRow {
+  agent_id: string;
+  received_at: number;
+  body: string;
+}
+
 
 export interface SiteAgentRow {
   agent_id: string;
