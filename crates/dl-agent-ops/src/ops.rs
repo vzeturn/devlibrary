@@ -1338,8 +1338,43 @@ mod tests {
                 "bo.fixedAsset.post.deprRun@1",
                 "bo.ar.save.statement@1",
                 "bo.ar.list.statementBatch@1",
+                "bo.inventory.list.rcvHandoffQueue@1",
+                "bo.inventory.get.rcvHandoffPo@1",
+                "bo.inventory.list.rcvHandoffs@1",
+                "bo.inventory.handoff.receipt@1",
             ]
         );
+        // RT-3026 slice 2: the receiving handoff of an agent tenant is one keyed write of SMILE_Pur_BoRcvHandoffRun (the request key
+        // is the site log row's RequestId, so a replay writes nothing) and three reads, the PO read answering the script version first
+        // (azolo-bo's version gate, folded into it to keep the unprofiled hello within 75 % of the cap); all on the allowlist.
+        let rh = m.lookup("bo.inventory.handoff.receipt").unwrap();
+        assert_eq!((rh.kind.as_str(), rh.idempotent), ("write", true));
+        assert_eq!(rh.target_db.as_deref(), Some("SMILE_BO"));
+        assert_eq!(rh.calls[0].proc_name, "SMILE_Pur_BoRcvHandoffRun");
+        let rargs: Vec<&str> = rh.calls[0].params.iter().map(|p| p.arg.as_str()).collect();
+        assert_eq!(
+            rargs,
+            [
+                "requestKey",
+                "poId",
+                "fingerprint",
+                "vDate",
+                "desc",
+                "linesJson",
+                "allowOverQty",
+                "boClerkId",
+                "foClerkId",
+                "hotelId"
+            ]
+        );
+        for p in [
+            "smile_pur_borcvhandoffrun",
+            "smile_pur_borcvqueuerun",
+            "smile_pur_borcvporun",
+            "smile_pur_borcvlistrun",
+        ] {
+            assert!(m.allowed(p), "{p}");
+        }
         // RT-3026: the stock handoff of an agent tenant is one keyed write of SMILE_Pur_BoHandoffRun (the request key is the
         // site log row's RequestId, so a replay writes nothing) and two reads; all three procs are on the allowlist.
         let sh = m.lookup("bo.inventory.handoff.stockVoucher").unwrap();
