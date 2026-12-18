@@ -57824,6 +57824,11 @@
               "type": "varchar",
               "arg": "actor",
               "size": 50
+            },
+            {
+              "name": "Preview",
+              "type": "bit",
+              "arg": "preview"
             }
           ]
         }

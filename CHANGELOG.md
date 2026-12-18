@@ -5,6 +5,7 @@ All notable changes are listed here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0, minor versions may change APIs.
 
 ## [Unreleased]
+- dl-agent: `bo.ar.post.moduleDraft` takes `preview` (bit): every rule of the module post checked and the plan rows answered, nothing written and no log row (the 508 preview on an agent tenant, RT-3025 slice 11b).
 - dl-agent: `bo.ar.post.moduleDraft` (SMILE_Bo_ArapModulePost) and `bo.ar.unpost.moduleDraft` (SMILE_Bo_ArapModuleReverse), the keyed, fingerprinted site twin of azolo-bo 508 that posts an AR / AP module journal draft held in the BO cloud (documents + the draft voucher in one site transaction) and reverses it whole; registry 812 ops, closed verbs post / unpost (RT-3025 slice 11a).
 - dl-agent-ops: a select may carry `order_desc: true` (every `order_by` key descending, needs `order_by`; ADR 0007 addendum); `fo.profile.get.arapClient` reads ClientRate newest first so the 10 000 cap cuts the oldest rates (RT-3025 slice 10 review).
 - dl-agent: `bo.ar.save.taClass` (SMILE_Bo_ArapClientTaClass, the keyed client TA class write), `bo.ar.list.taClasses` (TAClassCode select) and the SMILE_FO selects `fo.profile.get.arapClient` (contract rates, status codes, company profile allow-list, rate code names) and `fo.profile.list.arapClientCodes` (Sales Account and the 14 status code lists) for the azolo-bo client master FO panel (RT-3025 slice 10).
