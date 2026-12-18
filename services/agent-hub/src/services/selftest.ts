@@ -1,9 +1,8 @@
 import type { AgentRow, Env } from '../env';
 import type { SelftestBody, SelftestStatus } from '../domain/schemas';
 import { uuidv7 } from '../lib/crypto';
-import { HttpError } from '../lib/http';
-import { getAgent } from '../repo/agents';
-import { latestSelftest, saveSelftest, selftestHistory, type SelftestRow } from '../repo/selftest';
+import { saveSelftest } from '../repo/selftest';
+import { runIoJson } from '../wasm/hubCore';
 
 export interface SelftestSummary {
   pass: number;
@@ -50,30 +49,6 @@ interface RunView {
   summary: SelftestSummary;
 }
 
-function runView(r: Omit<SelftestRow, 'checks_json'>): RunView {
-  return {
-    id: r.id,
-    run_id: r.run_id,
-    trigger: r.trigger,
-    started_at: r.started_at,
-    finished_at: r.finished_at,
-    agent_version: r.agent_version,
-    received_at: r.received_at,
-    summary: JSON.parse(r.summary_json) as SelftestSummary,
-  };
-}
-
-/** Latest run with its checks, and the summaries of every kept run (newest first). */
-export async function selftestView(
-  env: Env,
-  agentId: string,
-): Promise<{ agent_id: string; latest: (RunView & { checks: SelftestCheck[] }) | null; history: RunView[] }> {
-  if (!(await getAgent(env.DB, agentId))) throw new HttpError(404, 'agent_not_found');
-  const latest = await latestSelftest(env.DB, agentId);
-  const history = (await selftestHistory(env.DB, agentId)).map(runView);
-  return {
-    agent_id: agentId,
-    latest: latest ? { ...runView(latest), checks: JSON.parse(latest.checks_json) as SelftestCheck[] } : null,
-    history,
-  };
-}
+/** Latest run with its checks, and the summaries of every kept run (newest first); multi-step io op in svc.rs (RT-3590 slice 19). */
+export const selftestView = (env: Env, agentId: string) =>
+  runIoJson<{ agent_id: string; latest: (RunView & { checks: SelftestCheck[] }) | null; history: RunView[] }>(env.DB, 'selftestView', agentId);

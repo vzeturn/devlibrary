@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Env } from '../env';
-import { insertTestRun, listTestRuns } from '../repo/testRuns';
+import { runIoJson } from '../wasm/hubCore';
 
 export const MAX_TEST_RUN_BYTES = 128 * 1024;
 export const suiteName = z.string().regex(/^[a-z][a-z0-9-]{1,40}$/, 'lowercase letters, digits and - only');
@@ -32,25 +32,7 @@ export interface TestRunView extends TestRunBody {
   received_at: number;
 }
 
-export async function storeTestRun(env: Env, suite: string, body: TestRunBody, now: number): Promise<{ id: number; ok: boolean }> {
-  const ok = body.tests.failed === 0 && body.files.failed === 0 && body.typecheck !== 'fail';
-  const id = await insertTestRun(env.DB, {
-    suite,
-    commit_sha: body.commit,
-    ran_at: body.ran_at,
-    received_at: now,
-    ok: ok ? 1 : 0,
-    body: JSON.stringify(body),
-  });
-  return { id, ok };
-}
+// Multi-step io ops in crates/dl-hub-core/src/host_io/svc.rs (RT-3590 slice 19); the zod parse stays here at the route edge.
+export const storeTestRun = (env: Env, suite: string, body: TestRunBody, now: number) => runIoJson<{ id: number; ok: boolean }>(env.DB, 'storeTestRun', suite, JSON.stringify(body), now);
 
-export async function testRunsView(env: Env, suite: string, limit: number): Promise<TestRunView[]> {
-  return (await listTestRuns(env.DB, suite, limit)).map((r) => ({
-    ...(JSON.parse(r.body) as TestRunBody),
-    id: r.id,
-    suite: r.suite,
-    ok: r.ok === 1,
-    received_at: r.received_at,
-  }));
-}
+export const testRunsView = (env: Env, suite: string, limit: number) => runIoJson<TestRunView[]>(env.DB, 'testRunsView', suite, limit);
