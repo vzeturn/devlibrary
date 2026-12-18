@@ -62,6 +62,7 @@ fn arity(name: &str) -> Option<usize> {
         "resumeRelease" => 2,
         "holdTenant" => 5,
         "releaseHold" => 3,
+        "setConfig" => 3,
         _ => return None,
     })
 }
@@ -79,6 +80,7 @@ pub(super) fn step(name: &str, args: &[Arg<'_>], results: &[&str]) -> Option<Ste
         "pauseRelease" => pause_release(&mut c, args),
         "resumeRelease" => resume_release(&mut c, args),
         "holdTenant" => hold_tenant(&mut c, args),
+        "setConfig" => set_config(&mut c, args),
         _ => release_hold(&mut c, args),
     };
     Some(match out {
@@ -129,6 +131,15 @@ fn hold_tenant(c: &mut Ctx<'_>, a: &[Arg<'_>]) -> Result<String, Stop> {
     out.push_str(&crate::js::js_num_str(crate::js::js_to_number(text(a[4]))));
     out.push('}');
     Ok(out)
+}
+
+/// services/config.ts `setConfig`: the agent must exist; answers the stored config version.
+fn set_config(c: &mut Ctx<'_>, a: &[Arg<'_>]) -> Result<String, Stop> {
+    let agent = text(a[0]);
+    if c.op("getAgent", &[s(agent)])? == "null" {
+        return Err(http(404, "agent_not_found"));
+    }
+    c.op("putConfig", &[s(agent), a[1], a[2]])
 }
 
 /// `releaseHold`.
@@ -213,6 +224,21 @@ mod tests {
             next("releaseHold", &["t"], &[]),
             "E io op releaseHold: short argument list (1 given)"
         );
+    }
+
+    #[test]
+    fn set_config_needs_the_agent_then_answers_the_version() {
+        let a = ["a1", "{}", "5"];
+        assert_eq!(next("setConfig", &a, &[]), "N SELECT * FROM agents");
+        assert_eq!(
+            next("setConfig", &a, &["null"]),
+            "E http:404:agent_not_found"
+        );
+        assert_eq!(
+            next("setConfig", &a, &["{}"]),
+            "N INSERT INTO configs (agent_id,"
+        );
+        assert_eq!(next("setConfig", &a, &["{}", "{\"version\":4}"]), "D 4");
     }
 
     #[test]

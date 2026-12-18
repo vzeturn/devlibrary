@@ -1,6 +1,5 @@
-import { getConfig, putConfig } from '../repo/configs';
-import { HttpError } from '../lib/http';
-import { getAgent } from '../repo/agents';
+import { getConfig } from '../repo/configs';
+import { runIo } from '../wasm/hubCore';
 
 export interface ConfigView {
   version: number;
@@ -15,8 +14,8 @@ export async function configView(db: D1Database, agentId: string): Promise<Confi
   return row ? { version: row.version, body: JSON.parse(row.body) as unknown } : DEFAULT_CONFIG;
 }
 
-export async function setConfig(db: D1Database, agentId: string, body: Record<string, unknown>, now: number): Promise<ConfigView> {
-  if (!(await getAgent(db, agentId))) throw new HttpError(404, 'agent_not_found');
-  const version = await putConfig(db, agentId, JSON.stringify(body), now);
-  return { version, body };
-}
+// Multi-step io op in crates/dl-hub-core/src/host_io/svc.rs (RT-3590 slice 18).
+export const setConfig = async (db: D1Database, agentId: string, body: Record<string, unknown>, now: number): Promise<ConfigView> => ({
+  version: Number(await runIo(db, 'setConfig', agentId, JSON.stringify(body), now)),
+  body,
+});
