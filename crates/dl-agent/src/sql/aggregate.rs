@@ -25,7 +25,24 @@ pub const MIN_GROUP: u32 = 5;
 pub const MAX_CODE_BYTES: i64 = 40;
 
 /// The query kinds, the whole allow-list.
-pub const KINDS: [&str; 4] = ["distinct", "count_by", "sign_sum", "daily_total"];
+pub const KINDS: [&str; 5] = [
+    "distinct",
+    "count_by",
+    "sign_sum",
+    "daily_total",
+    "row_count",
+];
+
+/// The only tables `row_count` counts (RT-3863): a reconciliation of row totals, never a read.
+pub const ROW_COUNT_TABLES: [&str; 5] = [
+    "Folio",
+    "Room",
+    "AdditionalName",
+    "Profile",
+    "FolioTransaction",
+];
+/// Longest `where_value` (characters): a code, not free text.
+pub const MAX_WHERE_VALUE: usize = 40;
 
 const COLUMNS_SQL: &str = "SELECT c.name AS n, TYPE_NAME(c.user_type_id) AS t, \
 CAST(c.max_length AS nvarchar(10)) AS l, s.name AS s, o.name AS o \
@@ -201,6 +218,18 @@ pub fn aggregate(conn: &mut impl Connection, args: &Value) -> Result<Value, Erro
         )));
     }
     let table = args.get("table").and_then(Value::as_str).unwrap_or("");
+    if kind == "row_count" {
+        let n = Name::parse(table)?;
+        if !ROW_COUNT_TABLES
+            .iter()
+            .any(|a| a.eq_ignore_ascii_case(n.name.trim()))
+        {
+            return Err(bad(&format!(
+                "table {table:?} is not allowed for row_count ({})",
+                ROW_COUNT_TABLES.join(", ")
+            )));
+        }
+    }
     let t = load(conn, table)?;
     let from_t = t.quoted();
     let rows = match kind {
@@ -252,6 +281,43 @@ pub fn aggregate(conn: &mut impl Connection, args: &Value) -> Result<Value, Erro
                 a0 = q(&a)
             );
             run(conn, &sql, &[])?
+        }
+        "row_count" => {
+            let mut wh = Vec::new();
+            let mut params: Vec<(&str, &str)> = Vec::new();
+            if let Some(c) = args.get("where_column").filter(|v| !v.is_null()) {
+                let name = c.as_str().ok_or_else(|| bad("where_column must be text"))?;
+                let col = t.pick(name, Role::Code)?;
+                let v = args
+                    .get("where_value")
+                    .and_then(Value::as_str)
+                    .filter(|v| v.chars().count() <= MAX_WHERE_VALUE)
+                    .ok_or_else(|| bad("where_value must be text of at most 40 characters"))?;
+                wh.push(format!("CAST({} AS nvarchar(60)) = @w", q(&col)));
+                params.push(("w", v));
+            } else if args.get("where_value").is_some_and(|v| !v.is_null()) {
+                return Err(bad("where_value needs where_column"));
+            }
+            let (from, to) = (date_arg(args, "from")?, date_arg(args, "to")?);
+            if from.is_some() || to.is_some() {
+                let d = t.col(args, "date_column", Role::Date)?;
+                let day = format!("CONVERT(char(10), {}, 120)", q(&d));
+                if let Some(f) = &from {
+                    wh.push(format!("{day} >= @from"));
+                    params.push(("from", f));
+                }
+                if let Some(x) = &to {
+                    wh.push(format!("{day} <= @to"));
+                    params.push(("to", x));
+                }
+            }
+            let wh = if wh.is_empty() {
+                String::new()
+            } else {
+                format!(" WHERE {}", wh.join(" AND "))
+            };
+            let sql = format!("SELECT CAST(COUNT_BIG(*) AS nvarchar(20)) AS n FROM {from_t}{wh}");
+            run(conn, &sql, &params)?
         }
         _ => {
             let d = t.col(args, "date_column", Role::Date)?;
@@ -313,6 +379,14 @@ mod tests {
                     .iter()
                     .find(|(k, _)| *k == "o")
                     .map(|(_, v)| v.to_lowercase());
+                if t.as_deref() == Some("room") || t.as_deref() == Some("cashiershift_x") {
+                    let c = |n: &str, t: &str, l: &str| json!({"n": n, "t": t, "l": l, "s": "dbo", "o": "Room"});
+                    return Ok(vec![
+                        c("RoomStatus", "tinyint", "1"),
+                        c("Notes", "nvarchar", "400"),
+                        c("Updated", "datetime", "8"),
+                    ]);
+                }
                 if t.as_deref() != Some("cashiershift") {
                     return Ok(vec![]);
                 }
@@ -480,10 +554,67 @@ mod tests {
     }
 
     #[test]
+    fn row_count_counts_an_allowed_table_with_bound_filters() {
+        let mut d = db();
+        let v = aggregate(&mut d, &json!({"query": "row_count", "table": "Room"})).unwrap();
+        assert_eq!(v["query"], "row_count");
+        assert_eq!(
+            d.queries.last().unwrap(),
+            "SELECT CAST(COUNT_BIG(*) AS nvarchar(20)) AS n FROM [dbo].[Room]"
+        );
+        aggregate(
+            &mut d,
+            &json!({"query": "row_count", "table": "dbo.room", "where_column": "roomstatus", "where_value": "1'; DROP TABLE x;--", "date_column": "Updated", "from": "2026-01-01", "to": "2026-12-31"}),
+        )
+        .unwrap();
+        let sql = d.queries.last().unwrap();
+        assert!(sql.contains("FROM [dbo].[Room] WHERE CAST([RoomStatus] AS nvarchar(60)) = @w"));
+        assert!(sql.contains("CONVERT(char(10), [Updated], 120) >= @from"));
+        assert!(sql.contains("<= @to"));
+        assert!(!sql.contains("DROP") && !sql.contains("HAVING"));
+    }
+
+    #[test]
+    fn row_count_refuses_tables_and_columns_outside_the_allow_list() {
+        let mut d = db();
+        let e = aggregate(
+            &mut d,
+            &json!({"query": "row_count", "table": "CashierShift"}),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("not allowed for row_count"), "{e}");
+        assert!(d.queries.is_empty(), "no SQL for a refused table");
+        // a free-text column is no filter column
+        let e = aggregate(
+            &mut d,
+            &json!({"query": "row_count", "table": "Room", "where_column": "Notes", "where_value": "x"}),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("not allowed here"), "{e}");
+        // a non-date column is no date column
+        let e = aggregate(
+            &mut d,
+            &json!({"query": "row_count", "table": "Room", "date_column": "RoomStatus", "from": "2026-01-01"}),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("not allowed here"), "{e}");
+        let e = aggregate(
+            &mut d,
+            &json!({"query": "row_count", "table": "Room", "from": "01/01/2026", "date_column": "Updated"}),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("YYYY-MM-DD"), "{e}");
+    }
+
+    #[test]
     fn list_returns_the_allow_list_without_touching_sql() {
         let mut d = db();
         let v = aggregate(&mut d, &json!({"list": true})).unwrap();
-        assert_eq!(v["queries"].as_array().map(Vec::len), Some(4));
+        assert_eq!(v["queries"].as_array().map(Vec::len), Some(5));
         assert!(d.queries.is_empty());
     }
 }
