@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "build:wasm": "cd ../.. && cargo build -p dl-hub-core --target wasm32-unknown-unknown --profile min-size --locked && cp target/wasm32-unknown-unknown/min-size/dl_hub_core.wasm services/agent-hub/src/wasm/dl_hub_core.wasm",
-    "typecheck": "tsgo --noEmit && tsgo --noEmit -p test",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test",
     "lint": "oxlint src test scripts",
     "test": "vitest run",
     "test:publish": "node scripts/publish-test-run.mjs",
@@ -21,9 +21,8 @@
   "devDependencies": {
     "@cloudflare/workers-types": "4.20260702.1",
     "@types/node": "^24.0.0",
-    "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "oxlint": "1.97.0",
-    "typescript": "5.9.3",
+    "typescript": "7.1.2",
     "vitest": "4.1.12",
     "wrangler": "4.171.0"
   }
