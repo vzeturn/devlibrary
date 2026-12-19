@@ -30,7 +30,7 @@ WHERE I.CheckNo = @CheckNo AND I.RVC = @RVCNo;
 
 DECLARE @PS_On BIT = CASE WHEN (ISNULL(@PS_IfType, 0) = 1 OR @PS_Sign = -1) AND ISNULL(@PS_FODB, '') <> '' AND ISNULL(@PS_Iface, 0) = 1 THEN 1 ELSE 0 END;
 IF @PS_On = 0 AND EXISTS (SELECT 1 FROM dbo.tmpTrn tn JOIN dbo.TransactionCode tc ON tn.TrnCode = tc.TrnCode AND tn.TrnSub = tc.TrnSubCode
-                          WHERE tc.TrnType = 106 AND tn.CheckNo = @CheckNo)
+                          WHERE tc.TrnType = 106 AND tn.CheckNo = @CheckNo AND tn.RVC = @RVCNo)
     SET @PS_Fail = 1;
 
 DECLARE @PS_DecDiv NUMERIC(18,2) = ISNULL((SELECT DecDiv FROM dbo.CurrencyDef WHERE CrCode = 1), 1);
@@ -62,7 +62,7 @@ BEGIN
     SELECT TOP 1 @PS_Folio = ISNULL(CASE WHEN LTRIM(RTRIM(tn.ItemCode)) = '' THEN 0 WHEN LTRIM(RTRIM(tn.ItemCode)) NOT LIKE '%[^0-9.]%' AND LTRIM(RTRIM(tn.ItemCode)) LIKE '%[0-9]%' AND LTRIM(RTRIM(tn.ItemCode)) NOT LIKE '%.%.%' THEN CAST(LTRIM(RTRIM(tn.ItemCode)) AS FLOAT) END, 0), @PS_Run = CAST(tn.BaseTTL / @PS_DecDiv AS NUMERIC(18,2)),
            @PS_Bal = UPPER(LTRIM(RTRIM(ISNULL(tn.StsCode2, '')))), @PS_HasMarker = 1
     FROM dbo.tmpTrn tn JOIN dbo.TransactionCode tc ON tn.TrnCode = tc.TrnCode AND tn.TrnSub = tc.TrnSubCode
-    WHERE tc.TrnType = 106 AND tn.CheckNo = @CheckNo ORDER BY tn.TrnSeq;
+    WHERE tc.TrnType = 106 AND tn.CheckNo = @CheckNo AND tn.RVC = @RVCNo ORDER BY tn.TrnSeq;
     IF @PS_HasMarker = 1 AND @PS_Folio = 0
     BEGIN SET @PS_Fail = 1; BREAK; END;
 
@@ -94,17 +94,17 @@ BEGIN
         FROM dbo.tmpTrn tn
         JOIN dbo.TransactionCode tc ON tn.TrnCode = tc.TrnCode AND tn.TrnSub = tc.TrnSubCode
         JOIN (SELECT * FROM dbo.TrnLinkByRVC WHERE RVC = @RVCNo) L ON L.TrnCode = tc.TrnCode AND L.TrnSubCode = tc.TrnSubCode
-        WHERE tn.TrnCode <> 720 AND (tc.TrnType IN (110, 190, 104, 107) OR tn.TrnCode IN (800, 810, 710)) AND tn.CheckNo = @CheckNo
+        WHERE tn.TrnCode <> 720 AND (tc.TrnType IN (110, 190, 104, 107) OR tn.TrnCode IN (800, 810, 710)) AND tn.CheckNo = @CheckNo AND tn.RVC = @RVCNo
         UNION ALL
         SELECT tc.TrnCode, cc.MidAccLink, cc.PostAccLink, '', tn.BaseTTL, tn.TrnDesc, '', 0, tn.TrnSeq
         FROM dbo.tmpTrn tn
         JOIN dbo.TransactionCode tc ON tn.TrnCode = tc.TrnCode AND tn.TrnSub = tc.TrnSubCode
         JOIN dbo.CCardDef cc ON CAST(cc.CCardNo AS VARCHAR(20)) = LTRIM(RTRIM(tn.ItemCode))
-        WHERE tc.TrnType = 102 AND tn.CheckNo = @CheckNo
+        WHERE tc.TrnType = 102 AND tn.CheckNo = @CheckNo AND tn.RVC = @RVCNo
         UNION ALL
         SELECT 200, cd.MidAccLink, cd.PostAccLink, '', SUM(pm.AmountBase) * -1, '', cd.PreAccLink, SUM(pm.AmountOrg / cd.DecDiv) * -1, 2147483647
         FROM dbo.tmpPayment pm JOIN dbo.CurrencyDef cd ON pm.CrCode = cd.CrCode
-        WHERE pm.PmtApp = 1 AND pm.CheckNo = @CheckNo
+        WHERE pm.PmtApp = 1 AND pm.CheckNo = @CheckNo AND pm.RVC = @RVCNo
         GROUP BY cd.PreAccLink, cd.MidAccLink, cd.PostAccLink
     ) u ORDER BY u.Ord;
 
@@ -126,11 +126,11 @@ BEGIN
     -- (c) the city ledger: a 104/107 line without a link posts nothing itself but names the folio.
     IF @PS_HasMarker = 0 AND NOT EXISTS (SELECT 1 FROM @PS_Post)
         AND EXISTS (SELECT 1 FROM dbo.tmpTrn tn JOIN dbo.TransactionCode tc ON tn.TrnCode = tc.TrnCode AND tn.TrnSub = tc.TrnSubCode
-                    WHERE tc.TrnType IN (104, 107) AND tn.CheckNo = @CheckNo)
+                    WHERE tc.TrnType IN (104, 107) AND tn.CheckNo = @CheckNo AND tn.RVC = @RVCNo)
     BEGIN
         SELECT TOP 1 @PS_Run = CAST(tn.BaseTTL / @PS_DecDiv AS NUMERIC(18,2))
         FROM dbo.tmpTrn tn JOIN dbo.TransactionCode tc ON tn.TrnCode = tc.TrnCode AND tn.TrnSub = tc.TrnSubCode
-        WHERE tc.TrnType IN (104, 107) AND tn.CheckNo = @CheckNo ORDER BY tn.TrnSeq;
+        WHERE tc.TrnType IN (104, 107) AND tn.CheckNo = @CheckNo AND tn.RVC = @RVCNo ORDER BY tn.TrnSeq;
         SELECT TOP 1 @PS_Folio = ISNULL(CASE WHEN LTRIM(RTRIM(ParaStr)) = '' THEN 0 WHEN LTRIM(RTRIM(ParaStr)) NOT LIKE '%[^0-9.]%' AND LTRIM(RTRIM(ParaStr)) LIKE '%[0-9]%' AND LTRIM(RTRIM(ParaStr)) NOT LIKE '%.%.%' THEN CAST(LTRIM(RTRIM(ParaStr)) AS FLOAT) END, 0) FROM dbo.GlobPara WHERE ParaName = 'CityLedgerFolio';
         IF @PS_Folio = 0
         BEGIN SET @PS_Fail = 1; BREAK; END;
@@ -178,7 +178,7 @@ BEGIN
     INSERT INTO @PS_Rev (IsDsc, LinkCode, LinkTax, LinkSrc, LinkSTax, SubAmount, SrcAmount, TaxAmount, STaxAmount, TTLAmount)
     SELECT 0, rl.LinkCode, td.PreAccLink, sd.PreAccLink, st.LinkCode,
            SUM(tn.BaseSub) / @PS_DecDiv, SUM(tn.BaseSrc) / @PS_DecDiv, SUM(tn.BaseTax) / @PS_DecDiv, SUM(tn.BaseSTax) / @PS_DecDiv, SUM(tn.BaseTTL) / @PS_DecDiv
-    FROM (SELECT ClassCode, TrnCode, TrnSub, BaseSub, BaseSrc, BaseTax, BaseSTax, BaseTTL FROM dbo.tmpTrn WHERE CheckNo = @CheckNo) tn
+    FROM (SELECT ClassCode, TrnCode, TrnSub, BaseSub, BaseSrc, BaseTax, BaseSTax, BaseTTL FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND RVC = @RVCNo) tn
     JOIN dbo.IClassDef ic ON ic.ClsCode = tn.ClassCode
     JOIN dbo.TaxClassDef td ON td.TaxCode = ic.TaxClass
     JOIN dbo.STaxDef st ON st.STaxCode = ic.STaxClass
@@ -190,7 +190,7 @@ BEGIN
     INSERT INTO @PS_Rev (IsDsc, LinkCode, LinkTax, LinkSrc, LinkSTax, SubAmount, SrcAmount, TaxAmount, STaxAmount, TTLAmount)
     SELECT 1, rl.LinkCode, td.PreAccLink, sd.PreAccLink, st.LinkCode,
            SUM(tn.BaseSub) / @PS_DecDiv, SUM(tn.BaseSrc) / @PS_DecDiv, SUM(tn.BaseTax) / @PS_DecDiv, SUM(tn.BaseSTax) / @PS_DecDiv, SUM(tn.BaseTTL) / @PS_DecDiv
-    FROM (SELECT ItemCode, ClassCode, TrnCode, TrnSub, BaseSub, BaseSrc, BaseTax, BaseSTax, BaseTTL FROM dbo.tmpTrn WHERE CheckNo = @CheckNo) tn
+    FROM (SELECT ItemCode, ClassCode, TrnCode, TrnSub, BaseSub, BaseSrc, BaseTax, BaseSTax, BaseTTL FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND RVC = @RVCNo) tn
     JOIN dbo.IClassDef ic ON ic.ClsCode = tn.ClassCode
     JOIN dbo.TaxClassDef td ON td.TaxCode = ic.TaxClass
     JOIN dbo.STaxDef st ON st.STaxCode = ic.STaxClass
@@ -304,7 +304,7 @@ SET @MP_Pos = CASE WHEN EXISTS (SELECT 1 FROM (SELECT TOP 1 LTRIM(RTRIM(ParaStr)
 SET @MP_Pda = CASE WHEN ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'MemberControl'), '0') = '1' THEN 1 ELSE 0 END;
 IF (@MP_Pos = 1 OR @MP_Pda = 1)
    AND EXISTS (SELECT 1 FROM dbo.Invoice I JOIN dbo.PaymentMode P ON I.PaymentMode = P.PMode
-               WHERE I.CheckNo = @CheckNo AND P.MbrPoint = 1 AND LTRIM(RTRIM(ISNULL(I.MemberID, ''))) <> ''
+               WHERE I.CheckNo = @CheckNo AND I.RVC = @RVCNo AND P.MbrPoint = 1 AND LTRIM(RTRIM(ISNULL(I.MemberID, ''))) <> ''
                  AND ISNULL(I.SubTotal, 0) + ISNULL(I.Discount, 0)
                      + CASE WHEN EXISTS (SELECT 1 FROM (SELECT TOP 1 LTRIM(RTRIM(ParaStr)) AS s FROM dbo.GlobPara WHERE ParaName = 'MBRPointIncSrc') q
                    WHERE q.s NOT LIKE '%[^0-9.+-]%' AND q.s LIKE '%[1-9]%')

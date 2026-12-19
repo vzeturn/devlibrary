@@ -64675,7 +64675,7 @@
       "calls": [
         {
           "stmt": "pos.payment.add.roomCharge",
-          "sha256": "53ee4140c8f4486fa7efbbffbacc225a096b5667f4a49de01d7d9b6dae591524",
+          "sha256": "0517fc95dc0d7e981c6f8a1aaba2048e0a9065a7cc0ff0550ec27e433f05b77e",
           "params": [
             {
               "name": "RVCNo",
@@ -64742,7 +64742,7 @@
       "calls": [
         {
           "stmt": "pos.payment.remove.tender",
-          "sha256": "02e8e432247d375dff3ba7b9e645ce444fa1cfd71c6502780d7ddaa6c33c1c8b",
+          "sha256": "febccdaa036df789724038b6adfab48a052c115a9de86223477485cb1170e0b2",
           "open_params": true,
           "params": [
             {
@@ -64973,7 +64973,7 @@
       "calls": [
         {
           "stmt": "pos.check.close.bill",
-          "sha256": "e4eba0cfe12ecd2101b75d56b6dff73d9707f45575cd1d7de30f1d3e1489fa4d",
+          "sha256": "6d09cf50735c10b2b0f3573029b36c246a20ed939897db26a8cf1c8e44d2db50",
           "params": [
             {
               "name": "RVCNo",
@@ -65010,7 +65010,7 @@
       "calls": [
         {
           "stmt": "pos.check.reopen.bill",
-          "sha256": "d5ad6e37b376479a0ac185de86979f2eae5a70b2156b7a1902a4d3816ac11677",
+          "sha256": "832261772a169cfc1347743d96433f7d4b42e9e05d266791abdd2c6a56cbc65f",
           "params": [
             {
               "name": "RVCNo",
@@ -65047,7 +65047,7 @@
       "calls": [
         {
           "stmt": "pos.check.cancel.closedBill",
-          "sha256": "db64fc959c1b5456b3c317a4d518715b5cd30030d3f5a6b09e6cf9c90b43a688",
+          "sha256": "528ce09e4f18672e0cb10da4b83083d3fda168593e4dc7890f5c2df02135111e",
           "params": [
             {
               "name": "RVCNo",

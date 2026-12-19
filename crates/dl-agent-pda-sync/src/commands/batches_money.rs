@@ -201,16 +201,16 @@ BEGIN SELECT 1 AS IsOut, 'tender_not_found' AS Reason; RETURN; END;
 -- // lint:allow-tracked-write: INSERT INTO TrnActivities -- the POS transaction audit log.
 INSERT INTO dbo.TrnActivities (tTime, RVC, Cashier, CheckNo, ToCheckNo, TrnNo, ActCode, ActName, TrnAmount)
 SELECT GETDATE(), @RVCNo, @Cashier, CheckNo, CheckNo, TrnSeq, 9, 'VOID', BaseTTL
-  FROM dbo.tmpTrn WHERE TrnSeq = @TrnSeq AND CheckNo = @CheckNo;
+  FROM dbo.tmpTrn WHERE TrnSeq = @TrnSeq AND CheckNo = @CheckNo AND RVC = @RVCNo;
 
-DELETE FROM dbo.tmpPayment WHERE TrnNo = @TrnSeq AND CheckNo = @CheckNo;
+DELETE FROM dbo.tmpPayment WHERE TrnNo = @TrnSeq AND CheckNo = @CheckNo AND RVC = @RVCNo;
 DELETE FROM dbo.tmpTrn WHERE TrnSeq = @TrnSeq AND CheckNo = @CheckNo AND RVC = @RVCNo;
 
 -- ADR 0179: the room-charge line goes, the room, folio and payment mode it set on the header go with it (no FO reversal: the post is at close).
 IF NOT EXISTS (SELECT 1 FROM dbo.tmpTrn tn JOIN dbo.TransactionCode tc ON tn.TrnCode = tc.TrnCode AND tn.TrnSub = tc.TrnSubCode
-               WHERE tc.TrnType = 106 AND tn.CheckNo = @CheckNo)
-   AND EXISTS (SELECT 1 FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo AND ISNULL(FolioNum, 0) <> 0)
-    UPDATE dbo.tmpInvoice SET RoomCode = N'', FolioNum = 0, PaymentMode = NULL, PaymentType = NULL, PaymentInfo = NULL WHERE CheckNo = @CheckNo;
+               WHERE tc.TrnType = 106 AND tn.CheckNo = @CheckNo AND tn.RVC = @RVCNo)
+   AND EXISTS (SELECT 1 FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo AND RVC = @RVCNo AND ISNULL(FolioNum, 0) <> 0)
+    UPDATE dbo.tmpInvoice SET RoomCode = N'', FolioNum = 0, PaymentMode = NULL, PaymentType = NULL, PaymentInfo = NULL WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
 
 -- POS WIN (frmCheck.cmdVoid_Click, frmCheck.cs:6287-6288) re-totals with UpdateSUMTmpInvoice while TaxByIClass is
 -- off: UpdateTmpInvoice re-prices and takes a LastTrn number. A store that has not granted it keeps the old proc.
@@ -269,7 +269,7 @@ SET @Close_Month = ISNULL(@Close_Month, DATEPART(MONTH, @Close_Now));
 SET @Close_Day   = ISNULL(@Close_Day,   DATEPART(DAY,   @Close_Now));
 
 -- Guard 2 (SMILE parity): a bill closes iff SUM(BaseTTL) = 0 exactly (items positive, tenders and 810 rounding negative).
-DECLARE @Close_Balance NUMERIC(18,2) = (SELECT ISNULL(SUM(BaseTTL), 0) FROM dbo.tmpTrn WHERE CheckNo = @CheckNo);
+DECLARE @Close_Balance NUMERIC(18,2) = (SELECT ISNULL(SUM(BaseTTL), 0) FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND RVC = @RVCNo);
 IF @Close_Balance <> 0
 BEGIN
     SELECT 1 AS IsOut, CASE WHEN @Close_Balance > 0 THEN 'not_balanced_underpaid' ELSE 'not_balanced_overpaid' END AS Reason,
@@ -316,7 +316,7 @@ SELECT
      StsCode3, StsCode4, BaseSrc, SrcNo, MealPeriod, ShiftPeriod, BaseSTax, STaxNo, OrderNo,
      OrgCheck, SubR, SrcR, STaxR, TaxR, TotalR, OrgPrice, Rsv1, Rsv2, Rsv3, Rsv4, AuthorCashier
 FROM dbo.tmpTrn
-WHERE CheckNo = @CheckNo;
+WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
 
 INSERT INTO dbo.Invoice
     (CheckNo, IYear, IMonth, IDay, OpenTime, OpenBy, CloseTime, CloseBy, SubTotal, Discount,
@@ -335,7 +335,7 @@ SELECT
      PONumber, InvType, MealPeriod, ShiftPeriod, CardNumber, StsCode1, StsCode2, StsCode3, StsCode4,
      StsCode5, StsCode6, StsCode7, StsCode8, LastChgCashier, PaymentInfo
 FROM dbo.tmpInvoice
-WHERE CheckNo = @CheckNo;
+WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
 
 DECLARE @Close_CloseNo BIGINT = 0;
 IF OBJECT_ID('dbo.tmpTaxTable') IS NOT NULL
@@ -361,7 +361,7 @@ BEGIN
 END;
 
 IF OBJECT_ID('dbo.tmpPayment') IS NOT NULL AND OBJECT_ID('dbo.Payment') IS NOT NULL
-    INSERT INTO dbo.Payment  SELECT * FROM dbo.tmpPayment WHERE CheckNo  = @CheckNo;
+    INSERT INTO dbo.Payment  SELECT * FROM dbo.tmpPayment WHERE CheckNo  = @CheckNo AND RVC = @RVCNo;
 
 IF OBJECT_ID('dbo.tmpARInv') IS NOT NULL AND OBJECT_ID('dbo.ARInv') IS NOT NULL
     INSERT INTO dbo.ARInv    SELECT * FROM dbo.tmpARInv   WHERE CheckNo  = @CheckNo;
@@ -379,7 +379,7 @@ IF OBJECT_ID('dbo.tmpTaxTable') IS NOT NULL AND OBJECT_ID('dbo.TaxTable') IS NOT
 IF OBJECT_ID('dbo.MemberPoint') IS NOT NULL
    AND ISNULL((SELECT ParaStr FROM dbo.GlobPara WHERE ParaName = 'MemberControl'), '0') = '1'
 BEGIN
-    DECLARE @MbrPt_MemberID VARCHAR(30) = (SELECT MemberID FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo);
+    DECLARE @MbrPt_MemberID VARCHAR(30) = (SELECT MemberID FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo AND RVC = @RVCNo);
 
     IF @MbrPt_MemberID IS NOT NULL AND LTRIM(RTRIM(@MbrPt_MemberID)) <> ''
     BEGIN
@@ -395,7 +395,7 @@ BEGIN
                     + CASE WHEN @MbrPt_IncSrc = 1 THEN ISNULL(I.SurCharge,0) ELSE 0 END) / @MbrPt_BaseDecDiv
             FROM dbo.tmpInvoice I
             JOIN dbo.PaymentMode P ON I.PaymentMode = P.PMode
-            WHERE I.CheckNo = @CheckNo AND P.MbrPoint = 1);
+            WHERE I.CheckNo = @CheckNo AND I.RVC = @RVCNo AND P.MbrPoint = 1);
 
         IF ISNULL(@MbrPt_Amount, 0) <> 0
         BEGIN
@@ -417,16 +417,16 @@ BEGIN
 END;
 
 DECLARE @Close_SubTotal DECIMAL(18,2), @Close_TotalPaid DECIMAL(18,2);
-SELECT @Close_SubTotal = ISNULL(SubTotal, 0), @Close_TotalPaid = ISNULL(TotalPaid, 0) FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo;
+SELECT @Close_SubTotal = ISNULL(SubTotal, 0), @Close_TotalPaid = ISNULL(TotalPaid, 0) FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
 
 DELETE FROM dbo.tmpTrnInfo     WHERE CheckNo  = @CheckNo;
 DELETE FROM dbo.tmpInvoiceInfo WHERE CheckNo  = @CheckNo;
-DELETE FROM dbo.tmpTrn         WHERE CheckNo  = @CheckNo;
-IF OBJECT_ID('dbo.tmpPayment')  IS NOT NULL DELETE FROM dbo.tmpPayment  WHERE CheckNo  = @CheckNo;
+DELETE FROM dbo.tmpTrn         WHERE CheckNo  = @CheckNo AND RVC = @RVCNo;
+IF OBJECT_ID('dbo.tmpPayment')  IS NOT NULL DELETE FROM dbo.tmpPayment  WHERE CheckNo  = @CheckNo AND RVC = @RVCNo;
 IF OBJECT_ID('dbo.tmpARInv')    IS NOT NULL DELETE FROM dbo.tmpARInv    WHERE CheckNo  = @CheckNo;
 IF OBJECT_ID('dbo.tmpCCInv')    IS NOT NULL DELETE FROM dbo.tmpCCInv    WHERE CheckNo  = @CheckNo;
 IF OBJECT_ID('dbo.tmpTaxTable') IS NOT NULL DELETE FROM dbo.tmpTaxTable WHERE TCheckNo = @CheckNo;
-DELETE FROM dbo.tmpInvoice     WHERE CheckNo  = @CheckNo;
+DELETE FROM dbo.tmpInvoice     WHERE CheckNo  = @CheckNo AND RVC = @RVCNo;
 
 IF OBJECT_ID('dbo.CheckActivities') IS NOT NULL
     AND HAS_PERMS_BY_NAME('dbo.CheckActivities', 'OBJECT', 'INSERT') = 1
@@ -449,9 +449,9 @@ IF @RC_Status IS NULL BEGIN SELECT 1 AS IsOut, 'check_not_found' AS Reason, CAST
 IF @RC_Status <> 1 BEGIN SELECT 1 AS IsOut, 'bill_not_open' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 
 -- Tender lock: a room charge is the only settlement of its check.
-IF EXISTS (SELECT 1 FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnCode >= 200 AND TrnCode <> 810)
+IF EXISTS (SELECT 1 FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND RVC = @RVCNo AND TrnCode >= 200 AND TrnCode <> 810)
    OR EXISTS (SELECT 1 FROM dbo.tmpTrn tn JOIN dbo.TransactionCode tc ON tn.TrnCode = tc.TrnCode AND tn.TrnSub = tc.TrnSubCode
-              WHERE tc.TrnType = 106 AND tn.CheckNo = @CheckNo)
+              WHERE tc.TrnType = 106 AND tn.CheckNo = @CheckNo AND tn.RVC = @RVCNo)
 BEGIN SELECT 1 AS IsOut, 'tender_locked' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 
 -- The room-charge TransactionCode (TrnType 106): the cloud's code when this store has it, else the store's own (900 first).
@@ -534,11 +534,11 @@ IF ISNULL(@RC_BaseDecDiv, 0) = 0 SET @RC_BaseDecDiv = 1;
 
 DECLARE @RC_Amount NUMERIC(16,0) = -ROUND(@Amount * @RC_BaseDecDiv, 0);
 EXEC dbo.UpdateTmpInvoice @CheckNo;
-IF -@RC_Amount > ISNULL((SELECT SUM(BaseTTL) FROM dbo.tmpTrn WHERE CheckNo = @CheckNo), 0)
+IF -@RC_Amount > ISNULL((SELECT SUM(BaseTTL) FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND RVC = @RVCNo), 0)
 BEGIN SELECT 1 AS IsOut, 'room_charge_above_balance' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 
 DECLARE @RC_IYear INT, @RC_IMonth INT, @RC_IDay INT;
-SELECT @RC_IYear = IYear, @RC_IMonth = IMonth, @RC_IDay = IDay FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo;
+SELECT @RC_IYear = IYear, @RC_IMonth = IMonth, @RC_IDay = IDay FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
 
 DECLARE @RC_NewSeq TABLE (v BIGINT);
 DECLARE @RC_ParaStr BIGINT;
@@ -561,7 +561,7 @@ UPDATE dbo.tmpInvoice
        PaymentMode = @RC_PMode,
        PaymentType = CASE WHEN ISNULL(@RC_PType, '') <> '' THEN @RC_PType ELSE PaymentType END,
        PaymentInfo = LEFT(ISNULL(@Reference, N''), 50)
- WHERE CheckNo = @CheckNo;
+ WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
 
 EXEC dbo.UpdateTmpInvoice @CheckNo;
 
