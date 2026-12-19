@@ -1585,6 +1585,15 @@
         ]
       },
       {
+        "name": "Folio_Special",
+        "columns": [
+          "FolioNum",
+          "FolioSubNum",
+          "SpecialCode",
+          "nSeq"
+        ]
+      },
+      {
         "name": "FolioLogDef",
         "columns": [
           "FieldDescription",
@@ -4449,7 +4458,13 @@
         "fo.stay.update.checkOut",
         "fo.report.list.mealCards",
         "fo.report.list.mealCardFolios",
-        "fo.report.list.mealCardGuests"
+        "fo.report.list.mealCardGuests",
+        "fo.report.list.arrivalVicFolios",
+        "fo.report.list.arrivalVicGuests",
+        "fo.report.list.arrivalVicProfileStays",
+        "fo.report.list.arrivalVicSpecials",
+        "fo.report.list.arrivalVicGroups",
+        "fo.report.list.arrivalVicClients"
       ]
     },
     "azolo-pur": {
@@ -57361,6 +57376,325 @@
                   "name": "folioTo",
                   "type": "bigint",
                   "arg": "folioTo"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.arrivalVicFolios",
+      "manifest_name": "fo.report.list.arrivalVicFolios",
+      "manifest_index": 830,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "arrivalVicFolios",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "ArrivalDate",
+              "DepartureDate",
+              "FolioStatus",
+              "BookStatus",
+              "CancelNum",
+              "RoomTypeCode",
+              "RoomCode",
+              "RoomRateCode",
+              "RateOverideFlag",
+              "NumAdult",
+              "NumChild",
+              "RateAmount",
+              "Notice",
+              "GroupCode",
+              "ConfirmNum",
+              "TravelAgent1Code"
+            ],
+            "where": [
+              {
+                "column": "ArrivalDate",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "ArrivalDate",
+                "op": "<",
+                "param": {
+                  "name": "beforeDate",
+                  "type": "date",
+                  "arg": "beforeDate"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.arrivalVicGuests",
+      "manifest_name": "fo.report.list.arrivalVicGuests",
+      "manifest_index": 831,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "arrivalVicGuests",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "AdditionalName",
+            "columns": [
+              "IdAddition",
+              "FolioNum",
+              "LastName",
+              "FirstName",
+              "ArrivalTime",
+              "DepartureTime",
+              "NationalityCode",
+              "VIPLevel",
+              "AProfileNum",
+              "ACancelNum",
+              "AdtStatus"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "folioFrom",
+                  "type": "bigint",
+                  "arg": "folioFrom"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "folioTo",
+                  "type": "bigint",
+                  "arg": "folioTo"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.arrivalVicProfileStays",
+      "manifest_name": "fo.report.list.arrivalVicProfileStays",
+      "manifest_index": 832,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "arrivalVicProfileStays",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "AdditionalName",
+            "columns": [
+              "AProfileNum",
+              "ACancelNum"
+            ],
+            "where": [
+              {
+                "column": "AProfileNum",
+                "op": ">=",
+                "param": {
+                  "name": "profileFrom",
+                  "type": "bigint",
+                  "arg": "profileFrom"
+                }
+              },
+              {
+                "column": "AProfileNum",
+                "op": "<=",
+                "param": {
+                  "name": "profileTo",
+                  "type": "bigint",
+                  "arg": "profileTo"
+                }
+              },
+              {
+                "column": "AdtStatus",
+                "op": "=",
+                "param": {
+                  "name": "returned",
+                  "type": "int",
+                  "value": 3
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000,
+            "aggregates": [
+              {
+                "fn": "count",
+                "column": "FolioNum",
+                "as": "Stays"
+              }
+            ],
+            "group_by": [
+              "AProfileNum",
+              "ACancelNum"
+            ],
+            "date_bucket": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.arrivalVicSpecials",
+      "manifest_name": "fo.report.list.arrivalVicSpecials",
+      "manifest_index": 833,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "arrivalVicSpecials",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio_Special",
+            "columns": [
+              "nSeq",
+              "FolioNum",
+              "FolioSubNum",
+              "SpecialCode"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "folioFrom",
+                  "type": "bigint",
+                  "arg": "folioFrom"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "folioTo",
+                  "type": "bigint",
+                  "arg": "folioTo"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.arrivalVicGroups",
+      "manifest_name": "fo.report.list.arrivalVicGroups",
+      "manifest_index": 834,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "arrivalVicGroups",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GroupFolio",
+            "columns": [
+              "GroupCode",
+              "GroupName",
+              "PrivateRemark"
+            ],
+            "where": [
+              {
+                "column": "GroupCode",
+                "op": "=",
+                "param": {
+                  "name": "groupCode",
+                  "type": "varchar",
+                  "size": 20,
+                  "arg": "groupCode"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.arrivalVicClients",
+      "manifest_name": "fo.report.list.arrivalVicClients",
+      "manifest_index": 835,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "arrivalVicClients",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "CLIENT",
+            "columns": [
+              "ClientFolioNum",
+              "ClientName"
+            ],
+            "where": [
+              {
+                "column": "ClientFolioNum",
+                "op": "=",
+                "param": {
+                  "name": "clientNum",
+                  "type": "bigint",
+                  "arg": "clientNum"
                 }
               }
             ],

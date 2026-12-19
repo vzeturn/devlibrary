@@ -214,6 +214,7 @@ fn the_embedded_manifest_still_loads() {
             "FolioRoomNight",
             "FolioTransaction",
             "FolioVoucher",
+            "Folio_Special",
             "FunctionRoom",
             "FunctionRoomType",
             "GLCOA",
