@@ -1342,6 +1342,9 @@ mod tests {
                 "bo.inventory.get.rcvHandoffPo@1",
                 "bo.inventory.list.rcvHandoffs@1",
                 "bo.inventory.handoff.receipt@1",
+                "bo.fixedAsset.get.disposeCheck@1",
+                "bo.fixedAsset.list.disposals@1",
+                "bo.fixedAsset.post.disposal@1",
             ]
         );
         // RT-3026 slice 2: the receiving handoff of an agent tenant is one keyed write of SMILE_Pur_BoRcvHandoffRun (the request key
