@@ -6,7 +6,7 @@ Signing works only on the owner's iMac: the release seed is `~/.config/devlibrar
 
 | Variable | Source |
 |---|---|
-| CLOUDFLARE_API_TOKEN (R2 edit) | a project kit that has it, e.g. `~/.config/rt-kits/sr-pos.env` |
+| CLOUDFLARE_API_TOKEN (R2 edit) | `~/.zshenv` (already in the shell; do not source a project kit over it: the `sr-pos.env` token answers 401, 2026-12-19). A 429 `code 10429` on every token means the account is rate-limited: kill any leftover `wrangler tail` first. `cargo` must be on PATH for signing (`~/.cargo/bin`). |
 | hub admin | `~/.config/devlibrary-agent-hub/admin.env` |
 | FLY_API_TOKEN | `~/.config/devlibrary-agent-hub/xbuild.token` |
 | DL_AGENT_RELEASE_KEYS (public) | default `~/.config/devlibrary-agent-hub/release.pub` |
