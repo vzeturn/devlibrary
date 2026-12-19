@@ -65,6 +65,39 @@ fn a_hub_diagnose_request_is_answered_with_a_diagnosis() {
     assert!(d.get("Checks").is_some(), "{}", sent[1].body);
 }
 
+#[test]
+fn a_revoked_token_is_reported_once_and_the_heartbeat_backs_off() {
+    let hub = FakeHub::start();
+    hub.reply_with(
+        "/api/agent/heartbeat",
+        401,
+        &[("X-MM-Agent-Auth-Error", "AGENT_TOKEN_REJECTED")],
+        "",
+    );
+    let smile = Arc::new(FakeSmile::default());
+    let shared = Arc::new(Shared::default());
+    let mut hb = Heartbeater::new(
+        client(&hub),
+        smile.clone(),
+        Arc::new(Tracker::new(smile.clone())),
+        shared.clone(),
+        EVERY,
+        vec!["availability".into()],
+        VERSION,
+    );
+    let t0 = Instant::now();
+    let wait = hb.cycle(t0);
+    assert_eq!(wait, TOKEN_RETRY.max(EVERY), "backs off per retry_in");
+    hb.cycle(t0 + EVERY);
+    assert!(shared.health().auth_rejected);
+    let auth: Vec<_> = shared
+        .take_reports()
+        .into_iter()
+        .filter(|p| p.code == dl_agent_membership::module::state::codes::AUTH_FAILED)
+        .collect();
+    assert_eq!(auth.len(), 1, "one AUTH_FAILED for two rejected beats");
+}
+
 /// Delegates to the real client, but a pull waits until released.
 struct Blocked {
     inner: Arc<dyn HubApi>,

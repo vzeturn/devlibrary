@@ -81,12 +81,18 @@ impl Heartbeater {
         match self.tick(now) {
             Ok(()) => self.every,
             Err(e) => {
-                if matches!(e, HubError::TokenRejected { .. }) {
-                    self.report_rejected();
+                let mut wait = self.every;
+                if let HubError::TokenRejected { retry_in } = &e {
+                    // Report once per rejection spell (as sync.rs) and wait out the gate's
+                    // retry window instead of probing every beat.
+                    if !self.shared.health().auth_rejected {
+                        self.report_rejected();
+                    }
+                    wait = wait.max(*retry_in);
                 }
                 log::warn("heartbeat failed", &[("error", V::S(&e.to_string()))]);
                 self.last = Some(now);
-                self.every
+                wait
             }
         }
     }
@@ -135,6 +141,8 @@ impl Heartbeater {
                 });
                 self.shared.update_health(|h| {
                     h.heartbeat_ok = true;
+                    // A 200 clears the rejection: the .NET HubTokenRejectionGate clears on any
+                    // successful call (azolo-victory-membership/src/MM.Membership.Agent/Hub/HubTokenRejectionGate.cs:39-40).
                     h.auth_rejected = false;
                 });
                 if diagnostics_requested {
