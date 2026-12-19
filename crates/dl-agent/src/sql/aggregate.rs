@@ -220,9 +220,11 @@ pub fn aggregate(conn: &mut impl Connection, args: &Value) -> Result<Value, Erro
     let table = args.get("table").and_then(Value::as_str).unwrap_or("");
     if kind == "row_count" {
         let n = Name::parse(table)?;
-        if !ROW_COUNT_TABLES
-            .iter()
-            .any(|a| a.eq_ignore_ascii_case(n.name.trim()))
+        let schema = n.schema.trim();
+        if !(schema.is_empty() || schema.eq_ignore_ascii_case("dbo"))
+            || !ROW_COUNT_TABLES
+                .iter()
+                .any(|a| a.eq_ignore_ascii_case(n.name.trim()))
         {
             return Err(bad(&format!(
                 "table {table:?} is not allowed for row_count ({})",
@@ -379,7 +381,7 @@ mod tests {
                     .iter()
                     .find(|(k, _)| *k == "o")
                     .map(|(_, v)| v.to_lowercase());
-                if t.as_deref() == Some("room") || t.as_deref() == Some("cashiershift_x") {
+                if t.as_deref() == Some("room") {
                     let c = |n: &str, t: &str, l: &str| json!({"n": n, "t": t, "l": l, "s": "dbo", "o": "Room"});
                     return Ok(vec![
                         c("RoomStatus", "tinyint", "1"),
@@ -585,6 +587,14 @@ mod tests {
         .to_string();
         assert!(e.contains("not allowed for row_count"), "{e}");
         assert!(d.queries.is_empty(), "no SQL for a refused table");
+        let e = aggregate(
+            &mut d,
+            &json!({"query": "row_count", "table": "other.Room"}),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("not allowed for row_count"), "{e}");
+        assert!(d.queries.is_empty(), "no SQL for a foreign schema");
         // a free-text column is no filter column
         let e = aggregate(
             &mut d,
