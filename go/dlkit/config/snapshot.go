@@ -83,10 +83,12 @@ type Watcher[T any] struct {
 	onChange func(*T)
 	onError  func(error)
 
-	cur atomic.Pointer[T]
-	mu  sync.Mutex
-	err error
-	sig []byte
+	cur     atomic.Pointer[T]
+	reload  sync.Mutex // serialises Reload so snapshots install in order
+	mu      sync.Mutex // guards err and failKey
+	err     error
+	failKey string // failed bytes + error already reported to onError
+	sig     []byte // bytes of the current good snapshot (reload-guarded)
 }
 
 // WatcherOption tunes a Watcher.
@@ -127,31 +129,37 @@ func (w *Watcher[T]) Err() error {
 
 // Reload re-reads the file now. It reports whether a new snapshot was installed; on error the previous one stays.
 func (w *Watcher[T]) Reload() (bool, error) {
+	w.reload.Lock()
+	defer w.reload.Unlock()
 	raw, err := os.ReadFile(w.path)
 	if err == nil {
-		w.mu.Lock()
-		same := w.sig != nil && bytes.Equal(w.sig, raw)
-		w.mu.Unlock()
-		if same {
+		if w.sig != nil && bytes.Equal(w.sig, raw) {
+			w.mu.Lock()
+			w.err, w.failKey = nil, ""
+			w.mu.Unlock()
 			return false, nil
 		}
-		var s *T
-		if s, err = ParseSnapshot[T](raw); err == nil {
+		var snap *T
+		if snap, err = ParseSnapshot[T](raw); err == nil {
 			w.mu.Lock()
-			w.sig, w.err = raw, nil
+			w.err, w.failKey = nil, ""
 			w.mu.Unlock()
-			w.cur.Store(s)
+			w.sig = raw
+			w.cur.Store(snap)
 			if w.onChange != nil {
-				w.onChange(s)
+				w.onChange(snap)
 			}
 			return true, nil
 		}
 		err = fmt.Errorf("%s: %w", w.path, err)
 	}
+	key := string(raw) + "\x00" + err.Error()
 	w.mu.Lock()
 	w.err = err
+	fresh := key != w.failKey
+	w.failKey = key
 	w.mu.Unlock()
-	if w.onError != nil {
+	if fresh && w.onError != nil {
 		w.onError(err)
 	}
 	return false, err

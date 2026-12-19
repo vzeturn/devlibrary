@@ -78,3 +78,61 @@ func TestNewWatcherFirstLoadMustSucceed(t *testing.T) {
 		t.Fatal("want error")
 	}
 }
+
+func TestErrorClearedOnRestoreAndReportedOnce(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "c.json")
+	good := []byte("{\"listenAddr\":\"a\"}")
+	bad := []byte("{bad")
+	if err := os.WriteFile(p, good, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	errs := 0
+	w, err := NewWatcher[snap](p, OnError[snap](func(error) { errs++ }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, bad, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		if _, err := w.Reload(); err == nil {
+			t.Fatal("want error")
+		}
+	}
+	if errs != 1 || w.Err() == nil {
+		t.Fatal("onError once per failure", errs)
+	}
+	if err := os.WriteFile(p, good, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := w.Reload(); changed || err != nil || w.Err() != nil {
+		t.Fatal("restore to last good must clear the error", changed, err, w.Err())
+	}
+	if err := os.WriteFile(p, bad, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = w.Reload()
+	if errs != 2 {
+		t.Fatal("same bad bytes after a recovery are a new failure", errs)
+	}
+}
+
+func TestRunStopsOnCancel(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "c.json")
+	if err := os.WriteFile(p, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w, err := NewWatcher[snap](p, WithInterval[snap](time.Millisecond))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { w.Run(ctx); close(done) }()
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Run did not stop")
+	}
+}
