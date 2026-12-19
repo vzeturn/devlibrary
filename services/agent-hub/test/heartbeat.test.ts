@@ -170,3 +170,28 @@ describe('launcher fields and the fleet default (RT-3936 S4, S7)', () => {
     expect(((await (await signed(env, held, 'POST', '/v1/heartbeat', heartbeatBody(held, '2.0.3', L2))).json()) as Answer).config).toBeUndefined();
   });
 });
+
+// RT-3058: the hub's switch for automatic updates reaches the agent as config on its next heartbeat.
+describe('POST /admin/agents/:id/actions/set_autoupdate', () => {
+  const act = (body: unknown) => admin(env, 'POST', `/admin/agents/${agent.id}/actions/set_autoupdate`, body);
+
+  it('merges the switch into the config, keeps the rest, and the agent pulls it on its next beat', async () => {
+    await admin(env, 'PUT', `/admin/agents/${agent.id}/config`, { body: { modules: {}, update: { window: { from: '22:00', to: '05:00' } } } });
+    const res = await act({ mode: 'on' });
+    expect(res.status).toBe(202);
+    expect(await res.json()).toMatchObject({ version: 2 });
+    expect((await beat({ config_version: 1 })).config).toEqual({
+      version: 2,
+      body: { modules: {}, update: { window: { from: '22:00', to: '05:00' }, autoupdate: 'on' } },
+    });
+    expect((await beat({ config_version: 2 })).config).toBeUndefined();
+    await act({ mode: null });
+    expect((await beat({ config_version: 2 })).config?.body).toEqual({ modules: {}, update: { window: { from: '22:00', to: '05:00' } } });
+  });
+
+  it('works on an agent with no config yet and refuses an unknown mode', async () => {
+    expect((await act({ mode: 'off' })).status).toBe(202);
+    expect((await beat({ config_version: 0 })).config?.body).toMatchObject({ update: { autoupdate: 'off' } });
+    expect((await act({ mode: 'maybe' })).status).toBe(400);
+  });
+});

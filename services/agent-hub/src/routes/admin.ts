@@ -19,7 +19,7 @@ import { listReports } from '../repo/reports';
 import { listTenants, upsertTenant } from '../repo/tenants';
 import { remoteAttach, remoteAttachBody, remoteDetach, remoteDetachBody } from '../services/remoteAttach';
 import { agentsView, agentView, commandsView, createEnrollCode, enqueueCommand, revoke, setChannel } from '../services/admin';
-import { setConfig } from '../services/config';
+import { setAutoUpdate, setConfig } from '../services/config';
 import { benchView, createBench, revokeBenchBundle } from '../services/bench';
 import { createDemoBench } from '../services/demoBench';
 import { diagnosticsObject } from '../services/diagnostics';
@@ -170,6 +170,12 @@ adminRoutes.post('/schema/coverage', async (c) => c.json(await coverage(c.env, v
 adminRoutes.put('/agents/:id/config', async (c) => {
   const body = validate(configBody, await jsonBody(c.req));
   return c.json(await setConfig(c.env.DB, c.req.param('id'), body.body, nowSeconds()));
+});
+
+/** RT-3058: turn an agent's automatic updates on or off from the hub; the agent applies it from its next config pull. */
+adminRoutes.post('/agents/:id/actions/set_autoupdate', async (c) => {
+  const body = validate(z.object({ mode: z.enum(['on', 'off']).nullable() }), await jsonBody(c.req));
+  return c.json(await setAutoUpdate(c.env.DB, c.req.param('id'), body.mode, nowSeconds()), 202);
 });
 
 /** Hub-held launcher config verbs and the adopt list (RT-3936 S6/S7): the ops live in dl-hub-core. */
