@@ -16,11 +16,14 @@
 //! entropy `MM.Membership.Agent.v1`), so an enrolled machine needs no new enrolment.
 
 pub mod availability;
+pub mod check_smile;
 pub mod checkout;
 pub mod config;
+pub mod diagnose;
 pub mod earn;
 pub mod enroll;
 pub mod folio;
+pub mod heartbeat;
 pub mod hub;
 pub mod identity;
 pub mod jobs;
@@ -40,6 +43,7 @@ pub mod writer;
 #[cfg(test)]
 mod sql_variants;
 
+pub use check_smile::membership_check_smile_tool;
 pub use checkout::tool::membership_backfill_tool;
 pub use enroll::tool::membership_enroll_tool;
 pub use module::selftest::membership_selftest;
