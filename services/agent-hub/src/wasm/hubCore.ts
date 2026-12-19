@@ -70,10 +70,10 @@ async function runOne(t: IoStmt, st: D1PreparedStatement): Promise<D1Result> {
   return t.m === 'first' ? ({ results: [await st.first()] } as D1Result) : t.m === 'run' ? st.run() : st.all();
 }
 
-/** An op's error: `http:<status>:<code>` is the `HttpError` the route maps to that status, any other text a plain error. */
+/** An op's error: `http:<status>:<code>[:<json extra>]` is the `HttpError` the route maps to that status (the extra object rides along), any other text a plain error. */
 function ioError(message: string): Error {
-  const m = /^http:(\d{3}):(.*)$/s.exec(message);
-  return m ? new HttpError(Number(m[1]) as ContentfulStatusCode, m[2] as string) : new Error(message);
+  const m = /^http:(\d{3}):([^:]*)(?::(.*))?$/s.exec(message);
+  return m ? new HttpError(Number(m[1]) as ContentfulStatusCode, m[2] as string, m[3] ? (JSON.parse(m[3]) as Record<string, unknown>) : {}) : new Error(message);
 }
 
 /**

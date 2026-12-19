@@ -49,12 +49,23 @@ const legacyRepo = {
   getSurvey: (d: unknown, agentId: string) => runIo(ioArgs(d), 'getSurvey', agentId).then((v) => JSON.parse(v) as unknown),
   deleteRequirement: async (d: unknown, product: string) => (await runIo(ioArgs(d), 'deleteRequirement', product)) === '1',
 };
+// repo wrappers whose last caller moved into the admin and diagnostics service ops (slice 20); the older goldens still pin their statements
+const legacy20 = {
+  ensureSite: (d: unknown, tenantId: string, siteId: string, now: number) => runIo(ioArgs(d), 'ensureSite', tenantId, siteId, now).then(() => undefined),
+  insertCode: (d: unknown, r: Record<string, string | number | null>) =>
+    runIo(ioArgs(d), 'insertCode', r.id, r.code_hash, r.tenant_id, r.site_id, r.created_at, r.expires_at, r.config, r.minted_by).then(() => undefined),
+  revokeAgent: async (d: unknown, id: string, now: number) => (await runIo(ioArgs(d), 'revokeAgent', id, now)) === '1',
+  countDiagnosticsSince: async (d: unknown, agentId: string, since: number) => Number(await runIo(ioArgs(d), 'countDiagnosticsSince', agentId, since)),
+  diagnosticsForCommand: async (d: unknown, commandId: string) => (await runIo(ioArgs(d), 'diagnosticsForCommand', commandId)) === '1',
+};
 import * as testRunsSvc from '../src/services/testRuns';
 import * as sitesSvc from '../src/services/sites';
 import * as selftestSvc from '../src/services/selftest';
 import svcTestRuns from './golden/svcTestRuns.json';
 import svcSites from './golden/svcSites.json';
 import svcSelftest from './golden/svcSelftest.json';
+import svcAdmin from './golden/svcAdmin.json';
+import { HttpError } from '../src/lib/http';
 
 // Digest from LEGACY_BODY in the TypeScript at 8c53f504 (pre-port), not from Rust.
 it('legacy bench body matches the pre-port TypeScript; a missing template throws', () => {
@@ -73,7 +84,7 @@ it('host-IO repo modules match the captured old TS', async () => {
     prepare: (sql: string) => (log.push(sql), { bind: (...p: unknown[]) => (p.length && log.push(JSON.stringify(p)), db.prepare(sql).bind(...p)) }),
     batch: (s: never[]) => (log.push('batch'), db.batch(s)),
   } as unknown as D1Database;
-  const fns = { isAdopted, adoptAgent, ...configs, ...tenants, ...runs, ...legacyRepo, ...keys } as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
+  const fns = { isAdopted, adoptAgent, ...configs, ...tenants, ...runs, ...legacyRepo, ...legacy20, ...keys } as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
   const out: unknown[] = [];
   for (const [name, ...args] of repoGolden.steps as [string, ...unknown[]][]) {
     out.push(await (fns[name] as (...a: unknown[]) => Promise<unknown>)(d1, ...args).then((v) => ({ v: v ?? null }), (e: Error) => ({ e: e.message })));
@@ -97,6 +108,7 @@ it('host-IO repo modules, slice 16, match the captured old TS', async () => {
   for (const m of [audit, snaps, diag, bench, agents, lanes, holds, edge]) {
     for (const [k, v] of Object.entries(m)) if (typeof v === 'function') fns[k] = v as never;
   }
+  Object.assign(fns, legacy20);
   // repo wrappers whose last caller moved into the holds service ops (slice 18); the golden still pins their statements
   fns.addHold = (d, h, now) => {
     const r = h as holds.HoldRow;
@@ -160,7 +172,7 @@ it('host-IO repo modules, slice 17 (reports), match the captured old TS', () =>
   replay17(golden17c, [reports], ['reports', 'report_versions']));
 
 it('host-IO repo modules, slice 17 (enrollCodes), match the captured old TS', () =>
-  replay17(golden17d, [enroll], ['enroll_codes', 'agents', 'configs', 'product_links']/*CAPd*/));
+  replay17(golden17d, [enroll, legacy20], ['enroll_codes', 'agents', 'configs', 'product_links']/*CAPd*/));
 
 it('host-IO repo modules, slice 17 (watch), match the captured old TS', () =>
   replay17(golden17e, [watch], ['site_canaries', 'release_watch']/*CAPe*/));
@@ -192,3 +204,18 @@ it('services, slice 19 (testRuns), match the captured old TS', () => replay17(sv
 it('services, slice 19 (sites), match the captured old TS', () => replay17(svcSites, [svc(sitesSvc), sites], ['agent_surveys', 'site_requirements']));
 
 it('services, slice 19 (selftest), match the captured old TS', () => replay17(svcSelftest, [svc(selftestSvc), selftest], ['selftest_runs']));
+
+// RT-3590 slice 20: the admin and diagnostics services are Rust ops now; the golden is what the TypeScript did (captured before the port).
+// The 429 extras ride in the message so the golden pins them too.
+const adminSvc = {
+  adminCreateCode: (db: D1Database, ...a: (string | number | null)[]) => runIo(db, 'adminCreateCode', ...a).then(() => undefined),
+  adminRevoke: (db: D1Database, ...a: (string | number | null)[]) => runIo(db, 'adminRevoke', ...a).then(() => undefined),
+  adminEnqueue: (db: D1Database, ...a: (string | number | null)[]) => runIo(db, 'adminEnqueue', ...a).then(() => undefined),
+  diagGate: (db: D1Database, ...a: (string | number | null)[]) =>
+    runIo(db, 'diagGate', ...a).catch((e: unknown) => {
+      if (e instanceof HttpError && Object.keys(e.extra).length) throw new HttpError(e.status, `${e.message}|${JSON.stringify(e.extra)}`);
+      throw e;
+    }),
+};
+
+it('services, slice 20 (admin, diagnostics), match the captured old TS', () => replay17(svcAdmin, [svc(adminSvc, true)], ['enroll_codes', 'sites', 'agents', 'commands']));

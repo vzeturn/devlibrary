@@ -1,8 +1,8 @@
 import type { AgentRow, Env } from '../env';
 import { sha256Hex, uuidv7 } from '../lib/crypto';
 import { HttpError, logError } from '../lib/http';
-import { agentCommand } from '../repo/commands';
-import { countDiagnosticsSince, diagnosticsForCommand, getDiagnostics, insertDiagnostics } from '../repo/diagnostics';
+import { getDiagnostics, insertDiagnostics } from '../repo/diagnostics';
+import { runIo } from '../wasm/hubCore';
 
 /** Largest bundle the hub takes (PROTOCOL.md §4.1); checked before the signature is verified. */
 export const MAX_DIAGNOSTICS_BYTES = 8 * 1024 * 1024;
@@ -10,12 +10,11 @@ export const MAX_DIAGNOSTICS_BYTES = 8 * 1024 * 1024;
 /** R2 prefix of the bundles; the agent artifact route never serves it. */
 export const DIAGNOSTICS_PREFIX = 'diag/';
 
-/** At most this many bundles per agent in {@link DIAGNOSTICS_WINDOW_SECONDS} (8 MB each). */
+/** At most this many bundles per agent in {@link DIAGNOSTICS_WINDOW_SECONDS} (8 MB each); dl-hub-core `diagGate` holds the same two numbers. */
 export const MAX_DIAGNOSTICS_PER_WINDOW = 4;
 export const DIAGNOSTICS_WINDOW_SECONDS = 3600;
 
 const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04];
-const COMMAND_ID = /^[A-Za-z0-9._-]{1,64}$/;
 
 export interface StoredDiagnostics {
   id: string;
@@ -34,20 +33,7 @@ export function diagnosticsKey(agent: AgentRow, nowMs: number, id: string): stri
  * agent's, of that kind, handed out and not yet answered, with no bundle stored for it yet; and
  * the agent must be under {@link MAX_DIAGNOSTICS_PER_WINDOW}.
  */
-async function requireOpenRequest(env: Env, agent: AgentRow, commandId: string | null, now: number): Promise<string> {
-  if (commandId === null || commandId === '') throw new HttpError(400, 'command_id_required');
-  if (!COMMAND_ID.test(commandId)) throw new HttpError(400, 'bad_command_id');
-  const cmd = await agentCommand(env.DB, agent.id, commandId);
-  if (!cmd || cmd.kind !== 'collect_diagnostics' || cmd.delivered_at === null || cmd.result_at !== null) {
-    throw new HttpError(409, 'no_open_diagnostics_command');
-  }
-  if (await diagnosticsForCommand(env.DB, commandId)) throw new HttpError(409, 'diagnostics_already_uploaded');
-  const recent = await countDiagnosticsSince(env.DB, agent.id, now - DIAGNOSTICS_WINDOW_SECONDS + 1);
-  if (recent >= MAX_DIAGNOSTICS_PER_WINDOW) {
-    throw new HttpError(429, 'diagnostics_rate_limited', { max: MAX_DIAGNOSTICS_PER_WINDOW, window_seconds: DIAGNOSTICS_WINDOW_SECONDS });
-  }
-  return commandId;
-}
+const requireOpenRequest = (env: Env, agent: AgentRow, commandId: string | null, now: number) => runIo(env.DB, 'diagGate', agent.id, commandId, now);
 
 /**
  * Keeps one bundle, uploaded for an open `collect_diagnostics` command ({@link requireOpenRequest}):

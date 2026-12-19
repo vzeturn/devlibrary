@@ -20,8 +20,6 @@ export const listAgents = (db: D1Database, tenantId: string | undefined, agentId
 
 export const setChannelOverride = async (db: D1Database, id: string, channel: Channel | null) => (await runIo(db, 'setChannelOverride', id, channel)) === '1';
 
-export const revokeAgent = async (db: D1Database, id: string, now: number) => (await runIo(db, 'revokeAgent', id, now)) === '1';
-
 /** Records a nonce; false when it was already used inside the replay window. */
 export const recordNonce = async (db: D1Database, agentId: string, nonce: string, now: number, ttl: number) => (await runIo(db, 'recordNonce', agentId, nonce, now, ttl)) === '1';
 

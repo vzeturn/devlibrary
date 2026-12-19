@@ -1,0 +1,696 @@
+{
+ "steps": [
+  [
+   "$exec",
+   "INSERT INTO tenants (id,name,demo,created_at,updated_at) VALUES ('t1','T1',0,1,1);INSERT INTO agents (id,tenant_id,site_id,public_key,hostname,os,arch,version,heartbeat_seconds,enrolled_at,revoked_at) VALUES ('a1','t1','s1','k','h','win','x64','1.0.0',60,1,NULL),('a2','t1','s1','k','h','win','x64','1.0.0',60,1,50),('a3','t1','s1','k','h','win','x64','1.0.0',60,1,NULL);INSERT INTO commands (id,agent_id,kind,module,args,created_at,expires_at,delivered_at,result_at) VALUES ('c1','a1','collect_diagnostics',NULL,'{}',1,99999,5,NULL),('c2','a1','restart',NULL,'{}',1,99999,5,NULL),('c3','a1','collect_diagnostics',NULL,'{}',1,99999,5,6),('c4','a1','collect_diagnostics',NULL,'{}',1,99999,NULL,NULL),('c5','a1','collect_diagnostics',NULL,'{}',1,99999,5,NULL),('c6','a3','collect_diagnostics',NULL,'{}',1,99999,5,NULL),('c-._1','a1','collect_diagnostics',NULL,'{}',1,99999,5,NULL);INSERT INTO diagnostics (id,agent_id,tenant_id,site_id,r2_key,size,sha256,command_id,agent_version,created_at) VALUES ('d5','a1','t1','s1','k5',1,'x','c5','1',100),('e1','a3','t1','s1','e1',1,'x','x1','1',7000),('e2','a3','t1','s1','e2',1,'x','x2','1',7100),('e3','a3','t1','s1','e3',1,'x','x3','1',7200),('e4','a3','t1','s1','e4',1,'x','x4','1',7300)"
+  ],
+  [
+   "adminCreateCode",
+   "t1",
+   "s1",
+   "id1",
+   "h1",
+   5000,
+   null,
+   null,
+   100
+  ],
+  [
+   "adminCreateCode",
+   "t1",
+   "s1",
+   "id2",
+   "h2",
+   6000,
+   "{\"x\":1}",
+   "prod",
+   200
+  ],
+  [
+   "adminCreateCode",
+   "zz",
+   "s1",
+   "id3",
+   "h3",
+   1,
+   null,
+   null,
+   300
+  ],
+  [
+   "adminCreateCode",
+   "t1",
+   "s2",
+   "id4",
+   "h1",
+   7000,
+   null,
+   null,
+   400
+  ],
+  [
+   "adminRevoke",
+   "a1",
+   700
+  ],
+  [
+   "adminRevoke",
+   "zz",
+   800
+  ],
+  [
+   "adminRevoke",
+   "a2",
+   900
+  ],
+  [
+   "adminRevoke",
+   "a1",
+   950
+  ],
+  [
+   "adminEnqueue",
+   "m1",
+   "a3",
+   "restart",
+   "pda-sync",
+   "{\"n\":1}",
+   1000,
+   2000,
+   "{\"k\":\"v\"}"
+  ],
+  [
+   "adminEnqueue",
+   "m2",
+   "a3",
+   "collect_diagnostics",
+   null,
+   "{}",
+   1100,
+   2100,
+   null
+  ],
+  [
+   "adminEnqueue",
+   "m3",
+   "a2",
+   "restart",
+   null,
+   "{}",
+   1200,
+   2200,
+   null
+  ],
+  [
+   "adminEnqueue",
+   "m4",
+   "zz",
+   "restart",
+   null,
+   "{}",
+   1300,
+   2300,
+   null
+  ],
+  [
+   "adminEnqueue",
+   "m1",
+   "a3",
+   "restart",
+   null,
+   "{}",
+   1400,
+   2400,
+   null
+  ],
+  [
+   "diagGate",
+   "a1",
+   "c1",
+   10000
+  ],
+  [
+   "diagGate",
+   "a1",
+   null,
+   10000
+  ],
+  [
+   "diagGate",
+   "a1",
+   "",
+   10000
+  ],
+  [
+   "diagGate",
+   "a1",
+   "bad id!",
+   10000
+  ],
+  [
+   "diagGate",
+   "a1",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   10000
+  ],
+  [
+   "diagGate",
+   "a1",
+   "c2",
+   10000
+  ],
+  [
+   "diagGate",
+   "a1",
+   "c3",
+   10000
+  ],
+  [
+   "diagGate",
+   "a1",
+   "c4",
+   10000
+  ],
+  [
+   "diagGate",
+   "a1",
+   "nope",
+   10000
+  ],
+  [
+   "diagGate",
+   "a1",
+   "c5",
+   10000
+  ],
+  [
+   "diagGate",
+   "a1",
+   "c6",
+   10000
+  ],
+  [
+   "diagGate",
+   "a1",
+   "c-._1",
+   10000
+  ],
+  [
+   "diagGate",
+   "a3",
+   "c6",
+   10000
+  ],
+  [
+   "diagGate",
+   "a3",
+   "c6",
+   10700
+  ],
+  [
+   "diagGate",
+   "a3",
+   "c6",
+   20000
+  ]
+ ],
+ "out": [
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "e": "tenant_not_found",
+    "c": "HttpError",
+    "s": 404
+   }
+  },
+  {
+   "v": {
+    "e": "UNIQUE constraint failed: enroll_codes.code_hash",
+    "c": "Error",
+    "s": null
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "e": "agent_not_found",
+    "c": "HttpError",
+    "s": 404
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "e": "agent_revoked",
+    "c": "HttpError",
+    "s": 409
+   }
+  },
+  {
+   "v": {
+    "e": "agent_not_found",
+    "c": "HttpError",
+    "s": 404
+   }
+  },
+  {
+   "v": {
+    "e": "UNIQUE constraint failed: commands.id",
+    "c": "Error",
+    "s": null
+   }
+  },
+  {
+   "v": "c1"
+  },
+  {
+   "v": {
+    "e": "command_id_required",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "e": "command_id_required",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "e": "bad_command_id",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "e": "bad_command_id",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "e": "no_open_diagnostics_command",
+    "c": "HttpError",
+    "s": 409
+   }
+  },
+  {
+   "v": {
+    "e": "no_open_diagnostics_command",
+    "c": "HttpError",
+    "s": 409
+   }
+  },
+  {
+   "v": {
+    "e": "no_open_diagnostics_command",
+    "c": "HttpError",
+    "s": 409
+   }
+  },
+  {
+   "v": {
+    "e": "no_open_diagnostics_command",
+    "c": "HttpError",
+    "s": 409
+   }
+  },
+  {
+   "v": {
+    "e": "diagnostics_already_uploaded",
+    "c": "HttpError",
+    "s": 409
+   }
+  },
+  {
+   "v": {
+    "e": "no_open_diagnostics_command",
+    "c": "HttpError",
+    "s": 409
+   }
+  },
+  {
+   "v": "c-._1"
+  },
+  {
+   "v": {
+    "e": "diagnostics_rate_limited|{\"max\":4,\"window_seconds\":3600}",
+    "c": "HttpError",
+    "s": 429
+   }
+  },
+  {
+   "v": "c6"
+  },
+  {
+   "v": "c6"
+  }
+ ],
+ "log": [
+  "SELECT * FROM tenants WHERE id = ?1",
+  "[\"t1\"]",
+  "INSERT INTO sites (tenant_id, id, created_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
+  "[\"t1\",\"s1\",100]",
+  "INSERT INTO enroll_codes (id, code_hash, tenant_id, site_id, created_at, expires_at, config, minted_by)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"id1\",\"h1\",\"t1\",\"s1\",100,5000,null,null]",
+  "SELECT * FROM tenants WHERE id = ?1",
+  "[\"t1\"]",
+  "INSERT INTO sites (tenant_id, id, created_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
+  "[\"t1\",\"s1\",200]",
+  "INSERT INTO enroll_codes (id, code_hash, tenant_id, site_id, created_at, expires_at, config, minted_by)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"id2\",\"h2\",\"t1\",\"s1\",200,6000,\"{\\\"x\\\":1}\",\"prod\"]",
+  "SELECT * FROM tenants WHERE id = ?1",
+  "[\"zz\"]",
+  "SELECT * FROM tenants WHERE id = ?1",
+  "[\"t1\"]",
+  "INSERT INTO sites (tenant_id, id, created_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
+  "[\"t1\",\"s2\",400]",
+  "INSERT INTO enroll_codes (id, code_hash, tenant_id, site_id, created_at, expires_at, config, minted_by)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"id4\",\"h1\",\"t1\",\"s2\",400,7000,null,null]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a1\"]",
+  "UPDATE agents SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL",
+  "[\"a1\",700]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"zz\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a2\"]",
+  "UPDATE agents SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL",
+  "[\"a2\",900]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a1\"]",
+  "UPDATE agents SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL",
+  "[\"a1\",950]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a3\"]",
+  "INSERT INTO commands (id, agent_id, kind, module, args, created_at, expires_at, secret)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"m1\",\"a3\",\"restart\",\"pda-sync\",\"{\\\"n\\\":1}\",1000,2000,\"{\\\"k\\\":\\\"v\\\"}\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a3\"]",
+  "INSERT INTO commands (id, agent_id, kind, module, args, created_at, expires_at, secret)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"m2\",\"a3\",\"collect_diagnostics\",null,\"{}\",1100,2100,null]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a2\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"zz\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a3\"]",
+  "INSERT INTO commands (id, agent_id, kind, module, args, created_at, expires_at, secret)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"m1\",\"a3\",\"restart\",null,\"{}\",1400,2400,null]",
+  "SELECT * FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"c1\",\"a1\"]",
+  "SELECT 1 AS x FROM diagnostics WHERE command_id = ?1",
+  "[\"c1\"]",
+  "SELECT COUNT(*) AS n FROM diagnostics WHERE agent_id = ?1 AND created_at >= ?2",
+  "[\"a1\",6401]",
+  "SELECT * FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"c2\",\"a1\"]",
+  "SELECT * FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"c3\",\"a1\"]",
+  "SELECT * FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"c4\",\"a1\"]",
+  "SELECT * FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"nope\",\"a1\"]",
+  "SELECT * FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"c5\",\"a1\"]",
+  "SELECT 1 AS x FROM diagnostics WHERE command_id = ?1",
+  "[\"c5\"]",
+  "SELECT * FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"c6\",\"a1\"]",
+  "SELECT * FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"c-._1\",\"a1\"]",
+  "SELECT 1 AS x FROM diagnostics WHERE command_id = ?1",
+  "[\"c-._1\"]",
+  "SELECT COUNT(*) AS n FROM diagnostics WHERE agent_id = ?1 AND created_at >= ?2",
+  "[\"a1\",6401]",
+  "SELECT * FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"c6\",\"a3\"]",
+  "SELECT 1 AS x FROM diagnostics WHERE command_id = ?1",
+  "[\"c6\"]",
+  "SELECT COUNT(*) AS n FROM diagnostics WHERE agent_id = ?1 AND created_at >= ?2",
+  "[\"a3\",6401]",
+  "SELECT * FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"c6\",\"a3\"]",
+  "SELECT 1 AS x FROM diagnostics WHERE command_id = ?1",
+  "[\"c6\"]",
+  "SELECT COUNT(*) AS n FROM diagnostics WHERE agent_id = ?1 AND created_at >= ?2",
+  "[\"a3\",7101]",
+  "SELECT * FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"c6\",\"a3\"]",
+  "SELECT 1 AS x FROM diagnostics WHERE command_id = ?1",
+  "[\"c6\"]",
+  "SELECT COUNT(*) AS n FROM diagnostics WHERE agent_id = ?1 AND created_at >= ?2",
+  "[\"a3\",16401]"
+ ],
+ "dump": {
+  "enroll_codes": [
+   {
+    "id": "id1",
+    "code_hash": "h1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 100,
+    "expires_at": 5000,
+    "used_at": null,
+    "used_by_agent": null,
+    "revoked_at": null,
+    "config": null,
+    "minted_by": null
+   },
+   {
+    "id": "id2",
+    "code_hash": "h2",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 200,
+    "expires_at": 6000,
+    "used_at": null,
+    "used_by_agent": null,
+    "revoked_at": null,
+    "config": "{\"x\":1}",
+    "minted_by": "prod"
+   }
+  ],
+  "sites": [
+   {
+    "tenant_id": "t1",
+    "id": "s1",
+    "created_at": 100
+   },
+   {
+    "tenant_id": "t1",
+    "id": "s2",
+    "created_at": 400
+   }
+  ],
+  "agents": [
+   {
+    "id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "public_key": "k",
+    "hostname": "h",
+    "os": "win",
+    "arch": "x64",
+    "version": "1.0.0",
+    "modules": "[]",
+    "channel_override": null,
+    "heartbeat_seconds": 60,
+    "enrolled_at": 1,
+    "revoked_at": 700,
+    "last_seen_at": null
+   },
+   {
+    "id": "a2",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "public_key": "k",
+    "hostname": "h",
+    "os": "win",
+    "arch": "x64",
+    "version": "1.0.0",
+    "modules": "[]",
+    "channel_override": null,
+    "heartbeat_seconds": 60,
+    "enrolled_at": 1,
+    "revoked_at": 50,
+    "last_seen_at": null
+   },
+   {
+    "id": "a3",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "public_key": "k",
+    "hostname": "h",
+    "os": "win",
+    "arch": "x64",
+    "version": "1.0.0",
+    "modules": "[]",
+    "channel_override": null,
+    "heartbeat_seconds": 60,
+    "enrolled_at": 1,
+    "revoked_at": null,
+    "last_seen_at": null
+   }
+  ],
+  "commands": [
+   {
+    "id": "c-._1",
+    "agent_id": "a1",
+    "kind": "collect_diagnostics",
+    "module": null,
+    "args": "{}",
+    "created_at": 1,
+    "expires_at": 99999,
+    "delivered_at": 5,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": null
+   },
+   {
+    "id": "c1",
+    "agent_id": "a1",
+    "kind": "collect_diagnostics",
+    "module": null,
+    "args": "{}",
+    "created_at": 1,
+    "expires_at": 99999,
+    "delivered_at": 5,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": null
+   },
+   {
+    "id": "c2",
+    "agent_id": "a1",
+    "kind": "restart",
+    "module": null,
+    "args": "{}",
+    "created_at": 1,
+    "expires_at": 99999,
+    "delivered_at": 5,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": null
+   },
+   {
+    "id": "c3",
+    "agent_id": "a1",
+    "kind": "collect_diagnostics",
+    "module": null,
+    "args": "{}",
+    "created_at": 1,
+    "expires_at": 99999,
+    "delivered_at": 5,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": 6,
+    "secret": null
+   },
+   {
+    "id": "c4",
+    "agent_id": "a1",
+    "kind": "collect_diagnostics",
+    "module": null,
+    "args": "{}",
+    "created_at": 1,
+    "expires_at": 99999,
+    "delivered_at": null,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": null
+   },
+   {
+    "id": "c5",
+    "agent_id": "a1",
+    "kind": "collect_diagnostics",
+    "module": null,
+    "args": "{}",
+    "created_at": 1,
+    "expires_at": 99999,
+    "delivered_at": 5,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": null
+   },
+   {
+    "id": "c6",
+    "agent_id": "a3",
+    "kind": "collect_diagnostics",
+    "module": null,
+    "args": "{}",
+    "created_at": 1,
+    "expires_at": 99999,
+    "delivered_at": 5,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": null
+   },
+   {
+    "id": "m1",
+    "agent_id": "a3",
+    "kind": "restart",
+    "module": "pda-sync",
+    "args": "{\"n\":1}",
+    "created_at": 1000,
+    "expires_at": 2000,
+    "delivered_at": null,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": "{\"k\":\"v\"}"
+   },
+   {
+    "id": "m2",
+    "agent_id": "a3",
+    "kind": "collect_diagnostics",
+    "module": null,
+    "args": "{}",
+    "created_at": 1100,
+    "expires_at": 2100,
+    "delivered_at": null,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": null
+   }
+  ]
+ }
+}
