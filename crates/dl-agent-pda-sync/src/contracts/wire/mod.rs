@@ -106,7 +106,7 @@ pub use pos_stock::{
 pub use pos_verbs::{
     MemberPointsBalancePayload, OrderCurrencyTenderPayload, OrderDepositSettlePayload,
     OrderGiftcardTenderPayload, OrderTenderDepositPayload, OrderTenderForeignPayload,
-    pos_verb_reasons,
+    OrderTenderGiftcardPayload, pos_verb_reasons,
 };
 pub use print::{
     PrintQueueAutoFill, PrintQueueInfo, PrintQueueReport, PrintQueueReportResult,

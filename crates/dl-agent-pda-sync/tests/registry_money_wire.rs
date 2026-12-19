@@ -22,7 +22,7 @@ use dl_agent_pda_sync::contracts::wire::{
     OrderDiscountApplyPayload, OrderDiscountRemovePayload, OrderFocSettlePayload,
     OrderGiftcardTenderPayload, OrderRoomChargePayload, OrderRoundingSetPayload,
     OrderTenderAddPayload, OrderTenderDepositPayload, OrderTenderForeignPayload,
-    OrderTenderRemovePayload, OrderTipAddPayload, SyncCommand,
+    OrderTenderGiftcardPayload, OrderTenderRemovePayload, OrderTipAddPayload, SyncCommand,
 };
 use dl_agent_pda_sync::reporting::Logger;
 use dl_agent_pda_sync::util::ctx::Ctx;
@@ -170,6 +170,18 @@ fn commands() -> Vec<(&'static str, Json)> {
                 change_base: d("10000"),
                 ex_rate: d("16000"),
                 reference: None,
+            }
+            .to_element(),
+        ),
+        (
+            "order.tender_giftcard",
+            OrderTenderGiftcardPayload {
+                rvc_no,
+                check_no,
+                cashier: cashier.clone(),
+                card_id: "GC0001".into(),
+                amount: d("50000"),
+                reference: Some("GC-1".into()),
             }
             .to_element(),
         ),
