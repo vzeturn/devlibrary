@@ -192,12 +192,28 @@ func (e *relEnv) adminPrint(method, path string, body []byte, withCode bool) err
 	if err != nil {
 		return err
 	}
+	if st < 200 || st > 299 {
+		if isHTMLBody(b) {
+			fmt.Printf("HTTP %d\nCloudflare Access denied: check AGENT_HUB_ACCESS_* in admin.env\n", st)
+		} else if withCode {
+			fmt.Printf("%s HTTP %d\n", b, st)
+		} else {
+			fmt.Printf("%s\n", b)
+		}
+		return fmt.Errorf("hub %s %s: HTTP %d", method, path, st)
+	}
 	if withCode {
 		fmt.Printf("%s HTTP %d\n", b, st)
 	} else {
 		fmt.Printf("%s\n", b)
 	}
 	return nil
+}
+
+// isHTMLBody tells an HTML page (the Cloudflare Access login/deny page) from an API answer.
+func isHTMLBody(b []byte) bool {
+	s := strings.ToLower(strings.TrimSpace(string(b)))
+	return strings.HasPrefix(s, "<!doctype html") || strings.HasPrefix(s, "<html")
 }
 
 // seedFile writes the release seed to a 0600 temp file (the cargo example reads a path).
