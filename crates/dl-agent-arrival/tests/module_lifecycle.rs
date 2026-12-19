@@ -18,6 +18,29 @@ use dl_agent_arrival::contracts::values::to_base64;
 use dl_agent_arrival::module::{ArrivalModule, Hooks, NAME, arrival_module, arrival_module_with};
 use dl_json::{Value, json};
 
+/// A server with SMILE_FO only (no SMILE_BO), the agent being a sysadmin.
+struct NoBo;
+
+impl dl_agent_arrival::agent::dbdetect::Server for NoBo {
+    fn existing(&self, wanted: &[&str]) -> Result<Vec<String>, String> {
+        assert!(wanted.contains(&"SMILE_BO"), "SMILE_BO is only asked about");
+        Ok(vec!["SMILE_FO".into()])
+    }
+    fn identity(&self) -> Result<dl_agent_arrival::agent::dbdetect::Identity, String> {
+        Ok(dl_agent_arrival::agent::dbdetect::Identity {
+            login: "NT AUTHORITY\\SYSTEM".into(),
+            sysadmin: true,
+        })
+    }
+    fn run(&self, sql: &str) -> Result<(), String> {
+        assert!(
+            !sql.contains("SMILE_BO") && !sql.to_lowercase().contains("alter login"),
+            "{sql}"
+        );
+        Ok(())
+    }
+}
+
 struct Rig {
     sup: Supervisor,
     outbox: Outbox,
@@ -180,6 +203,7 @@ fn a_bad_section_is_degraded_until_the_config_changes() {
 
 #[test]
 fn picks_up_an_enrollment_links_up_and_stops_promptly() {
+    // RT-3993: the server has SMILE_FO and no SMILE_BO; the module still ends up running.
     let install = TempDir::new("module-install");
     let id = identity();
     let cloud = FakeCloud::start(&id, |_| Reply::Requests(Vec::new()));
@@ -187,6 +211,7 @@ fn picks_up_an_enrollment_links_up_and_stops_promptly() {
     let hooks = Hooks {
         executor: Some(pms),
         recheck: Some(Duration::from_millis(100)),
+        db_server: Some(std::sync::Arc::new(NoBo)),
     };
     let section = json!({"enabled": true, "install_dir": install.path().display().to_string(), "utc_offset_minutes": 420});
     let mut r = rig(section, Some(hooks));
