@@ -1350,6 +1350,7 @@ mod tests {
                 "fo.report.list.arrivalVicProfileStays@1",
                 "fo.report.list.arrivalVicSpecials@1",
                 "fo.report.list.arrivalVicGroups@1",
+                "fo.report.list.arrivalVicClients@1",
             ]
         );
         // RT-3026 slice 2: the receiving handoff of an agent tenant is one keyed write of SMILE_Pur_BoRcvHandoffRun (the request key
