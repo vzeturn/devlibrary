@@ -36,6 +36,7 @@ use dl_time::Offset;
 
 use crate::agent::clock::SystemClock;
 use crate::agent::core_sql;
+use crate::agent::dbdetect;
 use crate::agent::executor::Executor;
 use crate::agent::health::{self, Health};
 use crate::agent::installer;
@@ -125,6 +126,8 @@ pub struct Hooks {
     pub executor: Option<Arc<dyn Executor>>,
     /// See [`RECHECK`].
     pub recheck: Option<Duration>,
+    /// The SQL Server the SMILE databases are detected on (default: the PMS connection).
+    pub db_server: Option<Arc<dyn dbdetect::Server + Send + Sync>>,
 }
 
 impl std::fmt::Debug for Hooks {
@@ -132,6 +135,7 @@ impl std::fmt::Debug for Hooks {
         f.debug_struct("Hooks")
             .field("executor", &self.executor.is_some())
             .field("recheck", &self.recheck)
+            .field("db_server", &self.db_server.is_some())
             .finish()
     }
 }
@@ -239,6 +243,17 @@ impl ArrivalModule {
             return Err(format!("cannot start: {message}"));
         }
         pms_from_core(&mut settings, ctx);
+        // RT-3993: only the SMILE databases that exist are used; a missing SMILE_BO is no problem.
+        match &self.hooks.db_server {
+            Some(server) => {
+                dbdetect::detect_and_grant(server.as_ref());
+            }
+            None if self.hooks.executor.is_none() => {
+                let target = Target::new(&settings.pms_connection_string, settings.pms_source);
+                dbdetect::detect_and_grant(&dbdetect::TdsServer::new(target));
+            }
+            None => {}
+        }
         let (executor, installer): (Arc<dyn Executor>, Option<Installer>) =
             match &self.hooks.executor {
                 Some(e) => (Arc::clone(e), None),
