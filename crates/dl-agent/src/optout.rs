@@ -30,6 +30,10 @@ pub const REQUEST_FILE: &str = "update-now.request";
 /// The agent's answer to [`REQUEST_FILE`].
 pub const RESULT_FILE: &str = "update-now.result.json";
 
+/// Marker the hub's `update.autoupdate: "on"` leaves: while it exists [`ENV`] no longer opts out
+/// (an environment variable of the service cannot be cleared from the hub).
+pub const HUB_ON_FILE: &str = "update-hub-on";
+
 /// Value of `update_blocked` in the heartbeat while the `no-update` file exists.
 pub const BLOCKED: &str = "local";
 /// Value of `update_blocked` while [`ENV`] is set.
@@ -51,7 +55,7 @@ pub fn reason(data_dir: &Path) -> Option<&'static str> {
 pub fn reason_from(data_dir: &Path, env: Option<&str>) -> Option<&'static str> {
     if data_dir.join(FILE).exists() {
         Some(BLOCKED)
-    } else if env.is_some_and(env_on) {
+    } else if env.is_some_and(env_on) && !data_dir.join(HUB_ON_FILE).exists() {
         Some(BLOCKED_ENV)
     } else if pin(data_dir).is_some() {
         Some(BLOCKED_PIN)
@@ -124,6 +128,50 @@ pub fn set_channel(data_dir: &Path, channel: Option<&str>) -> Result<(), Error> 
         return Err(Error::Config(format!("unknown channel {c}")));
     }
     write_or_remove(&data_dir.join(CHANNEL_FILE), channel)
+}
+
+/// The hub's switch for automatic updates (RT-3058): `{"update": {"autoupdate": "on" | "off"}}` in the
+/// config body, which the agent pulls on every heartbeat. `on` removes the `no-update` file and the
+/// pin and leaves [`HUB_ON_FILE`]; `off` writes `no-update` and removes the marker; any other value
+/// (or none) leaves the local controls alone. Idempotent; true when a local file changed.
+pub fn apply_hub_control(data_dir: &Path, body: &Value) -> Result<bool, Error> {
+    let mode = body
+        .get("update")
+        .and_then(|u| u.get("autoupdate"))
+        .and_then(Value::as_str);
+    let (off, on, pin_f, mark) = (
+        data_dir.join(FILE),
+        data_dir.join(HUB_ON_FILE),
+        data_dir.join(PIN_FILE),
+        data_dir.join(HUB_ON_FILE),
+    );
+    let mut changed = false;
+    match mode {
+        Some("on") => {
+            for f in [&off, &pin_f] {
+                if f.exists() {
+                    write_or_remove(f, None)?;
+                    changed = true;
+                }
+            }
+            if !on.exists() {
+                store::write_bytes(&on, b"hub\n")?;
+                changed = true;
+            }
+        }
+        Some("off") => {
+            if !off.exists() {
+                store::write_bytes(&off, b"hub\n")?;
+                changed = true;
+            }
+            if mark.exists() {
+                write_or_remove(&mark, None)?;
+                changed = true;
+            }
+        }
+        _ => {}
+    }
+    Ok(changed)
 }
 
 /// Heartbeat fields for the local controls: `update_blocked`, `update_pin`, `channel_choice`.
@@ -227,6 +275,22 @@ mod tests {
         assert_eq!(reason_from(&d.0, None), Some("local"));
         std::fs::remove_file(d.0.join(FILE)).unwrap();
         assert_eq!(reason_from(&d.0, None), None);
+    }
+
+    #[test]
+    fn the_hub_switch_turns_updates_on_over_every_local_opt_out_and_off_again() {
+        let d = TestDir::new("optout-hub");
+        std::fs::write(d.0.join(FILE), b"").unwrap();
+        set_pin(&d.0, Some(&"1.4.0".parse().unwrap())).unwrap();
+        let on = json!({"update": {"autoupdate": "on"}});
+        assert!(apply_hub_control(&d.0, &on).unwrap());
+        assert_eq!(reason_from(&d.0, Some("1")), None);
+        assert!(!apply_hub_control(&d.0, &on).unwrap());
+        // No key: the local controls stay as they are.
+        assert!(!apply_hub_control(&d.0, &json!({"modules": {}})).unwrap());
+        assert_eq!(reason_from(&d.0, None), None);
+        assert!(apply_hub_control(&d.0, &json!({"update": {"autoupdate": "off"}})).unwrap());
+        assert_eq!(reason_from(&d.0, None), Some("local"));
     }
 
     #[test]

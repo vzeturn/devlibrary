@@ -213,6 +213,10 @@ impl Agent {
             launcher: Default::default(),
             opts,
         })
+        .map(|mut agent| {
+            agent.apply_hub_update_control();
+            agent
+        })
         .inspect(|agent| {
             if let Some(e) = &agent.sql.load_error {
                 agent.report(Severity::Critical, "sql_config_invalid", e);
@@ -443,10 +447,24 @@ impl Agent {
         self.trial_restarts.clear();
     }
 
+    /// The hub's `update.autoupdate` switch (RT-3058), from the config in force: applied at start
+    /// and after every config pull, and the next update check then runs at once.
+    fn apply_hub_update_control(&mut self) {
+        match crate::optout::apply_hub_control(&self.opts.data_dir, &self.config.current.body) {
+            Ok(true) => {
+                self.last_update_check = 0;
+                dl_log::info!("hub switched automatic updates"; version = self.config.current.version);
+            }
+            Ok(false) => {}
+            Err(e) => self.report(Severity::Error, "update_control_failed", &e.to_string()),
+        }
+    }
+
     fn apply_config(&mut self, new: RemoteConfig, now: u64) {
         let version = new.version;
         match self.config.apply(new, now) {
             Ok(changed) => {
+                self.apply_hub_update_control();
                 let counts = self.supervisor.restart_counts();
                 self.trial_restarts = counts
                     .into_iter()

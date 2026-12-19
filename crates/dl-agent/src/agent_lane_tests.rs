@@ -23,6 +23,34 @@ fn release_fetches(hub: &FakeHub) -> usize {
 }
 
 #[test]
+fn a_hub_config_switch_turns_automatic_updates_on_and_the_next_check_installs() {
+    let d = TestDir::new("lane-hub-on");
+    let hub = FakeHub::default();
+    *hub.default.lock().unwrap() = Some((200, r#"{"accepted": 0}"#.into()));
+    let new = b"new binary";
+    let mut a = agent(&d, &hub, Vec::new());
+    // An opt-out and a pin on this machine: update_check alone installs nothing.
+    let data = a.opts.data_dir.clone();
+    std::fs::write(data.join(crate::optout::FILE), b"").unwrap();
+    crate::optout::set_pin(&data, Some(&"1.0.0".parse().unwrap())).unwrap();
+    hub.push(200, &hb("canary", true));
+    assert_eq!(a.step(1000), None);
+    assert!(release_fetches(&hub) == 0);
+    // The hub's config carries the switch: same heartbeat, the check runs and installs.
+    hub.push(
+        200,
+        r#"{"server_time": 0, "channel": "canary", "heartbeat_seconds": 15, "commands": [], "update_check": true,
+        "config": {"version": 1, "body": {"modules": {}, "update": {"autoupdate": "on"}}}}"#,
+    )
+    .push(200, &signed_manifest_on("canary", "99.0.0", new, 7))
+    .push(200, std::str::from_utf8(new).unwrap());
+    assert_eq!(a.step(1015), Some(Exit::Restart));
+    assert_eq!(std::fs::read(&a.opts.exe).unwrap(), new);
+    assert!(!data.join(crate::optout::FILE).exists());
+    a.supervisor.stop_all(STOP_WAIT);
+}
+
+#[test]
 fn canary_installs_on_the_first_heartbeat_after_a_publish() {
     let d = TestDir::new("lane-canary");
     let hub = FakeHub::default();
