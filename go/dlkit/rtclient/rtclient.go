@@ -72,17 +72,22 @@ type TestRun struct {
 
 // Request is the part of a request the dispatchers read.
 type Request struct {
-	ID          json.Number `json:"id"`
-	Code        string      `json:"code"`
-	ProjectID   string      `json:"project_id"`
-	Title       string      `json:"title"`
-	Status      string      `json:"status"`
-	Priority    string      `json:"priority"`
-	WaitingOn   string      `json:"waiting_on"`
-	UpdatedAt   string      `json:"updated_at"`
-	SelfChecked bool        `json:"self_checked"`
-	Tests       *TestRun    `json:"tests"`
-	TestReport  *TestRun    `json:"test_report"`
+	ID           json.Number `json:"id"`
+	Code         string      `json:"code"`
+	ProjectID    string      `json:"project_id"`
+	Title        string      `json:"title"`
+	Status       string      `json:"status"`
+	Priority     string      `json:"priority"`
+	WaitingOn    string      `json:"waiting_on"`
+	UpdatedAt    string      `json:"updated_at"`
+	SelfChecked  bool        `json:"self_checked"`
+	Description  string      `json:"description"`
+	Kind         string      `json:"kind"`
+	CreatedAt    string      `json:"created_at"`
+	WaitingUntil string      `json:"waiting_until"`
+	SprintID     json.Number `json:"sprint_id"`
+	Tests        *TestRun    `json:"tests"`
+	TestReport   *TestRun    `json:"test_report"`
 }
 
 // Run is the recorded test run, wherever the hub put it.
@@ -91,6 +96,46 @@ func (r Request) Run() *TestRun {
 		return r.Tests
 	}
 	return r.TestReport
+}
+
+// Sprint is one sprint of list_sprints (progress counters as the hub reports them; live reply 2026-12-19: {sprints:[{id,title,project_id,status,goal,start_date,end_date,done,total,...}]}).
+type Sprint struct {
+	ID        json.Number `json:"id"`
+	Title     string      `json:"title"`
+	ProjectID string      `json:"project_id"`
+	Status    string      `json:"status"`
+	Goal      string      `json:"goal"`
+	StartDate string      `json:"start_date"`
+	EndDate   string      `json:"end_date"`
+	Done      int         `json:"done"`
+	Total     int         `json:"total"`
+}
+
+// Sprints lists sprints, of one project when projectID is not empty. The hub answers a bare array or {items|sprints}.
+func (c *Client) Sprints(ctx context.Context, projectID string) ([]Sprint, error) {
+	args := "{}"
+	if projectID != "" {
+		args = "{project_id:" + js(projectID) + "}"
+	}
+	var raw json.RawMessage
+	if err := c.Run(ctx, "return await rt.list_sprints("+args+")", &raw); err != nil {
+		return nil, err
+	}
+	var arr []Sprint
+	if json.Unmarshal(raw, &arr) == nil {
+		return arr, nil
+	}
+	var env struct {
+		Items   []Sprint `json:"items"`
+		Sprints []Sprint `json:"sprints"`
+	}
+	if err := json.Unmarshal(raw, &env); err != nil {
+		return nil, fmt.Errorf("rt: sprints reply: %w", err)
+	}
+	if env.Items != nil {
+		return env.Items, nil
+	}
+	return env.Sprints, nil
 }
 
 func js(v any) string { b, _ := json.Marshal(v); return string(b) }
