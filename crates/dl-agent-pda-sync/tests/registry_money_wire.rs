@@ -155,6 +155,7 @@ fn commands() -> Vec<(&'static str, Json)> {
                 foreign_amount: d("10"),
                 foreign_base: d("160000"),
                 change_base: d("10000"),
+                cap_to_due: false,
             }
             .to_element(),
         ),

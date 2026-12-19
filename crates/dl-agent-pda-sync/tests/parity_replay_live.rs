@@ -489,6 +489,7 @@ impl Agent<'_> {
                     foreign_amount: dec("1"),
                     foreign_base: dec("25000"),
                     change_base: dec("5000"),
+                    cap_to_due: false,
                 };
                 self.money(m::CURRENCY_TENDER, p.to_element());
             }

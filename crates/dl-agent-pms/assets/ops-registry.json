@@ -64696,7 +64696,7 @@
       "calls": [
         {
           "stmt": "pos.payment.add.currency",
-          "sha256": "2ccb16571a5290841e2fc0f61a6996071b7052302735692b0c40ceb8b55cf7b1",
+          "sha256": "8a311985a0d218d9d6c0de89d7ee27333447c0b70a05482b7e5cc6dece74fe14",
           "params": [
             {
               "name": "RVCNo",
@@ -64741,6 +64741,11 @@
             {
               "name": "ChangeBase",
               "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "CapToDue",
+              "type": "int",
               "nullable": false
             }
           ]

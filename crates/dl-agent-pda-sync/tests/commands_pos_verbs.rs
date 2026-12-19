@@ -120,6 +120,7 @@ fn currency(check: i64, pay: i64, cash: i64, foreign_base: i64, change: i64) -> 
         foreign_amount: dec(10),
         foreign_base: dec(foreign_base),
         change_base: dec(change),
+        cap_to_due: false,
     };
     command(
         m::CURRENCY_TENDER,
@@ -246,6 +247,16 @@ fn tender_foreign_and_currency_tender_reach_the_same_handler() {
     let store = FakeStore::new();
     let check = check_with_item(&store, 250_000);
     let r = exec(&store, &currency(check, 250_000, 0, 250_000, 0));
+    assert_eq!(r.status, CommandStatus::Applied, "{:?}", r.reason);
+    assert_eq!(calls(&store, "currency"), 1);
+}
+
+#[test]
+fn tender_foreign_above_the_due_reaches_the_handler_with_the_cap_flag() {
+    // RT-3820: foreign cash worth more than the due is no longer refused before the store; the batch writes the change.
+    let store = FakeStore::new();
+    let check = check_with_item(&store, 30_000);
+    let r = exec(&store, &cloud_foreign(check, 45_400, 0));
     assert_eq!(r.status, CommandStatus::Applied, "{:?}", r.reason);
     assert_eq!(calls(&store, "currency"), 1);
 }

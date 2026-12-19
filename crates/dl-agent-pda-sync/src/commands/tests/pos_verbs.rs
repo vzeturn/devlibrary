@@ -35,6 +35,7 @@ fn currency() -> OrderCurrencyTenderPayload {
         foreign_amount: Decimal::from(10),
         foreign_base: Decimal::from(160_000),
         change_base: Decimal::from(10_000),
+        cap_to_due: false,
     }
 }
 

@@ -53,6 +53,7 @@ fn currency() -> OrderCurrencyTenderPayload {
         foreign_amount: Decimal::from(10),
         foreign_base: Decimal::from(160_000),
         change_base: Decimal::from(10_000),
+        cap_to_due: false,
     }
 }
 
@@ -237,6 +238,10 @@ fn the_cloud_tender_foreign_payload_decodes_and_maps_to_a_currency_tender() {
     assert_eq!(q.reference, None);
     assert_eq!(q.to_currency_tender().foreign_base, Decimal::from(255_000));
     assert_eq!(q.to_currency_tender().problem(), None);
+    // RT-3820: only the tender_foreign mapping caps to the due; the currency_tender wire never carries the flag.
+    assert!(c.cap_to_due && q.to_currency_tender().cap_to_due);
+    let wire = OrderCurrencyTenderPayload::from_json(&c.to_json()).unwrap();
+    assert!(!wire.cap_to_due);
     assert_eq!(
         OrderTenderForeignPayload::from_json(&p.to_json()).unwrap(),
         p

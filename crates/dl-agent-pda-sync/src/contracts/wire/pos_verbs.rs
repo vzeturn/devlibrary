@@ -276,6 +276,9 @@ pub struct OrderCurrencyTenderPayload {
     pub foreign_base: Decimal,
     /// Change given back in base currency.
     pub change_base: Decimal,
+    /// RT-3820, not on the wire (only `order.tender_foreign` sets it): a foreign amount worth more than the amount
+    /// due settles the bill, the excess is written as the base change (as POS WIN's foreign payment form).
+    pub cap_to_due: bool,
 }
 
 impl OrderCurrencyTenderPayload {
@@ -327,6 +330,7 @@ impl WireJson for OrderCurrencyTenderPayload {
             foreign_amount: o.decimal("foreign_amount")?,
             foreign_base: o.decimal("foreign_base")?,
             change_base: o.decimal("change_base")?,
+            cap_to_due: false,
         })
     }
 }
@@ -370,6 +374,7 @@ impl OrderTenderForeignPayload {
             foreign_amount: self.foreign_amount,
             foreign_base: self.pay_base + self.change_base,
             change_base: self.change_base,
+            cap_to_due: true,
         }
     }
 

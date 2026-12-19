@@ -164,6 +164,16 @@ DECLARE @CT_Change NUMERIC(16,0) = ROUND(@ChangeBase * @CT_BaseDecDiv, 0);
 DECLARE @CT_FOrg NUMERIC(16,0) = ROUND(@ForeignAmount * @CT_FDecDiv, 0);
 IF @CT_Cash + @CT_FBase - @CT_Change <> @CT_Pay BEGIN SELECT 1 AS IsOut, 'tender_unbalanced' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 DECLARE @CT_Due NUMERIC(18,0) = (SELECT ISNULL(SUM(BaseTTL), 0) FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND RVC = @RVCNo);
+-- RT-3820 (order.tender_foreign only): foreign cash worth more than the amount due settles the bill and the excess is the base change,
+-- as POS WIN's foreign payment form (one foreign tmpPayment of the whole amount, one change row PmtCode 210, the tender line = the due).
+DECLARE @CT_PayB NUMERIC(24,6) = @PayBase, @CT_ChangeB NUMERIC(24,6) = @ChangeBase;
+IF @CapToDue = 1 AND @CT_Cash = 0 AND @CT_Change = 0 AND @CT_Pay > @CT_Due
+BEGIN
+    SET @CT_Change = @CT_Pay - @CT_Due;
+    SET @CT_Pay = @CT_Due;
+    SET @CT_PayB = CAST(@CT_Pay AS NUMERIC(24,6)) / @CT_BaseDecDiv;
+    SET @CT_ChangeB = CAST(@CT_Change AS NUMERIC(24,6)) / @CT_BaseDecDiv;
+END;
 IF @CT_Pay > @CT_Due BEGIN SELECT 1 AS IsOut, 'tender_over_due' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 
 DECLARE @CT_IYear INT, @CT_IMonth INT, @CT_IDay INT;
@@ -180,10 +190,10 @@ SELECT TOP 1 @CT_PrefRate = NULLIF(CAST(ExRate AS FLOAT), 0), @CT_PrefDecNo = De
        @CT_PrefDiv = CASE WHEN ISNULL(CAST(DivideBase AS INT), 0) <> 0 THEN 1 ELSE 0 END
   FROM dbo.CurrencyDef WHERE CrPref = 1;
 DECLARE @CT_PrefFactor FLOAT = CASE WHEN @CT_PrefDiv = 1 THEN 1 / ISNULL(@CT_PrefRate, 1) ELSE ISNULL(@CT_PrefRate, 1) END;
-DECLARE @CT_PrefPay NUMERIC(16,0) = ROUND(ROUND(@PayBase * @CT_PrefFactor, ISNULL(@CT_PrefDecNo, 4)) * ISNULL(@CT_PrefDecDiv, 1), 0);
+DECLARE @CT_PrefPay NUMERIC(16,0) = ROUND(ROUND(@CT_PayB * @CT_PrefFactor, ISNULL(@CT_PrefDecNo, 4)) * ISNULL(@CT_PrefDecDiv, 1), 0);
 DECLARE @CT_PrefCash NUMERIC(16,0) = ROUND(ROUND(@BaseCash * @CT_PrefFactor, ISNULL(@CT_PrefDecNo, 4)) * ISNULL(@CT_PrefDecDiv, 1), 0);
 DECLARE @CT_PrefForeign NUMERIC(16,0) = ROUND(ROUND(@ForeignBase * @CT_PrefFactor, ISNULL(@CT_PrefDecNo, 4)) * ISNULL(@CT_PrefDecDiv, 1), 0);
-DECLARE @CT_PrefChange NUMERIC(16,0) = ROUND(ROUND(@ChangeBase * @CT_PrefFactor, ISNULL(@CT_PrefDecNo, 4)) * ISNULL(@CT_PrefDecDiv, 1), 0);
+DECLARE @CT_PrefChange NUMERIC(16,0) = ROUND(ROUND(@CT_ChangeB * @CT_PrefFactor, ISNULL(@CT_PrefDecNo, 4)) * ISNULL(@CT_PrefDecDiv, 1), 0);
 
 -- Column values the spec leaves to Add_Trn follow Glob_Add_Trn 163150-163205 (as TENDER_ADD writes them).
 INSERT INTO dbo.tmpTrn

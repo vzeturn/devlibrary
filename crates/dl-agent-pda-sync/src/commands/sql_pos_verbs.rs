@@ -60,6 +60,7 @@ pub fn currency_tender_parameters(p: &OrderCurrencyTenderPayload) -> Vec<Param> 
     v.push(sql::money_param("ForeignAmount", p.foreign_amount));
     v.push(sql::money_param("ForeignBase", p.foreign_base));
     v.push(sql::money_param("ChangeBase", p.change_base));
+    v.push(Param::new("CapToDue", i32::from(p.cap_to_due)));
     v
 }
 
