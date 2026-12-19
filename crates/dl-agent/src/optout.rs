@@ -131,28 +131,22 @@ pub fn set_channel(data_dir: &Path, channel: Option<&str>) -> Result<(), Error> 
 }
 
 /// The hub's switch for automatic updates (RT-3058): `{"update": {"autoupdate": "on" | "off"}}` in the
-/// config body, which the agent pulls on every heartbeat. `on` removes the `no-update` file and the
-/// pin and leaves [`HUB_ON_FILE`]; `off` writes `no-update` and removes the marker; any other value
-/// (or none) leaves the local controls alone. Idempotent; true when a local file changed.
+/// config body, which the agent pulls on every heartbeat. `on` removes the `no-update` file (a pin
+/// stays) and leaves [`HUB_ON_FILE`]; `off` writes `no-update` (content `hub`) and removes the marker;
+/// no key (or any other value) hands control back: it removes the marker and a `no-update` file the hub
+/// wrote (content `hub`), never one the user made. Idempotent; true when a local file changed.
 pub fn apply_hub_control(data_dir: &Path, body: &Value) -> Result<bool, Error> {
     let mode = body
         .get("update")
         .and_then(|u| u.get("autoupdate"))
         .and_then(Value::as_str);
-    let (off, on, pin_f, mark) = (
-        data_dir.join(FILE),
-        data_dir.join(HUB_ON_FILE),
-        data_dir.join(PIN_FILE),
-        data_dir.join(HUB_ON_FILE),
-    );
+    let (off, on) = (data_dir.join(FILE), data_dir.join(HUB_ON_FILE));
     let mut changed = false;
     match mode {
         Some("on") => {
-            for f in [&off, &pin_f] {
-                if f.exists() {
-                    write_or_remove(f, None)?;
-                    changed = true;
-                }
+            if off.exists() {
+                write_or_remove(&off, None)?;
+                changed = true;
             }
             if !on.exists() {
                 store::write_bytes(&on, b"hub\n")?;
@@ -164,12 +158,21 @@ pub fn apply_hub_control(data_dir: &Path, body: &Value) -> Result<bool, Error> {
                 store::write_bytes(&off, b"hub\n")?;
                 changed = true;
             }
-            if mark.exists() {
-                write_or_remove(&mark, None)?;
+            if on.exists() {
+                write_or_remove(&on, None)?;
                 changed = true;
             }
         }
-        _ => {}
+        _ => {
+            if read_trimmed(&off).as_deref() == Some("hub") {
+                write_or_remove(&off, None)?;
+                changed = true;
+            }
+            if on.exists() {
+                write_or_remove(&on, None)?;
+                changed = true;
+            }
+        }
     }
     Ok(changed)
 }
@@ -278,19 +281,43 @@ mod tests {
     }
 
     #[test]
-    fn the_hub_switch_turns_updates_on_over_every_local_opt_out_and_off_again() {
+    fn the_hub_switch_turns_updates_on_over_the_opt_outs_and_off_again() {
         let d = TestDir::new("optout-hub");
         std::fs::write(d.0.join(FILE), b"").unwrap();
         set_pin(&d.0, Some(&"1.4.0".parse().unwrap())).unwrap();
         let on = json!({"update": {"autoupdate": "on"}});
         assert!(apply_hub_control(&d.0, &on).unwrap());
+        // The no-update file is gone and the env opt-out is ignored; the pin stays.
+        assert!(!d.0.join(FILE).exists());
+        assert_eq!(reason_from(&d.0, Some("1")), Some("pinned"));
+        set_pin(&d.0, None).unwrap();
         assert_eq!(reason_from(&d.0, Some("1")), None);
         assert!(!apply_hub_control(&d.0, &on).unwrap());
-        // No key: the local controls stay as they are.
-        assert!(!apply_hub_control(&d.0, &json!({"modules": {}})).unwrap());
-        assert_eq!(reason_from(&d.0, None), None);
         assert!(apply_hub_control(&d.0, &json!({"update": {"autoupdate": "off"}})).unwrap());
         assert_eq!(reason_from(&d.0, None), Some("local"));
+    }
+
+    #[test]
+    fn dropping_the_hub_switch_returns_to_the_local_state_but_keeps_a_users_opt_out() {
+        let d = TestDir::new("optout-hub-null");
+        let off = json!({"update": {"autoupdate": "off"}});
+        let none = json!({"modules": {}});
+        assert!(apply_hub_control(&d.0, &off).unwrap());
+        assert_eq!(reason_from(&d.0, None), Some("local"));
+        // off -> no key: the hub's own no-update file goes, updates check again.
+        assert!(apply_hub_control(&d.0, &none).unwrap());
+        assert!(!d.0.join(FILE).exists());
+        assert_eq!(reason_from(&d.0, None), None);
+        assert!(!apply_hub_control(&d.0, &none).unwrap());
+        // on -> no key: the marker goes, the env opt-out counts again.
+        apply_hub_control(&d.0, &json!({"update": {"autoupdate": "on"}})).unwrap();
+        assert_eq!(reason_from(&d.0, Some("1")), None);
+        assert!(apply_hub_control(&d.0, &none).unwrap());
+        assert_eq!(reason_from(&d.0, Some("1")), Some("env"));
+        // A no-update file the user made (other content) is left alone.
+        std::fs::write(d.0.join(FILE), b"maintenance\n").unwrap();
+        assert!(!apply_hub_control(&d.0, &none).unwrap());
+        assert!(d.0.join(FILE).exists());
     }
 
     #[test]

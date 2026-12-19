@@ -29,10 +29,9 @@ fn a_hub_config_switch_turns_automatic_updates_on_and_the_next_check_installs() 
     *hub.default.lock().unwrap() = Some((200, r#"{"accepted": 0}"#.into()));
     let new = b"new binary";
     let mut a = agent(&d, &hub, Vec::new());
-    // An opt-out and a pin on this machine: update_check alone installs nothing.
+    // An opt-out on this machine: update_check alone installs nothing.
     let data = a.opts.data_dir.clone();
     std::fs::write(data.join(crate::optout::FILE), b"").unwrap();
-    crate::optout::set_pin(&data, Some(&"1.0.0".parse().unwrap())).unwrap();
     hub.push(200, &hb("canary", true));
     assert_eq!(a.step(1000), None);
     assert!(release_fetches(&hub) == 0);
