@@ -308,6 +308,7 @@ pub fn scenarios() -> Vec<Scenario> {
                     no_money(),
                     done(2),
                     done(2),
+                    done(2),
                     done(1),
                     recalc(),
                     recalc(),
@@ -317,7 +318,8 @@ pub fn scenarios() -> Vec<Scenario> {
             &[
                 "UPDATE dbo.TmpTrn SET CheckNo = @Target",
                 "UPDATE dbo.tmpTrnInfo SET CheckNo = @Target",
-                "pda.spCancelOrder body inlined",
+                "INSERT INTO dbo.TrnActivities",
+                "INSERT INTO dbo.InvoiceCxl",
                 "EXEC dbo.UpdateTmpInvoice @CheckNo",
             ],
         ),

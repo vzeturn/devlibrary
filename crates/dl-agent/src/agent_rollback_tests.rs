@@ -170,11 +170,15 @@ fn probation_with_down_module_hub(
             .iter()
             .any(|s| s.name == "pms-site" && s.state == ModuleState::Degraded)
     };
-    while !degraded(&a) && std::time::Instant::now() < end {
+    // The built-in `sys` module starts on a tick too; on a loaded runner it can still be
+    // `Starting` when only `pms-site` is degraded, and probation would not commit.
+    let others_up = |a: &Agent| a.supervisor.all_running_except(&["pms-site".to_string()]);
+    while !(degraded(&a) && others_up(&a)) && std::time::Instant::now() < end {
         a.supervisor.tick(&a.config.current);
         std::thread::sleep(Duration::from_millis(10));
     }
     assert!(degraded(&a));
+    assert!(others_up(&a), "the other modules never came up");
     a.hub_ok = hub_ok;
     let exit = a.watch_probation(now() + 1);
     let pending = a.update.pending.is_some();
