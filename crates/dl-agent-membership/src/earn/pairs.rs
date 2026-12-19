@@ -28,6 +28,7 @@ pub struct EarnSettings {
 pub struct PairSource {
     settings: EarnSettings,
     last_logged: Mutex<Option<String>>,
+    mismatch_due: super::mismatch::Every24h,
 }
 
 impl PairSource {
@@ -36,6 +37,7 @@ impl PairSource {
         PairSource {
             settings,
             last_logged: Mutex::new(None),
+            mismatch_due: super::mismatch::Every24h::default(),
         }
     }
 
@@ -61,6 +63,7 @@ impl PairSource {
                     "PMS_EARN_CHARGE_CODE_OVERRIDE: Earn:ChargeCodes replaces the earn codes derived from SMILE; every sub-code of these main codes earns",
                     &[("codes", V::S(&self.settings.charge_codes.join(",")))],
                 );
+                self.log_override_mismatch(db, scope, hub_extra_bed_code, &set.pairs);
                 set
             }
             None => {
@@ -87,6 +90,37 @@ impl PairSource {
             set.pairs,
             &self.settings.member_discount_code,
         )))
+    }
+
+    /// RT-3998: once per 24 h, logs how the override differs from what SMILE derives. Only
+    /// logs; a failed read is logged and the earn goes on with the override.
+    fn log_override_mismatch(
+        &self,
+        db: &mut dyn EarnDb,
+        scope: &FolioScope,
+        hub_extra_bed_code: Option<&str>,
+        configured: &[EarnPair],
+    ) {
+        if !self.mismatch_due.due(std::time::Instant::now()) {
+            return;
+        }
+        let code = hub_extra_bed_code
+            .map(str::trim)
+            .filter(|c| !c.is_empty())
+            .unwrap_or(&self.settings.extra_bed_special_code)
+            .to_owned();
+        let derived = room_charge_trn(db, scope)
+            .and_then(|rm| db.earn_catalog(&code).map(|c| earn::resolve(&c, &rm)));
+        match derived {
+            Ok(set) if !set.is_ambiguous() => {
+                super::mismatch::check(configured, &set.pairs, &[], 0).log();
+            }
+            Ok(_) => {}
+            Err(e) => log::warn(
+                "earn pair mismatch check skipped: SMILE read failed",
+                &[("error", V::S(&e.to_string()))],
+            ),
+        }
     }
 
     fn log_on_change(&self, set: &earn::EarnPairSet) {

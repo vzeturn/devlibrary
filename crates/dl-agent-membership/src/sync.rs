@@ -7,17 +7,16 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use dl_agent::report::Severity;
-use dl_time::OffsetDateTime;
 use dl_winsvc::StopSignal;
 
+use crate::heartbeat::Heartbeater;
 use crate::hub::{HubApi, HubError};
-use crate::identity::{self, Refresh, Tracker};
+use crate::identity::Tracker;
 use crate::jobs::dispatch::{Dispatcher, Outcome};
 use crate::log::{self, V};
 use crate::module::state::{Shared, codes};
-use crate::smile::{SmileHealth, hotel_offset};
+use crate::smile::SmileHealth;
 use crate::terms::TermsSync;
-use crate::wire::Heartbeat;
 
 /// `IdlePollSeconds`: the pause after a quiet loop turn.
 pub const IDLE: Duration = Duration::from_secs(5);
@@ -48,16 +47,12 @@ pub struct SyncSettings {
 /// The worker. One per enrolled run, on its own thread.
 pub struct SyncWorker {
     hub: Arc<dyn HubApi>,
-    smile: Arc<dyn SmileHealth>,
-    tracker: Arc<Tracker>,
     shared: Arc<Shared>,
     settings: SyncSettings,
-    agent_version: String,
-    last_heartbeat: Option<Instant>,
+    /// The heartbeat sent inline (tests and `step`); `None` once the module runs it on its own loop.
+    heartbeat: Option<Heartbeater>,
     last_sync_config: Option<Instant>,
-    smile_was_ok: bool,
     failures: u32,
-    diagnostics_logged: bool,
     dispatcher: Option<Arc<Dispatcher>>,
     terms: Option<TermsSync>,
 }
@@ -81,18 +76,22 @@ impl SyncWorker {
         settings: SyncSettings,
         agent_version: &str,
     ) -> SyncWorker {
-        SyncWorker {
-            hub,
+        let heartbeat = Heartbeater::new(
+            hub.clone(),
             smile,
             tracker,
+            shared.clone(),
+            settings.heartbeat,
+            settings.capabilities.clone(),
+            agent_version,
+        );
+        SyncWorker {
+            hub,
             shared,
             settings,
-            agent_version: agent_version.to_owned(),
-            last_heartbeat: None,
+            heartbeat: Some(heartbeat),
             last_sync_config: None,
-            smile_was_ok: true,
             failures: 0,
-            diagnostics_logged: false,
             dispatcher: None,
             terms: None,
         }
@@ -101,6 +100,13 @@ impl SyncWorker {
     /// Executes pulled jobs through `dispatcher` instead of leaving them.
     pub fn with_dispatcher(mut self, dispatcher: Arc<Dispatcher>) -> SyncWorker {
         self.dispatcher = Some(dispatcher);
+        self
+    }
+
+    /// Leaves the heartbeat to its own loop (`Heartbeater::run`, RT-3998): the job pump and
+    /// pull no longer delay it.
+    pub fn without_heartbeat(mut self) -> SyncWorker {
+        self.heartbeat = None;
         self
     }
 
@@ -134,7 +140,6 @@ impl SyncWorker {
                 self.shared.update_health(|h| {
                     h.hub_failures = 0;
                     h.hub_error = None;
-                    h.auth_rejected = false;
                 });
                 IDLE
             }
@@ -198,12 +203,8 @@ impl SyncWorker {
                 None => self.pull_and_leave()?,
             }
         }
-        let heartbeat_due = self
-            .last_heartbeat
-            .is_none_or(|t| now.saturating_duration_since(t) >= self.settings.heartbeat);
-        if heartbeat_due {
-            self.heartbeat()?;
-            self.last_heartbeat = Some(now);
+        if let Some(h) = self.heartbeat.as_mut() {
+            h.tick(now)?;
         }
         let config_due = self
             .last_sync_config
@@ -270,118 +271,6 @@ impl SyncWorker {
         match last_error {
             Some(e) if ack_failures == jobs.len() => Err(e),
             _ => Ok(()),
-        }
-    }
-
-    /// `SendHeartbeatAsync`: SMILE probe, identity refresh, then the heartbeat.
-    fn heartbeat(&mut self) -> Result<(), HubError> {
-        let smile_ok = self.probe_smile();
-        if smile_ok {
-            let refresh = self.tracker.refresh_if_due(!self.smile_was_ok);
-            self.check_identity(&refresh);
-        }
-        self.smile_was_ok = smile_ok;
-        let hb = self.build_heartbeat(smile_ok);
-        match self.hub.heartbeat(&hb) {
-            Ok(diagnostics_requested) => {
-                self.shared.update_stats(|s| {
-                    s.heartbeats += 1;
-                    s.heartbeat_last = Some(OffsetDateTime::now_utc());
-                });
-                self.shared.update_health(|h| h.heartbeat_ok = true);
-                if diagnostics_requested && !self.diagnostics_logged {
-                    self.diagnostics_logged = true;
-                    log::info(
-                        "hub asked for a SMILE diagnostics run; not available in this agent yet",
-                        &[],
-                    );
-                }
-                Ok(())
-            }
-            Err(e) => {
-                self.shared.update_stats(|s| s.heartbeat_failures += 1);
-                Err(e)
-            }
-        }
-    }
-
-    /// `ProbeSmileAsync`.
-    fn probe_smile(&self) -> bool {
-        match self.smile.ping() {
-            Ok(()) => {
-                if self.shared.health().smile_error.is_some() {
-                    log::info("SMILE reachable again", &[]);
-                }
-                self.shared.update_health(|h| h.smile_error = None);
-                true
-            }
-            Err(e) => {
-                let msg = e.to_string();
-                log::warn("SMILE probe failed", &[("error", V::S(&msg))]);
-                self.shared.report(
-                    Severity::Warning,
-                    codes::SMILE_FAILED,
-                    format!("SMILE probe failed: {msg}"),
-                    Vec::new(),
-                );
-                self.shared.update_health(|h| h.smile_error = Some(msg));
-                false
-            }
-        }
-    }
-
-    /// Compares the pinned fingerprint with the latest reading (whichever thread read it).
-    fn check_identity(&self, refresh: &Refresh) {
-        if let Refresh::Failed(e) = refresh {
-            log::warn(
-                "SMILE identity read failed; previous reading kept",
-                &[("error", V::S(e))],
-            );
-            return;
-        }
-        let (Some(pinned), Some(seen)) =
-            (self.tracker.pinned(), self.tracker.current_fingerprint())
-        else {
-            return;
-        };
-        if identity::same_database(&pinned, &seen) {
-            if self.shared.scans_paused() {
-                log::info("SMILE shows the pinned database again; scans resume", &[]);
-            }
-            self.shared.update_health(|h| h.identity_changed = None);
-            return;
-        }
-        let why = "SMILE now shows another database than the one pinned at start".to_owned();
-        if !self.shared.scans_paused() {
-            log::error(&why, &[("pinned", V::S(&pinned)), ("seen", V::S(&seen))]);
-        }
-        self.shared.report(
-            Severity::Critical,
-            codes::DB_IDENTITY_CHANGED,
-            format!("{why}; scans stopped until it matches again"),
-            vec![("pinned", pinned), ("seen", seen)],
-        );
-        self.shared
-            .update_health(|h| h.identity_changed = Some(why));
-    }
-
-    fn build_heartbeat(&self, smile_ok: bool) -> Heartbeat {
-        let scan = self.shared.folio.snapshot();
-        Heartbeat {
-            agent_version: self.agent_version.clone(),
-            pending_jobs: 0,
-            smile_ok,
-            walk_in_earn_ok: self.shared.walk_in.is_healthy(),
-            folio_scan_watermark: scan.map(|s| s.watermark),
-            folio_scan_lag_seconds: scan.map(|s| s.lag_seconds),
-            folio_scan_at: scan.map(|s| s.scan_at),
-            db_identity: self.tracker.current().map(|s| s.identity),
-            foreign_activity_age_minutes: self.tracker.foreign_age_minutes(),
-            pms_now: self
-                .tracker
-                .pms_now()
-                .map(|t| OffsetDateTime::new(t, hotel_offset())),
-            capabilities: Some(self.settings.capabilities.clone()),
         }
     }
 }

@@ -76,6 +76,7 @@ fn heartbeats_match_dotnet() {
             Offset::VIETNAM,
         )),
         capabilities: Some(vec!["STRUCTURED_ERRORS".into(), "DB_IDENTITY".into()]),
+        diagnostics: None,
     };
     assert_eq!(full.to_j().to_json(), golden("heartbeat_full.json"));
     let min = Heartbeat {

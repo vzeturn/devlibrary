@@ -65,11 +65,12 @@ pub struct Heartbeat {
     pub pms_now: Option<OffsetDateTime>,
     /// What this agent can do.
     pub capabilities: Option<Vec<String>>,
+    /// The SMILE diagnosis the hub asked for (`None`: not requested).
+    pub diagnostics: Option<crate::diagnose::Diagnosis>,
 }
 
 impl Heartbeat {
-    /// The JSON value. `Diagnostics` is always `null`: the diagnostics probe is not
-    /// ported.
+    /// The JSON value. `Diagnostics` is `null` unless the hub asked for a diagnosis.
     pub fn to_j(&self) -> J {
         J::Obj(vec![
             ("AgentVersion", J::str(&self.agent_version)),
@@ -85,7 +86,12 @@ impl Heartbeat {
                 J::opt_int(self.folio_scan_lag_seconds),
             ),
             ("FolioScanAt", J::opt_dto(self.folio_scan_at)),
-            ("Diagnostics", J::Null),
+            (
+                "Diagnostics",
+                self.diagnostics
+                    .as_ref()
+                    .map_or(J::Null, crate::diagnose::Diagnosis::to_j),
+            ),
             (
                 "DbIdentity",
                 self.db_identity.as_ref().map_or(J::Null, DbIdentity::to_j),

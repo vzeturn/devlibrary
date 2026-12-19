@@ -20,6 +20,7 @@ use crate::checkout::CheckoutScanner;
 use crate::config::{AgentConfig, ConfigStore, Dpapi, Sealer};
 use crate::earn::pairs::{EarnSettings, PairSource};
 use crate::earn::{EarnEnv, ModuleEnv};
+use crate::heartbeat::Heartbeater;
 use crate::hub::earn::EarnHub;
 use crate::hub::gate::TokenGate;
 use crate::hub::{HubApi, HubClient};
@@ -237,6 +238,15 @@ fn run_enrolled(ctx: &ModuleContext, cfg: AgentConfig, settings: &Settings) -> R
     );
 
     let stop = StopSignal::new();
+    let mut heartbeat = Heartbeater::new(
+        hub.clone(),
+        health.clone(),
+        tracker.clone(),
+        shared.clone(),
+        settings.heartbeat,
+        settings.capabilities.clone(),
+        agent_version(),
+    );
     let mut sync = SyncWorker::new(
         hub.clone(),
         health,
@@ -249,7 +259,8 @@ fn run_enrolled(ctx: &ModuleContext, cfg: AgentConfig, settings: &Settings) -> R
             capabilities: settings.capabilities.clone(),
         },
         agent_version(),
-    );
+    )
+    .without_heartbeat();
     let env: Arc<dyn EarnEnv> = Arc::new(ModuleEnv {
         tracker: tracker.clone(),
         shared: shared.clone(),
@@ -282,6 +293,15 @@ fn run_enrolled(ctx: &ModuleContext, cfg: AgentConfig, settings: &Settings) -> R
     }
     let s = stop.clone();
     let mut workers = vec![("sync", spawn("membership-sync", move || sync.run(&s))?)];
+    let s = stop.clone();
+    match spawn("membership-heartbeat", move || heartbeat.run(&s)) {
+        Ok(h) => workers.push(("heartbeat", h)),
+        Err(e) => {
+            stop.stop();
+            finish(workers);
+            return Err(e);
+        }
+    }
     if let Some(src) = scan_src {
         let deps = ScanDeps {
             src,

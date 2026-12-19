@@ -6,6 +6,7 @@
 //! fills [`wire::EarnReport::db_identity_fingerprint`] from the identity tracker).
 
 pub mod job;
+pub mod mismatch;
 pub mod pairs;
 pub mod sql;
 pub mod wire;
