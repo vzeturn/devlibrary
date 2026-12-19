@@ -8,8 +8,9 @@ mod live_support;
 
 use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
-    OrderCheckOpenPayload, OrderCheckResult, OrderTenderDepositPayload, check_aggregate,
-    money_command_types as m, order_aggregate, order_command_types as o,
+    OrderCheckClosePayload, OrderCheckOpenPayload, OrderCheckResult, OrderTenderDepositPayload,
+    OrderTenderRemovePayload, check_aggregate, money_command_types as m, order_aggregate,
+    order_command_types as o,
 };
 use dl_decimal::Decimal;
 use dl_tds::Param;
@@ -133,5 +134,76 @@ fn a_tender_on_one_rvc_never_touches_the_same_check_number_of_another() {
             &[Param::new("c", check), Param::new("r", RVC)]
         ),
         "Deposit"
+    );
+}
+
+/// RT-4010: removing the RVC 25 deposit and closing the RVC 25 check leave the same-numbered RVC 26 check open and whole.
+#[test]
+fn a_remove_and_a_close_on_one_rvc_never_touch_the_same_check_number_of_another() {
+    let Some(live) = Live::start() else { return };
+    let check = check(&live);
+    let other = || {
+        live.rows(
+            "SELECT CAST(COUNT(*) AS varchar(10)) + '|' + CAST(SUM(BaseTTL) AS varchar(20)) FROM dbo.tmpTrn \
+             WHERE CheckNo = @c AND RVC = @r",
+            &[Param::new("c", check), Param::new("r", OTHER)],
+        )
+    };
+    let before = other();
+    let dep = OrderTenderDepositPayload {
+        rvc_no: RVC,
+        check_no: check,
+        cashier: CLERK.into(),
+        amount: Decimal::from(50_000),
+        reference: Some("DEP-2".into()),
+        trn_code: None,
+        trn_sub: None,
+    };
+    live.applied(&command(
+        m::TENDER_DEPOSIT,
+        dep.to_element(),
+        &check_aggregate::key(RVC, check),
+        None,
+    ));
+    let trn_seq: i64 = live
+        .one(
+            "SELECT CAST(MAX(TrnSeq) AS varchar(30)) FROM dbo.tmpTrn WHERE CheckNo = @c AND RVC = @r AND TrnCode = 250",
+            &[Param::new("c", check), Param::new("r", RVC)],
+        )
+        .parse()
+        .expect("the deposit line");
+    let rm = OrderTenderRemovePayload {
+        rvc_no: RVC,
+        check_no: check,
+        trn_seq,
+        cashier: CLERK.into(),
+    };
+    live.applied(&command(
+        m::TENDER_REMOVE,
+        rm.to_element(),
+        &check_aggregate::key(RVC, check),
+        None,
+    ));
+    assert_eq!(other(), before, "the RVC 26 lines survive the remove");
+
+    let close = OrderCheckClosePayload {
+        rvc_no: RVC,
+        check_no: check,
+        cashier: CLERK.into(),
+    };
+    live.applied(&command(
+        m::CHECK_CLOSE,
+        close.to_element(),
+        &check_aggregate::key(RVC, check),
+        None,
+    ));
+    assert_eq!(other(), before, "the RVC 26 lines survive the close");
+    assert_eq!(
+        live.one(
+            "SELECT CAST(COUNT(*) AS varchar(10)) FROM dbo.tmpInvoice WHERE CheckNo = @c AND RVC = @r",
+            &[Param::new("c", check), Param::new("r", OTHER)]
+        ),
+        "1",
+        "the RVC 26 header is still open"
     );
 }
