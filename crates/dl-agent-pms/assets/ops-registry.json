@@ -4050,6 +4050,19 @@
           "DelTime",
           "DelBy"
         ]
+      },
+      {
+        "name": "GuestCheckinbyCard",
+        "columns": [
+          "Arrival",
+          "CardNumber",
+          "CheckinTime",
+          "Define1",
+          "Define2",
+          "Define3",
+          "Departure",
+          "FolioNum"
+        ]
       }
     ],
     "excluded_proc_patterns": [
@@ -4433,7 +4446,10 @@
         "fo.report.list.revenueDayCounts",
         "fo.reservation.create.booking",
         "fo.stay.update.checkIn",
-        "fo.stay.update.checkOut"
+        "fo.stay.update.checkOut",
+        "fo.report.list.mealCards",
+        "fo.report.list.mealCardFolios",
+        "fo.report.list.mealCardGuests"
       ]
     },
     "azolo-pur": {
@@ -57199,6 +57215,158 @@
               "nullable": true
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.mealCards",
+      "manifest_name": "fo.report.list.mealCards",
+      "manifest_index": 827,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "mealCards",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "GuestCheckinbyCard",
+            "columns": [
+              "CardNumber",
+              "FolioNum",
+              "Arrival",
+              "Departure",
+              "CheckinTime",
+              "Define1",
+              "Define2",
+              "Define3"
+            ],
+            "where": [
+              {
+                "column": "CheckinTime",
+                "op": ">=",
+                "param": {
+                  "name": "fromDate",
+                  "type": "date",
+                  "arg": "fromDate"
+                }
+              },
+              {
+                "column": "CheckinTime",
+                "op": "<",
+                "param": {
+                  "name": "beforeDate",
+                  "type": "date",
+                  "arg": "beforeDate"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.mealCardFolios",
+      "manifest_name": "fo.report.list.mealCardFolios",
+      "manifest_index": 828,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "mealCardFolios",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "Folio",
+            "columns": [
+              "FolioNum",
+              "BreakfastCode"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "folioFrom",
+                  "type": "bigint",
+                  "arg": "folioFrom"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "folioTo",
+                  "type": "bigint",
+                  "arg": "folioTo"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "fo.report.list.mealCardGuests",
+      "manifest_name": "fo.report.list.mealCardGuests",
+      "manifest_index": 829,
+      "family": "fo",
+      "area": "report",
+      "verb": "list",
+      "sub": "mealCardGuests",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "FO",
+      "target_db": "SMILE_FO",
+      "timeout_ms": 20000,
+      "idempotent": true,
+      "calls": [
+        {
+          "select": {
+            "table": "AdditionalName",
+            "columns": [
+              "IdAddition",
+              "FolioNum",
+              "FirstName",
+              "LastName"
+            ],
+            "where": [
+              {
+                "column": "FolioNum",
+                "op": ">=",
+                "param": {
+                  "name": "folioFrom",
+                  "type": "bigint",
+                  "arg": "folioFrom"
+                }
+              },
+              {
+                "column": "FolioNum",
+                "op": "<=",
+                "param": {
+                  "name": "folioTo",
+                  "type": "bigint",
+                  "arg": "folioTo"
+                }
+              }
+            ],
+            "order_by": [],
+            "max_rows": 10000
+          }
         }
       ]
     }

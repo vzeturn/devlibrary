@@ -231,6 +231,7 @@ fn the_embedded_manifest_still_loads() {
             "GroupFolio",
             "GroupStatus",
             "GroupType",
+            "GuestCheckinbyCard",
             "HSKPCheckLog",
             "HSKPClerk",
             "HSKPFDMessage",
