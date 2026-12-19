@@ -2,12 +2,10 @@ import type { Channel, Env } from '../env';
 import { resolveChannel } from '../domain/channel';
 import { randomCode, sha256Hex, uuidv7 } from '../lib/crypto';
 import { HttpError } from '../lib/http';
-import { getAgent, listAgents, revokeAgent, setChannelOverride } from '../repo/agents';
-import { clearExpiredSecrets, insertCommand, listCommands, type CommandRow } from '../repo/commands';
-import { insertCode } from '../repo/enrollCodes';
+import { listAgents, setChannelOverride } from '../repo/agents';
+import { clearExpiredSecrets, listCommands, type CommandRow } from '../repo/commands';
 import { listProductLinks } from '../repo/productLinks';
-import { ensureSite, getTenant } from '../repo/tenants';
-import { call, runIoJson } from '../wasm/hubCore';
+import { call, runIo, runIoJson } from '../wasm/hubCore';
 
 export interface AgentView {
   id: string;
@@ -104,21 +102,10 @@ export async function createEnrollCode(
   req: NewCode,
   now: number,
 ): Promise<{ id: string; code: string; tenant_id: string; site_id: string; expires_at: number }> {
-  if (!(await getTenant(env.DB, req.tenant_id))) throw new HttpError(404, 'tenant_not_found');
-  await ensureSite(env.DB, req.tenant_id, req.site_id, now);
   const code = randomCode();
   const id = uuidv7(now * 1000);
   const expires_at = now + req.ttl_seconds;
-  await insertCode(env.DB, {
-    id,
-    code_hash: await sha256Hex(code),
-    tenant_id: req.tenant_id,
-    site_id: req.site_id,
-    created_at: now,
-    expires_at,
-    config: req.config ? JSON.stringify(req.config) : null,
-    minted_by: req.minted_by ?? null,
-  });
+  await runIo(env.DB, 'adminCreateCode', req.tenant_id, req.site_id, id, await sha256Hex(code), expires_at, req.config ? JSON.stringify(req.config) : null, req.minted_by ?? null, now);
   return { id, code, tenant_id: req.tenant_id, site_id: req.site_id, expires_at };
 }
 
@@ -126,31 +113,16 @@ export async function setChannel(env: Env, agentId: string, channel: Channel | n
   if (!(await setChannelOverride(env.DB, agentId, channel))) throw new HttpError(404, 'agent_not_found');
 }
 
-export async function revoke(env: Env, agentId: string, now: number): Promise<void> {
-  if (!(await getAgent(env.DB, agentId))) throw new HttpError(404, 'agent_not_found');
-  await revokeAgent(env.DB, agentId, now);
-}
+export const revoke = (env: Env, agentId: string, now: number) => runIo(env.DB, 'adminRevoke', agentId, now).then(() => undefined);
 
 export async function enqueueCommand(
   env: Env,
   req: { agent_id: string; kind: string; module?: string; args: Record<string, unknown>; secret?: Record<string, string>; ttl_seconds: number },
   now: number,
 ): Promise<{ id: string; expires_at: number }> {
-  const agent = await getAgent(env.DB, req.agent_id);
-  if (!agent) throw new HttpError(404, 'agent_not_found');
-  if (agent.revoked_at !== null) throw new HttpError(409, 'agent_revoked');
   const id = uuidv7(now * 1000);
   const expires_at = now + req.ttl_seconds;
-  await insertCommand(env.DB, {
-    id,
-    agent_id: req.agent_id,
-    kind: req.kind,
-    module: req.module ?? null,
-    args: JSON.stringify(req.args),
-    created_at: now,
-    expires_at,
-    ...(req.secret ? { secret: JSON.stringify(req.secret) } : {}),
-  });
+  await runIo(env.DB, 'adminEnqueue', id, req.agent_id, req.kind, req.module ?? null, JSON.stringify(req.args), now, expires_at, req.secret ? JSON.stringify(req.secret) : null);
   return { id, expires_at };
 }
 

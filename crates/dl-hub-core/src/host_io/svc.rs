@@ -7,6 +7,7 @@
 use super::{Arg, Step, drive, json_str};
 use crate::json::{self, Json};
 
+mod admin;
 mod launcher;
 
 /// What a service function ends with when it cannot finish on this replay: a `Need` or a failure.
@@ -76,6 +77,10 @@ fn arity(name: &str) -> Option<usize> {
         "removeRequirement" => 1,
         "surveyOf" => 1,
         "selftestView" => 1,
+        "adminCreateCode" => 8,
+        "adminRevoke" => 2,
+        "adminEnqueue" => 8,
+        "diagGate" => 3,
         _ => return None,
     })
 }
@@ -104,6 +109,10 @@ pub(super) fn step(name: &str, args: &[Arg<'_>], results: &[&str]) -> Option<Ste
         "removeRequirement" => remove_requirement(&mut c, args),
         "surveyOf" => survey_of(&mut c, args),
         "selftestView" => selftest_view(&mut c, args),
+        "adminCreateCode" => admin::create_code(&mut c, args),
+        "adminRevoke" => admin::revoke(&mut c, args),
+        "adminEnqueue" => admin::enqueue(&mut c, args),
+        "diagGate" => admin::diag_gate(&mut c, args),
         _ => release_hold(&mut c, args),
     };
     Some(match out {
@@ -184,7 +193,12 @@ fn patch_config(c: &mut Ctx<'_>, a: &[Arg<'_>]) -> Result<String, Stop> {
 }
 
 /// The merge of `patch_config` for an agent known to exist; answers the new config version.
-fn patch_body(c: &mut Ctx<'_>, agent: &str, patch: Vec<(String, Json)>, now: Arg<'_>) -> Result<String, Stop> {
+fn patch_body(
+    c: &mut Ctx<'_>,
+    agent: &str,
+    patch: Vec<(String, Json)>,
+    now: Arg<'_>,
+) -> Result<String, Stop> {
     for _ in 0..3 {
         let row = c.op("getConfig", &[s(agent)])?;
         let (mut body, read) = match parsed("patchConfig", &row)? {
@@ -200,7 +214,10 @@ fn patch_body(c: &mut Ctx<'_>, agent: &str, patch: Vec<(String, Json)>, now: Arg
         merge_patch(&mut body, patch.clone());
         let mut out = String::new();
         put(&body, &mut out);
-        let version = c.op("putConfigIf", &[s(agent), s(&out), now, s(&crate::js::js_num_str(read))])?;
+        let version = c.op(
+            "putConfigIf",
+            &[s(agent), s(&out), now, s(&crate::js::js_num_str(read))],
+        )?;
         if version != "0" {
             return Ok(version);
         }

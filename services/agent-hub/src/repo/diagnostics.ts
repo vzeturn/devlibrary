@@ -17,12 +17,6 @@ export interface DiagnosticsRow {
 export const insertDiagnostics = (db: D1Database, row: DiagnosticsRow) =>
   runIo(db, 'insertDiagnostics', row.id, row.agent_id, row.tenant_id, row.site_id, row.r2_key, row.size, row.sha256, row.command_id, row.agent_version, row.created_at).then(() => undefined);
 
-/** Whether a bundle was already stored for `commandId` (each command uploads once). */
-export const diagnosticsForCommand = async (db: D1Database, commandId: string) => (await runIo(db, 'diagnosticsForCommand', commandId)) === '1';
-
-/** Bundles an agent uploaded at or after `since`. */
-export const countDiagnosticsSince = async (db: D1Database, agentId: string, since: number) => Number(await runIo(db, 'countDiagnosticsSince', agentId, since));
-
 export interface DiagnosticsFilter {
   agent_id?: string | undefined;
   tenant_id?: string | undefined;

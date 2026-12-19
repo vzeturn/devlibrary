@@ -27,9 +27,6 @@ export interface NewAgent {
   heartbeat_seconds: number;
 }
 
-// The SQL lives in crates/dl-hub-core/src/host_io/enroll_codes.rs (RT-3590 slice 17).
-export const insertCode = (db: D1Database, row: Omit<EnrollCodeRow, 'used_at' | 'used_by_agent' | 'revoked_at'>) =>
-  runIo(db, 'insertCode', row.id, row.code_hash, row.tenant_id, row.site_id, row.created_at, row.expires_at, row.config, row.minted_by).then(() => undefined);
 
 export const findCodeByHash = (db: D1Database, hash: string) => runIoJson<EnrollCodeRow | null>(db, 'findCodeByHash', hash);
 
