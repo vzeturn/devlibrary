@@ -193,8 +193,10 @@ func (e *relEnv) adminPrint(method, path string, body []byte, withCode bool) err
 		return err
 	}
 	if st < 200 || st > 299 {
-		if isHTMLBody(b) {
+		if isHTMLBody(b) && (st == 401 || st == 403) {
 			fmt.Printf("HTTP %d\nCloudflare Access denied: check AGENT_HUB_ACCESS_* in admin.env\n", st)
+		} else if isHTMLBody(b) {
+			fmt.Printf("HTTP %d\n", st)
 		} else if withCode {
 			fmt.Printf("%s HTTP %d\n", b, st)
 		} else {
@@ -321,8 +323,13 @@ func cmdCanary(args []string) error {
 	if err := cmdFlyBuild(append([]string{v}, strings.Fields(os.Getenv("REL_TARGETS"))...)); err != nil {
 		return err
 	}
+	return canarySteps(v, cmdRel)
+}
+
+// canarySteps runs the release steps in order and prints the success line only when all passed.
+func canarySteps(v string, run func([]string) error) error {
 	for _, s := range [][]string{{"fetch", v}, {"sign", v, "canary"}, {"sign", v, "stable"}, {"upload", v}, {"canary", v}} {
-		if err := cmdRel(s); err != nil {
+		if err := run(s); err != nil {
 			return err
 		}
 	}
