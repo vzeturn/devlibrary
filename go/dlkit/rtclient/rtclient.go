@@ -98,10 +98,10 @@ func (r Request) Run() *TestRun {
 	return r.TestReport
 }
 
-// Sprint is one sprint of list_sprints (progress counters as the hub reports them).
+// Sprint is one sprint of list_sprints (progress counters as the hub reports them; live reply 2026-12-19: {sprints:[{id,title,project_id,status,goal,start_date,end_date,done,total,...}]}).
 type Sprint struct {
 	ID        json.Number `json:"id"`
-	Name      string      `json:"name"`
+	Title     string      `json:"title"`
 	ProjectID string      `json:"project_id"`
 	Status    string      `json:"status"`
 	Goal      string      `json:"goal"`
