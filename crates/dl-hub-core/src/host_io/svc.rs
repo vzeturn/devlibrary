@@ -8,6 +8,7 @@ use super::{Arg, Step, drive, json_str};
 use crate::json::{self, Json};
 
 mod admin;
+mod attach;
 mod launcher;
 
 /// What a service function ends with when it cannot finish on this replay: a `Need` or a failure.
@@ -81,6 +82,9 @@ fn arity(name: &str) -> Option<usize> {
         "adminRevoke" => 2,
         "adminEnqueue" => 8,
         "diagGate" => 3,
+        "remoteAttach" | "remoteDetach" | "afterAttach" => 4,
+        "attachPrepare" => 3,
+        "attachCommit" => 7,
         _ => return None,
     })
 }
@@ -113,6 +117,11 @@ pub(super) fn step(name: &str, args: &[Arg<'_>], results: &[&str]) -> Option<Ste
         "adminRevoke" => admin::revoke(&mut c, args),
         "adminEnqueue" => admin::enqueue(&mut c, args),
         "diagGate" => admin::diag_gate(&mut c, args),
+        "remoteAttach" => attach::remote_attach(&mut c, args),
+        "remoteDetach" => attach::remote_detach(&mut c, args),
+        "afterAttach" => attach::after_attach(&mut c, args),
+        "attachPrepare" => attach::prepare(&mut c, args),
+        "attachCommit" => attach::commit(&mut c, args),
         _ => release_hold(&mut c, args),
     };
     Some(match out {

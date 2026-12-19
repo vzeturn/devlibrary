@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import legacy from './golden/benchLegacyBody.json';
 import { call, runIo } from '../src/wasm/hubCore';
 import { adoptAgent, isAdopted } from '../src/repo/rtAdopted';
@@ -50,6 +50,20 @@ const legacyRepo = {
   deleteRequirement: async (d: unknown, product: string) => (await runIo(ioArgs(d), 'deleteRequirement', product)) === '1',
 };
 // repo wrappers whose last caller moved into the admin and diagnostics service ops (slice 20); the older goldens still pin their statements
+const legacyAttach = {
+  writeAttach: async (d: unknown, w: { codeId: string; agentId: string; claim: boolean; expectedVersion: number | null; body: string | null; link?: { product: string; external_id: string; tenant_id: string; site_id: string | null }; now: number }) => {
+    if (!w.claim && w.body === null && !w.link) return { ok: true, version: null };
+    const results = JSON.parse(
+      await runIo(ioArgs(d), 'writeAttach', w.codeId, w.agentId, w.claim ? '1' : '0', w.expectedVersion, w.body, w.link?.product ?? null, w.link?.external_id, w.link?.tenant_id, w.link?.site_id ?? null, w.now),
+    ) as unknown[];
+    const configAt = w.body === null ? -1 : w.claim ? 1 : 0;
+    const version = configAt >= 0 ? ((results[configAt] as { version: number }[])[0]?.version ?? null) : null;
+    if (w.claim) return { ok: results[0] === 1, version };
+    return { ok: w.body === null || version !== null, version };
+  },
+  upsertProductLink: (d: unknown, l: { product: string; external_id: string; tenant_id: string; agent_id: string; site_id: string | null }, now: number, replaceOthers = false) =>
+    runIo(ioArgs(d), 'upsertProductLink', l.product, l.external_id, l.tenant_id, l.agent_id, l.site_id, now, replaceOthers ? '1' : '0').then(() => undefined),
+};
 const legacy20 = {
   ensureSite: (d: unknown, tenantId: string, siteId: string, now: number) => runIo(ioArgs(d), 'ensureSite', tenantId, siteId, now).then(() => undefined),
   insertCode: (d: unknown, r: Record<string, string | number | null>) =>
@@ -65,6 +79,9 @@ import svcTestRuns from './golden/svcTestRuns.json';
 import svcSites from './golden/svcSites.json';
 import svcSelftest from './golden/svcSelftest.json';
 import svcAdmin from './golden/svcAdmin.json';
+import svcAttach from './golden/svcAttach.json';
+import * as remoteAttachSvc from '../src/services/remoteAttach';
+import * as attachSvc from '../src/services/attach';
 import { HttpError } from '../src/lib/http';
 
 // Digest from LEGACY_BODY in the TypeScript at 8c53f504 (pre-port), not from Rust.
@@ -178,7 +195,7 @@ it('host-IO repo modules, slice 17 (watch), match the captured old TS', () =>
   replay17(golden17e, [watch], ['site_canaries', 'release_watch']/*CAPe*/));
 
 it('host-IO repo modules, slice 17 (productLinks), match the captured old TS', () =>
-  replay17(golden17f, [links], ['enroll_codes', 'configs', 'product_links']/*CAPf*/));
+  replay17(golden17f, [links, legacyAttach], ['enroll_codes', 'configs', 'product_links']/*CAPf*/));
 
 it('host-IO repo modules, slice 17 (installReports), match the captured old TS', () =>
   replay17(golden17g, [installReports], ['install_reports', 'install_failures', 'install_report_rate']/*CAPg*/));
@@ -219,3 +236,17 @@ const adminSvc = {
 };
 
 it('services, slice 20 (admin, diagnostics), match the captured old TS', () => replay17(svcAdmin, [svc(adminSvc, true)], ['enroll_codes', 'sites', 'agents', 'commands']));
+
+// RT-3590 slice 21: remote attach and attach are Rust ops now; the golden is what the TypeScript did (captured before the port).
+// Ids come from the step's 'now' (the Rust ops take them as arguments), and the extras of an HttpError ride in the message.
+vi.mock('../src/lib/crypto', async (orig) => ({ ...(await orig<object>()), uuidv7: (ms?: number) => `id-${Math.floor((ms ?? 0) / 1000)}` }));
+const withExtras = (f: (...a: never[]) => Promise<unknown>) => (...a: never[]) =>
+  f(...a).catch((e: unknown) => {
+    if (e instanceof HttpError && Object.keys(e.extra).length) throw new HttpError(e.status, `${e.message}|${JSON.stringify(e.extra)}`);
+    throw e;
+  });
+const attachFns = Object.fromEntries(
+  [remoteAttachSvc.remoteAttach, remoteAttachSvc.remoteDetach, remoteAttachSvc.afterAttach, attachSvc.attach].map((f) => [f.name, withExtras(f as never)]),
+);
+it('services, slice 21 (remote attach, attach), match the captured old TS', () =>
+  replay17(svcAttach as never, [svc({ ...attachFns, reset: async () => undefined })], ['commands', 'configs', 'product_links', 'enroll_codes', 'admin_audit'], process.env.CAPTURE21));

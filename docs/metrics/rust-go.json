@@ -1,19 +1,19 @@
 {
   "measured_at": "2026-12-19",
-  "base_commit": "203206ad",
+  "base_commit": "4c5134a8",
   "tool": "scc, exclude vendor,node_modules,dist,target,.git,generated",
-  "rust": 435397,
+  "rust": 436216,
   "go": 8853,
-  "other": 15345,
-  "total": 459595,
-  "pct": 96.6612,
+  "other": 15152,
+  "total": 460221,
+  "pct": 96.7077,
   "by_lang": {
     "C#": 414,
     "Go": 8853,
     "JavaScript": 80,
     "Powershell": 439,
-    "Rust": 435397,
+    "Rust": 436216,
     "Shell": 55,
-    "TypeScript": 14357
+    "TypeScript": 14164
   }
 }

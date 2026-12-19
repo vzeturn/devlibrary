@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-const TABLE: &str = include_str!("demo_modules.json");
+pub(crate) const TABLE: &str = include_str!("demo_modules.json");
 
 struct Item {
     from: String,
