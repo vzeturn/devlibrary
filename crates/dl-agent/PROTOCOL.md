@@ -772,6 +772,11 @@ database (`{"<name>":{"ok":true,…}}`; a refusal is `{"ok":false,"code","error"
 - **`sql.perf {database?}`** reads DMVs for the agent's own sessions (program name `dl-agent`): `sessions` (`logical_reads`, `physical_reads`, `cpu_ms`,
   `elapsed_ms`) and `blocked` (requests blocked by another session: ids, wait type and
   time). No SQL text. A refused DMV (`VIEW SERVER STATE`) only marks that part `ok: false`.
+  - `row_count {table, where_column?, where_value?, date_column?, from?, to?}` → `[{n}]` one total
+    (`COUNT_BIG(*)`), no rows and no grouping, so the small-group rule does not apply. `table` must be one of
+    `Folio`, `Room`, `AdditionalName`, `Profile`, `FolioTransaction` (any other is refused before SQL runs). `where_column` is a code column
+    (compared as text with `where_value`, at most 40 characters); `date_column` a date column, needed with `from`/`to`
+    (`YYYY-MM-DD`). Values are bound parameters, never concatenated. For reconciling row counts (RT-3863).
 
 ### 9.10 Schema dictionary (RT-1215)
 
