@@ -1345,6 +1345,11 @@ mod tests {
                 "bo.fixedAsset.get.disposeCheck@1",
                 "bo.fixedAsset.list.disposals@1",
                 "bo.fixedAsset.post.disposal@1",
+                "bo.fixedAsset.get.adjustCheck@1",
+                "bo.fixedAsset.get.assetQty@1",
+                "bo.fixedAsset.list.adjustments@1",
+                "bo.fixedAsset.post.adjustment@1",
+                "bo.fixedAsset.change.assetQty@1",
             ]
         );
         // RT-3026 slice 2: the receiving handoff of an agent tenant is one keyed write of SMILE_Pur_BoRcvHandoffRun (the request key
