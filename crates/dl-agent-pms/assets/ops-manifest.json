@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "allowlist_hash": "2c68f575f95f65000a74e84415b6a6c6378688faaa3c536476560ebacbf60e69",
+  "allowlist_hash": "fabda444c2e45d2e9a8e879db3849f5605dc57a6822a91ac8974c81135c2ede2",
   "procs": [
     "AvailabilityChartNew",
     "GetDiscrepancyNumber",
@@ -274,6 +274,11 @@
     "SMILE_Bo_FaGetDisposeCheck",
     "SMILE_Bo_FaGetDisposals",
     "SMILE_Bo_FaDisposeRun",
+    "SMILE_Bo_FaGetAdjustCheck",
+    "SMILE_Bo_FaGetAssetQty",
+    "SMILE_Bo_FaGetAdjustments",
+    "SMILE_Bo_FaAdjustRun",
+    "SMILE_Bo_FaAssetQtyRun",
     "SMILE_Bo_FaGetRcvAssetRegCheck",
     "SMILE_Bo_FaGetRcvAssetRegLines",
     "SMILE_Bo_FaGetRcvAssetRegLogs",
@@ -48185,6 +48190,298 @@
               "type": "nvarchar",
               "arg": "linesJson",
               "size": "max"
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.fixedAsset.get.adjustCheck",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaGetAdjustCheck",
+          "params": [
+            {
+              "name": "AssetGroup",
+              "type": "varchar",
+              "arg": "assetGroup",
+              "size": 20
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            },
+            {
+              "name": "ItemsJson",
+              "type": "nvarchar",
+              "arg": "itemsJson",
+              "size": "max",
+              "nullable": true
+            },
+            {
+              "name": "Top",
+              "type": "int",
+              "arg": "top"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.fixedAsset.get.assetQty",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaGetAssetQty",
+          "params": [
+            {
+              "name": "AssetItemCode",
+              "type": "varchar",
+              "arg": "assetItemCode",
+              "size": 35
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.fixedAsset.list.adjustments",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaGetAdjustments",
+          "params": [
+            {
+              "name": "AssetGroup",
+              "type": "varchar",
+              "arg": "assetGroup",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "AdjustID",
+              "type": "bigint",
+              "arg": "adjustId",
+              "nullable": true
+            },
+            {
+              "name": "Top",
+              "type": "int",
+              "arg": "top"
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.fixedAsset.post.adjustment",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaAdjustRun",
+          "params": [
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64
+            },
+            {
+              "name": "AssetGroup",
+              "type": "varchar",
+              "arg": "assetGroup",
+              "size": 20
+            },
+            {
+              "name": "AdjustDate",
+              "type": "date",
+              "arg": "adjustDate"
+            },
+            {
+              "name": "Mode",
+              "type": "varchar",
+              "arg": "mode",
+              "size": 12
+            },
+            {
+              "name": "Kind",
+              "type": "varchar",
+              "arg": "kind",
+              "size": 12
+            },
+            {
+              "name": "ItemsJson",
+              "type": "nvarchar",
+              "arg": "itemsJson",
+              "size": "max"
+            },
+            {
+              "name": "AssetAccount",
+              "type": "varchar",
+              "arg": "assetAccount",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "ContraAccount",
+              "type": "varchar",
+              "arg": "contraAccount",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "Target",
+              "type": "varchar",
+              "arg": "target",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "JType",
+              "type": "varchar",
+              "arg": "jType",
+              "size": 20
+            },
+            {
+              "name": "VDesc",
+              "type": "varchar",
+              "arg": "vDesc",
+              "size": 250
+            },
+            {
+              "name": "LinesJson",
+              "type": "nvarchar",
+              "arg": "linesJson",
+              "size": "max"
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 50
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.fixedAsset.change.assetQty",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_FaAssetQtyRun",
+          "params": [
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64
+            },
+            {
+              "name": "AssetItemCode",
+              "type": "varchar",
+              "arg": "assetItemCode",
+              "size": 35
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            },
+            {
+              "name": "ExpectedQty",
+              "type": "varchar",
+              "arg": "expectedQty",
+              "size": 20
+            },
+            {
+              "name": "NewQty",
+              "type": "varchar",
+              "arg": "newQty",
+              "size": 20
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
             },
             {
               "name": "BoClerkId",
