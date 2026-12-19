@@ -111,6 +111,11 @@ pub(super) fn stages<'x>(name: &str, a: &dyn Fn(usize) -> Arg<'x>) -> Option<Vec
                 vec![vec![upsert]]
             }
         }
+        "deleteProductLinks" => vec![vec![st(
+            Mode::Run,
+            "DELETE FROM product_links WHERE agent_id = ?1 AND product = ?2",
+            vec![text(a(0)), text(a(1))],
+        )]],
         _ => return None,
     })
 }

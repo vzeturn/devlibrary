@@ -2,11 +2,9 @@ import type { AgentRow, Env } from '../env';
 import type { AttachBody } from '../domain/schemas';
 import { sha256Hex } from '../lib/crypto';
 import { HttpError, logError } from '../lib/http';
+import { runIo } from '../wasm/hubCore';
 import { finishAudit, insertAudit } from '../repo/audit';
-import { getConfig } from '../repo/configs';
-import { findCodeByHash, findCodeById, type EnrollCodeRow } from '../repo/enrollCodes';
-import { writeAttach, type ProductLinkRow } from '../repo/productLinks';
-import { DEFAULT_CONFIG, type ConfigView } from './config';
+import type { ConfigView } from './config';
 import { normaliseCode } from './enroll';
 
 /** What `POST /v1/attach` answers (PROTOCOL.md §2). */
@@ -16,9 +14,6 @@ export interface AttachAnswer {
   /** The module sections the code carried (`modules.<name>`), e.g. `["pda-sync"]`. */
   attached: string[];
 }
-
-/** Times the merge is read and written again when the code or the config moved meanwhile. */
-const ATTEMPTS = 3;
 
 type Json = Record<string, unknown>;
 
@@ -46,78 +41,34 @@ export function mergeModules(body: unknown, modules: Json): Json {
   return out;
 }
 
-/** The `modules` object of the code's config, `{}` when it carries none. */
-function codeModules(code: EnrollCodeRow): Json {
-  if (code.config === null) return {};
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(code.config) as unknown;
-  } catch (err) {
-    logError('enroll_code_config_unreadable', err, { code_id: code.id });
-    return {};
-  }
-  return isObject(parsed) && isObject(parsed.modules) ? parsed.modules : {};
-}
-
-/** The product link a product-minted code (tenant `<product>-<external_id>`) asks for. */
-function linkFor(code: EnrollCodeRow, agent: AgentRow): Omit<ProductLinkRow, 'agent_id' | 'created_at'> | null {
-  const product = code.minted_by;
-  if (product === null || !code.tenant_id.startsWith(`${product}-`)) return null;
-  const externalId = code.tenant_id.slice(product.length + 1);
-  if (!externalId) return null;
-  return { product, external_id: externalId, tenant_id: agent.tenant_id, site_id: agent.site_id };
-}
-
-/**
- * `claim`: an unused live code; `held`: the agent already used this code (enrolment or an
- * earlier attach), so attaching again re-merges instead of failing. Anything else is refused
- * like an enrolment with that code.
- */
-function codeState(code: EnrollCodeRow | null, agentId: string, now: number): { code: EnrollCodeRow; claim: boolean } {
-  if (code && code.used_by_agent === agentId) return { code, claim: false };
-  if (!code || code.used_at !== null || code.revoked_at !== null || code.expires_at <= now) {
-    throw new HttpError(403, 'enroll_code_invalid');
-  }
-  return { code, claim: true };
+interface Prepared {
+  code: { id: string; minted_by: string | null };
+  claim: boolean;
+  modules: Json;
+  attached: string[];
+  unreadable: boolean;
 }
 
 /**
  * Attaches the product (module sections) of a one-time code to an enrolled agent: the code's
  * `modules` are merged into the agent's config (version bumped like an admin config change), a
  * product-minted code records the product link, and the code is marked used, all in one
- * transaction. The agent keeps its identity, tenant and site.
+ * transaction. The agent keeps its identity, tenant and site. The rules (code state, merge, the
+ * 3-attempt write) are in the wasm core (`host_io/svc/attach.rs`); the audit row stays here.
  */
 export async function attach(env: Env, agent: AgentRow, body: AttachBody, now: number): Promise<AttachAnswer> {
-  let state = codeState(await findCodeByHash(env.DB, await sha256Hex(normaliseCode(body.code))), agent.id, now);
-  const modules = codeModules(state.code);
-  const attached = Object.keys(modules);
-  if (state.claim && attached.length === 0) throw new HttpError(400, 'code_has_no_modules');
+  const hash = await sha256Hex(normaliseCode(body.code));
+  const p = JSON.parse(await runIo(env.DB, 'attachPrepare', agent.id, hash, now)) as Prepared;
+  if (p.unreadable) logError('enroll_code_config_unreadable', new SyntaxError('enroll code config is not JSON'), { code_id: p.code.id });
 
-  const auditId = await openAudit(env.DB, agent, state.code, attached, now);
+  if (p.claim && p.attached.length === 0) throw new HttpError(400, 'code_has_no_modules');
+
+  const auditId = await openAudit(env.DB, agent, p, now);
   try {
-    for (let attempt = 1; ; attempt++) {
-      const current = await getConfig(env.DB, agent.id);
-      const version = current?.version ?? 0;
-      const base = current ? (JSON.parse(current.body) as unknown) : DEFAULT_CONFIG.body;
-      const merged = mergeModules(base, modules);
-      const changed = JSON.stringify(merged) !== JSON.stringify(base);
-      const written = await writeAttach(env.DB, {
-        codeId: state.code.id,
-        agentId: agent.id,
-        claim: state.claim,
-        expectedVersion: version,
-        body: changed ? JSON.stringify(merged) : null,
-        link: linkFor(state.code, agent),
-        now,
-      });
-      if (written.ok) {
-        await closeAudit(env.DB, auditId, 200, null);
-        const config = changed && written.version !== null ? { version: written.version, body: merged } : { version, body: base };
-        return { config, attached };
-      }
-      if (attempt >= ATTEMPTS) throw new HttpError(409, 'attach_conflict');
-      state = codeState(await findCodeById(env.DB, state.code.id), agent.id, now);
-    }
+    const args = [agent.id, agent.tenant_id, agent.site_id, JSON.stringify(p.code), p.claim ? '1' : '0', JSON.stringify(p.modules), now];
+    const done = JSON.parse(await runIo(env.DB, 'attachCommit', ...args)) as { version: number; body: unknown };
+    await closeAudit(env.DB, auditId, 200, null);
+    return { config: { version: done.version, body: done.body } as ConfigView, attached: p.attached };
   } catch (err) {
     await closeAudit(env.DB, auditId, err instanceof HttpError ? err.status : 500, err instanceof Error ? err.message : String(err));
     throw err;
@@ -125,14 +76,14 @@ export async function attach(env: Env, agent: AgentRow, body: AttachBody, now: n
 }
 
 /** The audit row (`admin_audit`, actor `agent:<id>`), written before the change; no change goes unrecorded. */
-async function openAudit(db: D1Database, agent: AgentRow, code: EnrollCodeRow, attached: string[], now: number): Promise<number> {
+async function openAudit(db: D1Database, agent: AgentRow, p: Prepared, now: number): Promise<number> {
   try {
     return await insertAudit(db, {
       at: now,
       actor: `agent:${agent.id}`,
       method: 'POST',
       path: '/v1/attach',
-      body: JSON.stringify({ code_id: code.id, minted_by: code.minted_by, attached }),
+      body: JSON.stringify({ code_id: p.code.id, minted_by: p.code.minted_by, attached: p.attached }),
     });
   } catch (err) {
     logError('attach_audit_write_failed', err, { agent_id: agent.id });

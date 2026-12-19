@@ -1,14 +1,7 @@
 import { z } from 'zod';
 import type { AgentRow, Env } from '../env';
-import { DEMO_MODULES, type DemoModule } from '../domain/demo';
 import { uuidv7 } from '../lib/crypto';
-import { HttpError } from '../lib/http';
-import { getAgent } from '../repo/agents';
-import { agentCommand, clearExpiredSecrets, insertCommand } from '../repo/commands';
-import { getConfig, putConfig } from '../repo/configs';
-import { upsertProductLink } from '../repo/productLinks';
-import { mergeModules } from './attach';
-import { DEFAULT_CONFIG } from './config';
+import { runIo } from '../wasm/hubCore';
 
 /**
  * Remote attach (RT-0261): an admin picks an agent that is already installed and switches a
@@ -81,164 +74,16 @@ export interface RemoteAttachAnswer {
   command: { id: string; tool: string; expires_at: number } | null;
 }
 
-function recipe(module: string): DemoModule {
-  const m = DEMO_MODULES.find((x) => x.module === module);
-  if (!m) throw new HttpError(400, 'unknown_module', { modules: DEMO_MODULES.map((x) => x.module) });
-  return m;
-}
-
-/** The tool's argv from the options and flags, checked against the module's table row. */
-export function attachArgv(m: DemoModule, options: Record<string, string>, flags: readonly string[] = [], reenroll = false): string[] {
-  const known = new Set(m.options.map((o) => o.flag));
-  const extra = Object.keys(options).filter((f) => !known.has(f));
-  if (extra.length > 0) throw new HttpError(400, 'unknown_option', { options: extra, allowed: [...known] });
-  const missing = m.options.filter((o) => o.required && !options[o.flag]).map((o) => o.flag);
-  if (missing.length > 0) throw new HttpError(400, 'missing_option', { options: missing });
-  const allowed = new Set(m.flags.map((f) => f.flag));
-  const badFlags = flags.filter((f) => !allowed.has(f));
-  if (badFlags.length > 0) throw new HttpError(400, 'unknown_flag', { flags: badFlags, allowed: [...allowed] });
-  if (reenroll && !m.reenroll) throw new HttpError(400, 'reenroll_not_supported', { module: m.module });
-  const wanted = new Set(flags);
-  if (reenroll && m.reenroll) wanted.add(m.reenroll);
-  return [
-    ...m.options.flatMap((o) => (options[o.flag] ? [o.flag, options[o.flag] as string] : [])),
-    ...m.flags.filter((f) => wanted.has(f.flag)).map((f) => f.flag),
-  ];
-}
-
-/**
- * The module's configured files and directories as tool flags, so the tool writes where the module reads.
- * A key that is missing, unset, empty or not one plain line (CR, LF or NUL) is skipped on its own: the
- * tool then keeps its default for that one.
- */
-export function dirArgv(m: DemoModule, config: unknown): string[] {
-  if (m.dirs.length === 0 || !config || typeof config !== 'object') return [];
-  const mods = (config as { modules?: unknown }).modules;
-  const mod = mods && typeof mods === 'object' ? (mods as Record<string, unknown>)[m.module] : undefined;
-  if (!mod || typeof mod !== 'object') return [];
-  return m.dirs.flatMap((d) => {
-    const raw = (mod as Record<string, unknown>)[d.key];
-    if (typeof raw !== 'string') return [];
-    const dir = raw.trim();
-    if (dir === '' || dir.length > 2048 || /[\r\n\0]/.test(dir)) return [];
-    return [d.flag, dir];
-  });
-}
-
-/** The secret variables, checked against the module's table row. */
-export function attachSecret(m: DemoModule, secret: Record<string, string>): Record<string, string> {
-  const known = new Set(m.secrets.map((s) => s.to));
-  const extra = Object.keys(secret).filter((k) => !known.has(k));
-  if (extra.length > 0) throw new HttpError(400, 'unknown_secret', { variables: extra, allowed: [...known] });
-  const missing = m.secrets.filter((s) => s.required && !secret[s.to]).map((s) => s.to);
-  if (missing.length > 0) throw new HttpError(400, 'missing_secret', { variables: missing });
-  return secret;
-}
-
-async function liveAgent(env: Env, agentId: string): Promise<AgentRow> {
-  const agent = await getAgent(env.DB, agentId);
-  if (!agent) throw new HttpError(404, 'agent_not_found');
-  if (agent.revoked_at !== null) throw new HttpError(409, 'agent_revoked');
-  return agent;
-}
-
+/** The rules of both calls live in the wasm core (`crates/dl-hub-core/src/host_io/svc/attach.rs`); ids are drawn here. */
 export async function remoteAttach(env: Env, agentId: string, body: RemoteAttachBody, now: number): Promise<RemoteAttachAnswer> {
-  const m = recipe(body.module);
-  if ((body.binding || body.ops) && !BINDABLE_MODULES.includes(m.module)) {
-    throw new HttpError(400, 'module_has_no_bindings', { modules: BINDABLE_MODULES });
-  }
-  if (body.profile && !BINDABLE_MODULES.includes(m.module)) {
-    throw new HttpError(400, 'module_has_no_bindings', { modules: BINDABLE_MODULES });
-  }
-  if (body.ops && !body.binding) throw new HttpError(400, 'ops_need_a_binding');
-  if (!m.setup && (Object.keys(body.secret).length > 0 || Object.keys(body.options).length > 0 || body.flags.length > 0 || body.reenroll)) {
-    throw new HttpError(400, 'module_has_no_enrol_step');
-  }
-  const args = m.setup ? attachArgv(m, body.options, body.flags, body.reenroll) : [];
-  const secret = m.setup ? attachSecret(m, body.secret) : {};
-  const agent = await liveAgent(env, agentId);
-  await clearExpiredSecrets(env.DB, now);
-
-  const current = await getConfig(env.DB, agent.id);
-  const base = current ? (JSON.parse(current.body) as unknown) : DEFAULT_CONFIG.body;
-  // A binding keeps its config and state under the default config's directory, so the module's own
-  // paths (--config, --state-dir) are not passed: the tool derives them from --binding.
-  const profileArgv = body.profile ? ['--profile', body.profile] : [];
-  const argv = body.binding
-    ? [...args, '--binding', body.binding, ...profileArgv, ...(body.ops ? ['--ops', body.ops.join(',')] : [])]
-    : [...args, ...dirArgv(m, base), ...profileArgv];
-  const merged = mergeModules(base, { [m.module]: { enabled: true } });
-  const changed = JSON.stringify(merged) !== JSON.stringify(base);
-  const version = changed || !current ? await putConfig(env.DB, agent.id, JSON.stringify(merged), now) : current.version;
-
-  if (body.external_id) {
-    await upsertProductLink(
-      env.DB,
-      { product: linkProduct(m.module, body.binding), external_id: body.external_id, tenant_id: agent.tenant_id, agent_id: agent.id, site_id: agent.site_id },
-      now,
-      body.reenroll,
-    );
-  }
-  if (!m.setup) return { agent_id: agent.id, module: m.module, config_version: version, command: null };
-
-  const id = uuidv7(now * 1000);
-  const expires_at = now + body.ttl_seconds;
-  await insertCommand(env.DB, {
-    id,
-    agent_id: agent.id,
-    kind: ATTACH_KIND,
-    module: null,
-    args: JSON.stringify({ module: m.module, tool: m.setup, argv }),
-    created_at: now,
-    expires_at,
-    secret: JSON.stringify(secret),
-  });
-  return { agent_id: agent.id, module: m.module, config_version: version, command: { id, tool: m.setup, expires_at } };
+  return JSON.parse(await runIo(env.DB, 'remoteAttach', agentId, JSON.stringify(body), uuidv7(now * 1000), now)) as RemoteAttachAnswer;
 }
 
-/**
- * Removes one cloud from an agent (RT-2016): drops that binding's product links and queues the module's
- * enrol tool with `--binding NAME --remove`, which deletes the binding's config, key, identity and
- * journal on the machine. The module notices within 30 s and closes that stream; the module's other
- * bindings are not touched (no restart).
- */
 export async function remoteDetach(env: Env, agentId: string, body: RemoteDetachBody, now: number): Promise<{ agent_id: string; module: string; binding: string; command: { id: string; tool: string; expires_at: number } }> {
-  const m = recipe(body.module);
-  if (!BINDABLE_MODULES.includes(m.module) || !m.setup) throw new HttpError(400, 'module_has_no_bindings', { modules: BINDABLE_MODULES });
-  const agent = await liveAgent(env, agentId);
-  await clearExpiredSecrets(env.DB, now);
-  await env.DB.prepare('DELETE FROM product_links WHERE agent_id = ?1 AND product = ?2').bind(agent.id, linkProduct(m.module, body.binding)).run();
-  const id = uuidv7(now * 1000);
-  const expires_at = now + body.ttl_seconds;
-  await insertCommand(env.DB, {
-    id,
-    agent_id: agent.id,
-    kind: ATTACH_KIND,
-    module: null,
-    args: JSON.stringify({ module: m.module, tool: m.setup, argv: ['--binding', body.binding, '--remove'] }),
-    created_at: now,
-    expires_at,
-    secret: JSON.stringify({}),
-  });
-  return { agent_id: agent.id, module: m.module, binding: body.binding, command: { id, tool: m.setup, expires_at } };
+  return JSON.parse(await runIo(env.DB, 'remoteDetach', agentId, JSON.stringify(body), uuidv7(now * 1000), now)) as never;
 }
 
-/** After a successful `attach` command: restart the module so it runs on its new credentials. */
+/** After the agent reports an attach command done: queue `restart_module` so the module runs on its new credentials. */
 export async function afterAttach(env: Env, agent: AgentRow, commandId: string, now: number): Promise<void> {
-  const cmd = await agentCommand(env.DB, agent.id, commandId);
-  if (!cmd || cmd.kind !== ATTACH_KIND) return;
-  const args = JSON.parse(cmd.args) as { module?: unknown; argv?: unknown };
-  if (typeof args.module !== 'string') return;
-  // A binding is picked up (or dropped) by the running module within 30 s: restarting it would cut the
-  // streams of the clouds that did not change.
-  if (Array.isArray(args.argv) && args.argv.includes('--binding')) return;
-  await insertCommand(env.DB, {
-    id: uuidv7(now * 1000),
-    agent_id: agent.id,
-    kind: 'restart_module',
-    module: args.module,
-    args: JSON.stringify({ module: args.module }),
-    created_at: now,
-    expires_at: now + 3600,
-  });
+  await runIo(env.DB, 'afterAttach', agent.id, commandId, uuidv7(now * 1000), now);
 }

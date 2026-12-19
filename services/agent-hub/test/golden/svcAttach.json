@@ -1,0 +1,2100 @@
+{
+ "steps": [
+  [
+   "$exec",
+   "INSERT INTO agents (id,tenant_id,site_id,public_key,hostname,os,arch,version,heartbeat_seconds,enrolled_at,revoked_at) VALUES ('a1','t1','s1','k','h','win','x64','1.0.0',60,1,NULL),('a2','t1','s1','k','h','win','x64','1.0.0',60,1,50),('a3','smile-x1','s2','k','h','win','x64','1.0.0',60,1,NULL),('a4','t1','s1','k','h','win','x64','1.0.0',60,1,NULL);\nINSERT INTO configs (agent_id,version,body,updated_at) VALUES ('a1',3,'{\"modules\":{\"einvoice\":{\"enabled\":false,\"config_dir\":\"C:\\\\x\"}},\"log_level\":\"debug\"}',1),('a3',1,'{\"modules\":{\"einvoice\":{\"enabled\":true,\"config_dir\":\"D:\\\\y\"}}}',1);\nINSERT INTO enroll_codes (id,code_hash,tenant_id,site_id,created_at,expires_at,used_at,used_by_agent,revoked_at,config,minted_by) VALUES ('k1','1556fae95a6e9f0c23521318e61649b035ed8e7863897cabe7c9fefb2b8a63d9','t1','s1',1,1000000000,NULL,NULL,NULL,'{\"modules\":{\"pms-site\":{\"enabled\":true,\"x\":{\"y\":1}}}}',NULL),('k2','11defc036611a355b63532821b2187593bf81248d7ebc761e8afcae699c0b715','t1','s1',1,1000000000,5,'a1',NULL,'{\"modules\":{\"einvoice\":{\"enabled\":true}}}',NULL),('k3','410de434e0e9d64d9bca4ff536158e4b8e748d224b1feb3eb18bffb170491062','smile-x1','s2',1,1000000000,NULL,NULL,NULL,'{\"modules\":{\"einvoice\":{\"enabled\":true,\"config_dir\":\"D:\\\\\\\\y\"}}}','smile'),('k4','acfa11d9bab465fa50a60c56bd4953761cd8751479fd00c8bdfc2366bb86bca0','t1','s1',1,10,NULL,NULL,NULL,'{\"modules\":{\"einvoice\":{\"enabled\":true}}}',NULL),('k5','25eb6fceb6ebcd735d3f63345fc71b778238d5bc48c495ba9ac4b33837533659','t1','s1',1,1000000000,NULL,NULL,7,'{\"modules\":{\"einvoice\":{\"enabled\":true}}}',NULL),('k6','3d2042d6d6a14766ab16727fa6d19316203df8a5cc131f56f140b71df19474e7','t1','s1',1,1000000000,5,'a9',NULL,'{\"modules\":{\"einvoice\":{\"enabled\":true}}}',NULL),('k7','e97054414e36bd88e09c592da719661ed754b5e23859eb018b8c62bdd3f710d7','t1','s1',1,1000000000,NULL,NULL,NULL,'{}',NULL),('k8','a5247b9a4b6cda992e68c1f153a306d213e733f31601b31dbf993169e373cd8a','t1','s1',1,1000000000,NULL,NULL,NULL,'not json',NULL),('k9','1fa98c4dcc7db3230362aa617ed5e6e7f35fcf62ef41ef63b29ec7e98f9c2cad','t1','s1',1,1000000000,5,'a1',NULL,NULL,NULL),('k10','532d8828056b9ae3bc1346fcac5a0a4da065ae9f3ea362a4269433b9af2cd736','other-x','s1',1,1000000000,NULL,NULL,NULL,'{\"modules\":{\"einvoice\":{\"enabled\":true,\"__proto__\":{\"p\":1},\"n\":[1,2]}}}','smile');\nINSERT INTO commands (id,agent_id,kind,module,args,created_at,expires_at,secret) VALUES ('old1','a1','attach',NULL,'{}',1,5,'{\"x\":\"1\"}'),('live1','a1','attach',NULL,'{}',1,99999999,'{\"y\":\"2\"}');\nINSERT INTO product_links (product,external_id,tenant_id,agent_id,site_id,created_at) VALUES ('pms-site:smile','OLD','t1','a1','s1',1),('pms-site:smile','EXT-1','t1','a4','s1',1),('pms-site:keep','OLD','t1','a1','s1',1)"
+  ],
+  [
+   "reset"
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {
+     "DL_AGENT_EINVOICE_TOKEN": "tok-1"
+    },
+    "options": {
+     "--platform-url": "https://p.example"
+    },
+    "flags": [
+     "--force"
+    ],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "einvoice",
+    "external_id": "EXT-9"
+   },
+   1001
+  ],
+  [
+   "afterAttach",
+   "a1",
+   "id-1001",
+   1002
+  ],
+  [
+   "afterAttach",
+   "a1",
+   "id-1001",
+   1003
+  ],
+  [
+   "afterAttach",
+   "a1",
+   "nope",
+   1004
+  ],
+  [
+   "afterAttach",
+   "a2",
+   "id-1001",
+   1005
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {
+     "DL_AGENT_EINVOICE_TOKEN": "tok-1"
+    },
+    "options": {
+     "--platform-url": "https://p.example"
+    },
+    "flags": [],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "einvoice",
+    "external_id": "EXT-9"
+   },
+   1006
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {
+     "DL_AGENT_PMS_CODE": "c"
+    },
+    "options": {
+     "--cloud-url": "https://c.example"
+    },
+    "flags": [],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "pms-site",
+    "binding": "smile",
+    "ops": [
+     "read",
+     "write"
+    ],
+    "profile": "smile-pms",
+    "external_id": "EXT-1"
+   },
+   1007
+  ],
+  [
+   "afterAttach",
+   "a1",
+   "id-1007",
+   1008
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {
+     "DL_AGENT_PMS_CODE": "c"
+    },
+    "options": {
+     "--cloud-url": "https://c.example"
+    },
+    "flags": [],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "pms-site"
+   },
+   1009
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {
+     "DL_AGENT_PDA_CODE": "p",
+     "DL_AGENT_PDA_SQL_ADMIN_PASSWORD": "x"
+    },
+    "options": {
+     "--url": "https://u.example",
+     "--sql-instance": "SQL1"
+    },
+    "flags": [
+     "--sql-admin-saved"
+    ],
+    "reenroll": true,
+    "ttl_seconds": 3600,
+    "module": "pda-sync",
+    "external_id": "EXT-2"
+   },
+   1010
+  ],
+  [
+   "remoteAttach",
+   "a4",
+   {
+    "secret": {
+     "DL_AGENT_ARRIVAL_TOKEN": "t"
+    },
+    "options": {
+     "--cloud-url": "https://c.example"
+    },
+    "flags": [],
+    "reenroll": true,
+    "ttl_seconds": 60,
+    "module": "arrival",
+    "external_id": "EXT-3"
+   },
+   1011
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {},
+    "options": {},
+    "flags": [],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "speaker"
+   },
+   1012
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {},
+    "options": {},
+    "flags": [],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "speaker",
+    "external_id": "EXT-4"
+   },
+   1013
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {
+     "A": "b"
+    },
+    "options": {},
+    "flags": [],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "speaker"
+   },
+   1014
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {},
+    "options": {},
+    "flags": [],
+    "reenroll": true,
+    "ttl_seconds": 3600,
+    "module": "speaker"
+   },
+   1015
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {},
+    "options": {},
+    "flags": [],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "nope"
+   },
+   1016
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {
+     "DL_AGENT_EINVOICE_TOKEN": "tok-1"
+    },
+    "options": {
+     "--platform-url": "https://p.example"
+    },
+    "flags": [],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "einvoice",
+    "binding": "x"
+   },
+   1017
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {
+     "DL_AGENT_EINVOICE_TOKEN": "tok-1"
+    },
+    "options": {
+     "--platform-url": "https://p.example"
+    },
+    "flags": [],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "einvoice",
+    "profile": "azolo-pur"
+   },
+   1018
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {
+     "DL_AGENT_PMS_CODE": "c"
+    },
+    "options": {
+     "--cloud-url": "u"
+    },
+    "flags": [],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "pms-site",
+    "ops": [
+     "a"
+    ]
+   },
+   1019
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {
+     "DL_AGENT_EINVOICE_TOKEN": "tok-1"
+    },
+    "options": {
+     "--platform-url": "u",
+     "--bad": "1"
+    },
+    "flags": [],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "einvoice"
+   },
+   1020
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {
+     "DL_AGENT_EINVOICE_TOKEN": "tok-1"
+    },
+    "options": {},
+    "flags": [],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "einvoice"
+   },
+   1021
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {
+     "DL_AGENT_EINVOICE_TOKEN": "tok-1"
+    },
+    "options": {
+     "--platform-url": ""
+    },
+    "flags": [],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "einvoice"
+   },
+   1022
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {
+     "DL_AGENT_EINVOICE_TOKEN": "tok-1"
+    },
+    "options": {
+     "--platform-url": "https://p.example"
+    },
+    "flags": [
+     "--force",
+     "--zap"
+    ],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "einvoice"
+   },
+   1023
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {
+     "DL_AGENT_EINVOICE_TOKEN": "t",
+     "Z": "q"
+    },
+    "options": {
+     "--platform-url": "https://p.example"
+    },
+    "flags": [],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "einvoice"
+   },
+   1024
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {},
+    "options": {
+     "--platform-url": "https://p.example"
+    },
+    "flags": [],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "einvoice"
+   },
+   1025
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {
+     "DL_AGENT_PDA_CODE": "p"
+    },
+    "options": {
+     "--url": "u"
+    },
+    "flags": [],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "pda-sync"
+   },
+   1026
+  ],
+  [
+   "remoteAttach",
+   "a1",
+   {
+    "secret": {
+     "DL_AGENT_BACKUP_KEY": "k"
+    },
+    "options": {
+     "--hub-url": "u"
+    },
+    "flags": [],
+    "reenroll": true,
+    "ttl_seconds": 3600,
+    "module": "backup"
+   },
+   1027
+  ],
+  [
+   "remoteAttach",
+   "zz",
+   {
+    "secret": {
+     "DL_AGENT_EINVOICE_TOKEN": "tok-1"
+    },
+    "options": {
+     "--platform-url": "https://p.example"
+    },
+    "flags": [],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "einvoice"
+   },
+   1028
+  ],
+  [
+   "remoteAttach",
+   "a2",
+   {
+    "secret": {
+     "DL_AGENT_EINVOICE_TOKEN": "tok-1"
+    },
+    "options": {
+     "--platform-url": "https://p.example"
+    },
+    "flags": [],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "einvoice"
+   },
+   1029
+  ],
+  [
+   "remoteAttach",
+   "a3",
+   {
+    "secret": {
+     "DL_AGENT_EINVOICE_TOKEN": "tok-1"
+    },
+    "options": {
+     "--platform-url": "https://p.example"
+    },
+    "flags": [],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "einvoice"
+   },
+   1030
+  ],
+  [
+   "remoteAttach",
+   "a4",
+   {
+    "secret": {
+     "DL_AGENT_HL_TOKEN": "h"
+    },
+    "options": {
+     "--hub-url": "u",
+     "--hotel-id": "H",
+     "--instance-id": "I",
+     "--sql-user": "sa"
+    },
+    "flags": [],
+    "reenroll": false,
+    "ttl_seconds": 3600,
+    "module": "hotellink"
+   },
+   1031
+  ],
+  [
+   "remoteDetach",
+   "a1",
+   {
+    "ttl_seconds": 3600,
+    "module": "pms-site",
+    "binding": "smile"
+   },
+   1032
+  ],
+  [
+   "remoteDetach",
+   "a1",
+   {
+    "ttl_seconds": 120,
+    "module": "pms-site",
+    "binding": "smile"
+   },
+   1033
+  ],
+  [
+   "remoteDetach",
+   "a1",
+   {
+    "ttl_seconds": 3600,
+    "module": "einvoice",
+    "binding": "x"
+   },
+   1034
+  ],
+  [
+   "remoteDetach",
+   "a1",
+   {
+    "ttl_seconds": 3600,
+    "module": "nope",
+    "binding": "x"
+   },
+   1035
+  ],
+  [
+   "remoteDetach",
+   "a2",
+   {
+    "ttl_seconds": 3600,
+    "module": "pms-site",
+    "binding": "smile"
+   },
+   1036
+  ],
+  [
+   "remoteDetach",
+   "zz",
+   {
+    "ttl_seconds": 3600,
+    "module": "pms-site",
+    "binding": "smile"
+   },
+   1037
+  ],
+  [
+   "attach",
+   {
+    "id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1"
+   },
+   {
+    "code": "code1"
+   },
+   1010
+  ],
+  [
+   "attach",
+   {
+    "id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1"
+   },
+   {
+    "code": " code1 "
+   },
+   1020
+  ],
+  [
+   "attach",
+   {
+    "id": "a2",
+    "tenant_id": "t1",
+    "site_id": "s1"
+   },
+   {
+    "code": "CODE1"
+   },
+   1030
+  ],
+  [
+   "attach",
+   {
+    "id": "a4",
+    "tenant_id": "t1",
+    "site_id": "s1"
+   },
+   {
+    "code": "code1"
+   },
+   1040
+  ],
+  [
+   "attach",
+   {
+    "id": "a3",
+    "tenant_id": "smile-x1",
+    "site_id": "s2"
+   },
+   {
+    "code": "code3"
+   },
+   1050
+  ],
+  [
+   "attach",
+   {
+    "id": "a3",
+    "tenant_id": "smile-x1",
+    "site_id": "s2"
+   },
+   {
+    "code": "code3"
+   },
+   1060
+  ],
+  [
+   "attach",
+   {
+    "id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1"
+   },
+   {
+    "code": "code2"
+   },
+   1070
+  ],
+  [
+   "attach",
+   {
+    "id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1"
+   },
+   {
+    "code": "code4"
+   },
+   1080
+  ],
+  [
+   "attach",
+   {
+    "id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1"
+   },
+   {
+    "code": "code5"
+   },
+   1090
+  ],
+  [
+   "attach",
+   {
+    "id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1"
+   },
+   {
+    "code": "code6"
+   },
+   1100
+  ],
+  [
+   "attach",
+   {
+    "id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1"
+   },
+   {
+    "code": "code7"
+   },
+   1110
+  ],
+  [
+   "attach",
+   {
+    "id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1"
+   },
+   {
+    "code": "code8"
+   },
+   1120
+  ],
+  [
+   "attach",
+   {
+    "id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1"
+   },
+   {
+    "code": "code9"
+   },
+   1130
+  ],
+  [
+   "attach",
+   {
+    "id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1"
+   },
+   {
+    "code": "nocode"
+   },
+   1140
+  ],
+  [
+   "attach",
+   {
+    "id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1"
+   },
+   {
+    "code": "code10"
+   },
+   1150
+  ],
+  [
+   "$exec",
+   "ALTER TABLE admin_audit RENAME TO admin_audit_x"
+  ],
+  [
+   "attach",
+   {
+    "id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1"
+   },
+   {
+    "code": "code2"
+   },
+   1160
+  ],
+  [
+   "$exec",
+   "ALTER TABLE admin_audit_x RENAME TO admin_audit"
+  ],
+  [
+   "attach",
+   {
+    "id": "a1",
+    "tenant_id": "t1",
+    "site_id": "s1"
+   },
+   {
+    "code": "code2"
+   },
+   1170
+  ]
+ ],
+ "out": [
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "agent_id": "a1",
+    "module": "einvoice",
+    "config_version": 4,
+    "command": {
+     "id": "id-1001",
+     "tool": "einvoice-enroll",
+     "expires_at": 4601
+    }
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "agent_id": "a1",
+    "module": "einvoice",
+    "config_version": 4,
+    "command": {
+     "id": "id-1006",
+     "tool": "einvoice-enroll",
+     "expires_at": 4606
+    }
+   }
+  },
+  {
+   "v": {
+    "agent_id": "a1",
+    "module": "pms-site",
+    "config_version": 5,
+    "command": {
+     "id": "id-1007",
+     "tool": "pms-enroll",
+     "expires_at": 4607
+    }
+   }
+  },
+  {
+   "v": null
+  },
+  {
+   "v": {
+    "agent_id": "a1",
+    "module": "pms-site",
+    "config_version": 5,
+    "command": {
+     "id": "id-1009",
+     "tool": "pms-enroll",
+     "expires_at": 4609
+    }
+   }
+  },
+  {
+   "v": {
+    "e": "reenroll_not_supported|{\"module\":\"pda-sync\"}",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "agent_id": "a4",
+    "module": "arrival",
+    "config_version": 1,
+    "command": {
+     "id": "id-1011",
+     "tool": "arrival-enroll",
+     "expires_at": 1071
+    }
+   }
+  },
+  {
+   "v": {
+    "agent_id": "a1",
+    "module": "speaker",
+    "config_version": 6,
+    "command": null
+   }
+  },
+  {
+   "v": {
+    "agent_id": "a1",
+    "module": "speaker",
+    "config_version": 6,
+    "command": null
+   }
+  },
+  {
+   "v": {
+    "e": "module_has_no_enrol_step",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "e": "module_has_no_enrol_step",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "e": "unknown_module|{\"modules\":[\"einvoice\",\"pms-site\",\"arrival\",\"membership\",\"hotellink\",\"backup\",\"pda-sync\",\"pms-device\",\"speaker\"]}",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "e": "module_has_no_bindings|{\"modules\":[\"pms-site\"]}",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "e": "module_has_no_bindings|{\"modules\":[\"pms-site\"]}",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "e": "ops_need_a_binding",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "e": "unknown_option|{\"options\":[\"--bad\"],\"allowed\":[\"--platform-url\"]}",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "e": "missing_option|{\"options\":[\"--platform-url\"]}",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "e": "missing_option|{\"options\":[\"--platform-url\"]}",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "e": "unknown_flag|{\"flags\":[\"--zap\"],\"allowed\":[\"--force\"]}",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "e": "unknown_secret|{\"variables\":[\"Z\"],\"allowed\":[\"DL_AGENT_EINVOICE_TOKEN\"]}",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "e": "missing_secret|{\"variables\":[\"DL_AGENT_EINVOICE_TOKEN\"]}",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "agent_id": "a1",
+    "module": "pda-sync",
+    "config_version": 7,
+    "command": {
+     "id": "id-1026",
+     "tool": "pda-enroll",
+     "expires_at": 4626
+    }
+   }
+  },
+  {
+   "v": {
+    "agent_id": "a1",
+    "module": "backup",
+    "config_version": 8,
+    "command": {
+     "id": "id-1027",
+     "tool": "backup-enroll",
+     "expires_at": 4627
+    }
+   }
+  },
+  {
+   "v": {
+    "e": "agent_not_found",
+    "c": "HttpError",
+    "s": 404
+   }
+  },
+  {
+   "v": {
+    "e": "agent_revoked",
+    "c": "HttpError",
+    "s": 409
+   }
+  },
+  {
+   "v": {
+    "agent_id": "a3",
+    "module": "einvoice",
+    "config_version": 1,
+    "command": {
+     "id": "id-1030",
+     "tool": "einvoice-enroll",
+     "expires_at": 4630
+    }
+   }
+  },
+  {
+   "v": {
+    "agent_id": "a4",
+    "module": "hotellink",
+    "config_version": 2,
+    "command": {
+     "id": "id-1031",
+     "tool": "hl-enroll",
+     "expires_at": 4631
+    }
+   }
+  },
+  {
+   "v": {
+    "agent_id": "a1",
+    "module": "pms-site",
+    "binding": "smile",
+    "command": {
+     "id": "id-1032",
+     "tool": "pms-enroll",
+     "expires_at": 4632
+    }
+   }
+  },
+  {
+   "v": {
+    "agent_id": "a1",
+    "module": "pms-site",
+    "binding": "smile",
+    "command": {
+     "id": "id-1033",
+     "tool": "pms-enroll",
+     "expires_at": 1153
+    }
+   }
+  },
+  {
+   "v": {
+    "e": "module_has_no_bindings|{\"modules\":[\"pms-site\"]}",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "e": "unknown_module|{\"modules\":[\"einvoice\",\"pms-site\",\"arrival\",\"membership\",\"hotellink\",\"backup\",\"pda-sync\",\"pms-device\",\"speaker\"]}",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "e": "agent_revoked",
+    "c": "HttpError",
+    "s": 409
+   }
+  },
+  {
+   "v": {
+    "e": "agent_not_found",
+    "c": "HttpError",
+    "s": 404
+   }
+  },
+  {
+   "v": {
+    "config": {
+     "version": 9,
+     "body": {
+      "modules": {
+       "einvoice": {
+        "enabled": true,
+        "config_dir": "C:\\x"
+       },
+       "pms-site": {
+        "enabled": true,
+        "x": {
+         "y": 1
+        }
+       },
+       "speaker": {
+        "enabled": true
+       },
+       "pda-sync": {
+        "enabled": true
+       },
+       "backup": {
+        "enabled": true
+       }
+      },
+      "log_level": "debug"
+     }
+    },
+    "attached": [
+     "pms-site"
+    ]
+   }
+  },
+  {
+   "v": {
+    "config": {
+     "version": 9,
+     "body": {
+      "modules": {
+       "einvoice": {
+        "enabled": true,
+        "config_dir": "C:\\x"
+       },
+       "pms-site": {
+        "enabled": true,
+        "x": {
+         "y": 1
+        }
+       },
+       "speaker": {
+        "enabled": true
+       },
+       "pda-sync": {
+        "enabled": true
+       },
+       "backup": {
+        "enabled": true
+       }
+      },
+      "log_level": "debug"
+     }
+    },
+    "attached": [
+     "pms-site"
+    ]
+   }
+  },
+  {
+   "v": {
+    "e": "enroll_code_invalid",
+    "c": "HttpError",
+    "s": 403
+   }
+  },
+  {
+   "v": {
+    "e": "enroll_code_invalid",
+    "c": "HttpError",
+    "s": 403
+   }
+  },
+  {
+   "v": {
+    "config": {
+     "version": 2,
+     "body": {
+      "modules": {
+       "einvoice": {
+        "enabled": true,
+        "config_dir": "D:\\\\y"
+       }
+      }
+     }
+    },
+    "attached": [
+     "einvoice"
+    ]
+   }
+  },
+  {
+   "v": {
+    "config": {
+     "version": 2,
+     "body": {
+      "modules": {
+       "einvoice": {
+        "enabled": true,
+        "config_dir": "D:\\\\y"
+       }
+      }
+     }
+    },
+    "attached": [
+     "einvoice"
+    ]
+   }
+  },
+  {
+   "v": {
+    "config": {
+     "version": 9,
+     "body": {
+      "modules": {
+       "einvoice": {
+        "enabled": true,
+        "config_dir": "C:\\x"
+       },
+       "pms-site": {
+        "enabled": true,
+        "x": {
+         "y": 1
+        }
+       },
+       "speaker": {
+        "enabled": true
+       },
+       "pda-sync": {
+        "enabled": true
+       },
+       "backup": {
+        "enabled": true
+       }
+      },
+      "log_level": "debug"
+     }
+    },
+    "attached": [
+     "einvoice"
+    ]
+   }
+  },
+  {
+   "v": {
+    "e": "enroll_code_invalid",
+    "c": "HttpError",
+    "s": 403
+   }
+  },
+  {
+   "v": {
+    "e": "enroll_code_invalid",
+    "c": "HttpError",
+    "s": 403
+   }
+  },
+  {
+   "v": {
+    "e": "enroll_code_invalid",
+    "c": "HttpError",
+    "s": 403
+   }
+  },
+  {
+   "v": {
+    "e": "code_has_no_modules",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "e": "code_has_no_modules",
+    "c": "HttpError",
+    "s": 400
+   }
+  },
+  {
+   "v": {
+    "config": {
+     "version": 9,
+     "body": {
+      "modules": {
+       "einvoice": {
+        "enabled": true,
+        "config_dir": "C:\\x"
+       },
+       "pms-site": {
+        "enabled": true,
+        "x": {
+         "y": 1
+        }
+       },
+       "speaker": {
+        "enabled": true
+       },
+       "pda-sync": {
+        "enabled": true
+       },
+       "backup": {
+        "enabled": true
+       }
+      },
+      "log_level": "debug"
+     }
+    },
+    "attached": []
+   }
+  },
+  {
+   "v": {
+    "e": "enroll_code_invalid",
+    "c": "HttpError",
+    "s": 403
+   }
+  },
+  {
+   "v": {
+    "config": {
+     "version": 10,
+     "body": {
+      "modules": {
+       "einvoice": {
+        "enabled": true,
+        "config_dir": "C:\\x",
+        "n": [
+         1,
+         2
+        ]
+       },
+       "pms-site": {
+        "enabled": true,
+        "x": {
+         "y": 1
+        }
+       },
+       "speaker": {
+        "enabled": true
+       },
+       "pda-sync": {
+        "enabled": true
+       },
+       "backup": {
+        "enabled": true
+       }
+      },
+      "log_level": "debug"
+     }
+    },
+    "attached": [
+     "einvoice"
+    ]
+   }
+  },
+  {
+   "v": {
+    "e": "audit_unavailable",
+    "c": "HttpError",
+    "s": 503
+   }
+  },
+  {
+   "v": {
+    "config": {
+     "version": 10,
+     "body": {
+      "modules": {
+       "einvoice": {
+        "enabled": true,
+        "config_dir": "C:\\x",
+        "n": [
+         1,
+         2
+        ]
+       },
+       "pms-site": {
+        "enabled": true,
+        "x": {
+         "y": 1
+        }
+       },
+       "speaker": {
+        "enabled": true
+       },
+       "pda-sync": {
+        "enabled": true
+       },
+       "backup": {
+        "enabled": true
+       }
+      },
+      "log_level": "debug"
+     }
+    },
+    "attached": [
+     "einvoice"
+    ]
+   }
+  }
+ ],
+ "log": [
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a1\"]",
+  "UPDATE commands SET secret = NULL WHERE secret IS NOT NULL AND expires_at <= ?1",
+  "[1001]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "INSERT INTO configs (agent_id, version, body, updated_at) VALUES (?1, 1, ?2, ?3)\n       ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n         updated_at = excluded.updated_at\n       RETURNING version",
+  "[\"a1\",\"{\\\"modules\\\":{\\\"einvoice\\\":{\\\"enabled\\\":true,\\\"config_dir\\\":\\\"C:\\\\\\\\x\\\"}},\\\"log_level\\\":\\\"debug\\\"}\",1001]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6)\n       ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n         site_id = excluded.site_id, agent_id = excluded.agent_id,\n         created_at = CASE WHEN product_links.agent_id = excluded.agent_id\n                           THEN product_links.created_at ELSE excluded.created_at END",
+  "[\"einvoice\",\"EXT-9\",\"t1\",\"a1\",\"s1\",1001]",
+  "INSERT INTO commands (id, agent_id, kind, module, args, created_at, expires_at, secret)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"id-1001\",\"a1\",\"attach\",null,\"{\\\"module\\\":\\\"einvoice\\\",\\\"tool\\\":\\\"einvoice-enroll\\\",\\\"argv\\\":[\\\"--platform-url\\\",\\\"https://p.example\\\",\\\"--force\\\",\\\"--config-dir\\\",\\\"C:\\\\\\\\x\\\"]}\",1001,4601,\"{\\\"DL_AGENT_EINVOICE_TOKEN\\\":\\\"tok-1\\\"}\"]",
+  "SELECT * FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"id-1001\",null]",
+  "SELECT * FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"id-1001\",null]",
+  "SELECT * FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"nope\",null]",
+  "SELECT * FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"id-1001\",null]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a1\"]",
+  "UPDATE commands SET secret = NULL WHERE secret IS NOT NULL AND expires_at <= ?1",
+  "[1006]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6)\n       ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n         site_id = excluded.site_id, agent_id = excluded.agent_id,\n         created_at = CASE WHEN product_links.agent_id = excluded.agent_id\n                           THEN product_links.created_at ELSE excluded.created_at END",
+  "[\"einvoice\",\"EXT-9\",\"t1\",\"a1\",\"s1\",1006]",
+  "INSERT INTO commands (id, agent_id, kind, module, args, created_at, expires_at, secret)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"id-1006\",\"a1\",\"attach\",null,\"{\\\"module\\\":\\\"einvoice\\\",\\\"tool\\\":\\\"einvoice-enroll\\\",\\\"argv\\\":[\\\"--platform-url\\\",\\\"https://p.example\\\",\\\"--config-dir\\\",\\\"C:\\\\\\\\x\\\"]}\",1006,4606,\"{\\\"DL_AGENT_EINVOICE_TOKEN\\\":\\\"tok-1\\\"}\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a1\"]",
+  "UPDATE commands SET secret = NULL WHERE secret IS NOT NULL AND expires_at <= ?1",
+  "[1007]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "INSERT INTO configs (agent_id, version, body, updated_at) VALUES (?1, 1, ?2, ?3)\n       ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n         updated_at = excluded.updated_at\n       RETURNING version",
+  "[\"a1\",\"{\\\"modules\\\":{\\\"einvoice\\\":{\\\"enabled\\\":true,\\\"config_dir\\\":\\\"C:\\\\\\\\x\\\"},\\\"pms-site\\\":{\\\"enabled\\\":true}},\\\"log_level\\\":\\\"debug\\\"}\",1007]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6)\n       ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n         site_id = excluded.site_id, agent_id = excluded.agent_id,\n         created_at = CASE WHEN product_links.agent_id = excluded.agent_id\n                           THEN product_links.created_at ELSE excluded.created_at END",
+  "[\"pms-site:smile\",\"EXT-1\",\"t1\",\"a1\",\"s1\",1007]",
+  "INSERT INTO commands (id, agent_id, kind, module, args, created_at, expires_at, secret)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"id-1007\",\"a1\",\"attach\",null,\"{\\\"module\\\":\\\"pms-site\\\",\\\"tool\\\":\\\"pms-enroll\\\",\\\"argv\\\":[\\\"--cloud-url\\\",\\\"https://c.example\\\",\\\"--binding\\\",\\\"smile\\\",\\\"--profile\\\",\\\"smile-pms\\\",\\\"--ops\\\",\\\"read,write\\\"]}\",1007,4607,\"{\\\"DL_AGENT_PMS_CODE\\\":\\\"c\\\"}\"]",
+  "SELECT * FROM commands WHERE id = ?1 AND agent_id = ?2",
+  "[\"id-1007\",null]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a1\"]",
+  "UPDATE commands SET secret = NULL WHERE secret IS NOT NULL AND expires_at <= ?1",
+  "[1009]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "INSERT INTO commands (id, agent_id, kind, module, args, created_at, expires_at, secret)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"id-1009\",\"a1\",\"attach\",null,\"{\\\"module\\\":\\\"pms-site\\\",\\\"tool\\\":\\\"pms-enroll\\\",\\\"argv\\\":[\\\"--cloud-url\\\",\\\"https://c.example\\\"]}\",1009,4609,\"{\\\"DL_AGENT_PMS_CODE\\\":\\\"c\\\"}\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a4\"]",
+  "UPDATE commands SET secret = NULL WHERE secret IS NOT NULL AND expires_at <= ?1",
+  "[1011]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a4\"]",
+  "INSERT INTO configs (agent_id, version, body, updated_at) VALUES (?1, 1, ?2, ?3)\n       ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n         updated_at = excluded.updated_at\n       RETURNING version",
+  "[\"a4\",\"{\\\"modules\\\":{\\\"arrival\\\":{\\\"enabled\\\":true}},\\\"log_level\\\":\\\"info\\\"}\",1011]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6)\n       ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n         site_id = excluded.site_id, agent_id = excluded.agent_id,\n         created_at = CASE WHEN product_links.agent_id = excluded.agent_id\n                           THEN product_links.created_at ELSE excluded.created_at END",
+  "[\"arrival\",\"EXT-3\",\"t1\",\"a4\",\"s1\",1011]",
+  "DELETE FROM product_links WHERE agent_id = ?1 AND product = ?2 AND external_id <> ?3",
+  "[\"a4\",\"arrival\",\"EXT-3\"]",
+  "batch",
+  "INSERT INTO commands (id, agent_id, kind, module, args, created_at, expires_at, secret)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"id-1011\",\"a4\",\"attach\",null,\"{\\\"module\\\":\\\"arrival\\\",\\\"tool\\\":\\\"arrival-enroll\\\",\\\"argv\\\":[\\\"--cloud-url\\\",\\\"https://c.example\\\",\\\"--force\\\"]}\",1011,1071,\"{\\\"DL_AGENT_ARRIVAL_TOKEN\\\":\\\"t\\\"}\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a1\"]",
+  "UPDATE commands SET secret = NULL WHERE secret IS NOT NULL AND expires_at <= ?1",
+  "[1012]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "INSERT INTO configs (agent_id, version, body, updated_at) VALUES (?1, 1, ?2, ?3)\n       ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n         updated_at = excluded.updated_at\n       RETURNING version",
+  "[\"a1\",\"{\\\"modules\\\":{\\\"einvoice\\\":{\\\"enabled\\\":true,\\\"config_dir\\\":\\\"C:\\\\\\\\x\\\"},\\\"pms-site\\\":{\\\"enabled\\\":true},\\\"speaker\\\":{\\\"enabled\\\":true}},\\\"log_level\\\":\\\"debug\\\"}\",1012]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a1\"]",
+  "UPDATE commands SET secret = NULL WHERE secret IS NOT NULL AND expires_at <= ?1",
+  "[1013]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6)\n       ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n         site_id = excluded.site_id, agent_id = excluded.agent_id,\n         created_at = CASE WHEN product_links.agent_id = excluded.agent_id\n                           THEN product_links.created_at ELSE excluded.created_at END",
+  "[\"speaker\",\"EXT-4\",\"t1\",\"a1\",\"s1\",1013]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a1\"]",
+  "UPDATE commands SET secret = NULL WHERE secret IS NOT NULL AND expires_at <= ?1",
+  "[1026]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "INSERT INTO configs (agent_id, version, body, updated_at) VALUES (?1, 1, ?2, ?3)\n       ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n         updated_at = excluded.updated_at\n       RETURNING version",
+  "[\"a1\",\"{\\\"modules\\\":{\\\"einvoice\\\":{\\\"enabled\\\":true,\\\"config_dir\\\":\\\"C:\\\\\\\\x\\\"},\\\"pms-site\\\":{\\\"enabled\\\":true},\\\"speaker\\\":{\\\"enabled\\\":true},\\\"pda-sync\\\":{\\\"enabled\\\":true}},\\\"log_level\\\":\\\"debug\\\"}\",1026]",
+  "INSERT INTO commands (id, agent_id, kind, module, args, created_at, expires_at, secret)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"id-1026\",\"a1\",\"attach\",null,\"{\\\"module\\\":\\\"pda-sync\\\",\\\"tool\\\":\\\"pda-enroll\\\",\\\"argv\\\":[\\\"--url\\\",\\\"u\\\"]}\",1026,4626,\"{\\\"DL_AGENT_PDA_CODE\\\":\\\"p\\\"}\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a1\"]",
+  "UPDATE commands SET secret = NULL WHERE secret IS NOT NULL AND expires_at <= ?1",
+  "[1027]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "INSERT INTO configs (agent_id, version, body, updated_at) VALUES (?1, 1, ?2, ?3)\n       ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n         updated_at = excluded.updated_at\n       RETURNING version",
+  "[\"a1\",\"{\\\"modules\\\":{\\\"einvoice\\\":{\\\"enabled\\\":true,\\\"config_dir\\\":\\\"C:\\\\\\\\x\\\"},\\\"pms-site\\\":{\\\"enabled\\\":true},\\\"speaker\\\":{\\\"enabled\\\":true},\\\"pda-sync\\\":{\\\"enabled\\\":true},\\\"backup\\\":{\\\"enabled\\\":true}},\\\"log_level\\\":\\\"debug\\\"}\",1027]",
+  "INSERT INTO commands (id, agent_id, kind, module, args, created_at, expires_at, secret)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"id-1027\",\"a1\",\"attach\",null,\"{\\\"module\\\":\\\"backup\\\",\\\"tool\\\":\\\"backup-enroll\\\",\\\"argv\\\":[\\\"--hub-url\\\",\\\"u\\\",\\\"--force\\\"]}\",1027,4627,\"{\\\"DL_AGENT_BACKUP_KEY\\\":\\\"k\\\"}\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"zz\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a2\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a3\"]",
+  "UPDATE commands SET secret = NULL WHERE secret IS NOT NULL AND expires_at <= ?1",
+  "[1030]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a3\"]",
+  "INSERT INTO commands (id, agent_id, kind, module, args, created_at, expires_at, secret)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"id-1030\",\"a3\",\"attach\",null,\"{\\\"module\\\":\\\"einvoice\\\",\\\"tool\\\":\\\"einvoice-enroll\\\",\\\"argv\\\":[\\\"--platform-url\\\",\\\"https://p.example\\\",\\\"--config-dir\\\",\\\"D:\\\\\\\\y\\\"]}\",1030,4630,\"{\\\"DL_AGENT_EINVOICE_TOKEN\\\":\\\"tok-1\\\"}\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a4\"]",
+  "UPDATE commands SET secret = NULL WHERE secret IS NOT NULL AND expires_at <= ?1",
+  "[1031]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a4\"]",
+  "INSERT INTO configs (agent_id, version, body, updated_at) VALUES (?1, 1, ?2, ?3)\n       ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n         updated_at = excluded.updated_at\n       RETURNING version",
+  "[\"a4\",\"{\\\"modules\\\":{\\\"arrival\\\":{\\\"enabled\\\":true},\\\"hotellink\\\":{\\\"enabled\\\":true}},\\\"log_level\\\":\\\"info\\\"}\",1031]",
+  "INSERT INTO commands (id, agent_id, kind, module, args, created_at, expires_at, secret)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"id-1031\",\"a4\",\"attach\",null,\"{\\\"module\\\":\\\"hotellink\\\",\\\"tool\\\":\\\"hl-enroll\\\",\\\"argv\\\":[\\\"--hub-url\\\",\\\"u\\\",\\\"--hotel-id\\\",\\\"H\\\",\\\"--instance-id\\\",\\\"I\\\",\\\"--sql-user\\\",\\\"sa\\\"]}\",1031,4631,\"{\\\"DL_AGENT_HL_TOKEN\\\":\\\"h\\\"}\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a1\"]",
+  "UPDATE commands SET secret = NULL WHERE secret IS NOT NULL AND expires_at <= ?1",
+  "[1032]",
+  "DELETE FROM product_links WHERE agent_id = ?1 AND product = ?2",
+  "[\"a1\",\"pms-site:smile\"]",
+  "INSERT INTO commands (id, agent_id, kind, module, args, created_at, expires_at, secret)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"id-1032\",\"a1\",\"attach\",null,\"{\\\"module\\\":\\\"pms-site\\\",\\\"tool\\\":\\\"pms-enroll\\\",\\\"argv\\\":[\\\"--binding\\\",\\\"smile\\\",\\\"--remove\\\"]}\",1032,4632,\"{}\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a1\"]",
+  "UPDATE commands SET secret = NULL WHERE secret IS NOT NULL AND expires_at <= ?1",
+  "[1033]",
+  "DELETE FROM product_links WHERE agent_id = ?1 AND product = ?2",
+  "[\"a1\",\"pms-site:smile\"]",
+  "INSERT INTO commands (id, agent_id, kind, module, args, created_at, expires_at, secret)\n       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+  "[\"id-1033\",\"a1\",\"attach\",null,\"{\\\"module\\\":\\\"pms-site\\\",\\\"tool\\\":\\\"pms-enroll\\\",\\\"argv\\\":[\\\"--binding\\\",\\\"smile\\\",\\\"--remove\\\"]}\",1033,1153,\"{}\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"a2\"]",
+  "SELECT * FROM agents WHERE id = ?1",
+  "[\"zz\"]",
+  "SELECT * FROM enroll_codes WHERE code_hash = ?1",
+  "[\"1556fae95a6e9f0c23521318e61649b035ed8e7863897cabe7c9fefb2b8a63d9\"]",
+  "INSERT INTO admin_audit (at, actor, method, path, body) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id",
+  "[1010,\"agent:a1\",\"POST\",\"/v1/attach\",\"{\\\"code_id\\\":\\\"k1\\\",\\\"minted_by\\\":null,\\\"attached\\\":[\\\"pms-site\\\"]}\"]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "UPDATE enroll_codes SET used_at = ?1, used_by_agent = ?2\n           WHERE id = ?3 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?1\n             AND COALESCE((SELECT version FROM configs WHERE agent_id = ?2), 0) = ?4",
+  "[1010,\"a1\",\"k1\",8]",
+  "INSERT INTO configs (agent_id, version, body, updated_at)\n           SELECT ?1, 1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM enroll_codes WHERE id = ?4 AND used_by_agent = ?1)\n           ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n             updated_at = excluded.updated_at\n             WHERE configs.version = ?5\n           RETURNING version",
+  "[\"a1\",\"{\\\"modules\\\":{\\\"einvoice\\\":{\\\"enabled\\\":true,\\\"config_dir\\\":\\\"C:\\\\\\\\x\\\"},\\\"pms-site\\\":{\\\"enabled\\\":true,\\\"x\\\":{\\\"y\\\":1}},\\\"speaker\\\":{\\\"enabled\\\":true},\\\"pda-sync\\\":{\\\"enabled\\\":true},\\\"backup\\\":{\\\"enabled\\\":true}},\\\"log_level\\\":\\\"debug\\\"}\",1010,\"k1\",8]",
+  "batch",
+  "UPDATE admin_audit SET status = ?2, error = ?3 WHERE id = ?1",
+  "[1,200,null]",
+  "SELECT * FROM enroll_codes WHERE code_hash = ?1",
+  "[\"1556fae95a6e9f0c23521318e61649b035ed8e7863897cabe7c9fefb2b8a63d9\"]",
+  "INSERT INTO admin_audit (at, actor, method, path, body) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id",
+  "[1020,\"agent:a1\",\"POST\",\"/v1/attach\",\"{\\\"code_id\\\":\\\"k1\\\",\\\"minted_by\\\":null,\\\"attached\\\":[\\\"pms-site\\\"]}\"]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "UPDATE admin_audit SET status = ?2, error = ?3 WHERE id = ?1",
+  "[2,200,null]",
+  "SELECT * FROM enroll_codes WHERE code_hash = ?1",
+  "[\"1556fae95a6e9f0c23521318e61649b035ed8e7863897cabe7c9fefb2b8a63d9\"]",
+  "SELECT * FROM enroll_codes WHERE code_hash = ?1",
+  "[\"1556fae95a6e9f0c23521318e61649b035ed8e7863897cabe7c9fefb2b8a63d9\"]",
+  "SELECT * FROM enroll_codes WHERE code_hash = ?1",
+  "[\"410de434e0e9d64d9bca4ff536158e4b8e748d224b1feb3eb18bffb170491062\"]",
+  "INSERT INTO admin_audit (at, actor, method, path, body) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id",
+  "[1050,\"agent:a3\",\"POST\",\"/v1/attach\",\"{\\\"code_id\\\":\\\"k3\\\",\\\"minted_by\\\":\\\"smile\\\",\\\"attached\\\":[\\\"einvoice\\\"]}\"]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a3\"]",
+  "UPDATE enroll_codes SET used_at = ?1, used_by_agent = ?2\n           WHERE id = ?3 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?1\n             AND COALESCE((SELECT version FROM configs WHERE agent_id = ?2), 0) = ?4",
+  "[1050,\"a3\",\"k3\",1]",
+  "INSERT INTO configs (agent_id, version, body, updated_at)\n           SELECT ?1, 1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM enroll_codes WHERE id = ?4 AND used_by_agent = ?1)\n           ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n             updated_at = excluded.updated_at\n             WHERE configs.version = ?5\n           RETURNING version",
+  "[\"a3\",\"{\\\"modules\\\":{\\\"einvoice\\\":{\\\"enabled\\\":true,\\\"config_dir\\\":\\\"D:\\\\\\\\\\\\\\\\y\\\"}}}\",1050,\"k3\",1]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n           SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE EXISTS (SELECT 1 FROM enroll_codes WHERE id = ?7 AND used_by_agent = ?4)\n           ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n             site_id = excluded.site_id, agent_id = excluded.agent_id,\n             created_at = CASE WHEN product_links.agent_id = excluded.agent_id\n                               THEN product_links.created_at ELSE excluded.created_at END",
+  "[\"smile\",\"x1\",\"smile-x1\",\"a3\",\"s2\",1050,\"k3\"]",
+  "batch",
+  "UPDATE admin_audit SET status = ?2, error = ?3 WHERE id = ?1",
+  "[3,200,null]",
+  "SELECT * FROM enroll_codes WHERE code_hash = ?1",
+  "[\"410de434e0e9d64d9bca4ff536158e4b8e748d224b1feb3eb18bffb170491062\"]",
+  "INSERT INTO admin_audit (at, actor, method, path, body) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id",
+  "[1060,\"agent:a3\",\"POST\",\"/v1/attach\",\"{\\\"code_id\\\":\\\"k3\\\",\\\"minted_by\\\":\\\"smile\\\",\\\"attached\\\":[\\\"einvoice\\\"]}\"]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a3\"]",
+  "INSERT INTO product_links (product, external_id, tenant_id, agent_id, site_id, created_at)\n           SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE EXISTS (SELECT 1 FROM enroll_codes WHERE id = ?7 AND used_by_agent = ?4)\n           ON CONFLICT (product, external_id) DO UPDATE SET tenant_id = excluded.tenant_id,\n             site_id = excluded.site_id, agent_id = excluded.agent_id,\n             created_at = CASE WHEN product_links.agent_id = excluded.agent_id\n                               THEN product_links.created_at ELSE excluded.created_at END",
+  "[\"smile\",\"x1\",\"smile-x1\",\"a3\",\"s2\",1060,\"k3\"]",
+  "batch",
+  "UPDATE admin_audit SET status = ?2, error = ?3 WHERE id = ?1",
+  "[4,200,null]",
+  "SELECT * FROM enroll_codes WHERE code_hash = ?1",
+  "[\"11defc036611a355b63532821b2187593bf81248d7ebc761e8afcae699c0b715\"]",
+  "INSERT INTO admin_audit (at, actor, method, path, body) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id",
+  "[1070,\"agent:a1\",\"POST\",\"/v1/attach\",\"{\\\"code_id\\\":\\\"k2\\\",\\\"minted_by\\\":null,\\\"attached\\\":[\\\"einvoice\\\"]}\"]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "UPDATE admin_audit SET status = ?2, error = ?3 WHERE id = ?1",
+  "[5,200,null]",
+  "SELECT * FROM enroll_codes WHERE code_hash = ?1",
+  "[\"acfa11d9bab465fa50a60c56bd4953761cd8751479fd00c8bdfc2366bb86bca0\"]",
+  "SELECT * FROM enroll_codes WHERE code_hash = ?1",
+  "[\"25eb6fceb6ebcd735d3f63345fc71b778238d5bc48c495ba9ac4b33837533659\"]",
+  "SELECT * FROM enroll_codes WHERE code_hash = ?1",
+  "[\"3d2042d6d6a14766ab16727fa6d19316203df8a5cc131f56f140b71df19474e7\"]",
+  "SELECT * FROM enroll_codes WHERE code_hash = ?1",
+  "[\"e97054414e36bd88e09c592da719661ed754b5e23859eb018b8c62bdd3f710d7\"]",
+  "SELECT * FROM enroll_codes WHERE code_hash = ?1",
+  "[\"a5247b9a4b6cda992e68c1f153a306d213e733f31601b31dbf993169e373cd8a\"]",
+  "SELECT * FROM enroll_codes WHERE code_hash = ?1",
+  "[\"1fa98c4dcc7db3230362aa617ed5e6e7f35fcf62ef41ef63b29ec7e98f9c2cad\"]",
+  "INSERT INTO admin_audit (at, actor, method, path, body) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id",
+  "[1130,\"agent:a1\",\"POST\",\"/v1/attach\",\"{\\\"code_id\\\":\\\"k9\\\",\\\"minted_by\\\":null,\\\"attached\\\":[]}\"]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "UPDATE admin_audit SET status = ?2, error = ?3 WHERE id = ?1",
+  "[6,200,null]",
+  "SELECT * FROM enroll_codes WHERE code_hash = ?1",
+  "[\"2edc185c84eedb6f55fa8d45aefeb2172e08c651f6cb9ecbe8bf792aa3e1c21d\"]",
+  "SELECT * FROM enroll_codes WHERE code_hash = ?1",
+  "[\"532d8828056b9ae3bc1346fcac5a0a4da065ae9f3ea362a4269433b9af2cd736\"]",
+  "INSERT INTO admin_audit (at, actor, method, path, body) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id",
+  "[1150,\"agent:a1\",\"POST\",\"/v1/attach\",\"{\\\"code_id\\\":\\\"k10\\\",\\\"minted_by\\\":\\\"smile\\\",\\\"attached\\\":[\\\"einvoice\\\"]}\"]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "UPDATE enroll_codes SET used_at = ?1, used_by_agent = ?2\n           WHERE id = ?3 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?1\n             AND COALESCE((SELECT version FROM configs WHERE agent_id = ?2), 0) = ?4",
+  "[1150,\"a1\",\"k10\",9]",
+  "INSERT INTO configs (agent_id, version, body, updated_at)\n           SELECT ?1, 1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM enroll_codes WHERE id = ?4 AND used_by_agent = ?1)\n           ON CONFLICT (agent_id) DO UPDATE SET version = configs.version + 1, body = excluded.body,\n             updated_at = excluded.updated_at\n             WHERE configs.version = ?5\n           RETURNING version",
+  "[\"a1\",\"{\\\"modules\\\":{\\\"einvoice\\\":{\\\"enabled\\\":true,\\\"config_dir\\\":\\\"C:\\\\\\\\x\\\",\\\"n\\\":[1,2]},\\\"pms-site\\\":{\\\"enabled\\\":true,\\\"x\\\":{\\\"y\\\":1}},\\\"speaker\\\":{\\\"enabled\\\":true},\\\"pda-sync\\\":{\\\"enabled\\\":true},\\\"backup\\\":{\\\"enabled\\\":true}},\\\"log_level\\\":\\\"debug\\\"}\",1150,\"k10\",9]",
+  "batch",
+  "UPDATE admin_audit SET status = ?2, error = ?3 WHERE id = ?1",
+  "[7,200,null]",
+  "SELECT * FROM enroll_codes WHERE code_hash = ?1",
+  "[\"11defc036611a355b63532821b2187593bf81248d7ebc761e8afcae699c0b715\"]",
+  "INSERT INTO admin_audit (at, actor, method, path, body) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id",
+  "[1160,\"agent:a1\",\"POST\",\"/v1/attach\",\"{\\\"code_id\\\":\\\"k2\\\",\\\"minted_by\\\":null,\\\"attached\\\":[\\\"einvoice\\\"]}\"]",
+  "SELECT * FROM enroll_codes WHERE code_hash = ?1",
+  "[\"11defc036611a355b63532821b2187593bf81248d7ebc761e8afcae699c0b715\"]",
+  "INSERT INTO admin_audit (at, actor, method, path, body) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id",
+  "[1170,\"agent:a1\",\"POST\",\"/v1/attach\",\"{\\\"code_id\\\":\\\"k2\\\",\\\"minted_by\\\":null,\\\"attached\\\":[\\\"einvoice\\\"]}\"]",
+  "SELECT * FROM configs WHERE agent_id = ?1",
+  "[\"a1\"]",
+  "UPDATE admin_audit SET status = ?2, error = ?3 WHERE id = ?1",
+  "[8,200,null]"
+ ],
+ "dump": {
+  "commands": [
+   {
+    "id": "id-1001",
+    "agent_id": "a1",
+    "kind": "attach",
+    "module": null,
+    "args": "{\"module\":\"einvoice\",\"tool\":\"einvoice-enroll\",\"argv\":[\"--platform-url\",\"https://p.example\",\"--force\",\"--config-dir\",\"C:\\\\x\"]}",
+    "created_at": 1001,
+    "expires_at": 4601,
+    "delivered_at": null,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": "{\"DL_AGENT_EINVOICE_TOKEN\":\"tok-1\"}"
+   },
+   {
+    "id": "id-1006",
+    "agent_id": "a1",
+    "kind": "attach",
+    "module": null,
+    "args": "{\"module\":\"einvoice\",\"tool\":\"einvoice-enroll\",\"argv\":[\"--platform-url\",\"https://p.example\",\"--config-dir\",\"C:\\\\x\"]}",
+    "created_at": 1006,
+    "expires_at": 4606,
+    "delivered_at": null,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": "{\"DL_AGENT_EINVOICE_TOKEN\":\"tok-1\"}"
+   },
+   {
+    "id": "id-1007",
+    "agent_id": "a1",
+    "kind": "attach",
+    "module": null,
+    "args": "{\"module\":\"pms-site\",\"tool\":\"pms-enroll\",\"argv\":[\"--cloud-url\",\"https://c.example\",\"--binding\",\"smile\",\"--profile\",\"smile-pms\",\"--ops\",\"read,write\"]}",
+    "created_at": 1007,
+    "expires_at": 4607,
+    "delivered_at": null,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": "{\"DL_AGENT_PMS_CODE\":\"c\"}"
+   },
+   {
+    "id": "id-1009",
+    "agent_id": "a1",
+    "kind": "attach",
+    "module": null,
+    "args": "{\"module\":\"pms-site\",\"tool\":\"pms-enroll\",\"argv\":[\"--cloud-url\",\"https://c.example\"]}",
+    "created_at": 1009,
+    "expires_at": 4609,
+    "delivered_at": null,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": "{\"DL_AGENT_PMS_CODE\":\"c\"}"
+   },
+   {
+    "id": "id-1011",
+    "agent_id": "a4",
+    "kind": "attach",
+    "module": null,
+    "args": "{\"module\":\"arrival\",\"tool\":\"arrival-enroll\",\"argv\":[\"--cloud-url\",\"https://c.example\",\"--force\"]}",
+    "created_at": 1011,
+    "expires_at": 1071,
+    "delivered_at": null,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": "{\"DL_AGENT_ARRIVAL_TOKEN\":\"t\"}"
+   },
+   {
+    "id": "id-1026",
+    "agent_id": "a1",
+    "kind": "attach",
+    "module": null,
+    "args": "{\"module\":\"pda-sync\",\"tool\":\"pda-enroll\",\"argv\":[\"--url\",\"u\"]}",
+    "created_at": 1026,
+    "expires_at": 4626,
+    "delivered_at": null,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": "{\"DL_AGENT_PDA_CODE\":\"p\"}"
+   },
+   {
+    "id": "id-1027",
+    "agent_id": "a1",
+    "kind": "attach",
+    "module": null,
+    "args": "{\"module\":\"backup\",\"tool\":\"backup-enroll\",\"argv\":[\"--hub-url\",\"u\",\"--force\"]}",
+    "created_at": 1027,
+    "expires_at": 4627,
+    "delivered_at": null,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": "{\"DL_AGENT_BACKUP_KEY\":\"k\"}"
+   },
+   {
+    "id": "id-1030",
+    "agent_id": "a3",
+    "kind": "attach",
+    "module": null,
+    "args": "{\"module\":\"einvoice\",\"tool\":\"einvoice-enroll\",\"argv\":[\"--platform-url\",\"https://p.example\",\"--config-dir\",\"D:\\\\y\"]}",
+    "created_at": 1030,
+    "expires_at": 4630,
+    "delivered_at": null,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": "{\"DL_AGENT_EINVOICE_TOKEN\":\"tok-1\"}"
+   },
+   {
+    "id": "id-1031",
+    "agent_id": "a4",
+    "kind": "attach",
+    "module": null,
+    "args": "{\"module\":\"hotellink\",\"tool\":\"hl-enroll\",\"argv\":[\"--hub-url\",\"u\",\"--hotel-id\",\"H\",\"--instance-id\",\"I\",\"--sql-user\",\"sa\"]}",
+    "created_at": 1031,
+    "expires_at": 4631,
+    "delivered_at": null,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": "{\"DL_AGENT_HL_TOKEN\":\"h\"}"
+   },
+   {
+    "id": "id-1032",
+    "agent_id": "a1",
+    "kind": "attach",
+    "module": null,
+    "args": "{\"module\":\"pms-site\",\"tool\":\"pms-enroll\",\"argv\":[\"--binding\",\"smile\",\"--remove\"]}",
+    "created_at": 1032,
+    "expires_at": 4632,
+    "delivered_at": null,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": "{}"
+   },
+   {
+    "id": "id-1033",
+    "agent_id": "a1",
+    "kind": "attach",
+    "module": null,
+    "args": "{\"module\":\"pms-site\",\"tool\":\"pms-enroll\",\"argv\":[\"--binding\",\"smile\",\"--remove\"]}",
+    "created_at": 1033,
+    "expires_at": 1153,
+    "delivered_at": null,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": "{}"
+   },
+   {
+    "id": "live1",
+    "agent_id": "a1",
+    "kind": "attach",
+    "module": null,
+    "args": "{}",
+    "created_at": 1,
+    "expires_at": 99999999,
+    "delivered_at": null,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": "{\"y\":\"2\"}"
+   },
+   {
+    "id": "old1",
+    "agent_id": "a1",
+    "kind": "attach",
+    "module": null,
+    "args": "{}",
+    "created_at": 1,
+    "expires_at": 5,
+    "delivered_at": null,
+    "result_ok": null,
+    "result_output": null,
+    "finished_at": null,
+    "result_at": null,
+    "secret": null
+   }
+  ],
+  "configs": [
+   {
+    "agent_id": "a1",
+    "version": 10,
+    "body": "{\"modules\":{\"einvoice\":{\"enabled\":true,\"config_dir\":\"C:\\\\x\",\"n\":[1,2]},\"pms-site\":{\"enabled\":true,\"x\":{\"y\":1}},\"speaker\":{\"enabled\":true},\"pda-sync\":{\"enabled\":true},\"backup\":{\"enabled\":true}},\"log_level\":\"debug\"}",
+    "updated_at": 1150
+   },
+   {
+    "agent_id": "a3",
+    "version": 2,
+    "body": "{\"modules\":{\"einvoice\":{\"enabled\":true,\"config_dir\":\"D:\\\\\\\\y\"}}}",
+    "updated_at": 1050
+   },
+   {
+    "agent_id": "a4",
+    "version": 2,
+    "body": "{\"modules\":{\"arrival\":{\"enabled\":true},\"hotellink\":{\"enabled\":true}},\"log_level\":\"info\"}",
+    "updated_at": 1031
+   }
+  ],
+  "product_links": [
+   {
+    "product": "arrival",
+    "external_id": "EXT-3",
+    "tenant_id": "t1",
+    "agent_id": "a4",
+    "site_id": "s1",
+    "created_at": 1011
+   },
+   {
+    "product": "einvoice",
+    "external_id": "EXT-9",
+    "tenant_id": "t1",
+    "agent_id": "a1",
+    "site_id": "s1",
+    "created_at": 1001
+   },
+   {
+    "product": "pms-site:keep",
+    "external_id": "OLD",
+    "tenant_id": "t1",
+    "agent_id": "a1",
+    "site_id": "s1",
+    "created_at": 1
+   },
+   {
+    "product": "smile",
+    "external_id": "x1",
+    "tenant_id": "smile-x1",
+    "agent_id": "a3",
+    "site_id": "s2",
+    "created_at": 1050
+   },
+   {
+    "product": "speaker",
+    "external_id": "EXT-4",
+    "tenant_id": "t1",
+    "agent_id": "a1",
+    "site_id": "s1",
+    "created_at": 1013
+   }
+  ],
+  "enroll_codes": [
+   {
+    "id": "k1",
+    "code_hash": "1556fae95a6e9f0c23521318e61649b035ed8e7863897cabe7c9fefb2b8a63d9",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000000000,
+    "used_at": 1010,
+    "used_by_agent": "a1",
+    "revoked_at": null,
+    "config": "{\"modules\":{\"pms-site\":{\"enabled\":true,\"x\":{\"y\":1}}}}",
+    "minted_by": null
+   },
+   {
+    "id": "k10",
+    "code_hash": "532d8828056b9ae3bc1346fcac5a0a4da065ae9f3ea362a4269433b9af2cd736",
+    "tenant_id": "other-x",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000000000,
+    "used_at": 1150,
+    "used_by_agent": "a1",
+    "revoked_at": null,
+    "config": "{\"modules\":{\"einvoice\":{\"enabled\":true,\"__proto__\":{\"p\":1},\"n\":[1,2]}}}",
+    "minted_by": "smile"
+   },
+   {
+    "id": "k2",
+    "code_hash": "11defc036611a355b63532821b2187593bf81248d7ebc761e8afcae699c0b715",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000000000,
+    "used_at": 5,
+    "used_by_agent": "a1",
+    "revoked_at": null,
+    "config": "{\"modules\":{\"einvoice\":{\"enabled\":true}}}",
+    "minted_by": null
+   },
+   {
+    "id": "k3",
+    "code_hash": "410de434e0e9d64d9bca4ff536158e4b8e748d224b1feb3eb18bffb170491062",
+    "tenant_id": "smile-x1",
+    "site_id": "s2",
+    "created_at": 1,
+    "expires_at": 1000000000,
+    "used_at": 1050,
+    "used_by_agent": "a3",
+    "revoked_at": null,
+    "config": "{\"modules\":{\"einvoice\":{\"enabled\":true,\"config_dir\":\"D:\\\\\\\\y\"}}}",
+    "minted_by": "smile"
+   },
+   {
+    "id": "k4",
+    "code_hash": "acfa11d9bab465fa50a60c56bd4953761cd8751479fd00c8bdfc2366bb86bca0",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 10,
+    "used_at": null,
+    "used_by_agent": null,
+    "revoked_at": null,
+    "config": "{\"modules\":{\"einvoice\":{\"enabled\":true}}}",
+    "minted_by": null
+   },
+   {
+    "id": "k5",
+    "code_hash": "25eb6fceb6ebcd735d3f63345fc71b778238d5bc48c495ba9ac4b33837533659",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000000000,
+    "used_at": null,
+    "used_by_agent": null,
+    "revoked_at": 7,
+    "config": "{\"modules\":{\"einvoice\":{\"enabled\":true}}}",
+    "minted_by": null
+   },
+   {
+    "id": "k6",
+    "code_hash": "3d2042d6d6a14766ab16727fa6d19316203df8a5cc131f56f140b71df19474e7",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000000000,
+    "used_at": 5,
+    "used_by_agent": "a9",
+    "revoked_at": null,
+    "config": "{\"modules\":{\"einvoice\":{\"enabled\":true}}}",
+    "minted_by": null
+   },
+   {
+    "id": "k7",
+    "code_hash": "e97054414e36bd88e09c592da719661ed754b5e23859eb018b8c62bdd3f710d7",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000000000,
+    "used_at": null,
+    "used_by_agent": null,
+    "revoked_at": null,
+    "config": "{}",
+    "minted_by": null
+   },
+   {
+    "id": "k8",
+    "code_hash": "a5247b9a4b6cda992e68c1f153a306d213e733f31601b31dbf993169e373cd8a",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000000000,
+    "used_at": null,
+    "used_by_agent": null,
+    "revoked_at": null,
+    "config": "not json",
+    "minted_by": null
+   },
+   {
+    "id": "k9",
+    "code_hash": "1fa98c4dcc7db3230362aa617ed5e6e7f35fcf62ef41ef63b29ec7e98f9c2cad",
+    "tenant_id": "t1",
+    "site_id": "s1",
+    "created_at": 1,
+    "expires_at": 1000000000,
+    "used_at": 5,
+    "used_by_agent": "a1",
+    "revoked_at": null,
+    "config": null,
+    "minted_by": null
+   }
+  ],
+  "admin_audit": [
+   {
+    "id": 1,
+    "at": 1010,
+    "actor": "agent:a1",
+    "method": "POST",
+    "path": "/v1/attach",
+    "body": "{\"code_id\":\"k1\",\"minted_by\":null,\"attached\":[\"pms-site\"]}",
+    "status": 200,
+    "error": null
+   },
+   {
+    "id": 2,
+    "at": 1020,
+    "actor": "agent:a1",
+    "method": "POST",
+    "path": "/v1/attach",
+    "body": "{\"code_id\":\"k1\",\"minted_by\":null,\"attached\":[\"pms-site\"]}",
+    "status": 200,
+    "error": null
+   },
+   {
+    "id": 3,
+    "at": 1050,
+    "actor": "agent:a3",
+    "method": "POST",
+    "path": "/v1/attach",
+    "body": "{\"code_id\":\"k3\",\"minted_by\":\"smile\",\"attached\":[\"einvoice\"]}",
+    "status": 200,
+    "error": null
+   },
+   {
+    "id": 4,
+    "at": 1060,
+    "actor": "agent:a3",
+    "method": "POST",
+    "path": "/v1/attach",
+    "body": "{\"code_id\":\"k3\",\"minted_by\":\"smile\",\"attached\":[\"einvoice\"]}",
+    "status": 200,
+    "error": null
+   },
+   {
+    "id": 5,
+    "at": 1070,
+    "actor": "agent:a1",
+    "method": "POST",
+    "path": "/v1/attach",
+    "body": "{\"code_id\":\"k2\",\"minted_by\":null,\"attached\":[\"einvoice\"]}",
+    "status": 200,
+    "error": null
+   },
+   {
+    "id": 6,
+    "at": 1130,
+    "actor": "agent:a1",
+    "method": "POST",
+    "path": "/v1/attach",
+    "body": "{\"code_id\":\"k9\",\"minted_by\":null,\"attached\":[]}",
+    "status": 200,
+    "error": null
+   },
+   {
+    "id": 7,
+    "at": 1150,
+    "actor": "agent:a1",
+    "method": "POST",
+    "path": "/v1/attach",
+    "body": "{\"code_id\":\"k10\",\"minted_by\":\"smile\",\"attached\":[\"einvoice\"]}",
+    "status": 200,
+    "error": null
+   },
+   {
+    "id": 8,
+    "at": 1170,
+    "actor": "agent:a1",
+    "method": "POST",
+    "path": "/v1/attach",
+    "body": "{\"code_id\":\"k2\",\"minted_by\":null,\"attached\":[\"einvoice\"]}",
+    "status": 200,
+    "error": null
+   }
+  ]
+ }
+}
