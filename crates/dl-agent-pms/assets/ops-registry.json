@@ -121,7 +121,7 @@
   },
   "manifest": {
     "manifest_version": 2,
-    "allowlist_hash": "e3f8762e0ac9a824451090643fc8b89aa54ffbd139c021e14c8160d89c3c2e5a",
+    "allowlist_hash": "de2d52438573b5b7c26f385ba8652c231f5602af5acc15687889a8f81ff951eb",
     "procs": [
       "AvailabilityChartNew",
       "GetDiscrepancyNumber",
@@ -535,7 +535,10 @@
       "SMILE_Bo_ArapSplit",
       "SMILE_Bo_ArapClientSave",
       "SMILE_Bo_ArapStatement",
-      "SMILE_Bo_ArapStatementBatch"
+      "SMILE_Bo_ArapStatementBatch",
+      "SMILE_Bo_CbGetLoanPayCheck",
+      "SMILE_Bo_CbGetLoanPosts",
+      "SMILE_Bo_CbLoanPayPost"
     ],
     "tables": [
       {
@@ -5056,7 +5059,10 @@
         "bo.fixedAsset.list.deprRuns",
         "bo.fixedAsset.post.deprRun",
         "bo.ar.save.statement",
-        "bo.ar.list.statementBatch"
+        "bo.ar.list.statementBatch",
+        "bo.cashBank.get.loanPayCheck",
+        "bo.cashBank.list.loanPaybacks",
+        "bo.cashBank.post.loanPayback"
       ]
     },
     "azolo-einvoice": {
@@ -57197,6 +57203,221 @@
               "arg": "hotelId",
               "size": 30,
               "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.cashBank.get.loanPayCheck",
+      "manifest_name": "bo.cashBank.get.loanPayCheck",
+      "manifest_index": 827,
+      "family": "bo",
+      "area": "cashBank",
+      "verb": "get",
+      "sub": "loanPayCheck",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_CbGetLoanPayCheck",
+          "params": [
+            {
+              "name": "CNo",
+              "type": "bigint",
+              "arg": "cNo"
+            },
+            {
+              "name": "Period",
+              "type": "int",
+              "arg": "period"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.cashBank.list.loanPaybacks",
+      "manifest_name": "bo.cashBank.list.loanPaybacks",
+      "manifest_index": 828,
+      "family": "bo",
+      "area": "cashBank",
+      "verb": "list",
+      "sub": "loanPaybacks",
+      "contract_ver": 1,
+      "kind": "read",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 30000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_CbGetLoanPosts",
+          "params": [
+            {
+              "name": "CNo",
+              "type": "bigint",
+              "arg": "cNo",
+              "nullable": true
+            },
+            {
+              "name": "PostID",
+              "type": "bigint",
+              "arg": "postId",
+              "nullable": true
+            },
+            {
+              "name": "Top",
+              "type": "int",
+              "arg": "top"
+            },
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64,
+              "nullable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bo.cashBank.post.loanPayback",
+      "manifest_name": "bo.cashBank.post.loanPayback",
+      "manifest_index": 829,
+      "family": "bo",
+      "area": "cashBank",
+      "verb": "post",
+      "sub": "loanPayback",
+      "contract_ver": 1,
+      "kind": "write",
+      "target": "BO",
+      "target_db": "SMILE_BO",
+      "timeout_ms": 60000,
+      "idempotent": true,
+      "calls": [
+        {
+          "proc": "SMILE_Bo_CbLoanPayPost",
+          "params": [
+            {
+              "name": "RequestKey",
+              "type": "varchar",
+              "arg": "requestKey",
+              "size": 64
+            },
+            {
+              "name": "CNo",
+              "type": "bigint",
+              "arg": "cNo"
+            },
+            {
+              "name": "DtlSeq",
+              "type": "bigint",
+              "arg": "dtlSeq"
+            },
+            {
+              "name": "PayDate",
+              "type": "date",
+              "arg": "payDate"
+            },
+            {
+              "name": "Principal",
+              "type": "varchar",
+              "arg": "principal",
+              "size": 40
+            },
+            {
+              "name": "Interest",
+              "type": "varchar",
+              "arg": "interest",
+              "size": 40
+            },
+            {
+              "name": "ExpectedBalance",
+              "type": "varchar",
+              "arg": "expectedBalance",
+              "size": 40
+            },
+            {
+              "name": "BankAccount",
+              "type": "varchar",
+              "arg": "bankAccount",
+              "size": 20
+            },
+            {
+              "name": "InterestAccount",
+              "type": "varchar",
+              "arg": "interestAccount",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "InterestDept",
+              "type": "varchar",
+              "arg": "interestDept",
+              "size": 20,
+              "nullable": true
+            },
+            {
+              "name": "PaymentMethod",
+              "type": "varchar",
+              "arg": "paymentMethod",
+              "size": 10
+            },
+            {
+              "name": "JType",
+              "type": "varchar",
+              "arg": "jType",
+              "size": 20
+            },
+            {
+              "name": "Description",
+              "type": "varchar",
+              "arg": "description",
+              "size": 250
+            },
+            {
+              "name": "VendorDesc",
+              "type": "varchar",
+              "arg": "vendorDesc",
+              "size": 200,
+              "nullable": true
+            },
+            {
+              "name": "LinesJson",
+              "type": "nvarchar",
+              "arg": "linesJson",
+              "size": "max"
+            },
+            {
+              "name": "ContentHash",
+              "type": "varchar",
+              "arg": "contentHash",
+              "size": 64
+            },
+            {
+              "name": "HotelID",
+              "type": "varchar",
+              "arg": "hotelId",
+              "size": 50,
+              "nullable": true
+            },
+            {
+              "name": "Actor",
+              "type": "varchar",
+              "arg": "actor",
+              "size": 30
+            },
+            {
+              "name": "BoClerkId",
+              "type": "varchar",
+              "arg": "boClerkId",
+              "size": 10
             }
           ]
         }
