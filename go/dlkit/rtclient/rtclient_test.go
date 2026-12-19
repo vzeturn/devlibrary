@@ -98,3 +98,25 @@ func TestFromClaudeJSON(t *testing.T) {
 		t.Fatal("want error")
 	}
 }
+
+func TestSprintsAndRequestFields(t *testing.T) {
+	c, bodies, _ := fake(t,
+		ok(mcp("{\"items\":[{\"id\":7,\"name\":\"S1\",\"project_id\":\"p\",\"status\":\"active\",\"done\":2,\"total\":5}]}")),
+		ok(mcp("[{\"id\":8,\"name\":\"S2\"}]")),
+		ok(mcp("{\"code\":\"RT-1\",\"description\":\"d\",\"kind\":\"bug\",\"created_at\":\"2026-01-01\",\"sprint_id\":7}")),
+	)
+	ss, err := c.Sprints(context.Background(), "p")
+	if err != nil || len(ss) != 1 || ss[0].Name != "S1" || ss[0].Done != 2 || ss[0].Total != 5 {
+		t.Fatal(ss, err)
+	}
+	if !strings.Contains((*bodies)[0], "list_sprints({project_id:") {
+		t.Fatal((*bodies)[0])
+	}
+	if ss, err = c.Sprints(context.Background(), ""); err != nil || len(ss) != 1 || ss[0].ID.String() != "8" {
+		t.Fatal(ss, err)
+	}
+	r, err := c.Get(context.Background(), "RT-1")
+	if err != nil || r.Description != "d" || r.Kind != "bug" || r.CreatedAt != "2026-01-01" || r.SprintID.String() != "7" {
+		t.Fatal(r, err)
+	}
+}
