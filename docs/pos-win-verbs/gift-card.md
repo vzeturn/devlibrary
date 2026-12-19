@@ -19,3 +19,7 @@ issue/topup/balance exist (money_card.rs). Tender (301 + 720) not implemented. S
 
 ## Known limits (RT-2107 implementation)
 Implemented as `order.giftcard_tender` (`pos.payment.add.giftCard`). Not covered: void path (negative amount), tmpPayment row (the spec lists none), and the bootstrap grants for the new writes were not checked.
+
+## order.tender_giftcard (RT-3818)
+The PDA's name for the same tender. `order.tender_giftcard` is an alias of `order.giftcard_tender`: the same batch and statement (`pos.payment.add.giftCard`), no new SQL. The repo, PROTOCOL and the RT-2974 design name no verb for it (the RT text says "vd order.tender_moneycard"); the brief's name is used (A1).
+Payload (snake_case JSON): `rvc_no`, `check_no`, `cashier`, `card_id`, `amount`, optional `reference` (at most 40 characters, written as the tender's note, i.e. the TrnDesc prefix). Writes one `tmpTrn` 720 'GC' line and one `MoneyCardTrn` 301 (the balance decreases by the amount). Refusals write 0 rows: `giftcard_insufficient` (amount over the card balance), `giftcard_no_balance`, `giftcard_over_due`, `moneycard_not_found`, `moneycard_not_active`, `giftcard_is_room`, `tender_locked`, `check_not_found`, `bill_not_open`. A replay of the same command id is answered from the command log (one write). Advertised in the heartbeat as an Interactive verb (3 attempts).

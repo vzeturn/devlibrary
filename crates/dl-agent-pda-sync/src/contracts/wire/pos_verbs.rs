@@ -120,6 +120,70 @@ impl WireJson for OrderGiftcardTenderPayload {
     }
 }
 
+/// Payload of `order.tender_giftcard` (RT-3818, the cloud's name of the gift card tender): `amount` (base currency,
+/// positive) is drawn from the card onto the check; `reference` is the line label (`order.giftcard_tender`'s `note`).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct OrderTenderGiftcardPayload {
+    /// RVC.
+    pub rvc_no: i32,
+    /// Check.
+    pub check_no: i64,
+    /// Cashier.
+    pub cashier: String,
+    /// Card number (`MoneyCardAccount.CardID`).
+    pub card_id: String,
+    /// Amount taken from the card, base currency.
+    pub amount: Decimal,
+    /// Free label of the tender line.
+    pub reference: Option<String>,
+}
+
+impl OrderTenderGiftcardPayload {
+    /// The same tender as an `order.giftcard_tender` payload.
+    pub fn to_giftcard_tender(&self) -> OrderGiftcardTenderPayload {
+        OrderGiftcardTenderPayload {
+            rvc_no: self.rvc_no,
+            check_no: self.check_no,
+            cashier: self.cashier.clone(),
+            card_id: self.card_id.clone(),
+            amount: self.amount,
+            note: self.reference.clone(),
+        }
+    }
+
+    /// The validation problem, `None` when valid.
+    pub fn problem(&self) -> Option<&'static str> {
+        if self.reference.as_deref().is_some_and(|n| utf16_len(n) > 40) {
+            return Some("reference must be at most 40 characters");
+        }
+        self.to_giftcard_tender().problem()
+    }
+}
+
+impl WireJson for OrderTenderGiftcardPayload {
+    fn write_json(&self, w: &mut Writer) {
+        w.begin_object();
+        w.key("rvc_no").int(self.rvc_no.into());
+        w.key("check_no").int(self.check_no);
+        w.key("cashier").string(&self.cashier);
+        w.key("card_id").string(&self.card_id);
+        w.key("amount").decimal(&self.amount);
+        json::opt_str(w, "reference", &self.reference);
+        w.end_object();
+    }
+
+    fn read_json(o: Obj<'_>) -> Result<Self, ReadError> {
+        Ok(OrderTenderGiftcardPayload {
+            rvc_no: o.int("rvc_no")?,
+            check_no: o.int("check_no")?,
+            cashier: o.string("cashier")?,
+            card_id: o.string("card_id")?,
+            amount: o.decimal("amount")?,
+            reference: o.opt_string("reference")?,
+        })
+    }
+}
+
 /// Payload of `order.tender_deposit` (RT-3816): a deposit tender of `amount` (base currency, positive) on the check. The
 /// deposit PaymentMode is found by the store (PMode 'DEPOSIT', else PNo 31); `trn_code` / `trn_sub` are the cloud's
 /// settlement code when it sends one.
@@ -212,6 +276,9 @@ pub struct OrderCurrencyTenderPayload {
     pub foreign_base: Decimal,
     /// Change given back in base currency.
     pub change_base: Decimal,
+    /// RT-3820, not on the wire (only `order.tender_foreign` sets it): a foreign amount worth more than the amount
+    /// due settles the bill, the excess is written as the base change (as POS WIN's foreign payment form).
+    pub cap_to_due: bool,
 }
 
 impl OrderCurrencyTenderPayload {
@@ -263,6 +330,7 @@ impl WireJson for OrderCurrencyTenderPayload {
             foreign_amount: o.decimal("foreign_amount")?,
             foreign_base: o.decimal("foreign_base")?,
             change_base: o.decimal("change_base")?,
+            cap_to_due: false,
         })
     }
 }
@@ -306,6 +374,7 @@ impl OrderTenderForeignPayload {
             foreign_amount: self.foreign_amount,
             foreign_base: self.pay_base + self.change_base,
             change_base: self.change_base,
+            cap_to_due: true,
         }
     }
 

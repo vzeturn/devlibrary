@@ -17,6 +17,31 @@ fn gift() -> OrderGiftcardTenderPayload {
     }
 }
 
+#[test]
+fn a_tender_giftcard_payload_round_trips_and_maps_the_reference_to_the_giftcard_note() {
+    let p = OrderTenderGiftcardPayload {
+        rvc_no: 3,
+        check_no: 7001,
+        cashier: "clerk-7".into(),
+        card_id: "GC0001".into(),
+        amount: Decimal::from(50_000),
+        reference: Some("GC-1".into()),
+    };
+    assert_eq!(p.problem(), None);
+    let back = OrderTenderGiftcardPayload::from_json(&p.to_json()).unwrap();
+    assert_eq!(back, p);
+    let g = p.to_giftcard_tender();
+    assert_eq!(
+        (g.card_id.as_str(), g.note.as_deref()),
+        ("GC0001", Some("GC-1"))
+    );
+    let blank = OrderTenderGiftcardPayload {
+        card_id: " ".into(),
+        ..p
+    };
+    assert!(blank.problem().is_some());
+}
+
 fn currency() -> OrderCurrencyTenderPayload {
     OrderCurrencyTenderPayload {
         rvc_no: 3,
@@ -28,6 +53,7 @@ fn currency() -> OrderCurrencyTenderPayload {
         foreign_amount: Decimal::from(10),
         foreign_base: Decimal::from(160_000),
         change_base: Decimal::from(10_000),
+        cap_to_due: false,
     }
 }
 
@@ -46,6 +72,10 @@ fn the_verbs_are_interactive_money_verbs() {
         (
             "order.giftcard_tender",
             money_command_types::GIFTCARD_TENDER,
+        ),
+        (
+            "order.tender_giftcard",
+            money_command_types::TENDER_GIFTCARD,
         ),
         (
             "order.currency_tender",
@@ -208,6 +238,10 @@ fn the_cloud_tender_foreign_payload_decodes_and_maps_to_a_currency_tender() {
     assert_eq!(q.reference, None);
     assert_eq!(q.to_currency_tender().foreign_base, Decimal::from(255_000));
     assert_eq!(q.to_currency_tender().problem(), None);
+    // RT-3820: only the tender_foreign mapping caps to the due; the currency_tender wire never carries the flag.
+    assert!(c.cap_to_due && q.to_currency_tender().cap_to_due);
+    let wire = OrderCurrencyTenderPayload::from_json(&c.to_json()).unwrap();
+    assert!(!wire.cap_to_due);
     assert_eq!(
         OrderTenderForeignPayload::from_json(&p.to_json()).unwrap(),
         p

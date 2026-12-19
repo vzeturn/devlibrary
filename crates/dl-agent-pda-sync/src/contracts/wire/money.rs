@@ -37,6 +37,9 @@ pub mod money_command_types {
     pub const FOC_SETTLE: &str = "order.foc_settle";
     /// Draw a gift card (money card) onto an open check (RT-2107, POS WIN gift card tender).
     pub const GIFTCARD_TENDER: &str = "order.giftcard_tender";
+    /// The cloud's name (RT-3818) of the gift card tender: handled like [`GIFTCARD_TENDER`] after mapping the payload
+    /// (`OrderTenderGiftcardPayload`).
+    pub const TENDER_GIFTCARD: &str = "order.tender_giftcard";
     /// Cash settle with base currency and one foreign currency (RT-2107, POS WIN foreign currency payment).
     pub const CURRENCY_TENDER: &str = "order.currency_tender";
     /// The cloud's name (RT-2973, RT-3599) of the foreign-currency cash tender: one foreign currency, no base cash.
@@ -63,6 +66,7 @@ pub mod money_command_types {
         ROUNDING_SET,
         FOC_SETTLE,
         GIFTCARD_TENDER,
+        TENDER_GIFTCARD,
         CURRENCY_TENDER,
         TENDER_FOREIGN,
         TENDER_DEPOSIT,

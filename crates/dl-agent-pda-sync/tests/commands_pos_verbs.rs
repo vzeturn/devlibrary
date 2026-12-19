@@ -10,8 +10,9 @@ use dl_agent_pda_sync::contracts::WireJson;
 use dl_agent_pda_sync::contracts::wire::{
     CommandStatus, MemberPointsBalancePayload, OrderCheckOpenPayload, OrderCheckResult,
     OrderCurrencyTenderPayload, OrderDepositSettlePayload, OrderGiftcardTenderPayload,
-    OrderItemPostPayload, OrderTenderDepositPayload, OrderTenderForeignPayload, SyncCommand,
-    SyncCommandResult, money_command_types as m, order_aggregate, order_command_types as o,
+    OrderItemPostPayload, OrderTenderDepositPayload, OrderTenderForeignPayload,
+    OrderTenderGiftcardPayload, SyncCommand, SyncCommandResult, money_command_types as m,
+    order_aggregate, order_command_types as o,
 };
 use dl_agent_pda_sync::reporting::Logger;
 use dl_agent_pda_sync::util::ctx::Ctx;
@@ -119,6 +120,7 @@ fn currency(check: i64, pay: i64, cash: i64, foreign_base: i64, change: i64) -> 
         foreign_amount: dec(10),
         foreign_base: dec(foreign_base),
         change_base: dec(change),
+        cap_to_due: false,
     };
     command(
         m::CURRENCY_TENDER,
@@ -245,6 +247,16 @@ fn tender_foreign_and_currency_tender_reach_the_same_handler() {
     let store = FakeStore::new();
     let check = check_with_item(&store, 250_000);
     let r = exec(&store, &currency(check, 250_000, 0, 250_000, 0));
+    assert_eq!(r.status, CommandStatus::Applied, "{:?}", r.reason);
+    assert_eq!(calls(&store, "currency"), 1);
+}
+
+#[test]
+fn tender_foreign_above_the_due_reaches_the_handler_with_the_cap_flag() {
+    // RT-3820: foreign cash worth more than the due is no longer refused before the store; the batch writes the change.
+    let store = FakeStore::new();
+    let check = check_with_item(&store, 30_000);
+    let r = exec(&store, &cloud_foreign(check, 45_400, 0));
     assert_eq!(r.status, CommandStatus::Applied, "{:?}", r.reason);
     assert_eq!(calls(&store, "currency"), 1);
 }
@@ -403,5 +415,70 @@ fn the_deposit_tender_verb_is_advertised() {
         dl_agent_pda_sync::commands::runnable_order_types()
             .iter()
             .any(|t| t == "order.tender_deposit")
+    );
+}
+
+// ---- RT-3818 order.tender_giftcard
+
+fn tender_giftcard(check: i64, card: &str, amount: i64) -> SyncCommand {
+    let p = OrderTenderGiftcardPayload {
+        rvc_no: RVC,
+        check_no: check,
+        cashier: "clerk-7".into(),
+        card_id: card.into(),
+        amount: dec(amount),
+        reference: Some("GC-1".into()),
+    };
+    command(
+        m::TENDER_GIFTCARD,
+        p.to_element(),
+        format!("check:{RVC}:{check}"),
+    )
+}
+
+#[test]
+fn a_tender_giftcard_posts_the_line_and_a_replay_writes_once() {
+    let store = FakeStore::new();
+    let check = check_with_item(&store, 250_000);
+    let c = tender_giftcard(check, "GC0001", 100_000);
+    let first = exec(&store, &c);
+    let replay = exec(&store, &c);
+    assert_eq!(first.status, CommandStatus::Applied, "{:?}", first.reason);
+    let line = OrderCheckResult::result_from(first.result.as_ref()).and_then(|r| r.trn_seq);
+    assert!(line.is_some_and(|s| s > 0));
+    assert_eq!(replay, first);
+    assert_eq!(calls(&store, "giftcard"), 1);
+}
+
+#[test]
+fn a_tender_giftcard_over_the_balance_is_refused_with_the_giftcard_reasons() {
+    let store = FakeStore::new();
+    let check = check_with_item(&store, 250_000);
+    let over = exec(&store, &tender_giftcard(check, "GC0001", 600_000));
+    assert_eq!(over.status, CommandStatus::Rejected);
+    assert_eq!(over.reason.as_deref(), Some("giftcard_insufficient"));
+    let empty = exec(&store, &tender_giftcard(check, "EMPTY", 1_000));
+    assert_eq!(empty.reason.as_deref(), Some("giftcard_no_balance"));
+}
+
+#[test]
+fn a_bad_tender_giftcard_payload_never_reaches_the_store() {
+    let store = FakeStore::new();
+    let check = check_with_item(&store, 250_000);
+    for c in [
+        tender_giftcard(check, "  ", 1_000),
+        tender_giftcard(check, "GC0001", 0),
+    ] {
+        assert_eq!(exec(&store, &c).status, CommandStatus::Rejected);
+    }
+    assert_eq!(calls(&store, "giftcard"), 0);
+}
+
+#[test]
+fn the_tender_giftcard_verb_is_advertised() {
+    assert!(
+        dl_agent_pda_sync::commands::runnable_order_types()
+            .iter()
+            .any(|t| t == "order.tender_giftcard")
     );
 }

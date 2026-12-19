@@ -64034,7 +64034,7 @@
       "calls": [
         {
           "stmt": "pos.payment.add.tender",
-          "sha256": "c2eb32911747024b63080ce56c986531d60591c14614005fef390d1c74d14e4b",
+          "sha256": "00deb618be29e35521df34b5102149e03e8727b3cc36cea9957357751f26cfeb",
           "params": [
             {
               "name": "RVCNo",
@@ -64587,7 +64587,7 @@
       "calls": [
         {
           "stmt": "pos.payment.add.depositTender",
-          "sha256": "63205eb2c9e5a5a8a2bb8b6398e333e5be9895227e6a1cd811d62469edb0981c",
+          "sha256": "f7b01767bce649d8440a052d7a85259daf044f53cf65b04291769fa0a7c06df4",
           "params": [
             {
               "name": "RVCNo",
@@ -64644,7 +64644,7 @@
       "calls": [
         {
           "stmt": "pos.payment.add.giftCard",
-          "sha256": "566c48ce2d106c38fe9deb7ceec6a1554242e63c1c3b3c0d6ef11e686d1239b8",
+          "sha256": "88e9f886d863022d77d8465075bda1e9a95375c79a9b5ac79049374229cfb10a",
           "params": [
             {
               "name": "RVCNo",
@@ -64696,7 +64696,7 @@
       "calls": [
         {
           "stmt": "pos.payment.add.currency",
-          "sha256": "b502ddee32b2149de6233d6ee07ecea6e43387c326efb1e5b4d5ef149e806566",
+          "sha256": "8a311985a0d218d9d6c0de89d7ee27333447c0b70a05482b7e5cc6dece74fe14",
           "params": [
             {
               "name": "RVCNo",
@@ -64741,6 +64741,11 @@
             {
               "name": "ChangeBase",
               "type": "decimal",
+              "nullable": false
+            },
+            {
+              "name": "CapToDue",
+              "type": "int",
               "nullable": false
             }
           ]

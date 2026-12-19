@@ -16,7 +16,7 @@ IF @AP_Status <> 1 BEGIN SELECT 1 AS IsOut, 'bill_not_open' AS Reason, CAST(0 AS
 
 -- Guard 3 (tender lock) is NOT applied to CASH / C.CARD: SMILE allows split tenders for these two types only.
 IF UPPER(@PaymentType) NOT IN ('CASH', 'C.CARD') AND EXISTS (
-    SELECT 1 FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnCode >= 200 AND TrnCode <> 810
+    SELECT 1 FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND RVC = @RVCNo AND TrnCode >= 200 AND TrnCode <> 810
 )
 BEGIN SELECT 1 AS IsOut, 'tender_locked' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 
@@ -75,7 +75,7 @@ IF @TrnCode = 400 AND @CardType IS NULL
 BEGIN SELECT 1 AS IsOut, 'invalid_card_type' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 
 DECLARE @AP_IYear INT, @AP_IMonth INT, @AP_IDay INT;
-SELECT @AP_IYear = IYear, @AP_IMonth = IMonth, @AP_IDay = IDay FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo;
+SELECT @AP_IYear = IYear, @AP_IMonth = IMonth, @AP_IDay = IDay FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
 
 DECLARE @AP_BaseDecDiv NUMERIC(18,2);
 SELECT @AP_BaseDecDiv = DecDiv FROM dbo.CurrencyDef WHERE CrCode = 1;
@@ -161,7 +161,7 @@ UPDATE dbo.tmpInvoice
                           WHEN UPPER(@PaymentType) = 'PAYMENT' THEN UPPER(ISNULL(@AP_PMode, @PaymentType))
                           WHEN ISNULL(@AP_PType, '') <> '' THEN @AP_PType ELSE PaymentType END,
        PaymentInfo = CASE WHEN @AP_IsCash = 1 THEN PaymentInfo ELSE LEFT(ISNULL(@Reference, N''), 50) END
- WHERE CheckNo = @CheckNo;
+ WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
 
 IF @RequireBillNo = 1 AND ISNULL(@BillNo, '') <> ''
 BEGIN

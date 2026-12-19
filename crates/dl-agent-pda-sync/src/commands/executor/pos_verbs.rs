@@ -8,8 +8,8 @@ use super::SiteCommandExecutor;
 use crate::commands::error::Result;
 use crate::contracts::wire::{
     MemberPointsBalancePayload, OrderCurrencyTenderPayload, OrderDepositSettlePayload,
-    OrderGiftcardTenderPayload, OrderTenderDepositPayload, OrderTenderForeignPayload, SyncCommand,
-    SyncCommandResult,
+    OrderGiftcardTenderPayload, OrderTenderDepositPayload, OrderTenderForeignPayload,
+    OrderTenderGiftcardPayload, SyncCommand, SyncCommandResult,
 };
 use crate::util::ctx::Ctx;
 
@@ -24,10 +24,33 @@ impl SiteCommandExecutor {
             Ok(p) => p,
             Err(r) => return Ok(*r),
         };
+        self.post_giftcard(c, &p, ctx)
+    }
+
+    /// `order.tender_giftcard` (RT-3818, the cloud's name): the same posting as `order.giftcard_tender` (one 720 tender
+    /// line, the card balance drawn down by a MoneyCardTrn 301; an amount above the card balance is refused, nothing written).
+    pub(super) fn tender_giftcard(&self, c: &SyncCommand, ctx: &Ctx) -> Result<SyncCommandResult> {
+        let p = match self.payload(
+            c,
+            "an order.tender_giftcard",
+            OrderTenderGiftcardPayload::problem,
+        ) {
+            Ok(p) => p.to_giftcard_tender(),
+            Err(r) => return Ok(*r),
+        };
+        self.post_giftcard(c, &p, ctx)
+    }
+
+    fn post_giftcard(
+        &self,
+        c: &SyncCommand,
+        p: &OrderGiftcardTenderPayload,
+        ctx: &Ctx,
+    ) -> Result<SyncCommandResult> {
         self.run_guarded(
             c,
             &mut |unit, t| {
-                let posted = unit.orders().add_giftcard(&p, t)?;
+                let posted = unit.orders().add_giftcard(p, t)?;
                 if let Some(reason) = &posted.reason {
                     return Ok(self.reject(c, reason));
                 }

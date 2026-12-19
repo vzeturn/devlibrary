@@ -10,7 +10,7 @@ SELECT @GC_Status = Status FROM dbo.tmpInvoice WITH (UPDLOCK, HOLDLOCK) WHERE Ch
 IF @GC_Status IS NULL BEGIN SELECT 1 AS IsOut, 'check_not_found' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 IF @GC_Status <> 1 BEGIN SELECT 1 AS IsOut, 'bill_not_open' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 IF UPPER(LEFT(LTRIM(@CardID), 4)) = 'ROOM' BEGIN SELECT 1 AS IsOut, 'giftcard_is_room' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
-IF EXISTS (SELECT 1 FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnCode >= 200 AND TrnCode NOT IN (720, 800, 810))
+IF EXISTS (SELECT 1 FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND RVC = @RVCNo AND TrnCode >= 200 AND TrnCode NOT IN (720, 800, 810))
 BEGIN SELECT 1 AS IsOut, 'tender_locked' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 DECLARE @MC_AccountNo BIGINT, @MC_AccountID VARCHAR(30), @MC_Status INT;
 SELECT TOP 1 @MC_AccountNo = CAST(AccountNo AS BIGINT),
@@ -27,11 +27,11 @@ DECLARE @GC_BaseDecDiv NUMERIC(18,2);
 SELECT @GC_BaseDecDiv = DecDiv FROM dbo.CurrencyDef WHERE CrCode = 1;
 IF ISNULL(@GC_BaseDecDiv, 0) = 0 SET @GC_BaseDecDiv = 1;
 DECLARE @GC_Amount NUMERIC(16,0) = ROUND(@Amount * @GC_BaseDecDiv, 0);
-DECLARE @GC_Due NUMERIC(18,0) = (SELECT ISNULL(SUM(BaseTTL), 0) FROM dbo.tmpTrn WHERE CheckNo = @CheckNo);
+DECLARE @GC_Due NUMERIC(18,0) = (SELECT ISNULL(SUM(BaseTTL), 0) FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND RVC = @RVCNo);
 IF @GC_Amount > @GC_Due BEGIN SELECT 1 AS IsOut, 'giftcard_over_due' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 
 DECLARE @GC_IYear INT, @GC_IMonth INT, @GC_IDay INT;
-SELECT @GC_IYear = IYear, @GC_IMonth = IMonth, @GC_IDay = IDay FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo;
+SELECT @GC_IYear = IYear, @GC_IMonth = IMonth, @GC_IDay = IDay FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
 DECLARE @MC_Now DATETIME = GETDATE();
 DECLARE @MC_IYear INT, @MC_IMonth INT, @MC_IDay INT;
 SELECT @MC_IYear  = MAX(CASE WHEN ParaName = 'CurYear'  THEN CASE WHEN v.s = '' THEN 0 WHEN v.s NOT LIKE '%[^0-9]%' AND LEN(v.s) <= 9 THEN CAST(v.s AS INT) END END),
@@ -144,7 +144,7 @@ DECLARE @CT_Status INT;
 SELECT @CT_Status = Status FROM dbo.tmpInvoice WITH (UPDLOCK, HOLDLOCK) WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
 IF @CT_Status IS NULL BEGIN SELECT 1 AS IsOut, 'check_not_found' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 IF @CT_Status <> 1 BEGIN SELECT 1 AS IsOut, 'bill_not_open' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
-IF EXISTS (SELECT 1 FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnCode >= 200 AND TrnCode <> 810)
+IF EXISTS (SELECT 1 FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND RVC = @RVCNo AND TrnCode >= 200 AND TrnCode <> 810)
 BEGIN SELECT 1 AS IsOut, 'tender_locked' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 DECLARE @CT_PMode VARCHAR(30);
 SELECT TOP 1 @CT_PMode = LTRIM(RTRIM(PMode))
@@ -163,11 +163,21 @@ DECLARE @CT_FBase NUMERIC(16,0) = ROUND(@ForeignBase * @CT_BaseDecDiv, 0);
 DECLARE @CT_Change NUMERIC(16,0) = ROUND(@ChangeBase * @CT_BaseDecDiv, 0);
 DECLARE @CT_FOrg NUMERIC(16,0) = ROUND(@ForeignAmount * @CT_FDecDiv, 0);
 IF @CT_Cash + @CT_FBase - @CT_Change <> @CT_Pay BEGIN SELECT 1 AS IsOut, 'tender_unbalanced' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
-DECLARE @CT_Due NUMERIC(18,0) = (SELECT ISNULL(SUM(BaseTTL), 0) FROM dbo.tmpTrn WHERE CheckNo = @CheckNo);
+DECLARE @CT_Due NUMERIC(18,0) = (SELECT ISNULL(SUM(BaseTTL), 0) FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND RVC = @RVCNo);
+-- RT-3820 (order.tender_foreign only): foreign cash worth more than the amount due settles the bill and the excess is the base change,
+-- as POS WIN's foreign payment form (one foreign tmpPayment of the whole amount, one change row PmtCode 210, the tender line = the due).
+DECLARE @CT_PayB NUMERIC(24,6) = @PayBase, @CT_ChangeB NUMERIC(24,6) = @ChangeBase;
+IF @CapToDue = 1 AND @CT_Cash = 0 AND @CT_Change = 0 AND @CT_Pay > @CT_Due
+BEGIN
+    SET @CT_Change = @CT_Pay - @CT_Due;
+    SET @CT_Pay = @CT_Due;
+    SET @CT_PayB = CAST(@CT_Pay AS NUMERIC(24,6)) / @CT_BaseDecDiv;
+    SET @CT_ChangeB = CAST(@CT_Change AS NUMERIC(24,6)) / @CT_BaseDecDiv;
+END;
 IF @CT_Pay > @CT_Due BEGIN SELECT 1 AS IsOut, 'tender_over_due' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 
 DECLARE @CT_IYear INT, @CT_IMonth INT, @CT_IDay INT;
-SELECT @CT_IYear = IYear, @CT_IMonth = IMonth, @CT_IDay = IDay FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo;
+SELECT @CT_IYear = IYear, @CT_IMonth = IMonth, @CT_IDay = IDay FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
 DECLARE @CT_NewSeq TABLE (v BIGINT);
 DECLARE @CT_ParaStr BIGINT;
 INSERT INTO @CT_NewSeq (v) EXEC dbo.GetRVCSeqNumber 'LastTrn', @RVCNo, @Cashier, '';
@@ -180,10 +190,10 @@ SELECT TOP 1 @CT_PrefRate = NULLIF(CAST(ExRate AS FLOAT), 0), @CT_PrefDecNo = De
        @CT_PrefDiv = CASE WHEN ISNULL(CAST(DivideBase AS INT), 0) <> 0 THEN 1 ELSE 0 END
   FROM dbo.CurrencyDef WHERE CrPref = 1;
 DECLARE @CT_PrefFactor FLOAT = CASE WHEN @CT_PrefDiv = 1 THEN 1 / ISNULL(@CT_PrefRate, 1) ELSE ISNULL(@CT_PrefRate, 1) END;
-DECLARE @CT_PrefPay NUMERIC(16,0) = ROUND(ROUND(@PayBase * @CT_PrefFactor, ISNULL(@CT_PrefDecNo, 4)) * ISNULL(@CT_PrefDecDiv, 1), 0);
+DECLARE @CT_PrefPay NUMERIC(16,0) = ROUND(ROUND(@CT_PayB * @CT_PrefFactor, ISNULL(@CT_PrefDecNo, 4)) * ISNULL(@CT_PrefDecDiv, 1), 0);
 DECLARE @CT_PrefCash NUMERIC(16,0) = ROUND(ROUND(@BaseCash * @CT_PrefFactor, ISNULL(@CT_PrefDecNo, 4)) * ISNULL(@CT_PrefDecDiv, 1), 0);
 DECLARE @CT_PrefForeign NUMERIC(16,0) = ROUND(ROUND(@ForeignBase * @CT_PrefFactor, ISNULL(@CT_PrefDecNo, 4)) * ISNULL(@CT_PrefDecDiv, 1), 0);
-DECLARE @CT_PrefChange NUMERIC(16,0) = ROUND(ROUND(@ChangeBase * @CT_PrefFactor, ISNULL(@CT_PrefDecNo, 4)) * ISNULL(@CT_PrefDecDiv, 1), 0);
+DECLARE @CT_PrefChange NUMERIC(16,0) = ROUND(ROUND(@CT_ChangeB * @CT_PrefFactor, ISNULL(@CT_PrefDecNo, 4)) * ISNULL(@CT_PrefDecDiv, 1), 0);
 
 -- Column values the spec leaves to Add_Trn follow Glob_Add_Trn 163150-163205 (as TENDER_ADD writes them).
 INSERT INTO dbo.tmpTrn
@@ -232,7 +242,7 @@ VALUES (@CT_PaymentNo, @CT_TrnSeq, @CheckNo, GETDATE(), @Cashier, 210, 1, 1,
 END;
 UPDATE dbo.tmpInvoice
    SET PaymentMode = @CT_PMode
- WHERE CheckNo = @CheckNo;
+ WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
 -- POS WIN (Glob_Add_Trn) re-totals with UpdateSUMTmpInvoice while TaxByIClass is off (as TENDER_ADD; RT-3222): UpdateTmpInvoice
 -- re-prices the lines (*R columns 0.00 where POS WIN leaves NULL) and takes a LastTrn number. A store without the grant keeps UpdateTmpInvoice.
 IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')
@@ -261,7 +271,7 @@ SELECT @DT_Status = Status FROM dbo.tmpInvoice WITH (UPDLOCK, HOLDLOCK) WHERE Ch
 IF @DT_Status IS NULL BEGIN SELECT 1 AS IsOut, 'check_not_found' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 IF @DT_Status <> 1 BEGIN SELECT 1 AS IsOut, 'bill_not_open' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 
-IF EXISTS (SELECT 1 FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND TrnCode >= 200 AND TrnCode <> 810)
+IF EXISTS (SELECT 1 FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND RVC = @RVCNo AND TrnCode >= 200 AND TrnCode <> 810)
 BEGIN SELECT 1 AS IsOut, 'tender_locked' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 
 -- The cloud's deposit PaymentMode: PMode 'DEPOSIT' (any case) first, else PNo 31.
@@ -292,14 +302,14 @@ IF @TrnCode IS NULL OR @TrnCode < 200
 BEGIN SELECT 1 AS IsOut, 'tender_not_configured' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 
 DECLARE @DT_IYear INT, @DT_IMonth INT, @DT_IDay INT;
-SELECT @DT_IYear = IYear, @DT_IMonth = IMonth, @DT_IDay = IDay FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo;
+SELECT @DT_IYear = IYear, @DT_IMonth = IMonth, @DT_IDay = IDay FROM dbo.tmpInvoice WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
 
 DECLARE @DT_BaseDecDiv NUMERIC(18,2);
 SELECT @DT_BaseDecDiv = DecDiv FROM dbo.CurrencyDef WHERE CrCode = 1;
 IF ISNULL(@DT_BaseDecDiv, 0) = 0 SET @DT_BaseDecDiv = 1;
 
 DECLARE @DT_Amount NUMERIC(16,0) = ROUND(@Amount * @DT_BaseDecDiv, 0);
-DECLARE @DT_Due NUMERIC(18,0) = (SELECT ISNULL(SUM(BaseTTL), 0) FROM dbo.tmpTrn WHERE CheckNo = @CheckNo);
+DECLARE @DT_Due NUMERIC(18,0) = (SELECT ISNULL(SUM(BaseTTL), 0) FROM dbo.tmpTrn WHERE CheckNo = @CheckNo AND RVC = @RVCNo);
 IF @DT_Amount > @DT_Due
 BEGIN SELECT 1 AS IsOut, 'amount_exceeds_due' AS Reason, CAST(0 AS BIGINT) AS TrnSeq; RETURN; END;
 SET @DT_Amount = -@DT_Amount;
@@ -329,7 +339,7 @@ UPDATE dbo.tmpInvoice
    SET PaymentMode = @DT_PMode,
        PaymentType = CASE WHEN ISNULL(@DT_PType, '') <> '' THEN @DT_PType ELSE PaymentType END,
        PaymentInfo = LEFT(ISNULL(@Reference, N''), 50)
- WHERE CheckNo = @CheckNo;
+ WHERE CheckNo = @CheckNo AND RVC = @RVCNo;
 
 -- As TENDER_ADD: re-total like POS WIN (UpdateSUMTmpInvoice while TaxByIClass is off and the procedure is granted).
 IF ISNULL((SELECT TOP 1 LTRIM(RTRIM(ParaStr)) FROM dbo.GlobPara WHERE ParaName = 'TaxByIClass'), '0') IN ('', '0')

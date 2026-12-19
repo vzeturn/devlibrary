@@ -20,4 +20,5 @@ mod pos_verbs;
 mod sql;
 mod sql_money;
 mod sql_money_folio;
+mod tender_rvc;
 mod void_closed;

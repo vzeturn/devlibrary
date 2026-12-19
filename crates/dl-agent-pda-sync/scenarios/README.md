@@ -67,7 +67,7 @@ on every host).
 | order.rounding_set | replayed | rounding |
 | order.check_owner | replayed | owner |
 | order.currency_tender | replayed (RT-3222) | currency; see below |
-| order.tender_foreign | alias of order.currency_tender (RT-3599): the cloud's single-currency payload (no base cash) maps onto the same batch; refusals renamed `currency_not_found`, `fx_over_due`, `fx_change_invalid`; not replayed separately | currency |
+| order.tender_foreign | alias of order.currency_tender (RT-3599): the cloud's single-currency payload (no base cash) maps onto the same batch; above the due the batch writes the VND change (RT-3820); refusals renamed `currency_not_found`, `fx_over_due`, `fx_change_invalid`; not replayed separately | currency |
 | order.giftcard_tender | replayed (RT-3222) | giftcard; see below |
 | order.foc_settle | replayed (RT-3190) | ILSPY frmFOCMode 19472, 68405, 68615-69242 |
 | order.check_merge | replayed (RT-3190) | ILSPY 20140-20148: `Update tmpTrn set CheckNo`, `Update tmpTrnInfo set CheckNo`, `Update tmpInvoice set NGuest=NGuest+..`, then an invoice copy |
